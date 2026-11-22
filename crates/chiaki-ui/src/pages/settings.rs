@@ -593,6 +593,10 @@ fn set_bool(s: &mut chiaki_settings::settings::Settings, id: &str, value: bool) 
         "plus-reacciones" => s.set_plus_reacciones(value),
         "plus-subtitulos" => s.set_plus_subtitulos(value),
         "plus-resumen" => s.set_plus_resumen(value),
+        "plus-atajos-mando" => {
+            s.set_plus_atajos_mando(value);
+            crate::plus::aplicar_nitidez(s);
+        }
         "plus-tearing" => {
             s.set_plus_tearing(value);
             crate::plus::aplicar_nitidez(s);

@@ -16,6 +16,7 @@
 
 #![deny(unsafe_code)]
 
+pub mod atajos;
 pub mod dualsense;
 pub mod gamepad;
 pub mod keyboard;
