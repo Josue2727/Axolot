@@ -25,6 +25,7 @@
 mod audio;
 mod consoles;
 mod controls;
+mod extras;
 mod general;
 mod psn;
 mod stream;
@@ -46,7 +47,7 @@ use crate::pages::{page_header, page_scaffold};
 use crate::theme;
 
 /// Kategorien (Reihenfolge wie QML-v2-SettingsPage, Spec §2.3).
-pub const CATEGORIES: [&str; 8] = [
+pub const CATEGORIES: [&str; 9] = [
     "General",
     "Video",
     "Stream",
@@ -54,6 +55,7 @@ pub const CATEGORIES: [&str; 8] = [
     "Controls",
     "Consoles",
     "PSN & Network",
+    "Extras",
     "System",
 ];
 
@@ -94,6 +96,7 @@ pub struct SettingsUiState {
     pub custom_width_focus: FocusHandle,
     pub custom_height_focus: FocusHandle,
     pub vsr_path_focus: FocusHandle,
+    pub plus_app_id_focus: FocusHandle,
     /// Audio-Geräte (Laufzeit-Enumeration chiaki-media; pro Frame gecacht).
     pub audio_out_devices: Vec<String>,
     pub audio_in_devices: Vec<String>,
@@ -125,6 +128,7 @@ impl SettingsUiState {
             custom_width_focus: cx.focus_handle(),
             custom_height_focus: cx.focus_handle(),
             vsr_path_focus: cx.focus_handle(),
+            plus_app_id_focus: cx.focus_handle(),
             audio_out_devices: Vec::new(),
             audio_in_devices: Vec::new(),
             virtualcam_available: None,
@@ -581,6 +585,11 @@ fn set_bool(s: &mut chiaki_settings::settings::Settings, id: &str, value: bool) 
         "psn-port-guessing" => s.set_port_guessing_enabled(value),
         "system-log-sanitize" => s.set_log_sanitize(value),
         "system-log-verbose" => s.set_log_verbose(value),
+        "plus-grabar-siempre" => s.set_plus_grabar_siempre(value),
+        "plus-clips" => s.set_plus_clips(value),
+        "plus-vertical" => s.set_plus_vertical(value),
+        "plus-discord" => s.set_plus_discord(value),
+        "plus-rendimiento" => s.set_plus_rendimiento(value),
         _ => tracing::warn!("toggle_row: unbekannte ID {id}"),
     }
 }
@@ -774,6 +783,7 @@ pub fn page(
             "Controls" => controls::sections(shell, &needle, cx),
             "Consoles" => consoles::sections(shell, &needle, cx),
             "PSN & Network" => psn::sections(shell, &needle, cx),
+            "Extras" => extras::sections(shell, &needle, cx),
             "System" => system::sections(shell, &needle, cx),
             _ => Vec::new(),
         };

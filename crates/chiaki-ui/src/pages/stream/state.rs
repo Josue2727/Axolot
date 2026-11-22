@@ -138,6 +138,7 @@ pub(crate) fn forward_psn_connect_state(
 /// Aufräumen beim Verlassen von `Route::Stream` (AppShell::navigate):
 /// Fake-Thread stoppen, Session stoppen, Global entfernen.
 pub fn shutdown(backend: &Backend, cx: &mut App) {
+    crate::plus::al_terminar();
     backend.sessions().stop_current();
     if cx.has_global::<StreamUiState>() {
         let mut state = cx.remove_global::<StreamUiState>();
@@ -686,6 +687,8 @@ impl StreamUiState {
         } else if self.stage != Stage::Streaming {
             self.advance_to(Stage::Streaming);
             self.stages[3] = StageState::Done;
+            // Stream de prueba: también graba y guarda clips (para probar la cadena entera).
+            crate::plus::al_conectar(&self.backend, None);
             // Fake-PIN-Overlay bleibt bis zur Eingabe offen (Testbarkeit);
             // beim echten Pfad kommt Connected erst nach korrekter PIN.
         }
@@ -822,6 +825,7 @@ impl StreamUiState {
                 if !self.fake {
                     self.advance_to(Stage::Streaming);
                     self.stages[3] = StageState::Done;
+                    crate::plus::al_conectar(&self.backend, self.request.as_ref());
                 }
             }
             E::LoginPinRequest(pin_incorrect) => {
@@ -902,6 +906,7 @@ impl StreamUiState {
             E::Quit { reason, reason_str } => {
                 // Quit-Handling: Session-Ressourcen freigeben (der Cleanup-
                 // Thread wartet aufs Stop-Flag), Toast + zurück auf Home.
+                crate::plus::al_terminar();
                 self.stop_threads();
                 // disconnect_action (settings/disconnect_action): bei einem
                 // sauberen Quit (kein Fehler) fährt "sleep" die Konsole
@@ -1010,6 +1015,13 @@ impl StreamUiState {
                 self.toggle_panel();
                 return true;
             }
+            // F9: guardar los últimos 30 s (búfer de OBS) + versión TikTok.
+            "f9" if self.stage == Stage::Streaming => {
+                crate::plus::guardar_clip();
+                return true;
+            }
+            // Ctrl+Shift+F… son los atajos de OBS: no son para la consola.
+            _ if mods.control && mods.shift && key.starts_with('f') => return true,
             _ => {}
         }
         if let Some(k) = gpui_key_to_chiaki(key) {
