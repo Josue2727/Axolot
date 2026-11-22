@@ -41,7 +41,9 @@ use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_FORMAT_UNKNOWN, DXGI_SAMPLE_DESC,
 };
 use windows::Win32::Graphics::Dxgi::{
-    CreateDXGIFactory2, IDXGIAdapter, IDXGIDevice1, IDXGIFactory2, IDXGIOutput, IDXGISwapChain1,
+    CreateDXGIFactory2, IDXGIAdapter, IDXGIDevice1, IDXGIFactory2, IDXGIFactory5,
+    DXGI_FEATURE_PRESENT_ALLOW_TEARING, DXGI_PRESENT_ALLOW_TEARING,
+    DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING, IDXGIOutput, IDXGISwapChain1,
     DXGI_CREATE_FACTORY_FLAGS, DXGI_MWA_NO_ALT_ENTER, DXGI_PRESENT, DXGI_SCALING_NONE,
     DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_EFFECT_FLIP_DISCARD,
     DXGI_USAGE_RENDER_TARGET_OUTPUT,
@@ -271,6 +273,42 @@ pub struct D3d11 {
     pub rasterizer: ID3D11RasterizerState,
     pub width: u32,
     pub height: u32,
+    /// Extra: la swapchain admite presentar sin esperar al refresco (tearing).
+    pub tearing: bool,
+}
+
+/// Extra: presentar sin esperar al refresco cuando vsync está apagado (menos latencia en
+/// pantalla completa; con VRR/FreeSync no se ve el corte). La pone la UI.
+static TEARING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_tearing(si: bool) {
+    TEARING.store(si, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// ¿Admite el sistema presentar con tearing? (Windows 10 1709+ con driver WDDM 2.3+).
+fn tearing_admitido(factory: &IDXGIFactory2) -> bool {
+    let Ok(f5) = factory.cast::<IDXGIFactory5>() else {
+        return false;
+    };
+    let mut si = BOOL(0);
+    // SAFETY: consulta documentada con un BOOL de salida del tamaño indicado.
+    unsafe {
+        f5.CheckFeatureSupport(
+            DXGI_FEATURE_PRESENT_ALLOW_TEARING,
+            &mut si as *mut BOOL as *mut c_void,
+            std::mem::size_of::<BOOL>() as u32,
+        )
+        .is_ok()
+            && si.as_bool()
+    }
+}
+
+fn flags_swapchain(tearing: bool) -> u32 {
+    if tearing {
+        DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING.0 as u32
+    } else {
+        0
+    }
 }
 
 /// Device + FLIP_DISCARD-Swapchain für das Sink-Fenster (BGRA8; Present mit
@@ -308,6 +346,7 @@ pub fn create_device_and_swapchain(hwnd: HWND, width: u32, height: u32) -> SysRe
             let _ = dxgi.SetMaximumFrameLatency(1);
         }
 
+        let tearing = tearing_admitido(&factory);
         let desc = DXGI_SWAP_CHAIN_DESC1 {
             Width: width,
             Height: height,
@@ -319,7 +358,7 @@ pub fn create_device_and_swapchain(hwnd: HWND, width: u32, height: u32) -> SysRe
             Scaling: DXGI_SCALING_NONE,
             SwapEffect: DXGI_SWAP_EFFECT_FLIP_DISCARD,
             AlphaMode: DXGI_ALPHA_MODE_IGNORE,
-            Flags: 0,
+            Flags: flags_swapchain(tearing),
         };
         let swap_chain = factory.CreateSwapChainForHwnd(
             &device,
@@ -350,6 +389,7 @@ pub fn create_device_and_swapchain(hwnd: HWND, width: u32, height: u32) -> SysRe
             rasterizer,
             width,
             height,
+            tearing,
         })
     }
 }
@@ -381,7 +421,7 @@ pub fn resize_swap_chain(d3d: &mut D3d11, width: u32, height: u32) -> SysResult<
             width,
             height,
             DXGI_FORMAT_UNKNOWN,
-            DXGI_SWAP_CHAIN_FLAG(0),
+            DXGI_SWAP_CHAIN_FLAG(flags_swapchain(d3d.tearing) as i32),
         )?;
         d3d.render_target = create_backbuffer_view(&d3d.device, &d3d.swap_chain)?;
         d3d.width = width;
@@ -928,7 +968,11 @@ pub fn draw_and_present(
             d3d.context.Draw(3, 0);
             d3d.context.Flush();
         }
-        d3d.swap_chain.Present(sync_interval, DXGI_PRESENT(0)).ok()?;
+        let sin_espera = sync_interval == 0
+            && d3d.tearing
+            && TEARING.load(std::sync::atomic::Ordering::Relaxed);
+        let flags = if sin_espera { DXGI_PRESENT_ALLOW_TEARING } else { DXGI_PRESENT(0) };
+        d3d.swap_chain.Present(sync_interval, flags).ok()?;
     }
     Ok(())
 }

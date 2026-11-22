@@ -46,6 +46,10 @@ fn main() -> ExitCode {
     if argv.iter().any(|a| a == "--importar-pswrap") {
         return importar_pswrap(argv.iter().any(|a| a == "--sin-dialogo"));
     }
+    // Extra: `--capturadora` juega por la capturadora HDMI (visor propio, sin Remote Play).
+    if argv.iter().any(|a| a == "--capturadora") {
+        return capturadora(&argv);
+    }
     // Extra: `--conectar <consola>` va directo al stream (se quita antes del parser original).
     let mut argv = argv;
     if let Some(i) = argv.iter().position(|a| a == "--conectar") {
@@ -94,6 +98,45 @@ fn real_main(args: Args) -> ExitCode {
             // Kein GUI-Dialog (Fenster existiert im Fehlerfall noch nicht);
             // Details stehen im Log, falls tracing schon initialisiert war.
             eprintln!("chiaki: fatal: {e}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+/// Visor de la capturadora HDMI con grabación, clips (F9), TikTok y Discord.
+/// Opciones: `--prueba` (imagen sintética), `--con-obs`, `--ventana`, `--segundos N`,
+/// `--dispositivo <nombre>`.
+fn capturadora(argv: &[String]) -> ExitCode {
+    let tiene = |f: &str| argv.iter().any(|a| a == f);
+    let valor = |f: &str| {
+        argv.iter()
+            .position(|a| a == f)
+            .and_then(|i| argv.get(i + 1))
+            .filter(|v| !v.starts_with("--"))
+            .cloned()
+    };
+    chiaki_ui::init_tracing(false);
+    let rendimiento = chiaki_settings::Settings::open(None)
+        .map(|s| s.plus_rendimiento())
+        .unwrap_or(true);
+    if rendimiento {
+        tracing::info!("plus: rendimiento: {}", chiaki_plus::rendimiento::aplicar());
+    }
+    let op = chiaki_captura::app::Opciones {
+        prueba: tiene("--prueba"),
+        segundos: valor("--segundos").and_then(|s| s.parse().ok()),
+        ventana: tiene("--ventana"),
+        dispositivo: valor("--dispositivo"),
+        con_obs: tiene("--con-obs"),
+    };
+    match chiaki_captura::app::correr(op) {
+        Ok(informe) => {
+            tracing::info!("capturadora: {}", informe.resumen());
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            tracing::error!("capturadora: {e}");
+            mensaje(&format!("No se pudo abrir la capturadora: {e}"), false);
             ExitCode::from(1)
         }
     }

@@ -45,6 +45,30 @@ pub fn juego_en_curso(ip: IpAddr, ps5: bool) -> Option<Juego> {
     juego_de(host.running_app_name, host.running_app_titleid)
 }
 
+/// Busca una consola en la red local (difusión SRCH) y devuelve su IP. Sirve cuando no
+/// hay sesión de Remote Play (modo capturadora).
+pub fn buscar(ps5: bool) -> Option<IpAddr> {
+    let (puerto, version) = if ps5 {
+        (DISCOVERY_PORT_PS5, DISCOVERY_PROTOCOL_VERSION_PS5)
+    } else {
+        (DISCOVERY_PORT_PS4, DISCOVERY_PROTOCOL_VERSION_PS4)
+    };
+    let paquete = packet_fmt(&DiscoveryPacket {
+        cmd: DiscoveryCmd::Srch,
+        protocol_version: Some(version.to_string()),
+        user_credential: 0,
+    })?;
+    let s = UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.set_broadcast(true).ok()?;
+    s.set_read_timeout(Some(Duration::from_millis(1500))).ok()?;
+    s.send_to(paquete.as_bytes(), ("255.255.255.255", puerto))
+        .ok()?;
+    let mut buf = [0u8; 1024];
+    let (n, de) = s.recv_from(&mut buf).ok()?;
+    srch_response_parse(de, &buf[..n]).ok()?;
+    Some(de.ip())
+}
+
 /// Normaliza lo que devuelve la consola (vacío = en el menú).
 pub fn juego_de(nombre: Option<String>, id: Option<String>) -> Option<Juego> {
     let titulo = nombre

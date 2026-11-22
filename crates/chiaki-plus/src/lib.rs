@@ -17,6 +17,7 @@ pub mod importar;
 pub mod obs;
 pub mod presencia;
 pub mod proceso;
+pub mod reacciones;
 pub mod rendimiento;
 pub mod vertical;
 

@@ -10,7 +10,11 @@ use crate::consola::{self, Juego};
 use crate::discord::{Actividad, Cliente};
 
 enum Orden {
-    Inicio { ip: IpAddr, ps5: bool, modo: String },
+    Inicio {
+        ip: Option<IpAddr>,
+        ps5: bool,
+        modo: String,
+    },
     Fin,
 }
 
@@ -38,7 +42,7 @@ impl Presencia {
             .name("plus-discord".into())
             .spawn(move || {
                 let mut cliente: Option<Cliente> = None;
-                let mut sesion: Option<(IpAddr, bool, String, u64)> = None;
+                let mut sesion: Option<(Option<IpAddr>, bool, String, u64)> = None;
                 let mut mostrado: Option<Actividad> = None;
                 let mut aviso_dado = false;
                 loop {
@@ -61,10 +65,14 @@ impl Presencia {
                         Err(RecvTimeoutError::Timeout) => {}
                         Err(RecvTimeoutError::Disconnected) => break,
                     }
-                    let Some((ip, ps5, modo, inicio)) = &sesion else {
+                    let Some((ip, ps5, modo, inicio)) = &mut sesion else {
                         continue;
                     };
-                    let juego = consola::juego_en_curso(*ip, *ps5);
+                    // Sin IP (capturadora): se busca la consola en la red de vez en cuando.
+                    if ip.is_none() {
+                        *ip = consola::buscar(*ps5);
+                    }
+                    let juego = ip.and_then(|ip| consola::juego_en_curso(ip, *ps5));
                     let a = Actividad {
                         detalles: detalles(juego.as_ref()),
                         estado: modo.clone(),
@@ -115,7 +123,8 @@ impl Presencia {
         Presencia { tx: Some(tx) }
     }
 
-    pub fn sesion_iniciada(&self, ip: IpAddr, ps5: bool, modo: String) {
+    /// `ip = None`: la consola se busca en la red (modo capturadora).
+    pub fn sesion_iniciada(&self, ip: Option<IpAddr>, ps5: bool, modo: String) {
         if let Some(tx) = &self.tx {
             let _ = tx.send(Orden::Inicio { ip, ps5, modo });
         }
