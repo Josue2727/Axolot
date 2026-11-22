@@ -161,11 +161,7 @@ fn importar_pswrap(sin_dialogo: bool) -> ExitCode {
                 Err(e) => (format!("No se pudo guardar settings.ini: {e}"), false),
                 Ok(()) => {
                     let mut t = format!(
-                        "Importado desde PS-WRAP:
-
-• Consolas: {}
-• Ajustes: {}
-• Sesión PSN: {}",
+                        "Importado desde PS-WRAP:\n\n• Consolas: {}\n• Ajustes: {}\n• Sesión PSN: {}",
                         if inf.consolas.is_empty() {
                             "ninguna".to_owned()
                         } else {
@@ -175,10 +171,7 @@ fn importar_pswrap(sin_dialogo: bool) -> ExitCode {
                         if inf.tokens_psn { "sí" } else { "no" }
                     );
                     for a in &inf.avisos {
-                        t.push_str(&format!(
-                            "
-• {a}"
-                        ));
+                        t.push_str(&format!("\n• {a}"));
                     }
                     (t, !inf.consolas.is_empty())
                 }
@@ -265,9 +258,7 @@ mod tests {
     fn priority_class_setup_roundtrip() {
         init_process_priority();
 
-        use windows::Win32::System::Threading::{
-            GetCurrentProcess, GetPriorityClass, HIGH_PRIORITY_CLASS,
-        };
+        use windows::Win32::System::Threading::{GetPriorityClass, GetCurrentProcess, HIGH_PRIORITY_CLASS};
         // SAFETY: eigenes Pseudo-Handle, reine Abfrage.
         let current = unsafe { GetPriorityClass(GetCurrentProcess()) };
         println!(

@@ -34,9 +34,7 @@ use chiaki_ui::backend::sessions::{
 };
 
 /// Mutex-Lock mit Poison-Recovery (Library-Pfad ohne Panic).
-fn lock<'a, T>(
-    guard: Result<MutexGuard<'a, T>, PoisonError<MutexGuard<'a, T>>>,
-) -> MutexGuard<'a, T> {
+fn lock<'a, T>(guard: Result<MutexGuard<'a, T>, PoisonError<MutexGuard<'a, T>>>) -> MutexGuard<'a, T> {
     guard.unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -88,11 +86,7 @@ struct HeadlessCallbacks {
 
 impl SessionCallbacks for HeadlessCallbacks {
     fn video_frame(&self, frame: chiaki_core::session::VideoFrame<'_>) -> bool {
-        self.shared.push_video(
-            frame.data.to_vec(),
-            frame.frames_lost,
-            frame.frame_recovered,
-        );
+        self.shared.push_video(frame.data.to_vec(), frame.frames_lost, frame.frame_recovered);
         self.shared.send_media(MediaCmd::Video);
         true
     }
@@ -108,10 +102,7 @@ impl SessionCallbacks for HeadlessCallbacks {
             }
             SessionEvent::Quit { reason, reason_str } => {
                 let text = if reason_str.is_empty() {
-                    format!(
-                        "Session quit: {}",
-                        chiaki_core::session::quit_reason_string(*reason)
-                    )
+                    format!("Session quit: {}", chiaki_core::session::quit_reason_string(*reason))
                 } else {
                     format!(
                         "Session quit: {} ({reason_str})",
@@ -139,21 +130,21 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
     let video_profile = {
         // Profil-Auflösung identisch zur GUI (ps5 × local) — der Modus ist
         // ein LAN-Feed; PSN-Holepunch ist hier bewusst nicht verdrahtet.
-        let req =
-            ConnectRequest::from_registered(&registered, host_addr.clone(), LinkQuality::Local);
+        let req = ConnectRequest::from_registered(&registered, host_addr.clone(), LinkQuality::Local);
         let info = build_connect_info(&req, &settings).map_err(|e| format!("ConnectInfo: {e}"))?;
         info.video_profile
     };
 
     // Nur EINE Headless-Instanz (Instanz-Mutex + PID-Datei — die GUI zeigt
     // den Status und schickt das Stop-Event); Drop am Funktionsende räumt auf.
-    let instance =
-        chiaki_virtualcam::ipc::InstanceGuard::acquire(chiaki_virtualcam::ipc::default_pid_path())
-            .map_err(|err| format!("Headless-Instanz: {err}"))?;
+    let instance = chiaki_virtualcam::ipc::InstanceGuard::acquire(
+        chiaki_virtualcam::ipc::default_pid_path(),
+    )
+    .map_err(|err| format!("Headless-Instanz: {err}"))?;
 
     // GUI-fähiger Stop (Settings-Button): Named Event im Hauptloop.
-    let stop_event =
-        chiaki_virtualcam::ipc::StopEvent::create().map_err(|err| format!("Stop-Event: {err}"))?;
+    let stop_event = chiaki_virtualcam::ipc::StopEvent::create()
+        .map_err(|err| format!("Stop-Event: {err}"))?;
 
     // Kamera VOR der Session öffnen (Fehler → sauber beenden statt still
     // ohne Feed zu laufen — im Headless-Modus ist die Kamera der Zweck).
@@ -181,19 +172,18 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
     }
     let nv_vsr_scale = {
         let raw = settings.nv_vsr_scale().clamp(0, i64::from(u32::MAX)) as u32;
-        if (100..=400).contains(&raw) {
-            raw
-        } else {
-            200
-        }
+        if (100..=400).contains(&raw) { raw } else { 200 }
     };
     let nv_vsr_quality = match settings.nv_vsr_quality() {
         1..=3 => Some(settings.nv_vsr_quality() as u32),
         _ => None,
     };
     let (cam_w, cam_h, cam_resolution) = if nv_vsr {
-        let (w, h) =
-            chiaki_media::vsr::output_dims(video_profile.width, video_profile.height, nv_vsr_scale);
+        let (w, h) = chiaki_media::vsr::output_dims(
+            video_profile.width,
+            video_profile.height,
+            nv_vsr_scale,
+        );
         tracing::info!("Kamera im VSR-Output-Format {w}x{h} (virtualcam_resolution ohne Wirkung)");
         (w, h, CamResolution::Stream)
     } else {
@@ -235,13 +225,8 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
         cam_errors: AtomicU64::new(0),
     });
 
-    let mut session = Session::new(
-        connect_info,
-        Arc::new(HeadlessCallbacks {
-            shared: Arc::clone(&shared),
-        }),
-    )
-    .map_err(|e| format!("Session: {e}"))?;
+    let mut session = Session::new(connect_info, Arc::new(HeadlessCallbacks { shared: Arc::clone(&shared) }))
+        .map_err(|e| format!("Session: {e}"))?;
     session.start().map_err(|e| format!("Session-Start: {e}"))?;
 
     let (media_tx, media_rx) = std::sync::mpsc::channel::<MediaCmd>();
@@ -369,11 +354,14 @@ fn resolve_host(
         }
         // Kein Registry-Treffer → Adresse direkt benutzen (C++-CLI-`--host`-
         // Konvention). Der erste registrierte Host liefert die Credentials.
-        let first = registered.first().map(|r| (*r).clone()).ok_or_else(|| {
-            format!(
-                "Keine registrierten Hosts in der Registry — „{arg}“ kann nicht aufgelöst werden"
-            )
-        })?;
+        let first = registered
+            .first()
+            .map(|r| (*r).clone())
+            .ok_or_else(|| {
+                format!(
+                    "Keine registrierten Hosts in der Registry — „{arg}“ kann nicht aufgelöst werden"
+                )
+            })?;
         tracing::info!(
             "„{arg}“ ist kein Registry-Nickname — benutze registrierten Host „{}“ mit Adresse {arg}",
             first.server_nickname
@@ -411,12 +399,7 @@ fn media_loop(
     shared: Arc<Shared>,
     mut cam: CamFeed,
 ) {
-    let mut decoder = match Decoder::new_opts(
-        settings.codec,
-        settings.hw_backend,
-        settings.max_fps,
-        DecoderOpts::default(),
-    ) {
+    let mut decoder = match Decoder::new_opts(settings.codec, settings.hw_backend, settings.max_fps, DecoderOpts::default()) {
         Ok(d) => Some(d),
         Err(err) => {
             tracing::error!("Decoder-Init fehlgeschlagen ({err:?}) — nur Audio + kein Kamera-Feed");
@@ -428,9 +411,7 @@ fn media_loop(
     // skalierten Frame als kontiguierliches NV12 ([`FrameBuf`]) — derselbe
     // Pfad wie der GUI-CPU-Fallback. Init mit dem ersten Frame.
     let mut vsr = if settings.nv_vsr {
-        Some(chiaki_media::VsrUpscaler::new(
-            settings.nv_vsr_sdk_path.clone(),
-        ))
+        Some(chiaki_media::VsrUpscaler::new(settings.nv_vsr_sdk_path.clone()))
     } else {
         None
     };
@@ -456,11 +437,7 @@ fn media_loop(
                 ) {
                     Ok(out) => {
                         out.set_volume(settings.audio_volume as f32 / 128.0);
-                        tracing::info!(
-                            "Audio-Ausgabe '{}' (lokal, Volume {}/128)",
-                            out.device_name(),
-                            settings.audio_volume
-                        );
+                        tracing::info!("Audio-Ausgabe '{}' (lokal, Volume {}/128)", out.device_name(), settings.audio_volume);
                         audio_out = Some(out);
                     }
                     Err(err) => tracing::error!("AudioOutput-Init fehlgeschlagen: {err:?}"),
@@ -479,9 +456,7 @@ fn media_loop(
         }
 
         while let Some((data, frames_lost, recovered)) = shared.pop_video() {
-            let Some(decoder) = decoder.as_mut() else {
-                break;
-            };
+            let Some(decoder) = decoder.as_mut() else { break };
             match decoder.decode_sample(&data, frames_lost, recovered) {
                 Ok(Some(frame)) => {
                     // CPU-Transfer-Pfad: NV12 liegt im Systemspeicher; GPU-
@@ -495,7 +470,9 @@ fn media_loop(
                     // Stream-Frames weiter (Kamera-Format passt dann nicht —
                     // der CamFeed zählt/loggt die abgewiesenen Frames).
                     if let (Some(up), false) = (&mut vsr, vsr_inited) {
-                        let ctx = decoder.cuda_context().unwrap_or(std::ptr::null_mut());
+                        let ctx = decoder
+                            .cuda_context()
+                            .unwrap_or(std::ptr::null_mut());
                         let stream = decoder.cuda_stream().unwrap_or(std::ptr::null_mut());
                         vsr_inited = up.init(
                             &frame,
@@ -538,9 +515,7 @@ fn media_loop(
                             frame.planes[1].stride,
                         );
                     }
-                    shared
-                        .cam_frames
-                        .store(cam.frames_sent(), Ordering::Relaxed);
+                    shared.cam_frames.store(cam.frames_sent(), Ordering::Relaxed);
                     shared.cam_errors.store(cam.errors(), Ordering::Relaxed);
                 }
                 Ok(None) => {}
