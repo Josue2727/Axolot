@@ -46,6 +46,25 @@ fn main() -> ExitCode {
     if argv.iter().any(|a| a == "--importar-pswrap") {
         return importar_pswrap(argv.iter().any(|a| a == "--sin-dialogo"));
     }
+    // Extra: `--resumen <video> <audio> <ms,...>` crea el resumen de una partida (lo lanza
+    // la grabación en un proceso aparte para que termine aunque se cierre chiaki).
+    if let Some(i) = argv.iter().position(|a| a == "--resumen") {
+        chiaki_ui::init_tracing(false);
+        let Some((video, marcas, audio)) = chiaki_plus::resumen::leer_argumentos(&argv[i + 1..])
+        else {
+            return ExitCode::from(2);
+        };
+        return match chiaki_plus::resumen::crear(&video, &marcas, audio) {
+            Ok(r) => {
+                tracing::info!("plus: resumen listo {}", r.display());
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                tracing::warn!("plus: resumen falló: {e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     // Extra: `--capturadora` juega por la capturadora HDMI (visor propio, sin Remote Play).
     if argv.iter().any(|a| a == "--capturadora") {
         return capturadora(&argv);

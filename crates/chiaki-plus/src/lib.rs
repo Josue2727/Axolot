@@ -21,6 +21,9 @@ pub mod presencia;
 pub mod proceso;
 pub mod reacciones;
 pub mod rendimiento;
+pub mod resumen;
+pub mod retencion;
+pub mod subtitulos;
 pub mod vertical;
 
 /// Carpeta de datos de la app (`data\` junto al exe en modo portable).

@@ -25,6 +25,11 @@ pub(crate) fn sections(
     let tearing = s.plus_tearing();
     let reacciones = s.plus_reacciones();
     let margen = s.plus_reacciones_margen();
+    let subtitulos = s.plus_subtitulos();
+    let idioma = chiaki_plus::grabacion::idioma_de(&s.plus_subtitulos_idioma());
+    let resumen = s.plus_resumen();
+    let retencion = s.plus_retencion_dias().clamp(0, 365);
+    let whisper = chiaki_plus::subtitulos::disponible().is_some();
     drop(s);
 
     let mut grabacion = Section::new("Recording (OBS)");
@@ -123,6 +128,66 @@ pub(crate) fn sections(
             };
             shell.push_toast(t, cx);
         },
+    ));
+
+    grabacion.push(toggle_row(
+        "plus-subtitulos",
+        "Subtítulos automáticos en la versión TikTok",
+        Some(if whisper {
+            "Transcribe tu micrófono con whisper en este PC (nada sale de aquí) y los incrusta; \
+             el .srt queda al lado"
+        } else {
+            "Falta whisper.cpp en la carpeta «whisper» junto a chiaki.exe"
+        }),
+        "subtitulos whisper transcribir captions srt tiktok",
+        config.clips && config.vertical,
+        subtitulos,
+    ));
+    grabacion.push(select_row(
+        "plus-subtitulos-idioma",
+        "Idioma de los subtítulos",
+        None,
+        "idioma subtitulos lengua",
+        config.clips && config.vertical && subtitulos,
+        vec![
+            SelectOption::new("es", "Español"),
+            SelectOption::new("en", "Inglés"),
+            SelectOption::new("pt", "Portugués"),
+            SelectOption::new("auto", "Detectar solo"),
+        ],
+        idioma.to_string(),
+        |v, s| s.set_plus_subtitulos_idioma(v.to_string()),
+    ));
+    grabacion.push(toggle_row(
+        "plus-resumen",
+        "Resumen automático de la partida",
+        Some(
+            "Al terminar, si hubo 2 o más momentos (F9 o reacciones), junta esos tramos en \
+             «… resumen.mp4» junto a la grabación",
+        ),
+        "resumen highlights recopilacion partida youtube",
+        config.grabar_siempre,
+        resumen,
+    ));
+    grabacion.push(slider_row(
+        "plus-retencion",
+        "Borrar partidas completas antiguas",
+        Some(
+            "Manda a la Papelera las grabaciones completas hechas por chiaki con más días que \
+             estos (0 = nunca). Nunca toca clips, resúmenes, TikTok ni tus grabaciones de PC",
+        ),
+        "retencion borrar antiguas espacio disco papelera dias",
+        config.grabar_siempre,
+        retencion as f64,
+        0.0,
+        90.0,
+        1.0,
+        if retencion == 0 {
+            "Nunca".to_owned()
+        } else {
+            format!("{retencion} días")
+        },
+        |v, s| s.set_plus_retencion_dias(v.round() as i64),
     ));
 
     grabacion.push(toggle_row(

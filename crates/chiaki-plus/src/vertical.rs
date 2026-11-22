@@ -129,6 +129,7 @@ pub fn argumentos(
     a: Audio,
     pistas: usize,
     hardware: bool,
+    subtitulos: Option<&str>,
 ) -> Vec<OsString> {
     let mut v: Vec<OsString> = Vec::new();
     let mut s = |x: &str| v.push(x.into());
@@ -138,6 +139,14 @@ pub fn argumentos(
     v.push(entrada.into());
     let (fa, etiqueta) = audio(a, pistas);
     let mut grafo = filtro_video(e);
+    if let Some(srt) = subtitulos {
+        // `srt` es un nombre simple: ffmpeg corre en su carpeta (sin escapar rutas de Windows).
+        grafo = grafo.replacen("[v]", "[v0]", 1);
+        grafo.push_str(&format!(
+            ";[v0]subtitles=f={srt}:force_style='{}'[v]",
+            crate::subtitulos::ESTILO
+        ));
+    }
     if let Some(f) = fa {
         grafo.push(';');
         grafo.push_str(&f);
@@ -205,7 +214,7 @@ pub fn salida_para(entrada: &Path, carpeta: &Path) -> PathBuf {
 }
 
 /// Cuántas pistas de audio tiene el archivo (según `ffmpeg -i`).
-fn pistas_de_audio(ff: &Path, entrada: &Path) -> usize {
+pub(crate) fn pistas_de_audio(ff: &Path, entrada: &Path) -> usize {
     Command::new(ff)
         .args(["-hide_banner", "-i"])
         .arg(entrada)
@@ -223,7 +232,7 @@ fn pistas_de_audio(ff: &Path, entrada: &Path) -> usize {
         .unwrap_or(1)
 }
 
-trait SinVentana {
+pub(crate) trait SinVentana {
     fn creation_flags_sin_ventana(&mut self) -> &mut Self;
 }
 
@@ -242,6 +251,17 @@ pub fn convertir(
     a: Audio,
     en_silencio: bool,
 ) -> Result<PathBuf, String> {
+    convertir_con(entrada, e, a, en_silencio, None)
+}
+
+/// Como [`convertir`], incrustando los subtítulos `.srt` si se dan.
+pub fn convertir_con(
+    entrada: &Path,
+    e: Encuadre,
+    a: Audio,
+    en_silencio: bool,
+    subtitulos: Option<&Path>,
+) -> Result<PathBuf, String> {
     let ff = ffmpeg().ok_or(
         "no encontré ffmpeg (viene con ShareX; o instálalo con «winget install Gyan.FFmpeg»)",
     )?;
@@ -255,8 +275,22 @@ pub fn convertir(
     let mut ultimo_error = String::new();
     for hardware in [true, false] {
         let mut c = Command::new(&ff);
-        c.args(argumentos(entrada, &salida, e, a, pistas, hardware))
-            .stdin(Stdio::null());
+        let srt = subtitulos
+            .and_then(|p| p.file_name())
+            .map(|n| n.to_string_lossy());
+        c.args(argumentos(
+            entrada,
+            &salida,
+            e,
+            a,
+            pistas,
+            hardware,
+            srt.as_deref(),
+        ))
+        .stdin(Stdio::null());
+        if let Some(dir) = subtitulos.and_then(Path::parent) {
+            c.current_dir(dir);
+        }
         if en_silencio {
             c.stdout(Stdio::null())
                 .stderr(Stdio::piped())
@@ -337,6 +371,7 @@ mod tests {
             Audio::JuegoMicro,
             4,
             true,
+            None,
         ));
         assert!(hw.contains("-c:v h264_amf"));
         assert!(hw.contains("-map [v] -map [a]"));
@@ -349,6 +384,7 @@ mod tests {
             Audio::Todo,
             4,
             false,
+            None,
         ));
         assert!(sw.contains("-c:v libx264") && sw.contains("-map 0:a:0"));
         let mudo = texto(&argumentos(
@@ -358,7 +394,23 @@ mod tests {
             Audio::Todo,
             0,
             false,
+            None,
         ));
         assert!(!mudo.contains("-map 0:a"));
+        let con_subs = texto(&argumentos(
+            ent,
+            &sal,
+            Encuadre::Completo,
+            Audio::JuegoMicro,
+            4,
+            true,
+            Some("s.srt"),
+        ));
+        assert!(
+            con_subs.contains("format=yuv420p[v0];[v0]subtitles"),
+            "{con_subs}"
+        );
+        assert!(con_subs.contains("[v0]subtitles=f=s.srt:force_style='FontName=Arial Black"));
+        assert!(con_subs.contains("-map [v]"));
     }
 }
