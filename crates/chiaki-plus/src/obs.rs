@@ -1,0 +1,539 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
+//! Control del OBS ya configurado (colección «Grabacion Juegos», perfil «Grabacion AV1»):
+//! escena que captura la ventana de video de chiaki, arranque en la bandeja grabando y con el
+//! búfer de clips, atajos y estado leído de su registro.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use serde_json::{json, Value as Json};
+
+use crate::proceso;
+
+pub const COLECCION: &str = "Grabacion Juegos";
+pub const COLECCION_ARCHIVO: &str = "Grabacion_Juegos.json";
+pub const PERFIL_DIR: &str = "Grabacion_AV1";
+
+/// Escena que añadimos a la colección.
+#[derive(Debug, Clone, Copy)]
+pub struct Escena {
+    pub nombre: &'static str,
+    pub fuente: &'static str,
+    pub texto: &'static str,
+    pub aviso: &'static str,
+    /// Ventana a capturar: `título:clase:ejecutable`.
+    pub ventana: &'static str,
+    /// Tecla de la escena con Ctrl+Alt (`OBS_KEY_6`).
+    pub tecla: &'static str,
+}
+
+/// La ventana de video de chiaki (`ChiakiGpuVideoSink`): solo el juego, sin la interfaz.
+pub const ESCENA_CHIAKI: Escena = Escena {
+    nombre: "06 PS5 chiaki",
+    fuente: "PS5 - chiaki",
+    texto: "Esperando PS5 (chiaki)",
+    aviso: "ESPERANDO PS5\n\nConéctate desde chiaki",
+    ventana: "chiaki-gpu-video:ChiakiGpuVideoSink:chiaki.exe",
+    tecla: "OBS_KEY_6",
+};
+
+const PLANTILLA_JUEGO: &str = "Juego - captura automatica";
+const PLANTILLA_TEXTO: &str = "Esperando juego";
+const PLANTILLA_ESCENA: &str = "01 Juego automatico";
+
+pub fn carpeta_obs() -> PathBuf {
+    std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_default()
+        .join("obs-studio")
+}
+
+pub fn exe() -> Option<PathBuf> {
+    let p = PathBuf::from(r"C:\Program Files\obs-studio\bin\64bit\obs64.exe");
+    p.is_file().then_some(p)
+}
+
+pub fn corriendo() -> bool {
+    proceso::corriendo("obs64.exe")
+}
+
+fn ruta_coleccion() -> PathBuf {
+    carpeta_obs().join(r"basic\scenes").join(COLECCION_ARCHIVO)
+}
+
+// ------------------------------------------------------------------ escena (JSON puro)
+
+fn fuente<'a>(j: &'a Json, nombre: &str) -> Option<&'a Json> {
+    j.get("sources")?
+        .as_array()?
+        .iter()
+        .find(|s| s.get("name").and_then(Json::as_str) == Some(nombre))
+}
+
+pub fn tiene_escena(j: &Json, e: &Escena) -> bool {
+    fuente(j, e.nombre).is_some()
+}
+
+/// Añade la escena copiando la estructura de «01 Juego automatico» (fondo, texto de espera,
+/// captura, micrófono y voces de Vesktop con sus pistas). Devuelve false si ya estaba.
+pub fn instalar_escena(
+    j: &mut Json,
+    e: &Escena,
+    uuid: &mut dyn FnMut() -> String,
+) -> Result<bool, String> {
+    if tiene_escena(j, e) {
+        return Ok(false);
+    }
+    let falta = |n: &str| format!("falta «{n}» en la colección de OBS");
+    let juego = fuente(j, PLANTILLA_JUEGO).ok_or_else(|| falta(PLANTILLA_JUEGO))?;
+    let texto = fuente(j, PLANTILLA_TEXTO).ok_or_else(|| falta(PLANTILLA_TEXTO))?;
+    let escena = fuente(j, PLANTILLA_ESCENA).ok_or_else(|| falta(PLANTILLA_ESCENA))?;
+    let viejo_juego = juego.get("uuid").cloned().unwrap_or(Json::Null);
+    let viejo_texto = texto.get("uuid").cloned().unwrap_or(Json::Null);
+
+    let mut nueva_fuente = juego.clone();
+    let uuid_fuente = uuid();
+    nueva_fuente["name"] = json!(e.fuente);
+    nueva_fuente["uuid"] = json!(uuid_fuente);
+    nueva_fuente["settings"] = json!({
+        "capture_mode": "window",
+        "window": e.ventana,
+        "priority": 2,
+        "capture_audio": true,
+        "capture_cursor": false,
+        "limit_framerate": true,
+        "capture_overlays": false,
+        "anti_cheat_hook": true,
+    });
+    nueva_fuente["volume"] = json!(1.0);
+    nueva_fuente["filters"] = json!([]);
+
+    let mut nuevo_texto = texto.clone();
+    let uuid_texto = uuid();
+    nuevo_texto["name"] = json!(e.texto);
+    nuevo_texto["uuid"] = json!(uuid_texto);
+    nuevo_texto["settings"]["text"] = json!(e.aviso);
+
+    let mut nueva_escena = escena.clone();
+    nueva_escena["name"] = json!(e.nombre);
+    nueva_escena["uuid"] = json!(uuid());
+    if let Some(items) = nueva_escena["settings"]["items"].as_array_mut() {
+        for it in items {
+            if it.get("source_uuid") == Some(&viejo_juego) {
+                it["source_uuid"] = json!(uuid_fuente);
+                it["name"] = json!(e.fuente);
+            } else if it.get("source_uuid") == Some(&viejo_texto) {
+                it["source_uuid"] = json!(uuid_texto);
+                it["name"] = json!(e.texto);
+            }
+        }
+    }
+    if let Some(h) = nueva_escena.get_mut("hotkeys") {
+        h["OBSBasic.SelectScene"] = json!([{"control": true, "alt": true, "key": e.tecla}]);
+    }
+    let fuentes = j["sources"]
+        .as_array_mut()
+        .ok_or("colección sin «sources»")?;
+    fuentes.push(nueva_fuente);
+    fuentes.push(nuevo_texto);
+    fuentes.push(nueva_escena);
+    if let Some(orden) = j.get_mut("scene_order").and_then(Json::as_array_mut) {
+        orden.push(json!({"name": e.nombre}));
+    }
+    Ok(true)
+}
+
+fn uuid_nuevo() -> String {
+    let b: [u8; 16] = rand::random();
+    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    format!(
+        "{}-{}-4{}-a{}-{}",
+        &h[0..8],
+        &h[8..12],
+        &h[13..16],
+        &h[17..20],
+        &h[20..32]
+    )
+}
+
+pub fn escena_instalada(e: &Escena) -> bool {
+    std::fs::read_to_string(ruta_coleccion())
+        .ok()
+        .and_then(|t| serde_json::from_str::<Json>(&t).ok())
+        .is_some_and(|j| tiene_escena(&j, e))
+}
+
+/// Instala la escena (OBS debe estar cerrado: al salir reescribe la colección). Respalda la
+/// colección en `D:\Respaldos\OBS-chiaki-<fecha>` (o junto a ella si no hay P:).
+pub fn instalar(e: &Escena) -> Result<Option<PathBuf>, String> {
+    if corriendo() {
+        return Err("OBS está abierto: no se puede tocar la colección".into());
+    }
+    let ruta = ruta_coleccion();
+    let texto =
+        std::fs::read_to_string(&ruta).map_err(|err| format!("{}: {err}", ruta.display()))?;
+    let mut j: Json = serde_json::from_str(&texto).map_err(|err| err.to_string())?;
+    if !instalar_escena(&mut j, e, &mut uuid_nuevo)? {
+        return Ok(None);
+    }
+    let base = if Path::new(r"D:\Respaldos").is_dir() {
+        PathBuf::from(r"D:\Respaldos")
+    } else {
+        ruta.parent().unwrap_or(Path::new(".")).to_path_buf()
+    };
+    let respaldo = base.join(format!("OBS-chiaki-{}", marca_tiempo()));
+    std::fs::create_dir_all(&respaldo).map_err(|err| err.to_string())?;
+    std::fs::write(respaldo.join(COLECCION_ARCHIVO), &texto).map_err(|err| err.to_string())?;
+    let nuevo = serde_json::to_string_pretty(&j).map_err(|err| err.to_string())?;
+    std::fs::write(&ruta, nuevo).map_err(|err| err.to_string())?;
+    Ok(Some(respaldo))
+}
+
+fn marca_tiempo() -> String {
+    let s = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    s.to_string()
+}
+
+// ------------------------------------------------------------------ perfil (ini)
+
+/// Valor `clave` de la sección `[seccion]` de un .ini de OBS.
+pub fn ini(texto: &str, seccion: &str, clave: &str) -> Option<String> {
+    let mut dentro = false;
+    for l in texto.lines() {
+        let l = l.trim();
+        if l.starts_with('[') {
+            dentro = l == format!("[{seccion}]");
+        } else if dentro {
+            if let Some((k, v)) = l.split_once('=') {
+                if k == clave {
+                    return Some(v.to_owned());
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Atajo de teclado de OBS.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Atajo {
+    pub vk: u16,
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
+}
+
+pub fn vk_de_obs(k: &str) -> Option<u16> {
+    let r = k.strip_prefix("OBS_KEY_")?;
+    if let Some(n) = r.strip_prefix('F').and_then(|n| n.parse::<u16>().ok()) {
+        if (1..=24).contains(&n) {
+            return Some(0x70 + n - 1);
+        }
+    }
+    let mut c = r.chars();
+    match (c.next(), c.next()) {
+        (Some(ch), None) if ch.is_ascii_uppercase() || ch.is_ascii_digit() => Some(ch as u16),
+        _ => None,
+    }
+}
+
+/// Primer atajo de `{"bindings":[{"key":"OBS_KEY_F11","control":true,...}]}`.
+pub fn atajo(valor: &str) -> Option<Atajo> {
+    let j: Json = serde_json::from_str(valor).ok()?;
+    let b = j.get("bindings")?.as_array()?.first()?;
+    let si = |k: &str| b.get(k).and_then(Json::as_bool).unwrap_or(false);
+    Some(Atajo {
+        vk: vk_de_obs(b.get("key")?.as_str()?)?,
+        ctrl: si("control"),
+        shift: si("shift"),
+        alt: si("alt"),
+    })
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Perfil {
+    pub nombre: String,
+    pub iniciar_grabacion: Option<Atajo>,
+    pub detener_grabacion: Option<Atajo>,
+    pub iniciar_bufer: Option<Atajo>,
+    pub detener_bufer: Option<Atajo>,
+    pub guardar_clip: Option<Atajo>,
+    pub carpeta: Option<PathBuf>,
+    pub segundos_bufer: Option<u32>,
+}
+
+pub fn perfil_de(t: &str) -> Perfil {
+    let avanzado = ini(t, "Output", "Mode").as_deref() == Some("Advanced");
+    let sal = if avanzado { "AdvOut" } else { "SimpleOutput" };
+    let a = |n: &str| ini(t, "Hotkeys", n).and_then(|v| atajo(&v));
+    Perfil {
+        nombre: ini(t, "General", "Name").unwrap_or_else(|| PERFIL_DIR.into()),
+        iniciar_grabacion: a("OBSBasic.StartRecording"),
+        detener_grabacion: a("OBSBasic.StopRecording"),
+        iniciar_bufer: a("OBSBasic.StartReplayBuffer"),
+        detener_bufer: a("OBSBasic.StopReplayBuffer"),
+        guardar_clip: a("OBSBasic.SaveReplayBuffer"),
+        carpeta: ini(t, sal, "RecFilePath")
+            .or_else(|| ini(t, sal, "FilePath"))
+            .map(|p| PathBuf::from(p.replace('/', r"\"))),
+        segundos_bufer: ini(t, sal, "RecRBTime").and_then(|v| v.parse().ok()),
+    }
+}
+
+pub fn perfil() -> Option<Perfil> {
+    std::fs::read_to_string(
+        carpeta_obs()
+            .join(r"basic\profiles")
+            .join(PERFIL_DIR)
+            .join("basic.ini"),
+    )
+    .ok()
+    .map(|t| perfil_de(&t))
+}
+
+// ------------------------------------------------------------------ estado
+
+/// Salidas de OBS en marcha según su registro.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Salidas {
+    pub grabando: bool,
+    pub bufer: bool,
+    pub transmitiendo: bool,
+    pub camara: bool,
+}
+
+impl Salidas {
+    /// Algo que no conviene cortar al cerrar OBS (aparte de lo que abrimos nosotros).
+    pub fn ajenas(&self) -> bool {
+        self.transmitiendo || self.camara
+    }
+}
+
+fn activa(log: &str, clave: &str) -> bool {
+    let ini = log.rfind(&format!("==== {clave} Start"));
+    let fin = log.rfind(&format!("==== {clave} Stop"));
+    match (ini, fin) {
+        (Some(i), Some(f)) => i > f,
+        (Some(_), None) => true,
+        _ => false,
+    }
+}
+
+pub fn salidas_de(log: &str) -> Salidas {
+    Salidas {
+        grabando: activa(log, "Recording"),
+        bufer: activa(log, "Replay Buffer"),
+        transmitiendo: activa(log, "Streaming"),
+        camara: activa(log, "Virtual Camera"),
+    }
+}
+
+/// Estado actual (registro más reciente de OBS). Sin OBS abierto, todo apagado.
+pub fn salidas() -> Salidas {
+    if !corriendo() {
+        return Salidas::default();
+    }
+    let Ok(dir) = std::fs::read_dir(carpeta_obs().join("logs")) else {
+        return Salidas::default();
+    };
+    dir.flatten()
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .max_by_key(|(t, _)| *t)
+        .and_then(|(_, p)| std::fs::read(p).ok())
+        .map(|b| salidas_de(&String::from_utf8_lossy(&b)))
+        .unwrap_or_default()
+}
+
+// ------------------------------------------------------------------ control
+
+/// Abre OBS en la bandeja, en la escena dada, grabando y/o con el búfer.
+pub fn abrir(e: &Escena, grabar: bool, bufer: bool) -> Result<(), String> {
+    let exe = exe().ok_or("OBS no está instalado")?;
+    let mut args: Vec<String> = vec![
+        "--collection".into(),
+        COLECCION.into(),
+        "--scene".into(),
+        e.nombre.into(),
+    ];
+    if let Some(p) = perfil() {
+        args.extend(["--profile".into(), p.nombre]);
+    }
+    if grabar {
+        args.push("--startrecording".into());
+    }
+    if bufer {
+        args.push("--startreplaybuffer".into());
+    }
+    args.extend([
+        "--minimize-to-tray".into(),
+        "--disable-shutdown-check".into(),
+        "--disable-missing-files-check".into(),
+    ]);
+    // OBS busca sus datos relativos a su carpeta.
+    std::process::Command::new(&exe)
+        .args(&args)
+        .current_dir(exe.parent().unwrap_or(Path::new(".")))
+        .spawn()
+        .map(|_| ())
+        .map_err(|err| format!("no se pudo abrir OBS: {err}"))
+}
+
+/// Pulsa un atajo global (OBS lee el estado de las teclas aunque el foco esté en chiaki).
+pub fn pulsar(a: Atajo) {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+        VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT,
+    };
+    let tecla = |vk: VIRTUAL_KEY, arriba: bool| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                wScan: 0,
+                dwFlags: if arriba {
+                    KEYEVENTF_KEYUP
+                } else {
+                    KEYBD_EVENT_FLAGS(0)
+                },
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    let mods: Vec<VIRTUAL_KEY> = [(a.ctrl, VK_CONTROL), (a.shift, VK_SHIFT), (a.alt, VK_MENU)]
+        .into_iter()
+        .filter_map(|(si, k)| si.then_some(k))
+        .collect();
+    let mut abajo: Vec<INPUT> = mods.iter().map(|&k| tecla(k, false)).collect();
+    abajo.push(tecla(VIRTUAL_KEY(a.vk), false));
+    let mut suelta = vec![tecla(VIRTUAL_KEY(a.vk), true)];
+    suelta.extend(mods.iter().rev().map(|&k| tecla(k, true)));
+    // SAFETY: arreglos de INPUT válidos con su tamaño real.
+    unsafe {
+        SendInput(&abajo, std::mem::size_of::<INPUT>() as i32);
+        // OBS sondea el teclado: mantener pulsado un momento.
+        std::thread::sleep(Duration::from_millis(120));
+        SendInput(&suelta, std::mem::size_of::<INPUT>() as i32);
+    }
+}
+
+/// Cierra OBS con WM_CLOSE a su ventana principal (aunque esté oculta en la bandeja).
+pub fn cerrar() {
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+    for h in proceso::ventanas(&proceso::pids("obs64.exe"), "OBS ") {
+        // SAFETY: mensaje de cierre normal.
+        unsafe {
+            let _ = PostMessageW(h, WM_CLOSE, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
+/// Video más nuevo de la carpeta modificado desde `desde`.
+pub fn video_nuevo(carpeta: &Path, desde: SystemTime) -> Option<PathBuf> {
+    std::fs::read_dir(carpeta)
+        .ok()?
+        .flatten()
+        .filter_map(|e| {
+            let m = e.metadata().ok()?;
+            let t = m.modified().ok()?;
+            let ext = e.path().extension()?.to_string_lossy().to_lowercase();
+            (m.is_file() && t >= desde && matches!(ext.as_str(), "mp4" | "mkv" | "mov"))
+                .then(|| (t, e.path()))
+        })
+        .max_by_key(|(t, _)| *t)
+        .map(|(_, p)| p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn coleccion() -> Json {
+        let item = |n: &str, u: &str| json!({"name": n, "source_uuid": u});
+        json!({
+            "scene_order": [{"name": "01 Juego automatico"}],
+            "sources": [
+                {"name": "Juego - captura automatica", "uuid": "g", "mixers": 195, "volume": 3.98,
+                 "settings": {"capture_mode": "any_fullscreen"}, "filters": [{"name": "x"}]},
+                {"name": "Esperando juego", "uuid": "t", "settings": {"text": "X"}},
+                {"name": "Microfono - FIFINE", "uuid": "m"},
+                {"name": "01 Juego automatico", "uuid": "s",
+                 "settings": {"items": [item("Esperando juego", "t"),
+                                        item("Juego - captura automatica", "g"),
+                                        item("Microfono - FIFINE", "m")]},
+                 "hotkeys": {"OBSBasic.SelectScene": [{"key": "OBS_KEY_1"}]}}
+            ]
+        })
+    }
+
+    #[test]
+    fn instala_la_escena_de_chiaki() {
+        let mut j = coleccion();
+        let mut n = 0;
+        let mut uuid = || {
+            n += 1;
+            format!("u{n}")
+        };
+        assert_eq!(instalar_escena(&mut j, &ESCENA_CHIAKI, &mut uuid), Ok(true));
+        assert_eq!(
+            instalar_escena(&mut j, &ESCENA_CHIAKI, &mut uuid),
+            Ok(false)
+        );
+        let f = fuente(&j, ESCENA_CHIAKI.fuente).unwrap();
+        assert_eq!(f["settings"]["window"], ESCENA_CHIAKI.ventana);
+        assert_eq!(f["mixers"], 195);
+        assert_eq!(f["volume"], 1.0);
+        let e = fuente(&j, ESCENA_CHIAKI.nombre).unwrap();
+        let usados: Vec<&str> = e["settings"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["source_uuid"].as_str().unwrap())
+            .collect();
+        assert_eq!(usados, ["u2", "u1", "m"]);
+        assert_eq!(e["hotkeys"]["OBSBasic.SelectScene"][0]["key"], "OBS_KEY_6");
+        assert_eq!(
+            fuente(&j, "01 Juego automatico").unwrap()["settings"]["items"][1]["source_uuid"],
+            "g"
+        );
+        assert!(instalar_escena(&mut json!({"sources": []}), &ESCENA_CHIAKI, &mut uuid).is_err());
+        assert_eq!(uuid_nuevo().len(), 36);
+    }
+
+    #[test]
+    fn lee_perfil_y_atajos() {
+        let t = "[General]\nName=Grabacion AV1\n[Output]\nMode=Advanced\n[AdvOut]\nRecFilePath=D:/Videos/OBS/Grabaciones\nRecRBTime=30\n[Hotkeys]\nOBSBasic.StartRecording={\"bindings\":[{\"key\":\"OBS_KEY_F8\",\"control\":true,\"shift\":true}]}\nOBSBasic.SaveReplayBuffer={\"bindings\":[{\"key\":\"OBS_KEY_F11\",\"control\":true,\"shift\":true}]}\n";
+        let p = perfil_de(t);
+        assert_eq!(p.nombre, "Grabacion AV1");
+        assert_eq!(p.segundos_bufer, Some(30));
+        assert_eq!(p.carpeta, Some(PathBuf::from(r"D:\Videos\OBS\Grabaciones")));
+        assert_eq!(
+            p.iniciar_grabacion,
+            Some(Atajo {
+                vk: 0x77,
+                ctrl: true,
+                shift: true,
+                alt: false
+            })
+        );
+        assert_eq!(p.guardar_clip.unwrap().vk, 0x7A);
+        assert_eq!(p.detener_bufer, None);
+        assert_eq!(vk_de_obs("OBS_KEY_6"), Some(b'6' as u16));
+        assert_eq!(vk_de_obs("OBS_KEY_NUMPLUS"), None);
+    }
+
+    #[test]
+    fn estado_desde_el_registro() {
+        assert_eq!(salidas_de(""), Salidas::default());
+        let s = salidas_de(
+            "==== Replay Buffer Start ====\n==== Recording Start ====\n==== Recording Stop ====\n==== Recording Start ====\n",
+        );
+        assert!(s.grabando && s.bufer && !s.transmitiendo && !s.ajenas());
+        let s = salidas_de("==== Virtual Camera Start ====\n==== Replay Buffer Start ====\n==== Replay Buffer Stop ====\n");
+        assert!(!s.bufer && s.camara && s.ajenas());
+    }
+}

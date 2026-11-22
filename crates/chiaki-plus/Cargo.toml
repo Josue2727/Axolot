@@ -1,0 +1,16 @@
+[package]
+name = "chiaki-plus"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Extras: importar PS-WRAP, grabación continua y clips con OBS, versión vertical (TikTok), Discord Rich Presence y ajustes de rendimiento"
+
+[dependencies]
+chiaki-core.workspace = true
+chiaki-settings.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+rand.workspace = true
+windows.workspace = true
+# Lectura del registro de PS-WRAP (QSettings en HKCU). Crate oficial de Microsoft.
+windows-registry = "0.6"

@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
+//! Extras sobre chiaki-rust (rama de Josue):
+//!
+//! - [`importar`]: pasa la consola registrada, los tokens PSN y los ajustes de PS-WRAP
+//!   (registro `HKCU\Software\PS-WRAP`) a `settings.ini`, sin volver a registrar.
+//! - [`grabacion`]: mientras hay stream, OBS graba siempre la partida y mantiene el búfer de
+//!   clips (F9 = últimos 30 s), con versión vertical automática ([`vertical`]).
+//! - [`presencia`]: Discord Rich Presence con el juego que corre en la PS5.
+//! - [`rendimiento`]: núcleos de rendimiento, sin EcoQoS y resolución de temporizador.
+//!
+//! Comentarios en español (los del resto del repo siguen en alemán).
+
+pub mod consola;
+pub mod discord;
+pub mod grabacion;
+pub mod importar;
+pub mod obs;
+pub mod presencia;
+pub mod proceso;
+pub mod rendimiento;
+pub mod vertical;
+
+/// Carpeta de datos de la app (`data\` junto al exe en modo portable).
+pub fn carpeta_datos() -> std::path::PathBuf {
+    chiaki_settings::app_paths::base_path().to_path_buf()
+}

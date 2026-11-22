@@ -42,6 +42,21 @@ use chiaki_app::cli::{self, Args, Parsed};
 
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
+    // Extra: `--importar-pswrap` copia consola registrada, tokens PSN y ajustes de PS-WRAP.
+    if argv.iter().any(|a| a == "--importar-pswrap") {
+        return importar_pswrap(argv.iter().any(|a| a == "--sin-dialogo"));
+    }
+    // Extra: `--conectar <consola>` va directo al stream (se quita antes del parser original).
+    let mut argv = argv;
+    if let Some(i) = argv.iter().position(|a| a == "--conectar") {
+        argv.remove(i);
+        let consola = if i < argv.len() && !argv[i].starts_with('-') {
+            argv.remove(i)
+        } else {
+            String::new()
+        };
+        chiaki_ui::plus::conectar_al_abrir(consola);
+    }
     match cli::parse(&argv) {
         Err(usage) => {
             // Wie QCommandLineParser::process(): Fehler + Hilfe, Exit 1.
@@ -82,6 +97,71 @@ fn real_main(args: Args) -> ExitCode {
             ExitCode::from(1)
         }
     }
+}
+
+/// Importa la configuración de PS-WRAP (registro) a `settings.ini` y lo cuenta en un
+/// cuadro de mensaje (la exe de release no tiene consola). Nunca muestra claves ni tokens.
+fn importar_pswrap(sin_dialogo: bool) -> ExitCode {
+    let (texto, ok) = match chiaki_settings::Settings::open(None) {
+        Err(e) => (format!("No se pudo abrir settings.ini: {e}"), false),
+        Ok(mut s) => match chiaki_plus::importar::importar(&mut s) {
+            Err(e) => (e, false),
+            Ok(inf) => match s.save() {
+                Err(e) => (format!("No se pudo guardar settings.ini: {e}"), false),
+                Ok(()) => {
+                    let mut t = format!(
+                        "Importado desde PS-WRAP:
+
+• Consolas: {}
+• Ajustes: {}
+• Sesión PSN: {}",
+                        if inf.consolas.is_empty() { "ninguna".to_owned() } else { inf.consolas.join(", ") },
+                        inf.ajustes,
+                        if inf.tokens_psn { "sí" } else { "no" }
+                    );
+                    for a in &inf.avisos {
+                        t.push_str(&format!("
+• {a}"));
+                    }
+                    (t, !inf.consolas.is_empty())
+                }
+            },
+        },
+    };
+    if sin_dialogo {
+        println!("{texto}");
+    } else {
+        mensaje(&texto, ok);
+    }
+    if ok {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(1)
+    }
+}
+
+#[cfg(windows)]
+fn mensaje(texto: &str, ok: bool) {
+    use windows::core::PCWSTR;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        MessageBoxW, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
+    };
+    let t: Vec<u16> = texto.encode_utf16().chain([0]).collect();
+    let c: Vec<u16> = "chiaki".encode_utf16().chain([0]).collect();
+    // SAFETY: cadenas terminadas en NUL que viven durante la llamada.
+    unsafe {
+        MessageBoxW(
+            None,
+            PCWSTR(t.as_ptr()),
+            PCWSTR(c.as_ptr()),
+            MB_OK | if ok { MB_ICONINFORMATION } else { MB_ICONWARNING },
+        );
+    }
+}
+
+#[cfg(not(windows))]
+fn mensaje(texto: &str, _ok: bool) {
+    eprintln!("{texto}");
 }
 
 /// `SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS)` — siehe

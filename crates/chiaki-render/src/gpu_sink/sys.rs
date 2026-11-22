@@ -31,7 +31,8 @@ use windows::Win32::Graphics::Direct3D11::{
     D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_RASTERIZER_DESC, D3D11_SAMPLER_DESC,
     D3D11_SDK_VERSION, D3D11_SHADER_RESOURCE_VIEW_DESC, D3D11_SHADER_RESOURCE_VIEW_DESC_0,
     D3D11_TEXTURE2D_DESC, D3D11_TEXTURE_ADDRESS_CLAMP,
-    D3D11_USAGE_DEFAULT, D3D11_VIEWPORT,
+    D3D11_USAGE_DEFAULT, D3D11_VIEWPORT, ID3D11Buffer, D3D11_BIND_CONSTANT_BUFFER,
+    D3D11_BUFFER_DESC,
 };
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::Graphics::Dxgi::Common::{
@@ -40,7 +41,7 @@ use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_FORMAT_UNKNOWN, DXGI_SAMPLE_DESC,
 };
 use windows::Win32::Graphics::Dxgi::{
-    CreateDXGIFactory2, IDXGIAdapter, IDXGIFactory2, IDXGIOutput, IDXGISwapChain1,
+    CreateDXGIFactory2, IDXGIAdapter, IDXGIDevice1, IDXGIFactory2, IDXGIOutput, IDXGISwapChain1,
     DXGI_CREATE_FACTORY_FLAGS, DXGI_MWA_NO_ALT_ENTER, DXGI_PRESENT, DXGI_SCALING_NONE,
     DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_EFFECT_FLIP_DISCARD,
     DXGI_USAGE_RENDER_TARGET_OUTPUT,
@@ -301,6 +302,11 @@ pub fn create_device_and_swapchain(hwnd: HWND, width: u32, height: u32) -> SysRe
         // Context für D3D11VA-Decode — MT-Protect serialisiert die Aufrufe.
         let mt: ID3D11Multithread = context.cast()?;
         let _ = mt.SetMultithreadProtected(BOOL(1));
+
+        // Extra (latencia): como mucho 1 frame en cola de la GPU (el valor por defecto es 3).
+        if let Ok(dxgi) = device.cast::<IDXGIDevice1>() {
+            let _ = dxgi.SetMaximumFrameLatency(1);
+        }
 
         let desc = DXGI_SWAP_CHAIN_DESC1 {
             Width: width,
@@ -579,6 +585,93 @@ float4 main(VSOut i) : SV_Target {
 }
 "#;
 
+/// Extra «nitidez»: NV12 → BGRA como `PS_NV12_SRC`, pero la luma se escala con
+/// Catmull-Rom (9 lecturas) y se afila con AMD FidelityFX CAS (contraste adaptativo, la
+/// base del RCAS de FSR 1). El croma sigue bilineal: el ojo apenas lo nota y no colorea
+/// los bordes.
+const PS_NV12_CAS_SRC: &str = r#"
+Texture2D    yTex    : register(t0);
+Texture2D    uvTex   : register(t1);
+SamplerState linSamp : register(s0);
+
+cbuffer Nitidez : register(b0) {
+    float2 texel;   // 1 / tamaño del video
+    float  fuerza;  // 0..1
+    float  _pad;
+};
+
+struct VSOut {
+    float4 pos : SV_POSITION;
+    float2 uv  : TEXCOORD0;
+};
+
+float Y(float2 p) { return yTex.SampleLevel(linSamp, p, 0).r; }
+
+// Catmull-Rom con 9 lecturas bilineales (técnica clásica de MJP).
+float catmull(float2 uv) {
+    float2 pos = uv / texel;
+    float2 t1 = floor(pos - 0.5) + 0.5;
+    float2 f = pos - t1;
+    float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    float2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    float2 w3 = f * f * (-0.5 + 0.5 * f);
+    float2 w12 = w1 + w2;
+    float2 p0 = (t1 - 1.0) * texel;
+    float2 p3 = (t1 + 2.0) * texel;
+    float2 p12 = (t1 + w2 / w12) * texel;
+    float r = 0.0;
+    r += Y(float2(p0.x,  p0.y))  * w0.x  * w0.y;
+    r += Y(float2(p12.x, p0.y))  * w12.x * w0.y;
+    r += Y(float2(p3.x,  p0.y))  * w3.x  * w0.y;
+    r += Y(float2(p0.x,  p12.y)) * w0.x  * w12.y;
+    r += Y(float2(p12.x, p12.y)) * w12.x * w12.y;
+    r += Y(float2(p3.x,  p12.y)) * w3.x  * w12.y;
+    r += Y(float2(p0.x,  p3.y))  * w0.x  * w3.y;
+    r += Y(float2(p12.x, p3.y))  * w12.x * w3.y;
+    r += Y(float2(p3.x,  p3.y))  * w3.x  * w3.y;
+    return r;
+}
+
+float4 main(VSOut i) : SV_Target {
+    float c = catmull(i.uv);
+    float n = Y(i.uv + float2(0.0, -texel.y));
+    float s = Y(i.uv + float2(0.0,  texel.y));
+    float w = Y(i.uv + float2(-texel.x, 0.0));
+    float e = Y(i.uv + float2( texel.x, 0.0));
+    float mn = min(c, min(min(n, s), min(e, w)));
+    float mx = max(c, max(max(n, s), max(e, w)));
+    // CAS: cuanto menos margen hasta 0/1, menos se afila (sin halos ni ruido realzado).
+    float amp = sqrt(saturate(min(mn, 1.0 - mx) / max(mx, 1e-5)));
+    float peso = amp * (-1.0 / lerp(8.0, 5.0, fuerza));
+    float y = saturate((c + peso * (n + s + e + w)) / (1.0 + 4.0 * peso));
+    // El escalado Catmull-Rom puede pasarse: lo limitamos a los vecinos.
+    y = clamp(y, mn, mx);
+
+    float2 uv = uvTex.Sample(linSamp, i.uv).rg;
+    float u = uv.x - 0.5;
+    float v = uv.y - 0.5;
+    float k = 1.164383 * (y - 0.062745);
+    float r = k + 1.596027 * v;
+    float g = k - 0.391762 * u - 0.812968 * v;
+    float b = k + 2.017234 * u;
+    return float4(r, g, b, 1.0);
+}
+"#;
+
+/// Fuerza de la nitidez (0 = apagada), en bits de `f32`. La pone la UI.
+static NITIDEZ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Extra: nitidez estilo FSR/CAS del video (0.0 = apagada, 1.0 = máxima). Vale en caliente.
+pub fn set_nitidez(fuerza: f32) {
+    let f = if fuerza.is_finite() { fuerza.clamp(0.0, 1.0) } else { 0.0 };
+    NITIDEZ.store(f.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn nitidez() -> f32 {
+    f32::from_bits(NITIDEZ.load(std::sync::atomic::Ordering::Relaxed))
+}
+
 /// VSR-Interop-Pfad: R8G8B8A8-Textur mit NVCV_RGBA-Bytes — direktes Sampling,
 /// kein Swizzle (siehe create_rgba_texture-Kommentar).
 const PS_RGBA_PASSTHROUGH_SRC: &str = r#"
@@ -601,6 +694,9 @@ pub struct Shaders {
     pub ps_nv12: ID3D11PixelShader,
     pub ps_bgra: ID3D11PixelShader,
     pub sampler: ID3D11SamplerState,
+    /// Extra: NV12 con escalado Catmull-Rom + CAS, y su constante (texel, fuerza).
+    pub ps_nv12_cas: ID3D11PixelShader,
+    pub nitidez_cb: ID3D11Buffer,
 }
 
 pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
@@ -665,6 +761,25 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
             Some(&mut ps_bgra),
         )?;
 
+        let cas_blob = compile(PS_NV12_CAS_SRC, "ps_5_0")?;
+        let mut ps_nv12_cas: Option<ID3D11PixelShader> = None;
+        device.CreatePixelShader(
+            std::slice::from_raw_parts(
+                cas_blob.GetBufferPointer() as *const u8,
+                cas_blob.GetBufferSize(),
+            ),
+            None::<&ID3D11ClassLinkage>,
+            Some(&mut ps_nv12_cas),
+        )?;
+        let cb_desc = D3D11_BUFFER_DESC {
+            ByteWidth: 16,
+            Usage: D3D11_USAGE_DEFAULT,
+            BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
+            ..Default::default()
+        };
+        let mut nitidez_cb: Option<ID3D11Buffer> = None;
+        device.CreateBuffer(&cb_desc, None, Some(&mut nitidez_cb))?;
+
         let sampler_desc = D3D11_SAMPLER_DESC {
             Filter: D3D11_FILTER_MIN_MAG_MIP_LINEAR,
             AddressU: D3D11_TEXTURE_ADDRESS_CLAMP,
@@ -687,6 +802,10 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
             ps_bgra: ps_bgra
                 .ok_or_else(|| SysError::Message("CreatePixelShader(bgra): null".into()))?,
             sampler: sampler.ok_or_else(|| SysError::Message("CreateSamplerState: null".into()))?,
+            ps_nv12_cas: ps_nv12_cas
+                .ok_or_else(|| SysError::Message("CreatePixelShader(nv12 cas): null".into()))?,
+            nitidez_cb: nitidez_cb
+                .ok_or_else(|| SysError::Message("CreateBuffer(nitidez): null".into()))?,
         })
     }
 }
@@ -775,7 +894,22 @@ pub fn draw_and_present(
             d3d.context.RSSetState(Some(&d3d.rasterizer));
             d3d.context.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             d3d.context.VSSetShader(Some(&shaders.vs), None);
+            let fuerza = nitidez();
             let ps = match source {
+                DrawSource::Nv12(..) if fuerza > 0.0 => {
+                    let k: [f32; 4] = [1.0 / vw, 1.0 / vh, fuerza, 0.0];
+                    d3d.context.UpdateSubresource(
+                        &shaders.nitidez_cb,
+                        0,
+                        None,
+                        k.as_ptr().cast(),
+                        0,
+                        0,
+                    );
+                    d3d.context
+                        .PSSetConstantBuffers(0, Some(&[Some(shaders.nitidez_cb.clone())]));
+                    &shaders.ps_nv12_cas
+                }
                 DrawSource::Nv12(..) => &shaders.ps_nv12,
                 DrawSource::Rgba(..) => &shaders.ps_bgra,
             };

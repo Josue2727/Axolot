@@ -22,6 +22,7 @@ pub mod components;
 pub mod icons;
 pub mod motion;
 pub mod pages;
+pub mod plus;
 pub mod psn_login;
 pub mod theme;
 
@@ -59,11 +60,17 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
         profile.as_deref().unwrap_or(""),
     );
 
+    // Extras: núcleos P, sin EcoQoS, temporizador 1 ms (lo que hacía el vigía de PS-WRAP).
+    if settings.lock().map(|s| s.plus_rendimiento()).unwrap_or(true) {
+        tracing::info!("plus: rendimiento: {}", chiaki_plus::rendimiento::aplicar());
+    }
+
     Application::new().with_assets(icons::IconAssets).run(move |cx: &mut gpui::App| {
         let backend_for_quit = backend.clone();
         cx.on_app_quit(move |_cx| {
             let backend = backend_for_quit.clone();
             async move {
+                crate::plus::al_salir();
                 backend.shutdown();
             }
         })
@@ -113,6 +120,8 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
                         return false; // Fenster bleibt offen.
                     }
                     // Kein Stream: Schließen = App-Ende; bounded Teardown zuerst.
+                    // Extras: parar la grabación de OBS que abrimos (si no, sigue grabando).
+                    crate::plus::al_salir();
                     backend_for_close.shutdown_bounded(Duration::from_secs(4));
                     true
                 });

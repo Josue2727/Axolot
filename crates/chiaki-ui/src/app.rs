@@ -94,7 +94,12 @@ impl AppShell {
         {
             Route::Stream(HostId::Address { host: "Fake stream".into() })
         } else {
-            Route::Home
+            // Extra: `chiaki --conectar <consola>` (acceso directo «Jugar PS5»).
+            let pedida = {
+                let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
+                crate::plus::consola_al_abrir(&s)
+            };
+            pedida.map(Route::Stream).unwrap_or(Route::Home)
         };
 
         Self {
@@ -261,6 +266,9 @@ impl AppShell {
 
     /// 1×/Frame: Backend-Event-Queue leeren und anwenden.
     pub fn apply_events(&mut self, cx: &mut Context<Self>) {
+        for toast in crate::plus::toasts() {
+            self.push_toast(toast, cx);
+        }
         let events = self.backend.poll_events();
         if events.is_empty() {
             return;
