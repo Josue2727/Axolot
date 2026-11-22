@@ -21,6 +21,7 @@ pub(crate) fn sections(
     let app_id = s.plus_discord_app_id();
     let upscaler = s.plus_upscaler();
     let fuerza = s.plus_nitidez();
+    let viveza = s.plus_viveza().clamp(0.0, 1.0);
     let rendimiento = s.plus_rendimiento();
     let tearing = s.plus_tearing();
     let reacciones = s.plus_reacciones();
@@ -273,6 +274,29 @@ pub(crate) fn sections(
         format!("{fuerza:.2}"),
         |v, s| {
             s.set_plus_nitidez((v * 20.0).round() / 20.0);
+            crate::plus::aplicar_nitidez(s);
+        },
+    ));
+    imagen.push(slider_row(
+        "plus-viveza",
+        "Viveza del color",
+        Some(
+            "Satura los colores apagados sin quemar los intensos. 0 = fiel a la PS5; \
+             la matriz de color (BT.709) y el tramado anti-bandas van siempre",
+        ),
+        "color viveza saturacion vibrance colores vivos",
+        true,
+        viveza,
+        0.0,
+        1.0,
+        0.05,
+        if viveza == 0.0 {
+            "Fiel".to_owned()
+        } else {
+            format!("{viveza:.2}")
+        },
+        |v, s| {
+            s.set_plus_viveza((v * 20.0).round() / 20.0);
             crate::plus::aplicar_nitidez(s);
         },
     ));

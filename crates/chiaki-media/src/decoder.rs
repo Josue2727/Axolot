@@ -946,6 +946,18 @@ impl Decoder {
             self.timing.duration_secs()
         };
 
+        // Extra: colorimetría del stream para el renderizador GPU (BT.709 en HD).
+        let color = crate::colorimetria::desde_ffmpeg(frame.colorspace, frame.color_range, height);
+        if crate::colorimetria::anotar(color) {
+            tracing::info!(
+                "plus: video {} rango {} (colorspace {}, range {})",
+                color.matriz.nombre(),
+                if color.completo { "completo" } else { "TV" },
+                frame.colorspace,
+                frame.color_range
+            );
+        }
+
         Ok(DecodedFrame {
             width,
             height,

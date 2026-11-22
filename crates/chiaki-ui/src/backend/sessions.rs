@@ -943,7 +943,13 @@ impl SessionManager {
             let use_gpu = match want.as_str() {
                 "cpu" => false,
                 "gpu" => true,
-                _ => media.nv_vsr || matches!(media.hw_backend, HwBackend::D3D11Va),
+                // Extra (plus): con el decodificador en "auto" también va por D3D11VA
+                // directo a la gráfica; antes "auto" bajaba cada frame a la RAM y lo
+                // pintaba por CPU (más latencia, sin nitidez ni tearing).
+                _ => {
+                    media.nv_vsr
+                        || matches!(media.hw_backend, HwBackend::D3D11Va | HwBackend::Auto)
+                }
             };
             if use_gpu {
                 let (w, h) = (
