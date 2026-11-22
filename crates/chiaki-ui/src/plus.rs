@@ -5,13 +5,13 @@
 
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use chiaki_plus::grabacion::{self, Grabacion};
 use chiaki_plus::presencia::Presencia;
 
-use crate::backend::sessions::{video_profile_for, ConnectRequest};
+use crate::backend::sessions::{video_profile_for, ConnectRequest, StreamTelemetry};
 use crate::backend::Backend;
 use crate::components::{ToastData, ToastKind};
 
@@ -124,8 +124,54 @@ pub fn aplicar_nitidez(s: &chiaki_settings::Settings) {
     );
 }
 
+/// Telemetría de la sesión en curso y cuándo empezó (para el resumen de calidad).
+static CALIDAD: Mutex<Option<(Arc<StreamTelemetry>, std::time::Instant)>> = Mutex::new(None);
+/// Avisos propios de este puente (además de los de la grabación).
+static AVISOS: Mutex<Vec<ToastData>> = Mutex::new(Vec::new());
+
+/// La vista del stream ya tiene la telemetría: empieza a contar la sesión.
+pub fn seguir_calidad(t: &Arc<StreamTelemetry>) {
+    let mut c = CALIDAD.lock().unwrap_or_else(|e| e.into_inner());
+    if c.as_ref().is_none_or(|(v, _)| !Arc::ptr_eq(v, t)) {
+        *c = Some((Arc::clone(t), std::time::Instant::now()));
+    }
+}
+
+/// Resumen de calidad de la sesión que termina (toast + `data\calidad.jsonl`).
+fn resumir_calidad() {
+    let Some((t, desde)) = CALIDAD.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        return;
+    };
+    let c = chiaki_plus::calidad::Contadores {
+        bytes: t.video_bytes.load(Ordering::Relaxed),
+        frames: t.video_frames.load(Ordering::Relaxed),
+        perdidos: t.video_frames_lost.load(Ordering::Relaxed),
+        cortes_audio: t.audio_underflows.load(Ordering::Relaxed),
+    };
+    let Some(r) = chiaki_plus::calidad::resumir(c, desde.elapsed()) else {
+        return;
+    };
+    tracing::info!("plus: calidad: {} ({c:?})", r.texto());
+    chiaki_plus::calidad::guardar(&r);
+    let mut texto = r.texto();
+    if let Some(consejo) = r.consejo() {
+        texto = format!("{texto}. {consejo}");
+    }
+    let mut toast = ToastData::new(
+        if r.con_problemas() {
+            ToastKind::Warn
+        } else {
+            ToastKind::Success
+        },
+        texto,
+    );
+    toast.timeout = Duration::from_secs(if r.con_problemas() { 10 } else { 6 });
+    AVISOS.lock().unwrap_or_else(|e| e.into_inner()).push(toast);
+}
+
 /// El stream terminó (Quit, X o vuelta al inicio). Idempotente.
 pub fn al_terminar() {
+    resumir_calidad();
     if !ACTIVA.swap(false, Ordering::SeqCst) {
         return;
     }
@@ -153,24 +199,24 @@ pub fn guardar_clip() {
 
 /// Avisos pendientes de los hilos, como toasts.
 pub fn toasts() -> Vec<ToastData> {
+    let mut v: Vec<ToastData> =
+        std::mem::take(&mut *AVISOS.lock().unwrap_or_else(|e| e.into_inner()));
     let Some(g) = GRABACION.get() else {
-        return Vec::new();
+        return v;
     };
-    g.avisos()
-        .into_iter()
-        .map(|a| {
-            let mut t = ToastData::new(
-                if a.error {
-                    ToastKind::Warn
-                } else {
-                    ToastKind::Success
-                },
-                a.texto,
-            );
-            t.timeout = Duration::from_secs(if a.error { 6 } else { 3 });
-            t
-        })
-        .collect()
+    v.extend(g.avisos().into_iter().map(|a| {
+        let mut t = ToastData::new(
+            if a.error {
+                ToastKind::Warn
+            } else {
+                ToastKind::Success
+            },
+            a.texto,
+        );
+        t.timeout = Duration::from_secs(if a.error { 6 } else { 3 });
+        t
+    }));
+    v
 }
 
 #[cfg(test)]

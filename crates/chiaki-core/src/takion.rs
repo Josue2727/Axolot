@@ -46,11 +46,33 @@ use crate::stoppipe::StopPipe;
 use crate::takionsendbuffer::{TakionSendBuffer, TAKION_SEND_BUFFER_SIZE};
 use crate::time::{now_ms, now_us};
 
+/// Extra (plus): el hilo que recibe el video va con prioridad alta para que Windows lo
+/// atienda antes que tareas de fondo (menos paquetes perdidos con la CPU ocupada).
+/// Única excepción a `deny(unsafe_code)` aquí, como en `sock.rs`: una llamada Win32.
+#[allow(unsafe_code)]
+fn prioridad_alta_del_hilo() {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Threading::{
+            GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_HIGHEST,
+        };
+        // SAFETY: pseudo-handle del hilo actual; solo cambia su prioridad.
+        let r = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) };
+        if let Err(e) = r {
+            tracing::warn!("Takion: no se pudo subir la prioridad del hilo: {e}");
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Konstanten (takion.c)
 // ---------------------------------------------------------------------------
 
 const TAKION_A_RWND: u32 = 0x19000;
+/// Extra (plus): búfer del socket UDP. El original usaba `TAKION_A_RWND` (100 KB ≈ 8 ms a
+/// 100 Mbps): una pausa corta del hilo bastaba para perder paquetes (pixelado y la PS5
+/// baja el bitrate). 4 MB ≈ 330 ms. `a_rwnd` del protocolo no cambia.
+const TAKION_SOCK_RCVBUF: usize = 4 * 1024 * 1024;
 const TAKION_OUTBOUND_STREAMS: u16 = 0x64;
 const TAKION_INBOUND_STREAMS: u16 = 0x64;
 
@@ -783,7 +805,7 @@ impl Takion {
         // ---- Socket ----
         let (sock, close_socket) = match sock_ {
             Some(s) => {
-                let rcvbuf_val = TAKION_A_RWND as usize;
+                let rcvbuf_val = TAKION_SOCK_RCVBUF;
                 sock::set_recv_buffer_size(&s, rcvbuf_val)?;
                 sock::set_dont_fragment(&s, info.ip_dontfrag)?;
                 if info.ip_dontfrag {
@@ -813,7 +835,7 @@ impl Takion {
                     "0.0.0.0:0".parse().unwrap()
                 };
                 let opts = sock::UdpSocketOptions {
-                    recv_buffer_size: Some(TAKION_A_RWND as usize),
+                    recv_buffer_size: Some(TAKION_SOCK_RCVBUF),
                     dont_fragment: info.ip_dontfrag,
                     ..Default::default()
                 };
@@ -858,7 +880,10 @@ impl Takion {
         let shared_thread = Arc::clone(&shared);
         let thread = std::thread::Builder::new()
             .name("Chiaki Takion".to_owned())
-            .spawn(move || takion_thread_func(shared_thread))
+            .spawn(move || {
+                prioridad_alta_del_hilo();
+                takion_thread_func(shared_thread)
+            })
             .map_err(|_| ChiakiError::Thread)?;
 
         Ok(Takion {
@@ -2171,4 +2196,23 @@ fn wait_with_packets<'a>(
         .wait_timeout(guard, Duration::from_millis(crate::takionsendbuffer::TAKION_DATA_RESEND_WAKEUP_TIMEOUT_MS))
         .unwrap_or_else(PoisonError::into_inner);
     g
+}
+
+#[cfg(test)]
+mod pruebas_plus {
+    use super::*;
+
+    /// Extra (plus): Windows acepta el búfer grande del socket de video.
+    #[test]
+    fn socket_de_video_con_bufer_de_4_mb() {
+        let opts = sock::UdpSocketOptions {
+            recv_buffer_size: Some(TAKION_SOCK_RCVBUF),
+            ..Default::default()
+        };
+        let s = sock::create_udp_socket("127.0.0.1:0".parse().unwrap(), &opts).unwrap();
+        assert!(sock::recv_buffer_size(&s).unwrap() >= TAKION_SOCK_RCVBUF);
+        // El valor del protocolo sigue siendo el original.
+        assert_eq!(TAKION_A_RWND, 0x19000);
+        prioridad_alta_del_hilo();
+    }
 }
