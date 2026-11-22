@@ -116,6 +116,7 @@ pub fn aplicar_nitidez(s: &chiaki_settings::Settings) {
         chiaki_render::gpu_sink::sys::set_tearing(s.plus_tearing());
         chiaki_render::gpu_sink::sys::set_viveza(s.plus_viveza() as f32);
     }
+    chiaki_input::atajos::set_activos(s.plus_atajos_mando());
     tracing::info!(
         "plus: nitidez del video {f:.2} · viveza {:.2} · sin espera de refresco: {}",
         s.plus_viveza(),

@@ -147,6 +147,8 @@ pub struct GamepadManager {
     states: Arc<Mutex<HashMap<DeviceId, ControllerState>>>,
     infos: Arc<Mutex<HashMap<DeviceId, GamepadDeviceInfo>>>,
     mic_pushed: Arc<Mutex<HashMap<DeviceId, bool>>>,
+    /// Extra: atajos de botones PS para mandos XInput (ver `crate::atajos`).
+    atajos: Arc<Mutex<HashMap<DeviceId, crate::atajos::Atajos>>>,
     rumble_tx: mpsc::Sender<RumbleCmd>,
     rumble_rx: Arc<Mutex<mpsc::Receiver<RumbleCmd>>>,
     running: Arc<AtomicBool>,
@@ -163,10 +165,25 @@ impl GamepadManager {
             states: Arc::new(Mutex::new(HashMap::new())),
             infos: Arc::new(Mutex::new(HashMap::new())),
             mic_pushed: Arc::new(Mutex::new(HashMap::new())),
+            atajos: Arc::new(Mutex::new(HashMap::new())),
             rumble_tx,
             rumble_rx: Arc::new(Mutex::new(rumble_rx)),
             running: Arc::new(AtomicBool::new(false)),
         })
+    }
+
+    /// Extra: aplica los atajos de botones PS (Select = panel, Select+Start = PS…) si están
+    /// activos. Todos los mandos de gilrs son XInput en Windows (los de Sony van por HID).
+    fn traducir(&self, device: &DeviceId, crudo: ControllerState) -> ControllerState {
+        let mut atajos = self.atajos.lock().expect("atajos poisoned");
+        if !crate::atajos::activos() {
+            atajos.remove(device);
+            return crudo;
+        }
+        atajos
+            .entry(device.clone())
+            .or_default()
+            .procesar(crudo, std::time::Instant::now())
     }
 
     /// Liest alle pending Rumble-Kommandos (Internal).
@@ -197,7 +214,7 @@ impl GamepadManager {
                 EventType::Connected => {
                     let gp = gilrs.gamepad(id);
                     let info = info_from_gilrs(&gp);
-                    let state = build_state(&gp);
+                    let state = self.traducir(&device, build_state(&gp));
                     self.states
                         .lock()
                         .expect("states poisoned")
@@ -221,6 +238,7 @@ impl GamepadManager {
                         .lock()
                         .expect("infos poisoned")
                         .remove(&device);
+                    self.atajos.lock().expect("atajos poisoned").remove(&device);
                     events.push(GamepadEvent::Disconnected(device));
                 }
                 EventType::ButtonPressed(..)
@@ -247,7 +265,7 @@ impl GamepadManager {
                         continue;
                     }
                     if let Some(gp) = gilrs.connected_gamepad(id) {
-                        let state = build_state(&gp);
+                        let state = self.traducir(&device, build_state(&gp));
                         let mut states = self.states.lock().expect("states poisoned");
                         let changed = states
                             .get(&device)
@@ -265,6 +283,26 @@ impl GamepadManager {
                 EventType::ButtonRepeated(..) | EventType::ForceFeedbackEffectCompleted => {}
                 // #[non_exhaustive]
                 _ => {}
+            }
+        }
+
+        // Extra: temporizador de los atajos (clic del panel sin eventos del mando).
+        let ahora = std::time::Instant::now();
+        let pendientes: Vec<(DeviceId, ControllerState)> = self
+            .atajos
+            .lock()
+            .expect("atajos poisoned")
+            .iter_mut()
+            .filter(|(_, a)| a.pendiente())
+            .map(|(d, a)| (d.clone(), a.calcular(ahora)))
+            .collect();
+        for (device, state) in pendientes {
+            let mut states = self.states.lock().expect("states poisoned");
+            if states.get(&device).is_some_and(|old| !old.equals(&state)) {
+                states.insert(device.clone(), state);
+                if !dirty.contains(&device) {
+                    dirty.push(device);
+                }
             }
         }
 
@@ -382,6 +420,7 @@ impl GamepadManager {
             states: Arc::clone(&self.states),
             infos: Arc::clone(&self.infos),
             mic_pushed: Arc::clone(&self.mic_pushed),
+            atajos: Arc::clone(&self.atajos),
             rumble_tx: self.rumble_tx.clone(),
             rumble_rx: Arc::clone(&self.rumble_rx),
             running: Arc::clone(&self.running),

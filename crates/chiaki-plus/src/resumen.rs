@@ -42,20 +42,40 @@ pub fn tramos(marcas: &[Duration], total: Option<Duration>) -> Vec<(Duration, Du
     unidos.into_iter().map(|(a, b)| (a, b - a)).collect()
 }
 
-/// Audio de la entrada `i` según la elección (igual que la versión TikTok).
-fn audio_de(i: usize, a: Audio, pistas: usize) -> (Option<String>, String) {
-    let (f, etiqueta) = vertical::audio(a, pistas);
-    match f {
-        Some(f) => (
-            Some(
-                f.replace("[0:", &format!("[{i}:"))
-                    .replace("[a]", &format!("[a{i}]")),
-            ),
-            format!("[a{i}]"),
-        ),
-        None if etiqueta.is_empty() => (None, String::new()),
-        None => (None, format!("[{i}:{}]", etiqueta.trim_start_matches("0:"))),
+/// Capítulos del resumen: inicio de cada tramo en el video final.
+pub fn capitulos(tramos: &[(Duration, Duration)]) -> Vec<(Duration, Duration)> {
+    let mut t = Duration::ZERO;
+    tramos
+        .iter()
+        .map(|(_, d)| {
+            let c = (t, t + *d);
+            t += *d;
+            c
+        })
+        .collect()
+}
+
+/// Archivo FFMETADATA con un capítulo «Momento N» por tramo.
+pub fn ffmetadata(tramos: &[(Duration, Duration)]) -> String {
+    let mut s = String::from(";FFMETADATA1\n");
+    for (n, (a, b)) in capitulos(tramos).iter().enumerate() {
+        s.push_str(&format!(
+            "[CHAPTER]\nTIMEBASE=1/1000\nSTART={}\nEND={}\ntitle=Momento {}\n",
+            a.as_millis(),
+            b.as_millis(),
+            n + 1
+        ));
     }
+    s
+}
+
+/// Capítulos para pegar en la descripción de YouTube («00:00 Momento 1»…).
+pub fn capitulos_youtube(tramos: &[(Duration, Duration)]) -> String {
+    capitulos(tramos)
+        .iter()
+        .enumerate()
+        .map(|(n, (a, _))| format!("{} Momento {}\n", crate::marcas::tiempo(*a), n + 1))
+        .collect()
 }
 
 pub fn argumentos(
@@ -65,6 +85,7 @@ pub fn argumentos(
     a: Audio,
     pistas: usize,
     hardware: bool,
+    metadatos: Option<&Path>,
 ) -> Vec<OsString> {
     let mut v: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-y"]
         .iter()
@@ -78,6 +99,10 @@ pub fn argumentos(
         v.push("-i".into());
         v.push(entrada.into());
     }
+    if let Some(m) = metadatos {
+        v.push("-i".into());
+        v.push(m.into());
+    }
     let mut grafo = String::new();
     let mut concat = String::new();
     let con_audio = pistas > 0;
@@ -90,16 +115,12 @@ pub fn argumentos(
         ));
         concat.push_str(&format!("[v{i}]"));
         if con_audio {
-            let (f, etiqueta) = audio_de(i, a, pistas);
-            let origen = if let Some(f) = f {
+            if let Some(f) = vertical::grafo_audio(a, pistas, i, &format!("a{i}"), false) {
                 grafo.push_str(&f);
                 grafo.push(';');
-                etiqueta
-            } else {
-                etiqueta
-            };
+            }
             grafo.push_str(&format!(
-                "{origen}asetpts=PTS-STARTPTS,aresample=48000,\
+                "[a{i}]asetpts=PTS-STARTPTS,aresample=48000,\
                  afade=t=in:st=0:d={FUNDIDO},afade=t=out:st={fin:.3}:d={FUNDIDO}[s{i}];"
             ));
             concat.push_str(&format!("[s{i}]"));
@@ -109,8 +130,12 @@ pub fn argumentos(
         "{concat}concat=n={}:v=1:a={}[v]{}",
         tramos.len(),
         u8::from(con_audio),
-        if con_audio { "[a]" } else { "" }
+        if con_audio { "[ac]" } else { "" }
     ));
+    // Volumen estándar sobre el resumen entero (no tramo a tramo).
+    if con_audio {
+        grafo.push_str(&format!(";[ac]{},aresample=48000[a]", vertical::VOLUMEN));
+    }
     for x in ["-filter_complex", &grafo, "-map", "[v]"] {
         v.push(x.into());
     }
@@ -133,12 +158,21 @@ pub fn argumentos(
         "aac",
         "-b:a",
         "192k",
+        // Sin metadatos de OBS; los capítulos (con su título) salen del FFMETADATA.
         "-map_metadata",
-        "-1",
+        if metadatos.is_some() { "TRAMOS" } else { "-1" },
+        "-map_chapters",
+        if metadatos.is_some() { "TRAMOS" } else { "-1" },
         "-movflags",
         "+faststart",
     ]) {
         v.push(x.into());
+    }
+    let n = tramos.len().to_string();
+    for x in v.iter_mut() {
+        if x == "TRAMOS" {
+            *x = n.clone().into();
+        }
     }
     v.push(salida.into());
     v
@@ -153,6 +187,15 @@ pub fn ruta_resumen(video: &Path) -> PathBuf {
     video.with_file_name(format!("{base} resumen.mp4"))
 }
 
+/// `AV1_x resumen.mp4` → `AV1_x resumen capítulos.txt`.
+pub fn ruta_capitulos(resumen: &Path) -> PathBuf {
+    let base = resumen
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    resumen.with_file_name(format!("{base} capítulos.txt"))
+}
+
 /// Crea el resumen (a prioridad baja, sin ventana).
 pub fn crear(video: &Path, marcas: &[Duration], a: Audio) -> Result<PathBuf, String> {
     let ff = vertical::ffmpeg().ok_or("no encontré ffmpeg")?;
@@ -162,10 +205,20 @@ pub fn crear(video: &Path, marcas: &[Duration], a: Audio) -> Result<PathBuf, Str
     }
     let salida = ruta_resumen(video);
     let pistas = vertical::pistas_de_audio(&ff, video);
+    let meta = std::env::temp_dir().join(format!("chiaki-capitulos-{}.txt", std::process::id()));
+    let meta = std::fs::write(&meta, ffmetadata(&t)).ok().map(|()| meta);
     let mut error = String::new();
     for hardware in [true, false] {
         let o = Command::new(&ff)
-            .args(argumentos(video, &salida, &t, a, pistas, hardware))
+            .args(argumentos(
+                video,
+                &salida,
+                &t,
+                a,
+                pistas,
+                hardware,
+                meta.as_deref(),
+            ))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped())
@@ -173,6 +226,10 @@ pub fn crear(video: &Path, marcas: &[Duration], a: Audio) -> Result<PathBuf, Str
             .output()
             .map_err(|e| format!("ffmpeg: {e}"))?;
         if o.status.success() && salida.is_file() {
+            if let Some(m) = &meta {
+                let _ = std::fs::remove_file(m);
+            }
+            let _ = std::fs::write(ruta_capitulos(&salida), capitulos_youtube(&t));
             return Ok(salida);
         }
         error = String::from_utf8_lossy(&o.stderr)
@@ -278,6 +335,16 @@ mod tests {
     }
 
     #[test]
+    fn capitulos_del_resumen() {
+        let t = tramos(&[s(60), s(300), s(315)], None);
+        assert_eq!(t, vec![(s(40), s(24)), (s(280), s(39))]);
+        assert_eq!(capitulos_youtube(&t), "00:00 Momento 1\n00:24 Momento 2\n");
+        let m = ffmetadata(&t);
+        assert!(m.starts_with(";FFMETADATA1\n[CHAPTER]"));
+        assert!(m.contains("START=24000\nEND=63000\ntitle=Momento 2"));
+    }
+
+    #[test]
     fn ida_y_vuelta_del_proceso() {
         let v = Path::new(r"D:\V\AV1_x.mp4");
         let m = [Duration::from_millis(61_500), s(300)];
@@ -315,24 +382,35 @@ mod tests {
             Audio::JuegoMicro,
             4,
             true,
+            Some(Path::new("cap.txt")),
         )
         .iter()
         .map(|x| x.to_string_lossy().into_owned())
         .collect();
         let j = a.join(" ");
         assert!(j.contains("-ss 40.000 -t 24.000 -i g.mp4 -ss 280.000 -t 24.000 -i g.mp4"));
-        assert!(j.contains("[0:a:1][0:a:2]amix") && j.contains("[1:a:1][1:a:2]amix"));
+        assert!(j.contains("[0:a:2]asplit") && j.contains("[1:a:1][mk1]sidechaincompress"));
+        assert!(j.contains("-i g.mp4 -i cap.txt") && j.contains("-map_chapters 2"));
         assert!(
-            j.contains("[v0][s0][v1][s1]concat=n=2:v=1:a=1[v][a]"),
+            j.contains("[v0][s0][v1][s1]concat=n=2:v=1:a=1[v][ac];[ac]loudnorm"),
             "{j}"
         );
         assert!(j.ends_with("r.mp4"));
-        let solo = argumentos(Path::new("g"), Path::new("r"), &t, Audio::Todo, 4, false);
+        let solo = argumentos(
+            Path::new("g"),
+            Path::new("r"),
+            &t,
+            Audio::Todo,
+            4,
+            false,
+            None,
+        );
         let j = solo
             .iter()
             .map(|x| x.to_string_lossy())
             .collect::<Vec<_>>()
             .join(" ");
-        assert!(j.contains("[0:a:0]asetpts") && j.contains("libx264"));
+        assert!(j.contains("[0:a:0]anull[a0];[a0]asetpts") && j.contains("libx264"));
+        assert!(j.contains("-map_chapters -1"));
     }
 }

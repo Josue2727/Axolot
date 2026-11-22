@@ -108,16 +108,41 @@ pub fn filtro_video(e: Encuadre) -> String {
     }
 }
 
+/// Volumen estándar de TikTok/YouTube (EBU R128 a −14 LUFS, picos ≤ −1,5 dBTP).
+pub const VOLUMEN: &str = "loudnorm=I=-14:TP=-1.5:LRA=11";
+/// El juego baja cuando hablas (la pista del micro manda), y vuelve en ~0,4 s.
+pub const DUCKING: &str = "sidechaincompress=threshold=0.03:ratio=4:attack=20:release=400";
+
+/// Grafo de audio de la entrada `i` con salida `[{salida}]`. `normalizar` añade el volumen
+/// estándar. Con juego y micro separados, la voz se oye por encima del juego (ducking).
+pub fn grafo_audio(
+    a: Audio,
+    pistas: usize,
+    i: usize,
+    salida: &str,
+    normalizar: bool,
+) -> Option<String> {
+    let fin = if normalizar {
+        format!(",{VOLUMEN}[{salida}]")
+    } else {
+        format!("[{salida}]")
+    };
+    match (a, pistas) {
+        (_, 0) => None,
+        (Audio::JuegoMicro, 3..) => Some(format!(
+            "[{i}:a:2]asplit=2[mv{i}][mk{i}];[{i}:a:1][mk{i}]{DUCKING}[jd{i}];\
+             [jd{i}][mv{i}]amix=inputs=2:normalize=0:duration=longest{fin}"
+        )),
+        (Audio::Juego, 2..) => Some(format!("[{i}:a:1]anull{fin}")),
+        _ => Some(format!("[{i}:a:0]anull{fin}")),
+    }
+}
+
 /// Filtro de audio (si hace falta) y la etiqueta a mapear.
 pub fn audio(a: Audio, pistas: usize) -> (Option<String>, String) {
-    match (a, pistas) {
-        (_, 0) => (None, String::new()),
-        (Audio::JuegoMicro, 3..) => (
-            Some("[0:a:1][0:a:2]amix=inputs=2:normalize=0:duration=longest[a]".into()),
-            "[a]".into(),
-        ),
-        (Audio::Juego, 2..) => (None, "0:a:1".into()),
-        _ => (None, "0:a:0".into()),
+    match grafo_audio(a, pistas, 0, "a", true) {
+        Some(f) => (Some(f), "[a]".into()),
+        None => (None, String::new()),
     }
 }
 
@@ -347,14 +372,17 @@ mod tests {
 
     #[test]
     fn audio_segun_pistas() {
-        assert_eq!(audio(Audio::Todo, 4).1, "0:a:0");
-        assert_eq!(audio(Audio::Juego, 4).1, "0:a:1");
-        let (f, et) = audio(Audio::JuegoMicro, 4);
-        assert!(f.unwrap().contains("amix=inputs=2"));
+        let f = |a, p| audio(a, p).0.unwrap_or_default();
+        assert!(f(Audio::Todo, 4).starts_with("[0:a:0]anull,loudnorm"));
+        assert!(f(Audio::Juego, 4).starts_with("[0:a:1]anull,loudnorm"));
+        let (g, et) = audio(Audio::JuegoMicro, 4);
+        let g = g.unwrap();
+        assert!(g.contains("sidechaincompress") && g.contains("amix=inputs=2"));
+        assert!(g.ends_with(",loudnorm=I=-14:TP=-1.5:LRA=11[a]"), "{g}");
         assert_eq!(et, "[a]");
         // Archivo con una sola pista (no es de OBS): se usa la que hay.
-        assert_eq!(audio(Audio::JuegoMicro, 1), (None, "0:a:0".into()));
-        assert_eq!(audio(Audio::Juego, 1).1, "0:a:0");
+        assert!(f(Audio::JuegoMicro, 1).starts_with("[0:a:0]"));
+        assert!(f(Audio::Juego, 1).starts_with("[0:a:0]"));
         assert_eq!(audio(Audio::Todo, 0), (None, String::new()));
         assert_eq!(Audio::desde("juego+micro"), Some(Audio::JuegoMicro));
     }
@@ -386,7 +414,8 @@ mod tests {
             false,
             None,
         ));
-        assert!(sw.contains("-c:v libx264") && sw.contains("-map 0:a:0"));
+        assert!(sw.contains("-c:v libx264") && sw.contains("[0:a:0]anull,loudnorm"));
+        assert!(hw.contains("sidechaincompress") && hw.contains("loudnorm=I=-14"));
         let mudo = texto(&argumentos(
             ent,
             &sal,

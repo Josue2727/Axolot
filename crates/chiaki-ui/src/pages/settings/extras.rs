@@ -22,6 +22,7 @@ pub(crate) fn sections(
     let upscaler = s.plus_upscaler();
     let fuerza = s.plus_nitidez();
     let viveza = s.plus_viveza().clamp(0.0, 1.0);
+    let atajos = s.plus_atajos_mando();
     let rendimiento = s.plus_rendimiento();
     let tearing = s.plus_tearing();
     let reacciones = s.plus_reacciones();
@@ -317,7 +318,20 @@ pub(crate) fn sections(
         rendimiento,
     ));
 
-    vec![grabacion, presencia, imagen]
+    let mut mando = Section::new("Controller (Xbox / 8BitDo)");
+    mando.push(toggle_row(
+        "plus-atajos-mando",
+        "Botones de PS5 en mandos Xbox / 8BitDo",
+        Some(
+            "Select = panel táctil (tocar o mantener) · Select + Start = botón PS · \
+             Select + Y = Crear. Los mandos de Sony no cambian",
+        ),
+        "mando 8bitdo xbox xinput touchpad panel tactil boton ps crear share select",
+        true,
+        atajos,
+    ));
+
+    vec![grabacion, presencia, imagen, mando]
 }
 
 fn chiaki_plus_apagado(upscaler: &str) -> bool {
