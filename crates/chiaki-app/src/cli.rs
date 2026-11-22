@@ -43,9 +43,9 @@ pub fn parse(argv: &[String]) -> Result<Parsed, String> {
                 // QCommandLineParser kennt --opt value und --opt=value (mit
                 // ein oder zwei Strichen); beide Formen werden akzeptiert.
                 i += 1;
-                let value = argv.get(i).ok_or_else(|| {
-                    format!("Option '{arg}' erwartet einen Profilnamen als Wert")
-                })?;
+                let value = argv
+                    .get(i)
+                    .ok_or_else(|| format!("Option '{arg}' erwartet einen Profilnamen als Wert"))?;
                 args.profile = Some(value.clone());
             }
             "--virtualcam" | "-virtualcam" => {
@@ -121,8 +121,8 @@ mod tests {
 
     #[test]
     fn profile_with_space_value() {
-        let parsed = parse(&argv(&["--profile", "PS5 Wohnzimmer"]))
-            .expect("--profile mit Wert muss parsen");
+        let parsed =
+            parse(&argv(&["--profile", "PS5 Wohnzimmer"])).expect("--profile mit Wert muss parsen");
         assert_eq!(
             parsed,
             Parsed::Run(Args {
@@ -174,14 +174,20 @@ mod tests {
     #[test]
     fn profile_missing_value_is_usage_error() {
         let err = parse(&argv(&["--profile"])).expect_err("fehlender Wert muss fehlschlagen");
-        assert!(err.contains("--profile"), "Fehlermeldung muss Option nennen: {err}");
+        assert!(
+            err.contains("--profile"),
+            "Fehlermeldung muss Option nennen: {err}"
+        );
     }
 
     #[test]
     fn unknown_arg_is_usage_error() {
         // Wie QCommandLineParser::process(): unbekannte Option → Exit 1.
         let err = parse(&argv(&["--fullscreen"])).expect_err("unbekannte Option muss fehlschlagen");
-        assert!(err.contains("--fullscreen"), "Fehlermeldung muss Option nennen: {err}");
+        assert!(
+            err.contains("--fullscreen"),
+            "Fehlermeldung muss Option nennen: {err}"
+        );
     }
 
     #[test]
@@ -210,13 +216,19 @@ mod tests {
         let parsed = parse(&argv(&["--virtualcam"])).expect("muss parsen");
         assert_eq!(
             parsed,
-            Parsed::Run(Args { profile: None, virtualcam: Some(None) })
+            Parsed::Run(Args {
+                profile: None,
+                virtualcam: Some(None)
+            })
         );
         // =-Form
         let parsed = parse(&argv(&["--virtualcam="])).expect("muss parsen");
         assert_eq!(
             parsed,
-            Parsed::Run(Args { profile: None, virtualcam: Some(None) })
+            Parsed::Run(Args {
+                profile: None,
+                virtualcam: Some(None)
+            })
         );
     }
 

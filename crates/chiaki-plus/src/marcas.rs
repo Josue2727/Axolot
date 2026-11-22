@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
+//! Marcas de los momentos (F9 y reacciones) dentro de la grabación completa: al terminar se
+//! escribe `<grabación> marcas.txt` junto al video, en formato de capítulos de YouTube
+//! (`00:00 Inicio`, `12:34 Reacción`…), para encontrar lo bueno al editar o pegarlo en la
+//! descripción. También el aviso de poco espacio en disco.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+/// Lo que se apunta en cada marca.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origen {
+    /// F9.
+    Manual,
+    /// Momento automático (reacción en el micrófono).
+    Reaccion,
+}
+
+impl Origen {
+    pub fn etiqueta(self) -> &'static str {
+        match self {
+            Origen::Manual => "Clip (F9)",
+            Origen::Reaccion => "Reacción",
+        }
+    }
+}
+
+/// `MM:SS` o `H:MM:SS` (como los capítulos de YouTube).
+pub fn tiempo(d: Duration) -> String {
+    let s = d.as_secs();
+    let (h, m, s) = (s / 3600, (s / 60) % 60, s % 60);
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m:02}:{s:02}")
+    }
+}
+
+/// Texto del archivo de marcas. Los clips guardan los segundos de *antes* de pulsar, así
+/// que la marca se adelanta `antes` para caer al principio de la jugada.
+pub fn texto(marcas: &[(Duration, Origen)], antes: Duration) -> String {
+    let mut t = String::from("00:00 Inicio\n");
+    for (d, o) in marcas {
+        let d = d.saturating_sub(antes).max(Duration::from_secs(1));
+        t.push_str(&format!("{} {}\n", tiempo(d), o.etiqueta()));
+    }
+    t
+}
+
+/// La grabación completa de esta sesión: el video más nuevo de la carpeta que no sea un
+/// clip, escrito desde que empezó.
+pub fn grabacion_de(carpeta: &Path, desde: SystemTime) -> Option<PathBuf> {
+    std::fs::read_dir(carpeta)
+        .ok()?
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            let m = e.metadata().ok()?;
+            let nombre = p.file_name()?.to_string_lossy().to_lowercase();
+            let ext = p.extension()?.to_string_lossy().to_lowercase();
+            let creado = m.created().or_else(|_| m.modified()).ok()?;
+            let es_video = matches!(ext.as_str(), "mp4" | "mkv" | "mov");
+            (m.is_file() && es_video && !nombre.starts_with("clip") && creado >= desde)
+                .then_some((creado, p))
+        })
+        .max_by_key(|(t, _)| *t)
+        .map(|(_, p)| p)
+}
+
+/// `video.mp4` → `video marcas.txt`.
+pub fn ruta_marcas(video: &Path) -> PathBuf {
+    let base = video
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    video.with_file_name(format!("{base} marcas.txt"))
+}
+
+/// Bytes libres en la unidad de esa carpeta.
+pub fn espacio_libre(carpeta: &Path) -> Option<u64> {
+    use windows::core::HSTRING;
+    use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    let mut libre = 0u64;
+    // SAFETY: ruta terminada en NUL (HSTRING) y salida válida durante la llamada.
+    unsafe {
+        GetDiskFreeSpaceExW(
+            &HSTRING::from(carpeta.as_os_str()),
+            Some(&mut libre),
+            None,
+            None,
+        )
+        .ok()?;
+    }
+    Some(libre)
+}
+
+/// Aviso si queda poco sitio para grabar (`mbps` = tasa aproximada de la grabación).
+pub fn aviso_espacio(libre: u64, mbps: f64) -> Option<String> {
+    const GB: f64 = 1_000_000_000.0;
+    let gb = libre as f64 / GB;
+    let minutos = (libre as f64 * 8.0 / (mbps * 1_000_000.0) / 60.0).floor();
+    (gb < 40.0).then(|| {
+        format!("Queda poco espacio para grabar: {gb:.0} GB (unos {minutos:.0} min de partida)")
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formatea_como_youtube() {
+        assert_eq!(tiempo(Duration::from_secs(5)), "00:05");
+        assert_eq!(tiempo(Duration::from_secs(754)), "12:34");
+        assert_eq!(tiempo(Duration::from_secs(3723)), "1:02:03");
+        let t = texto(
+            &[
+                (Duration::from_secs(20), Origen::Manual),
+                (Duration::from_secs(3723), Origen::Reaccion),
+            ],
+            Duration::from_secs(30),
+        );
+        assert_eq!(t, "00:00 Inicio\n00:01 Clip (F9)\n1:01:33 Reacción\n");
+    }
+
+    #[test]
+    fn encuentra_la_grabacion_y_no_los_clips() {
+        let dir = std::env::temp_dir().join(format!("chiaki-marcas-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let desde = SystemTime::now() - Duration::from_secs(5);
+        std::fs::write(dir.join("AV1_2026-11-22_20-00-00.mp4"), b"x").unwrap();
+        std::fs::write(dir.join("Clip AV1_2026-11-22_20-05-00.mp4"), b"x").unwrap();
+        std::fs::write(dir.join("notas.txt"), b"x").unwrap();
+        let g = grabacion_de(&dir, desde).unwrap();
+        assert_eq!(g.file_name().unwrap(), "AV1_2026-11-22_20-00-00.mp4");
+        assert_eq!(
+            ruta_marcas(&g).file_name().unwrap(),
+            "AV1_2026-11-22_20-00-00 marcas.txt"
+        );
+        assert!(grabacion_de(&dir, SystemTime::now() + Duration::from_secs(60)).is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn avisa_con_poco_espacio() {
+        assert!(aviso_espacio(500_000_000_000, 28.0).is_none());
+        let a = aviso_espacio(21_000_000_000, 28.0).unwrap();
+        assert!(a.contains("21 GB") && a.contains("100 min"), "{a}");
+        assert!(espacio_libre(&std::env::temp_dir()).is_some_and(|b| b > 0));
+    }
+}

@@ -39,7 +39,10 @@ mod portable_zip_tests {
             "libopus-0.dll",
             "README.txt",
         ] {
-            assert!(script.contains(expected), "Script muss '{expected}' erwähnen");
+            assert!(
+                script.contains(expected),
+                "Script muss '{expected}' erwähnen"
+            );
         }
         assert!(
             script.contains("data"),
@@ -71,7 +74,12 @@ mod portable_zip_tests {
         let script = std::fs::read_to_string(SCRIPT).expect("Zip-Script muss existieren");
         // Param-Defaults aus dem Script ziehen (Zeilen: `$Name = "Pfad",`).
         for line in script.lines().filter(|l| l.contains("= \"F:")) {
-            let path = line.trim().trim_start_matches('$').split_once('=').expect("param").1;
+            let path = line
+                .trim()
+                .trim_start_matches('$')
+                .split_once('=')
+                .expect("param")
+                .1;
             let path = path
                 .trim()
                 .trim_matches('"')
