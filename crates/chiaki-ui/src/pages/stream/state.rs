@@ -591,6 +591,7 @@ impl StreamUiState {
             cam,
         );
         self.presenter = Some(presenter);
+        crate::plus::seguir_calidad(&telemetry);
         self.telemetry = Some(telemetry);
         self.fake_stop = Some(stop);
         self.fake_connected = Some(connected);
@@ -707,6 +708,7 @@ impl StreamUiState {
             if let Some(active) = &active {
                 self.presenter = Some(active.presenter.clone());
                 self.telemetry = Some(Arc::clone(&active.telemetry));
+                crate::plus::seguir_calidad(&active.telemetry);
                 if self.stage == Stage::Login {
                     self.login_active_since = None; // Session da → Heuristik stoppen
                 }
