@@ -1357,6 +1357,10 @@ impl Settings {
     acc_bool!(plus_rendimiento, set_plus_rendimiento, "plus/rendimiento", true);
     acc_bool!(plus_tearing, set_plus_tearing, "plus/tearing", true);
     acc_bool!(plus_reacciones, set_plus_reacciones, "plus/reacciones", true);
+    acc_bool!(plus_subtitulos, set_plus_subtitulos, "plus/subtitulos", true);
+    acc_string!(plus_subtitulos_idioma, set_plus_subtitulos_idioma, "plus/subtitulos_idioma");
+    acc_bool!(plus_resumen, set_plus_resumen, "plus/resumen", true);
+    acc_int!(plus_retencion_dias, set_plus_retencion_dias, "plus/retencion_dias", 0);
     acc_float!(plus_reacciones_margen, set_plus_reacciones_margen, "plus/reacciones_margen", 18.0);
 
     /// Escribe un valor tal cual (importación desde PS-WRAP: mismas claves

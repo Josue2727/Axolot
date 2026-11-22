@@ -20,6 +20,24 @@ pub struct Config {
     pub vertical: bool,
     pub encuadre: Encuadre,
     pub audio: Audio,
+    /// Subtítulos (whisper) incrustados en la versión TikTok.
+    pub subtitulos: bool,
+    /// Idioma de los subtítulos (`es`, `en`, `pt` o `auto`).
+    pub idioma: &'static str,
+    /// Resumen de la partida al terminar (si hubo 2+ momentos).
+    pub resumen: bool,
+    /// Partidas de chiaki con más días van a la Papelera (0 = nunca).
+    pub retencion_dias: u32,
+}
+
+/// Idiomas admitidos para los subtítulos.
+pub fn idioma_de(s: &str) -> &'static str {
+    match s.trim().to_ascii_lowercase().as_str() {
+        "en" => "en",
+        "pt" => "pt",
+        "auto" => "auto",
+        _ => "es",
+    }
 }
 
 impl Default for Config {
@@ -30,6 +48,10 @@ impl Default for Config {
             vertical: true,
             encuadre: Encuadre::Completo,
             audio: Audio::JuegoMicro,
+            subtitulos: true,
+            idioma: "es",
+            resumen: true,
+            retencion_dias: 0,
         }
     }
 }
@@ -123,6 +145,22 @@ impl Estado {
             self.avisar("OBS no está instalado: la partida no se graba", true);
             return;
         }
+        if c.retencion_dias > 0 {
+            let (tx, dias) = (self.avisar.clone(), c.retencion_dias);
+            std::thread::spawn(move || match crate::retencion::aplicar(dias) {
+                Ok((0, _)) => {}
+                Ok((n, b)) => {
+                    let _ = tx.send(Aviso {
+                        texto: format!(
+                            "{n} partida(s) de más de {dias} días a la Papelera ({:.1} GB)",
+                            b as f64 / 1e9
+                        ),
+                        error: false,
+                    });
+                }
+                Err(e) => tracing::warn!("plus: retención: {e}"),
+            });
+        }
         self.perfil = obs::perfil();
         if !obs::corriendo() {
             if !obs::escena_instalada(&self.escena) {
@@ -208,7 +246,7 @@ impl Estado {
     fn guardar_marcas(&mut self) {
         let desde = self.grabando_desde.take();
         let marcas_sesion = std::mem::take(&mut self.marcas);
-        let (Some(desde), false) = (desde, marcas_sesion.is_empty()) else {
+        let Some(desde) = desde else {
             return;
         };
         let Some(carpeta) = self.perfil.as_ref().and_then(|p| p.carpeta.clone()) else {
@@ -224,6 +262,13 @@ impl Estado {
         let desde = desde - Duration::from_secs(10);
         match marcas::grabacion_de(&carpeta, desde) {
             Some(video) => {
+                crate::retencion::apuntar(&video);
+                if marcas_sesion.is_empty() {
+                    return;
+                }
+                if self.config.resumen && marcas_sesion.len() >= 2 {
+                    self.lanzar_resumen(&video, &marcas_sesion);
+                }
                 let ruta = marcas::ruta_marcas(&video);
                 match std::fs::write(&ruta, marcas::texto(&marcas_sesion, antes)) {
                     Ok(()) => self.avisar(
@@ -242,6 +287,46 @@ impl Estado {
             }
             None => tracing::warn!("plus: no encontré la grabación para guardar las marcas"),
         }
+    }
+
+    /// Resumen en segundo plano: tramos de la grabación alrededor de cada momento.
+    fn lanzar_resumen(&self, video: &std::path::Path, m: &[(Duration, Origen)]) {
+        let (tx, video, audio) = (self.avisar.clone(), video.to_path_buf(), self.config.audio);
+        let tiempos: Vec<Duration> = m.iter().map(|(t, _)| *t).collect();
+        self.avisar(
+            format!(
+                "Preparando el resumen de la partida ({} momentos)…",
+                tiempos.len()
+            ),
+            false,
+        );
+        // Proceso aparte: termina aunque cierres chiaki justo después de jugar.
+        let mut hijo = match crate::resumen::lanzar_aparte(&video, &tiempos, audio) {
+            Ok(h) => h,
+            Err(e) => {
+                tracing::warn!("plus: no se pudo lanzar el resumen: {e}");
+                self.avisar("No se pudo crear el resumen (detalle en el log)", true);
+                return;
+            }
+        };
+        std::thread::spawn(move || {
+            let ok = hijo.wait().is_ok_and(|s| s.success());
+            let r = crate::resumen::ruta_resumen(&video);
+            let _ = tx.send(if ok && r.is_file() {
+                Aviso {
+                    texto: format!(
+                        "Resumen listo: {}",
+                        r.file_name().unwrap_or_default().to_string_lossy()
+                    ),
+                    error: false,
+                }
+            } else {
+                Aviso {
+                    texto: "No se pudo crear el resumen (detalle en el log)".into(),
+                    error: true,
+                }
+            });
+        });
     }
 
     fn parar(&mut self) {
@@ -334,6 +419,7 @@ impl Estado {
                     false,
                 );
                 let (tx, enc, aud) = (self.avisar.clone(), self.config.encuadre, self.config.audio);
+                let (subs, idioma) = (self.config.subtitulos, self.config.idioma);
                 std::thread::spawn(move || {
                     // OBS termina de cerrar el archivo justo después de anunciarlo.
                     std::thread::sleep(Duration::from_secs(2));
@@ -346,11 +432,32 @@ impl Estado {
                     if !vertical {
                         return;
                     }
-                    let aviso = match vertical::convertir(&p, enc, aud, true) {
+                    let srt = subs
+                        .then(crate::subtitulos::disponible)
+                        .flatten()
+                        .and_then(|w| match crate::subtitulos::transcribir(&w, &p, idioma) {
+                            Ok(s) => s,
+                            Err(e) => {
+                                tracing::warn!("plus: subtítulos: {e}");
+                                None
+                            }
+                        });
+                    let aviso = match vertical::convertir_con(&p, enc, aud, true, srt.as_deref()) {
                         Ok(s) => {
                             tracing::info!("plus: vertical lista {}", s.display());
+                            // El .srt también queda al lado (TikTok y YouTube lo aceptan).
+                            if let Some(t) = &srt {
+                                let _ = std::fs::copy(t, s.with_extension("srt"));
+                            }
                             Aviso {
-                                texto: format!("Versión TikTok lista en {}", vertical::CARPETA),
+                                texto: if srt.is_some() {
+                                    format!(
+                                        "Versión TikTok con subtítulos lista en {}",
+                                        vertical::CARPETA
+                                    )
+                                } else {
+                                    format!("Versión TikTok lista en {}", vertical::CARPETA)
+                                },
                                 error: false,
                             }
                         }
@@ -363,6 +470,9 @@ impl Estado {
                             }
                         }
                     };
+                    if let Some(t) = &srt {
+                        let _ = std::fs::remove_file(t);
+                    }
                     let _ = tx.send(aviso);
                 });
             } else {
@@ -507,6 +617,10 @@ pub fn config_de(s: &chiaki_settings::Settings) -> Config {
         vertical: s.plus_vertical(),
         encuadre: Encuadre::desde(&s.plus_vertical_encuadre()).unwrap_or(Encuadre::Completo),
         audio: Audio::desde(&s.plus_vertical_audio()).unwrap_or(Audio::JuegoMicro),
+        subtitulos: s.plus_subtitulos(),
+        idioma: idioma_de(&s.plus_subtitulos_idioma()),
+        resumen: s.plus_resumen(),
+        retencion_dias: s.plus_retencion_dias().clamp(0, 3650) as u32,
     }
 }
 
