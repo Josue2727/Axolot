@@ -6,6 +6,7 @@ license.workspace = true
 description = "Extras: importar PS-WRAP, grabación continua y clips con OBS, versión vertical (TikTok), Discord Rich Presence y ajustes de rendimiento"
 
 [dependencies]
+ureq.workspace = true
 # Misma versión que chiaki-media (nivel del micrófono para los momentos automáticos).
 cpal = "0.15"
 chiaki-core.workspace = true

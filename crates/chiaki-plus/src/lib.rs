@@ -10,6 +10,7 @@
 //!
 //! Comentarios en español (los del resto del repo siguen en alemán).
 
+pub mod catalogo;
 pub mod consola;
 pub mod discord;
 pub mod grabacion;
