@@ -1355,6 +1355,9 @@ impl Settings {
     acc_string!(plus_upscaler, set_plus_upscaler, "plus/upscaler");
     acc_float!(plus_nitidez, set_plus_nitidez, "plus/nitidez", 0.2);
     acc_bool!(plus_rendimiento, set_plus_rendimiento, "plus/rendimiento", true);
+    acc_bool!(plus_tearing, set_plus_tearing, "plus/tearing", true);
+    acc_bool!(plus_reacciones, set_plus_reacciones, "plus/reacciones", true);
+    acc_float!(plus_reacciones_margen, set_plus_reacciones_margen, "plus/reacciones_margen", 18.0);
 
     /// Escribe un valor tal cual (importación desde PS-WRAP: mismas claves
     /// QSettings que el C++, así que se copian 1:1).

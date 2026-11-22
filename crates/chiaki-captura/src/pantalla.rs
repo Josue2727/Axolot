@@ -1,0 +1,693 @@
+//! Dibujo con D3D11: sube el fotograma YUV a la GPU y lo convierte a RGB en un shader (sin pasar
+//! por la CPU), en una cadena de intercambio flip model con latencia máxima de 1 fotograma y
+//! presentación inmediata (VRR/FreeSync). Los avisos se dibujan encima con Direct2D.
+
+use std::mem::ManuallyDrop;
+
+use windows::Win32::Foundation::{HANDLE, HMODULE, HWND};
+use windows::Win32::Graphics::Direct2D::Common::{
+    D2D_RECT_F, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
+};
+use windows::Win32::Graphics::Direct2D::{
+    D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1_BITMAP_OPTIONS_TARGET, D2D1_BITMAP_PROPERTIES1,
+    D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_DRAW_TEXT_OPTIONS_NONE,
+    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_ROUNDED_RECT, D2D1CreateFactory, ID2D1Bitmap1,
+    ID2D1DeviceContext, ID2D1Factory1, ID2D1Image, ID2D1SolidColorBrush,
+};
+use windows::Win32::Graphics::Direct3D::Fxc::{D3DCOMPILE_OPTIMIZATION_LEVEL3, D3DCompile};
+use windows::Win32::Graphics::Direct3D::{
+    D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob,
+};
+use windows::Win32::Graphics::Direct3D11::{
+    D3D11_BIND_CONSTANT_BUFFER, D3D11_BIND_SHADER_RESOURCE, D3D11_BUFFER_DESC,
+    D3D11_CPU_ACCESS_WRITE, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_WRITE_DISCARD,
+    D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
+    D3D11_USAGE_DYNAMIC, D3D11_VIEWPORT, D3D11CreateDevice, ID3D11Buffer, ID3D11Device,
+    ID3D11DeviceContext, ID3D11PixelShader, ID3D11RenderTargetView, ID3D11ShaderResourceView,
+    ID3D11Texture2D, ID3D11VertexShader,
+};
+use windows::Win32::Graphics::DirectWrite::{
+    DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+    DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_MEASURING_MODE_NATURAL, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    DWRITE_TEXT_ALIGNMENT_CENTER, DWriteCreateFactory, IDWriteFactory, IDWriteTextFormat,
+};
+use windows::Win32::Graphics::Dxgi::Common::{
+    DXGI_ALPHA_MODE_UNSPECIFIED, DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R8_UNORM,
+    DXGI_FORMAT_R8G8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_UNKNOWN, DXGI_SAMPLE_DESC,
+};
+use windows::Win32::Graphics::Dxgi::{
+    DXGI_FEATURE_PRESENT_ALLOW_TEARING, DXGI_MWA_NO_ALT_ENTER, DXGI_PRESENT,
+    DXGI_PRESENT_ALLOW_TEARING, DXGI_SCALING_STRETCH, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG,
+    DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING, DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT,
+    DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIDevice, IDXGIFactory2,
+    IDXGIFactory5, IDXGISurface, IDXGISwapChain2,
+};
+use windows::Win32::System::Threading::WaitForSingleObjectEx;
+use windows::core::{BOOL, Interface, PCSTR, Result, s, w};
+
+use super::Fotograma;
+use super::formato::{self, Sub};
+
+const SHADERS: &str = r"
+cbuffer C : register(b0) { float4 fr; float4 fg; float4 fb; float4 tam; };
+Texture2D<float4> t0 : register(t0);
+Texture2D<float4> t1 : register(t1);
+struct V { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
+V vs(uint id : SV_VertexID) {
+    V o;
+    float2 uv = float2((id << 1) & 2, id & 2);
+    o.uv = uv;
+    o.pos = float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
+    return o;
+}
+float4 rgb(float3 yuv) {
+    float4 p = float4(yuv, 1);
+    return float4(saturate(dot(fr, p)), saturate(dot(fg, p)), saturate(dot(fb, p)), 1);
+}
+uint2 px(float2 uv) { return min(uint2(uv * tam.xy), uint2(tam.xy) - 1); }
+float4 ps_yuy2(V i) : SV_Target {
+    uint2 p = px(i.uv);
+    float4 t = t0.Load(int3(p.x >> 1, p.y, 0));
+    return rgb(float3((p.x & 1) ? t.z : t.x, t.y, t.w));
+}
+float4 ps_nv12(V i) : SV_Target {
+    uint2 p = px(i.uv);
+    float y = t0.Load(int3(p, 0)).r;
+    float2 c = t1.Load(int3(p >> 1, 0)).rg;
+    return rgb(float3(y, c));
+}
+";
+
+fn compilar(entrada: PCSTR, perfil: PCSTR) -> Result<Vec<u8>> {
+    let mut codigo: Option<ID3DBlob> = None;
+    let mut errores: Option<ID3DBlob> = None;
+    // SAFETY: el texto vive durante la llamada; los blobs devueltos se leen dentro de su tamaño.
+    unsafe {
+        let r = D3DCompile(
+            SHADERS.as_ptr().cast(),
+            SHADERS.len(),
+            PCSTR::null(),
+            None,
+            None,
+            entrada,
+            perfil,
+            D3DCOMPILE_OPTIMIZATION_LEVEL3,
+            0,
+            &mut codigo,
+            Some(&mut errores),
+        );
+        if let Err(e) = r {
+            let detalle = errores
+                .map(|b| {
+                    String::from_utf8_lossy(std::slice::from_raw_parts(
+                        b.GetBufferPointer().cast::<u8>(),
+                        b.GetBufferSize(),
+                    ))
+                    .into_owned()
+                })
+                .unwrap_or_default();
+            return Err(windows::core::Error::new(e.code(), detalle));
+        }
+        let b = codigo.ok_or_else(windows::core::Error::empty)?;
+        Ok(
+            std::slice::from_raw_parts(b.GetBufferPointer().cast::<u8>(), b.GetBufferSize())
+                .to_vec(),
+        )
+    }
+}
+
+struct Plano {
+    tex: ID3D11Texture2D,
+    vista: ID3D11ShaderResourceView,
+    /// Bytes por fila en el fotograma.
+    fila: usize,
+    filas: usize,
+}
+
+struct Texturas {
+    sub: Sub,
+    ancho: u32,
+    alto: u32,
+    planos: Vec<Plano>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Constantes {
+    filas: [[f32; 4]; 3],
+    tam: [f32; 4],
+}
+
+/// Recursos de GPU independientes de la ventana (también los usan las pruebas).
+pub struct Gpu {
+    pub disp: ID3D11Device,
+    pub ctx: ID3D11DeviceContext,
+    vs: ID3D11VertexShader,
+    ps_yuy2: ID3D11PixelShader,
+    ps_nv12: ID3D11PixelShader,
+    cb: ID3D11Buffer,
+    tex: Option<Texturas>,
+}
+
+impl Gpu {
+    pub fn nueva() -> Result<Gpu> {
+        let mut disp: Option<ID3D11Device> = None;
+        let mut ctx: Option<ID3D11DeviceContext> = None;
+        // SAFETY: creación estándar de dispositivo; si no hay GPU (pruebas en CI) se usa WARP.
+        unsafe {
+            let mut r = Err(windows::core::Error::empty());
+            for tipo in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
+                r = D3D11CreateDevice(
+                    None,
+                    tipo,
+                    HMODULE::default(),
+                    D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                    None,
+                    D3D11_SDK_VERSION,
+                    Some(&mut disp),
+                    None,
+                    Some(&mut ctx),
+                );
+                if r.is_ok() {
+                    break;
+                }
+            }
+            r?;
+            let disp = disp.ok_or_else(windows::core::Error::empty)?;
+            let ctx = ctx.ok_or_else(windows::core::Error::empty)?;
+            let mut vs = None;
+            disp.CreateVertexShader(&compilar(s!("vs"), s!("vs_5_0"))?, None, Some(&mut vs))?;
+            let mut ps_yuy2 = None;
+            disp.CreatePixelShader(
+                &compilar(s!("ps_yuy2"), s!("ps_5_0"))?,
+                None,
+                Some(&mut ps_yuy2),
+            )?;
+            let mut ps_nv12 = None;
+            disp.CreatePixelShader(
+                &compilar(s!("ps_nv12"), s!("ps_5_0"))?,
+                None,
+                Some(&mut ps_nv12),
+            )?;
+            let mut cb = None;
+            disp.CreateBuffer(
+                &D3D11_BUFFER_DESC {
+                    ByteWidth: std::mem::size_of::<Constantes>() as u32,
+                    Usage: D3D11_USAGE_DEFAULT,
+                    BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
+                    ..Default::default()
+                },
+                None,
+                Some(&mut cb),
+            )?;
+            let falta = windows::core::Error::empty;
+            Ok(Gpu {
+                disp,
+                ctx,
+                vs: vs.ok_or_else(falta)?,
+                ps_yuy2: ps_yuy2.ok_or_else(falta)?,
+                ps_nv12: ps_nv12.ok_or_else(falta)?,
+                cb: cb.ok_or_else(falta)?,
+                tex: None,
+            })
+        }
+    }
+
+    pub fn hay_video(&self) -> bool {
+        self.tex.is_some()
+    }
+
+    pub fn tam_video(&self) -> Option<(u32, u32)> {
+        self.tex.as_ref().map(|t| (t.ancho, t.alto))
+    }
+
+    fn plano(&self, formato: DXGI_FORMAT, ancho: u32, alto: u32, fila: usize) -> Result<Plano> {
+        // SAFETY: descripción válida; textura dinámica escribible por la CPU.
+        unsafe {
+            let mut tex = None;
+            self.disp.CreateTexture2D(
+                &D3D11_TEXTURE2D_DESC {
+                    Width: ancho,
+                    Height: alto,
+                    MipLevels: 1,
+                    ArraySize: 1,
+                    Format: formato,
+                    SampleDesc: DXGI_SAMPLE_DESC {
+                        Count: 1,
+                        Quality: 0,
+                    },
+                    Usage: D3D11_USAGE_DYNAMIC,
+                    BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
+                    CPUAccessFlags: D3D11_CPU_ACCESS_WRITE.0 as u32,
+                    MiscFlags: 0,
+                },
+                None,
+                Some(&mut tex),
+            )?;
+            let tex = tex.ok_or_else(windows::core::Error::empty)?;
+            let mut vista = None;
+            self.disp
+                .CreateShaderResourceView(&tex, None, Some(&mut vista))?;
+            Ok(Plano {
+                tex,
+                vista: vista.ok_or_else(windows::core::Error::empty)?,
+                fila,
+                filas: alto as usize,
+            })
+        }
+    }
+
+    /// Sube el fotograma a la GPU (crea las texturas si cambió el tamaño o el formato).
+    pub fn subir(&mut self, f: &Fotograma) -> Result<()> {
+        if f.ancho == 0 || f.alto == 0 || f.datos.is_empty() {
+            return Ok(());
+        }
+        let igual = self
+            .tex
+            .as_ref()
+            .is_some_and(|t| t.sub == f.sub && t.ancho == f.ancho && t.alto == f.alto);
+        if !igual {
+            let (w, h) = (f.ancho, f.alto);
+            let planos = match f.sub {
+                Sub::Nv12 => vec![
+                    self.plano(DXGI_FORMAT_R8_UNORM, w, h, w as usize)?,
+                    self.plano(DXGI_FORMAT_R8G8_UNORM, w / 2, h / 2, w as usize)?,
+                ],
+                _ => vec![self.plano(DXGI_FORMAT_R8G8B8A8_UNORM, w / 2, h, w as usize * 2)?],
+            };
+            self.tex = Some(Texturas {
+                sub: f.sub,
+                ancho: w,
+                alto: h,
+                planos,
+            });
+        }
+        let Some(t) = &self.tex else { return Ok(()) };
+        let mut desde = 0usize;
+        for p in &t.planos {
+            let fin = desde + p.fila * p.filas;
+            let Some(datos) = f.datos.get(desde..fin) else {
+                break;
+            };
+            // SAFETY: se escribe fila a fila dentro de RowPitch × filas del mapeo.
+            unsafe {
+                let mut m = D3D11_MAPPED_SUBRESOURCE::default();
+                self.ctx
+                    .Map(&p.tex, 0, D3D11_MAP_WRITE_DISCARD, 0, Some(&mut m))?;
+                let base = m.pData.cast::<u8>();
+                for (i, fila) in datos.chunks_exact(p.fila).enumerate() {
+                    std::ptr::copy_nonoverlapping(
+                        fila.as_ptr(),
+                        base.add(i * m.RowPitch as usize),
+                        p.fila,
+                    );
+                }
+                self.ctx.Unmap(&p.tex, 0);
+            }
+            desde = fin;
+        }
+        Ok(())
+    }
+
+    /// Dibuja el video encajado (sin deformar) en `rtv` de tamaño `destino`.
+    pub fn dibujar(
+        &self,
+        rtv: &ID3D11RenderTargetView,
+        destino: (u32, u32),
+        matriz: [[f32; 4]; 3],
+    ) {
+        // SAFETY: recursos propios del mismo dispositivo.
+        unsafe {
+            self.ctx.ClearRenderTargetView(rtv, &[0.0, 0.0, 0.0, 1.0]);
+            let Some(t) = &self.tex else { return };
+            let (x, y, w, h) = formato::encajar((t.ancho, t.alto), destino);
+            let c = Constantes {
+                filas: matriz,
+                tam: [t.ancho as f32, t.alto as f32, 0.0, 0.0],
+            };
+            self.ctx
+                .UpdateSubresource(&self.cb, 0, None, (&c as *const Constantes).cast(), 0, 0);
+            self.ctx
+                .OMSetRenderTargets(Some(&[Some(rtv.clone())]), None);
+            self.ctx.RSSetViewports(Some(&[D3D11_VIEWPORT {
+                TopLeftX: x,
+                TopLeftY: y,
+                Width: w,
+                Height: h,
+                MinDepth: 0.0,
+                MaxDepth: 1.0,
+            }]));
+            self.ctx
+                .IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            self.ctx.VSSetShader(&self.vs, None);
+            let ps = if t.sub == Sub::Nv12 {
+                &self.ps_nv12
+            } else {
+                &self.ps_yuy2
+            };
+            self.ctx.PSSetShader(ps, None);
+            let vistas: Vec<Option<ID3D11ShaderResourceView>> =
+                t.planos.iter().map(|p| Some(p.vista.clone())).collect();
+            self.ctx.PSSetShaderResources(0, Some(&vistas));
+            self.ctx
+                .PSSetConstantBuffers(0, Some(&[Some(self.cb.clone())]));
+            self.ctx.Draw(3, 0);
+        }
+    }
+}
+
+/// Aviso en pantalla.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Aviso {
+    pub texto: String,
+    /// Grande en el centro (sin señal) o pequeño abajo (atajos, cambios).
+    pub centrado: bool,
+}
+
+struct Textos {
+    ctx: ID2D1DeviceContext,
+    grande: IDWriteTextFormat,
+    chico: IDWriteTextFormat,
+    blanco: ID2D1SolidColorBrush,
+    fondo: ID2D1SolidColorBrush,
+    objetivo: Option<ID2D1Bitmap1>,
+}
+
+/// La ventana con su cadena de intercambio.
+pub struct Pantalla {
+    pub gpu: Gpu,
+    cadena: IDXGISwapChain2,
+    espera: HANDLE,
+    tearing: bool,
+    flags: DXGI_SWAP_CHAIN_FLAG,
+    rtv: Option<ID3D11RenderTargetView>,
+    textos: Textos,
+    pub tam: (u32, u32),
+}
+
+fn color(r: f32, g: f32, b: f32, a: f32) -> D2D1_COLOR_F {
+    D2D1_COLOR_F { r, g, b, a }
+}
+
+impl Pantalla {
+    pub fn nueva(hwnd: HWND) -> Result<Pantalla> {
+        let gpu = Gpu::nueva()?;
+        // SAFETY: objetos COM del mismo dispositivo y ventana válida.
+        unsafe {
+            let dxgi: IDXGIDevice = gpu.disp.cast()?;
+            let fabrica: IDXGIFactory2 = dxgi.GetAdapter()?.GetParent()?;
+            let mut permitido = BOOL(0);
+            let tearing = fabrica.cast::<IDXGIFactory5>().is_ok_and(|f5| {
+                f5.CheckFeatureSupport(
+                    DXGI_FEATURE_PRESENT_ALLOW_TEARING,
+                    (&mut permitido as *mut BOOL).cast(),
+                    std::mem::size_of::<BOOL>() as u32,
+                )
+                .is_ok()
+                    && permitido.as_bool()
+            });
+            let mut flags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+            if tearing {
+                flags |= DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+            }
+            let desc = DXGI_SWAP_CHAIN_DESC1 {
+                Width: 0,
+                Height: 0,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                Stereo: BOOL(0),
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
+                BufferUsage: DXGI_USAGE_RENDER_TARGET_OUTPUT,
+                BufferCount: 2,
+                Scaling: DXGI_SCALING_STRETCH,
+                SwapEffect: DXGI_SWAP_EFFECT_FLIP_DISCARD,
+                AlphaMode: DXGI_ALPHA_MODE_UNSPECIFIED,
+                Flags: flags.0 as u32,
+            };
+            let cadena: IDXGISwapChain2 = fabrica
+                .CreateSwapChainForHwnd(&gpu.disp, hwnd, &desc, None, None)?
+                .cast()?;
+            fabrica.MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER)?;
+            // Una sola imagen en cola: lo que llega de la capturadora sale en el siguiente refresco.
+            cadena.SetMaximumFrameLatency(1)?;
+            let espera = cadena.GetFrameLatencyWaitableObject();
+
+            let d2d: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
+            let ctx = d2d
+                .CreateDevice(&dxgi)?
+                .CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
+            let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+            let formato = |tam: f32| -> Result<IDWriteTextFormat> {
+                let f = dw.CreateTextFormat(
+                    w!("Segoe UI"),
+                    None,
+                    DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                    DWRITE_FONT_STYLE_NORMAL,
+                    DWRITE_FONT_STRETCH_NORMAL,
+                    tam,
+                    w!("es-es"),
+                )?;
+                f.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
+                f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
+                Ok(f)
+            };
+            let textos = Textos {
+                grande: formato(30.0)?,
+                chico: formato(20.0)?,
+                blanco: ctx.CreateSolidColorBrush(&color(1.0, 1.0, 1.0, 1.0), None)?,
+                fondo: ctx.CreateSolidColorBrush(&color(0.0, 0.0, 0.0, 0.72), None)?,
+                ctx,
+                objetivo: None,
+            };
+            let mut p = Pantalla {
+                gpu,
+                cadena,
+                espera,
+                tearing,
+                flags,
+                rtv: None,
+                textos,
+                tam: (0, 0),
+            };
+            p.crear_objetivos()?;
+            Ok(p)
+        }
+    }
+
+    fn crear_objetivos(&mut self) -> Result<()> {
+        // SAFETY: el búfer 0 de una cadena flip en D3D11 es siempre el de atrás actual.
+        unsafe {
+            let atras: ID3D11Texture2D = self.cadena.GetBuffer(0)?;
+            let mut d = D3D11_TEXTURE2D_DESC::default();
+            atras.GetDesc(&mut d);
+            self.tam = (d.Width, d.Height);
+            let mut rtv = None;
+            self.gpu
+                .disp
+                .CreateRenderTargetView(&atras, None, Some(&mut rtv))?;
+            self.rtv = rtv;
+            let sup: IDXGISurface = self.cadena.GetBuffer(0)?;
+            let props = D2D1_BITMAP_PROPERTIES1 {
+                pixelFormat: D2D1_PIXEL_FORMAT {
+                    format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                bitmapOptions: D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+                colorContext: ManuallyDrop::new(None),
+            };
+            self.textos.objetivo = Some(
+                self.textos
+                    .ctx
+                    .CreateBitmapFromDxgiSurface(&sup, Some(&props))?,
+            );
+        }
+        Ok(())
+    }
+
+    /// La ventana cambió de tamaño.
+    pub fn redimensionar(&mut self) -> Result<()> {
+        self.rtv = None;
+        // SAFETY: se sueltan todas las referencias a los búferes antes de ResizeBuffers.
+        unsafe {
+            self.textos.ctx.SetTarget(None::<&ID2D1Image>);
+            self.textos.objetivo = None;
+            self.gpu.ctx.OMSetRenderTargets(None, None);
+            self.gpu.ctx.Flush();
+            self.cadena
+                .ResizeBuffers(0, 0, 0, DXGI_FORMAT_UNKNOWN, self.flags)?;
+        }
+        self.crear_objetivos()
+    }
+
+    /// Espera (como mucho `ms`) a que la cadena acepte otra imagen sin hacer cola.
+    pub fn esperar_turno(&self, ms: u32) {
+        // SAFETY: handle de la propia cadena.
+        let _ = unsafe { WaitForSingleObjectEx(self.espera, ms, true) };
+    }
+
+    /// Dibuja el video actual (y el aviso, si hay) y lo presenta ya.
+    pub fn presentar(&mut self, matriz: [[f32; 4]; 3], aviso: Option<&Aviso>) -> Result<()> {
+        let Some(rtv) = &self.rtv else { return Ok(()) };
+        self.gpu.dibujar(rtv, self.tam, matriz);
+        if let Some(a) = aviso {
+            self.dibujar_aviso(a)?;
+        }
+        let flags = if self.tearing {
+            DXGI_PRESENT_ALLOW_TEARING
+        } else {
+            DXGI_PRESENT(0)
+        };
+        // SAFETY: presentación inmediata (intervalo 0): con VRR el monitor sigue los 60 fps.
+        unsafe { self.cadena.Present(0, flags).ok() }
+    }
+
+    fn dibujar_aviso(&self, a: &Aviso) -> Result<()> {
+        let Some(obj) = &self.textos.objetivo else {
+            return Ok(());
+        };
+        let (w, h) = (self.tam.0 as f32, self.tam.1 as f32);
+        let ancho = (w * 0.86).min(1200.0);
+        let alto = if a.centrado { 190.0 } else { 64.0 };
+        let x = (w - ancho) / 2.0;
+        let y = if a.centrado {
+            (h - alto) / 2.0
+        } else {
+            h - alto - 40.0
+        };
+        let rect = D2D_RECT_F {
+            left: x,
+            top: y,
+            right: x + ancho,
+            bottom: y + alto,
+        };
+        let t = &self.textos;
+        let texto: Vec<u16> = a.texto.encode_utf16().collect();
+        // SAFETY: el objetivo es el búfer de atrás actual; BeginDraw/EndDraw emparejados.
+        unsafe {
+            t.ctx.SetTarget(obj);
+            t.ctx.BeginDraw();
+            t.ctx.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect,
+                    radiusX: 14.0,
+                    radiusY: 14.0,
+                },
+                &t.fondo,
+            );
+            let interior = D2D_RECT_F {
+                left: rect.left + 24.0,
+                right: rect.right - 24.0,
+                ..rect
+            };
+            t.ctx.DrawText(
+                &texto,
+                if a.centrado { &t.grande } else { &t.chico },
+                &interior,
+                &t.blanco,
+                D2D1_DRAW_TEXT_OPTIONS_NONE,
+                DWRITE_MEASURING_MODE_NATURAL,
+            );
+            let r = t.ctx.EndDraw(None, None);
+            t.ctx.SetTarget(None::<&ID2D1Image>);
+            r
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formato::{Matriz, Rango, convertir, yuv_a_rgb};
+    use windows::Win32::Graphics::Direct3D11::{
+        D3D11_BIND_RENDER_TARGET, D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_USAGE_STAGING,
+    };
+
+    /// Dibuja un fotograma YUY2 conocido en una textura y compara cada píxel con la conversión
+    /// de referencia en Rust: valida shader, empaquetado YUY2 y matriz de color.
+    #[test]
+    fn shader_yuy2_convierte_como_la_referencia() {
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        // 4×2 píxeles: rojo, verde (pares) y blanco/negro con Y distinta en cada mitad del par.
+        let pares: [[u8; 4]; 4] = [
+            [63, 102, 63, 240],
+            [173, 42, 173, 26],
+            [235, 128, 16, 128],
+            [126, 128, 200, 128],
+        ];
+        let datos: Vec<u8> = pares.iter().flatten().copied().collect();
+        let f = Fotograma {
+            datos,
+            sub: Sub::Yuy2,
+            ancho: 4,
+            alto: 2,
+            ..Fotograma::vacio()
+        };
+        gpu.subir(&f).unwrap();
+        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        // SAFETY: recursos de prueba del mismo dispositivo; lectura dentro del mapeo.
+        unsafe {
+            let desc = D3D11_TEXTURE2D_DESC {
+                Width: 4,
+                Height: 2,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
+                Usage: D3D11_USAGE_DEFAULT,
+                BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
+                CPUAccessFlags: 0,
+                MiscFlags: 0,
+            };
+            let mut objetivo = None;
+            gpu.disp
+                .CreateTexture2D(&desc, None, Some(&mut objetivo))
+                .unwrap();
+            let objetivo = objetivo.unwrap();
+            let mut rtv = None;
+            gpu.disp
+                .CreateRenderTargetView(&objetivo, None, Some(&mut rtv))
+                .unwrap();
+            gpu.dibujar(&rtv.unwrap(), (4, 2), mat);
+            let copia_desc = D3D11_TEXTURE2D_DESC {
+                Usage: D3D11_USAGE_STAGING,
+                BindFlags: 0,
+                CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+                ..desc
+            };
+            let mut copia = None;
+            gpu.disp
+                .CreateTexture2D(&copia_desc, None, Some(&mut copia))
+                .unwrap();
+            let copia = copia.unwrap();
+            gpu.ctx.CopyResource(&copia, &objetivo);
+            let mut m = D3D11_MAPPED_SUBRESOURCE::default();
+            gpu.ctx
+                .Map(&copia, 0, D3D11_MAP_READ, 0, Some(&mut m))
+                .unwrap();
+            for y in 0..2usize {
+                for x in 0..4usize {
+                    let p = m.pData.cast::<u8>().add(y * m.RowPitch as usize + x * 4);
+                    let bgra = std::slice::from_raw_parts(p, 4);
+                    let par = pares[x / 2 + y * 2];
+                    let yv = if x % 2 == 0 { par[0] } else { par[2] };
+                    let esperado = convertir(&mat, yv, par[1], par[3]);
+                    let obtenido = [bgra[2], bgra[1], bgra[0]].map(|c| f32::from(c) / 255.0);
+                    for (o, e) in obtenido.iter().zip(esperado) {
+                        assert!(
+                            (o - e).abs() < 0.01,
+                            "píxel ({x},{y}): {obtenido:?} vs {esperado:?}"
+                        );
+                    }
+                }
+            }
+            gpu.ctx.Unmap(&copia, 0);
+        }
+    }
+}

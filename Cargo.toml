@@ -13,6 +13,7 @@ members = [
     "crates/chiaki-app",
     "crates/chiaki-cli",
     "crates/chiaki-plus",
+    "crates/chiaki-captura",
 ]
 
 [workspace.package]
@@ -32,6 +33,7 @@ chiaki-steam = { path = "crates/chiaki-steam" }
 chiaki-virtualcam = { path = "crates/chiaki-virtualcam" }
 chiaki-ui = { path = "crates/chiaki-ui" }
 chiaki-plus = { path = "crates/chiaki-plus" }
+chiaki-captura = { path = "crates/chiaki-captura" }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "time"] }

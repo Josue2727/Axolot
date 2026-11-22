@@ -37,6 +37,18 @@ pub const ESCENA_CHIAKI: Escena = Escena {
     tecla: "OBS_KEY_6",
 };
 
+/// El visor de la capturadora HDMI de chiaki (`chiaki --capturadora`).
+pub const ESCENA_CAPTURADORA: Escena = Escena {
+    nombre: "07 PS5 capturadora (chiaki)",
+    fuente: "PS5 - capturadora (chiaki)",
+    texto: "Esperando PS5 (capturadora)",
+    aviso: "ESPERANDO PS5
+
+Abre la capturadora desde chiaki",
+    ventana: "PS5 por capturadora:ChiakiCaptura:chiaki.exe",
+    tecla: "OBS_KEY_7",
+};
+
 const PLANTILLA_JUEGO: &str = "Juego - captura automatica";
 const PLANTILLA_TEXTO: &str = "Esperando juego";
 const PLANTILLA_ESCENA: &str = "01 Juego automatico";

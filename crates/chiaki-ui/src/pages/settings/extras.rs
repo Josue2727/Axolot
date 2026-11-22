@@ -7,7 +7,7 @@ use chiaki_plus::vertical::{Audio, Encuadre};
 use crate::app::AppShell;
 use crate::components::SelectOption;
 
-use super::{info_row, select_row, slider_row, text_row, toggle_row, Section};
+use super::{action_row, info_row, select_row, slider_row, text_row, toggle_row, Section};
 
 pub(crate) fn sections(
     shell: &mut AppShell,
@@ -22,6 +22,9 @@ pub(crate) fn sections(
     let upscaler = s.plus_upscaler();
     let fuerza = s.plus_nitidez();
     let rendimiento = s.plus_rendimiento();
+    let tearing = s.plus_tearing();
+    let reacciones = s.plus_reacciones();
+    let margen = s.plus_reacciones_margen();
     drop(s);
 
     let mut grabacion = Section::new("Recording (OBS)");
@@ -93,6 +96,59 @@ pub(crate) fn sections(
         |v, s| s.set_plus_vertical_audio(v.to_string()),
     ));
 
+    grabacion.push(action_row(
+        "plus-capturadora",
+        "Jugar por capturadora HDMI",
+        Some(
+            "Visor de baja latencia de la capturadora USB, con la misma grabación, clips y              Discord (F11 pantalla completa, F2 colores, F3 modo limpio, Ctrl+Q salir)",
+        ),
+        "capturadora hdmi cable captura usb ms2130",
+        true,
+        "Abrir",
+        false,
+        |shell, cx| {
+            let r = std::env::current_exe().and_then(|exe| {
+                std::process::Command::new(exe).arg("--capturadora").spawn()
+            });
+            let t = match r {
+                Ok(_) => crate::components::ToastData::new(
+                    crate::components::ToastKind::Info,
+                    "Abriendo la capturadora…",
+                ),
+                Err(e) => crate::components::ToastData::new(
+                    crate::components::ToastKind::Danger,
+                    "No se pudo abrir la capturadora",
+                )
+                .message(e.to_string()),
+            };
+            shell.push_toast(t, cx);
+        },
+    ));
+
+    grabacion.push(toggle_row(
+        "plus-reacciones",
+        "Momentos automáticos (reacciones)",
+        Some(
+            "Si gritas, ríes o celebras muy por encima de tu voz normal, guarda un clip solo              (5 s después, para incluir lo que sigue). Solo se mide el volumen del micrófono",
+        ),
+        "momentos automaticos reaccion grito risa clip auto highlight",
+        config.clips,
+        reacciones,
+    ));
+    grabacion.push(slider_row(
+        "plus-reacciones-margen",
+        "Sensibilidad de las reacciones",
+        Some("dB por encima de tu voz normal: menos = salta más fácil"),
+        "sensibilidad reaccion margen db",
+        config.clips && reacciones,
+        margen,
+        10.0,
+        30.0,
+        1.0,
+        format!("{margen:.0} dB"),
+        |v, s| s.set_plus_reacciones_margen(v.round()),
+    ));
+
     let mut presencia = Section::new("Discord");
     presencia.push(toggle_row(
         "plus-discord",
@@ -160,6 +216,14 @@ pub(crate) fn sections(
             s.set_plus_nitidez((v * 20.0).round() / 20.0);
             crate::plus::aplicar_nitidez(s);
         },
+    ));
+    imagen.push(toggle_row(
+        "plus-tearing",
+        "Presentar sin esperar al refresco",
+        Some("Con vsync apagado, cada frame sale en cuanto llega (menos latencia); FreeSync evita el corte"),
+        "tearing vsync latencia refresco freesync vrr",
+        true,
+        tearing,
     ));
     imagen.push(toggle_row(
         "plus-rendimiento",

@@ -1,0 +1,42 @@
+[package]
+name = "chiaki-captura"
+version.workspace = true
+# Código traído de pswrap-tune (edición 2024, windows 0.62); el resto del workspace va en 2021.
+edition = "2024"
+license.workspace = true
+description = "Jugar la PS5 por una capturadora HDMI USB: visor de baja latencia con grabación, clips y Discord"
+
+[dependencies]
+chiaki-plus.workspace = true
+chiaki-settings.workspace = true
+chiaki-core.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_FunctionDiscovery",
+    "Win32_Devices_Properties",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Direct3D_Fxc",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_MediaFoundation",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Power",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }

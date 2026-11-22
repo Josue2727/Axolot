@@ -18,6 +18,8 @@ use crate::components::{ToastData, ToastKind};
 static GRABACION: OnceLock<Grabacion> = OnceLock::new();
 static PRESENCIA: OnceLock<Presencia> = OnceLock::new();
 static ACTIVA: AtomicBool = AtomicBool::new(false);
+static REACCIONES: std::sync::Mutex<Option<chiaki_plus::reacciones::Reacciones>> =
+    std::sync::Mutex::new(None);
 static CONECTAR: OnceLock<String> = OnceLock::new();
 
 /// `chiaki --conectar <consola>`: al abrir, ir directo al stream de esa consola (acceso
@@ -74,9 +76,9 @@ pub fn al_conectar(backend: &Backend, request: Option<&ConnectRequest>) {
     let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
     aplicar_nitidez(&s);
     let config = grabacion::config_de(&s);
-    GRABACION
-        .get_or_init(Grabacion::nueva)
-        .sesion_iniciada(config);
+    let g: &'static Grabacion = GRABACION.get_or_init(Grabacion::nueva);
+    g.sesion_iniciada(config);
+    *REACCIONES.lock().unwrap_or_else(|e| e.into_inner()) = grabacion::reacciones_de(&s, g);
     if !s.plus_discord() {
         return;
     }
@@ -94,7 +96,7 @@ pub fn al_conectar(backend: &Backend, request: Option<&ConnectRequest>) {
     drop(s);
     PRESENCIA
         .get_or_init(|| Presencia::nueva(app_id))
-        .sesion_iniciada(ip, req.ps5, texto);
+        .sesion_iniciada(Some(ip), req.ps5, texto);
 }
 
 /// Fuerza de la nitidez estilo FSR según los ajustes (`plus/upscaler` = `off` la apaga).
@@ -109,8 +111,14 @@ pub fn fuerza_nitidez(s: &chiaki_settings::Settings) -> f32 {
 pub fn aplicar_nitidez(s: &chiaki_settings::Settings) {
     let f = fuerza_nitidez(s);
     #[cfg(windows)]
-    chiaki_render::gpu_sink::sys::set_nitidez(f);
-    tracing::info!("plus: nitidez del video {f:.2}");
+    {
+        chiaki_render::gpu_sink::sys::set_nitidez(f);
+        chiaki_render::gpu_sink::sys::set_tearing(s.plus_tearing());
+    }
+    tracing::info!(
+        "plus: nitidez del video {f:.2} · sin espera de refresco: {}",
+        s.plus_tearing()
+    );
 }
 
 /// El stream terminó (Quit, X o vuelta al inicio). Idempotente.
@@ -118,6 +126,7 @@ pub fn al_terminar() {
     if !ACTIVA.swap(false, Ordering::SeqCst) {
         return;
     }
+    REACCIONES.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some(g) = GRABACION.get() {
         g.sesion_terminada();
     }

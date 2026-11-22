@@ -590,6 +590,11 @@ fn set_bool(s: &mut chiaki_settings::settings::Settings, id: &str, value: bool) 
         "plus-vertical" => s.set_plus_vertical(value),
         "plus-discord" => s.set_plus_discord(value),
         "plus-rendimiento" => s.set_plus_rendimiento(value),
+        "plus-reacciones" => s.set_plus_reacciones(value),
+        "plus-tearing" => {
+            s.set_plus_tearing(value);
+            crate::plus::aplicar_nitidez(s);
+        }
         _ => tracing::warn!("toggle_row: unbekannte ID {id}"),
     }
 }

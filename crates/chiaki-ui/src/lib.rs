@@ -255,7 +255,8 @@ fn install_panic_hook() {
 /// settings/log_verbose-Schalter (Default-Level debug statt info); RUST_LOG
 /// überschreibt weiterhin alles. Fehler werden ignoriert (App läuft auch
 /// ohne Logdatei).
-fn init_tracing(verbose: bool) {
+/// Log a consola + `data/log/chiaki-ui.log` (también lo usa el modo capturadora).
+pub fn init_tracing(verbose: bool) {
     use tracing_subscriber::layer::SubscriberExt as _;
     use tracing_subscriber::util::SubscriberInitExt as _;
 
