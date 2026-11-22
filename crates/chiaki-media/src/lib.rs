@@ -19,6 +19,7 @@
 //!   und Mikrofon ([`audio::AudioInput`], Capture → Opus-40-Byte-Frames)
 
 pub mod audio;
+pub mod colorimetria;
 pub mod cuda_d3d11;
 pub mod d3d11_copy;
 pub mod decoder;

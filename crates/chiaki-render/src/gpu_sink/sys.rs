@@ -600,8 +600,37 @@ VSOut main(uint vid : SV_VertexID) {
 }
 "#;
 
-/// NV12 → BGRA (BT.601 limited range — identisch zu chiaki-render::nv12:
-/// R = 1.164*(Y-16) + 1.596*(V-128) usw.).
+/// Extra: conversión YUV → RGB común a los sombreadores NV12, con la matriz y el rango
+/// que señala el stream (`chiaki_media::colorimetria`), viveza opcional y tramado (ruido
+/// de ±½ nivel que evita las bandas al cuantizar a 8 bits, como hace mpv).
+const COLOR_HLSL: &str = r#"
+cbuffer Color : register(b1) {
+    float4 rango;  // yoff, yescala, cescala, coff
+    float4 mat;    // cr_v, cg_u, cg_v, cb_u
+    float4 extra;  // viveza, tramado, kr, kb
+};
+
+float3 a_rgb(float y, float2 c, float2 pos) {
+    float yy = (y - rango.x) * rango.y;
+    float2 uv = (c - rango.w) * rango.z;
+    float3 rgb = saturate(float3(yy + mat.x * uv.y,
+                                 yy - mat.y * uv.x - mat.z * uv.y,
+                                 yy + mat.w * uv.x));
+    if (extra.x > 0.0) {
+        // Viveza: satura más lo que está apagado y casi nada lo que ya es intenso.
+        float l = dot(rgb, float3(extra.z, 1.0 - extra.z - extra.w, extra.w));
+        float s = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
+        rgb = saturate(lerp(l.xxx, rgb, 1.0 + extra.x * (1.0 - s)));
+    }
+    if (extra.y > 0.0) {
+        float n = frac(52.9829189 * frac(dot(pos, float2(0.06711056, 0.00583715))));
+        rgb += (n - 0.5) / 255.0;
+    }
+    return rgb;
+}
+"#;
+
+/// NV12 → BGRA (Matriz y rango según el stream: ver [`COLOR_HLSL`]).
 const PS_NV12_SRC: &str = r#"
 Texture2D    yTex    : register(t0);
 Texture2D    uvTex   : register(t1);
@@ -615,13 +644,7 @@ struct VSOut {
 float4 main(VSOut i) : SV_Target {
     float y = yTex.Sample(linSamp, i.uv).r;
     float2 uv = uvTex.Sample(linSamp, i.uv).rg;
-    float u = uv.x - 0.5;
-    float v = uv.y - 0.5;
-    float c = 1.164383 * (y - 0.062745);
-    float r = c + 1.596027 * v;
-    float g = c - 0.391762 * u - 0.812968 * v;
-    float b = c + 2.017234 * u;
-    return float4(r, g, b, 1.0);
+    return float4(a_rgb(y, uv, i.pos.xy), 1.0);
 }
 "#;
 
@@ -689,15 +712,32 @@ float4 main(VSOut i) : SV_Target {
     y = clamp(y, mn, mx);
 
     float2 uv = uvTex.Sample(linSamp, i.uv).rg;
-    float u = uv.x - 0.5;
-    float v = uv.y - 0.5;
-    float k = 1.164383 * (y - 0.062745);
-    float r = k + 1.596027 * v;
-    float g = k - 0.391762 * u - 0.812968 * v;
-    float b = k + 2.017234 * u;
-    return float4(r, g, b, 1.0);
+    return float4(a_rgb(y, uv, i.pos.xy), 1.0);
 }
 "#;
+
+/// Viveza del color (0 = fiel al stream), en bits de `f32`. La pone la UI.
+static VIVEZA: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// Extra: viveza del color (0.0 = fiel, 1.0 = máxima). Vale en caliente.
+pub fn set_viveza(v: f32) {
+    let v = if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
+    VIVEZA.store(v.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn viveza() -> f32 {
+    f32::from_bits(VIVEZA.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Constantes del cbuffer `Color` (48 bytes) para la colorimetría actual.
+pub fn constantes_color() -> [f32; 12] {
+    let c = chiaki_media::colorimetria::actual();
+    let (r, m) = chiaki_media::colorimetria::coeficientes(c);
+    let (kr, kb) = c.matriz.kr_kb();
+    [
+        r[0], r[1], r[2], r[3], m[0], m[1], m[2], m[3], viveza(), 1.0, kr, kb,
+    ]
+}
 
 /// Fuerza de la nitidez (0 = apagada), en bits de `f32`. La pone la UI.
 static NITIDEZ: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
@@ -737,6 +777,8 @@ pub struct Shaders {
     /// Extra: NV12 con escalado Catmull-Rom + CAS, y su constante (texel, fuerza).
     pub ps_nv12_cas: ID3D11PixelShader,
     pub nitidez_cb: ID3D11Buffer,
+    /// Extra: constantes de color (matriz, rango, viveza, tramado).
+    pub color_cb: ID3D11Buffer,
 }
 
 pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
@@ -780,7 +822,7 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
             None::<&ID3D11ClassLinkage>,
             Some(&mut vs),
         )?;
-        let ps_nv12_blob = compile(PS_NV12_SRC, "ps_5_0")?;
+        let ps_nv12_blob = compile(&format!("{COLOR_HLSL}{PS_NV12_SRC}"), "ps_5_0")?;
         let mut ps_nv12: Option<ID3D11PixelShader> = None;
         device.CreatePixelShader(
             std::slice::from_raw_parts(
@@ -801,7 +843,7 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
             Some(&mut ps_bgra),
         )?;
 
-        let cas_blob = compile(PS_NV12_CAS_SRC, "ps_5_0")?;
+        let cas_blob = compile(&format!("{COLOR_HLSL}{PS_NV12_CAS_SRC}"), "ps_5_0")?;
         let mut ps_nv12_cas: Option<ID3D11PixelShader> = None;
         device.CreatePixelShader(
             std::slice::from_raw_parts(
@@ -819,6 +861,15 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
         };
         let mut nitidez_cb: Option<ID3D11Buffer> = None;
         device.CreateBuffer(&cb_desc, None, Some(&mut nitidez_cb))?;
+        let mut color_cb: Option<ID3D11Buffer> = None;
+        device.CreateBuffer(
+            &D3D11_BUFFER_DESC {
+                ByteWidth: 48,
+                ..cb_desc
+            },
+            None,
+            Some(&mut color_cb),
+        )?;
 
         let sampler_desc = D3D11_SAMPLER_DESC {
             Filter: D3D11_FILTER_MIN_MAG_MIP_LINEAR,
@@ -846,6 +897,8 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
                 .ok_or_else(|| SysError::Message("CreatePixelShader(nv12 cas): null".into()))?,
             nitidez_cb: nitidez_cb
                 .ok_or_else(|| SysError::Message("CreateBuffer(nitidez): null".into()))?,
+            color_cb: color_cb
+                .ok_or_else(|| SysError::Message("CreateBuffer(color): null".into()))?,
         })
     }
 }
@@ -935,6 +988,12 @@ pub fn draw_and_present(
             d3d.context.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             d3d.context.VSSetShader(Some(&shaders.vs), None);
             let fuerza = nitidez();
+            if let DrawSource::Nv12(..) = source {
+                let k = constantes_color();
+                d3d.context
+                    .UpdateSubresource(&shaders.color_cb, 0, None, k.as_ptr().cast(), 0, 0);
+                d3d.context.PSSetConstantBuffers(1, Some(&[Some(shaders.color_cb.clone())]));
+            }
             let ps = match source {
                 DrawSource::Nv12(..) if fuerza > 0.0 => {
                     let k: [f32; 4] = [1.0 / vw, 1.0 / vh, fuerza, 0.0];
