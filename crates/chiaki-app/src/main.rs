@@ -50,8 +50,16 @@ fn main() -> ExitCode {
     if argv.iter().any(|a| a == "--capturadora") {
         return capturadora(&argv);
     }
-    // Extra: `--conectar <consola>` va directo al stream (se quita antes del parser original).
+    // Extra: `--jugar [consola]` = capturadora HDMI si está conectada; si no, Remote Play
+    // directo a la consola (acceso «Jugar PS5»).
     let mut argv = argv;
+    if let Some(i) = argv.iter().position(|a| a == "--jugar") {
+        if chiaki_captura::hay_capturadora() {
+            return capturadora(&argv);
+        }
+        argv[i] = "--conectar".to_owned();
+    }
+    // Extra: `--conectar <consola>` va directo al stream (se quita antes del parser original).
     if let Some(i) = argv.iter().position(|a| a == "--conectar") {
         argv.remove(i);
         let consola = if i < argv.len() && !argv[i].starts_with('-') {
@@ -158,13 +166,19 @@ fn importar_pswrap(sin_dialogo: bool) -> ExitCode {
 • Consolas: {}
 • Ajustes: {}
 • Sesión PSN: {}",
-                        if inf.consolas.is_empty() { "ninguna".to_owned() } else { inf.consolas.join(", ") },
+                        if inf.consolas.is_empty() {
+                            "ninguna".to_owned()
+                        } else {
+                            inf.consolas.join(", ")
+                        },
                         inf.ajustes,
                         if inf.tokens_psn { "sí" } else { "no" }
                     );
                     for a in &inf.avisos {
-                        t.push_str(&format!("
-• {a}"));
+                        t.push_str(&format!(
+                            "
+• {a}"
+                        ));
                     }
                     (t, !inf.consolas.is_empty())
                 }
@@ -197,7 +211,12 @@ fn mensaje(texto: &str, ok: bool) {
             None,
             PCWSTR(t.as_ptr()),
             PCWSTR(c.as_ptr()),
-            MB_OK | if ok { MB_ICONINFORMATION } else { MB_ICONWARNING },
+            MB_OK
+                | if ok {
+                    MB_ICONINFORMATION
+                } else {
+                    MB_ICONWARNING
+                },
         );
     }
 }
@@ -246,7 +265,9 @@ mod tests {
     fn priority_class_setup_roundtrip() {
         init_process_priority();
 
-        use windows::Win32::System::Threading::{GetPriorityClass, GetCurrentProcess, HIGH_PRIORITY_CLASS};
+        use windows::Win32::System::Threading::{
+            GetCurrentProcess, GetPriorityClass, HIGH_PRIORITY_CLASS,
+        };
         // SAFETY: eigenes Pseudo-Handle, reine Abfrage.
         let current = unsafe { GetPriorityClass(GetCurrentProcess()) };
         println!(

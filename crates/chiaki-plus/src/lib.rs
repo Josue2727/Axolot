@@ -15,6 +15,7 @@ pub mod consola;
 pub mod discord;
 pub mod grabacion;
 pub mod importar;
+pub mod marcas;
 pub mod obs;
 pub mod presencia;
 pub mod proceso;

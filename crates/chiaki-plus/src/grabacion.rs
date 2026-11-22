@@ -6,8 +6,9 @@
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
+use crate::marcas::{self, Origen};
 use crate::obs::{self, Atajo, Escena, Perfil, ESCENA_CHIAKI};
 use crate::vertical::{self, Audio, Encuadre};
 
@@ -43,7 +44,7 @@ pub struct Aviso {
 enum Orden {
     Inicio(Config),
     Fin,
-    Clip,
+    Clip(Origen),
     /// Cierre de la app: parar ya lo nuestro y avisar al terminar.
     Salir(Sender<()>),
 }
@@ -51,6 +52,8 @@ enum Orden {
 /// Tras un corte, cuánto esperar antes de parar la grabación (por si reconecta).
 const GRACIA: Duration = Duration::from_secs(8);
 const ESPERA_CLIP: Duration = Duration::from_secs(15);
+/// Tasa aproximada del perfil «Grabacion AV1» (para estimar minutos de disco).
+const MBPS_GRABACION: f64 = 28.0;
 
 pub struct Grabacion {
     tx: Sender<Orden>,
@@ -87,8 +90,12 @@ struct Estado {
     grabacion_mia: bool,
     bufer_mio: bool,
     parar_en: Option<Instant>,
-    /// Clip pedido: momento y último clip conocido antes de pedirlo.
-    clip: Option<(Instant, Option<PathBuf>)>,
+    /// Clip pedido: momento, último clip conocido antes de pedirlo y quién lo pidió.
+    clip: Option<(Instant, Option<PathBuf>, Origen)>,
+    /// Desde cuándo graba (si la grabación la empezamos nosotros).
+    grabando_desde: Option<SystemTime>,
+    /// Momentos de esta grabación (tiempo desde el inicio).
+    marcas: Vec<(Duration, Origen)>,
     avisar: Sender<Aviso>,
 }
 
@@ -132,6 +139,7 @@ impl Estado {
                 Ok(()) => {
                     self.obs_mio = true;
                     self.grabacion_mia = c.grabar_siempre;
+                    self.empezo_grabacion();
                     self.bufer_mio = c.clips;
                     let s = self
                         .perfil
@@ -159,6 +167,7 @@ impl Estado {
             if let Some(a) = self.atajo(|p| p.iniciar_grabacion) {
                 obs::pulsar(a);
                 self.grabacion_mia = true;
+                self.empezo_grabacion();
             }
         }
         if c.clips && !s.bufer {
@@ -176,6 +185,63 @@ impl Estado {
             });
         }
         self.avisar("OBS: grabando la partida en la escena de chiaki", false);
+    }
+
+    /// Nueva grabación: marcas a cero y aviso si queda poco disco.
+    fn empezo_grabacion(&mut self) {
+        if !self.config.grabar_siempre {
+            return;
+        }
+        self.grabando_desde = Some(SystemTime::now());
+        self.marcas.clear();
+        let carpeta = self.perfil.as_ref().and_then(|p| p.carpeta.clone());
+        if let Some(a) = carpeta
+            .as_deref()
+            .and_then(marcas::espacio_libre)
+            .and_then(|b| marcas::aviso_espacio(b, MBPS_GRABACION))
+        {
+            self.avisar(a, true);
+        }
+    }
+
+    /// Al terminar: `<grabación> marcas.txt` con los momentos, si hubo alguno.
+    fn guardar_marcas(&mut self) {
+        let desde = self.grabando_desde.take();
+        let marcas_sesion = std::mem::take(&mut self.marcas);
+        let (Some(desde), false) = (desde, marcas_sesion.is_empty()) else {
+            return;
+        };
+        let Some(carpeta) = self.perfil.as_ref().and_then(|p| p.carpeta.clone()) else {
+            return;
+        };
+        let antes = Duration::from_secs(
+            self.perfil
+                .as_ref()
+                .and_then(|p| p.segundos_bufer)
+                .unwrap_or(30)
+                .into(),
+        ) / 2;
+        let desde = desde - Duration::from_secs(10);
+        match marcas::grabacion_de(&carpeta, desde) {
+            Some(video) => {
+                let ruta = marcas::ruta_marcas(&video);
+                match std::fs::write(&ruta, marcas::texto(&marcas_sesion, antes)) {
+                    Ok(()) => self.avisar(
+                        format!(
+                            "{} en {}",
+                            match marcas_sesion.len() {
+                                1 => "1 momento marcado".to_owned(),
+                                n => format!("{n} momentos marcados"),
+                            },
+                            ruta.file_name().unwrap_or_default().to_string_lossy()
+                        ),
+                        false,
+                    ),
+                    Err(e) => tracing::warn!("plus: no se pudieron guardar las marcas: {e}"),
+                }
+            }
+            None => tracing::warn!("plus: no encontré la grabación para guardar las marcas"),
+        }
     }
 
     fn parar(&mut self) {
@@ -204,13 +270,18 @@ impl Estado {
             if let Some(c) = self.perfil.as_ref().and_then(|p| p.carpeta.clone()) {
                 tracing::info!("plus: grabación de la partida en {}", c.display());
             }
+            if !self.obs_mio {
+                // OBS cierra el archivo justo después de parar.
+                std::thread::sleep(Duration::from_secs(2));
+            }
+            self.guardar_marcas();
         }
         self.obs_mio = false;
         self.grabacion_mia = false;
         self.bufer_mio = false;
     }
 
-    fn pedir_clip(&mut self) {
+    fn pedir_clip(&mut self, origen: Origen) {
         if !obs::corriendo() {
             self.avisar("Clips: OBS no está abierto", true);
             return;
@@ -227,12 +298,22 @@ impl Estado {
             return;
         };
         obs::pulsar(a);
-        self.clip = Some((Instant::now(), ultimo_clip_del_log(&log_actual())));
-        self.avisar("Guardando clip…", false);
+        self.clip = Some((Instant::now(), ultimo_clip_del_log(&log_actual()), origen));
+        if let Some(d) = self.grabando_desde {
+            let t = SystemTime::now().duration_since(d).unwrap_or_default();
+            self.marcas.push((t, origen));
+        }
+        self.avisar(
+            match origen {
+                Origen::Manual => "Guardando clip…",
+                Origen::Reaccion => "¡Momento! Guardando clip automático…",
+            },
+            false,
+        );
     }
 
     fn revisar_clip(&mut self) {
-        let Some((desde, previo)) = self.clip.clone() else {
+        let Some((desde, previo, origen)) = self.clip.clone() else {
             return;
         };
         let nuevo = ultimo_clip_del_log(&log_actual()).filter(|p| Some(p) != previo.as_ref());
@@ -242,15 +323,29 @@ impl Estado {
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            if self.config.vertical {
+            let vertical = self.config.vertical;
+            if origen == Origen::Reaccion || vertical {
                 self.avisar(
-                    format!("Clip guardado: {nombre} · preparando versión TikTok"),
+                    if vertical {
+                        format!("Clip guardado: {nombre} · preparando versión TikTok")
+                    } else {
+                        format!("Clip guardado: {nombre}")
+                    },
                     false,
                 );
                 let (tx, enc, aud) = (self.avisar.clone(), self.config.encuadre, self.config.audio);
                 std::thread::spawn(move || {
                     // OBS termina de cerrar el archivo justo después de anunciarlo.
                     std::thread::sleep(Duration::from_secs(2));
+                    // Los automáticos llevan «(reacción)» en el nombre, para revisarlos.
+                    let p = if origen == Origen::Reaccion {
+                        renombrar_reaccion(&p)
+                    } else {
+                        p
+                    };
+                    if !vertical {
+                        return;
+                    }
                     let aviso = match vertical::convertir(&p, enc, aud, true) {
                         Ok(s) => {
                             tracing::info!("plus: vertical lista {}", s.display());
@@ -300,6 +395,8 @@ impl Grabacion {
                     bufer_mio: false,
                     parar_en: None,
                     clip: None,
+                    grabando_desde: None,
+                    marcas: Vec::new(),
                     avisar,
                 };
                 loop {
@@ -317,7 +414,7 @@ impl Grabacion {
                                 e.parar_en = Some(Instant::now() + GRACIA);
                             }
                         }
-                        Ok(Orden::Clip) => e.pedir_clip(),
+                        Ok(Orden::Clip(o)) => e.pedir_clip(o),
                         Ok(Orden::Salir(listo)) => {
                             if e.obs_mio || e.grabacion_mia || e.bufer_mio {
                                 e.parar();
@@ -352,8 +449,14 @@ impl Grabacion {
         let _ = self.tx.send(Orden::Fin);
     }
 
+    /// F9.
     pub fn guardar_clip(&self) {
-        let _ = self.tx.send(Orden::Clip);
+        let _ = self.tx.send(Orden::Clip(Origen::Manual));
+    }
+
+    /// Momento automático (reacción).
+    pub fn guardar_momento(&self) {
+        let _ = self.tx.send(Orden::Clip(Origen::Reaccion));
     }
 
     /// Al cerrar la app: detiene la grabación/búfer que abrimos y cierra OBS si lo abrimos
@@ -374,7 +477,6 @@ impl Grabacion {
     }
 }
 
-/// Configuración desde los ajustes de chiaki.
 /// Momentos automáticos (clip al reaccionar fuerte al micrófono), si están activados junto
 /// con los clips. Devuelve la escucha en marcha; al soltarla se detiene.
 pub fn reacciones_de(
@@ -385,7 +487,7 @@ pub fn reacciones_de(
         return None;
     }
     let margen = s.plus_reacciones_margen().clamp(8.0, 40.0) as f32;
-    match crate::reacciones::Reacciones::iniciar(margen, move || g.guardar_clip()) {
+    match crate::reacciones::Reacciones::iniciar(margen, move || g.guardar_momento()) {
         Ok(r) => {
             tracing::info!("plus: momentos automáticos activos (margen {margen:.0} dB)");
             Some(r)
@@ -397,6 +499,7 @@ pub fn reacciones_de(
     }
 }
 
+/// Configuración desde los ajustes de chiaki.
 pub fn config_de(s: &chiaki_settings::Settings) -> Config {
     Config {
         grabar_siempre: s.plus_grabar_siempre(),
@@ -407,9 +510,42 @@ pub fn config_de(s: &chiaki_settings::Settings) -> Config {
     }
 }
 
+/// `Clip AV1_x.mp4` → `Clip AV1_x (reacción).mp4` (reintenta mientras OBS lo suelta).
+fn renombrar_reaccion(p: &std::path::Path) -> PathBuf {
+    let nuevo = nombre_reaccion(p);
+    for _ in 0..5 {
+        if std::fs::rename(p, &nuevo).is_ok() {
+            return nuevo;
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    tracing::warn!("plus: no se pudo renombrar {}", p.display());
+    p.to_path_buf()
+}
+
+fn nombre_reaccion(p: &std::path::Path) -> PathBuf {
+    let base = p
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = p
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    p.with_file_name(format!("{base} (reacción){ext}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nombra_los_clips_automaticos() {
+        assert_eq!(
+            nombre_reaccion(std::path::Path::new(r"D:\V\Clip AV1_1.mp4")),
+            PathBuf::from(r"D:\V\Clip AV1_1 (reacción).mp4")
+        );
+    }
 
     #[test]
     fn encuentra_el_ultimo_clip_en_el_registro() {
