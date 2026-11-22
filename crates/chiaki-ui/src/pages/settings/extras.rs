@@ -7,7 +7,7 @@ use chiaki_plus::vertical::{Audio, Encuadre};
 use crate::app::AppShell;
 use crate::components::SelectOption;
 
-use super::{action_row, info_row, select_row, slider_row, text_row, toggle_row, Section};
+use super::{action_row, select_row, slider_row, text_row, toggle_row, Section};
 
 pub(crate) fn sections(
     shell: &mut AppShell,
@@ -153,15 +153,15 @@ pub(crate) fn sections(
     presencia.push(toggle_row(
         "plus-discord",
         "Discord Rich Presence",
-        Some("Muestra en tu perfil el juego de la PS5 y el tiempo jugado (Discord, Vesktop o Serein)"),
+        Some("«Jugando a <juego>» con el icono oficial: el juego de la PS5 se busca en la lista pública de Discord (como GTA-VI-RPC)"),
         "discord rpc presencia rich presence estado",
         true,
         discord,
     ));
     presencia.push(text_row(
         "plus-discord-app-id",
-        "ID de la aplicación de Discord",
-        Some("Discord Developer Portal → New Application → copia el «Application ID»; sube una imagen llamada «ps5»"),
+        "ID propio de Discord (opcional)",
+        Some("Solo para el menú de la PS5 y juegos que Discord no conoce: Developer Portal → New Application → «Application ID» (imagen «ps5»)"),
         "discord id aplicacion application",
         discord,
         app_id.clone(),
@@ -172,12 +172,6 @@ pub(crate) fn sections(
             s.set_plus_discord_app_id(id);
         },
     ));
-    if discord && app_id.trim().is_empty() {
-        presencia.push(info_row(
-            "Sin ID de aplicación Discord no muestra nada: hace falta una aplicación propia.",
-            "discord id",
-        ));
-    }
 
     let mut imagen = Section::new("Image & performance");
     imagen.push(select_row(
