@@ -4,7 +4,7 @@
 //! búfer de clips, atajos y estado leído de su registro.
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{json, Value as Json};
 
@@ -389,12 +389,118 @@ pub fn abrir(e: &Escena, grabar: bool, bufer: bool) -> Result<(), String> {
         .args(&args)
         .current_dir(exe.parent().unwrap_or(Path::new(".")))
         .spawn()
-        .map(|_| ())
+        .map(|hijo| recordar_nuestro(hijo.id()))
         .map_err(|err| format!("no se pudo abrir OBS: {err}"))
 }
 
+/// Dónde se apunta el OBS que abrió chiaki: si chiaki se reinicia con OBS grabando, lo
+/// retoma (y lo cierra al salir) en vez de dejarlo grabando para siempre.
+fn ruta_nuestro() -> PathBuf {
+    crate::carpeta_datos().join("obs_de_chiaki.pid")
+}
+
+fn recordar_nuestro(pid: u32) {
+    if let Err(e) = std::fs::write(ruta_nuestro(), pid.to_string()) {
+        tracing::warn!("plus: no pude apuntar el OBS abierto: {e}");
+    }
+}
+
+/// OBS ya cerrado: nada que retomar.
+pub fn olvidar_nuestro() {
+    let _ = std::fs::remove_file(ruta_nuestro());
+}
+
+/// ¿El OBS abierto es el que abrió chiaki (en esta sesión o en una anterior)?
+pub fn es_nuestro() -> bool {
+    std::fs::read_to_string(ruta_nuestro())
+        .ok()
+        .and_then(|t| t.trim().parse::<u32>().ok())
+        .is_some_and(|pid| proceso::pids("obs64.exe").contains(&pid))
+}
+
+/// Aviso cuando Windows descarta el atajo (UIPI): una ventana de administrador delante.
+pub const AVISO_ADMIN: &str = "OBS no recibió el atajo: hay una ventana de administrador \
+     delante (p. ej. una terminal). Cambia de ventana y repite";
+
+/// Espera máxima a que la ventana de administrador deje el primer plano.
+const ESPERA_FOCO: Duration = Duration::from_secs(8);
+
+/// ¿Ese proceso (o este, con `None`) corre como administrador? `None` si no se puede
+/// saber: desde un proceso normal a menudo no se puede leer el token de uno elevado.
+pub fn elevado(pid: Option<u32>) -> Option<bool> {
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows::Win32::Security::{
+        GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY,
+    };
+    use windows::Win32::System::Threading::{
+        GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    // SAFETY: consultas de solo lectura; cada handle abierto aquí se cierra y la salida de
+    // GetTokenInformation es una TOKEN_ELEVATION con su tamaño real.
+    unsafe {
+        let (proceso, ajeno) = match pid {
+            None => (GetCurrentProcess(), false),
+            Some(p) => (
+                OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, p).ok()?,
+                true,
+            ),
+        };
+        let mut token = HANDLE::default();
+        let abierto = OpenProcessToken(proceso, TOKEN_QUERY, &mut token);
+        if ajeno {
+            let _ = CloseHandle(proceso);
+        }
+        abierto.ok()?;
+        let mut e = TOKEN_ELEVATION::default();
+        let mut n = 0u32;
+        let r = GetTokenInformation(
+            token,
+            TokenElevation,
+            Some(&mut e as *mut TOKEN_ELEVATION as *mut std::ffi::c_void),
+            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+            &mut n,
+        );
+        let _ = CloseHandle(token);
+        r.ok()?;
+        Some(e.TokenIsElevated != 0)
+    }
+}
+
+/// ¿Descartaría Windows ahora una tecla simulada? Pasa si la ventana activa es de un
+/// proceso elevado y este no lo es (UIPI); `SendInput` no avisa del fallo.
+pub fn teclas_bloqueadas() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    if elevado(None) == Some(true) {
+        return false;
+    }
+    let mut pid = 0u32;
+    // SAFETY: consultas sin efectos con un puntero de salida válido.
+    unsafe {
+        let h = GetForegroundWindow();
+        if h.0.is_null() {
+            return false;
+        }
+        GetWindowThreadProcessId(h, Some(&mut pid));
+    }
+    pid != 0 && pid != std::process::id() && elevado(Some(pid)) != Some(false)
+}
+
 /// Pulsa un atajo global (OBS lee el estado de las teclas aunque el foco esté en chiaki).
-pub fn pulsar(a: Atajo) {
+/// Con una ventana de administrador delante espera hasta [`ESPERA_FOCO`] a que se vaya;
+/// devuelve `false` si siguió ahí (la tecla se envía igual, pero Windows la descarta).
+pub fn pulsar(a: Atajo) -> bool {
+    let inicio = Instant::now();
+    let mut libre = !teclas_bloqueadas();
+    if !libre {
+        tracing::info!("plus: ventana de administrador delante: espero para pulsar el atajo");
+        while !libre && inicio.elapsed() < ESPERA_FOCO {
+            std::thread::sleep(Duration::from_millis(100));
+            libre = !teclas_bloqueadas();
+        }
+        if !libre {
+            tracing::warn!("plus: {AVISO_ADMIN}");
+        }
+    }
     use windows::Win32::UI::Input::KeyboardAndMouse::{
         SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
         VIRTUAL_KEY, VK_CONTROL, VK_MENU, VK_SHIFT,
@@ -430,6 +536,7 @@ pub fn pulsar(a: Atajo) {
         std::thread::sleep(Duration::from_millis(120));
         SendInput(&suelta, std::mem::size_of::<INPUT>() as i32);
     }
+    libre
 }
 
 /// Cierra OBS con WM_CLOSE a su ventana principal (aunque esté oculta en la bandeja).
@@ -463,6 +570,20 @@ pub fn video_nuevo(carpeta: &Path, desde: SystemTime) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sabe_si_un_proceso_es_de_administrador() {
+        // El propio proceso siempre se puede consultar, por pid o directamente.
+        let yo = elevado(None);
+        assert!(yo.is_some());
+        assert_eq!(elevado(Some(std::process::id())), yo);
+        // Un pid que no existe no se puede saber.
+        assert_eq!(elevado(Some(u32::MAX - 3)), None);
+        // Si este proceso es administrador, Windows nunca le descarta teclas.
+        if yo == Some(true) {
+            assert!(!teclas_bloqueadas());
+        }
+    }
 
     fn coleccion() -> Json {
         let item = |n: &str, u: &str| json!({"name": n, "source_uuid": u});

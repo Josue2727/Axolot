@@ -5,8 +5,11 @@
 
 pub mod app;
 pub mod audio;
+pub mod capa;
 pub mod dispositivo;
 pub mod formato;
+pub mod mando;
+pub mod menu;
 pub mod pantalla;
 pub mod video;
 

@@ -20,7 +20,12 @@ pub(crate) fn sections(
     let refresh = s.psn_refresh_token();
     let auth = s.psn_auth_token();
     let expiry = s.psn_auth_token_expiry();
-    let account = s.psn_account_id();
+    // Extra: en modo streamer no se enseña el ID de cuenta.
+    let account = if s.streamer_mode() && !s.psn_account_id().is_empty() {
+        "oculto (modo streamer)".to_owned()
+    } else {
+        s.psn_account_id()
+    };
     let port_guessing = s.port_guessing_enabled();
     let guess_count = s.port_guess_count();
     let socket_count = s.port_guess_socket_count();

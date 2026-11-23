@@ -366,8 +366,10 @@ fn connect_normal(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Context<A
             return;
         }
     };
+    let direccion =
+        crate::plus::direccion_visible(crate::plus::modo_streamer(&shell.backend), &entry.addr);
     shell.push_toast(
-        toast(ToastKind::Info, "Connecting …", format!("\"{}\" ({})", entry.name, entry.addr)),
+        toast(ToastKind::Info, "Connecting …", format!("\"{}\" ({direccion})", entry.name)),
         cx,
     );
     shell.navigate(Route::Stream(host_id), cx);
@@ -579,11 +581,13 @@ pub(crate) fn console_tile(
     i: usize,
     entry: &ConsoleEntry,
     focus: FocusHandle,
-    _shell: &mut AppShell,
+    shell: &mut AppShell,
     cx: &mut Context<AppShell>,
 ) -> gpui::AnyElement {
     let click_entry = entry.clone();
     let menu_entry = entry.clone();
+    let direccion =
+        crate::plus::direccion_visible(crate::plus::modo_streamer(&shell.backend), &entry.addr);
 
     // Fixe Kachelgröße außen (Inhalt füllt den Rahmen über size_full).
     div()
@@ -651,11 +655,7 @@ pub(crate) fn console_tile(
                                 .whitespace_nowrap()
                                 .text_size(px(theme::SIZE_CAPTION))
                                 .text_color(theme::TEXT_SECONDARY)
-                                .child(if entry.addr.is_empty() {
-                                    "PSN remote".to_string()
-                                } else {
-                                    entry.addr.clone()
-                                }),
+                                .child(direccion),
                         )
                         .children(entry.running_app.clone().map(|app| {
                             div()
@@ -786,7 +786,14 @@ pub fn page(
     } else {
         // Hero (ui-v3): die erste Konsole als große Karte mit Render.
         children.push(
-            hero_card(0, &entries[0], ui_focus[0].clone(), cx).into_any_element(),
+            hero_card(
+                0,
+                &entries[0],
+                ui_focus[0].clone(),
+                crate::plus::modo_streamer(&shell.backend),
+                cx,
+            )
+            .into_any_element(),
         );
 
         // Restliche Konsolen als Kacheln (entfällt, wenn nur der Hero da ist).
@@ -1111,6 +1118,7 @@ fn hero_card(
     index: usize,
     entry: &ConsoleEntry,
     focus: FocusHandle,
+    oculta: bool,
     cx: &mut Context<AppShell>,
 ) -> gpui::AnyElement {
     let menu_entry_kebab = entry.clone();
@@ -1181,11 +1189,7 @@ fn hero_card(
                                 )
                                 .child(meta_row(
                                     icons::paths::MAP_PIN,
-                                    if entry.addr.is_empty() {
-                                        "PSN remote".to_string()
-                                    } else {
-                                        entry.addr.clone()
-                                    },
+                                    crate::plus::direccion_visible(oculta, &entry.addr),
                                 ))
                                 .child(meta_row(
                                     icons::paths::PULSE,

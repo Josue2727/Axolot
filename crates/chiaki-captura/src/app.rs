@@ -21,8 +21,8 @@ use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE, VK_F1, VK_F2, VK_F3, VK_F9, VK_F11, VK_M,
-    VK_Q, VK_RETURN, VK_SHIFT, VK_W,
+    GetKeyState, VIRTUAL_KEY, VK_BACK, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F1, VK_F2, VK_F3, VK_F9,
+    VK_F11, VK_M, VK_Q, VK_RETURN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP, VK_W,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW,
@@ -30,13 +30,16 @@ use windows::Win32::UI::WindowsAndMessaging::{
     LoadCursorW, LoadIconW, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
     PeekMessageW, PostQuitMessage, QS_ALLINPUT, RegisterClassExW, SIZE_MINIMIZED, SW_SHOW,
     SWP_FRAMECHANGED, SWP_NOOWNERZORDER, SetCursor, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    TranslateMessage, WM_CLOSE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_MOUSEMOVE, WM_PAINT,
-    WM_QUIT, WM_SETCURSOR, WM_SIZE, WM_SYSKEYDOWN, WNDCLASSEXW, WS_EX_APPWINDOW,
-    WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
+    TranslateMessage, WM_CLOSE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    WM_PAINT, WM_QUIT, WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE, WM_SYSKEYDOWN, WNDCLASSEXW,
+    WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
 };
 use windows::core::{PCWSTR, w};
 
+use super::capa::{Capa, Contenido};
 use super::formato::{self, COLORES};
+use super::mando::Mando;
+use super::menu::{self, Accion, EstadoMando, Menu, TeclaMenu};
 use super::pantalla::{Aviso, Pantalla};
 use super::{Compartido, EstadoVideo, audio, bloquear, video};
 use chiaki_plus::grabacion::{self, Grabacion};
@@ -45,8 +48,10 @@ use chiaki_plus::presencia::Presencia;
 /// Clase y título casan con `chiaki_plus::obs::ESCENA_CAPTURADORA` (OBS captura esta ventana).
 const CLASE: PCWSTR = w!("ChiakiCaptura");
 const TITULO: &str = "PS5 por capturadora";
-const AYUDA: &str =
-    "F9 clip · F11 pantalla completa · F2 colores · F3 modo limpio · M silenciar · Ctrl+Q salir";
+const AYUDA: &str = "Tab o Select + RB: menú · F9 clip · F11 pantalla completa · F2 colores · \
+                     M silenciar · Ctrl+Q salir";
+/// Lo que ven los espectadores (Discord, grabación) en modo streamer cuando no hay imagen.
+const ESPERA: &str = "Volvemos enseguida\nLa partida sigue en un momento";
 /// Sin fotogramas durante este tiempo = sin señal HDMI.
 const SIN_SENAL: Duration = Duration::from_millis(1500);
 /// Negro continuo durante este tiempo = probablemente HDCP activo en la PS5.
@@ -99,6 +104,12 @@ impl Informe {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Boton {
+    Izquierdo,
+    Derecho,
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Evento {
     Tecla {
@@ -107,8 +118,62 @@ enum Evento {
         shift: bool,
         alt: bool,
     },
+    /// Ratón en coordenadas de la ventana; `None` = solo se movió.
+    Raton {
+        x: i32,
+        y: i32,
+        boton: Option<Boton>,
+    },
     Tamano,
     Repintar,
+}
+
+fn raton(lp: LPARAM, boton: Option<Boton>) -> Evento {
+    Evento::Raton {
+        x: i32::from((lp.0 & 0xFFFF) as u16 as i16),
+        y: i32::from(((lp.0 >> 16) & 0xFFFF) as u16 as i16),
+        boton,
+    }
+}
+
+/// Tecla con el menú abierto.
+fn tecla_de_menu(vk: VIRTUAL_KEY) -> Option<TeclaMenu> {
+    Some(match vk {
+        VK_UP => TeclaMenu::Arriba,
+        VK_DOWN => TeclaMenu::Abajo,
+        VK_RETURN | VK_SPACE => TeclaMenu::Aceptar,
+        VK_ESCAPE | VK_BACK => TeclaMenu::Cerrar,
+        VK_TAB => TeclaMenu::Alternar,
+        _ => return None,
+    })
+}
+
+/// Atajos de teclado del visor.
+fn accion_de_tecla(vk: VIRTUAL_KEY, ctrl: bool, alt: bool, completa: bool) -> Option<Accion> {
+    Some(match vk {
+        VK_F9 => Accion::Clip,
+        VK_F11 => Accion::PantallaCompleta,
+        VK_RETURN if alt => Accion::PantallaCompleta,
+        VK_ESCAPE if completa => Accion::QuitarPantallaCompleta,
+        VK_F2 => Accion::Colores,
+        VK_M => Accion::Sonido,
+        VK_F1 => Accion::Ayuda,
+        VK_F3 => Accion::Limpio,
+        VK_Q | VK_W if ctrl => Accion::Salir,
+        _ => return None,
+    })
+}
+
+/// Guarda el modo streamer en los ajustes de chiaki (lo comparte con Remote Play).
+fn guardar_streamer(v: bool) {
+    std::thread::spawn(move || {
+        if let Ok(mut s) = chiaki_settings::Settings::open(None) {
+            s.set_streamer_mode(v);
+            if let Err(e) = s.save() {
+                tracing::warn!("captura: no se pudo guardar el modo streamer: {e}");
+            }
+        }
+    });
 }
 
 thread_local! {
@@ -167,6 +232,15 @@ extern "system" fn proc_ventana(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 if estaba_oculto {
                     SetCursor(LoadCursorW(None, IDC_ARROW).ok());
                 }
+                empujar(raton(lp, None));
+                LRESULT(0)
+            }
+            WM_LBUTTONUP => {
+                empujar(raton(lp, Some(Boton::Izquierdo)));
+                LRESULT(0)
+            }
+            WM_RBUTTONUP => {
+                empujar(raton(lp, Some(Boton::Derecho)));
                 LRESULT(0)
             }
             WM_PAINT => {
@@ -384,6 +458,42 @@ fn aviso_de_estado(
     }
 }
 
+/// ¿No hay imagen de la consola (sin capturadora o sin señal)?
+fn sin_imagen(
+    estado: &EstadoVideo,
+    ultimo: Option<Instant>,
+    desde_captura: Instant,
+    ahora: Instant,
+) -> bool {
+    match estado {
+        EstadoVideo::Capturando { .. } => {
+            let referencia = ultimo.unwrap_or(desde_captura).max(desde_captura);
+            ahora.duration_since(referencia) >= SIN_SENAL
+        }
+        _ => true,
+    }
+}
+
+/// Lo que muestra el menú rápido.
+fn datos_menu(
+    grabar: Option<&Grabacion>,
+    streamer: bool,
+    mando: Option<&Mando>,
+    cfg: &Config,
+    completa: bool,
+) -> menu::Datos {
+    let (m, r) = COLORES[cfg.color];
+    menu::Datos {
+        clips: grabar.is_some(),
+        grabando: grabar.and_then(Grabacion::grabando),
+        streamer,
+        mando: mando.map_or(EstadoMando::Apagado, Mando::estado),
+        colores: formato::nombre_color(m, r).to_string(),
+        silencio: cfg.silencio,
+        completa,
+    }
+}
+
 /// Abre el visor y corre hasta que se cierre la ventana.
 pub fn correr(op: Opciones) -> Result<Informe, String> {
     let error = |e: windows::core::Error| e.message();
@@ -401,6 +511,15 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
 
     let hwnd = crear_ventana().map_err(error)?;
     let mut pantalla = Pantalla::nueva(hwnd).map_err(error)?;
+    // Menú y avisos en una capa que no sale en capturas (OBS, Discord).
+    let mut capa = match Capa::nueva(hwnd) {
+        Ok(k) => Some(k),
+        Err(e) => {
+            tracing::warn!("captura: sin capa privada ({e}); los avisos van en la imagen");
+            None
+        }
+    };
+    let mut menu_rapido = Menu::default();
     let mut guardada = None;
     // SAFETY: ventana recién creada.
     unsafe {
@@ -465,7 +584,16 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     if let Some(p) = &presencia {
         p.sesion_iniciada(None, true, "Capturadora HDMI".into());
     }
+    let mut streamer = ajustes.as_ref().is_some_and(|s| s.streamer_mode());
     drop(ajustes);
+    // Mando del PC (8BitDo, Xbox…): maneja el menú y, al pulsar un botón, se conecta a la PS5
+    // por Remote Play sin vídeo.
+    let mando = if op.prueba {
+        None
+    } else {
+        Some(Mando::iniciar())
+    };
+    let mut espera_previa = false;
     let mut ultimo_seq = 0u64;
     let mut ultimo_fotograma: Option<Instant> = None;
     let mut negro_desde: Option<Instant> = None;
@@ -480,7 +608,14 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     while !salir {
         // SAFETY: espera de mensajes/evento con handles válidos.
         unsafe {
-            MsgWaitForMultipleObjectsEx(Some(&[c.nuevo.0]), 50, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+            // Con el menú abierto se mira el mando más a menudo.
+            let espera = if menu_rapido.abierto { 16 } else { 50 };
+            MsgWaitForMultipleObjectsEx(
+                Some(&[c.nuevo.0]),
+                espera,
+                QS_ALLINPUT,
+                MWMO_INPUTAVAILABLE,
+            );
             let mut msg = MSG::default();
             while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
                 if msg.message == WM_QUIT {
@@ -496,6 +631,17 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         let ahora = Instant::now();
         let mut repintar = false;
         let eventos: Vec<Evento> = EVENTOS.with(|v| std::mem::take(&mut *v.borrow_mut()));
+        let filas = menu::filas(&datos_menu(
+            grabar,
+            streamer,
+            mando.as_ref(),
+            &cfg,
+            completa,
+        ));
+        let mut teclas_menu: Vec<TeclaMenu> =
+            mando.as_ref().map(Mando::teclas_menu).unwrap_or_default();
+        // (acción, pedida desde el menú)
+        let mut acciones: Vec<(Accion, bool)> = Vec::new();
         for e in eventos {
             match e {
                 Evento::Tamano => {
@@ -510,72 +656,145 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     ..
                 } => {}
                 Evento::Tecla { vk, ctrl, alt, .. } => {
-                    let mut toast = None;
-                    if vk == VK_F9 {
-                        match grabar {
-                            Some(g) => g.guardar_clip(),
-                            None => toast = Some("Clips desactivados en la prueba".to_owned()),
+                    let para_menu = if menu_rapido.abierto {
+                        tecla_de_menu(vk)
+                    } else {
+                        (vk == VK_TAB).then_some(TeclaMenu::Alternar)
+                    };
+                    if let Some(t) = para_menu {
+                        teclas_menu.push(t);
+                    } else if let Some(a) = accion_de_tecla(vk, ctrl, alt, completa) {
+                        acciones.push((a, false));
+                    }
+                }
+                Evento::Raton { x, y, boton } => {
+                    let (w, h) = (pantalla.tam.0 as f32, pantalla.tam.1 as f32);
+                    let fila = menu::fila_en(w, h, filas.len(), x as f32, y as f32);
+                    match boton {
+                        Some(Boton::Derecho) => teclas_menu.push(TeclaMenu::Alternar),
+                        Some(Boton::Izquierdo) if menu_rapido.abierto => match fila {
+                            Some(i) => {
+                                menu_rapido.sel = i;
+                                acciones.push((filas[i].accion, true));
+                            }
+                            None => teclas_menu.push(TeclaMenu::Cerrar),
+                        },
+                        None if menu_rapido.abierto => {
+                            if let Some(i) = fila {
+                                menu_rapido.sel = i;
+                            }
                         }
-                    } else if vk == VK_F11 || (alt && vk == VK_RETURN) {
-                        completa = !completa;
-                        pantalla_completa(hwnd, completa, &mut guardada);
-                        cfg.pantalla_completa = completa;
-                        guardar_config(&cfg);
-                    } else if vk == VK_ESCAPE && completa {
-                        completa = false;
-                        pantalla_completa(hwnd, false, &mut guardada);
-                        cfg.pantalla_completa = false;
-                        guardar_config(&cfg);
-                    } else if vk == VK_F2 {
-                        cfg.color = (cfg.color + 1) % COLORES.len();
-                        guardar_config(&cfg);
-                        let (m, r) = COLORES[cfg.color];
-                        toast = Some(format!(
-                            "Colores: {} (F2 para cambiar)",
-                            formato::nombre_color(m, r)
-                        ));
-                    } else if vk == VK_M {
-                        cfg.silencio = !cfg.silencio;
-                        c.silencio.store(cfg.silencio, Ordering::Relaxed);
-                        guardar_config(&cfg);
-                        toast = Some(if cfg.silencio {
-                            "Audio silenciado (M)".into()
-                        } else {
-                            "Audio activado (M)".into()
-                        });
-                    } else if vk == VK_F1 {
-                        toast = Some(AYUDA.into());
-                    } else if vk == VK_F3 {
-                        cfg.limpio = !cfg.limpio;
-                        guardar_config(&cfg);
-                        // Este aviso sale siempre (también al activar el modo limpio).
-                        temporal = Some((
-                            Aviso {
-                                texto: if cfg.limpio {
-                                    "Modo limpio: sin avisos en pantalla (F3 para quitarlo)".into()
-                                } else {
-                                    "Avisos en pantalla activados (F3)".into()
-                                },
-                                centrado: false,
-                            },
-                            ahora + Duration::from_millis(1500),
-                        ));
-                    } else if ctrl && (vk == VK_Q || vk == VK_W) {
-                        // SAFETY: ventana propia.
-                        let _ = unsafe { DestroyWindow(hwnd) };
+                        _ => {}
                     }
-                    if let Some(t) = toast.filter(|_| !cfg.limpio) {
-                        temporal = Some((
-                            Aviso {
-                                texto: t,
-                                centrado: false,
-                            },
-                            ahora + Duration::from_millis(2500),
-                        ));
-                    }
-                    repintar = true;
                 }
             }
+        }
+        for t in teclas_menu {
+            if let Some(a) = menu_rapido.tecla(t, &filas) {
+                acciones.push((a, true));
+            }
+        }
+        for (accion, desde_menu) in acciones {
+            let mut toast: Option<String> = None;
+            match accion {
+                Accion::Clip => {
+                    match grabar {
+                        Some(g) => g.guardar_clip(),
+                        None => toast = Some("Clips desactivados en la prueba".to_owned()),
+                    }
+                    // El clip son los últimos 30 s: se cierra el menú para seguir jugando.
+                    menu_rapido.abierto = false;
+                }
+                Accion::Grabar => match grabar {
+                    Some(g) => g.alternar_grabacion(),
+                    None => toast = Some("Grabación desactivada en la prueba".to_owned()),
+                },
+                Accion::Streamer => {
+                    streamer = !streamer;
+                    guardar_streamer(streamer);
+                    toast = Some(if streamer {
+                        "Modo streamer: si se va la señal, en Discord y en la grabación sale \
+                         «Volvemos enseguida». El menú y los avisos solo los ves tú"
+                            .to_owned()
+                    } else {
+                        "Modo streamer desactivado".to_owned()
+                    });
+                }
+                Accion::Mando => match mando.as_ref() {
+                    None => toast = Some("El mando no se usa en la prueba".to_owned()),
+                    Some(m) => match m.estado() {
+                        EstadoMando::Apagado => {
+                            toast = Some(
+                                "Actívalo en chiaki: Ajustes → Controller → «Mando del PC con \
+                                 la capturadora»"
+                                    .to_owned(),
+                            )
+                        }
+                        EstadoMando::Conectado | EstadoMando::Conectando => m.desconectar(),
+                        EstadoMando::Esperando | EstadoMando::Pausado => m.conectar(),
+                    },
+                },
+                Accion::Colores => {
+                    cfg.color = (cfg.color + 1) % COLORES.len();
+                    guardar_config(&cfg);
+                    let (m, r) = COLORES[cfg.color];
+                    toast = Some(format!(
+                        "Colores: {} (F2 para cambiar)",
+                        formato::nombre_color(m, r)
+                    ));
+                }
+                Accion::Sonido => {
+                    cfg.silencio = !cfg.silencio;
+                    c.silencio.store(cfg.silencio, Ordering::Relaxed);
+                    guardar_config(&cfg);
+                    toast = Some(if cfg.silencio {
+                        "Audio silenciado (M)".into()
+                    } else {
+                        "Audio activado (M)".into()
+                    });
+                }
+                Accion::PantallaCompleta | Accion::QuitarPantallaCompleta => {
+                    completa = accion == Accion::PantallaCompleta && !completa;
+                    pantalla_completa(hwnd, completa, &mut guardada);
+                    cfg.pantalla_completa = completa;
+                    guardar_config(&cfg);
+                }
+                Accion::Ayuda => toast = Some(AYUDA.into()),
+                Accion::Limpio => {
+                    cfg.limpio = !cfg.limpio;
+                    guardar_config(&cfg);
+                    // Este aviso sale siempre (también al activar el modo limpio).
+                    temporal = Some((
+                        Aviso {
+                            texto: if cfg.limpio {
+                                "Modo limpio: sin avisos en pantalla (F3 para quitarlo)".into()
+                            } else {
+                                "Avisos en pantalla activados (F3)".into()
+                            },
+                            centrado: false,
+                        },
+                        ahora + Duration::from_millis(1500),
+                    ));
+                }
+                Accion::Salir => {
+                    // SAFETY: ventana propia.
+                    let _ = unsafe { DestroyWindow(hwnd) };
+                }
+            }
+            if let Some(t) = toast.filter(|_| !cfg.limpio || desde_menu) {
+                let ms = if t.chars().count() > 70 { 5000 } else { 2500 };
+                temporal = Some((
+                    Aviso {
+                        texto: t,
+                        centrado: false,
+                    },
+                    ahora + Duration::from_millis(ms),
+                ));
+            }
+            repintar = true;
+        }
+        if let Some(m) = &mando {
+            m.menu_abierto(menu_rapido.abierto);
         }
         if op
             .segundos
@@ -620,6 +839,17 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 ));
             }
         }
+        for a in mando.as_ref().map(Mando::avisos).unwrap_or_default() {
+            if !cfg.limpio || a.error {
+                temporal = Some((
+                    Aviso {
+                        texto: a.texto,
+                        centrado: false,
+                    },
+                    ahora + Duration::from_secs(if a.error { 7 } else { 3 }),
+                ));
+            }
+        }
         if temporal.as_ref().is_some_and(|(_, hasta)| ahora >= *hasta) {
             temporal = None;
         }
@@ -630,13 +860,46 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 aviso_de_estado(&estado, ultimo_fotograma, desde_captura, negro_desde, ahora)
                     .filter(|_| !cfg.limpio)
             });
-        let ocultar = cursor_oculto();
+        let ocultar = cursor_oculto() && !menu_rapido.abierto;
         if ocultar && !cursor_escondido {
             esconder_cursor_si_toca(hwnd);
         }
         cursor_escondido = ocultar;
-        if aviso != aviso_previo {
-            aviso_previo = aviso.clone();
+        // Menú y avisos: en la capa privada (si no la hay, los avisos van en la imagen).
+        let aviso_en_imagen = match capa.as_mut() {
+            Some(k) => {
+                let contenido = Contenido {
+                    aviso: aviso.clone(),
+                    menu: menu_rapido.abierto.then(|| {
+                        (
+                            menu::filas(&datos_menu(
+                                grabar,
+                                streamer,
+                                mando.as_ref(),
+                                &cfg,
+                                completa,
+                            )),
+                            menu_rapido.sel,
+                        )
+                    }),
+                };
+                if let Err(e) = k.mostrar(&contenido) {
+                    tracing::warn!("captura: la capa privada falló ({e}); avisos en la imagen");
+                    capa = None;
+                    repintar = true;
+                }
+                None
+            }
+            None => aviso.clone(),
+        };
+        if aviso_en_imagen != aviso_previo {
+            aviso_previo = aviso_en_imagen.clone();
+            repintar = true;
+        }
+        // Modo streamer sin imagen: los espectadores ven una pantalla de espera.
+        let espera = streamer && sin_imagen(&estado, ultimo_fotograma, desde_captura, ahora);
+        if espera != espera_previa {
+            espera_previa = espera;
             repintar = true;
         }
 
@@ -644,7 +907,11 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             pantalla.esperar_turno(20);
             let (m, r) = COLORES[cfg.color];
             pantalla
-                .presentar(formato::yuv_a_rgb(m, r), aviso.as_ref())
+                .presentar(
+                    formato::yuv_a_rgb(m, r),
+                    espera.then_some(ESPERA),
+                    aviso_en_imagen.as_ref(),
+                )
                 .map_err(error)?;
             if let Some(t) = llegada {
                 mostrados += 1;
@@ -662,6 +929,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     if let Some(p) = &presencia {
         p.sesion_terminada();
     }
+    // Cierra la sesión del mando (la PS5 sigue encendida).
+    drop(mando);
     drop(reacciones);
     if let Some(g) = grabar {
         g.sesion_terminada();
