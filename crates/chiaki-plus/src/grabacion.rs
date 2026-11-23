@@ -4,8 +4,9 @@
 //! recoge avisos para sus toasts.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::marcas::{self, Origen};
@@ -67,6 +68,8 @@ enum Orden {
     Inicio(Config),
     Fin,
     Clip(Origen),
+    /// Menú rápido: empezar o parar la grabación de la partida.
+    AlternarGrabacion,
     /// Cierre de la app: parar ya lo nuestro y avisar al terminar.
     Salir(Sender<()>),
 }
@@ -80,7 +83,12 @@ const MBPS_GRABACION: f64 = 28.0;
 pub struct Grabacion {
     tx: Sender<Orden>,
     avisos: Mutex<Receiver<Aviso>>,
+    /// 0 = aún no se sabe, 1 = sin grabar, 2 = grabando (lo refresca el hilo).
+    grabando: Arc<AtomicU8>,
 }
+
+/// Cada cuánto el hilo mira en el registro de OBS si está grabando.
+const REFRESCO_ESTADO: Duration = Duration::from_secs(3);
 
 /// Ruta del último clip escrito según el registro de OBS
 /// (`Wrote replay buffer to 'D:/…/Clip AV1_….mp4'`).
@@ -112,8 +120,11 @@ struct Estado {
     grabacion_mia: bool,
     bufer_mio: bool,
     parar_en: Option<Instant>,
+    grabando: Arc<AtomicU8>,
     /// Clip pedido: momento, último clip conocido antes de pedirlo y quién lo pidió.
     clip: Option<(Instant, Option<PathBuf>, Origen)>,
+    /// El atajo del clip salió con una ventana de administrador delante (UIPI).
+    clip_bloqueado: bool,
     /// Desde cuándo graba (si la grabación la empezamos nosotros).
     grabando_desde: Option<SystemTime>,
     /// Momentos de esta grabación (tiempo desde el inicio).
@@ -201,6 +212,17 @@ impl Estado {
         }
         // OBS ya estaba abierto: encender lo que falte y cambiar a la escena.
         let s = obs::salidas();
+        if obs::es_nuestro() {
+            // Lo abrió chiaki antes (p. ej. el visor se reinició): sigue siendo nuestro, y
+            // al salir se para y se cierra como siempre.
+            self.obs_mio = true;
+            self.grabacion_mia = s.grabando;
+            self.bufer_mio = s.bufer;
+            if s.grabando {
+                self.retomar_grabacion();
+            }
+            tracing::info!("plus: retomo el OBS que abrió chiaki: {s:?}");
+        }
         if c.grabar_siempre && !s.grabando {
             if let Some(a) = self.atajo(|p| p.iniciar_grabacion) {
                 obs::pulsar(a);
@@ -225,11 +247,29 @@ impl Estado {
         self.avisar("OBS: grabando la partida en la escena de chiaki", false);
     }
 
+    /// Grabación de una sesión anterior que sigue en marcha: las marcas cuentan desde que
+    /// se creó su archivo.
+    fn retomar_grabacion(&mut self) {
+        let Some(carpeta) = self.perfil.as_ref().and_then(|p| p.carpeta.clone()) else {
+            return;
+        };
+        let creado = marcas::grabacion_de(&carpeta, SystemTime::UNIX_EPOCH)
+            .and_then(|v| std::fs::metadata(v).ok())
+            .and_then(|m| m.created().ok());
+        if let Some(c) = creado {
+            self.grabando_desde = Some(c);
+            self.marcas.clear();
+        }
+    }
+
     /// Nueva grabación: marcas a cero y aviso si queda poco disco.
     fn empezo_grabacion(&mut self) {
-        if !self.config.grabar_siempre {
-            return;
+        if self.config.grabar_siempre {
+            self.marcar_inicio();
         }
+    }
+
+    fn marcar_inicio(&mut self) {
         self.grabando_desde = Some(SystemTime::now());
         self.marcas.clear();
         let carpeta = self.perfil.as_ref().and_then(|p| p.carpeta.clone());
@@ -270,7 +310,13 @@ impl Estado {
                     self.lanzar_resumen(&video, &marcas_sesion);
                 }
                 let ruta = marcas::ruta_marcas(&video);
-                match std::fs::write(&ruta, marcas::texto(&marcas_sesion, antes)) {
+                let mut texto = marcas::texto(&marcas_sesion, antes);
+                if let Ok(previo) = std::fs::read_to_string(&ruta) {
+                    // Grabación retomada: sus marcas anteriores se quedan; sin repetir «Inicio».
+                    let nuevas = texto.split_once('\n').map_or("", |(_, r)| r);
+                    texto = format!("{previo}{nuevas}");
+                }
+                match std::fs::write(&ruta, texto) {
                     Ok(()) => self.avisar(
                         format!(
                             "{} en {}",
@@ -348,6 +394,7 @@ impl Estado {
                 tracing::info!("plus: OBS sigue abierto (tiene salidas activas): {s:?}");
             } else {
                 obs::cerrar();
+                obs::olvidar_nuestro();
                 tracing::info!("plus: OBS cerrado");
             }
         }
@@ -366,6 +413,61 @@ impl Estado {
         self.bufer_mio = false;
     }
 
+    fn refrescar_estado(&self) {
+        let v = if obs::salidas().grabando { 2 } else { 1 };
+        self.grabando.store(v, Ordering::Relaxed);
+    }
+
+    /// Menú rápido: graba si no graba y para si graba (abre OBS si hace falta).
+    fn alternar_grabacion(&mut self) {
+        if self.perfil.is_none() {
+            self.perfil = obs::perfil();
+        }
+        if !obs::corriendo() {
+            match obs::abrir(&self.escena, true, self.config.clips) {
+                Ok(()) => {
+                    self.obs_mio = true;
+                    self.grabacion_mia = true;
+                    self.bufer_mio = self.config.clips;
+                    self.marcar_inicio();
+                    self.grabando.store(2, Ordering::Relaxed);
+                    self.avisar("Grabando la partida", false);
+                }
+                Err(e) => self.avisar(e, true),
+            }
+            return;
+        }
+        if obs::salidas().grabando {
+            let Some(a) = self.atajo(|p| p.detener_grabacion) else {
+                self.avisar("OBS no tiene atajo para parar la grabación", true);
+                return;
+            };
+            if !obs::pulsar(a) {
+                self.avisar(obs::AVISO_ADMIN, true);
+                return;
+            }
+            self.grabando.store(1, Ordering::Relaxed);
+            self.avisar("Grabación detenida", false);
+            // OBS cierra el archivo justo después de parar; entonces van las marcas.
+            std::thread::sleep(Duration::from_secs(2));
+            self.guardar_marcas();
+            self.grabacion_mia = false;
+        } else {
+            let Some(a) = self.atajo(|p| p.iniciar_grabacion) else {
+                self.avisar("OBS no tiene atajo para grabar", true);
+                return;
+            };
+            if !obs::pulsar(a) {
+                self.avisar(obs::AVISO_ADMIN, true);
+                return;
+            }
+            self.grabacion_mia = true;
+            self.marcar_inicio();
+            self.grabando.store(2, Ordering::Relaxed);
+            self.avisar("Grabando la partida", false);
+        }
+    }
+
     fn pedir_clip(&mut self, origen: Origen) {
         if !obs::corriendo() {
             self.avisar("Clips: OBS no está abierto", true);
@@ -382,8 +484,9 @@ impl Estado {
             self.avisar("Clips: OBS no tiene atajo para guardar el búfer", true);
             return;
         };
-        obs::pulsar(a);
-        self.clip = Some((Instant::now(), ultimo_clip_del_log(&log_actual()), origen));
+        let previo = ultimo_clip_del_log(&log_actual());
+        self.clip_bloqueado = !obs::pulsar(a);
+        self.clip = Some((Instant::now(), previo, origen));
         if let Some(d) = self.grabando_desde {
             let t = SystemTime::now().duration_since(d).unwrap_or_default();
             self.marcas.push((t, origen));
@@ -480,7 +583,11 @@ impl Estado {
             }
         } else if desde.elapsed() >= ESPERA_CLIP {
             self.clip = None;
-            self.avisar("OBS no guardó el clip en 15 s", true);
+            if self.clip_bloqueado {
+                self.avisar(obs::AVISO_ADMIN, true);
+            } else {
+                self.avisar("OBS no guardó el clip en 15 s", true);
+            }
         }
     }
 }
@@ -493,6 +600,8 @@ impl Grabacion {
     pub fn con_escena(escena: Escena) -> Grabacion {
         let (tx, rx) = channel::<Orden>();
         let (avisar, avisos) = channel::<Aviso>();
+        let grabando = Arc::new(AtomicU8::new(0));
+        let estado = Arc::clone(&grabando);
         let _ = std::thread::Builder::new()
             .name("plus-grabacion".into())
             .spawn(move || {
@@ -503,12 +612,15 @@ impl Grabacion {
                     obs_mio: false,
                     grabacion_mia: false,
                     bufer_mio: false,
+                    clip_bloqueado: false,
                     parar_en: None,
+                    grabando: estado,
                     clip: None,
                     grabando_desde: None,
                     marcas: Vec::new(),
                     avisar,
                 };
+                let mut refrescado: Option<Instant> = None;
                 loop {
                     match rx.recv_timeout(Duration::from_millis(400)) {
                         Ok(Orden::Inicio(c)) => {
@@ -525,6 +637,11 @@ impl Grabacion {
                             }
                         }
                         Ok(Orden::Clip(o)) => e.pedir_clip(o),
+                        Ok(Orden::AlternarGrabacion) => {
+                            e.alternar_grabacion();
+                            // Tras pulsar, el registro de OBS tarda: no pisar el estado nuevo.
+                            refrescado = Some(Instant::now());
+                        }
                         Ok(Orden::Salir(listo)) => {
                             if e.obs_mio || e.grabacion_mia || e.bufer_mio {
                                 e.parar();
@@ -543,11 +660,16 @@ impl Grabacion {
                         e.parar();
                     }
                     e.revisar_clip();
+                    if refrescado.is_none_or(|t| t.elapsed() >= REFRESCO_ESTADO) {
+                        refrescado = Some(Instant::now());
+                        e.refrescar_estado();
+                    }
                 }
             });
         Grabacion {
             tx,
             avisos: Mutex::new(avisos),
+            grabando,
         }
     }
 
@@ -562,6 +684,20 @@ impl Grabacion {
     /// F9.
     pub fn guardar_clip(&self) {
         let _ = self.tx.send(Orden::Clip(Origen::Manual));
+    }
+
+    /// Menú rápido: empezar o parar la grabación.
+    pub fn alternar_grabacion(&self) {
+        let _ = self.tx.send(Orden::AlternarGrabacion);
+    }
+
+    /// ¿OBS está grabando? `None` mientras aún no se sabe.
+    pub fn grabando(&self) -> Option<bool> {
+        match self.grabando.load(Ordering::Relaxed) {
+            1 => Some(false),
+            2 => Some(true),
+            _ => None,
+        }
     }
 
     /// Momento automático (reacción).

@@ -34,7 +34,9 @@ use crate::backend::sessions::{
 };
 use crate::backend::{Backend, HostId};
 use crate::components::ToastData;
-use chiaki_core::controller::ControllerState;
+use chiaki_core::controller::{
+    ControllerState, BUTTON_CROSS, BUTTON_DPAD_DOWN, BUTTON_DPAD_UP, BUTTON_MOON,
+};
 use chiaki_core::discovery::DiscoveryHostState;
 use chiaki_input::gamepad::apply_deadzone;
 use chiaki_input::{combine_states, Key as InKey, KeyboardMapper};
@@ -73,6 +75,17 @@ pub(crate) fn ensure_and_tick(
     }
 
     cx.global_mut::<StreamUiState>().tick(window);
+
+    // Extra: «Desconectar» elegido con el mando en el panel → el mismo diálogo de confirmación.
+    if cx.global_mut::<StreamUiState>().take_pedir_desconexion() {
+        let shell = cx.global::<StreamUiState>().shell.clone();
+        cx.spawn(async move |_shell_weak, cx| {
+            let _ = shell.update(cx, |shell, cx| {
+                maybe_open_disconnect_dialog(shell, cx);
+            });
+        })
+        .detach();
+    }
 
     // WLAN-/Netzwerk-Drops-Warnung (einmalig pro Session; aus update_stats
     // gesetzt — dort gibt es kein cx) als Toast ausliefern.
@@ -147,6 +160,10 @@ pub fn shutdown(backend: &Backend, cx: &mut App) {
 }
 
 /// Esc im Stream (ohne offenen Dialog): Trennen-Bestätigung statt hartem
+/// Extra: filas del panel del stream (clip, grabar, streamer, micro, escala, reposo,
+/// desconectar), en el orden de `hud::panel`.
+pub const PANEL_FILAS: usize = 7;
+
 /// Rausnavigieren (Spec §2.4: „Abbrechen immer möglich", C++-Confirm-Pfad).
 pub(crate) fn maybe_open_disconnect_dialog(
     shell: &mut AppShell,
@@ -272,6 +289,12 @@ pub struct StreamSnapshot {
     pub keyboard_open: bool,
     pub keyboard_text: String,
     pub panel_open: bool,
+    /// Extra: fila del panel elegida con el mando.
+    pub panel_sel: usize,
+    /// Extra: ¿OBS graba? (fila «Grabar» del panel).
+    pub grabando: Option<bool>,
+    /// Extra: modo streamer (fila del panel).
+    pub streamer: bool,
     pub hud_open: bool,
     pub zoom: ZoomMode,
     pub zoom_factor: f32,
@@ -365,6 +388,11 @@ pub struct StreamUiState {
     wifi_warned: bool,
     wifi_window: Option<(Instant, u64, u64)>,
     pending_wifi_warn: bool,
+    // Extra: panel con el mando (Select + RB, cruceta, A, B).
+    pub panel_sel: usize,
+    panel_previo: u32,
+    panel_tragados: u32,
+    pedir_desconexion: bool,
 
     // Stats-Buchhaltung.
     stats: HudStats,
@@ -443,6 +471,10 @@ impl StreamUiState {
             wifi_warned: false,
             wifi_window: None,
             pending_wifi_warn: false,
+            panel_sel: 0,
+            panel_previo: 0,
+            panel_tragados: 0,
+            pedir_desconexion: false,
             stats: HudStats::default(),
             last_stats_at: Instant::now(),
             last_video_bytes: 0,
@@ -1064,14 +1096,47 @@ impl StreamUiState {
         if !session.is_running() {
             return;
         }
+        // Extra: Select + RB abre/cierra el panel; abierto, el mando lo maneja (cruceta, A,
+        // B) y la consola no recibe nada.
+        if chiaki_input::atajos::tomar_menu() && self.stage == Stage::Streaming {
+            self.toggle_panel();
+        }
+        let mando = self.backend.controllers().active_controller_state();
+        if self.panel_open {
+            let nuevo = mando.buttons & !self.panel_previo;
+            self.panel_previo = mando.buttons;
+            self.panel_tragados = mando.buttons;
+            if nuevo & BUTTON_DPAD_UP != 0 {
+                self.panel_sel = (self.panel_sel + PANEL_FILAS - 1) % PANEL_FILAS;
+            }
+            if nuevo & BUTTON_DPAD_DOWN != 0 {
+                self.panel_sel = (self.panel_sel + 1) % PANEL_FILAS;
+            }
+            if nuevo & BUTTON_MOON != 0 {
+                self.panel_open = false;
+            } else if nuevo & BUTTON_CROSS != 0 {
+                self.activar_panel(self.panel_sel);
+            }
+            let neutro = ControllerState::default();
+            if self.last_controller != Some(neutro) {
+                self.last_controller = Some(neutro);
+                self.last_send = Instant::now();
+                session.send_controller_state(&neutro);
+            }
+            return;
+        }
+        self.panel_previo = mando.buttons;
         // Overlays: getippte Zeichen nicht als Gamepad-Input missbrauchen.
         let typing = self.keyboard.is_some() || self.pin.visible;
         let mut states: Vec<ControllerState> = Vec::new();
-        states.push(self.backend.controllers().active_controller_state());
+        states.push(mando);
         if !typing && !self.keys.is_empty() {
             states.push(self.mapper().apply_keyboard_state(&self.keys));
         }
         let mut state = combine_states(&states);
+        // Botones con los que se cerró el panel: no llegan a la consola hasta soltarlos.
+        self.panel_tragados &= state.buttons;
+        state.buttons &= !self.panel_tragados;
         let deadzone = {
             let settings = self
                 .backend
@@ -1102,6 +1167,35 @@ impl StreamUiState {
 
     pub fn toggle_panel(&mut self) {
         self.panel_open = !self.panel_open;
+    }
+
+    /// Extra: ejecuta una fila del panel (mando o ratón). Orden en [`PANEL_FILAS`].
+    pub fn activar_panel(&mut self, i: usize) {
+        self.panel_sel = i;
+        match i {
+            0 => {
+                crate::plus::guardar_clip();
+                self.panel_open = false;
+            }
+            1 => crate::plus::alternar_grabacion(),
+            2 => {
+                let mut s = self
+                    .backend
+                    .settings()
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                crate::plus::alternar_streamer(&mut s);
+            }
+            3 => self.toggle_mic(),
+            4 => self.cycle_zoom(),
+            5 => self.goto_bed(),
+            _ => self.pedir_desconexion = true,
+        }
+    }
+
+    /// Extra: el mando pidió desconectar (el diálogo lo abre `ensure_and_tick`).
+    pub(crate) fn take_pedir_desconexion(&mut self) -> bool {
+        std::mem::take(&mut self.pedir_desconexion)
     }
 
     pub fn toggle_hud(&mut self) {
@@ -1473,7 +1567,7 @@ impl StreamUiState {
             ),
             None => (false, 0),
         };
-        let (vsr_badge_wanted, overlay, doubleclick_fullscreen, hide_cursor) = {
+        let (vsr_badge_wanted, overlay, doubleclick_fullscreen, hide_cursor, streamer) = {
             let settings = self
                 .backend
                 .settings()
@@ -1484,6 +1578,7 @@ impl StreamUiState {
                 super::hud::OverlayConfig::from_settings(&settings),
                 settings.fullscreen_double_click_enabled(),
                 settings.hide_cursor(),
+                settings.streamer_mode(),
             )
         };
         StreamSnapshot {
@@ -1499,6 +1594,9 @@ impl StreamUiState {
             keyboard_open: self.keyboard.is_some(),
             keyboard_text: self.keyboard.as_ref().map(|k| k.text.clone()).unwrap_or_default(),
             panel_open: self.panel_open,
+            panel_sel: self.panel_sel,
+            grabando: crate::plus::grabando(),
+            streamer,
             hud_open: self.hud_open,
             zoom: self.zoom,
             zoom_factor: self.zoom_factor,
@@ -1553,6 +1651,25 @@ fn digit_char(key: &str) -> Option<char> {
 // ---------------------------------------------------------------------------
 
 fn host_label(backend: &Backend, host: &HostId) -> String {
+    // Extra: en modo streamer la barra del stream no enseña IP ni MAC.
+    let oculto = backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .streamer_mode();
+    if oculto {
+        let apodo = match host {
+            HostId::Registered { mac } => backend
+                .settings()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .registered_host(HostMac::new(*mac))
+                .map(|h| h.server_nickname.clone())
+                .filter(|n| !n.is_empty()),
+            _ => None,
+        };
+        return apodo.unwrap_or_else(|| "Consola".to_owned());
+    }
     match host {
         HostId::Registered { mac } => backend
             .settings()

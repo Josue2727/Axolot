@@ -1069,6 +1069,7 @@ name = "chiaki-captura"
 version = "1.11.4"
 dependencies = [
  "chiaki-core",
+ "chiaki-input",
  "chiaki-plus",
  "chiaki-settings",
  "serde_json",

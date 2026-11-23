@@ -1,0 +1,610 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
+//! Capa privada encima del visor: avisos y menú rápido. Es una ventana aparte, transparente
+//! al ratón y marcada con `WDA_EXCLUDEFROMCAPTURE`: tú la ves, pero no sale en la grabación de
+//! OBS (que captura la cadena del visor), ni al compartir la ventana o la pantalla en Discord.
+//! Solo existe mientras hay algo que mostrar; el resto del tiempo el visor sigue en
+//! «Independent Flip» sin nada encima.
+
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
+use windows::Win32::Graphics::Direct2D::Common::{
+    D2D_RECT_F, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
+};
+use windows::Win32::Graphics::Direct2D::{
+    D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT,
+    D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1_RENDER_TARGET_USAGE_NONE,
+    D2D1_ROUNDED_RECT, D2D1CreateFactory, ID2D1DCRenderTarget, ID2D1Factory, ID2D1SolidColorBrush,
+};
+use windows::Win32::Graphics::DirectWrite::{
+    DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+    DWRITE_FONT_WEIGHT, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+    DWRITE_MEASURING_MODE_NATURAL, DWRITE_PARAGRAPH_ALIGNMENT, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT, DWRITE_TEXT_ALIGNMENT_CENTER,
+    DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWriteCreateFactory,
+    IDWriteFactory, IDWriteTextFormat,
+};
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+use windows::Win32::Graphics::Gdi::{
+    AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION, ClientToScreen,
+    CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, HBITMAP, HDC,
+    HGDIOBJ, SelectObject,
+};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetWindowDisplayAffinity,
+    HTTRANSPARENT, IsIconic, RegisterClassExW, SW_HIDE, SW_SHOWNOACTIVATE,
+    SetWindowDisplayAffinity, ShowWindow, ULW_ALPHA, UpdateLayeredWindow, WDA_EXCLUDEFROMCAPTURE,
+    WDA_MONITOR, WM_NCHITTEST, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TRANSPARENT, WS_POPUP,
+};
+use windows::core::{Result, w};
+
+use crate::menu::{self, Fila, Rect};
+use crate::pantalla::Aviso;
+
+/// Lo que hay que mostrar en la capa.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Contenido {
+    pub aviso: Option<Aviso>,
+    /// Filas y fila elegida.
+    pub menu: Option<(Vec<Fila>, usize)>,
+}
+
+impl Contenido {
+    pub fn vacio(&self) -> bool {
+        self.aviso.is_none() && self.menu.is_none()
+    }
+}
+
+fn color(r: f32, g: f32, b: f32, a: f32) -> D2D1_COLOR_F {
+    D2D1_COLOR_F { r, g, b, a }
+}
+
+fn rect(r: Rect, e: f32) -> D2D_RECT_F {
+    D2D_RECT_F {
+        left: r.x * e,
+        top: r.y * e,
+        right: (r.x + r.w) * e,
+        bottom: (r.y + r.h) * e,
+    }
+}
+
+struct Formatos {
+    escala: f32,
+    titulo: IDWriteTextFormat,
+    privado: IDWriteTextFormat,
+    fila: IDWriteTextFormat,
+    valor: IDWriteTextFormat,
+    tecla: IDWriteTextFormat,
+    pie: IDWriteTextFormat,
+    aviso_grande: IDWriteTextFormat,
+    aviso_chico: IDWriteTextFormat,
+}
+
+struct Pinceles {
+    blanco: ID2D1SolidColorBrush,
+    gris: ID2D1SolidColorBrush,
+    valor: ID2D1SolidColorBrush,
+    panel: ID2D1SolidColorBrush,
+    elegida: ID2D1SolidColorBrush,
+    aviso: ID2D1SolidColorBrush,
+}
+
+/// Mapa de bits en memoria donde se dibuja la capa (sin ventana: también sirve en pruebas).
+pub struct Lienzo {
+    dw: IDWriteFactory,
+    rt: ID2D1DCRenderTarget,
+    pinceles: Pinceles,
+    formatos: Option<Formatos>,
+    dc: HDC,
+    dib: Option<(HBITMAP, HGDIOBJ, *mut u8)>,
+    tam: (i32, i32),
+}
+
+impl Lienzo {
+    pub fn nuevo() -> Result<Lienzo> {
+        // SAFETY: fábricas COM y un DC de memoria propios.
+        unsafe {
+            let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
+            let props = D2D1_RENDER_TARGET_PROPERTIES {
+                r#type: D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                pixelFormat: D2D1_PIXEL_FORMAT {
+                    format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                usage: D2D1_RENDER_TARGET_USAGE_NONE,
+                minLevel: D2D1_FEATURE_LEVEL_DEFAULT,
+            };
+            let rt = d2d.CreateDCRenderTarget(&props)?;
+            let pincel = |c: D2D1_COLOR_F| rt.CreateSolidColorBrush(&c, None);
+            let pinceles = Pinceles {
+                blanco: pincel(color(1.0, 1.0, 1.0, 1.0))?,
+                gris: pincel(color(0.66, 0.69, 0.74, 1.0))?,
+                valor: pincel(color(0.62, 0.78, 1.0, 1.0))?,
+                panel: pincel(color(0.07, 0.08, 0.10, 0.94))?,
+                elegida: pincel(color(0.20, 0.45, 0.95, 0.95))?,
+                aviso: pincel(color(0.0, 0.0, 0.0, 0.78))?,
+            };
+            let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+            let dc = CreateCompatibleDC(None);
+            Ok(Lienzo {
+                dw,
+                rt,
+                pinceles,
+                formatos: None,
+                dc,
+                dib: None,
+                tam: (0, 0),
+            })
+        }
+    }
+
+    fn formato(
+        &self,
+        tam: f32,
+        peso: DWRITE_FONT_WEIGHT,
+        h: DWRITE_TEXT_ALIGNMENT,
+        v: DWRITE_PARAGRAPH_ALIGNMENT,
+    ) -> Result<IDWriteTextFormat> {
+        // SAFETY: fábrica DirectWrite válida.
+        unsafe {
+            let f = self.dw.CreateTextFormat(
+                w!("Segoe UI"),
+                None,
+                peso,
+                DWRITE_FONT_STYLE_NORMAL,
+                DWRITE_FONT_STRETCH_NORMAL,
+                tam,
+                w!("es-es"),
+            )?;
+            f.SetTextAlignment(h)?;
+            f.SetParagraphAlignment(v)?;
+            Ok(f)
+        }
+    }
+
+    fn asegurar_formatos(&mut self, e: f32) -> Result<()> {
+        if self.formatos.as_ref().is_some_and(|f| f.escala == e) {
+            return Ok(());
+        }
+        let (n, sb) = (DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_WEIGHT_SEMI_BOLD);
+        let (izq, der, centro) = (
+            DWRITE_TEXT_ALIGNMENT_LEADING,
+            DWRITE_TEXT_ALIGNMENT_TRAILING,
+            DWRITE_TEXT_ALIGNMENT_CENTER,
+        );
+        let (medio, arriba) = (
+            DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+            DWRITE_PARAGRAPH_ALIGNMENT_NEAR,
+        );
+        self.formatos = Some(Formatos {
+            escala: e,
+            titulo: self.formato(30.0 * e, sb, izq, medio)?,
+            privado: self.formato(16.0 * e, n, der, medio)?,
+            fila: self.formato(23.0 * e, n, izq, medio)?,
+            valor: self.formato(23.0 * e, sb, der, medio)?,
+            tecla: self.formato(17.0 * e, n, der, medio)?,
+            pie: self.formato(17.0 * e, n, izq, arriba)?,
+            aviso_grande: self.formato(30.0 * e, sb, centro, medio)?,
+            aviso_chico: self.formato(20.0 * e, sb, centro, medio)?,
+        });
+        Ok(())
+    }
+
+    fn asegurar_dib(&mut self, w: i32, h: i32) -> Result<()> {
+        if self.tam == (w, h) && self.dib.is_some() {
+            return Ok(());
+        }
+        self.soltar_dib();
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                // Negativo = de arriba abajo.
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut bits = std::ptr::null_mut();
+        // SAFETY: DIB de 32 bpp seleccionado en nuestro DC de memoria.
+        unsafe {
+            let bmp = CreateDIBSection(Some(self.dc), &info, DIB_RGB_COLORS, &mut bits, None, 0)?;
+            let previo = SelectObject(self.dc, bmp.into());
+            self.dib = Some((bmp, previo, bits.cast()));
+        }
+        self.tam = (w, h);
+        Ok(())
+    }
+
+    fn soltar_dib(&mut self) {
+        if let Some((bmp, previo, _)) = self.dib.take() {
+            // SAFETY: se devuelve el objeto original al DC antes de borrar el nuestro.
+            unsafe {
+                SelectObject(self.dc, previo);
+                let _ = DeleteObject(bmp.into());
+            }
+        }
+    }
+
+    /// Píxeles BGRA premultiplicados del último dibujo (de arriba abajo).
+    pub fn pixeles(&self) -> &[u8] {
+        match self.dib {
+            // SAFETY: el DIB vive mientras `self.dib` y mide ancho × alto × 4.
+            Some((_, _, p)) => unsafe {
+                std::slice::from_raw_parts(p, (self.tam.0 * self.tam.1 * 4) as usize)
+            },
+            None => &[],
+        }
+    }
+
+    /// Dibuja el contenido en un lienzo de `w`×`h` píxeles.
+    pub fn pintar(&mut self, c: &Contenido, w: i32, h: i32) -> Result<()> {
+        self.asegurar_dib(w, h)?;
+        let e = menu::escala(w as f32, h as f32);
+        self.asegurar_formatos(e)?;
+        let (wr, hr) = (w as f32 / e, h as f32 / e);
+        let caja = RECT {
+            left: 0,
+            top: 0,
+            right: w,
+            bottom: h,
+        };
+        // SAFETY: el DC tiene seleccionado nuestro DIB; BeginDraw/EndDraw emparejados.
+        unsafe {
+            self.rt.BindDC(self.dc, &caja)?;
+            self.rt.BeginDraw();
+            self.rt.Clear(Some(&color(0.0, 0.0, 0.0, 0.0)));
+            if let Some((filas, sel)) = &c.menu {
+                self.dibujar_menu(filas, *sel, wr, hr, e);
+            }
+            if let Some(a) = &c.aviso {
+                self.dibujar_aviso(a, wr, hr, e);
+            }
+            self.rt.EndDraw(None, None)?;
+        }
+        Ok(())
+    }
+
+    fn texto(&self, t: &str, f: &IDWriteTextFormat, r: D2D_RECT_F, p: &ID2D1SolidColorBrush) {
+        let t: Vec<u16> = t.encode_utf16().collect();
+        // SAFETY: dentro de BeginDraw.
+        unsafe {
+            self.rt.DrawText(
+                &t,
+                f,
+                &r,
+                p,
+                D2D1_DRAW_TEXT_OPTIONS_CLIP,
+                DWRITE_MEASURING_MODE_NATURAL,
+            );
+        }
+    }
+
+    fn redondeado(&self, r: D2D_RECT_F, radio: f32, p: &ID2D1SolidColorBrush) {
+        // SAFETY: dentro de BeginDraw.
+        unsafe {
+            self.rt.FillRoundedRectangle(
+                &D2D1_ROUNDED_RECT {
+                    rect: r,
+                    radiusX: radio,
+                    radiusY: radio,
+                },
+                p,
+            );
+        }
+    }
+
+    fn dibujar_menu(&self, filas: &[Fila], sel: usize, wr: f32, hr: f32, e: f32) {
+        let Some(f) = &self.formatos else { return };
+        let p = &self.pinceles;
+        let d = menu::disponer(wr, hr, filas.len());
+        self.redondeado(rect(d.panel, e), 18.0 * e, &p.panel);
+        self.texto("Menú rápido", &f.titulo, rect(d.titulo, e), &p.blanco);
+        self.texto("Solo lo ves tú", &f.privado, rect(d.titulo, e), &p.gris);
+        for (i, (fila, r)) in filas.iter().zip(&d.filas).enumerate() {
+            let elegida = i == sel;
+            if elegida {
+                self.redondeado(rect(*r, e), 10.0 * e, &p.elegida);
+            }
+            let dentro = Rect {
+                x: r.x + 18.0,
+                w: r.w - 36.0,
+                ..*r
+            };
+            self.texto(fila.texto, &f.fila, rect(dentro, e), &p.blanco);
+            let con_tecla = !fila.tecla.is_empty();
+            if con_tecla {
+                self.texto(
+                    fila.tecla,
+                    &f.tecla,
+                    rect(dentro, e),
+                    if elegida { &p.blanco } else { &p.gris },
+                );
+            }
+            let valor = Rect {
+                w: dentro.w - if con_tecla { 72.0 } else { 0.0 },
+                ..dentro
+            };
+            self.texto(
+                &fila.valor,
+                &f.valor,
+                rect(valor, e),
+                if elegida { &p.blanco } else { &p.valor },
+            );
+        }
+        self.texto(menu::PIE, &f.pie, rect(d.pie, e), &p.gris);
+    }
+
+    fn dibujar_aviso(&self, a: &Aviso, wr: f32, hr: f32, e: f32) {
+        let Some(f) = &self.formatos else { return };
+        let ancho = (wr * 0.86).min(1200.0);
+        let alto = if a.centrado { 190.0 } else { 64.0 };
+        let r = Rect {
+            x: (wr - ancho) / 2.0,
+            y: if a.centrado {
+                (hr - alto) / 2.0
+            } else {
+                hr - alto - 40.0
+            },
+            w: ancho,
+            h: alto,
+        };
+        self.redondeado(rect(r, e), 14.0 * e, &self.pinceles.aviso);
+        let dentro = Rect {
+            x: r.x + 24.0,
+            w: r.w - 48.0,
+            ..r
+        };
+        self.texto(
+            &a.texto,
+            if a.centrado {
+                &f.aviso_grande
+            } else {
+                &f.aviso_chico
+            },
+            rect(dentro, e),
+            &self.pinceles.blanco,
+        );
+    }
+}
+
+impl Drop for Lienzo {
+    fn drop(&mut self) {
+        self.soltar_dib();
+        // SAFETY: DC de memoria propio.
+        unsafe {
+            let _ = DeleteDC(self.dc);
+        }
+    }
+}
+
+extern "system" fn proc_capa(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    if msg == WM_NCHITTEST {
+        // El ratón pasa al visor (allí se resuelven los clics del menú).
+        return LRESULT(HTTRANSPARENT as isize);
+    }
+    // SAFETY: procedimiento por defecto con los argumentos recibidos.
+    unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
+}
+
+/// La ventana de la capa, pegada al área de cliente del visor.
+pub struct Capa {
+    hwnd: HWND,
+    dueno: HWND,
+    lienzo: Lienzo,
+    visible: bool,
+    ultimo: Option<(Contenido, POINT, i32, i32)>,
+    /// ¿Windows la excluye de las capturas? (Windows 10 2004 o posterior).
+    pub privada: bool,
+}
+
+impl Capa {
+    pub fn nueva(dueno: HWND) -> Result<Capa> {
+        // SAFETY: registro de clase y ventana emergente propiedad del visor.
+        unsafe {
+            let instancia = GetModuleHandleW(None)?;
+            let clase = WNDCLASSEXW {
+                cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
+                lpfnWndProc: Some(proc_capa),
+                hInstance: instancia.into(),
+                lpszClassName: w!("ChiakiCapturaCapa"),
+                ..Default::default()
+            };
+            RegisterClassExW(&clase);
+            let hwnd = CreateWindowExW(
+                WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                w!("ChiakiCapturaCapa"),
+                w!("chiaki capa privada"),
+                WS_POPUP,
+                0,
+                0,
+                1,
+                1,
+                Some(dueno),
+                None,
+                Some(instancia.into()),
+                None,
+            )?;
+            let privada = SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE).is_ok() && {
+                let mut a = 0u32;
+                GetWindowDisplayAffinity(hwnd, &mut a).is_ok() && a == WDA_EXCLUDEFROMCAPTURE.0
+            };
+            if !privada {
+                // Windows antiguo: al menos que salga negra en las capturas.
+                let _ = SetWindowDisplayAffinity(hwnd, WDA_MONITOR);
+            }
+            tracing::info!(
+                "captura: capa de avisos {}",
+                if privada {
+                    "privada (no sale en capturas ni en Discord)"
+                } else {
+                    "SIN exclusión de capturas (Windows antiguo)"
+                }
+            );
+            Ok(Capa {
+                hwnd,
+                dueno,
+                lienzo: Lienzo::nuevo()?,
+                visible: false,
+                ultimo: None,
+                privada,
+            })
+        }
+    }
+
+    fn esconder(&mut self) {
+        if self.visible {
+            // SAFETY: ventana propia.
+            unsafe {
+                let _ = ShowWindow(self.hwnd, SW_HIDE);
+            }
+            self.visible = false;
+        }
+        self.ultimo = None;
+    }
+
+    /// Muestra el contenido (o esconde la capa si no hay nada). Solo redibuja si cambió algo.
+    pub fn mostrar(&mut self, c: &Contenido) -> Result<()> {
+        // SAFETY: consultas sobre la ventana del visor.
+        let (origen, w, h, minimizada) = unsafe {
+            let mut r = RECT::default();
+            GetClientRect(self.dueno, &mut r)?;
+            let mut p = POINT::default();
+            let _ = ClientToScreen(self.dueno, &mut p);
+            (
+                p,
+                r.right - r.left,
+                r.bottom - r.top,
+                IsIconic(self.dueno).as_bool(),
+            )
+        };
+        if c.vacio() || minimizada || w <= 0 || h <= 0 {
+            self.esconder();
+            return Ok(());
+        }
+        let clave = (c.clone(), origen, w, h);
+        if self.visible && self.ultimo.as_ref() == Some(&clave) {
+            return Ok(());
+        }
+        self.lienzo.pintar(c, w, h)?;
+        let mezcla = BLENDFUNCTION {
+            BlendOp: AC_SRC_OVER as u8,
+            BlendFlags: 0,
+            SourceConstantAlpha: 255,
+            AlphaFormat: AC_SRC_ALPHA as u8,
+        };
+        // SAFETY: DC de memoria con el DIB del tamaño indicado; ventana propia.
+        unsafe {
+            UpdateLayeredWindow(
+                self.hwnd,
+                None,
+                Some(&origen),
+                Some(&SIZE { cx: w, cy: h }),
+                Some(self.lienzo.dc),
+                Some(&POINT::default()),
+                COLORREF(0),
+                Some(&mezcla),
+                ULW_ALPHA,
+            )?;
+            if !self.visible {
+                let _ = ShowWindow(self.hwnd, SW_SHOWNOACTIVATE);
+                self.visible = true;
+            }
+        }
+        self.ultimo = Some(clave);
+        Ok(())
+    }
+}
+
+impl Drop for Capa {
+    fn drop(&mut self) {
+        // SAFETY: ventana propia.
+        unsafe {
+            let _ = DestroyWindow(self.hwnd);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::menu::{Datos, EstadoMando, filas};
+
+    fn contenido() -> Contenido {
+        let d = Datos {
+            clips: true,
+            grabando: Some(true),
+            streamer: true,
+            mando: EstadoMando::Conectado,
+            colores: "BT.709 limitado".into(),
+            silencio: false,
+            completa: true,
+        };
+        Contenido {
+            aviso: Some(Aviso {
+                texto: "Mando conectado a la PS5: ya puedes jugar".into(),
+                centrado: false,
+            }),
+            menu: Some((filas(&d), 1)),
+        }
+    }
+
+    fn alfa(l: &Lienzo, x: i32, y: i32) -> u8 {
+        l.pixeles()[((y * l.tam.0 + x) * 4 + 3) as usize]
+    }
+
+    #[test]
+    fn dibuja_menu_y_aviso_y_deja_el_resto_transparente() {
+        let mut l = Lienzo::nuevo().unwrap();
+        l.pintar(&contenido(), 1920, 1080).unwrap();
+        let d = menu::disponer(1920.0, 1080.0, 8);
+        let dentro = (d.panel.x + 10.0, d.panel.y + 10.0);
+        assert!(
+            alfa(&l, dentro.0 as i32, dentro.1 as i32) > 200,
+            "panel opaco"
+        );
+        assert_eq!(alfa(&l, 1800, 100), 0, "fuera del menú no se tapa el juego");
+        assert!(alfa(&l, 960, 1080 - 40 - 32) > 150, "aviso abajo");
+        // Vacío: todo transparente.
+        l.pintar(&Contenido::default(), 640, 360).unwrap();
+        assert!(l.pixeles().chunks(4).all(|p| p[3] == 0));
+    }
+
+    /// Guarda el dibujo en BMP para mirarlo: `CHIAKI_PRUEBA_CAPA=ruta.bmp`.
+    #[test]
+    #[ignore]
+    fn guarda_bmp_de_muestra() {
+        let ruta = std::env::var("CHIAKI_PRUEBA_CAPA").expect("CHIAKI_PRUEBA_CAPA");
+        let mut l = Lienzo::nuevo().unwrap();
+        let (w, h) = (1920, 1080);
+        l.pintar(&contenido(), w, h).unwrap();
+        // Sobre gris medio, para ver la transparencia.
+        let mut px = Vec::with_capacity((w * h * 4) as usize);
+        for p in l.pixeles().chunks(4) {
+            let a = u32::from(p[3]);
+            for &c in &p[..3] {
+                px.push((u32::from(c) + 90 * (255 - a) / 255) as u8);
+            }
+            px.push(255);
+        }
+        let mut f = Vec::new();
+        let tam = 54 + px.len() as u32;
+        f.extend(b"BM");
+        f.extend(tam.to_le_bytes());
+        f.extend([0u8; 4]);
+        f.extend(54u32.to_le_bytes());
+        f.extend(40u32.to_le_bytes());
+        f.extend(w.to_le_bytes());
+        f.extend((-h).to_le_bytes());
+        f.extend(1u16.to_le_bytes());
+        f.extend(32u16.to_le_bytes());
+        f.extend([0u8; 24]);
+        f.extend(px);
+        std::fs::write(ruta, f).unwrap();
+    }
+}

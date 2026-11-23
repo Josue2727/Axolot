@@ -530,9 +530,20 @@ impl Pantalla {
     }
 
     /// Dibuja el video actual (y el aviso, si hay) y lo presenta ya.
-    pub fn presentar(&mut self, matriz: [[f32; 4]; 3], aviso: Option<&Aviso>) -> Result<()> {
+    /// Presenta el fotograma. `espera` tapa la imagen con una pantalla de espera (modo
+    /// streamer sin señal: es lo que ven en Discord y en la grabación); `aviso` solo se dibuja
+    /// aquí si no hay capa privada.
+    pub fn presentar(
+        &mut self,
+        matriz: [[f32; 4]; 3],
+        espera: Option<&str>,
+        aviso: Option<&Aviso>,
+    ) -> Result<()> {
         let Some(rtv) = &self.rtv else { return Ok(()) };
         self.gpu.dibujar(rtv, self.tam, matriz);
+        if let Some(t) = espera {
+            self.dibujar_espera(t)?;
+        }
         if let Some(a) = aviso {
             self.dibujar_aviso(a)?;
         }
@@ -543,6 +554,37 @@ impl Pantalla {
         };
         // SAFETY: presentación inmediata (intervalo 0): con VRR el monitor sigue los 60 fps.
         unsafe { self.cadena.Present(0, flags).ok() }
+    }
+
+    fn dibujar_espera(&self, texto: &str) -> Result<()> {
+        let Some(obj) = &self.textos.objetivo else {
+            return Ok(());
+        };
+        let t = &self.textos;
+        let texto: Vec<u16> = texto.encode_utf16().collect();
+        let todo = D2D_RECT_F {
+            left: 0.0,
+            top: 0.0,
+            right: self.tam.0 as f32,
+            bottom: self.tam.1 as f32,
+        };
+        // SAFETY: el objetivo es el búfer de atrás actual; BeginDraw/EndDraw emparejados.
+        unsafe {
+            t.ctx.SetTarget(obj);
+            t.ctx.BeginDraw();
+            t.ctx.Clear(Some(&color(0.04, 0.05, 0.07, 1.0)));
+            t.ctx.DrawText(
+                &texto,
+                &t.grande,
+                &todo,
+                &t.blanco,
+                D2D1_DRAW_TEXT_OPTIONS_NONE,
+                DWRITE_MEASURING_MODE_NATURAL,
+            );
+            let r = t.ctx.EndDraw(None, None);
+            t.ctx.SetTarget(None::<&ID2D1Image>);
+            r
+        }
     }
 
     fn dibujar_aviso(&self, a: &Aviso) -> Result<()> {

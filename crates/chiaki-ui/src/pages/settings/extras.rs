@@ -23,6 +23,7 @@ pub(crate) fn sections(
     let fuerza = s.plus_nitidez();
     let viveza = s.plus_viveza().clamp(0.0, 1.0);
     let atajos = s.plus_atajos_mando();
+    let mando_remoto = s.plus_mando_remoto();
     let rendimiento = s.plus_rendimiento();
     let tearing = s.plus_tearing();
     let reacciones = s.plus_reacciones();
@@ -329,6 +330,18 @@ pub(crate) fn sections(
         "mando 8bitdo xbox xinput touchpad panel tactil boton ps crear share select",
         true,
         atajos,
+    ));
+    mando.push(toggle_row(
+        "plus-mando-remoto",
+        "Mando del PC con la capturadora",
+        Some(
+            "Con la capturadora, los botones del mando del PC llegan a la PS5 por Remote Play \
+             sin vídeo (la imagen sigue por HDMI). Se conecta al pulsar un botón y enciende \
+             la PS5 si está en reposo",
+        ),
+        "mando 8bitdo xbox capturadora remote play sin video botones encender",
+        true,
+        mando_remoto,
     ));
 
     vec![grabacion, presencia, imagen, mando]

@@ -301,6 +301,22 @@ pub fn panel(
     handlers: PanelHandlers,
 ) -> gpui::AnyElement {
     let mic_label = if snap.mic_unmuted { "Mute microphone" } else { "Enable microphone" };
+    // Extra: la fila elegida con el mando (Select + RB, cruceta, A) va resaltada.
+    let elegida = |i: usize| snap.panel_sel == i;
+    let etiqueta = |i: usize, t: String| if elegida(i) { format!("› {t}") } else { t };
+    let variante = |i: usize| {
+        if elegida(i) {
+            ButtonVariant::Primary
+        } else {
+            ButtonVariant::Ghost
+        }
+    };
+    let grabar = match snap.grabando {
+        Some(true) => "grabando",
+        Some(false) => "no",
+        None => "…",
+    };
+    let streamer = if snap.streamer { "sí" } else { "no" };
 
     div()
         .absolute()
@@ -323,28 +339,55 @@ pub fn panel(
                         .flex_col()
                         .gap_2()
                         .child(
-                            Button::new("panel-disconnect", "Disconnect…")
-                                .variant(ButtonVariant::Danger)
+                            Button::new("panel-clip", etiqueta(0, "Guardar clip (F9)".into()))
+                                .variant(variante(0))
                                 .full_width()
-                                .on_click(handlers.disconnect),
+                                .on_click(handlers.clip),
                         )
                         .child(
-                            Button::new("panel-gotobed", "Rest mode (console)")
-                                .full_width()
-                                .on_click(handlers.goto_bed),
+                            Button::new(
+                                "panel-grabar",
+                                etiqueta(1, format!("Grabar la partida: {grabar}")),
+                            )
+                            .variant(variante(1))
+                            .full_width()
+                            .on_click(handlers.grabar),
                         )
                         .child(
-                            Button::new("panel-mic", mic_label)
+                            Button::new(
+                                "panel-streamer",
+                                etiqueta(2, format!("Modo streamer: {streamer}")),
+                            )
+                            .variant(variante(2))
+                            .full_width()
+                            .on_click(handlers.streamer),
+                        )
+                        .child(
+                            Button::new("panel-mic", etiqueta(3, mic_label.into()))
+                                .variant(variante(3))
                                 .full_width()
                                 .on_click(handlers.mic),
                         )
                         .child(
                             Button::new(
                                 "panel-zoom",
-                                format!("Scaling: {} (H panel)", snap.zoom.label()),
+                                etiqueta(4, format!("Scaling: {}", snap.zoom.label())),
                             )
+                            .variant(variante(4))
                             .full_width()
                             .on_click(handlers.zoom),
+                        )
+                        .child(
+                            Button::new("panel-gotobed", etiqueta(5, "Rest mode (console)".into()))
+                                .variant(variante(5))
+                                .full_width()
+                                .on_click(handlers.goto_bed),
+                        )
+                        .child(
+                            Button::new("panel-disconnect", etiqueta(6, "Disconnect…".into()))
+                                .variant(ButtonVariant::Danger)
+                                .full_width()
+                                .on_click(handlers.disconnect),
                         ),
                 )
                 .child(
@@ -353,7 +396,7 @@ pub fn panel(
                         .text_color(theme::TEXT_DISABLED)
                         // Kurz genug für eine Zeile in der 320-px-Panel-
                         // Breite (sonst hängt ein Solo-„?“ in Zeile 2).
-                        .child("H = panel · F11 = fullscreen · Esc = disconnect?"),
+                        .child("H o Select+RB = panel · F9 clip · F11 · Esc"),
                 ),
         )
         .into_any_element()
@@ -361,11 +404,17 @@ pub fn panel(
 
 /// Callback-Bündel für das Panel (aus `cx.listener(...)`-Closures der Seite).
 pub struct PanelHandlers {
-    pub disconnect: Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
-    pub goto_bed: Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
-    pub mic: Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
-    pub zoom: Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>,
+    pub clip: Manejador,
+    pub grabar: Manejador,
+    pub streamer: Manejador,
+    pub disconnect: Manejador,
+    pub goto_bed: Manejador,
+    pub mic: Manejador,
+    pub zoom: Manejador,
 }
+
+/// Un clic de botón del panel.
+pub type Manejador = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
 /// Options-IconButton (Panel-Toggle) für die Topbar.
 pub fn options_button(

@@ -197,6 +197,57 @@ pub fn guardar_clip() {
     GRABACION.get_or_init(Grabacion::nueva).guardar_clip();
 }
 
+/// Panel del stream: empezar o parar la grabación de la partida.
+pub fn alternar_grabacion() {
+    GRABACION.get_or_init(Grabacion::nueva).alternar_grabacion();
+}
+
+/// ¿OBS graba? `None` si aún no se sabe (o no hay grabación en esta sesión).
+pub fn grabando() -> Option<bool> {
+    GRABACION.get().and_then(Grabacion::grabando)
+}
+
+/// «Streamer mode» (el de chiaki, compartido con la capturadora): oculta IPs, MAC, PIN y
+/// cuentas en la app para poder compartirla en Discord. Devuelve el valor nuevo.
+pub fn alternar_streamer(s: &mut chiaki_settings::Settings) -> bool {
+    let v = !s.streamer_mode();
+    s.set_streamer_mode(v);
+    if let Err(e) = s.save() {
+        tracing::warn!("plus: no se pudo guardar el modo streamer: {e}");
+    }
+    let mut t = ToastData::new(
+        ToastKind::Success,
+        if v {
+            "Modo streamer: chiaki oculta IPs, MAC, PIN y cuentas (para compartir en Discord)"
+        } else {
+            "Modo streamer desactivado"
+        },
+    );
+    t.timeout = Duration::from_secs(5);
+    AVISOS.lock().unwrap_or_else(|e| e.into_inner()).push(t);
+    v
+}
+
+/// Dirección de una consola para mostrarla (oculta en modo streamer).
+pub fn direccion_visible(oculta: bool, addr: &str) -> String {
+    if addr.is_empty() {
+        "PSN remote".to_owned()
+    } else if oculta {
+        "IP oculta (modo streamer)".to_owned()
+    } else {
+        addr.to_owned()
+    }
+}
+
+/// ¿Está el modo streamer? (lectura rápida de los ajustes).
+pub fn modo_streamer(backend: &Backend) -> bool {
+    backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .streamer_mode()
+}
+
 /// Avisos pendientes de los hilos, como toasts.
 pub fn toasts() -> Vec<ToastData> {
     let mut v: Vec<ToastData> =

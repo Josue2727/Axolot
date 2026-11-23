@@ -1,0 +1,780 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
+//! Mando del PC con la capturadora. La PS5 manda la imagen por HDMI, pero un mando conectado
+//! al PC (8BitDo, Xbox…) no llega a la consola. Aquí se abre una sesión de Remote Play **sin
+//! vídeo ni audio** (`DisableAudioVideo::AudioVideoDisabled`, la opción que chiaki trae para
+//! jugar con capturadora) que solo envía los botones y recibe la vibración. Se conecta al
+//! primer botón pulsado y, si la PS5 está en reposo, la enciende.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use chiaki_core::controller::{
+    BUTTON_CROSS, BUTTON_DPAD_DOWN, BUTTON_DPAD_UP, BUTTON_MOON, ControllerState,
+};
+use chiaki_core::session::{
+    ConnectInfo, QuitReason, Session, SessionCallbacks, SessionEvent, quit_reason_string,
+};
+use chiaki_core::takion::DisableAudioVideo;
+use chiaki_core::video::ConnectVideoProfile;
+use chiaki_input::gamepad::apply_deadzone;
+use chiaki_input::{GamepadEvent, GamepadManager, combine_states};
+use chiaki_plus::consola::{self, DiscoveryHostState};
+
+use crate::menu::{EstadoMando, TeclaMenu};
+
+/// Cada cuánto se leen los mandos.
+const SONDEO: Duration = Duration::from_millis(4);
+/// Separación mínima entre dos envíos del estado del mando (como el stream normal).
+const ENTRE_ENVIOS: Duration = Duration::from_millis(4);
+/// Tras un fallo o un corte, no se reintenta antes de esto (y hace falta otro botón).
+const PAUSA_TRAS_FALLO: Duration = Duration::from_secs(5);
+/// Cuánto se espera a que la PS5 salga del reposo.
+const ESPERA_ENCENDIDO: Duration = Duration::from_secs(45);
+/// La vibración se aplica por tramos y se renueva mientras la PS5 la pida.
+const TRAMO_VIBRACION: u32 = 150;
+const RENOVAR_VIBRACION: Duration = Duration::from_millis(100);
+
+/// Aviso para el visor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AvisoMando {
+    pub texto: String,
+    pub error: bool,
+}
+
+/// Órdenes del visor (menú rápido) al hilo del mando.
+enum Orden {
+    Conectar,
+    Desconectar,
+}
+
+/// Lee los mandos del PC: Select + RB abre el menú rápido (y entonces el mando lo maneja) y,
+/// con el ajuste `plus/mando_remoto`, el primer botón conecta el mando a la PS5.
+pub struct Mando {
+    parar: Arc<AtomicBool>,
+    avisos: Receiver<AvisoMando>,
+    teclas: Receiver<TeclaMenu>,
+    ordenes: Sender<Orden>,
+    menu: Arc<AtomicBool>,
+    estado: Arc<AtomicU8>,
+    hilo: Option<JoinHandle<()>>,
+}
+
+/// Canales del hilo del mando.
+struct Canales {
+    parar: Arc<AtomicBool>,
+    avisos: Sender<AvisoMando>,
+    teclas: Sender<TeclaMenu>,
+    ordenes: Receiver<Orden>,
+    menu: Arc<AtomicBool>,
+    estado: Arc<AtomicU8>,
+}
+
+fn estado_a_u8(e: EstadoMando) -> u8 {
+    match e {
+        EstadoMando::Apagado => 0,
+        EstadoMando::Esperando => 1,
+        EstadoMando::Conectando => 2,
+        EstadoMando::Conectado => 3,
+        EstadoMando::Pausado => 4,
+    }
+}
+
+fn u8_a_estado(v: u8) -> EstadoMando {
+    match v {
+        1 => EstadoMando::Esperando,
+        2 => EstadoMando::Conectando,
+        3 => EstadoMando::Conectado,
+        4 => EstadoMando::Pausado,
+        _ => EstadoMando::Apagado,
+    }
+}
+
+impl Mando {
+    pub fn iniciar() -> Mando {
+        let ajustes = chiaki_settings::Settings::open(None).ok();
+        let config = Config {
+            enviar: ajustes.as_ref().is_none_or(|s| s.plus_mando_remoto()),
+            consola: ajustes.as_ref().and_then(consola_registrada),
+            zona_muerta: ajustes
+                .as_ref()
+                .map_or(0.0, |s| s.stick_deadzone().clamp(0, 90) as f32 / 100.0),
+        };
+        if !config.enviar {
+            tracing::info!("plus: mando del PC → PS5 desactivado en Ajustes (el menú sí va)");
+        }
+        if let Some(s) = &ajustes {
+            chiaki_input::atajos::set_activos(s.plus_atajos_mando());
+        }
+        drop(ajustes);
+        let parar = Arc::new(AtomicBool::new(false));
+        let menu = Arc::new(AtomicBool::new(false));
+        let estado = Arc::new(AtomicU8::new(0));
+        let (avisos_tx, avisos) = mpsc::channel();
+        let (teclas_tx, teclas) = mpsc::channel();
+        let (ordenes, ordenes_rx) = mpsc::channel();
+        let canales = Canales {
+            parar: Arc::clone(&parar),
+            avisos: avisos_tx,
+            teclas: teclas_tx,
+            ordenes: ordenes_rx,
+            menu: Arc::clone(&menu),
+            estado: Arc::clone(&estado),
+        };
+        let hilo = std::thread::Builder::new()
+            .name("chiaki-captura-mando".into())
+            .spawn(move || hilo(config, canales))
+            .ok();
+        Mando {
+            parar,
+            avisos,
+            teclas,
+            ordenes,
+            menu,
+            estado,
+            hilo,
+        }
+    }
+
+    /// Avisos pendientes para mostrar en pantalla.
+    pub fn avisos(&self) -> Vec<AvisoMando> {
+        self.avisos.try_iter().collect()
+    }
+
+    /// Teclas del menú que llegaron del mando.
+    pub fn teclas_menu(&self) -> Vec<TeclaMenu> {
+        self.teclas.try_iter().collect()
+    }
+
+    /// Con el menú abierto el mando lo maneja y la PS5 no recibe nada.
+    pub fn menu_abierto(&self, abierto: bool) {
+        self.menu.store(abierto, Ordering::Relaxed);
+    }
+
+    pub fn estado(&self) -> EstadoMando {
+        u8_a_estado(self.estado.load(Ordering::Relaxed))
+    }
+
+    pub fn conectar(&self) {
+        let _ = self.ordenes.send(Orden::Conectar);
+    }
+
+    pub fn desconectar(&self) {
+        let _ = self.ordenes.send(Orden::Desconectar);
+    }
+}
+
+impl Drop for Mando {
+    fn drop(&mut self) {
+        self.parar.store(true, Ordering::Relaxed);
+        if let Some(h) = self.hilo.take() {
+            let _ = h.join();
+        }
+    }
+}
+
+struct Config {
+    /// Mandar el mando a la PS5 (si no, solo se usa para el menú).
+    enviar: bool,
+    consola: Option<Consola>,
+    zona_muerta: f32,
+}
+
+/// Datos de la consola registrada en chiaki (las claves no salen nunca al log).
+#[derive(Clone)]
+struct Consola {
+    ps5: bool,
+    mac: [u8; 6],
+    regist_key: [u8; chiaki_core::session::SESSION_AUTH_SIZE],
+    morning: [u8; 0x10],
+    pin: Option<Vec<u8>>,
+}
+
+fn consola_registrada(s: &chiaki_settings::Settings) -> Option<Consola> {
+    let hosts = s.registered_hosts();
+    // Con varias, la primera PS5 (este visor es para la PS5).
+    let h = hosts
+        .iter()
+        .find(|h| h.target.is_ps5())
+        .or_else(|| hosts.first())?;
+    let pin = h.console_pin.trim();
+    Some(Consola {
+        ps5: h.target.is_ps5(),
+        mac: *h.server_mac.mac(),
+        regist_key: h.rp_regist_key,
+        morning: h.rp_key,
+        pin: (!pin.is_empty()).then(|| pin.as_bytes().to_vec()),
+    })
+}
+
+/// Lo que cuenta la sesión al hilo del mando.
+enum Suceso {
+    Conectada,
+    PidePin,
+    Vibrar(u8, u8),
+    Fin(QuitReason, String),
+}
+
+struct Sucesos(Sender<Suceso>);
+
+impl SessionCallbacks for Sucesos {
+    fn event(&self, ev: SessionEvent) {
+        let s = match ev {
+            SessionEvent::Connected => Suceso::Conectada,
+            SessionEvent::LoginPinRequest(_) => Suceso::PidePin,
+            SessionEvent::Rumble { left, right, .. } => Suceso::Vibrar(left, right),
+            SessionEvent::Quit { reason, reason_str } => Suceso::Fin(reason, reason_str),
+            _ => return,
+        };
+        let _ = self.0.send(s);
+    }
+}
+
+/// Sesión de Remote Play abierta solo para el mando.
+struct Activa {
+    sesion: Session,
+    sucesos: Receiver<Suceso>,
+    conectada: bool,
+    pin_enviado: bool,
+    enviado: Option<ControllerState>,
+    ultimo_envio: Instant,
+    vibracion: (u8, u8),
+    vibrado: Option<Instant>,
+}
+
+impl Activa {
+    fn cerrar(mut self) {
+        self.sesion.stop();
+        let _ = self.sesion.join();
+        self.sesion.fini();
+    }
+}
+
+/// ¿El jugador está usando el mando? (botón, gatillo o palanca a fondo; la deriva no cuenta).
+pub fn hay_actividad(e: &ControllerState) -> bool {
+    let palanca = |v: i16| v.unsigned_abs() > 20_000;
+    e.buttons != 0
+        || e.l2_state > 40
+        || e.r2_state > 40
+        || palanca(e.left_x)
+        || palanca(e.left_y)
+        || palanca(e.right_x)
+        || palanca(e.right_y)
+}
+
+/// Estado combinado de todos los mandos del PC, con la zona muerta de Ajustes.
+fn combinado(gp: &GamepadManager, zona: f32) -> ControllerState {
+    let estados: Vec<ControllerState> = gp
+        .devices()
+        .iter()
+        .filter_map(|(d, _)| gp.state(d))
+        .collect();
+    let mut e = combine_states(&estados);
+    if zona > 0.0 {
+        let escalar = |v: i16| -> i16 {
+            (apply_deadzone(v as f32 / 32767.0, zona).clamp(-1.0, 1.0) * 32767.0) as i16
+        };
+        e.left_x = escalar(e.left_x);
+        e.left_y = escalar(e.left_y);
+        e.right_x = escalar(e.right_x);
+        e.right_y = escalar(e.right_y);
+    }
+    e
+}
+
+/// Texto para el jugador cuando la sesión del mando termina. `None` = cierre normal.
+pub fn texto_fin(razon: QuitReason, detalle: &str) -> Option<String> {
+    let t = match razon {
+        QuitReason::None | QuitReason::Stopped => return None,
+        QuitReason::SessionRequestRpInUse => {
+            "La PS5 ya tiene Remote Play abierto en otro dispositivo: ciérralo y pulsa un botón"
+                .to_owned()
+        }
+        QuitReason::SessionRequestConnectionRefused | QuitReason::CtrlConnectionRefused => {
+            "La PS5 rechazó el mando: activa Remote Play en la PS5 (Ajustes → Sistema → \
+             Remote Play)"
+                .to_owned()
+        }
+        QuitReason::StreamConnectionRemoteShutdown => {
+            "La PS5 se apagó o entró en reposo: pulsa un botón para encenderla".to_owned()
+        }
+        QuitReason::StreamConnectionRemoteDisconnected => {
+            "La PS5 desconectó el mando: pulsa un botón para reconectarlo".to_owned()
+        }
+        otra => {
+            let mut t = format!(
+                "Se cortó la conexión del mando ({})",
+                quit_reason_string(otra)
+            );
+            if !detalle.is_empty() {
+                t = format!("{t}: {detalle}");
+            }
+            format!("{t}. Pulsa un botón para reconectarlo")
+        }
+    };
+    Some(t)
+}
+
+/// Credencial del paquete de encendido, como `DiscoveryManager::SendWakeup` del cliente
+/// original: el rp_regist_key es texto hexadecimal (hasta 8 cifras) relleno de ceros.
+fn credencial(c: &Consola) -> Option<u64> {
+    let largo = c
+        .regist_key
+        .iter()
+        .position(|&b| b == 0)
+        .unwrap_or(c.regist_key.len());
+    let texto = std::str::from_utf8(&c.regist_key[..largo]).ok()?;
+    if texto.is_empty() || texto.len() > 8 {
+        return None;
+    }
+    u64::from_str_radix(texto, 16).ok()
+}
+
+/// Busca la PS5, la enciende si hace falta y abre la sesión sin vídeo ni audio. `Err("")`
+/// = se pidió parar mientras tanto.
+fn abrir(c: &Consola, parar: &AtomicBool, avisar: &dyn Fn(&str, bool)) -> Result<Activa, String> {
+    let buscar = |ms: u64| {
+        let halladas = consola::buscar_consolas(c.ps5, Duration::from_millis(ms), false);
+        consola::elegir(&halladas, &[c.mac]).cloned()
+    };
+    let mut host = buscar(1200).ok_or(
+        "No encuentro la PS5 en la red: comprueba que está conectada al router".to_owned(),
+    )?;
+    if host.state == DiscoveryHostState::Standby {
+        avisar("Encendiendo la PS5…", false);
+        let cred =
+            credencial(c).ok_or("No se pudo encender la PS5: clave de registro no válida")?;
+        chiaki_core::discovery::wakeup(None, &host.host_addr, cred, c.ps5)
+            .map_err(|e| format!("No se pudo encender la PS5 ({e:?})"))?;
+        let hasta = Instant::now() + ESPERA_ENCENDIDO;
+        loop {
+            if parar.load(Ordering::Relaxed) {
+                return Err(String::new());
+            }
+            if Instant::now() >= hasta {
+                return Err(
+                    "La PS5 no terminó de encenderse: pulsa un botón para reintentar".into(),
+                );
+            }
+            if let Some(h) = buscar(1000).filter(|h| h.state == DiscoveryHostState::Ready) {
+                host = h;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        // Recién encendida tarda un poco en aceptar Remote Play.
+        std::thread::sleep(Duration::from_secs(3));
+    }
+    tracing::info!(
+        "plus: mando del PC → PS5 en {} (Remote Play sin vídeo)",
+        host.host_addr
+    );
+    let info = ConnectInfo {
+        ps5: c.ps5,
+        host: host.host_addr.clone(),
+        regist_key: c.regist_key,
+        morning: c.morning,
+        // Con el vídeo apagado la sesión usa el perfil mínimo (360p) y descarta los paquetes.
+        video_profile: ConnectVideoProfile::default(),
+        video_profile_auto_downgrade: true,
+        enable_keyboard: false,
+        // Mando sin hápticos: así la PS5 manda vibración clásica en vez de audio háptico.
+        enable_dualsense: false,
+        audio_video_disabled: DisableAudioVideo::AudioVideoDisabled,
+        auto_regist: false,
+        holepunch_session: None,
+        rudp_sock: None,
+        psn_account_id: [0; chiaki_core::regist::PSN_ACCOUNT_ID_SIZE],
+        packet_loss_max: 0.0,
+        enable_idr_on_fec_failure: false,
+        av_reorder_timeout_us: 0,
+    };
+    let (tx, rx) = mpsc::channel();
+    let mut sesion = Session::new(info, Arc::new(Sucesos(tx)))
+        .map_err(|e| format!("No se pudo preparar Remote Play para el mando ({e:?})"))?;
+    sesion
+        .start()
+        .map_err(|e| format!("No se pudo conectar el mando a la PS5 ({e:?})"))?;
+    Ok(Activa {
+        sesion,
+        sucesos: rx,
+        conectada: false,
+        pin_enviado: false,
+        enviado: None,
+        ultimo_envio: Instant::now(),
+        vibracion: (0, 0),
+        vibrado: None,
+    })
+}
+
+/// Botones recién pulsados → teclas del menú (con repetición al mantener la cruceta).
+#[derive(Default)]
+struct LectorMenu {
+    previo: u32,
+    repetir: Option<(TeclaMenu, Instant)>,
+}
+
+/// Mantener la cruceta: primera repetición y luego cada cuánto.
+const REPETIR_TRAS: Duration = Duration::from_millis(400);
+const REPETIR_CADA: Duration = Duration::from_millis(110);
+
+impl LectorMenu {
+    fn leer(&mut self, botones: u32, ahora: Instant) -> Vec<TeclaMenu> {
+        let nuevo = botones & !self.previo;
+        self.previo = botones;
+        let mut v = Vec::new();
+        for (bit, t) in [
+            (BUTTON_DPAD_UP, TeclaMenu::Arriba),
+            (BUTTON_DPAD_DOWN, TeclaMenu::Abajo),
+            (BUTTON_CROSS, TeclaMenu::Aceptar),
+            (BUTTON_MOON, TeclaMenu::Cerrar),
+        ] {
+            if nuevo & bit != 0 {
+                v.push(t);
+                if matches!(t, TeclaMenu::Arriba | TeclaMenu::Abajo) {
+                    self.repetir = Some((t, ahora + REPETIR_TRAS));
+                }
+            }
+        }
+        if let Some((t, cuando)) = self.repetir {
+            let bit = if t == TeclaMenu::Arriba {
+                BUTTON_DPAD_UP
+            } else {
+                BUTTON_DPAD_DOWN
+            };
+            if botones & bit == 0 {
+                self.repetir = None;
+            } else if ahora >= cuando && v.is_empty() {
+                v.push(t);
+                self.repetir = Some((t, ahora + REPETIR_CADA));
+            }
+        }
+        v
+    }
+}
+
+fn hilo(config: Config, c: Canales) {
+    let avisar = |texto: &str, error: bool| {
+        if error {
+            tracing::warn!("plus: mando: {texto}");
+        } else {
+            tracing::info!("plus: mando: {texto}");
+        }
+        let _ = c.avisos.send(AvisoMando {
+            texto: texto.to_owned(),
+            error,
+        });
+    };
+    let gp = match GamepadManager::new() {
+        Ok(g) => g,
+        Err(e) => {
+            tracing::warn!("plus: mando: no se pueden leer los mandos del PC: {e}");
+            return;
+        }
+    };
+    let mut activa: Option<Activa> = None;
+    let mut conectando: Option<Receiver<Result<Activa, String>>> = None;
+    let mut pausado = false;
+    let mut forzar = false;
+    let mut no_antes_de = Instant::now();
+    let mut avisado_sin_consola = false;
+    let mut lector = LectorMenu::default();
+    // Botones que había al cerrar el menú: no llegan a la PS5 hasta soltarlos.
+    let mut tragados = 0u32;
+
+    while !c.parar.load(Ordering::Relaxed) {
+        for ev in gp.poll() {
+            if let GamepadEvent::Connected { info, .. } = ev {
+                tracing::info!("plus: mando del PC detectado: {}", info.name);
+            }
+        }
+        let mut estado = combinado(&gp, config.zona_muerta);
+        let ahora = Instant::now();
+
+        // Menú rápido: Select + RB lo abre o lo cierra; abierto, el mando lo maneja.
+        if chiaki_input::atajos::tomar_menu() {
+            let _ = c.teclas.send(TeclaMenu::Alternar);
+        }
+        let en_menu = c.menu.load(Ordering::Relaxed);
+        if en_menu {
+            for t in lector.leer(estado.buttons, ahora) {
+                let _ = c.teclas.send(t);
+            }
+            tragados = estado.buttons;
+            estado = ControllerState::default();
+        } else {
+            lector.leer(estado.buttons, ahora);
+            tragados &= estado.buttons;
+            estado.buttons &= !tragados;
+        }
+
+        while let Ok(o) = c.ordenes.try_recv() {
+            match o {
+                Orden::Conectar => {
+                    pausado = false;
+                    forzar = true;
+                    no_antes_de = ahora;
+                }
+                Orden::Desconectar => {
+                    pausado = true;
+                    forzar = false;
+                    // Si estaba conectando, el hilo de la conexión la cierra al ver que nadie
+                    // la recoge.
+                    conectando = None;
+                    if let Some(a) = activa.take() {
+                        parar_vibracion(&gp);
+                        a.cerrar();
+                    }
+                    avisar(
+                        "Mando desconectado de la PS5 (menú → Mando para volver)",
+                        false,
+                    );
+                }
+            }
+        }
+
+        if let Some(rx) = &conectando {
+            match rx.try_recv() {
+                Ok(Ok(a)) => {
+                    activa = Some(a);
+                    conectando = None;
+                }
+                Ok(Err(e)) => {
+                    if !e.is_empty() {
+                        avisar(&e, true);
+                    }
+                    conectando = None;
+                    no_antes_de = Instant::now() + PAUSA_TRAS_FALLO;
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+                Err(mpsc::TryRecvError::Disconnected) => conectando = None,
+            }
+        }
+
+        let quiere = forzar || (!en_menu && hay_actividad(&estado));
+        if config.enviar
+            && !pausado
+            && activa.is_none()
+            && conectando.is_none()
+            && ahora >= no_antes_de
+            && quiere
+        {
+            forzar = false;
+            match &config.consola {
+                None => {
+                    if !avisado_sin_consola {
+                        avisado_sin_consola = true;
+                        avisar(
+                            "Para usar este mando con la capturadora, registra antes la PS5 en \
+                             chiaki (acceso «Chiaki»)",
+                            true,
+                        );
+                    }
+                    no_antes_de = ahora + PAUSA_TRAS_FALLO;
+                }
+                Some(cons) => {
+                    avisar("Conectando el mando a la PS5…", false);
+                    conectando = Some(conectar_aparte(
+                        cons.clone(),
+                        Arc::clone(&c.parar),
+                        c.avisos.clone(),
+                    ));
+                }
+            }
+        }
+
+        let mut fin = None;
+        if let Some(a) = activa.as_mut() {
+            while let Ok(s) = a.sucesos.try_recv() {
+                match s {
+                    Suceso::Conectada => {
+                        a.conectada = true;
+                        avisar("Mando conectado a la PS5: ya puedes jugar", false);
+                    }
+                    Suceso::PidePin => match config.consola.as_ref().and_then(|c| c.pin.clone()) {
+                        Some(pin) if !a.pin_enviado => {
+                            a.pin_enviado = true;
+                            let _ = a.sesion.set_login_pin(&pin);
+                        }
+                        _ => avisar(
+                            "La PS5 pide el PIN de inicio de sesión: guárdalo en chiaki (ajustes \
+                             de la consola) y pulsa un botón",
+                            true,
+                        ),
+                    },
+                    Suceso::Vibrar(l, r) => {
+                        a.vibracion = (l, r);
+                        a.vibrado = None;
+                    }
+                    Suceso::Fin(razon, detalle) => fin = Some((razon, detalle)),
+                }
+            }
+            if fin.is_none() && a.conectada {
+                if a.enviado != Some(estado) && a.ultimo_envio.elapsed() >= ENTRE_ENVIOS {
+                    let _ = a.sesion.send_controller_state(&estado);
+                    a.enviado = Some(estado);
+                    a.ultimo_envio = Instant::now();
+                }
+                let (l, r) = a.vibracion;
+                let toca = a.vibrado.is_none_or(|t| t.elapsed() >= RENOVAR_VIBRACION);
+                if toca && (l, r) != (0, 0) && !en_menu {
+                    for (d, _) in gp.devices() {
+                        gp.set_rumble(&d, l, r, TRAMO_VIBRACION);
+                    }
+                    a.vibrado = Some(Instant::now());
+                } else if a.vibrado.is_none() {
+                    parar_vibracion(&gp);
+                    a.vibrado = Some(Instant::now());
+                }
+            }
+        }
+        if let Some((razon, detalle)) = fin {
+            if let Some(t) = texto_fin(razon, &detalle) {
+                avisar(&t, true);
+            }
+            parar_vibracion(&gp);
+            if let Some(a) = activa.take() {
+                a.cerrar();
+            }
+            no_antes_de = Instant::now() + PAUSA_TRAS_FALLO;
+        }
+
+        let e = if !config.enviar {
+            EstadoMando::Apagado
+        } else if pausado {
+            EstadoMando::Pausado
+        } else if activa.as_ref().is_some_and(|a| a.conectada) {
+            EstadoMando::Conectado
+        } else if activa.is_some() || conectando.is_some() {
+            EstadoMando::Conectando
+        } else {
+            EstadoMando::Esperando
+        };
+        c.estado.store(estado_a_u8(e), Ordering::Relaxed);
+        std::thread::sleep(SONDEO);
+    }
+    parar_vibracion(&gp);
+    if let Some(a) = activa {
+        a.cerrar();
+    }
+}
+
+/// Busca/enciende la PS5 y abre la sesión en otro hilo (puede tardar hasta que la consola
+/// despierte) para que el menú y los mandos sigan respondiendo.
+fn conectar_aparte(
+    c: Consola,
+    parar: Arc<AtomicBool>,
+    avisos: Sender<AvisoMando>,
+) -> Receiver<Result<Activa, String>> {
+    let (tx, rx) = mpsc::channel();
+    let _ = std::thread::Builder::new()
+        .name("chiaki-captura-mando-conexion".into())
+        .spawn(move || {
+            let avisar = |texto: &str, error: bool| {
+                let _ = avisos.send(AvisoMando {
+                    texto: texto.to_owned(),
+                    error,
+                });
+            };
+            let r = abrir(&c, &parar, &avisar);
+            // Nadie la recoge (desconectar o cierre del visor): se cierra aquí.
+            if let Err(mpsc::SendError(Ok(a))) = tx.send(r) {
+                a.cerrar();
+            }
+        });
+    rx
+}
+
+fn parar_vibracion(gp: &GamepadManager) {
+    for (d, _) in gp.devices() {
+        gp.set_rumble(&d, 0, 0, 0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn la_deriva_no_cuenta_como_actividad() {
+        let mut e = ControllerState::default();
+        assert!(!hay_actividad(&e));
+        e.left_x = 9_000;
+        e.r2_state = 20;
+        assert!(!hay_actividad(&e));
+        e.left_x = -25_000;
+        assert!(hay_actividad(&e));
+        let b = ControllerState {
+            buttons: 1,
+            ..Default::default()
+        };
+        assert!(hay_actividad(&b));
+    }
+
+    #[test]
+    fn explica_por_que_se_corta() {
+        assert_eq!(texto_fin(QuitReason::Stopped, ""), None);
+        assert!(
+            texto_fin(QuitReason::SessionRequestRpInUse, "")
+                .unwrap()
+                .contains("otro dispositivo")
+        );
+        let t = texto_fin(QuitReason::CtrlUnknown, "x").unwrap();
+        assert!(t.contains("Unknown Ctrl Error") && t.ends_with("reconectarlo"));
+    }
+
+    #[test]
+    fn la_cruceta_maneja_el_menu_y_repite() {
+        let mut l = LectorMenu::default();
+        let t0 = Instant::now();
+        let ms = |n| t0 + Duration::from_millis(n);
+        assert_eq!(l.leer(BUTTON_DPAD_DOWN, t0), vec![TeclaMenu::Abajo]);
+        assert!(l.leer(BUTTON_DPAD_DOWN, ms(200)).is_empty());
+        assert_eq!(l.leer(BUTTON_DPAD_DOWN, ms(410)), vec![TeclaMenu::Abajo]);
+        assert!(l.leer(BUTTON_DPAD_DOWN, ms(450)).is_empty());
+        assert_eq!(l.leer(BUTTON_DPAD_DOWN, ms(530)), vec![TeclaMenu::Abajo]);
+        assert!(l.leer(0, ms(600)).is_empty());
+        assert_eq!(l.leer(BUTTON_CROSS, ms(700)), vec![TeclaMenu::Aceptar]);
+        assert!(
+            l.leer(BUTTON_CROSS, ms(800)).is_empty(),
+            "mantener A no repite"
+        );
+        assert_eq!(l.leer(BUTTON_MOON, ms(900)), vec![TeclaMenu::Cerrar]);
+    }
+
+    #[test]
+    fn el_estado_va_y_vuelve() {
+        for e in [
+            EstadoMando::Apagado,
+            EstadoMando::Esperando,
+            EstadoMando::Conectando,
+            EstadoMando::Conectado,
+            EstadoMando::Pausado,
+        ] {
+            assert_eq!(u8_a_estado(estado_a_u8(e)), e);
+        }
+    }
+
+    #[test]
+    fn credencial_de_encendido() {
+        let c = Consola {
+            ps5: true,
+            mac: [0; 6],
+            regist_key: {
+                let mut k = [0u8; chiaki_core::session::SESSION_AUTH_SIZE];
+                k[..8].copy_from_slice(b"1a2b3c4d");
+                k
+            },
+            morning: [0; 16],
+            pin: None,
+        };
+        assert_eq!(credencial(&c), Some(0x1a2b_3c4d));
+        let mut mala = c.clone();
+        mala.regist_key = [0; chiaki_core::session::SESSION_AUTH_SIZE];
+        assert_eq!(credencial(&mala), None);
+        mala.regist_key[..3].copy_from_slice(b"xyz");
+        assert_eq!(credencial(&mala), None);
+    }
+}

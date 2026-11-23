@@ -5,6 +5,7 @@
 //! - **Select + Start** = botón PS (el Home del mando no llega por XInput/WGI y además
 //!   abre la Xbox Game Bar).
 //! - **Select + Y (△)** = botón Crear.
+//! - **Select + RB (R1)** = menú rápido de chiaki (no llega a la PS5); ver [`tomar_menu`].
 //!
 //! El panel no se pulsa al instante: espera [`ESPERA`] por si es un combo, para no abrir
 //! el mapa del juego al ir al menú de la PS5. Los botones usados en un combo quedan
@@ -14,7 +15,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use chiaki_core::controller::{
-    ControllerState, BUTTON_OPTIONS, BUTTON_PS, BUTTON_PYRAMID, BUTTON_SHARE, BUTTON_TOUCHPAD,
+    ControllerState, BUTTON_OPTIONS, BUTTON_PS, BUTTON_PYRAMID, BUTTON_R1, BUTTON_SHARE,
+    BUTTON_TOUCHPAD,
 };
 
 /// Cuánto hay que mantener Select para que cuente como panel (si no hubo combo).
@@ -31,6 +33,14 @@ pub fn set_activos(v: bool) {
 
 pub fn activos() -> bool {
     ACTIVOS.load(Ordering::Relaxed)
+}
+
+/// Select + RB pulsado desde la última consulta.
+static MENU: AtomicBool = AtomicBool::new(false);
+
+/// ¿Se pidió el menú rápido con el mando (Select + RB)? Lo consume (un solo lector).
+pub fn tomar_menu() -> bool {
+    MENU.swap(false, Ordering::Relaxed)
 }
 
 /// Estado de los atajos de un mando.
@@ -72,6 +82,13 @@ impl Atajos {
                 self.tragados |= BUTTON_PYRAMID;
                 self.combo = true;
                 s.buttons |= BUTTON_SHARE;
+            } else if b & BUTTON_R1 != 0 {
+                // Una vez por pulsación: RB queda tragado hasta soltarlo.
+                if self.tragados & BUTTON_R1 == 0 {
+                    MENU.store(true, Ordering::Relaxed);
+                }
+                self.tragados |= BUTTON_R1;
+                self.combo = true;
             } else if !self.combo && ahora.duration_since(desde) >= ESPERA {
                 s.buttons |= BUTTON_TOUCHPAD;
             }
@@ -161,6 +178,24 @@ mod tests {
         let s = a.procesar(con(BUTTON_SHARE | BUTTON_PYRAMID), ms(t0, 40));
         assert_eq!(s.buttons, BUTTON_SHARE);
         assert_eq!(a.procesar(con(0), ms(t0, 300)).buttons, 0);
+    }
+
+    #[test]
+    fn select_rb_pide_el_menu_una_vez() {
+        let mut a = Atajos::default();
+        let t0 = Instant::now();
+        let _ = tomar_menu();
+        a.procesar(con(BUTTON_SHARE), t0);
+        let s = a.procesar(con(BUTTON_SHARE | BUTTON_R1), ms(t0, 30));
+        assert_eq!(s.buttons, 0, "ni RB ni panel llegan a la PS5");
+        assert!(tomar_menu());
+        // Mantenerlo no lo repite, y RB sigue tragado al soltar Select.
+        a.calcular(ms(t0, 400));
+        assert!(!tomar_menu());
+        assert_eq!(a.procesar(con(BUTTON_R1), ms(t0, 450)).buttons, 0);
+        assert_eq!(a.procesar(con(0), ms(t0, 500)).buttons, 0);
+        assert_eq!(a.procesar(con(BUTTON_R1), ms(t0, 600)).buttons, BUTTON_R1);
+        assert!(!tomar_menu());
     }
 
     #[test]
