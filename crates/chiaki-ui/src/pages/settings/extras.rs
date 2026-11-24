@@ -57,8 +57,8 @@ pub(crate) fn sections(
     ));
     grabacion.push(toggle_row(
         "plus-vertical",
-        "Versión TikTok de cada clip",
-        Some("Convierte cada clip a vertical 1080×1920 H.264 en D:\\Videos\\OBS\\TikTok"),
+        "Versiones TikTok y YouTube de cada clip",
+        Some("Vertical 1080×1920 (TikTok, Reels, Shorts) en D:\\Videos\\OBS\\TikTok y 16:9 a 1440p en D:\\Videos\\OBS\\YouTube"),
         "tiktok vertical shorts reels",
         config.clips,
         config.vertical,
@@ -66,16 +66,16 @@ pub(crate) fn sections(
     grabacion.push(select_row(
         "plus-vertical-encuadre",
         "Encuadre vertical",
-        Some("Completo: juego entero sobre fondo difuminado · Ampliado: más grande · Recorte: centro a pantalla completa"),
+        Some("Pantalla completa: el centro llena el vertical · Juego entero o ampliado: sobre fondo difuminado"),
         "encuadre recorte ampliado completo tiktok",
         config.clips && config.vertical,
         Encuadre::TODOS
             .into_iter()
             .map(|e| {
                 let t = match e {
-                    Encuadre::Completo => "Completo",
+                    Encuadre::Recorte => "Pantalla completa",
+                    Encuadre::Completo => "Juego entero",
                     Encuadre::Ampliado => "Ampliado",
-                    Encuadre::Recorte => "Recorte",
                 };
                 SelectOption::new(e.nombre(), t)
             })

@@ -4,11 +4,12 @@
 //! búfer de clips, atajos y estado leído de su registro.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::{json, Value as Json};
 
-use crate::proceso;
+use crate::{obs_ws, proceso};
 
 pub const COLECCION: &str = "Grabacion Juegos";
 pub const COLECCION_ARCHIVO: &str = "Grabacion_Juegos.json";
@@ -273,6 +274,7 @@ pub struct Perfil {
     pub iniciar_bufer: Option<Atajo>,
     pub detener_bufer: Option<Atajo>,
     pub guardar_clip: Option<Atajo>,
+    pub reanudar_grabacion: Option<Atajo>,
     pub carpeta: Option<PathBuf>,
     pub segundos_bufer: Option<u32>,
 }
@@ -288,6 +290,7 @@ pub fn perfil_de(t: &str) -> Perfil {
         iniciar_bufer: a("OBSBasic.StartReplayBuffer"),
         detener_bufer: a("OBSBasic.StopReplayBuffer"),
         guardar_clip: a("OBSBasic.SaveReplayBuffer"),
+        reanudar_grabacion: a("OBSBasic.UnpauseRecording"),
         carpeta: ini(t, sal, "RecFilePath")
             .or_else(|| ini(t, sal, "FilePath"))
             .map(|p| PathBuf::from(p.replace('/', r"\"))),
@@ -343,20 +346,263 @@ pub fn salidas_de(log: &str) -> Salidas {
     }
 }
 
-/// Estado actual (registro más reciente de OBS). Sin OBS abierto, todo apagado.
+/// ¿La grabación quedó en pausa según el registro? (la última pausa va después de la última
+/// reanudación, inicio o fin de grabación).
+pub fn en_pausa_de(log: &str) -> bool {
+    let ultima = |m: &str| log.rfind(m);
+    let pausa = ultima("Pausing recording");
+    let despues = [
+        ultima("Unpausing recording"),
+        ultima("==== Recording Start"),
+        ultima("==== Recording Stop"),
+    ]
+    .into_iter()
+    .flatten()
+    .max();
+    match (pausa, despues) {
+        (Some(p), Some(d)) => p > d,
+        (Some(_), None) => true,
+        _ => false,
+    }
+}
+
+/// Si la grabación está en pausa (p. ej. un Ctrl+Shift+F9 sin querer), la reanuda: mientras
+/// está en pausa no se graba nada y OBS tampoco guarda clips. Devuelve si estaba en pausa.
+pub fn reanudar_si_en_pausa(perfil: Option<&Perfil>) -> bool {
+    if !corriendo() {
+        return false;
+    }
+    let ws = obs_ws::con(|o| {
+        let r = o.pedir("GetRecordStatus", None)?;
+        let pausa = r.get("outputPaused").and_then(Json::as_bool) == Some(true);
+        if pausa {
+            o.pedir("ResumeRecord", None)?;
+        }
+        Ok(pausa)
+    });
+    let pausa = match ws {
+        Ok(p) => p,
+        Err(e) if e.codigo.is_some() => {
+            tracing::warn!("plus: no pude reanudar la grabación: {e}");
+            true
+        }
+        Err(_) => {
+            if !en_pausa_de(&registro()) {
+                return false;
+            }
+            match perfil.and_then(|p| p.reanudar_grabacion) {
+                Some(a) => {
+                    pulsar(a);
+                }
+                None => tracing::warn!("plus: OBS no tiene atajo para reanudar la grabación"),
+            }
+            true
+        }
+    };
+    if pausa {
+        tracing::warn!("plus: la grabación de OBS estaba en pausa: la reanudo");
+    }
+    pausa
+}
+
+/// Texto del registro más reciente de OBS.
+pub fn registro() -> String {
+    std::fs::read_dir(carpeta_obs().join("logs"))
+        .ok()
+        .and_then(|d| {
+            d.flatten()
+                .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+                .max_by_key(|(t, _)| *t)
+        })
+        .and_then(|(_, p)| std::fs::read(p).ok())
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .unwrap_or_default()
+}
+
+/// Estado actual: preguntado a OBS por obs-websocket o, si no está, leído de su registro.
+/// Sin OBS abierto, todo apagado.
 pub fn salidas() -> Salidas {
     if !corriendo() {
+        obs_ws::soltar();
         return Salidas::default();
     }
-    let Ok(dir) = std::fs::read_dir(carpeta_obs().join("logs")) else {
-        return Salidas::default();
+    // Sin búfer configurado o sin cámara virtual OBS responde con error: cuenta como apagado.
+    let opcional = |r: Result<bool, obs_ws::Fallo>| match r {
+        Err(e) if e.codigo.is_some() => Ok(false),
+        r => r,
     };
-    dir.flatten()
-        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
-        .max_by_key(|(t, _)| *t)
-        .and_then(|(_, p)| std::fs::read(p).ok())
-        .map(|b| salidas_de(&String::from_utf8_lossy(&b)))
-        .unwrap_or_default()
+    let ws = obs_ws::con(|o| {
+        Ok(Salidas {
+            grabando: o.activa("GetRecordStatus")?,
+            bufer: opcional(o.activa("GetReplayBufferStatus"))?,
+            transmitiendo: o.activa("GetStreamStatus")?,
+            camara: opcional(o.activa("GetVirtualCamStatus"))?,
+        })
+    });
+    anotar_via(ws.as_ref().err());
+    ws.unwrap_or_else(|_| salidas_de(&registro()))
+}
+
+/// Deja en el log por qué vía se controla OBS cuando cambia (sin repetirlo cada vez).
+fn anotar_via(fallo: Option<&obs_ws::Fallo>) {
+    static VIA: AtomicU8 = AtomicU8::new(0);
+    let v = if fallo.is_none() { 1 } else { 2 };
+    if VIA.swap(v, Ordering::Relaxed) != v {
+        match fallo {
+            None => tracing::info!("plus: OBS por obs-websocket (órdenes confirmadas)"),
+            Some(e) => tracing::info!("plus: OBS por atajos de teclado ({e})"),
+        }
+    }
+}
+
+/// Orden para OBS.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Accion {
+    IniciarGrabacion,
+    DetenerGrabacion,
+    IniciarBufer,
+    DetenerBufer,
+    GuardarClip,
+}
+
+impl Accion {
+    fn peticion(self) -> &'static str {
+        match self {
+            Accion::IniciarGrabacion => "StartRecord",
+            Accion::DetenerGrabacion => "StopRecord",
+            Accion::IniciarBufer => "StartReplayBuffer",
+            Accion::DetenerBufer => "StopReplayBuffer",
+            Accion::GuardarClip => "SaveReplayBuffer",
+        }
+    }
+
+    fn atajo(self, p: &Perfil) -> Option<Atajo> {
+        match self {
+            Accion::IniciarGrabacion => p.iniciar_grabacion,
+            Accion::DetenerGrabacion => p.detener_grabacion,
+            Accion::IniciarBufer => p.iniciar_bufer,
+            Accion::DetenerBufer => p.detener_bufer,
+            Accion::GuardarClip => p.guardar_clip,
+        }
+    }
+
+    /// ¿El registro de OBS ya refleja la orden? (`antes`: registro previo al atajo).
+    pub fn hecha_en(self, antes: &str, ahora: &str) -> bool {
+        let s = salidas_de(ahora);
+        match self {
+            Accion::IniciarGrabacion => s.grabando,
+            Accion::DetenerGrabacion => !s.grabando,
+            Accion::IniciarBufer => s.bufer,
+            Accion::DetenerBufer => !s.bufer,
+            Accion::GuardarClip => clips_pedidos(ahora) > clips_pedidos(antes),
+        }
+    }
+}
+
+/// Veces que OBS empezó a guardar el búfer según su registro.
+fn clips_pedidos(log: &str) -> usize {
+    log.matches("Saving replay buffer").count()
+}
+
+/// Cómo llegó (o no) la orden a OBS.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Via {
+    /// Confirmada por obs-websocket.
+    Websocket,
+    /// Por atajo, y el registro de OBS lo confirma.
+    Atajo,
+    /// Atajo pulsado dos veces sin que OBS lo anotara.
+    SinConfirmar,
+    /// Una ventana de administrador delante descartó el atajo.
+    Bloqueada,
+    /// Sin obs-websocket y sin atajo para eso en el perfil.
+    SinAtajo,
+    /// OBS la rechazó (p. ej. guardar clip con el búfer apagado).
+    Rechazada,
+}
+
+impl Via {
+    pub fn llego(self) -> bool {
+        matches!(self, Via::Websocket | Via::Atajo)
+    }
+
+    /// Aviso para el jugador cuando no llegó; `que`: «grabar», «parar la grabación»…
+    pub fn explicar(self, que: &str) -> String {
+        match self {
+            Via::Websocket | Via::Atajo => String::new(),
+            Via::SinConfirmar => format!("OBS no respondió al atajo para {que}"),
+            Via::Bloqueada => AVISO_ADMIN.to_owned(),
+            Via::SinAtajo => format!("OBS no tiene atajo para {que}"),
+            Via::Rechazada => format!("OBS no pudo {que} (detalle en el log)"),
+        }
+    }
+}
+
+/// Lo que tarda OBS como mucho en anotar un atajo en su registro.
+const ESPERA_REGISTRO: Duration = Duration::from_secs(4);
+
+/// Da la orden por obs-websocket; si no está, pulsa el atajo y comprueba en el registro de
+/// OBS que llegó (lo repite una vez: los atajos de iniciar y parar no se alternan).
+pub fn ordenar(a: Accion, perfil: Option<&Perfil>) -> Via {
+    let ws = obs_ws::con(|o| o.pedir(a.peticion(), None));
+    anotar_via(ws.as_ref().err().filter(|e| e.codigo.is_none()));
+    match ws {
+        Ok(_) => return Via::Websocket,
+        // Ya estaba como se pedía.
+        Err(e)
+            if a != Accion::GuardarClip
+                && matches!(e.codigo, Some(obs_ws::YA_EN_MARCHA | obs_ws::NO_EN_MARCHA)) =>
+        {
+            return Via::Websocket
+        }
+        Err(e) if e.codigo.is_some() => {
+            tracing::warn!("plus: {e}");
+            return Via::Rechazada;
+        }
+        Err(_) => {}
+    }
+    let Some(atajo) = perfil.and_then(|p| a.atajo(p)) else {
+        return Via::SinAtajo;
+    };
+    for intento in 0..2 {
+        let antes = registro();
+        if !pulsar(atajo) {
+            return Via::Bloqueada;
+        }
+        let limite = Instant::now() + ESPERA_REGISTRO;
+        while Instant::now() < limite {
+            std::thread::sleep(Duration::from_millis(200));
+            if a.hecha_en(&antes, &registro()) {
+                return Via::Atajo;
+            }
+        }
+        if intento == 0 {
+            tracing::warn!("plus: OBS no anotó el atajo ({a:?}): lo repito");
+        }
+    }
+    tracing::warn!("plus: OBS no respondió al atajo ({a:?})");
+    Via::SinConfirmar
+}
+
+/// Pone la escena en OBS (obs-websocket o Ctrl+Alt+tecla de la escena).
+pub fn cambiar_escena(e: &Escena) {
+    let datos = json!({"sceneName": e.nombre});
+    match obs_ws::con(|o| o.pedir("SetCurrentProgramScene", Some(datos.clone()))) {
+        Ok(_) => return,
+        Err(f) if f.codigo.is_some() => {
+            tracing::warn!("plus: {f}");
+            return;
+        }
+        Err(_) => {}
+    }
+    if let Some(vk) = vk_de_obs(e.tecla) {
+        pulsar(Atajo {
+            vk,
+            ctrl: true,
+            shift: false,
+            alt: true,
+        });
+    }
 }
 
 // ------------------------------------------------------------------ control
@@ -379,6 +625,14 @@ pub fn abrir(e: &Escena, grabar: bool, bufer: bool) -> Result<(), String> {
     if bufer {
         args.push("--startreplaybuffer".into());
     }
+    // Con OBS cerrado se puede encender obs-websocket: las órdenes siguientes ya no dependen
+    // de atajos de teclado.
+    match obs_ws::encender() {
+        Ok(true) => tracing::info!("plus: obs-websocket encendido en OBS (solo 127.0.0.1)"),
+        Ok(false) => {}
+        Err(err) => tracing::warn!("plus: no pude encender obs-websocket: {err}"),
+    }
+    obs_ws::soltar();
     args.extend([
         "--minimize-to-tray".into(),
         "--disable-shutdown-check".into(),
@@ -485,10 +739,28 @@ pub fn teclas_bloqueadas() -> bool {
     pid != 0 && pid != std::process::id() && elevado(Some(pid)) != Some(false)
 }
 
+/// Espera máxima a que sueltes las teclas F (y Alt) antes de pulsar un atajo.
+const ESPERA_TECLAS: Duration = Duration::from_millis(1500);
+
+/// ¿Tienes pulsada ahora una tecla F1–F24 o Alt? OBS lee el estado real del teclado: con F9
+/// aún pulsada, nuestro Ctrl+Shift+F11 se convertía también en Ctrl+Shift+F9 (pausar).
+fn teclas_f_pulsadas() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_F1, VK_F24, VK_MENU};
+    // SAFETY: consulta sin efectos del estado del teclado.
+    (VK_F1.0..=VK_F24.0)
+        .chain([VK_MENU.0])
+        .any(|vk| unsafe { GetAsyncKeyState(i32::from(vk)) } < 0)
+}
+
 /// Pulsa un atajo global (OBS lee el estado de las teclas aunque el foco esté en chiaki).
+/// Antes espera a que sueltes las teclas F y Alt (hasta [`ESPERA_TECLAS`]).
 /// Con una ventana de administrador delante espera hasta [`ESPERA_FOCO`] a que se vaya;
 /// devuelve `false` si siguió ahí (la tecla se envía igual, pero Windows la descarta).
 pub fn pulsar(a: Atajo) -> bool {
+    let soltar = Instant::now();
+    while teclas_f_pulsadas() && soltar.elapsed() < ESPERA_TECLAS {
+        std::thread::sleep(Duration::from_millis(30));
+    }
     let inicio = Instant::now();
     let mut libre = !teclas_bloqueadas();
     if !libre {
@@ -543,6 +815,7 @@ pub fn pulsar(a: Atajo) -> bool {
 pub fn cerrar() {
     use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
+    obs_ws::soltar();
     for h in proceso::ventanas(&proceso::pids("obs64.exe"), "OBS ") {
         // SAFETY: mensaje de cierre normal.
         unsafe {
@@ -668,5 +941,45 @@ mod tests {
         assert!(s.grabando && s.bufer && !s.transmitiendo && !s.ajenas());
         let s = salidas_de("==== Virtual Camera Start ====\n==== Replay Buffer Start ====\n==== Replay Buffer Stop ====\n");
         assert!(!s.bufer && s.camara && s.ajenas());
+    }
+
+    #[test]
+    fn comprueba_el_atajo_en_el_registro() {
+        let antes = "==== Replay Buffer Start ====\n";
+        let grabando = format!("{antes}==== Recording Start ====\n");
+        assert!(!Accion::IniciarGrabacion.hecha_en(antes, antes));
+        assert!(Accion::IniciarGrabacion.hecha_en(antes, &grabando));
+        assert!(Accion::DetenerGrabacion.hecha_en(&grabando, antes));
+        assert!(!Accion::DetenerBufer.hecha_en(antes, antes));
+        let clip = format!("{grabando}Saving replay buffer due to hotkey\n");
+        assert!(!Accion::GuardarClip.hecha_en(&grabando, &grabando));
+        assert!(Accion::GuardarClip.hecha_en(&grabando, &clip));
+        assert!(!Accion::GuardarClip.hecha_en(&clip, &clip));
+    }
+
+    #[test]
+    fn sabe_si_la_grabacion_quedo_en_pausa() {
+        assert!(!en_pausa_de(""));
+        let inicio = "==== Recording Start ====\n";
+        assert!(!en_pausa_de(inicio));
+        let pausa = format!("{inicio}19:54:38.632: Pausing recording due to hotkey\n");
+        assert!(en_pausa_de(&pausa));
+        assert!(!en_pausa_de(&format!(
+            "{pausa}19:55:02.242: Unpausing recording due to hotkey\n"
+        )));
+        assert!(!en_pausa_de(&format!("{pausa}==== Recording Stop ====\n")));
+        let t = "[Hotkeys]\nOBSBasic.UnpauseRecording={\"bindings\":[{\"key\":\"OBS_KEY_F9\",\"control\":true,\"shift\":true}]}\n";
+        assert_eq!(perfil_de(t).reanudar_grabacion.map(|a| a.vk), Some(0x78));
+    }
+
+    #[test]
+    fn explica_por_que_no_llego() {
+        assert!(Via::Websocket.llego() && Via::Atajo.llego());
+        assert!(!Via::SinConfirmar.llego());
+        assert_eq!(Via::Bloqueada.explicar("grabar"), AVISO_ADMIN);
+        assert_eq!(
+            Via::SinAtajo.explicar("grabar"),
+            "OBS no tiene atajo para grabar"
+        );
     }
 }
