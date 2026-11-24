@@ -12,7 +12,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use chiaki_core::controller::{
-    BUTTON_CROSS, BUTTON_DPAD_DOWN, BUTTON_DPAD_UP, BUTTON_MOON, ControllerState,
+    BUTTON_CROSS, BUTTON_DPAD_DOWN, BUTTON_DPAD_LEFT, BUTTON_DPAD_RIGHT, BUTTON_DPAD_UP,
+    BUTTON_MOON, ControllerState,
 };
 use chiaki_core::session::{
     ConnectInfo, QuitReason, Session, SessionCallbacks, SessionEvent, quit_reason_string,
@@ -428,22 +429,20 @@ impl LectorMenu {
         for (bit, t) in [
             (BUTTON_DPAD_UP, TeclaMenu::Arriba),
             (BUTTON_DPAD_DOWN, TeclaMenu::Abajo),
+            (BUTTON_DPAD_LEFT, TeclaMenu::Izquierda),
+            (BUTTON_DPAD_RIGHT, TeclaMenu::Derecha),
             (BUTTON_CROSS, TeclaMenu::Aceptar),
             (BUTTON_MOON, TeclaMenu::Cerrar),
         ] {
             if nuevo & bit != 0 {
                 v.push(t);
-                if matches!(t, TeclaMenu::Arriba | TeclaMenu::Abajo) {
+                if bit_de_cruceta(t).is_some() {
                     self.repetir = Some((t, ahora + REPETIR_TRAS));
                 }
             }
         }
         if let Some((t, cuando)) = self.repetir {
-            let bit = if t == TeclaMenu::Arriba {
-                BUTTON_DPAD_UP
-            } else {
-                BUTTON_DPAD_DOWN
-            };
+            let bit = bit_de_cruceta(t).unwrap_or(0);
             if botones & bit == 0 {
                 self.repetir = None;
             } else if ahora >= cuando && v.is_empty() {
@@ -452,6 +451,17 @@ impl LectorMenu {
             }
         }
         v
+    }
+}
+
+/// Dirección de la cruceta de una tecla del menú (las que se repiten al mantener).
+fn bit_de_cruceta(t: TeclaMenu) -> Option<u32> {
+    match t {
+        TeclaMenu::Arriba => Some(BUTTON_DPAD_UP),
+        TeclaMenu::Abajo => Some(BUTTON_DPAD_DOWN),
+        TeclaMenu::Izquierda => Some(BUTTON_DPAD_LEFT),
+        TeclaMenu::Derecha => Some(BUTTON_DPAD_RIGHT),
+        _ => None,
     }
 }
 
@@ -742,6 +752,19 @@ mod tests {
             "mantener A no repite"
         );
         assert_eq!(l.leer(BUTTON_MOON, ms(900)), vec![TeclaMenu::Cerrar]);
+        // ← mantenido también se repite (volumen).
+        assert_eq!(
+            l.leer(BUTTON_DPAD_LEFT, ms(1000)),
+            vec![TeclaMenu::Izquierda]
+        );
+        assert_eq!(
+            l.leer(BUTTON_DPAD_LEFT, ms(1410)),
+            vec![TeclaMenu::Izquierda]
+        );
+        assert_eq!(
+            l.leer(BUTTON_DPAD_RIGHT, ms(1500)),
+            vec![TeclaMenu::Derecha]
+        );
     }
 
     #[test]

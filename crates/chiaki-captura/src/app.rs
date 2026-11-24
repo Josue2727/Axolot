@@ -21,8 +21,9 @@ use windows::Win32::UI::HiDpi::{
     DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, VIRTUAL_KEY, VK_BACK, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F1, VK_F2, VK_F3, VK_F9,
-    VK_F11, VK_M, VK_Q, VK_RETURN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP, VK_W,
+    GetKeyState, VIRTUAL_KEY, VK_ADD, VK_BACK, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F1, VK_F2, VK_F3,
+    VK_F4, VK_F9, VK_F11, VK_F12, VK_LEFT, VK_M, VK_OEM_MINUS, VK_OEM_PLUS, VK_Q, VK_RETURN,
+    VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP, VK_W,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW,
@@ -41,15 +42,15 @@ use super::formato::{self, COLORES};
 use super::mando::Mando;
 use super::menu::{self, Accion, EstadoMando, Menu, TeclaMenu};
 use super::pantalla::{Aviso, Pantalla};
-use super::{Compartido, EstadoVideo, audio, bloquear, video};
+use super::{Compartido, EstadoVideo, audio, bloquear, foto, video};
 use chiaki_plus::grabacion::{self, Grabacion};
 use chiaki_plus::presencia::Presencia;
 
 /// Clase y título casan con `chiaki_plus::obs::ESCENA_CAPTURADORA` (OBS captura esta ventana).
 const CLASE: PCWSTR = w!("ChiakiCaptura");
 const TITULO: &str = "PS5 por capturadora";
-const AYUDA: &str = "Tab o Select + RB: menú · F9 clip · F11 pantalla completa · F2 colores · \
-                     M silenciar · Ctrl+Q salir";
+const AYUDA: &str = "Tab o Select + RB: menú · F9 clip · F12 captura · F11 pantalla completa · \
+                     + − volumen · Ctrl+Q salir";
 /// Lo que ven los espectadores (Discord, grabación) en modo streamer cuando no hay imagen.
 const ESPERA: &str = "Volvemos enseguida\nLa partida sigue en un momento";
 /// Sin fotogramas durante este tiempo = sin señal HDMI.
@@ -141,6 +142,8 @@ fn tecla_de_menu(vk: VIRTUAL_KEY) -> Option<TeclaMenu> {
     Some(match vk {
         VK_UP => TeclaMenu::Arriba,
         VK_DOWN => TeclaMenu::Abajo,
+        VK_LEFT => TeclaMenu::Izquierda,
+        VK_RIGHT => TeclaMenu::Derecha,
         VK_RETURN | VK_SPACE => TeclaMenu::Aceptar,
         VK_ESCAPE | VK_BACK => TeclaMenu::Cerrar,
         VK_TAB => TeclaMenu::Alternar,
@@ -152,6 +155,10 @@ fn tecla_de_menu(vk: VIRTUAL_KEY) -> Option<TeclaMenu> {
 fn accion_de_tecla(vk: VIRTUAL_KEY, ctrl: bool, alt: bool, completa: bool) -> Option<Accion> {
     Some(match vk {
         VK_F9 => Accion::Clip,
+        VK_F12 => Accion::Captura,
+        VK_F4 => Accion::Estadisticas,
+        VK_OEM_PLUS | VK_ADD => Accion::VolumenMas,
+        VK_OEM_MINUS | VK_SUBTRACT => Accion::VolumenMenos,
         VK_F11 => Accion::PantallaCompleta,
         VK_RETURN if alt => Accion::PantallaCompleta,
         VK_ESCAPE if completa => Accion::QuitarPantallaCompleta,
@@ -266,6 +273,10 @@ struct Config {
     color: usize,
     pantalla_completa: bool,
     silencio: bool,
+    /// Volumen del audio de la consola (0–100 %).
+    volumen: u32,
+    /// Estadísticas privadas (F4).
+    estadisticas: bool,
     /// Modo limpio (F3): sin avisos temporales, para grabar o compartir en Discord.
     limpio: bool,
     /// Veces abierto: la ayuda de teclas solo sale las primeras.
@@ -289,6 +300,14 @@ fn cargar_config() -> Config {
             .and_then(Json::as_bool)
             .unwrap_or(true),
         silencio: j.get("silencio").and_then(Json::as_bool).unwrap_or(false),
+        volumen: j
+            .get("volumen")
+            .and_then(Json::as_u64)
+            .map_or(100, |v| v.min(100) as u32),
+        estadisticas: j
+            .get("estadisticas")
+            .and_then(Json::as_bool)
+            .unwrap_or(false),
         limpio: j.get("limpio").and_then(Json::as_bool).unwrap_or(false),
         aperturas: j.get("aperturas").and_then(Json::as_u64).unwrap_or(0),
     }
@@ -299,6 +318,8 @@ fn guardar_config(c: &Config) {
         "color": c.color,
         "pantalla_completa": c.pantalla_completa,
         "silencio": c.silencio,
+        "volumen": c.volumen,
+        "estadisticas": c.estadisticas,
         "limpio": c.limpio,
         "aperturas": c.aperturas,
     });
@@ -490,8 +511,78 @@ fn datos_menu(
         mando: mando.map_or(EstadoMando::Apagado, Mando::estado),
         colores: formato::nombre_color(m, r).to_string(),
         silencio: cfg.silencio,
+        volumen: cfg.volumen,
+        estadisticas: cfg.estadisticas,
         completa,
     }
+}
+
+/// Lo que muestran las estadísticas (F4) del último intervalo.
+struct Medidas<'a> {
+    segundos: f64,
+    mostrados: u64,
+    latencia: Duration,
+    capturados: u64,
+    modo: Option<&'a str>,
+    grabacion: Option<String>,
+    mando: EstadoMando,
+}
+
+/// `1:02:03`.
+fn duracion(d: Duration) -> String {
+    let s = d.as_secs();
+    format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
+}
+
+/// Línea de la grabación para las estadísticas.
+fn linea_grabacion(grabando: Option<bool>, grabado: Option<Duration>) -> String {
+    match (grabando, grabado) {
+        (Some(true), Some(d)) => format!("Grabando {}", duracion(d)),
+        (Some(true), None) => "Grabando".into(),
+        (Some(false), _) => "Sin grabar".into(),
+        (None, _) => "Grabación: …".into(),
+    }
+}
+
+fn texto_stats(m: &Medidas) -> String {
+    let fps = |n: u64| {
+        if m.segundos > 0.0 {
+            n as f64 / m.segundos
+        } else {
+            0.0
+        }
+    };
+    let ms = if m.mostrados > 0 {
+        m.latencia.as_secs_f64() * 1000.0 / m.mostrados as f64
+    } else {
+        0.0
+    };
+    let mut l = vec![
+        format!(
+            "{:.0} fps en pantalla · {:.1} ms de retraso",
+            fps(m.mostrados),
+            ms
+        )
+        .replace('.', ","),
+        format!("{:.0} fps desde la capturadora", fps(m.capturados)),
+    ];
+    if let Some(t) = m.modo {
+        l.push(t.to_owned());
+    }
+    if let Some(g) = &m.grabacion {
+        l.push(g.clone());
+    }
+    l.push(format!(
+        "Mando → PS5: {}",
+        match m.mando {
+            EstadoMando::Apagado => "apagado",
+            EstadoMando::Esperando => "pulsa un botón",
+            EstadoMando::Conectando => "conectando…",
+            EstadoMando::Conectado => "conectado",
+            EstadoMando::Pausado => "desconectado",
+        }
+    ));
+    l.join("\n")
 }
 
 /// Abre el visor y corre hasta que se cierre la ventana.
@@ -508,6 +599,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let mut cfg = cargar_config();
     let c = Arc::new(Compartido::nuevo().map_err(error)?);
     c.silencio.store(cfg.silencio, Ordering::Relaxed);
+    c.volumen.store(cfg.volumen, Ordering::Relaxed);
 
     let hwnd = crear_ventana().map_err(error)?;
     let mut pantalla = Pantalla::nueva(hwnd).map_err(error)?;
@@ -604,6 +696,11 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let mut suma_latencia = Duration::ZERO;
     let mut modo_txt: Option<String> = None;
     let mut salir = false;
+    // Capturas de pantalla: se hacen en otro hilo y avisan al terminar.
+    let (fotos_tx, fotos_rx) = std::sync::mpsc::channel::<Result<foto::Hecha, String>>();
+    // Estadísticas: (desde, mostrados, latencia acumulada, capturados) al empezar el intervalo.
+    let mut intervalo = (inicio, 0u64, Duration::ZERO, 0u64);
+    let mut stats_txt = String::new();
 
     while !salir {
         // SAFETY: espera de mensajes/evento con handles válidos.
@@ -689,6 +786,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 }
             }
         }
+        // Select + LB en el mando: captura de pantalla.
+        if chiaki_input::atajos::tomar_captura() {
+            acciones.push((Accion::Captura, true));
+        }
         for t in teclas_menu {
             if let Some(a) = menu_rapido.tecla(t, &filas) {
                 acciones.push((a, true));
@@ -751,6 +852,49 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         "Audio silenciado (M)".into()
                     } else {
                         "Audio activado (M)".into()
+                    });
+                }
+                Accion::Captura => {
+                    let copia = {
+                        let f = bloquear(&c.fotograma);
+                        let hay = !f.datos.is_empty()
+                            && !sin_imagen(&estado_previo, ultimo_fotograma, desde_captura, ahora);
+                        hay.then(|| foto::Copia {
+                            datos: f.datos.clone(),
+                            sub: f.sub,
+                            ancho: f.ancho,
+                            alto: f.alto,
+                        })
+                    };
+                    match copia {
+                        None => toast = Some("No hay imagen de la PS5 que capturar".to_owned()),
+                        Some(copia) => {
+                            let (m, r) = COLORES[cfg.color];
+                            let mat = formato::yuv_a_rgb(m, r);
+                            let tx = fotos_tx.clone();
+                            let ventana = hwnd.0 as isize;
+                            std::thread::spawn(move || {
+                                let _ = tx.send(foto::hacer(copia, mat, ventana));
+                            });
+                        }
+                    }
+                }
+                Accion::VolumenMas | Accion::VolumenMenos => {
+                    cfg.volumen = audio::cambiar_volumen(cfg.volumen, accion == Accion::VolumenMas);
+                    c.volumen.store(cfg.volumen, Ordering::Relaxed);
+                    // Cambiar el volumen quita el silencio.
+                    cfg.silencio = false;
+                    c.silencio.store(false, Ordering::Relaxed);
+                    guardar_config(&cfg);
+                    toast = Some(format!("Volumen {} %", cfg.volumen));
+                }
+                Accion::Estadisticas => {
+                    cfg.estadisticas = !cfg.estadisticas;
+                    guardar_config(&cfg);
+                    toast = Some(if cfg.estadisticas {
+                        "Estadísticas arriba a la derecha (F4): solo las ves tú".to_owned()
+                    } else {
+                        "Estadísticas ocultas (F4)".to_owned()
                     });
                 }
                 Accion::PantallaCompleta | Accion::QuitarPantallaCompleta => {
@@ -850,8 +994,50 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 ));
             }
         }
+        // Las capturas se piden a propósito: su aviso sale también en modo limpio.
+        for r in fotos_rx.try_iter() {
+            let texto = match r {
+                Ok(h) if h.copiada => {
+                    "Captura guardada en Imágenes\\PS5 y copiada: pégala en Discord con Ctrl+V"
+                        .to_owned()
+                }
+                Ok(h) => format!(
+                    "Captura guardada: {}",
+                    h.ruta.file_name().unwrap_or_default().to_string_lossy()
+                ),
+                Err(e) => format!("No se pudo hacer la captura: {e}"),
+            };
+            temporal = Some((
+                Aviso {
+                    texto,
+                    centrado: false,
+                },
+                ahora + Duration::from_secs(4),
+            ));
+        }
         if temporal.as_ref().is_some_and(|(_, hasta)| ahora >= *hasta) {
             temporal = None;
+        }
+        // Estadísticas (F4): se recalculan una vez por segundo.
+        if cfg.estadisticas && ahora.duration_since(intervalo.0) >= Duration::from_secs(1) {
+            let capturados = c.capturados.load(Ordering::Relaxed);
+            let grabacion = grabar.map(|g| {
+                linea_grabacion(
+                    g.grabando(),
+                    g.grabando_desde()
+                        .and_then(|d| std::time::SystemTime::now().duration_since(d).ok()),
+                )
+            });
+            stats_txt = texto_stats(&Medidas {
+                segundos: ahora.duration_since(intervalo.0).as_secs_f64(),
+                mostrados: mostrados - intervalo.1,
+                latencia: suma_latencia.saturating_sub(intervalo.2),
+                capturados: capturados.saturating_sub(intervalo.3),
+                modo: modo_txt.as_deref(),
+                grabacion,
+                mando: mando.as_ref().map_or(EstadoMando::Apagado, Mando::estado),
+            });
+            intervalo = (ahora, mostrados, suma_latencia, capturados);
         }
         let aviso = aviso_de_estado(&estado, ultimo_fotograma, desde_captura, negro_desde, ahora)
             .filter(|a| a.centrado)
@@ -882,6 +1068,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             menu_rapido.sel,
                         )
                     }),
+                    stats: (cfg.estadisticas && !stats_txt.is_empty()).then(|| stats_txt.clone()),
                 };
                 if let Err(e) = k.mostrar(&contenido) {
                     tracing::warn!("captura: la capa privada falló ({e}); avisos en la imagen");
@@ -956,6 +1143,63 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn estadisticas_legibles() {
+        let t = texto_stats(&Medidas {
+            segundos: 2.0,
+            mostrados: 120,
+            latencia: Duration::from_millis(60),
+            capturados: 119,
+            modo: Some("USB3.0 Video, 1920x1080 a 60 fps YUY2"),
+            grabacion: Some(linea_grabacion(Some(true), Some(Duration::from_secs(3725)))),
+            mando: EstadoMando::Conectado,
+        });
+        let l: Vec<&str> = t.lines().collect();
+        assert_eq!(l[0], "60 fps en pantalla · 0,5 ms de retraso");
+        assert_eq!(l[1], "60 fps desde la capturadora");
+        assert_eq!(l[2], "USB3.0 Video, 1920x1080 a 60 fps YUY2");
+        assert_eq!(l[3], "Grabando 1:02:05");
+        assert_eq!(l[4], "Mando → PS5: conectado");
+        // Sin fotogramas no divide entre cero; sin grabación no hay línea.
+        let t = texto_stats(&Medidas {
+            segundos: 0.0,
+            mostrados: 0,
+            latencia: Duration::ZERO,
+            capturados: 0,
+            modo: None,
+            grabacion: None,
+            mando: EstadoMando::Apagado,
+        });
+        assert_eq!(
+            t,
+            "0 fps en pantalla · 0,0 ms de retraso\n0 fps desde la capturadora\nMando → PS5: apagado"
+        );
+        assert_eq!(linea_grabacion(Some(false), None), "Sin grabar");
+        assert_eq!(linea_grabacion(None, None), "Grabación: …");
+    }
+
+    #[test]
+    fn teclas_nuevas() {
+        assert_eq!(
+            accion_de_tecla(VK_F12, false, false, false),
+            Some(Accion::Captura)
+        );
+        assert_eq!(
+            accion_de_tecla(VK_F4, false, false, false),
+            Some(Accion::Estadisticas)
+        );
+        assert_eq!(
+            accion_de_tecla(VK_OEM_PLUS, false, false, false),
+            Some(Accion::VolumenMas)
+        );
+        assert_eq!(
+            accion_de_tecla(VK_SUBTRACT, false, false, false),
+            Some(Accion::VolumenMenos)
+        );
+        assert_eq!(tecla_de_menu(VK_LEFT), Some(TeclaMenu::Izquierda));
+        assert_eq!(tecla_de_menu(VK_RIGHT), Some(TeclaMenu::Derecha));
+    }
     use crate::formato::{Modo, Sub};
 
     #[test]

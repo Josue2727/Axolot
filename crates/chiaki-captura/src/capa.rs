@@ -47,11 +47,13 @@ pub struct Contenido {
     pub aviso: Option<Aviso>,
     /// Filas y fila elegida.
     pub menu: Option<(Vec<Fila>, usize)>,
+    /// Estadísticas (F4): esquina de arriba a la derecha, una cosa por línea.
+    pub stats: Option<String>,
 }
 
 impl Contenido {
     pub fn vacio(&self) -> bool {
-        self.aviso.is_none() && self.menu.is_none()
+        self.aviso.is_none() && self.menu.is_none() && self.stats.is_none()
     }
 }
 
@@ -259,6 +261,9 @@ impl Lienzo {
             self.rt.BindDC(self.dc, &caja)?;
             self.rt.BeginDraw();
             self.rt.Clear(Some(&color(0.0, 0.0, 0.0, 0.0)));
+            if let Some(s) = &c.stats {
+                self.dibujar_stats(s, wr, e);
+            }
             if let Some((filas, sel)) = &c.menu {
                 self.dibujar_menu(filas, *sel, wr, hr, e);
             }
@@ -338,6 +343,26 @@ impl Lienzo {
             );
         }
         self.texto(menu::PIE, &f.pie, rect(d.pie, e), &p.gris);
+    }
+
+    fn dibujar_stats(&self, t: &str, wr: f32, e: f32) {
+        let Some(f) = &self.formatos else { return };
+        let lineas = t.lines().count().max(1) as f32;
+        let ancho = 380.0f32.min(wr - 16.0);
+        let r = Rect {
+            x: wr - ancho - 24.0,
+            y: 24.0,
+            w: ancho,
+            h: 20.0 + 24.0 * lineas,
+        };
+        self.redondeado(rect(r, e), 10.0 * e, &self.pinceles.aviso);
+        let dentro = Rect {
+            x: r.x + 16.0,
+            y: r.y + 10.0,
+            w: r.w - 32.0,
+            h: r.h - 20.0,
+        };
+        self.texto(t, &f.pie, rect(dentro, e), &self.pinceles.blanco);
     }
 
     fn dibujar_aviso(&self, a: &Aviso, wr: f32, hr: f32, e: f32) {
@@ -543,6 +568,8 @@ mod tests {
             mando: EstadoMando::Conectado,
             colores: "BT.709 limitado".into(),
             silencio: false,
+            volumen: 80,
+            estadisticas: true,
             completa: true,
         };
         Contenido {
@@ -551,6 +578,11 @@ mod tests {
                 centrado: false,
             }),
             menu: Some((filas(&d), 1)),
+            stats: Some(
+                "60 fps en pantalla · 0,5 ms de retraso\nUSB3.0 Video, 1920×1080 a 60 fps YUY2\n\
+                 Grabando 0:34:12\nMando → PS5: conectado"
+                    .into(),
+            ),
         }
     }
 
@@ -561,14 +593,16 @@ mod tests {
     #[test]
     fn dibuja_menu_y_aviso_y_deja_el_resto_transparente() {
         let mut l = Lienzo::nuevo().unwrap();
-        l.pintar(&contenido(), 1920, 1080).unwrap();
-        let d = menu::disponer(1920.0, 1080.0, 8);
+        let c = contenido();
+        l.pintar(&c, 1920, 1080).unwrap();
+        let d = menu::disponer(1920.0, 1080.0, c.menu.as_ref().unwrap().0.len());
         let dentro = (d.panel.x + 10.0, d.panel.y + 10.0);
         assert!(
             alfa(&l, dentro.0 as i32, dentro.1 as i32) > 200,
             "panel opaco"
         );
-        assert_eq!(alfa(&l, 1800, 100), 0, "fuera del menú no se tapa el juego");
+        assert_eq!(alfa(&l, 1500, 700), 0, "fuera del menú no se tapa el juego");
+        assert!(alfa(&l, 1800, 60) > 150, "estadísticas arriba a la derecha");
         assert!(alfa(&l, 960, 1080 - 40 - 32) > 150, "aviso abajo");
         // Vacío: todo transparente.
         l.pintar(&Contenido::default(), 640, 360).unwrap();

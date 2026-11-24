@@ -7,11 +7,15 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Accion {
     Clip,
+    Captura,
     Grabar,
     Streamer,
     Mando,
     Colores,
     Sonido,
+    VolumenMas,
+    VolumenMenos,
+    Estadisticas,
     PantallaCompleta,
     QuitarPantallaCompleta,
     Ayuda,
@@ -41,6 +45,9 @@ pub struct Datos {
     pub mando: EstadoMando,
     pub colores: String,
     pub silencio: bool,
+    /// Volumen del audio de la consola (0–100 %).
+    pub volumen: u32,
+    pub estadisticas: bool,
     pub completa: bool,
 }
 
@@ -73,6 +80,7 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             },
             "F9",
         ),
+        fila(Accion::Captura, "Captura de pantalla", String::new(), "F12"),
         fila(
             Accion::Grabar,
             "Grabar la partida",
@@ -100,9 +108,19 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
         fila(Accion::Colores, "Colores", d.colores.clone(), "F2"),
         fila(
             Accion::Sonido,
-            "Sonido",
-            if d.silencio { "Silenciado" } else { "Activado" }.into(),
-            "M",
+            "Volumen",
+            if d.silencio {
+                "Silenciado".into()
+            } else {
+                format!("{} %", d.volumen)
+            },
+            "← →",
+        ),
+        fila(
+            Accion::Estadisticas,
+            "Estadísticas (solo tú)",
+            si_no(d.estadisticas),
+            "F4",
         ),
         fila(
             Accion::PantallaCompleta,
@@ -120,6 +138,9 @@ pub enum TeclaMenu {
     Alternar,
     Arriba,
     Abajo,
+    /// ← y → solo hacen algo en la fila del volumen.
+    Izquierda,
+    Derecha,
     Aceptar,
     Cerrar,
 }
@@ -141,6 +162,18 @@ impl Menu {
             TeclaMenu::Abajo => self.sel = (self.sel + 1) % n,
             TeclaMenu::Cerrar => self.abierto = false,
             TeclaMenu::Aceptar => return filas.get(self.sel).map(|f| f.accion),
+            TeclaMenu::Izquierda | TeclaMenu::Derecha => {
+                if filas
+                    .get(self.sel)
+                    .is_some_and(|f| f.accion == Accion::Sonido)
+                {
+                    return Some(if t == TeclaMenu::Derecha {
+                        Accion::VolumenMas
+                    } else {
+                        Accion::VolumenMenos
+                    });
+                }
+            }
         }
         None
     }
@@ -228,8 +261,8 @@ pub fn fila_en(ancho: f32, alto: f32, n: usize, x: f32, y: f32) -> Option<usize>
     d.filas.iter().position(|r| r.contiene(x / e, y / e))
 }
 
-pub const PIE: &str =
-    "↑↓ elegir · A / Enter aceptar · B / Esc cerrar\nSelect + RB o Tab abre y cierra";
+pub const PIE: &str = "↑↓ elegir · ←→ volumen · A / Enter aceptar · B / Esc cerrar\n\
+                        Select + RB o Tab: menú · Select + LB o F12: captura";
 
 #[cfg(test)]
 mod tests {
@@ -243,6 +276,8 @@ mod tests {
             mando: EstadoMando::Conectado,
             colores: "BT.709 limitado".into(),
             silencio: false,
+            volumen: 100,
+            estadisticas: false,
             completa: true,
         }
     }
@@ -259,7 +294,23 @@ mod tests {
         assert_eq!(f[m.sel].accion, Accion::Salir, "da la vuelta");
         m.tecla(TeclaMenu::Abajo, &f);
         m.tecla(TeclaMenu::Abajo, &f);
-        assert_eq!(m.tecla(TeclaMenu::Aceptar, &f), Some(Accion::Grabar));
+        assert_eq!(m.tecla(TeclaMenu::Aceptar, &f), Some(Accion::Captura));
+        assert_eq!(
+            m.tecla(TeclaMenu::Derecha, &f),
+            None,
+            "← → solo en el volumen"
+        );
+        m.sel = f.iter().position(|x| x.accion == Accion::Sonido).unwrap();
+        assert_eq!(m.tecla(TeclaMenu::Derecha, &f), Some(Accion::VolumenMas));
+        assert_eq!(
+            m.tecla(TeclaMenu::Izquierda, &f),
+            Some(Accion::VolumenMenos)
+        );
+        assert_eq!(
+            m.tecla(TeclaMenu::Aceptar, &f),
+            Some(Accion::Sonido),
+            "A silencia"
+        );
         m.tecla(TeclaMenu::Cerrar, &f);
         assert!(!m.abierto);
         assert_eq!(m.tecla(TeclaMenu::Aceptar, &f), None);
@@ -269,16 +320,21 @@ mod tests {
     fn valores_legibles() {
         let mut d = datos();
         let f = filas(&d);
-        assert_eq!(f[1].valor, "Grabando");
-        assert_eq!(f[3].valor, "Conectado");
-        assert_eq!(f[6].valor, "Sí");
+        let valor = |f: &[Fila], a: Accion| f.iter().find(|x| x.accion == a).unwrap().valor.clone();
+        assert_eq!(valor(&f, Accion::Grabar), "Grabando");
+        assert_eq!(valor(&f, Accion::Mando), "Conectado");
+        assert_eq!(valor(&f, Accion::PantallaCompleta), "Sí");
+        assert_eq!(valor(&f, Accion::Sonido), "100 %");
+        assert_eq!(valor(&f, Accion::Estadisticas), "No");
         d.grabando = None;
         d.clips = false;
         d.mando = EstadoMando::Esperando;
+        d.silencio = true;
         let f = filas(&d);
-        assert_eq!(f[0].valor, "OBS apagado");
-        assert_eq!(f[1].valor, "…");
-        assert_eq!(f[3].valor, "Pulsa un botón");
+        assert_eq!(valor(&f, Accion::Clip), "OBS apagado");
+        assert_eq!(valor(&f, Accion::Grabar), "…");
+        assert_eq!(valor(&f, Accion::Mando), "Pulsa un botón");
+        assert_eq!(valor(&f, Accion::Sonido), "Silenciado");
     }
 
     #[test]

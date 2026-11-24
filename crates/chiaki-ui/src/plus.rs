@@ -192,6 +192,13 @@ pub fn al_salir() {
     }
 }
 
+/// Aviso informativo suelto (toast) desde cualquier parte de la app.
+pub fn avisar(texto: &str) {
+    let mut t = ToastData::new(ToastKind::Info, texto.to_owned());
+    t.timeout = Duration::from_secs(6);
+    AVISOS.lock().unwrap_or_else(|e| e.into_inner()).push(t);
+}
+
 /// F9 durante el stream.
 pub fn guardar_clip() {
     GRABACION.get_or_init(Grabacion::nueva).guardar_clip();

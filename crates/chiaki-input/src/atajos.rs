@@ -6,6 +6,8 @@
 //!   abre la Xbox Game Bar).
 //! - **Select + Y (△)** = botón Crear.
 //! - **Select + RB (R1)** = menú rápido de chiaki (no llega a la PS5); ver [`tomar_menu`].
+//! - **Select + LB (L1)** = captura de pantalla de chiaki (no llega a la PS5); ver
+//!   [`tomar_captura`].
 //!
 //! El panel no se pulsa al instante: espera [`ESPERA`] por si es un combo, para no abrir
 //! el mapa del juego al ir al menú de la PS5. Los botones usados en un combo quedan
@@ -15,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use chiaki_core::controller::{
-    ControllerState, BUTTON_OPTIONS, BUTTON_PS, BUTTON_PYRAMID, BUTTON_R1, BUTTON_SHARE,
+    ControllerState, BUTTON_L1, BUTTON_OPTIONS, BUTTON_PS, BUTTON_PYRAMID, BUTTON_R1, BUTTON_SHARE,
     BUTTON_TOUCHPAD,
 };
 
@@ -41,6 +43,14 @@ static MENU: AtomicBool = AtomicBool::new(false);
 /// ¿Se pidió el menú rápido con el mando (Select + RB)? Lo consume (un solo lector).
 pub fn tomar_menu() -> bool {
     MENU.swap(false, Ordering::Relaxed)
+}
+
+/// Select + LB pulsado desde la última consulta.
+static CAPTURA: AtomicBool = AtomicBool::new(false);
+
+/// ¿Se pidió una captura de pantalla con el mando (Select + LB)? La consume.
+pub fn tomar_captura() -> bool {
+    CAPTURA.swap(false, Ordering::Relaxed)
 }
 
 /// Estado de los atajos de un mando.
@@ -88,6 +98,12 @@ impl Atajos {
                     MENU.store(true, Ordering::Relaxed);
                 }
                 self.tragados |= BUTTON_R1;
+                self.combo = true;
+            } else if b & BUTTON_L1 != 0 {
+                if self.tragados & BUTTON_L1 == 0 {
+                    CAPTURA.store(true, Ordering::Relaxed);
+                }
+                self.tragados |= BUTTON_L1;
                 self.combo = true;
             } else if !self.combo && ahora.duration_since(desde) >= ESPERA {
                 s.buttons |= BUTTON_TOUCHPAD;
@@ -196,6 +212,23 @@ mod tests {
         assert_eq!(a.procesar(con(0), ms(t0, 500)).buttons, 0);
         assert_eq!(a.procesar(con(BUTTON_R1), ms(t0, 600)).buttons, BUTTON_R1);
         assert!(!tomar_menu());
+    }
+
+    #[test]
+    fn select_lb_pide_una_captura() {
+        let mut a = Atajos::default();
+        let t0 = Instant::now();
+        let _ = tomar_captura();
+        a.procesar(con(BUTTON_SHARE), t0);
+        let s = a.procesar(con(BUTTON_SHARE | BUTTON_L1), ms(t0, 20));
+        assert_eq!(s.buttons, 0, "ni LB ni panel llegan a la PS5");
+        assert!(tomar_captura());
+        a.calcular(ms(t0, 300));
+        assert!(!tomar_captura(), "mantener no repite");
+        // Sin Select, LB es LB.
+        a.procesar(con(0), ms(t0, 400));
+        assert_eq!(a.procesar(con(BUTTON_L1), ms(t0, 500)).buttons, BUTTON_L1);
+        assert!(!tomar_captura());
     }
 
     #[test]

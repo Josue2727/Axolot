@@ -1,0 +1,364 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
+//! Captura de pantalla (F12, menú o Select + LB): el fotograma tal como llega por HDMI, sin
+//! menú ni avisos. Se guarda en PNG en `Imágenes\PS5` y se copia al portapapeles para pegarla
+//! en Discord con Ctrl+V.
+
+use std::path::{Path, PathBuf};
+
+use windows::Win32::Foundation::{GENERIC_WRITE, GlobalFree, HANDLE, HGLOBAL, HWND};
+use windows::Win32::Graphics::Imaging::{
+    CLSID_WICImagingFactory, GUID_ContainerFormatPng, GUID_WICPixelFormat24bppBGR,
+    IWICImagingFactory, WICBitmapEncoderNoCache,
+};
+use windows::Win32::System::Com::{
+    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, EmptyClipboard, OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
+};
+use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
+use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::UI::Shell::{FOLDERID_Pictures, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath};
+use windows::core::{HSTRING, w};
+
+use super::formato::{self, Sub};
+
+/// Formato de portapapeles «mapa de bits independiente del dispositivo» (`CF_DIB`).
+const CF_DIB: u32 = 8;
+
+/// Copia del fotograma para convertirla fuera del bucle del visor.
+pub struct Copia {
+    pub datos: Vec<u8>,
+    pub sub: Sub,
+    pub ancho: u32,
+    pub alto: u32,
+}
+
+/// Imagen BGR de 24 bits, filas de arriba abajo de `paso` bytes (múltiplo de 4, como un DIB).
+pub struct Bgr {
+    pub ancho: u32,
+    pub alto: u32,
+    pub paso: usize,
+    pub px: Vec<u8>,
+}
+
+/// Resultado de una captura.
+pub struct Hecha {
+    pub ruta: PathBuf,
+    /// ¿Quedó también en el portapapeles?
+    pub copiada: bool,
+}
+
+/// YUY2/NV12 → BGR con la misma matriz de color que usa la pantalla. `None` si el fotograma
+/// no tiene datos suficientes o es de un formato sin convertir.
+pub fn a_bgr(c: &Copia, mat: &[[f32; 4]; 3]) -> Option<Bgr> {
+    let (w, h) = (c.ancho as usize, c.alto as usize);
+    if w < 2 || h < 2 {
+        return None;
+    }
+    let paso = (w * 3).div_ceil(4) * 4;
+    let mut px = vec![0u8; paso * h];
+    let a_byte = |v: f32| (v * 255.0 + 0.5) as u8;
+    let mut poner = |x: usize, y: usize, rgb: [f32; 3]| {
+        let i = y * paso + x * 3;
+        px[i] = a_byte(rgb[2]);
+        px[i + 1] = a_byte(rgb[1]);
+        px[i + 2] = a_byte(rgb[0]);
+    };
+    match c.sub {
+        Sub::Yuy2 => {
+            let fila = w * 2;
+            if c.datos.len() < fila * h {
+                return None;
+            }
+            for y in 0..h {
+                let f = &c.datos[y * fila..(y + 1) * fila];
+                for (par, &[y0, u, y1, v]) in f.as_chunks::<4>().0.iter().enumerate() {
+                    poner(par * 2, y, formato::convertir(mat, y0, u, v));
+                    poner(par * 2 + 1, y, formato::convertir(mat, y1, u, v));
+                }
+            }
+        }
+        Sub::Nv12 => {
+            if c.datos.len() < w * h + w * h.div_ceil(2) {
+                return None;
+            }
+            let (luma, croma) = c.datos.split_at(w * h);
+            for y in 0..h {
+                for x in 0..w {
+                    let uv = (y / 2) * w + (x / 2) * 2;
+                    let rgb = formato::convertir(mat, luma[y * w + x], croma[uv], croma[uv + 1]);
+                    poner(x, y, rgb);
+                }
+            }
+        }
+        // El MJPG lo decodifica Media Foundation a YUY2 antes de llegar aquí.
+        Sub::Mjpg | Sub::Otro => return None,
+    }
+    Some(Bgr {
+        ancho: c.ancho,
+        alto: c.alto,
+        paso,
+        px,
+    })
+}
+
+/// Nombre del archivo para una hora local dada: `PS5 2026-11-23 18-50-12.png`.
+pub fn nombre(anio: u16, mes: u16, dia: u16, h: u16, m: u16, s: u16) -> String {
+    format!("PS5 {anio:04}-{mes:02}-{dia:02} {h:02}-{m:02}-{s:02}.png")
+}
+
+/// Ruta libre en la carpeta: si ya existe (dos capturas en el mismo segundo), « (2)», « (3)»…
+pub fn ruta_libre(carpeta: &Path, nombre: &str) -> PathBuf {
+    let r = carpeta.join(nombre);
+    if !r.exists() {
+        return r;
+    }
+    let base = nombre.trim_end_matches(".png");
+    (2..)
+        .map(|n| carpeta.join(format!("{base} ({n}).png")))
+        .find(|r| !r.exists())
+        .unwrap_or(r)
+}
+
+/// `Imágenes\PS5` del usuario (respeta si movió «Imágenes» a otro disco).
+pub fn carpeta() -> Option<PathBuf> {
+    // SAFETY: la cadena la reserva el shell y se libera con CoTaskMemFree tras copiarla.
+    let base = unsafe {
+        let p = SHGetKnownFolderPath(&FOLDERID_Pictures, KNOWN_FOLDER_FLAG(0), None).ok()?;
+        let s = p.to_string().ok();
+        CoTaskMemFree(Some(p.0 as *const _));
+        s?
+    };
+    Some(PathBuf::from(base).join("PS5"))
+}
+
+/// Guarda la imagen en PNG con WIC (el codificador de Windows; sin dependencias nuevas).
+pub fn guardar_png(ruta: &Path, img: &Bgr) -> windows::core::Result<()> {
+    // SAFETY: objetos COM creados aquí; WritePixels lee `alto` filas de `paso` bytes del búfer,
+    // que mide exactamente eso.
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let f: IWICImagingFactory =
+            CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
+        let s = f.CreateStream()?;
+        s.InitializeFromFilename(&HSTRING::from(ruta.as_os_str()), GENERIC_WRITE.0)?;
+        let e = f.CreateEncoder(&GUID_ContainerFormatPng, std::ptr::null())?;
+        e.Initialize(&s, WICBitmapEncoderNoCache)?;
+        let mut cuadro = None;
+        let mut opciones = None;
+        e.CreateNewFrame(&mut cuadro, &mut opciones)?;
+        let cuadro = cuadro.ok_or_else(windows::core::Error::empty)?;
+        cuadro.Initialize(opciones.as_ref())?;
+        cuadro.SetSize(img.ancho, img.alto)?;
+        let mut formato = GUID_WICPixelFormat24bppBGR;
+        cuadro.SetPixelFormat(&mut formato)?;
+        cuadro.WritePixels(img.alto, img.paso as u32, &img.px)?;
+        cuadro.Commit()?;
+        e.Commit()
+    }
+}
+
+/// Bytes de un `CF_DIB`: cabecera BITMAPINFOHEADER + filas de abajo arriba.
+pub fn dib(img: &Bgr) -> Vec<u8> {
+    let mut v = Vec::with_capacity(40 + img.px.len());
+    v.extend(40u32.to_le_bytes());
+    v.extend((img.ancho as i32).to_le_bytes());
+    // Alto positivo = filas de abajo arriba (lo que esperan todas las apps).
+    v.extend((img.alto as i32).to_le_bytes());
+    v.extend(1u16.to_le_bytes());
+    v.extend(24u16.to_le_bytes());
+    v.extend(0u32.to_le_bytes()); // BI_RGB
+    v.extend((img.px.len() as u32).to_le_bytes());
+    v.extend([0u8; 16]);
+    for fila in img.px.chunks_exact(img.paso).rev() {
+        v.extend_from_slice(fila);
+    }
+    v
+}
+
+/// Pone un bloque de bytes en el portapapeles con ese formato (ya abierto).
+///
+/// # Safety
+/// El portapapeles debe estar abierto por este hilo.
+unsafe fn poner(formato: u32, datos: &[u8]) -> windows::core::Result<()> {
+    // SAFETY: memoria móvil propia; si SetClipboardData falla se libera aquí, si no pasa a ser
+    // del sistema.
+    unsafe {
+        let h: HGLOBAL = GlobalAlloc(GMEM_MOVEABLE, datos.len())?;
+        let p = GlobalLock(h);
+        if p.is_null() {
+            let _ = GlobalFree(Some(h));
+            return Err(windows::core::Error::from_thread());
+        }
+        std::ptr::copy_nonoverlapping(datos.as_ptr(), p.cast::<u8>(), datos.len());
+        let _ = GlobalUnlock(h);
+        if let Err(e) = SetClipboardData(formato, Some(HANDLE(h.0))) {
+            let _ = GlobalFree(Some(h));
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+/// Copia la captura al portapapeles como imagen (DIB) y como PNG (Discord/Chrome prefieren
+/// el PNG). `ventana` = HWND del visor (dueño del portapapeles).
+pub fn copiar(ventana: isize, img: &Bgr, png: &[u8]) -> windows::core::Result<()> {
+    let hwnd = HWND(ventana as *mut core::ffi::c_void);
+    // SAFETY: abrir/vaciar/cerrar emparejados; `poner` se llama con el portapapeles abierto.
+    unsafe {
+        // Otra app puede tenerlo abierto un instante: reintentar.
+        let mut abierto = OpenClipboard(Some(hwnd));
+        for _ in 0..10 {
+            if abierto.is_ok() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+            abierto = OpenClipboard(Some(hwnd));
+        }
+        abierto?;
+        let r = (|| {
+            EmptyClipboard()?;
+            poner(CF_DIB, &dib(img))?;
+            let png_id = RegisterClipboardFormatW(w!("PNG"));
+            if png_id != 0 {
+                poner(png_id, png)?;
+            }
+            Ok(())
+        })();
+        let _ = CloseClipboard();
+        r
+    }
+}
+
+/// Todo el proceso (en un hilo aparte): convertir, guardar y copiar.
+pub fn hacer(c: Copia, mat: [[f32; 4]; 3], ventana: isize) -> Result<Hecha, String> {
+    let img = a_bgr(&c, &mat).ok_or("no hay imagen que capturar")?;
+    let carpeta = carpeta().ok_or("no encuentro la carpeta Imágenes")?;
+    std::fs::create_dir_all(&carpeta)
+        .map_err(|e| format!("no pude crear {}: {e}", carpeta.display()))?;
+    // SAFETY: consulta de la hora local sin efectos.
+    let t = unsafe { GetLocalTime() };
+    let ruta = ruta_libre(
+        &carpeta,
+        &nombre(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond),
+    );
+    guardar_png(&ruta, &img).map_err(|e| format!("no pude guardar el PNG: {}", e.message()))?;
+    let copiada = match std::fs::read(&ruta) {
+        Ok(png) => match copiar(ventana, &img, &png) {
+            Ok(()) => true,
+            Err(e) => {
+                tracing::warn!("captura: no pude copiar la imagen al portapapeles: {e}");
+                false
+            }
+        },
+        Err(_) => false,
+    };
+    tracing::info!("captura: imagen guardada en {}", ruta.display());
+    Ok(Hecha { ruta, copiada })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formato::{Matriz, Rango, yuv_a_rgb};
+
+    fn yuy2(w: u32, h: u32, y: u8, u: u8, v: u8) -> Copia {
+        let mut datos = Vec::new();
+        for _ in 0..(w * h / 2) {
+            datos.extend([y, u, y, v]);
+        }
+        Copia {
+            datos,
+            sub: Sub::Yuy2,
+            ancho: w,
+            alto: h,
+        }
+    }
+
+    #[test]
+    fn convierte_colores_y_alinea_filas() {
+        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        // Blanco y negro de rango limitado.
+        let b = a_bgr(&yuy2(6, 2, 235, 128, 128), &mat).unwrap();
+        assert_eq!(b.paso, 20, "6 px × 3 = 18 → 20 (múltiplo de 4)");
+        assert_eq!(&b.px[..3], &[255, 255, 255]);
+        let n = a_bgr(&yuy2(6, 2, 16, 128, 128), &mat).unwrap();
+        assert_eq!(&n.px[..3], &[0, 0, 0]);
+        // Rojo BT.709 limitado (Y 63, Cb 102, Cr 240): R alto, G y B bajos (en BGR).
+        let r = a_bgr(&yuy2(2, 2, 63, 102, 240), &mat).unwrap();
+        assert!(
+            r.px[2] > 240 && r.px[1] < 20 && r.px[0] < 20,
+            "{:?}",
+            &r.px[..3]
+        );
+        // Datos cortos o formato sin convertir: nada.
+        let mut corta = yuy2(4, 4, 16, 128, 128);
+        corta.datos.truncate(10);
+        assert!(a_bgr(&corta, &mat).is_none());
+        let mut otro = yuy2(4, 4, 16, 128, 128);
+        otro.sub = Sub::Otro;
+        assert!(a_bgr(&otro, &mat).is_none());
+    }
+
+    #[test]
+    fn nv12_usa_el_croma_de_cada_bloque() {
+        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        // 2×2: luma blanca, croma neutro.
+        let c = Copia {
+            datos: vec![235, 235, 235, 235, 128, 128],
+            sub: Sub::Nv12,
+            ancho: 2,
+            alto: 2,
+        };
+        let b = a_bgr(&c, &mat).unwrap();
+        assert_eq!(b.paso, 8);
+        for fila in b.px.chunks(b.paso) {
+            assert_eq!(&fila[..6], &[255; 6]);
+        }
+    }
+
+    #[test]
+    fn dib_va_de_abajo_arriba() {
+        let img = Bgr {
+            ancho: 1,
+            alto: 2,
+            paso: 4,
+            px: vec![1, 1, 1, 0, 2, 2, 2, 0],
+        };
+        let d = dib(&img);
+        assert_eq!(d.len(), 40 + 8);
+        assert_eq!(&d[4..8], &1i32.to_le_bytes());
+        assert_eq!(&d[8..12], &2i32.to_le_bytes(), "alto positivo");
+        assert_eq!(d[40], 2, "primero la fila de abajo");
+        assert_eq!(d[44], 1);
+    }
+
+    #[test]
+    fn nombres_sin_pisar() {
+        assert_eq!(nombre(2026, 11, 23, 8, 5, 3), "PS5 2026-11-23 08-05-03.png");
+        let dir = std::env::temp_dir().join(format!("chiaki-foto-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let n = "PS5 prueba.png";
+        assert_eq!(ruta_libre(&dir, n), dir.join(n));
+        std::fs::write(dir.join(n), b"x").unwrap();
+        assert_eq!(ruta_libre(&dir, n), dir.join("PS5 prueba (2).png"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn guarda_un_png_valido() {
+        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        let img = a_bgr(&yuy2(64, 36, 126, 128, 128), &mat).unwrap();
+        let dir = std::env::temp_dir().join(format!("chiaki-png-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ruta = dir.join("prueba.png");
+        guardar_png(&ruta, &img).unwrap();
+        let b = std::fs::read(&ruta).unwrap();
+        assert_eq!(&b[..8], b"\x89PNG\r\n\x1a\n");
+        // IHDR: ancho y alto en big endian.
+        assert_eq!(&b[16..20], &64u32.to_be_bytes());
+        assert_eq!(&b[20..24], &36u32.to_be_bytes());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
