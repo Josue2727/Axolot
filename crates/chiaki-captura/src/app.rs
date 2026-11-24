@@ -22,7 +22,7 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_ADD, VK_BACK, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F1, VK_F2, VK_F3,
-    VK_F4, VK_F9, VK_F11, VK_F12, VK_LEFT, VK_M, VK_OEM_MINUS, VK_OEM_PLUS, VK_Q, VK_RETURN,
+    VK_F4, VK_F5, VK_F9, VK_F11, VK_F12, VK_LEFT, VK_M, VK_OEM_MINUS, VK_OEM_PLUS, VK_Q, VK_RETURN,
     VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP, VK_W,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -157,6 +157,7 @@ fn accion_de_tecla(vk: VIRTUAL_KEY, ctrl: bool, alt: bool, completa: bool) -> Op
         VK_F9 => Accion::Clip,
         VK_F12 => Accion::Captura,
         VK_F4 => Accion::Estadisticas,
+        VK_F5 => Accion::Nitidez,
         VK_OEM_PLUS | VK_ADD => Accion::VolumenMas,
         VK_OEM_MINUS | VK_SUBTRACT => Accion::VolumenMenos,
         VK_F11 => Accion::PantallaCompleta,
@@ -277,6 +278,8 @@ struct Config {
     volumen: u32,
     /// Estadísticas privadas (F4).
     estadisticas: bool,
+    /// Nivel de nitidez AMD CAS (índice de [`NITIDEZ`]).
+    nitidez: u8,
     /// Modo limpio (F3): sin avisos temporales, para grabar o compartir en Discord.
     limpio: bool,
     /// Veces abierto: la ayuda de teclas solo sale las primeras.
@@ -284,6 +287,26 @@ struct Config {
 }
 
 const APERTURAS_CON_AYUDA: u64 = 3;
+
+/// Niveles de nitidez AMD FidelityFX CAS (F5): nombre e intensidad (`None` = apagada).
+const NITIDEZ: [(&str, Option<f32>); 4] = [
+    ("Apagada", None),
+    ("Suave", Some(0.0)),
+    ("Media", Some(0.5)),
+    ("Fuerte", Some(1.0)),
+];
+/// Nivel con el que empieza: se nota sin exagerar.
+const NITIDEZ_INICIAL: u8 = 2;
+
+/// Nuevo nivel de nitidez tras una acción del menú o del teclado.
+fn nivel_nitidez(actual: u8, accion: Accion) -> u8 {
+    let ultimo = NITIDEZ.len() as u8 - 1;
+    match accion {
+        Accion::NitidezMas => (actual + 1).min(ultimo),
+        Accion::NitidezMenos => actual.saturating_sub(1),
+        _ => (actual + 1) % (ultimo + 1),
+    }
+}
 
 fn cargar_config() -> Config {
     let j: Json = std::fs::read_to_string(super::ruta_config())
@@ -308,6 +331,10 @@ fn cargar_config() -> Config {
             .get("estadisticas")
             .and_then(Json::as_bool)
             .unwrap_or(false),
+        nitidez: j
+            .get("nitidez")
+            .and_then(Json::as_u64)
+            .map_or(NITIDEZ_INICIAL, |n| n.min(NITIDEZ.len() as u64 - 1) as u8),
         limpio: j.get("limpio").and_then(Json::as_bool).unwrap_or(false),
         aperturas: j.get("aperturas").and_then(Json::as_u64).unwrap_or(0),
     }
@@ -320,6 +347,7 @@ fn guardar_config(c: &Config) {
         "silencio": c.silencio,
         "volumen": c.volumen,
         "estadisticas": c.estadisticas,
+        "nitidez": c.nitidez,
         "limpio": c.limpio,
         "aperturas": c.aperturas,
     });
@@ -570,6 +598,7 @@ fn datos_menu(
         streamer,
         mando: mando.map_or(EstadoMando::Apagado, Mando::estado),
         colores: formato::nombre_color(m, r).to_string(),
+        nitidez: NITIDEZ[usize::from(cfg.nitidez)].0.to_owned(),
         silencio: cfg.silencio,
         volumen: cfg.volumen,
         estadisticas: cfg.estadisticas,
@@ -663,6 +692,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
 
     let hwnd = crear_ventana().map_err(error)?;
     let mut pantalla = Pantalla::nueva(hwnd).map_err(error)?;
+    pantalla.gpu.nitidez = NITIDEZ[usize::from(cfg.nitidez)].1;
     // Menú y avisos en una capa que no sale en capturas (OBS, Discord).
     let mut capa = match Capa::nueva(hwnd) {
         Ok(k) => Some(k),
@@ -907,6 +937,13 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         "Colores: {} (F2 para cambiar)",
                         formato::nombre_color(m, r)
                     ));
+                }
+                Accion::Nitidez | Accion::NitidezMas | Accion::NitidezMenos => {
+                    cfg.nitidez = nivel_nitidez(cfg.nitidez, accion);
+                    let (nombre, valor) = NITIDEZ[usize::from(cfg.nitidez)];
+                    pantalla.gpu.nitidez = valor;
+                    guardar_config(&cfg);
+                    toast = Some(format!("Nitidez AMD (CAS): {nombre} · F5 para cambiar"));
                 }
                 Accion::Sonido => {
                     cfg.silencio = !cfg.silencio;
@@ -1268,6 +1305,10 @@ mod tests {
     #[test]
     fn teclas_nuevas() {
         assert_eq!(
+            accion_de_tecla(VK_F5, false, false, false),
+            Some(Accion::Nitidez)
+        );
+        assert_eq!(
             accion_de_tecla(VK_F12, false, false, false),
             Some(Accion::Captura)
         );
@@ -1287,6 +1328,18 @@ mod tests {
         assert_eq!(tecla_de_menu(VK_RIGHT), Some(TeclaMenu::Derecha));
     }
     use crate::formato::{Modo, Sub};
+
+    #[test]
+    fn niveles_de_nitidez() {
+        // F5 / A dan la vuelta; ← → se paran en los extremos.
+        assert_eq!(nivel_nitidez(3, Accion::Nitidez), 0);
+        assert_eq!(nivel_nitidez(0, Accion::Nitidez), 1);
+        assert_eq!(nivel_nitidez(3, Accion::NitidezMas), 3);
+        assert_eq!(nivel_nitidez(0, Accion::NitidezMenos), 0);
+        assert_eq!(nivel_nitidez(1, Accion::NitidezMenos), 0);
+        assert_eq!(NITIDEZ[usize::from(NITIDEZ_INICIAL)].0, "Media");
+        assert_eq!(NITIDEZ[0].1, None, "el nivel 0 apaga CAS");
+    }
 
     #[test]
     fn graba_solo_mientras_hay_partida() {

@@ -567,6 +567,7 @@ mod tests {
             streamer: true,
             mando: EstadoMando::Conectado,
             colores: "BT.709 limitado".into(),
+            nitidez: "Media".into(),
             silencio: false,
             volumen: 80,
             estadisticas: true,

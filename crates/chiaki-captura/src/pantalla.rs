@@ -64,18 +64,49 @@ float4 rgb(float3 yuv) {
     float4 p = float4(yuv, 1);
     return float4(saturate(dot(fr, p)), saturate(dot(fg, p)), saturate(dot(fb, p)), 1);
 }
-uint2 px(float2 uv) { return min(uint2(uv * tam.xy), uint2(tam.xy) - 1); }
-float4 ps_yuy2(V i) : SV_Target {
-    uint2 p = px(i.uv);
-    float4 t = t0.Load(int3(p.x >> 1, p.y, 0));
-    return rgb(float3((p.x & 1) ? t.z : t.x, t.y, t.w));
+int2 px(float2 uv) { return int2(min(uint2(uv * tam.xy), uint2(tam.xy) - 1)); }
+float3 en(int2 p, bool nv12) {
+    uint2 q = uint2(clamp(p, int2(0, 0), int2(tam.xy) - 1));
+    if (nv12) {
+        float y = t0.Load(int3(q, 0)).r;
+        float2 c = t1.Load(int3(q >> 1, 0)).rg;
+        return rgb(float3(y, c)).rgb;
+    }
+    float4 t = t0.Load(int3(q.x >> 1, q.y, 0));
+    return rgb(float3((q.x & 1) ? t.z : t.x, t.y, t.w)).rgb;
 }
-float4 ps_nv12(V i) : SV_Target {
-    uint2 p = px(i.uv);
-    float y = t0.Load(int3(p, 0)).r;
-    float2 c = t1.Load(int3(p >> 1, 0)).rg;
-    return rgb(float3(y, c));
+// Nitidez: AMD FidelityFX CAS (Contrast Adaptive Sharpening), solo afilado a 1:1.
+// Basado en ffx_cas.h — Copyright (c) 2020 Advanced Micro Devices, Inc. Licencia MIT:
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this
+// software and associated documentation files (the 'Software'), to deal in the Software
+// without restriction, including without limitation the rights to use, copy, modify, merge,
+// publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons
+// to whom the Software is furnished to do so, subject to the following conditions: The above
+// copyright notice and this permission notice shall be included in all copies or substantial
+// portions of the Software. THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+// FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+// HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+// CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+// USE OR OTHER DEALINGS IN THE SOFTWARE.
+// tam.z = 1 activa, tam.w = intensidad 0..1.
+float3 cas(int2 p, bool nv12) {
+    float3 e = en(p, nv12);
+    if (tam.z < 0.5) return e;
+    float3 a = en(p + int2(-1, -1), nv12), b = en(p + int2(0, -1), nv12), c = en(p + int2(1, -1), nv12);
+    float3 d = en(p + int2(-1, 0), nv12), f = en(p + int2(1, 0), nv12);
+    float3 g = en(p + int2(-1, 1), nv12), h = en(p + int2(0, 1), nv12), i = en(p + int2(1, 1), nv12);
+    // Mínimo y máximo «suaves» (cruz + 3×3), como CAS.
+    float3 mn = min(min(min(d, e), min(f, b)), h);
+    mn += min(mn, min(min(a, c), min(g, i)));
+    float3 mx = max(max(max(d, e), max(f, b)), h);
+    mx += max(mx, max(max(a, c), max(g, i)));
+    float3 amp = sqrt(saturate(min(mn, 2.0 - mx) / max(mx, 1e-5)));
+    float3 w = amp * (-1.0 / lerp(8.0, 5.0, saturate(tam.w)));
+    return saturate(((b + d + f + h) * w + e) / (1.0 + 4.0 * w));
 }
+float4 ps_yuy2(V i) : SV_Target { return float4(cas(px(i.uv), false), 1); }
+float4 ps_nv12(V i) : SV_Target { return float4(cas(px(i.uv), true), 1); }
 ";
 
 fn compilar(entrada: PCSTR, perfil: PCSTR) -> Result<Vec<u8>> {
@@ -147,6 +178,8 @@ pub struct Gpu {
     ps_nv12: ID3D11PixelShader,
     cb: ID3D11Buffer,
     tex: Option<Texturas>,
+    /// Nitidez AMD FidelityFX CAS: `None` apagada, `Some(0..=1)` intensidad.
+    pub nitidez: Option<f32>,
 }
 
 impl Gpu {
@@ -209,6 +242,7 @@ impl Gpu {
                 ps_nv12: ps_nv12.ok_or_else(falta)?,
                 cb: cb.ok_or_else(falta)?,
                 tex: None,
+                nitidez: None,
             })
         }
     }
@@ -323,7 +357,12 @@ impl Gpu {
             let (x, y, w, h) = formato::encajar((t.ancho, t.alto), destino);
             let c = Constantes {
                 filas: matriz,
-                tam: [t.ancho as f32, t.alto as f32, 0.0, 0.0],
+                tam: [
+                    t.ancho as f32,
+                    t.alto as f32,
+                    if self.nitidez.is_some() { 1.0 } else { 0.0 },
+                    self.nitidez.unwrap_or(0.0),
+                ],
             };
             self.ctx
                 .UpdateSubresource(&self.cb, 0, None, (&c as *const Constantes).cast(), 0, 0);
@@ -647,6 +686,105 @@ mod tests {
     use windows::Win32::Graphics::Direct3D11::{
         D3D11_BIND_RENDER_TARGET, D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_USAGE_STAGING,
     };
+
+    /// Dibuja lo subido a `gpu` en una textura `ancho`×`alto` y devuelve cada píxel (RGB 0..1).
+    fn dibujar_y_leer(gpu: &Gpu, ancho: u32, alto: u32) -> Vec<[f32; 3]> {
+        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        // SAFETY: recursos de prueba del mismo dispositivo; lectura dentro del mapeo.
+        unsafe {
+            let desc = D3D11_TEXTURE2D_DESC {
+                Width: ancho,
+                Height: alto,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                SampleDesc: DXGI_SAMPLE_DESC {
+                    Count: 1,
+                    Quality: 0,
+                },
+                Usage: D3D11_USAGE_DEFAULT,
+                BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
+                CPUAccessFlags: 0,
+                MiscFlags: 0,
+            };
+            let mut objetivo = None;
+            gpu.disp
+                .CreateTexture2D(&desc, None, Some(&mut objetivo))
+                .unwrap();
+            let objetivo = objetivo.unwrap();
+            let mut rtv = None;
+            gpu.disp
+                .CreateRenderTargetView(&objetivo, None, Some(&mut rtv))
+                .unwrap();
+            gpu.dibujar(&rtv.unwrap(), (ancho, alto), mat);
+            let copia_desc = D3D11_TEXTURE2D_DESC {
+                Usage: D3D11_USAGE_STAGING,
+                BindFlags: 0,
+                CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+                ..desc
+            };
+            let mut copia = None;
+            gpu.disp
+                .CreateTexture2D(&copia_desc, None, Some(&mut copia))
+                .unwrap();
+            let copia = copia.unwrap();
+            gpu.ctx.CopyResource(&copia, &objetivo);
+            let mut m = D3D11_MAPPED_SUBRESOURCE::default();
+            gpu.ctx
+                .Map(&copia, 0, D3D11_MAP_READ, 0, Some(&mut m))
+                .unwrap();
+            let mut px = Vec::new();
+            for y in 0..alto as usize {
+                for x in 0..ancho as usize {
+                    let p = m.pData.cast::<u8>().add(y * m.RowPitch as usize + x * 4);
+                    let bgra = std::slice::from_raw_parts(p, 4);
+                    px.push([bgra[2], bgra[1], bgra[0]].map(|c| f32::from(c) / 255.0));
+                }
+            }
+            gpu.ctx.Unmap(&copia, 0);
+            px
+        }
+    }
+
+    /// CAS de AMD: afila los bordes y deja igual las zonas lisas.
+    #[test]
+    fn nitidez_cas_marca_bordes_y_respeta_lo_liso() {
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        // 8×4: mitad izquierda gris oscuro, mitad derecha gris claro.
+        let mut datos = Vec::new();
+        for _ in 0..4 {
+            for par in 0..4 {
+                let y = if par < 2 { 100 } else { 160 };
+                datos.extend_from_slice(&[y, 128, y, 128]);
+            }
+        }
+        let f = Fotograma {
+            datos,
+            sub: Sub::Yuy2,
+            ancho: 8,
+            alto: 4,
+            ..Fotograma::vacio()
+        };
+        gpu.subir(&f).unwrap();
+        let normal = dibujar_y_leer(&gpu, 8, 4);
+        gpu.nitidez = Some(1.0);
+        let nitida = dibujar_y_leer(&gpu, 8, 4);
+        gpu.nitidez = Some(0.0);
+        let suave = dibujar_y_leer(&gpu, 8, 4);
+        let g = |v: &[[f32; 3]], x: usize, y: usize| v[y * 8 + x][1];
+        for y in 0..4 {
+            for x in [0, 1, 6, 7] {
+                assert!(
+                    (g(&normal, x, y) - g(&nitida, x, y)).abs() < 0.01,
+                    "liso ({x},{y})"
+                );
+            }
+            assert!(g(&nitida, 3, y) < g(&normal, 3, y) - 0.03, "borde oscuro");
+            assert!(g(&nitida, 4, y) > g(&normal, 4, y) + 0.03, "borde claro");
+            // Intensidad más baja: afila menos.
+            assert!(g(&suave, 3, y) < g(&normal, 3, y) && g(&suave, 3, y) > g(&nitida, 3, y));
+        }
+    }
 
     /// Dibuja un fotograma YUY2 conocido en una textura y compara cada píxel con la conversión
     /// de referencia en Rust: valida shader, empaquetado YUY2 y matriz de color.

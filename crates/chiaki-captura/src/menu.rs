@@ -12,6 +12,10 @@ pub enum Accion {
     Streamer,
     Mando,
     Colores,
+    /// Nitidez AMD FidelityFX CAS: cambia de nivel (F5); ← → en su fila.
+    Nitidez,
+    NitidezMas,
+    NitidezMenos,
     Sonido,
     VolumenMas,
     VolumenMenos,
@@ -44,6 +48,8 @@ pub struct Datos {
     pub streamer: bool,
     pub mando: EstadoMando,
     pub colores: String,
+    /// Nivel de nitidez AMD (Apagada, Suave, Media, Fuerte).
+    pub nitidez: String,
     pub silencio: bool,
     /// Volumen del audio de la consola (0–100 %).
     pub volumen: u32,
@@ -107,6 +113,12 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
         ),
         fila(Accion::Colores, "Colores", d.colores.clone(), "F2"),
         fila(
+            Accion::Nitidez,
+            "Nitidez AMD (CAS)",
+            d.nitidez.clone(),
+            "F5 · ← →",
+        ),
+        fila(
             Accion::Sonido,
             "Volumen",
             if d.silencio {
@@ -138,7 +150,7 @@ pub enum TeclaMenu {
     Alternar,
     Arriba,
     Abajo,
-    /// ← y → solo hacen algo en la fila del volumen.
+    /// ← y → solo hacen algo en las filas de volumen y nitidez.
     Izquierda,
     Derecha,
     Aceptar,
@@ -163,16 +175,14 @@ impl Menu {
             TeclaMenu::Cerrar => self.abierto = false,
             TeclaMenu::Aceptar => return filas.get(self.sel).map(|f| f.accion),
             TeclaMenu::Izquierda | TeclaMenu::Derecha => {
-                if filas
-                    .get(self.sel)
-                    .is_some_and(|f| f.accion == Accion::Sonido)
-                {
-                    return Some(if t == TeclaMenu::Derecha {
-                        Accion::VolumenMas
-                    } else {
-                        Accion::VolumenMenos
-                    });
-                }
+                let mas = t == TeclaMenu::Derecha;
+                return match filas.get(self.sel).map(|f| f.accion) {
+                    Some(Accion::Sonido) if mas => Some(Accion::VolumenMas),
+                    Some(Accion::Sonido) => Some(Accion::VolumenMenos),
+                    Some(Accion::Nitidez) if mas => Some(Accion::NitidezMas),
+                    Some(Accion::Nitidez) => Some(Accion::NitidezMenos),
+                    _ => None,
+                };
             }
         }
         None
@@ -261,7 +271,7 @@ pub fn fila_en(ancho: f32, alto: f32, n: usize, x: f32, y: f32) -> Option<usize>
     d.filas.iter().position(|r| r.contiene(x / e, y / e))
 }
 
-pub const PIE: &str = "↑↓ elegir · ←→ volumen · A / Enter aceptar · B / Esc cerrar\n\
+pub const PIE: &str = "↑↓ elegir · ←→ ajustar · A / Enter aceptar · B / Esc cerrar\n\
                         Select + RB o Tab: menú · Select + LB o F12: captura";
 
 #[cfg(test)]
@@ -275,6 +285,7 @@ mod tests {
             streamer: false,
             mando: EstadoMando::Conectado,
             colores: "BT.709 limitado".into(),
+            nitidez: "Media".into(),
             silencio: false,
             volumen: 100,
             estadisticas: false,
@@ -298,8 +309,15 @@ mod tests {
         assert_eq!(
             m.tecla(TeclaMenu::Derecha, &f),
             None,
-            "← → solo en el volumen"
+            "← → solo en volumen y nitidez"
         );
+        m.sel = f.iter().position(|x| x.accion == Accion::Nitidez).unwrap();
+        assert_eq!(m.tecla(TeclaMenu::Derecha, &f), Some(Accion::NitidezMas));
+        assert_eq!(
+            m.tecla(TeclaMenu::Izquierda, &f),
+            Some(Accion::NitidezMenos)
+        );
+        assert_eq!(m.tecla(TeclaMenu::Aceptar, &f), Some(Accion::Nitidez));
         m.sel = f.iter().position(|x| x.accion == Accion::Sonido).unwrap();
         assert_eq!(m.tecla(TeclaMenu::Derecha, &f), Some(Accion::VolumenMas));
         assert_eq!(
