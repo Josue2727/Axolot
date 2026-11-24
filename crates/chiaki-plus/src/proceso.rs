@@ -9,6 +9,32 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowTextW, GetWindowThreadProcessId,
 };
 
+/// Lanza este mismo exe con `args` en un proceso aparte, sin ventana y con prioridad baja,
+/// que sigue aunque se cierre chiaki (fuera del trabajo del padre si se puede).
+pub fn aparte(args: &[std::ffi::OsString]) -> Result<std::process::Child, String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    // CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, y CREATE_BREAKAWAY_FROM_JOB.
+    const BASE: u32 = 0x0800_0000 | 0x0000_4000;
+    const FUERA_DEL_TRABAJO: u32 = 0x0100_0000;
+    let mut ultimo = String::new();
+    for flags in [BASE | FUERA_DEL_TRABAJO, BASE] {
+        match Command::new(&exe)
+            .args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .creation_flags(flags)
+            .spawn()
+        {
+            Ok(h) => return Ok(h),
+            Err(e) => ultimo = e.to_string(),
+        }
+    }
+    Err(ultimo)
+}
+
 /// PIDs de los procesos con ese ejecutable (sin distinguir mayúsculas).
 pub fn pids(exe: &str) -> Vec<u32> {
     let mut v = Vec::new();

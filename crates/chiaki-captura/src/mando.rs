@@ -304,6 +304,11 @@ pub fn texto_fin(razon: QuitReason, detalle: &str) -> Option<String> {
         QuitReason::StreamConnectionRemoteDisconnected => {
             "La PS5 desconectó el mando: pulsa un botón para reconectarlo".to_owned()
         }
+        QuitReason::CtrlUnknown if detalle.starts_with("login") => format!(
+            "La PS5 no aceptó el mando ({detalle}). Mira que no haya otro Remote Play abierto \
+             (móvil, PS-WRAP) y que la PS5 no esté eligiendo usuario. Pulsa un botón para \
+             reintentar"
+        ),
         otra => {
             let mut t = format!(
                 "Se cortó la conexión del mando ({})",
@@ -733,6 +738,9 @@ mod tests {
         );
         let t = texto_fin(QuitReason::CtrlUnknown, "x").unwrap();
         assert!(t.contains("Unknown Ctrl Error") && t.ends_with("reconectarlo"));
+        // La PS5 rechaza el login (estado 0x2): se dice en claro, sin «Unknown».
+        let t = texto_fin(QuitReason::CtrlUnknown, "login 0x2").unwrap();
+        assert!(t.contains("no aceptó el mando (login 0x2)") && t.ends_with("reintentar"));
     }
 
     #[test]

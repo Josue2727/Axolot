@@ -65,6 +65,30 @@ fn main() -> ExitCode {
             }
         };
     }
+    // Extra: `--comprimir <video> <calidad> [pid]` recomprime la partida completa al terminar
+    // (tras el resumen, si lo hay); los clips quedan en calidad original.
+    if let Some(i) = argv.iter().position(|a| a == "--comprimir") {
+        chiaki_ui::init_tracing(false);
+        let Some((video, calidad, tras)) = chiaki_plus::comprimir::leer_argumentos(&argv[i + 1..])
+        else {
+            return ExitCode::from(2);
+        };
+        return match chiaki_plus::comprimir::ejecutar(&video, calidad, tras) {
+            Ok((antes, despues)) => {
+                tracing::info!(
+                    "plus: partida comprimida (calidad {calidad}): {:.0} MB → {:.0} MB ({})",
+                    antes as f64 / 1e6,
+                    despues as f64 / 1e6,
+                    video.display()
+                );
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                tracing::warn!("plus: no comprimí la partida {}: {e}", video.display());
+                ExitCode::FAILURE
+            }
+        };
+    }
     // Extra: `--capturadora` juega por la capturadora HDMI (visor propio, sin Remote Play).
     if argv.iter().any(|a| a == "--capturadora") {
         return capturadora(&argv);

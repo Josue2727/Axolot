@@ -193,6 +193,28 @@ pub(crate) fn sections(
         },
         |v, s| s.set_plus_retencion_dias(v.round() as i64),
     ));
+    grabacion.push(select_row(
+        "plus-partida-calidad",
+        "Calidad de la partida completa",
+        Some(
+            "Al terminar, la partida se recomprime en AV1 en segundo plano para ocupar menos \
+             (≈35–60 % del tamaño). Los clips de 30 s, resúmenes y versiones TikTok/YouTube \
+             quedan en la calidad original",
+        ),
+        "calidad partida completa comprimir espacio disco ligera",
+        config.grabar_siempre,
+        chiaki_plus::comprimir::OPCIONES
+            .iter()
+            .map(|(c, t)| SelectOption::new(c.to_string(), *t))
+            .collect(),
+        config.partida_calidad.to_string(),
+        |v, s| {
+            let c = v
+                .parse()
+                .unwrap_or(i64::from(chiaki_plus::comprimir::POR_DEFECTO));
+            s.set_plus_partida_calidad(c);
+        },
+    ));
 
     grabacion.push(toggle_row(
         "plus-reacciones",

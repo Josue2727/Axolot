@@ -29,6 +29,9 @@ pub struct Config {
     pub resumen: bool,
     /// Partidas de chiaki con más días van a la Papelera (0 = nunca).
     pub retencion_dias: u32,
+    /// Nivel QVBR al que se recomprime la partida completa al terminar (0 = calidad original).
+    /// Los clips no se tocan.
+    pub partida_calidad: u32,
 }
 
 /// Idiomas admitidos para los subtítulos.
@@ -53,6 +56,7 @@ impl Default for Config {
             idioma: "es",
             resumen: true,
             retencion_dias: 0,
+            partida_calidad: crate::comprimir::POR_DEFECTO,
         }
     }
 }
@@ -307,11 +311,15 @@ impl Estado {
         match marcas::grabacion_de(&carpeta, desde) {
             Some(video) => {
                 crate::retencion::apuntar(&video);
+                // El resumen lee el original: la compresión espera a que termine.
+                let resumen = if self.config.resumen && marcas_sesion.len() >= 2 {
+                    self.lanzar_resumen(&video, &marcas_sesion)
+                } else {
+                    None
+                };
+                self.lanzar_compresion(&video, resumen);
                 if marcas_sesion.is_empty() {
                     return;
-                }
-                if self.config.resumen && marcas_sesion.len() >= 2 {
-                    self.lanzar_resumen(&video, &marcas_sesion);
                 }
                 let ruta = marcas::ruta_marcas(&video);
                 let mut texto = marcas::texto(&marcas_sesion, antes);
@@ -340,7 +348,24 @@ impl Estado {
     }
 
     /// Resumen en segundo plano: tramos de la grabación alrededor de cada momento.
-    fn lanzar_resumen(&self, video: &std::path::Path, m: &[(Duration, Origen)]) {
+    /// Partida completa más ligera en segundo plano (los clips quedan como están).
+    fn lanzar_compresion(&self, video: &std::path::Path, tras: Option<u32>) {
+        let calidad = self.config.partida_calidad;
+        if calidad == 0 {
+            return;
+        }
+        match crate::comprimir::lanzar_aparte(video, calidad, tras) {
+            Ok(_) => self.avisar(
+                "La partida completa se comprime en segundo plano para ocupar menos; \
+                 los clips quedan en calidad original",
+                false,
+            ),
+            Err(e) => tracing::warn!("plus: no se pudo lanzar la compresión: {e}"),
+        }
+    }
+
+    /// Devuelve el PID del proceso del resumen.
+    fn lanzar_resumen(&self, video: &std::path::Path, m: &[(Duration, Origen)]) -> Option<u32> {
         let (tx, video, audio) = (self.avisar.clone(), video.to_path_buf(), self.config.audio);
         let tiempos: Vec<Duration> = m.iter().map(|(t, _)| *t).collect();
         self.avisar(
@@ -356,9 +381,10 @@ impl Estado {
             Err(e) => {
                 tracing::warn!("plus: no se pudo lanzar el resumen: {e}");
                 self.avisar("No se pudo crear el resumen (detalle en el log)", true);
-                return;
+                return None;
             }
         };
+        let pid = hijo.id();
         std::thread::spawn(move || {
             let ok = hijo.wait().is_ok_and(|s| s.success());
             let r = crate::resumen::ruta_resumen(&video);
@@ -377,6 +403,7 @@ impl Estado {
                 }
             });
         });
+        Some(pid)
     }
 
     fn parar(&mut self) {
@@ -785,10 +812,10 @@ pub fn config_de(s: &chiaki_settings::Settings) -> Config {
         idioma: idioma_de(&s.plus_subtitulos_idioma()),
         resumen: s.plus_resumen(),
         retencion_dias: s.plus_retencion_dias().clamp(0, 3650) as u32,
+        partida_calidad: crate::comprimir::calidad_de(s.plus_partida_calidad()),
     }
 }
 
-/// `Clip AV1_x.mp4` → `Clip AV1_x (reacción).mp4` (reintenta mientras OBS lo suelta).
 /// Aviso al terminar las versiones de un clip.
 fn aviso_versiones(vertical: bool, youtube: bool, subtitulos: bool) -> Aviso {
     let subs = if subtitulos { " (con subtítulos)" } else { "" };
@@ -846,6 +873,7 @@ pub fn abrir_carpeta(carpeta: &std::path::Path) -> std::io::Result<()> {
     c.spawn().map(drop)
 }
 
+/// `Clip AV1_x.mp4` → `Clip AV1_x (reacción).mp4` (reintenta mientras OBS lo suelta).
 fn renombrar_reaccion(p: &std::path::Path) -> PathBuf {
     let nuevo = nombre_reaccion(p);
     for _ in 0..5 {
@@ -900,6 +928,8 @@ mod tests {
         assert_eq!(c.audio, Audio::JuegoMicro);
         // TikTok a pantalla completa, sin bandas.
         assert_eq!(c.encuadre, Encuadre::Recorte);
+        // Partida completa más ligera; clips en calidad original.
+        assert_eq!(c.partida_calidad, 20);
     }
 
     #[test]

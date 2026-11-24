@@ -12,6 +12,7 @@
 
 pub mod calidad;
 pub mod catalogo;
+pub mod comprimir;
 pub mod consola;
 pub mod discord;
 pub mod grabacion;

@@ -279,26 +279,7 @@ pub fn lanzar_aparte(
     marcas: &[Duration],
     a: Audio,
 ) -> Result<std::process::Child, String> {
-    use std::os::windows::process::CommandExt;
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    // CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, y fuera del trabajo del padre si se puede.
-    const BASE: u32 = 0x0800_0000 | 0x0000_4000;
-    const FUERA_DEL_TRABAJO: u32 = 0x0100_0000;
-    let mut ultimo = String::new();
-    for flags in [BASE | FUERA_DEL_TRABAJO, BASE] {
-        match Command::new(&exe)
-            .args(argumentos_proceso(video, marcas, a))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .creation_flags(flags)
-            .spawn()
-        {
-            Ok(h) => return Ok(h),
-            Err(e) => ultimo = e.to_string(),
-        }
-    }
-    Err(ultimo)
+    crate::proceso::aparte(&argumentos_proceso(video, marcas, a))
 }
 
 #[cfg(test)]
