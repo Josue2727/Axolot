@@ -6,6 +6,7 @@
 pub mod app;
 pub mod audio;
 pub mod capa;
+pub mod diagnostico;
 pub mod dispositivo;
 pub mod formato;
 pub mod foto;
