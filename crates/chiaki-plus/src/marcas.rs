@@ -60,7 +60,8 @@ pub fn grabacion_de(carpeta: &Path, desde: SystemTime) -> Option<PathBuf> {
             let ext = p.extension()?.to_string_lossy().to_lowercase();
             let creado = m.created().or_else(|_| m.modified()).ok()?;
             let es_video = matches!(ext.as_str(), "mp4" | "mkv" | "mov");
-            (m.is_file() && es_video && !nombre.starts_with("clip") && creado >= desde)
+            let temporal = crate::comprimir::es_temporal(&p);
+            (m.is_file() && es_video && !nombre.starts_with("clip") && !temporal && creado >= desde)
                 .then_some((creado, p))
         })
         .max_by_key(|(t, _)| *t)

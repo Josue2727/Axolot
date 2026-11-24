@@ -222,6 +222,10 @@ pub enum CtrlEvent {
     LoginPinRequested(bool),
     /// Login erfolgreich (ctrl.c:1024-1029): PIN-Wartung zurücksetzen.
     LoginSuccess,
+    /// Extra (chiaki-plus): Login mit unbekanntem Zustand (z. B. 0x2). Die
+    /// Konsole schickt danach keine Session-Id und beantwortet Takion nicht;
+    /// das C wartet ~45 s auf Timeouts — hier bricht die Session sofort ab.
+    LoginRejected(u8),
     /// cantdisplay-Callback (ctrl.c:995/1005/1467). `meta` existiert im C
     /// nicht (nur bool) — immer 0; Feld nur für Contract-Kompatibilität
     /// (SessionEvent::CantDisplay).
@@ -1655,7 +1659,8 @@ impl CtrlThread {
                 }
             }
             _ => {
-                tracing::info!("Ctrl received Login message with state: {:#x}", state);
+                tracing::warn!("Ctrl received Login message with state: {:#x}", state);
+                self.emit(CtrlEvent::LoginRejected(state));
             }
         }
     }

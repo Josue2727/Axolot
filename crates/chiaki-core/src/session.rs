@@ -1018,6 +1018,19 @@ fn make_ctrl_event_cb(shared: &Arc<SessionShared>) -> Arc<dyn Fn(crate::ctrl::Ct
             // ctrl-internes login_pin_requested wird zurückgesetzt — am
             // Session-State ändert sich nichts.
             CtrlEvent::LoginSuccess => {}
+            // Extra (chiaki-plus): die Konsole lehnt den Login ab → sofort beenden
+            // statt ~45 s auf Session-Id/Takion zu warten.
+            CtrlEvent::LoginRejected(state) => {
+                {
+                    let mut st = shared.lock_state();
+                    if st.quit_reason == QuitReason::None {
+                        st.quit_reason = QuitReason::CtrlUnknown;
+                        st.quit_reason_str = Some(format!("login {state:#x}"));
+                    }
+                    st.ctrl_failed = true;
+                }
+                shared.state_cond.notify_all();
+            }
             // display_sink.cantdisplay_cb (ctrl.c:995/1005, 1465)
             CtrlEvent::CantDisplay { cant, .. } => {
                 shared.send_event(SessionEvent::CantDisplay { cant })

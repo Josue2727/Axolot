@@ -38,6 +38,7 @@ pub fn es_partida(p: &Path) -> bool {
         && !nombre.starts_with("clip")
         && !nombre.contains("resumen")
         && !nombre.contains("vertical")
+        && !crate::comprimir::es_temporal(p)
 }
 
 /// Grabaciones apuntadas que existen, son partidas completas y tienen más de `dias`.
