@@ -564,6 +564,7 @@ mod tests {
         let d = Datos {
             clips: true,
             grabando: Some(true),
+            carpeta: "Grabaciones".into(),
             streamer: true,
             mando: EstadoMando::Conectado,
             colores: "BT.709 limitado".into(),

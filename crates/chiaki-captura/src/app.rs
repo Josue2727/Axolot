@@ -567,6 +567,34 @@ impl PausaAuto {
     }
 }
 
+/// Discord solo mientras se juega (como GTA-VI-RPC con la conexión de Remote Play): se
+/// muestra al llegar la imagen de la PS5 y se quita tras [`PAUSA_SIN_IMAGEN`] sin ella.
+#[derive(Debug, Default)]
+struct PresenciaAuto {
+    visible: bool,
+    sin_imagen_desde: Option<Instant>,
+}
+
+impl PresenciaAuto {
+    /// `Some(true)`: publicar; `Some(false)`: quitar.
+    fn paso(&mut self, sin_imagen: bool, ahora: Instant) -> Option<bool> {
+        if !sin_imagen {
+            self.sin_imagen_desde = None;
+            if self.visible {
+                return None;
+            }
+            self.visible = true;
+            return Some(true);
+        }
+        let desde = *self.sin_imagen_desde.get_or_insert(ahora);
+        if self.visible && ahora.duration_since(desde) >= PAUSA_SIN_IMAGEN {
+            self.visible = false;
+            return Some(false);
+        }
+        None
+    }
+}
+
 /// ¿No hay imagen de la consola (sin capturadora o sin señal)?
 fn sin_imagen(
     estado: &EstadoVideo,
@@ -583,6 +611,16 @@ fn sin_imagen(
     }
 }
 
+/// Dónde quedan la partida y los clips: la carpeta del perfil de OBS o, sin ella, la de
+/// siempre.
+fn carpeta_grabaciones(grabar: Option<&Grabacion>) -> std::path::PathBuf {
+    grabar
+        .and_then(Grabacion::carpeta)
+        .unwrap_or_else(|| std::path::PathBuf::from(CARPETA_GRABACIONES))
+}
+
+const CARPETA_GRABACIONES: &str = r"D:\Videos\OBS\Grabaciones";
+
 /// Lo que muestra el menú rápido.
 fn datos_menu(
     grabar: Option<&Grabacion>,
@@ -595,6 +633,9 @@ fn datos_menu(
     menu::Datos {
         clips: grabar.is_some(),
         grabando: grabar.and_then(Grabacion::grabando),
+        carpeta: carpeta_grabaciones(grabar)
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
         streamer,
         mando: mando.map_or(EstadoMando::Apagado, Mando::estado),
         colores: formato::nombre_color(m, r).to_string(),
@@ -762,10 +803,14 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let presencia = ajustes
         .as_ref()
         .filter(|s| s.plus_discord() && !op.prueba)
-        .map(|s| Presencia::nueva(s.plus_discord_app_id()));
-    if let Some(p) = &presencia {
-        p.sesion_iniciada(None, true, "Capturadora HDMI".into());
-    }
+        .map(|s| {
+            Presencia::nueva(
+                s.plus_discord_app_id(),
+                chiaki_plus::presencia::juego_fijo_de(&s.plus_discord_juego()),
+            )
+        });
+    // Se publica al llegar la imagen de la PS5, no al abrir el visor.
+    let mut discord = PresenciaAuto::default();
     let mut streamer = ajustes.as_ref().is_some_and(|s| s.streamer_mode());
     drop(ajustes);
     // Mando del PC (8BitDo, Xbox…): maneja el menú y, al pulsar un botón, se conecta a la PS5
@@ -904,6 +949,19 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     }
                     None => toast = Some("Grabación desactivada en la prueba".to_owned()),
                 },
+                Accion::Grabaciones => {
+                    let carpeta = carpeta_grabaciones(grabar);
+                    toast = Some(match grabacion::abrir_carpeta(&carpeta) {
+                        Ok(()) => format!(
+                            "Abro {}: partida y clips aquí; TikTok y YouTube en las carpetas de al lado",
+                            carpeta.display()
+                        ),
+                        Err(e) => {
+                            tracing::warn!("captura: no pude abrir {}: {e}", carpeta.display());
+                            format!("No pude abrir {}", carpeta.display())
+                        }
+                    });
+                }
                 Accion::Streamer => {
                     streamer = !streamer;
                     guardar_streamer(streamer);
@@ -1121,25 +1179,35 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         }
         // Grabar solo mientras se juega: sin imagen de la PS5 un rato, la grabación se para y
         // vuelve sola con la imagen (no se graban horas de pantalla negra).
-        if let Some(g) = grabar {
-            let sin = sin_imagen(&estado, ultimo_fotograma, desde_captura, ahora);
-            if let Some(cambio) = pausa.paso(sin, g.grabando(), ahora) {
-                g.alternar_grabacion();
-                let texto = match cambio {
-                    CambioGrabacion::Pausar => {
-                        "PS5 sin imagen: grabación en pausa (sigue sola al volver)"
-                    }
-                    CambioGrabacion::Reanudar => "Vuelve la imagen: sigo grabando la partida",
-                };
-                tracing::info!("captura: {texto}");
-                temporal = Some((
-                    Aviso {
-                        texto: texto.to_owned(),
-                        centrado: false,
-                    },
-                    ahora + Duration::from_secs(4),
-                ));
+        let sin = sin_imagen(&estado, ultimo_fotograma, desde_captura, ahora);
+        // Discord como GTA-VI-RPC: «Jugando a…» solo mientras hay partida.
+        if let Some(p) = &presencia {
+            // Solo con fotogramas reales de la PS5 y que no sean negros (reposo, HDCP).
+            let sin_partida = sin || ultimo_fotograma.is_none() || negro_desde.is_some();
+            match discord.paso(sin_partida, ahora) {
+                Some(true) => p.sesion_iniciada(None, true, "Capturadora".into()),
+                Some(false) => p.sesion_terminada(),
+                None => {}
             }
+        }
+        if let Some(g) = grabar
+            && let Some(cambio) = pausa.paso(sin, g.grabando(), ahora)
+        {
+            g.alternar_grabacion();
+            let texto = match cambio {
+                CambioGrabacion::Pausar => {
+                    "PS5 sin imagen: grabación en pausa (sigue sola al volver)"
+                }
+                CambioGrabacion::Reanudar => "Vuelve la imagen: sigo grabando la partida",
+            };
+            tracing::info!("captura: {texto}");
+            temporal = Some((
+                Aviso {
+                    texto: texto.to_owned(),
+                    centrado: false,
+                },
+                ahora + Duration::from_secs(4),
+            ));
         }
         // Estadísticas (F4): se recalculan una vez por segundo.
         if cfg.estadisticas && ahora.duration_since(intervalo.0) >= Duration::from_secs(1) {
@@ -1364,6 +1432,27 @@ mod tests {
             Some(CambioGrabacion::Reanudar)
         );
         assert_eq!(p.paso(false, Some(true), s(501)), None);
+    }
+
+    #[test]
+    fn discord_solo_mientras_hay_partida() {
+        let t0 = Instant::now();
+        let s = |n: u64| t0 + Duration::from_secs(n);
+        let mut d = PresenciaAuto::default();
+        // Visor abierto sin imagen: nada.
+        assert_eq!(d.paso(true, s(0)), None);
+        assert_eq!(d.paso(true, s(300)), None);
+        // Llega la imagen: se publica una vez.
+        assert_eq!(d.paso(false, s(301)), Some(true));
+        assert_eq!(d.paso(false, s(302)), None);
+        // Cortes cortos no la quitan.
+        assert_eq!(d.paso(true, s(310)), None);
+        assert_eq!(d.paso(false, s(400)), None);
+        // 2 min sin imagen (PS5 apagada): se quita, y vuelve con la imagen.
+        assert_eq!(d.paso(true, s(500)), None);
+        assert_eq!(d.paso(true, s(620)), Some(false));
+        assert_eq!(d.paso(true, s(700)), None);
+        assert_eq!(d.paso(false, s(701)), Some(true));
     }
 
     #[test]

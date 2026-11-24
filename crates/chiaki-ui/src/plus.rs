@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use chiaki_plus::grabacion::{self, Grabacion};
-use chiaki_plus::presencia::Presencia;
+use chiaki_plus::presencia::{self, Presencia};
 
 use crate::backend::sessions::{video_profile_for, ConnectRequest, StreamTelemetry};
 use crate::backend::Backend;
@@ -93,9 +93,10 @@ pub fn al_conectar(backend: &Backend, request: Option<&ConnectRequest>) {
     let remoto = matches!(req.link, crate::backend::sessions::LinkQuality::Remote);
     let texto = modo(p.height, p.max_fps, p.bitrate, remoto);
     let app_id = s.plus_discord_app_id();
+    let juego = presencia::juego_fijo_de(&s.plus_discord_juego());
     drop(s);
     PRESENCIA
-        .get_or_init(|| Presencia::nueva(app_id))
+        .get_or_init(|| Presencia::nueva(app_id, juego))
         .sesion_iniciada(Some(ip), req.ps5, texto);
 }
 

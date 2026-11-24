@@ -4,6 +4,9 @@
 //! de Discord y se publica con su ID oficial → Discord muestra «Jugando a <juego>» con su
 //! icono. Si Discord no conoce el juego (o estás en el menú) se usa el ID propio de
 //! Ajustes › Extras, si lo hay; si no, no se muestra nada.
+//!
+//! La PS5 con firmware reciente ya no dice qué juego corre: entonces se muestra el juego fijo
+//! de Ajustes (por defecto Grand Theft Auto VI), como hace GTA-VI-RPC con PS-WRAP.
 
 use std::net::IpAddr;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
@@ -28,6 +31,28 @@ pub struct Presencia {
 
 const SONDEO: Duration = Duration::from_secs(20);
 
+/// Juego que se muestra si la consola no lo dice y el ajuste está vacío.
+pub const JUEGO_POR_DEFECTO: &str = "Grand Theft Auto VI";
+
+/// Juego fijo según el ajuste `plus/discord_juego`: vacío = [`JUEGO_POR_DEFECTO`];
+/// «-» o «ninguno» = ninguno (solo lo que diga la consola).
+pub fn juego_fijo_de(ajuste: &str) -> Option<String> {
+    match ajuste.trim() {
+        "" => Some(JUEGO_POR_DEFECTO.to_owned()),
+        "-" => None,
+        t if t.eq_ignore_ascii_case("ninguno") => None,
+        t => Some(t.to_owned()),
+    }
+}
+
+/// Primera línea con más gracia para algunos juegos (como GTA-VI-RPC).
+fn frase(juego: &str) -> Option<&'static str> {
+    match juego {
+        "Grand Theft Auto VI" => Some("Explorando Vice City"),
+        _ => None,
+    }
+}
+
 /// Qué publicar: con qué aplicación de Discord y qué actividad. `None` = nada.
 pub fn plan(
     juego: Option<&Juego>,
@@ -37,18 +62,18 @@ pub fn plan(
     modo: &str,
     inicio: u64,
 ) -> Option<(String, Actividad)> {
-    let consola = if ps5 {
-        "PlayStation 5"
+    let (consola, corto) = if ps5 {
+        ("PlayStation 5", "PS5")
     } else {
-        "PlayStation 4"
+        ("PlayStation 4", "PS4")
     };
     if let Some(e) = oficial {
         // Discord ya pone «Jugando a <juego>» con el nombre de la aplicación.
         return Some((
             e.id.clone(),
             Actividad {
-                detalles: format!("En {consola}"),
-                estado: modo.to_owned(),
+                detalles: frase(&e.nombre).map_or_else(|| format!("En {consola}"), str::to_owned),
+                estado: format!("{corto} · {modo}"),
                 inicio,
                 imagen: e.url_icono(),
                 texto_imagen: Some(e.nombre.clone()),
@@ -76,9 +101,11 @@ pub fn plan(
 
 impl Presencia {
     /// `app_id_propio`: aplicación propia (opcional) para el menú y juegos que Discord no
-    /// conoce.
-    pub fn nueva(app_id_propio: String) -> Presencia {
+    /// conoce. `juego_fijo`: el que se muestra si la consola no dice ninguno
+    /// (ver [`juego_fijo_de`]).
+    pub fn nueva(app_id_propio: String, juego_fijo: Option<String>) -> Presencia {
         let propio = Some(app_id_propio.trim().to_owned()).filter(|s| !s.is_empty());
+        let fijo = juego_fijo.map(|titulo| Juego { titulo, id: None });
         let (tx, rx) = channel::<Orden>();
         let _ = std::thread::Builder::new()
             .name("plus-discord".into())
@@ -116,15 +143,19 @@ impl Presencia {
                     if ip.is_none() {
                         *ip = consola::buscar(*ps5);
                     }
-                    let juego = ip.and_then(|ip| consola::juego_en_curso(ip, *ps5));
-                    let titulo = juego.as_ref().map(|j| j.titulo.clone());
-                    if titulo != ultimo_juego {
+                    let de_consola = ip.and_then(|ip| consola::juego_en_curso(ip, *ps5));
+                    let titulo = de_consola.as_ref().map(|j| j.titulo.clone());
+                    if titulo != ultimo_juego || mostrado.is_none() {
                         tracing::info!(
                             "plus: la consola dice: {}",
-                            titulo.as_deref().unwrap_or("en el menú")
+                            titulo.as_deref().unwrap_or(match &fijo {
+                                Some(_) => "nada (muestro el juego fijo de Ajustes)",
+                                None => "en el menú",
+                            })
                         );
                         ultimo_juego = titulo;
                     }
+                    let juego = de_consola.or_else(|| fijo.clone());
                     let cat = catalogo.get_or_insert_with(crate::catalogo::cargar);
                     let oficial = juego.as_ref().and_then(|j| cat.buscar(&j.titulo));
                     let nuevo = plan(
@@ -215,7 +246,17 @@ mod tests {
         };
         let (app, a) = plan(Some(&j), Some(&gta()), Some("999"), true, "Remote Play", 5).unwrap();
         assert_eq!(app, "1445160676522856458");
-        assert_eq!(a.detalles, "En PlayStation 5");
+        // Como GTA-VI-RPC.
+        assert_eq!(a.detalles, "Explorando Vice City");
+        assert_eq!(a.estado, "PS5 · Remote Play");
+        let otro = Entrada {
+            id: "1".into(),
+            nombre: "Astro Bot".into(),
+            icono: None,
+        };
+        let (_, a2) = plan(None, Some(&otro), None, false, "Capturadora", 5).unwrap();
+        assert_eq!(a2.detalles, "En PlayStation 4");
+        assert_eq!(a2.estado, "PS4 · Capturadora");
         assert_eq!(a.texto_imagen.as_deref(), Some("Grand Theft Auto VI"));
         assert!(a
             .imagen
@@ -237,6 +278,15 @@ mod tests {
         assert_eq!(menu.detalles, "En el menú de la PlayStation 5");
         assert!(plan(Some(&j), None, None, true, "x", 5).is_none());
         assert!(plan(None, None, Some("no-numerico"), true, "x", 5).is_none());
+    }
+
+    #[test]
+    fn juego_fijo_como_gta_vi_rpc() {
+        assert_eq!(juego_fijo_de("").as_deref(), Some("Grand Theft Auto VI"));
+        assert_eq!(juego_fijo_de("  "), juego_fijo_de(""));
+        assert_eq!(juego_fijo_de("Astro Bot ").as_deref(), Some("Astro Bot"));
+        assert_eq!(juego_fijo_de("-"), None);
+        assert_eq!(juego_fijo_de("Ninguno"), None);
     }
 }
 
