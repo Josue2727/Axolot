@@ -58,6 +58,8 @@ pub const STEAM_VIRTUAL_CONTROLLER_IDS: &[(u16, u16)] = &[(0x28de, 0x11ff)];
 pub enum DeviceId {
     /// gilrs/XInput-Gerät (GamepadId aus gilrs).
     Gilrs(u32),
+    /// Extra: mando leído con SDL3 (SDL_JoystickID), ver `crate::sdl`.
+    Sdl(u32),
     /// Natives HID-Gerät aus dualsense.rs (Pfad des hidapi-Handles).
     NativeDualSense(String),
 }
@@ -143,7 +145,9 @@ struct RumbleCmd {
 
 /// gilrs-basierter Gamepad-Manager — Port von `ControllerManager`.
 pub struct GamepadManager {
-    gilrs: Arc<Mutex<Gilrs>>,
+    /// Extra: mandos por SDL3 como PS-WRAP/chiaki-ng. Si está, gilrs no se usa.
+    sdl: Option<Arc<crate::sdl::Sdl>>,
+    gilrs: Option<Arc<Mutex<Gilrs>>>,
     states: Arc<Mutex<HashMap<DeviceId, ControllerState>>>,
     infos: Arc<Mutex<HashMap<DeviceId, GamepadDeviceInfo>>>,
     mic_pushed: Arc<Mutex<HashMap<DeviceId, bool>>>,
@@ -157,11 +161,28 @@ pub struct GamepadManager {
 impl GamepadManager {
     /// Port von `ControllerManager::ControllerManager()` (SDL_Init-Teil).
     pub fn new() -> Result<Self, InputError> {
-        let gilrs = Gilrs::new().map_err(|e| InputError::Gilrs(e.to_string()))?;
+        // Extra: primero SDL3 (lo que usan PS-WRAP y chiaki-ng); gilrs solo si falta.
+        let sdl = match crate::sdl::Sdl::iniciar() {
+            Ok(sdl) => {
+                tracing::info!("mandos: SDL3 {} (como PS-WRAP y chiaki-ng)", sdl.version());
+                Some(Arc::new(sdl))
+            }
+            Err(motivo) => {
+                tracing::info!("mandos: gilrs ({motivo})");
+                None
+            }
+        };
+        let gilrs = match sdl {
+            Some(_) => None,
+            None => Some(Arc::new(Mutex::new(
+                Gilrs::new().map_err(|e| InputError::Gilrs(e.to_string()))?,
+            ))),
+        };
         // Unbounded reicht: Rumble-Kommandos sind selten und klein.
         let (rumble_tx, rumble_rx) = mpsc::channel();
         Ok(Self {
-            gilrs: Arc::new(Mutex::new(gilrs)),
+            sdl,
+            gilrs,
             states: Arc::new(Mutex::new(HashMap::new())),
             infos: Arc::new(Mutex::new(HashMap::new())),
             mic_pushed: Arc::new(Mutex::new(HashMap::new())),
@@ -202,13 +223,60 @@ impl GamepadManager {
     /// GamepadEvents. Aufrufbar aus jedem Thread.
     pub fn poll(&self) -> Vec<GamepadEvent> {
         let mut events = Vec::new();
-        let mut gilrs = self
-            .gilrs
-            .lock()
-            .expect("gilrs mutex poisoned (thread panicking while polling?)");
         let mut dirty: Vec<DeviceId> = Vec::new();
 
-        while let Some(Event { id, event, .. }) = gilrs.next_event() {
+        // Extra: novedades del hilo de SDL3 (mismo tratamiento que los eventos de gilrs).
+        if let Some(sdl) = &self.sdl {
+            for novedad in sdl.novedades() {
+                match novedad {
+                    crate::sdl::Novedad::Conectado { id, info, estado } => {
+                        let device = DeviceId::Sdl(id);
+                        let state = self.traducir(&device, estado);
+                        self.states
+                            .lock()
+                            .expect("states poisoned")
+                            .insert(device.clone(), state);
+                        self.infos
+                            .lock()
+                            .expect("infos poisoned")
+                            .insert(device.clone(), info.clone());
+                        events.push(GamepadEvent::Connected {
+                            device,
+                            info,
+                            state,
+                        });
+                    }
+                    crate::sdl::Novedad::Desconectado(id) => {
+                        let device = DeviceId::Sdl(id);
+                        self.states.lock().expect("states poisoned").remove(&device);
+                        self.infos.lock().expect("infos poisoned").remove(&device);
+                        self.atajos.lock().expect("atajos poisoned").remove(&device);
+                        events.push(GamepadEvent::Disconnected(device));
+                    }
+                    crate::sdl::Novedad::Estado { id, estado } => {
+                        let device = DeviceId::Sdl(id);
+                        let state = self.traducir(&device, estado);
+                        let mut states = self.states.lock().expect("states poisoned");
+                        if states.get(&device).is_none_or(|old| !old.equals(&state)) {
+                            states.insert(device.clone(), state);
+                            if !dirty.contains(&device) {
+                                dirty.push(device);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut guard = self.gilrs.as_ref().map(|g| {
+            g.lock()
+                .expect("gilrs mutex poisoned (thread panicking while polling?)")
+        });
+        // Extra: con SDL3 no hay gilrs y este bucle no hace nada.
+        while let Some((gilrs, Event { id, event, .. })) = guard
+            .as_deref_mut()
+            .and_then(|g| g.next_event().map(move |ev| (g, ev)))
+        {
             let device = DeviceId::Gilrs(usize::from(id) as u32);
             match event {
                 EventType::Connected => {
@@ -319,7 +387,10 @@ impl GamepadManager {
 
         // Rumble-Kommandos abarbeiten (rumble braucht &mut Gilrs).
         for cmd in self.take_rumble_cmds() {
-            if let Err(err) = self.apply_rumble(&mut gilrs, &cmd) {
+            let Some(gilrs) = guard.as_deref_mut() else {
+                continue;
+            };
+            if let Err(err) = self.apply_rumble(gilrs, &cmd) {
                 tracing::warn!("Rumble fehlgeschlagen für {:?}: {}", cmd.device, err);
             }
         }
@@ -376,6 +447,11 @@ impl GamepadManager {
     /// Port von `Controller::SetRumble()` (nur gilrs-Geräte; DualSense wird
     /// in dualsense.rs nativ bedient, dort gibt es auch die Intensität).
     pub fn set_rumble(&self, device: &DeviceId, left: u8, right: u8, duration_ms: u32) {
+        // Extra: los mandos de SDL3 vibran desde su propio hilo.
+        if let (DeviceId::Sdl(id), Some(sdl)) = (device, &self.sdl) {
+            sdl.vibrar(*id, left, right, duration_ms);
+            return;
+        }
         let _ = self.rumble_tx.send(RumbleCmd {
             device: device.clone(),
             left,
@@ -384,7 +460,7 @@ impl GamepadManager {
         });
         // Ohne laufenden Poll-Thread sofort abarbeiten.
         if !self.running.load(Ordering::Relaxed) {
-            if let Ok(mut gilrs) = self.gilrs.try_lock() {
+            if let Some(Ok(mut gilrs)) = self.gilrs.as_ref().map(|g| g.try_lock()) {
                 for cmd in self.take_rumble_cmds() {
                     let _ = self.apply_rumble(&mut gilrs, &cmd);
                 }
@@ -416,7 +492,8 @@ impl GamepadManager {
     {
         self.running.store(true, Ordering::Relaxed);
         let manager = Self {
-            gilrs: Arc::clone(&self.gilrs),
+            sdl: self.sdl.clone(),
+            gilrs: self.gilrs.clone(),
             states: Arc::clone(&self.states),
             infos: Arc::clone(&self.infos),
             mic_pushed: Arc::clone(&self.mic_pushed),
