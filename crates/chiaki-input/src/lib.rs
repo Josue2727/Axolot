@@ -20,6 +20,8 @@ pub mod atajos;
 pub mod dualsense;
 pub mod gamepad;
 pub mod keyboard;
+// Extra: háptica → vibración, compartida por el stream y el modo mando de la capturadora.
+pub mod rumble;
 // Extra: FFI con SDL3.dll (cargada en tiempo de ejecución), única excepción a deny(unsafe_code).
 #[allow(unsafe_code)]
 pub mod sdl;
