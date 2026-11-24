@@ -20,6 +20,9 @@ pub mod atajos;
 pub mod dualsense;
 pub mod gamepad;
 pub mod keyboard;
+// Extra: FFI con SDL3.dll (cargada en tiempo de ejecución), única excepción a deny(unsafe_code).
+#[allow(unsafe_code)]
+pub mod sdl;
 pub mod vigem;
 
 pub use dualsense::haptics::HapticsPlayer;
