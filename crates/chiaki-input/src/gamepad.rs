@@ -473,6 +473,16 @@ pub fn axis_to_i16(value: f32) -> i16 {
     v.clamp(i16::MIN as i32, i16::MAX as i32) as i16
 }
 
+/// Extra: eje de stick de gilrs → valor para la PS. gilrs da los ejes Y con arriba = positivo;
+/// el protocolo de la PS (como SDL, el teclado y el DualSense) usa arriba = negativo. Sin
+/// invertirlos, con mandos Xbox/8BitDo mirar o caminar hacia arriba iba hacia abajo.
+pub fn stick_for_ps(axis: gilrs::Axis, value: f32) -> i16 {
+    match axis {
+        gilrs::Axis::LeftStickY | gilrs::Axis::RightStickY => axis_to_i16(-value),
+        _ => axis_to_i16(value),
+    }
+}
+
 /// Optionaler Deadzone-Rescale (C++ macht das nicht: Default 0.0 = 1:1).
 pub fn apply_deadzone(value: f32, deadzone: f32) -> f32 {
     if deadzone <= 0.0 || deadzone >= 1.0 {
@@ -543,7 +553,7 @@ pub fn build_state(gp: &Gamepad<'_>) -> ControllerState {
         (gilrs::Axis::RightStickY, 3),
     ] {
         if let Some(data) = gp.axis_data(axis) {
-            let v = axis_to_i16(data.value());
+            let v = stick_for_ps(axis, data.value());
             match setter {
                 0 => state.left_x = v,
                 1 => state.left_y = v,
@@ -568,6 +578,21 @@ mod tests {
         assert_eq!(axis_to_i16(-1.0), -32767);
         // 0.5 -> 16383.5 -> 16383 (C-Cast-Semantik, truncation)
         assert_eq!(axis_to_i16(0.5), 16383);
+    }
+
+    #[test]
+    fn stick_arriba_es_negativo_como_en_la_ps() {
+        use gilrs::Axis;
+        // gilrs: arriba = +1. PS/SDL/teclado/DualSense: arriba = negativo.
+        assert_eq!(stick_for_ps(Axis::LeftStickY, 1.0), -32767);
+        assert_eq!(stick_for_ps(Axis::RightStickY, 1.0), -32767);
+        assert_eq!(stick_for_ps(Axis::LeftStickY, -1.0), 32767);
+        assert_eq!(stick_for_ps(Axis::LeftStickY, 0.0), 0);
+        // X no cambia: derecha = positivo en ambos.
+        assert_eq!(stick_for_ps(Axis::LeftStickX, 1.0), 32767);
+        assert_eq!(stick_for_ps(Axis::RightStickX, -1.0), -32767);
+        // Igual que el DualSense con el stick arriba del todo (byte 0).
+        assert!(crate::dualsense::stick_to_i16(0) < 0);
     }
 
     #[test]
