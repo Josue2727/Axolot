@@ -130,6 +130,11 @@ fn pasar(
             let lector: IAudioCaptureClient = cap.GetService()?;
             let bloque = usize::from((*fmt).nBlockAlign);
             let tasa = (*fmt).nSamplesPerSec;
+            let etiqueta = (*fmt).wFormatTag;
+            // WAVEFORMATEXTENSIBLE: el tipo real está en SubFormat (Data1 en el byte 24).
+            let sub = (etiqueta == FORMATO_EXTENSIBLE && (*fmt).cbSize >= 22)
+                .then(|| std::ptr::read_unaligned((fmt as *const u8).add(24).cast::<u32>()));
+            let muestra = tipo_muestra(etiqueta, (*fmt).wBitsPerSample, sub);
             let mut sal = abrir_salida(en, fmt)?;
             let tope = fotogramas_en(COLA_MAX_MS, tasa);
             stats.tasa = tasa;
@@ -165,6 +170,14 @@ fn pasar(
                                 .ReleaseBuffer(n, AUDCLNT_BUFFERFLAGS_SILENT.0 as u32)?;
                         } else {
                             std::ptr::copy_nonoverlapping(datos, p, n as usize * bloque);
+                            let g = ganancia(c.volumen.load(Ordering::Relaxed));
+                            if g < 1.0 {
+                                escalar(
+                                    std::slice::from_raw_parts_mut(p, n as usize * bloque),
+                                    muestra,
+                                    g,
+                                );
+                            }
                             sal.render.ReleaseBuffer(n, 0)?;
                         }
                         Ok(true)
@@ -247,9 +260,110 @@ pub fn hilo(c: Arc<Compartido>) {
     }
 }
 
+/// `WAVE_FORMAT_EXTENSIBLE`.
+const FORMATO_EXTENSIBLE: u16 = 0xFFFE;
+
+/// Paso del volumen (← → en el menú, + y − en el teclado).
+pub const PASO_VOLUMEN: u32 = 10;
+
+/// Sube o baja el volumen un paso, entre 0 y 100 %.
+pub fn cambiar_volumen(v: u32, mas: bool) -> u32 {
+    if mas {
+        (v + PASO_VOLUMEN).min(100)
+    } else {
+        v.saturating_sub(PASO_VOLUMEN)
+    }
+}
+
+/// Volumen (0–100 %) → factor de amplitud. Curva cuadrática: cada paso se oye parecido.
+pub fn ganancia(v: u32) -> f32 {
+    let x = v.min(100) as f32 / 100.0;
+    x * x
+}
+
+/// Tipo de muestra del formato compartido de WASAPI (casi siempre float de 32 bits).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Muestra {
+    F32,
+    I16,
+    /// Otro formato: el volumen no se toca (se oye al 100 %).
+    Otra,
+}
+
+/// `etiqueta` = wFormatTag; `sub` = Data1 de SubFormat si es EXTENSIBLE.
+pub fn tipo_muestra(etiqueta: u16, bits: u16, sub: Option<u32>) -> Muestra {
+    let real = if etiqueta == FORMATO_EXTENSIBLE {
+        sub.unwrap_or(0)
+    } else {
+        u32::from(etiqueta)
+    };
+    match (real, bits) {
+        (3, 32) => Muestra::F32,
+        (1, 16) => Muestra::I16,
+        _ => Muestra::Otra,
+    }
+}
+
+/// Aplica la ganancia a un búfer de audio intercalado.
+pub fn escalar(buf: &mut [u8], m: Muestra, g: f32) {
+    match m {
+        Muestra::F32 => {
+            for c in buf.as_chunks_mut::<4>().0 {
+                *c = (f32::from_le_bytes(*c) * g).to_le_bytes();
+            }
+        }
+        Muestra::I16 => {
+            for c in buf.as_chunks_mut::<2>().0 {
+                *c = ((f32::from(i16::from_le_bytes(*c)) * g).round() as i16).to_le_bytes();
+            }
+        }
+        Muestra::Otra => {}
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn volumen_por_pasos_y_curva() {
+        assert_eq!(cambiar_volumen(100, true), 100);
+        assert_eq!(cambiar_volumen(100, false), 90);
+        assert_eq!(cambiar_volumen(5, false), 0);
+        assert_eq!(ganancia(100), 1.0);
+        assert_eq!(ganancia(0), 0.0);
+        assert!((ganancia(50) - 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn reconoce_el_formato_y_escala() {
+        assert_eq!(tipo_muestra(3, 32, None), Muestra::F32);
+        assert_eq!(tipo_muestra(0xFFFE, 32, Some(3)), Muestra::F32);
+        assert_eq!(
+            tipo_muestra(0xFFFE, 32, Some(1)),
+            Muestra::Otra,
+            "PCM de 32 bits"
+        );
+        assert_eq!(tipo_muestra(1, 16, None), Muestra::I16);
+        assert_eq!(tipo_muestra(0xFFFE, 16, Some(1)), Muestra::I16);
+        let mut f: Vec<u8> = [0.5f32, -1.0]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        escalar(&mut f, Muestra::F32, 0.5);
+        assert_eq!(f32::from_le_bytes(f[..4].try_into().unwrap()), 0.25);
+        assert_eq!(f32::from_le_bytes(f[4..].try_into().unwrap()), -0.5);
+        let mut i: Vec<u8> = [1000i16, -32768]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        escalar(&mut i, Muestra::I16, 0.5);
+        assert_eq!(i16::from_le_bytes([i[0], i[1]]), 500);
+        assert_eq!(i16::from_le_bytes([i[2], i[3]]), -16384);
+        let mut o = vec![1u8, 2, 3];
+        escalar(&mut o, Muestra::Otra, 0.1);
+        assert_eq!(o, vec![1, 2, 3]);
+    }
 
     #[test]
     fn cola_de_audio_acotada() {

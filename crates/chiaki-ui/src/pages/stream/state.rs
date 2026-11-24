@@ -1101,6 +1101,11 @@ impl StreamUiState {
         if chiaki_input::atajos::tomar_menu() && self.stage == Stage::Streaming {
             self.toggle_panel();
         }
+        if chiaki_input::atajos::tomar_captura() && self.stage == Stage::Streaming {
+            crate::plus::avisar(
+                "Select + LB hace capturas con la capturadora. Aquí usa Select + Y (Crear) de la PS5",
+            );
+        }
         let mando = self.backend.controllers().active_controller_state();
         if self.panel_open {
             let nuevo = mando.buttons & !self.panel_previo;

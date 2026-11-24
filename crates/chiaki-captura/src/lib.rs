@@ -8,13 +8,14 @@ pub mod audio;
 pub mod capa;
 pub mod dispositivo;
 pub mod formato;
+pub mod foto;
 pub mod mando;
 pub mod menu;
 pub mod pantalla;
 pub mod video;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -100,6 +101,8 @@ pub struct Compartido {
     pub audio_id: Mutex<Option<String>>,
     pub audio_estado: Mutex<String>,
     pub silencio: AtomicBool,
+    /// Volumen del audio de la consola, 0–100 %.
+    pub volumen: AtomicU32,
     pub parar: AtomicBool,
     pub nuevo: Evento,
     pub capturados: AtomicU64,
@@ -113,6 +116,7 @@ impl Compartido {
             audio_id: Mutex::new(None),
             audio_estado: Mutex::new(String::new()),
             silencio: AtomicBool::new(false),
+            volumen: AtomicU32::new(100),
             parar: AtomicBool::new(false),
             nuevo: Evento::nuevo()?,
             capturados: AtomicU64::new(0),

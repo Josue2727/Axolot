@@ -4,10 +4,10 @@
 //! recoge avisos para sus toasts.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::marcas::{self, Origen};
 use crate::obs::{self, Atajo, Escena, Perfil, ESCENA_CHIAKI};
@@ -85,6 +85,8 @@ pub struct Grabacion {
     avisos: Mutex<Receiver<Aviso>>,
     /// 0 = aún no se sabe, 1 = sin grabar, 2 = grabando (lo refresca el hilo).
     grabando: Arc<AtomicU8>,
+    /// Segundos Unix del inicio de la grabación de chiaki (0 = ninguna).
+    desde: Arc<AtomicU64>,
 }
 
 /// Cada cuánto el hilo mira en el registro de OBS si está grabando.
@@ -602,6 +604,8 @@ impl Grabacion {
         let (avisar, avisos) = channel::<Aviso>();
         let grabando = Arc::new(AtomicU8::new(0));
         let estado = Arc::clone(&grabando);
+        let desde = Arc::new(AtomicU64::new(0));
+        let desde_hilo = Arc::clone(&desde);
         let _ = std::thread::Builder::new()
             .name("plus-grabacion".into())
             .spawn(move || {
@@ -664,12 +668,18 @@ impl Grabacion {
                         refrescado = Some(Instant::now());
                         e.refrescar_estado();
                     }
+                    let s = e
+                        .grabando_desde
+                        .and_then(|d| d.duration_since(UNIX_EPOCH).ok())
+                        .map_or(0, |d| d.as_secs());
+                    desde_hilo.store(s, Ordering::Relaxed);
                 }
             });
         Grabacion {
             tx,
             avisos: Mutex::new(avisos),
             grabando,
+            desde,
         }
     }
 
@@ -689,6 +699,14 @@ impl Grabacion {
     /// Menú rápido: empezar o parar la grabación.
     pub fn alternar_grabacion(&self) {
         let _ = self.tx.send(Orden::AlternarGrabacion);
+    }
+
+    /// Desde cuándo graba la partida (si la grabación la empezó o la retomó chiaki).
+    pub fn grabando_desde(&self) -> Option<SystemTime> {
+        match self.desde.load(Ordering::Relaxed) {
+            0 => None,
+            s => Some(UNIX_EPOCH + Duration::from_secs(s)),
+        }
     }
 
     /// ¿OBS está grabando? `None` mientras aún no se sabe.
