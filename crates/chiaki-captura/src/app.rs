@@ -479,6 +479,66 @@ fn aviso_de_estado(
     }
 }
 
+/// Sin imagen de la PS5 durante este tiempo (apagada o en reposo) = la grabación se pausa.
+const PAUSA_SIN_IMAGEN: Duration = Duration::from_secs(120);
+/// Margen para que OBS confirme que paró antes de suponer que alguien la volvió a encender.
+const MARGEN_OBS: Duration = Duration::from_secs(20);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CambioGrabacion {
+    Pausar,
+    Reanudar,
+}
+
+/// Grabar solo mientras se juega: para la grabación tras [`PAUSA_SIN_IMAGEN`] sin imagen y la
+/// vuelve a poner cuando vuelve la imagen (solo si la paró esto, no si la paró el jugador).
+#[derive(Debug, Default)]
+struct PausaAuto {
+    sin_imagen_desde: Option<Instant>,
+    pausada_en: Option<Instant>,
+}
+
+impl PausaAuto {
+    fn paso(
+        &mut self,
+        sin_imagen: bool,
+        grabando: Option<bool>,
+        ahora: Instant,
+    ) -> Option<CambioGrabacion> {
+        if sin_imagen {
+            let desde = *self.sin_imagen_desde.get_or_insert(ahora);
+            if self.pausada_en.is_none()
+                && grabando == Some(true)
+                && ahora.duration_since(desde) >= PAUSA_SIN_IMAGEN
+            {
+                self.pausada_en = Some(ahora);
+                return Some(CambioGrabacion::Pausar);
+            }
+            return None;
+        }
+        self.sin_imagen_desde = None;
+        let pausada = self.pausada_en?;
+        match grabando {
+            Some(false) => {
+                self.pausada_en = None;
+                Some(CambioGrabacion::Reanudar)
+            }
+            // OBS sigue grabando mucho después de pausar: la encendió el jugador.
+            Some(true) if ahora.duration_since(pausada) >= MARGEN_OBS => {
+                self.pausada_en = None;
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// El jugador tocó «Grabar»: manda lo que decida (y el plazo sin imagen empieza de nuevo).
+    fn manual(&mut self) {
+        self.pausada_en = None;
+        self.sin_imagen_desde = None;
+    }
+}
+
 /// ¿No hay imagen de la consola (sin capturadora o sin señal)?
 fn sin_imagen(
     estado: &EstadoVideo,
@@ -701,6 +761,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     // Estadísticas: (desde, mostrados, latencia acumulada, capturados) al empezar el intervalo.
     let mut intervalo = (inicio, 0u64, Duration::ZERO, 0u64);
     let mut stats_txt = String::new();
+    let mut pausa = PausaAuto::default();
 
     while !salir {
         // SAFETY: espera de mensajes/evento con handles válidos.
@@ -807,7 +868,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     menu_rapido.abierto = false;
                 }
                 Accion::Grabar => match grabar {
-                    Some(g) => g.alternar_grabacion(),
+                    Some(g) => {
+                        pausa.manual();
+                        g.alternar_grabacion();
+                    }
                     None => toast = Some("Grabación desactivada en la prueba".to_owned()),
                 },
                 Accion::Streamer => {
@@ -1018,6 +1082,28 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         if temporal.as_ref().is_some_and(|(_, hasta)| ahora >= *hasta) {
             temporal = None;
         }
+        // Grabar solo mientras se juega: sin imagen de la PS5 un rato, la grabación se para y
+        // vuelve sola con la imagen (no se graban horas de pantalla negra).
+        if let Some(g) = grabar {
+            let sin = sin_imagen(&estado, ultimo_fotograma, desde_captura, ahora);
+            if let Some(cambio) = pausa.paso(sin, g.grabando(), ahora) {
+                g.alternar_grabacion();
+                let texto = match cambio {
+                    CambioGrabacion::Pausar => {
+                        "PS5 sin imagen: grabación en pausa (sigue sola al volver)"
+                    }
+                    CambioGrabacion::Reanudar => "Vuelve la imagen: sigo grabando la partida",
+                };
+                tracing::info!("captura: {texto}");
+                temporal = Some((
+                    Aviso {
+                        texto: texto.to_owned(),
+                        centrado: false,
+                    },
+                    ahora + Duration::from_secs(4),
+                ));
+            }
+        }
         // Estadísticas (F4): se recalculan una vez por segundo.
         if cfg.estadisticas && ahora.duration_since(intervalo.0) >= Duration::from_secs(1) {
             let capturados = c.capturados.load(Ordering::Relaxed);
@@ -1201,6 +1287,61 @@ mod tests {
         assert_eq!(tecla_de_menu(VK_RIGHT), Some(TeclaMenu::Derecha));
     }
     use crate::formato::{Modo, Sub};
+
+    #[test]
+    fn graba_solo_mientras_hay_partida() {
+        let t0 = Instant::now();
+        let s = |n: u64| t0 + Duration::from_secs(n);
+        let mut p = PausaAuto::default();
+        // Cortes cortos (menú de reposo, cambio de entrada) no paran nada.
+        assert_eq!(p.paso(true, Some(true), s(0)), None);
+        assert_eq!(p.paso(true, Some(true), s(119)), None);
+        assert_eq!(p.paso(false, Some(true), s(120)), None);
+        // 2 min sin imagen grabando: pausa una sola vez.
+        assert_eq!(p.paso(true, Some(true), s(200)), None);
+        assert_eq!(
+            p.paso(true, Some(true), s(320)),
+            Some(CambioGrabacion::Pausar)
+        );
+        assert_eq!(p.paso(true, Some(true), s(321)), None);
+        assert_eq!(p.paso(true, Some(false), s(400)), None);
+        // Vuelve la imagen: sigue grabando sola.
+        assert_eq!(
+            p.paso(false, Some(false), s(500)),
+            Some(CambioGrabacion::Reanudar)
+        );
+        assert_eq!(p.paso(false, Some(true), s(501)), None);
+    }
+
+    #[test]
+    fn la_pausa_respeta_al_jugador() {
+        let t0 = Instant::now();
+        let s = |n: u64| t0 + Duration::from_secs(n);
+        // Sin grabar (la paró el jugador): ni pausa ni reanuda.
+        let mut p = PausaAuto::default();
+        assert_eq!(p.paso(true, Some(false), s(0)), None);
+        assert_eq!(p.paso(true, Some(false), s(500)), None);
+        assert_eq!(p.paso(false, Some(false), s(501)), None);
+        // Pausada sola, pero el jugador pulsa «Grabar» sin imagen: el plazo empieza de nuevo.
+        let mut p = PausaAuto::default();
+        p.paso(true, Some(true), s(0));
+        assert_eq!(
+            p.paso(true, Some(true), s(130)),
+            Some(CambioGrabacion::Pausar)
+        );
+        p.manual();
+        assert_eq!(p.paso(true, Some(true), s(140)), None);
+        assert_eq!(p.paso(true, Some(true), s(200)), None);
+        // Al volver la imagen no se toca lo que eligió.
+        assert_eq!(p.paso(false, Some(true), s(210)), None);
+        // OBS no llegó a parar (atajo perdido): tras el margen se deja como está.
+        let mut p = PausaAuto::default();
+        p.paso(true, Some(true), s(0));
+        p.paso(true, Some(true), s(120));
+        assert_eq!(p.paso(false, Some(true), s(125)), None);
+        assert_eq!(p.paso(false, Some(true), s(141)), None);
+        assert_eq!(p.paso(false, Some(false), s(150)), None);
+    }
 
     #[test]
     fn avisos_segun_la_senal() {
