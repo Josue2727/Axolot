@@ -1,16 +1,25 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
-//! Clips en vertical para TikTok / Reels / Shorts: 1080×1920, 60 fps, H.264 + AAC, con la imagen
-//! del juego entera sobre un fondo difuminado del mismo video (o ampliada / recortada).
-//! Usa el ffmpeg que ya hay en el equipo (ShareX) y el codificador H.264 de la Radeon (AMF);
-//! si falla, libx264.
+//! Versiones de cada clip para redes:
+//!
+//! - Vertical para TikTok / Reels / YouTube Shorts: 1080×1920, 60 fps, H.264 + AAC. Por
+//!   defecto a pantalla completa (el centro de la imagen, sin bandas); también con el juego
+//!   entero o ampliado sobre un fondo difuminado.
+//! - YouTube (16:9): subido a 2560×1440, porque YouTube da más calidad a los videos 1440p que
+//!   a los 1080p.
+//!
+//! Al ampliar se enfoca con CAS (la misma nitidez AMD del visor). Usa el ffmpeg que ya hay en
+//! el equipo (ShareX) y el codificador H.264 de la Radeon (AMF); si falla, libx264.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 pub const CARPETA: &str = r"D:\Videos\OBS\TikTok";
+pub const CARPETA_YOUTUBE: &str = r"D:\Videos\OBS\YouTube";
 const ANCHO: u32 = 1080;
 const ALTO: u32 = 1920;
+/// Nitidez al ampliar (filtro `cas` de ffmpeg, 0–1).
+const NITIDEZ: &str = "cas=strength=0.45";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Encuadre {
@@ -18,12 +27,14 @@ pub enum Encuadre {
     Completo,
     /// Imagen al 150 % (recorta los lados) sobre el fondo difuminado.
     Ampliado,
-    /// Solo el centro de la imagen a pantalla completa (sin fondo).
+    /// Pantalla completa: el centro de la imagen llena todo el vertical (sin bandas).
     Recorte,
 }
 
 impl Encuadre {
-    pub const TODOS: [Encuadre; 3] = [Encuadre::Completo, Encuadre::Ampliado, Encuadre::Recorte];
+    /// En el orden del menú: primero el de por defecto.
+    pub const TODOS: [Encuadre; 3] = [Encuadre::Recorte, Encuadre::Completo, Encuadre::Ampliado];
+    pub const POR_DEFECTO: Encuadre = Encuadre::Recorte;
 
     pub fn nombre(self) -> &'static str {
         match self {
@@ -103,8 +114,65 @@ pub fn filtro_video(e: Encuadre) -> String {
             ANCHO * 3 / 2
         )),
         Encuadre::Recorte => format!(
-            "[0:v]crop=trunc(ih*9/16/2)*2:ih,scale={ANCHO}:{ALTO}:flags=lanczos,setsar=1,format=yuv420p[v]"
+            "[0:v]crop=trunc(ih*9/16/2)*2:ih,scale={ANCHO}:{ALTO}:flags=lanczos,{NITIDEZ},\
+             setsar=1,format=yuv420p[v]"
         ),
+    }
+}
+
+/// Para qué red es la versión.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Destino {
+    /// 1080×1920 para TikTok, Reels y YouTube Shorts.
+    Vertical(Encuadre),
+    /// 16:9 a 2560×1440 para YouTube.
+    Youtube,
+}
+
+impl Destino {
+    fn filtro(self) -> String {
+        match self {
+            Destino::Vertical(e) => filtro_video(e),
+            Destino::Youtube => {
+                format!("[0:v]scale=2560:1440:flags=lanczos,{NITIDEZ},setsar=1,format=yuv420p[v]")
+            }
+        }
+    }
+
+    /// H.264 con la Radeon (AMF) o con libx264. YouTube pide unos 24 Mb/s a 1440p60.
+    fn video(self, hardware: bool) -> &'static [&'static str] {
+        match (self, hardware) {
+            (Destino::Vertical(_), true) => &[
+                "-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak", "-b:v", "16M",
+                "-maxrate", "24M", "-bufsize", "32M",
+            ],
+            (Destino::Vertical(_), false) => &[
+                "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate", "24M",
+                "-bufsize", "32M",
+            ],
+            (Destino::Youtube, true) => &[
+                "-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak", "-b:v", "30M",
+                "-maxrate", "45M", "-bufsize", "60M",
+            ],
+            (Destino::Youtube, false) => &[
+                "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "45M",
+                "-bufsize", "60M",
+            ],
+        }
+    }
+
+    pub fn carpeta(self) -> &'static str {
+        match self {
+            Destino::Vertical(_) => CARPETA,
+            Destino::Youtube => CARPETA_YOUTUBE,
+        }
+    }
+
+    fn sufijo(self) -> &'static str {
+        match self {
+            Destino::Vertical(_) => "vertical",
+            Destino::Youtube => "youtube",
+        }
     }
 }
 
@@ -146,11 +214,32 @@ pub fn audio(a: Audio, pistas: usize) -> (Option<String>, String) {
     }
 }
 
-/// Argumentos de ffmpeg para convertir `entrada` → `salida`.
+/// Argumentos de ffmpeg para convertir `entrada` → `salida` en vertical.
 pub fn argumentos(
     entrada: &Path,
     salida: &Path,
     e: Encuadre,
+    a: Audio,
+    pistas: usize,
+    hardware: bool,
+    subtitulos: Option<&str>,
+) -> Vec<OsString> {
+    argumentos_para(
+        entrada,
+        salida,
+        Destino::Vertical(e),
+        a,
+        pistas,
+        hardware,
+        subtitulos,
+    )
+}
+
+/// Argumentos de ffmpeg para convertir `entrada` → `salida` según el destino.
+pub fn argumentos_para(
+    entrada: &Path,
+    salida: &Path,
+    d: Destino,
     a: Audio,
     pistas: usize,
     hardware: bool,
@@ -163,7 +252,7 @@ pub fn argumentos(
     }
     v.push(entrada.into());
     let (fa, etiqueta) = audio(a, pistas);
-    let mut grafo = filtro_video(e);
+    let mut grafo = d.filtro();
     if let Some(srt) = subtitulos {
         // `srt` es un nombre simple: ffmpeg corre en su carpeta (sin escapar rutas de Windows).
         grafo = grafo.replacen("[v]", "[v0]", 1);
@@ -185,18 +274,7 @@ pub fn argumentos(
         s("-map");
         s(&etiqueta);
     }
-    let video: &[&str] = if hardware {
-        &[
-            "-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak", "-b:v", "16M",
-            "-maxrate", "24M", "-bufsize", "32M",
-        ]
-    } else {
-        &[
-            "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate", "24M", "-bufsize",
-            "32M",
-        ]
-    };
-    for x in video {
+    for x in d.video(hardware) {
         s(x);
     }
     for x in [
@@ -231,11 +309,16 @@ pub fn argumentos(
 
 /// `D:\Videos\OBS\TikTok\<nombre> vertical.mp4`.
 pub fn salida_para(entrada: &Path, carpeta: &Path) -> PathBuf {
+    salida_de(entrada, carpeta, "vertical")
+}
+
+/// `<carpeta>\<nombre> <sufijo>.mp4`.
+fn salida_de(entrada: &Path, carpeta: &Path, sufijo: &str) -> PathBuf {
     let base = entrada
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "clip".into());
-    carpeta.join(format!("{base} vertical.mp4"))
+    carpeta.join(format!("{base} {sufijo}.mp4"))
 }
 
 /// Cuántas pistas de audio tiene el archivo (según `ffmpeg -i`).
@@ -287,15 +370,43 @@ pub fn convertir_con(
     en_silencio: bool,
     subtitulos: Option<&Path>,
 ) -> Result<PathBuf, String> {
+    convertir_para(entrada, Destino::Vertical(e), a, en_silencio, subtitulos)
+}
+
+/// Convierte un clip para el destino dado (vertical o YouTube) en su carpeta.
+pub fn convertir_para(
+    entrada: &Path,
+    d: Destino,
+    a: Audio,
+    en_silencio: bool,
+    subtitulos: Option<&Path>,
+) -> Result<PathBuf, String> {
+    convertir_en(
+        entrada,
+        d,
+        a,
+        en_silencio,
+        subtitulos,
+        Path::new(d.carpeta()),
+    )
+}
+
+fn convertir_en(
+    entrada: &Path,
+    d: Destino,
+    a: Audio,
+    en_silencio: bool,
+    subtitulos: Option<&Path>,
+    carpeta: &Path,
+) -> Result<PathBuf, String> {
     let ff = ffmpeg().ok_or(
         "no encontré ffmpeg (viene con ShareX; o instálalo con «winget install Gyan.FFmpeg»)",
     )?;
     if !entrada.is_file() {
         return Err(format!("no existe {}", entrada.display()));
     }
-    let carpeta = PathBuf::from(CARPETA);
-    std::fs::create_dir_all(&carpeta).map_err(|e| format!("{}: {e}", carpeta.display()))?;
-    let salida = salida_para(entrada, &carpeta);
+    std::fs::create_dir_all(carpeta).map_err(|e| format!("{}: {e}", carpeta.display()))?;
+    let salida = salida_de(entrada, carpeta, d.sufijo());
     let pistas = pistas_de_audio(&ff, entrada);
     let mut ultimo_error = String::new();
     for hardware in [true, false] {
@@ -303,10 +414,10 @@ pub fn convertir_con(
         let srt = subtitulos
             .and_then(|p| p.file_name())
             .map(|n| n.to_string_lossy());
-        c.args(argumentos(
+        c.args(argumentos_para(
             entrada,
             &salida,
-            e,
+            d,
             a,
             pistas,
             hardware,
@@ -365,7 +476,12 @@ mod tests {
         }
         assert!(filtro_video(Encuadre::Completo).contains("scale=1080:-2"));
         assert!(filtro_video(Encuadre::Ampliado).contains("scale=1620:-2"));
-        assert!(!filtro_video(Encuadre::Recorte).contains("gblur"));
+        let recorte = filtro_video(Encuadre::Recorte);
+        assert!(!recorte.contains("gblur") && recorte.contains("scale=1080:1920"));
+        assert!(recorte.contains("cas=strength"));
+        // Pantalla completa por defecto, y primero en el menú.
+        assert_eq!(Encuadre::POR_DEFECTO, Encuadre::Recorte);
+        assert_eq!(Encuadre::TODOS[0], Encuadre::POR_DEFECTO);
         assert_eq!(Encuadre::desde("ampliado"), Some(Encuadre::Ampliado));
         assert_eq!(Encuadre::desde("x"), None);
     }
@@ -441,5 +557,60 @@ mod tests {
         );
         assert!(con_subs.contains("[v0]subtitles=f=s.srt:force_style='FontName=Arial Black"));
         assert!(con_subs.contains("-map [v]"));
+    }
+
+    #[test]
+    fn version_para_youtube() {
+        let ent = Path::new(r"D:\v\Clip AV1_1 (reacción).mp4");
+        let sal = salida_de(ent, Path::new(CARPETA_YOUTUBE), Destino::Youtube.sufijo());
+        assert_eq!(
+            sal,
+            Path::new(r"D:\Videos\OBS\YouTube\Clip AV1_1 (reacción) youtube.mp4")
+        );
+        let hw = texto(&argumentos_para(
+            ent,
+            &sal,
+            Destino::Youtube,
+            Audio::JuegoMicro,
+            4,
+            true,
+            None,
+        ));
+        assert!(
+            hw.contains("[0:v]scale=2560:1440:flags=lanczos,cas=strength"),
+            "{hw}"
+        );
+        assert!(hw.contains("-c:v h264_amf") && hw.contains("-b:v 30M"));
+        assert!(hw.contains("sidechaincompress") && hw.contains("-map [v] -map [a]"));
+        assert!(!hw.contains("gblur"));
+        let sw = texto(&argumentos_para(
+            ent,
+            &sal,
+            Destino::Youtube,
+            Audio::Todo,
+            4,
+            false,
+            None,
+        ));
+        assert!(sw.contains("-c:v libx264") && sw.contains("-crf 17"));
+        assert_eq!(Destino::Vertical(Encuadre::Recorte).carpeta(), CARPETA);
+    }
+
+    /// Convierte un clip real (`CHIAKI_CLIP`) a vertical y YouTube en `CHIAKI_SALIDA`.
+    /// `cargo test -p chiaki-plus clip_real -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn clip_real() {
+        let clip = PathBuf::from(std::env::var_os("CHIAKI_CLIP").expect("CHIAKI_CLIP"));
+        let dir = PathBuf::from(std::env::var_os("CHIAKI_SALIDA").expect("CHIAKI_SALIDA"));
+        for d in [Destino::Vertical(Encuadre::POR_DEFECTO), Destino::Youtube] {
+            let t = std::time::Instant::now();
+            let s = convertir_en(&clip, d, Audio::JuegoMicro, true, None, &dir).unwrap();
+            println!(
+                "{d:?}: {} en {:.1} s",
+                s.display(),
+                t.elapsed().as_secs_f64()
+            );
+        }
     }
 }

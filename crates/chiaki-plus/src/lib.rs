@@ -18,6 +18,7 @@ pub mod grabacion;
 pub mod importar;
 pub mod marcas;
 pub mod obs;
+pub mod obs_ws;
 pub mod presencia;
 pub mod proceso;
 pub mod reacciones;

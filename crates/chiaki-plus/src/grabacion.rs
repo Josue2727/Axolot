@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::marcas::{self, Origen};
-use crate::obs::{self, Atajo, Escena, Perfil, ESCENA_CHIAKI};
-use crate::vertical::{self, Audio, Encuadre};
+use crate::obs::{self, Accion, Escena, Perfil, Via, ESCENA_CHIAKI};
+use crate::vertical::{self, Audio, Destino, Encuadre};
 
 /// Qué hacer en esta sesión (se lee de los ajustes al conectar).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,7 +47,7 @@ impl Default for Config {
             grabar_siempre: true,
             clips: true,
             vertical: true,
-            encuadre: Encuadre::Completo,
+            encuadre: Encuadre::POR_DEFECTO,
             audio: Audio::JuegoMicro,
             subtitulos: true,
             idioma: "es",
@@ -102,16 +102,7 @@ pub fn ultimo_clip_del_log(log: &str) -> Option<PathBuf> {
 }
 
 fn log_actual() -> String {
-    std::fs::read_dir(obs::carpeta_obs().join("logs"))
-        .ok()
-        .and_then(|d| {
-            d.flatten()
-                .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
-                .max_by_key(|(t, _)| *t)
-        })
-        .and_then(|(_, p)| std::fs::read(p).ok())
-        .map(|b| String::from_utf8_lossy(&b).into_owned())
-        .unwrap_or_default()
+    obs::registro()
 }
 
 struct Estado {
@@ -145,8 +136,8 @@ impl Estado {
         let _ = self.avisar.send(Aviso { texto, error });
     }
 
-    fn atajo(&self, f: impl Fn(&Perfil) -> Option<Atajo>) -> Option<Atajo> {
-        self.perfil.as_ref().and_then(f)
+    fn ordenar(&self, a: Accion) -> Via {
+        obs::ordenar(a, self.perfil.as_ref())
     }
 
     fn asegurar(&mut self) {
@@ -225,28 +216,37 @@ impl Estado {
             }
             tracing::info!("plus: retomo el OBS que abrió chiaki: {s:?}");
         }
+        // La escena primero: la grabación empieza ya con la imagen de chiaki.
+        obs::cambiar_escena(&self.escena);
+        if s.grabando {
+            obs::reanudar_si_en_pausa(self.perfil.as_ref());
+        }
+        let mut grabando = s.grabando;
         if c.grabar_siempre && !s.grabando {
-            if let Some(a) = self.atajo(|p| p.iniciar_grabacion) {
-                obs::pulsar(a);
+            let v = self.ordenar(Accion::IniciarGrabacion);
+            if v.llego() || v == Via::SinConfirmar {
+                // Sin confirmar también: al salir solo se para si de verdad graba.
                 self.grabacion_mia = true;
                 self.empezo_grabacion();
             }
-        }
-        if c.clips && !s.bufer {
-            if let Some(a) = self.atajo(|p| p.iniciar_bufer) {
-                obs::pulsar(a);
-                self.bufer_mio = true;
+            if v.llego() {
+                grabando = true;
+            } else {
+                self.avisar(v.explicar("grabar la partida"), true);
             }
         }
-        if let Some(vk) = obs::vk_de_obs(self.escena.tecla) {
-            obs::pulsar(Atajo {
-                vk,
-                ctrl: true,
-                shift: false,
-                alt: true,
-            });
+        if c.clips && !s.bufer {
+            let v = self.ordenar(Accion::IniciarBufer);
+            if v.llego() || v == Via::SinConfirmar {
+                self.bufer_mio = true;
+            }
+            if !v.llego() {
+                self.avisar(v.explicar("encender el búfer de clips"), true);
+            }
         }
-        self.avisar("OBS: grabando la partida en la escena de chiaki", false);
+        if grabando {
+            self.avisar("OBS: grabando la partida en la escena de chiaki", false);
+        }
     }
 
     /// Grabación de una sesión anterior que sigue en marcha: las marcas cuentan desde que
@@ -380,13 +380,15 @@ impl Estado {
     fn parar(&mut self) {
         let s = obs::salidas();
         if self.grabacion_mia && s.grabando {
-            if let Some(a) = self.atajo(|p| p.detener_grabacion) {
-                obs::pulsar(a);
+            let v = self.ordenar(Accion::DetenerGrabacion);
+            if !v.llego() {
+                tracing::warn!("plus: {}", v.explicar("parar la grabación"));
             }
         }
         if self.bufer_mio && s.bufer {
-            if let Some(a) = self.atajo(|p| p.detener_bufer) {
-                obs::pulsar(a);
+            let v = self.ordenar(Accion::DetenerBufer);
+            if !v.llego() {
+                tracing::warn!("plus: {}", v.explicar("apagar el búfer"));
             }
         }
         if self.obs_mio {
@@ -416,8 +418,13 @@ impl Estado {
     }
 
     fn refrescar_estado(&self) {
-        let v = if obs::salidas().grabando { 2 } else { 1 };
+        let grabando = obs::salidas().grabando;
+        let v = if grabando { 2 } else { 1 };
         self.grabando.store(v, Ordering::Relaxed);
+        // Partida que grabamos nosotros: si algo la pausó, se reanuda sola.
+        if grabando && self.grabacion_mia && obs::reanudar_si_en_pausa(self.perfil.as_ref()) {
+            self.avisar("La grabación estaba en pausa: sigo grabando", true);
+        }
     }
 
     /// Menú rápido: graba si no graba y para si graba (abre OBS si hace falta).
@@ -440,12 +447,9 @@ impl Estado {
             return;
         }
         if obs::salidas().grabando {
-            let Some(a) = self.atajo(|p| p.detener_grabacion) else {
-                self.avisar("OBS no tiene atajo para parar la grabación", true);
-                return;
-            };
-            if !obs::pulsar(a) {
-                self.avisar(obs::AVISO_ADMIN, true);
+            let v = self.ordenar(Accion::DetenerGrabacion);
+            if !v.llego() {
+                self.avisar(v.explicar("parar la grabación"), true);
                 return;
             }
             self.grabando.store(1, Ordering::Relaxed);
@@ -455,12 +459,9 @@ impl Estado {
             self.guardar_marcas();
             self.grabacion_mia = false;
         } else {
-            let Some(a) = self.atajo(|p| p.iniciar_grabacion) else {
-                self.avisar("OBS no tiene atajo para grabar", true);
-                return;
-            };
-            if !obs::pulsar(a) {
-                self.avisar(obs::AVISO_ADMIN, true);
+            let v = self.ordenar(Accion::IniciarGrabacion);
+            if !v.llego() {
+                self.avisar(v.explicar("grabar"), true);
                 return;
             }
             self.grabacion_mia = true;
@@ -482,12 +483,16 @@ impl Estado {
             self.avisar("Clips: el búfer de OBS está apagado (Ctrl+Shift+F10)", true);
             return;
         }
-        let Some(a) = self.atajo(|p| p.guardar_clip) else {
-            self.avisar("Clips: OBS no tiene atajo para guardar el búfer", true);
-            return;
-        };
+        // En pausa OBS no guarda clips («Cannot save replays while paused»).
+        obs::reanudar_si_en_pausa(self.perfil.as_ref());
         let previo = ultimo_clip_del_log(&log_actual());
-        self.clip_bloqueado = !obs::pulsar(a);
+        match self.ordenar(Accion::GuardarClip) {
+            v @ (Via::SinAtajo | Via::Rechazada) => {
+                self.avisar(format!("Clips: {}", v.explicar("guardar el búfer")), true);
+                return;
+            }
+            v => self.clip_bloqueado = v == Via::Bloqueada,
+        }
         self.clip = Some((Instant::now(), previo, origen));
         if let Some(d) = self.grabando_desde {
             let t = SystemTime::now().duration_since(d).unwrap_or_default();
@@ -517,7 +522,7 @@ impl Estado {
             if origen == Origen::Reaccion || vertical {
                 self.avisar(
                     if vertical {
-                        format!("Clip guardado: {nombre} · preparando versión TikTok")
+                        format!("Clip guardado: {nombre} · preparando versiones TikTok y YouTube")
                     } else {
                         format!("Clip guardado: {nombre}")
                     },
@@ -547,38 +552,35 @@ impl Estado {
                                 None
                             }
                         });
-                    let aviso = match vertical::convertir_con(&p, enc, aud, true, srt.as_deref()) {
-                        Ok(s) => {
-                            tracing::info!("plus: vertical lista {}", s.display());
-                            // El .srt también queda al lado (TikTok y YouTube lo aceptan).
-                            if let Some(t) = &srt {
-                                let _ = std::fs::copy(t, s.with_extension("srt"));
+                    // Vertical (TikTok, Reels, Shorts) con los subtítulos dentro, y 16:9 para
+                    // YouTube sin ellos.
+                    let versiones = [
+                        (
+                            "vertical",
+                            vertical::convertir_con(&p, enc, aud, true, srt.as_deref()),
+                        ),
+                        (
+                            "youtube",
+                            vertical::convertir_para(&p, Destino::Youtube, aud, true, None),
+                        ),
+                    ];
+                    for (que, r) in &versiones {
+                        match r {
+                            Ok(s) => {
+                                tracing::info!("plus: {que} lista {}", s.display());
+                                // El .srt también queda al lado (TikTok y YouTube lo aceptan).
+                                if let Some(t) = &srt {
+                                    let _ = std::fs::copy(t, s.with_extension("srt"));
+                                }
                             }
-                            Aviso {
-                                texto: if srt.is_some() {
-                                    format!(
-                                        "Versión TikTok con subtítulos lista en {}",
-                                        vertical::CARPETA
-                                    )
-                                } else {
-                                    format!("Versión TikTok lista en {}", vertical::CARPETA)
-                                },
-                                error: false,
-                            }
+                            Err(e) => tracing::warn!("plus: {que} falló: {e}"),
                         }
-                        Err(e) => {
-                            tracing::warn!("plus: vertical falló: {e}");
-                            Aviso {
-                                texto: "No se pudo crear la versión TikTok (detalle en el log)"
-                                    .into(),
-                                error: true,
-                            }
-                        }
-                    };
+                    }
                     if let Some(t) = &srt {
                         let _ = std::fs::remove_file(t);
                     }
-                    let _ = tx.send(aviso);
+                    let [(_, v), (_, y)] = &versiones;
+                    let _ = tx.send(aviso_versiones(v.is_ok(), y.is_ok(), srt.is_some()));
                 });
             } else {
                 self.avisar(format!("Clip guardado: {nombre}"), false);
@@ -769,7 +771,7 @@ pub fn config_de(s: &chiaki_settings::Settings) -> Config {
         grabar_siempre: s.plus_grabar_siempre(),
         clips: s.plus_clips(),
         vertical: s.plus_vertical(),
-        encuadre: Encuadre::desde(&s.plus_vertical_encuadre()).unwrap_or(Encuadre::Completo),
+        encuadre: Encuadre::desde(&s.plus_vertical_encuadre()).unwrap_or(Encuadre::POR_DEFECTO),
         audio: Audio::desde(&s.plus_vertical_audio()).unwrap_or(Audio::JuegoMicro),
         subtitulos: s.plus_subtitulos(),
         idioma: idioma_de(&s.plus_subtitulos_idioma()),
@@ -779,6 +781,36 @@ pub fn config_de(s: &chiaki_settings::Settings) -> Config {
 }
 
 /// `Clip AV1_x.mp4` → `Clip AV1_x (reacción).mp4` (reintenta mientras OBS lo suelta).
+/// Aviso al terminar las versiones de un clip.
+fn aviso_versiones(vertical: bool, youtube: bool, subtitulos: bool) -> Aviso {
+    let subs = if subtitulos { " (con subtítulos)" } else { "" };
+    let (texto, error) = match (vertical, youtube) {
+        (true, true) => (
+            format!("Clip listo para TikTok/Shorts{subs} y YouTube en D:\\Videos\\OBS"),
+            false,
+        ),
+        (true, false) => (
+            format!(
+                "Versión TikTok{subs} lista en {}; la de YouTube falló (detalle en el log)",
+                vertical::CARPETA
+            ),
+            true,
+        ),
+        (false, true) => (
+            format!(
+                "Versión YouTube lista en {}; la de TikTok falló (detalle en el log)",
+                vertical::CARPETA_YOUTUBE
+            ),
+            true,
+        ),
+        (false, false) => (
+            "No se pudieron crear las versiones del clip (detalle en el log)".to_owned(),
+            true,
+        ),
+    };
+    Aviso { texto, error }
+}
+
 fn renombrar_reaccion(p: &std::path::Path) -> PathBuf {
     let nuevo = nombre_reaccion(p);
     for _ in 0..5 {
@@ -831,5 +863,22 @@ mod tests {
         let c = Config::default();
         assert!(c.grabar_siempre && c.clips && c.vertical);
         assert_eq!(c.audio, Audio::JuegoMicro);
+        // TikTok a pantalla completa, sin bandas.
+        assert_eq!(c.encuadre, Encuadre::Recorte);
+    }
+
+    #[test]
+    fn avisa_de_las_versiones() {
+        let a = aviso_versiones(true, true, false);
+        assert!(
+            !a.error && a.texto.contains("TikTok/Shorts y YouTube"),
+            "{}",
+            a.texto
+        );
+        assert!(aviso_versiones(true, true, true)
+            .texto
+            .contains("(con subtítulos)"));
+        assert!(aviso_versiones(true, false, false).error);
+        assert!(aviso_versiones(false, false, false).error);
     }
 }
