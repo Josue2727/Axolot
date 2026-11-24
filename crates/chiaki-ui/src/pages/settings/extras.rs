@@ -19,6 +19,7 @@ pub(crate) fn sections(
     let config = chiaki_plus::grabacion::config_de(&s);
     let discord = s.plus_discord();
     let app_id = s.plus_discord_app_id();
+    let juego = s.plus_discord_juego();
     let upscaler = s.plus_upscaler();
     let fuerza = s.plus_nitidez();
     let viveza = s.plus_viveza().clamp(0.0, 1.0);
@@ -239,6 +240,17 @@ pub(crate) fn sections(
             let id: String = v.chars().filter(|c| c.is_ascii_digit()).collect();
             s.set_plus_discord_app_id(id);
         },
+    ));
+    presencia.push(text_row(
+        "plus-discord-juego",
+        "Juego que se muestra",
+        Some("La PS5 ya no dice a qué juegas: se muestra este (como GTA-VI-RPC). Vacío = Grand Theft Auto VI · «-» = ninguno"),
+        "discord juego gta vi fijo",
+        discord,
+        juego,
+        chiaki_plus::presencia::JUEGO_POR_DEFECTO,
+        cx.global_mut::<super::SettingsUiState>().plus_juego_focus.clone(),
+        |v, s| s.set_plus_discord_juego(v.trim().to_owned()),
     ));
 
     let mut imagen = Section::new("Image & performance");

@@ -1352,6 +1352,7 @@ impl Settings {
     acc_string!(plus_vertical_audio, set_plus_vertical_audio, "plus/vertical_audio");
     acc_bool!(plus_discord, set_plus_discord, "plus/discord", true);
     acc_string!(plus_discord_app_id, set_plus_discord_app_id, "plus/discord_app_id");
+    acc_string!(plus_discord_juego, set_plus_discord_juego, "plus/discord_juego");
     acc_string!(plus_upscaler, set_plus_upscaler, "plus/upscaler");
     acc_float!(plus_nitidez, set_plus_nitidez, "plus/nitidez", 0.2);
     acc_float!(plus_viveza, set_plus_viveza, "plus/viveza", 0.15);

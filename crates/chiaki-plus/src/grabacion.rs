@@ -87,6 +87,8 @@ pub struct Grabacion {
     grabando: Arc<AtomicU8>,
     /// Segundos Unix del inicio de la grabación de chiaki (0 = ninguna).
     desde: Arc<AtomicU64>,
+    /// Carpeta de grabación del perfil de OBS (leída al empezar).
+    carpeta: Option<PathBuf>,
 }
 
 /// Cada cuánto el hilo mira en el registro de OBS si está grabando.
@@ -680,6 +682,7 @@ impl Grabacion {
         Grabacion {
             tx,
             avisos: Mutex::new(avisos),
+            carpeta: obs::perfil().and_then(|p| p.carpeta),
             grabando,
             desde,
         }
@@ -709,6 +712,11 @@ impl Grabacion {
             0 => None,
             s => Some(UNIX_EPOCH + Duration::from_secs(s)),
         }
+    }
+
+    /// Carpeta donde OBS deja la partida y los clips (la del perfil de OBS).
+    pub fn carpeta(&self) -> Option<PathBuf> {
+        self.carpeta.clone()
     }
 
     /// ¿OBS está grabando? `None` mientras aún no se sabe.
@@ -811,6 +819,33 @@ fn aviso_versiones(vertical: bool, youtube: bool, subtitulos: bool) -> Aviso {
     Aviso { texto, error }
 }
 
+/// Vídeo más reciente de una carpeta (la partida en curso o el último clip).
+pub fn ultimo_video(carpeta: &std::path::Path) -> Option<PathBuf> {
+    std::fs::read_dir(carpeta)
+        .ok()?
+        .flatten()
+        .filter(|e| {
+            e.path()
+                .extension()
+                .is_some_and(|x| x.eq_ignore_ascii_case("mp4") || x.eq_ignore_ascii_case("mkv"))
+        })
+        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
+        .max_by_key(|(t, _)| *t)
+        .map(|(_, p)| p)
+}
+
+/// Abre la carpeta en el Explorador con el vídeo más reciente seleccionado.
+pub fn abrir_carpeta(carpeta: &std::path::Path) -> std::io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    let mut c = std::process::Command::new("explorer.exe");
+    match ultimo_video(carpeta) {
+        // El Explorador quiere `/select,"ruta"` tal cual (con comillas solo en la ruta).
+        Some(v) => c.raw_arg(format!("/select,\"{}\"", v.display())),
+        None => c.arg(carpeta),
+    };
+    c.spawn().map(drop)
+}
+
 fn renombrar_reaccion(p: &std::path::Path) -> PathBuf {
     let nuevo = nombre_reaccion(p);
     for _ in 0..5 {
@@ -865,6 +900,20 @@ mod tests {
         assert_eq!(c.audio, Audio::JuegoMicro);
         // TikTok a pantalla completa, sin bandas.
         assert_eq!(c.encuadre, Encuadre::Recorte);
+    }
+
+    #[test]
+    fn encuentra_el_ultimo_video() {
+        let dir = std::env::temp_dir().join(format!("chiaki-ultimo-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(ultimo_video(&dir), None);
+        std::fs::write(dir.join("viejo.mp4"), b"a").unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(dir.join("Clip nuevo.mp4"), b"b").unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(dir.join("marcas.txt"), b"c").unwrap();
+        assert_eq!(ultimo_video(&dir), Some(dir.join("Clip nuevo.mp4")));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

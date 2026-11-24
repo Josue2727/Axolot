@@ -97,6 +97,7 @@ pub struct SettingsUiState {
     pub custom_height_focus: FocusHandle,
     pub vsr_path_focus: FocusHandle,
     pub plus_app_id_focus: FocusHandle,
+    pub plus_juego_focus: FocusHandle,
     /// Audio-Geräte (Laufzeit-Enumeration chiaki-media; pro Frame gecacht).
     pub audio_out_devices: Vec<String>,
     pub audio_in_devices: Vec<String>,
@@ -129,6 +130,7 @@ impl SettingsUiState {
             custom_height_focus: cx.focus_handle(),
             vsr_path_focus: cx.focus_handle(),
             plus_app_id_focus: cx.focus_handle(),
+            plus_juego_focus: cx.focus_handle(),
             audio_out_devices: Vec::new(),
             audio_in_devices: Vec::new(),
             virtualcam_available: None,

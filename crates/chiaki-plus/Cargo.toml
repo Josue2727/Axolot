@@ -14,7 +14,7 @@ chiaki-settings.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 rand.workspace = true
-windows.workspace = true
+windows = { workspace = true, features = ["Win32_System_Pipes"] }
 # Lectura del registro de PS-WRAP (QSettings en HKCU). Crate oficial de Microsoft.
 windows-registry = "0.6"
 # Control de OBS por obs-websocket 5 (tungstenite: MIT o Apache-2.0).

@@ -9,6 +9,8 @@ pub enum Accion {
     Clip,
     Captura,
     Grabar,
+    /// Abre la carpeta de las grabaciones y clips.
+    Grabaciones,
     Streamer,
     Mando,
     Colores,
@@ -45,6 +47,8 @@ pub enum EstadoMando {
 pub struct Datos {
     pub clips: bool,
     pub grabando: Option<bool>,
+    /// Carpeta de las grabaciones, abreviada para la fila.
+    pub carpeta: String,
     pub streamer: bool,
     pub mando: EstadoMando,
     pub colores: String,
@@ -95,6 +99,12 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
                 Some(false) => "No".into(),
                 None => "…".into(),
             },
+            "",
+        ),
+        fila(
+            Accion::Grabaciones,
+            "Abrir grabaciones",
+            d.carpeta.clone(),
             "",
         ),
         fila(Accion::Streamer, "Modo streamer", si_no(d.streamer), ""),
@@ -282,6 +292,7 @@ mod tests {
         Datos {
             clips: true,
             grabando: Some(true),
+            carpeta: "Grabaciones".into(),
             streamer: false,
             mando: EstadoMando::Conectado,
             colores: "BT.709 limitado".into(),

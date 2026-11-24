@@ -83,30 +83,53 @@ pub struct Cliente {
     nonce: u64,
 }
 
-impl Cliente {
-    /// Conecta con el primer servidor IPC disponible y hace el saludo.
-    pub fn conectar(app_id: &str) -> io::Result<Cliente> {
-        let mut ultimo = io::Error::new(io::ErrorKind::NotFound, "Discord no está abierto");
-        for i in 0..10 {
-            match OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(format!(r"\\.\pipe\discord-ipc-{i}"))
-            {
-                Ok(mut tubo) => {
-                    tubo.write_all(&trama(OP_HANDSHAKE, &json!({"v": 1, "client_id": app_id})))?;
-                    let (op, j) = leer_trama(&mut tubo)?;
-                    if op == OP_CLOSE || j.get("evt").and_then(Json::as_str) == Some("ERROR") {
-                        return Err(io::Error::other(format!(
-                            "Discord rechazó la conexión: {j}"
-                        )));
-                    }
-                    return Ok(Cliente { tubo, nonce: 0 });
+/// Tubería `discord-ipc-N`: la que sirve Serein si está abierto; si no, la primera que haya
+/// (Discord o Vesktop con arRPC).
+fn abrir_tubo() -> io::Result<File> {
+    let serein = crate::proceso::pids("serein.exe");
+    let mut primera: Option<File> = None;
+    let mut ultimo = io::Error::new(io::ErrorKind::NotFound, "Discord no está abierto");
+    for i in 0..10 {
+        match OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(format!(r"\\.\pipe\discord-ipc-{i}"))
+        {
+            Ok(t) => {
+                if servidor(&t).is_some_and(|pid| serein.contains(&pid)) {
+                    return Ok(t);
                 }
-                Err(e) => ultimo = e,
+                primera.get_or_insert(t);
             }
+            Err(e) => ultimo = e,
         }
-        Err(ultimo)
+    }
+    primera.ok_or(ultimo)
+}
+
+/// Proceso que sirve la tubería.
+fn servidor(t: &File) -> Option<u32> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::System::Pipes::GetNamedPipeServerProcessId;
+    let mut pid = 0u32;
+    // SAFETY: handle válido de la tubería abierta y una salida escribible.
+    unsafe { GetNamedPipeServerProcessId(HANDLE(t.as_raw_handle()), &mut pid) }.ok()?;
+    Some(pid)
+}
+
+impl Cliente {
+    /// Conecta con el servidor IPC (el de Serein si está, como GTA-VI-RPC) y saluda.
+    pub fn conectar(app_id: &str) -> io::Result<Cliente> {
+        let mut tubo = abrir_tubo()?;
+        tubo.write_all(&trama(OP_HANDSHAKE, &json!({"v": 1, "client_id": app_id})))?;
+        let (op, j) = leer_trama(&mut tubo)?;
+        if op == OP_CLOSE || j.get("evt").and_then(Json::as_str) == Some("ERROR") {
+            return Err(io::Error::other(format!(
+                "Discord rechazó la conexión: {j}"
+            )));
+        }
+        Ok(Cliente { tubo, nonce: 0 })
     }
 
     /// Pone (o borra con `None`) la actividad.
