@@ -139,10 +139,14 @@ impl FeedbackState {
         buf[0xf] = (qc >> 0x10) as u8;
         buf[0x10] = (qc >> 0x18) as u8;
 
-        put(buf, 0x11, self.left_x as u16); // htons: big-endian
-        put(buf, 0x13, self.left_y as u16);
-        put(buf, 0x15, self.right_x as u16);
-        put(buf, 0x17, self.right_y as u16);
+        // C: htons((uint16_t)state->left_x) → Big-Endian (feedback.c:73-76).
+        // Fix chiaki-plus: der Port schrieb hier Little-Endian; die PS5 las die
+        // Sticks byte-vertauscht («oben» = 0x8000 kam als 0x0080 ≈ 0 an, kleines
+        // Rauschen wurde zu Vollausschlag).
+        buf[0x11..0x13].copy_from_slice(&self.left_x.to_be_bytes());
+        buf[0x13..0x15].copy_from_slice(&self.left_y.to_be_bytes());
+        buf[0x15..0x17].copy_from_slice(&self.right_x.to_be_bytes());
+        buf[0x17..0x19].copy_from_slice(&self.right_y.to_be_bytes());
         Ok(())
     }
 
@@ -420,12 +424,28 @@ mod tests {
                 0x99, 0x99, // accel_y
                 0x00, 0x00, // accel_z (Min)
                 0xa7, 0x5d, 0x8a, 0x25, // quat 0x258a5da7 (LE)
-                0x34, 0x12, // left_x (big-endian)
-                0xbb, 0xdc, // left_y (big-endian, -0x2345)
-                0xff, 0x7f, // right_x
-                0x00, 0x80, // right_y (big-endian, -0x8000)
+                0x12, 0x34, // left_x (big-endian, htons wie im C)
+                0xdc, 0xbb, // left_y (big-endian, -0x2345)
+                0x7f, 0xff, // right_x
+                0x80, 0x00, // right_y (big-endian, -0x8000)
             ]
         );
+    }
+
+    /// Regression (chiaki-plus): Stick «ganz oben» muss als 0x8000 ankommen, nicht als
+    /// 0x0080; ein wenig Rauschen auf X darf kein Vollausschlag werden.
+    #[test]
+    fn sticks_big_endian_wie_htons() {
+        let state = FeedbackState {
+            left_x: 300,
+            left_y: -32768,
+            ..FeedbackState::default()
+        };
+        let buf = state.to_array_v9();
+        assert_eq!(&buf[0x11..0x13], &[0x01, 0x2c]);
+        assert_eq!(&buf[0x13..0x15], &[0x80, 0x00]);
+        let gelesen = |o: usize| i16::from_be_bytes([buf[o], buf[o + 1]]);
+        assert_eq!((gelesen(0x11), gelesen(0x13)), (300, -32768));
     }
 
     #[test]
