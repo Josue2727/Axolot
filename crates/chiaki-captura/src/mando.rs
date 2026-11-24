@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Mando del PC con la capturadora. La PS5 manda la imagen por HDMI, pero un mando conectado
-//! al PC (8BitDo, Xbox…) no llega a la consola. Aquí se abre una sesión de Remote Play **sin
-//! vídeo ni audio** (`DisableAudioVideo::AudioVideoDisabled`, la opción que chiaki trae para
-//! jugar con capturadora) que solo envía los botones y recibe la vibración. Se conecta al
-//! primer botón pulsado y, si la PS5 está en reposo, la enciende.
+//! al PC (8BitDo, Xbox…) no llega a la consola. Aquí se abre una sesión de Remote Play igual
+//! que la de PS-WRAP (chiaki-ng): el mando se anuncia como **DualSense** y la sesión lleva
+//! vídeo a 360p y 30 fps que no se decodifica ni se muestra. Solo envía los botones y recibe
+//! la vibración (la háptica de los juegos de PS5 se convierte en vibración clásica, como el
+//! `haptic_override` de PS-WRAP). Se conecta al primer botón pulsado y, si la PS5 está en
+//! reposo, la enciende.
+//!
+//! Antes se anunciaba como mando sin DualSense (`enable_dualsense: false`) y sin vídeo, y con
+//! GTA VI no se podía jugar.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -19,7 +24,7 @@ use chiaki_core::session::{
     ConnectInfo, QuitReason, Session, SessionCallbacks, SessionEvent, quit_reason_string,
 };
 use chiaki_core::takion::DisableAudioVideo;
-use chiaki_core::video::ConnectVideoProfile;
+use chiaki_core::video::{ConnectVideoProfile, VideoFpsPreset, VideoResolutionPreset};
 use chiaki_input::gamepad::apply_deadzone;
 use chiaki_input::{GamepadEvent, GamepadManager, combine_states};
 use chiaki_plus::consola::{self, DiscoveryHostState};
@@ -37,6 +42,8 @@ const ESPERA_ENCENDIDO: Duration = Duration::from_secs(45);
 /// La vibración se aplica por tramos y se renueva mientras la PS5 la pida.
 const TRAMO_VIBRACION: u32 = 150;
 const RENOVAR_VIBRACION: Duration = Duration::from_millis(100);
+/// La háptica llega a trozos mientras suena: si deja de llegar este tiempo, se para.
+const FIN_HAPTICA: Duration = Duration::from_millis(120);
 
 /// Aviso para el visor.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -215,6 +222,8 @@ enum Suceso {
     Conectada,
     PidePin,
     Vibrar(u8, u8),
+    /// Háptica de un juego de PS5 ya convertida en vibración (izquierda, derecha).
+    Haptica(u8, u8),
     Fin(QuitReason, String),
 }
 
@@ -231,6 +240,14 @@ impl SessionCallbacks for Sucesos {
         };
         let _ = self.0.send(s);
     }
+
+    /// Con DualSense activado, los juegos de PS5 mandan la vibración como audio háptico.
+    fn haptics(&self, data: &[u8]) {
+        if let Some(v) = chiaki_input::rumble::haptics_rumble(data, 1, 1) {
+            let (l, r) = chiaki_input::rumble::rumble_u8(v);
+            let _ = self.0.send(Suceso::Haptica(l, r));
+        }
+    }
 }
 
 /// Sesión de Remote Play abierta solo para el mando.
@@ -243,6 +260,8 @@ struct Activa {
     ultimo_envio: Instant,
     vibracion: (u8, u8),
     vibrado: Option<Instant>,
+    /// Último trozo de háptica recibido (para pararla cuando deja de llegar).
+    haptica: Option<Instant>,
 }
 
 impl Activa {
@@ -299,7 +318,9 @@ pub fn texto_fin(razon: QuitReason, detalle: &str) -> Option<String> {
                 .to_owned()
         }
         QuitReason::StreamConnectionRemoteShutdown => {
-            "La PS5 se apagó o entró en reposo: pulsa un botón para encenderla".to_owned()
+            "La PS5 cerró la conexión del mando (se apagó, entró en reposo o se cambió de mando \
+             en la PS5): pulsa un botón para reconectarlo"
+                .to_owned()
         }
         QuitReason::StreamConnectionRemoteDisconnected => {
             "La PS5 desconectó el mando: pulsa un botón para reconectarlo".to_owned()
@@ -374,7 +395,7 @@ fn abrir(c: &Consola, parar: &AtomicBool, avisar: &dyn Fn(&str, bool)) -> Result
         std::thread::sleep(Duration::from_secs(3));
     }
     tracing::info!(
-        "plus: mando del PC → PS5 en {} (Remote Play sin vídeo)",
+        "plus: mando del PC → PS5 en {} (Remote Play como DualSense, 360p sin mostrar)",
         host.host_addr
     );
     let info = ConnectInfo {
@@ -382,19 +403,20 @@ fn abrir(c: &Consola, parar: &AtomicBool, avisar: &dyn Fn(&str, bool)) -> Result
         host: host.host_addr.clone(),
         regist_key: c.regist_key,
         morning: c.morning,
-        // Con el vídeo apagado la sesión usa el perfil mínimo (360p) y descarta los paquetes.
-        video_profile: ConnectVideoProfile::default(),
+        video_profile: perfil_mando(),
         video_profile_auto_downgrade: true,
         enable_keyboard: false,
-        // Mando sin hápticos: así la PS5 manda vibración clásica en vez de audio háptico.
-        enable_dualsense: false,
-        audio_video_disabled: DisableAudioVideo::AudioVideoDisabled,
+        // Como PS-WRAP y el stream normal: la PS5 lo trata como DualSense (los juegos de PS5
+        // lo aceptan) y la háptica llega como audio, que aquí se convierte en vibración.
+        enable_dualsense: true,
+        // Sesión normal: la PS5 recibe las confirmaciones del vídeo como con PS-WRAP.
+        audio_video_disabled: DisableAudioVideo::NoneDisabled,
         auto_regist: false,
         holepunch_session: None,
         rudp_sock: None,
         psn_account_id: [0; chiaki_core::regist::PSN_ACCOUNT_ID_SIZE],
-        packet_loss_max: 0.0,
-        enable_idr_on_fec_failure: false,
+        packet_loss_max: 0.01,
+        enable_idr_on_fec_failure: true,
         av_reorder_timeout_us: 0,
     };
     let (tx, rx) = mpsc::channel();
@@ -412,7 +434,14 @@ fn abrir(c: &Consola, parar: &AtomicBool, avisar: &dyn Fn(&str, bool)) -> Result
         ultimo_envio: Instant::now(),
         vibracion: (0, 0),
         vibrado: None,
+        haptica: None,
     })
+}
+
+/// Perfil de vídeo de la sesión del mando: el mínimo válido (360p a 30 fps, 2 Mbps). La imagen
+/// no se usa, pero la PS5 necesita un perfil real (con 0 fps cerraba la sesión).
+fn perfil_mando() -> ConnectVideoProfile {
+    ConnectVideoProfile::from_preset(VideoResolutionPreset::Res360p, VideoFpsPreset::Fps30)
 }
 
 /// Botones recién pulsados → teclas del menú (con repetición al mantener la cruceta).
@@ -622,9 +651,23 @@ fn hilo(config: Config, c: Canales) {
                     Suceso::Vibrar(l, r) => {
                         a.vibracion = (l, r);
                         a.vibrado = None;
+                        a.haptica = None;
+                    }
+                    Suceso::Haptica(l, r) => {
+                        // Arranca al momento; los cambios se aplican al renovar (cada 100 ms).
+                        if a.vibracion == (0, 0) {
+                            a.vibrado = None;
+                        }
+                        a.vibracion = (l, r);
+                        a.haptica = Some(Instant::now());
                     }
                     Suceso::Fin(razon, detalle) => fin = Some((razon, detalle)),
                 }
+            }
+            if a.haptica.is_some_and(|t| t.elapsed() >= FIN_HAPTICA) {
+                a.haptica = None;
+                a.vibracion = (0, 0);
+                a.vibrado = None;
             }
             if fin.is_none() && a.conectada {
                 if a.enviado != Some(estado) && a.ultimo_envio.elapsed() >= ENTRE_ENVIOS {
@@ -729,6 +772,13 @@ mod tests {
     }
 
     #[test]
+    fn el_mando_abre_una_sesion_normal() {
+        let p = perfil_mando();
+        assert_eq!((p.width, p.height, p.max_fps), (640, 360, 30));
+        assert!(p.bitrate > 0);
+    }
+
+    #[test]
     fn explica_por_que_se_corta() {
         assert_eq!(texto_fin(QuitReason::Stopped, ""), None);
         assert!(
@@ -741,6 +791,10 @@ mod tests {
         // La PS5 rechaza el login (estado 0x2): se dice en claro, sin «Unknown».
         let t = texto_fin(QuitReason::CtrlUnknown, "login 0x2").unwrap();
         assert!(t.contains("no aceptó el mando (login 0x2)") && t.ends_with("reintentar"));
+        // «Server shutting down» también llega al cambiar de mando en la PS5: no decir solo
+        // que se apagó.
+        let t = texto_fin(QuitReason::StreamConnectionRemoteShutdown, "").unwrap();
+        assert!(t.contains("se cambió de mando") && t.ends_with("reconectarlo"));
     }
 
     #[test]

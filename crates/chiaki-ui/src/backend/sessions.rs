@@ -2691,9 +2691,6 @@ struct MediaTimings {
 // Haptics-Rumble-Fallback (Port des C++ PushHapticsFrame-Zweigs, pure fn)
 // ---------------------------------------------------------------------------
 
-/// C: `#define HAPTIC_RUMBLE_MIN_STRENGTH 100` (streamsession.cpp).
-const HAPTIC_RUMBLE_MIN_STRENGTH: u32 = 100;
-
 /// Port des Rumble-Fallbacks aus `StreamSession::PushHapticsFrame` (C++):
 /// Mittelwert der |Amplituden|×2 je Kanal, Mindeststärke 100, Intensitäts-
 /// Teiler (VeryWeak/5, Weak/2, Normal/1, Strong/×2, VeryStrong/×5), Minimum
@@ -2703,38 +2700,16 @@ pub fn haptics_rumble_fallback(
     buf: &[u8],
     intensity: RumbleHapticsIntensity,
 ) -> Option<(u16, u16)> {
-    if buf.is_empty() || buf.len() % 4 != 0 {
-        return None;
-    }
-    let mut sum_l: u32 = 0;
-    let mut sum_r: u32 = 0;
-    let count = buf.len() / 4;
-    for chunk in buf.chunks_exact(4) {
-        let l = i16::from_le_bytes([chunk[0], chunk[1]]);
-        let r = i16::from_le_bytes([chunk[2], chunk[3]]);
-        sum_l += (l.unsigned_abs() as u32) * 2;
-        sum_r += (r.unsigned_abs() as u32) * 2;
-    }
-    let mut tl = sum_l / count as u32;
-    let mut tr = sum_r / count as u32;
-    tl = if tl > HAPTIC_RUMBLE_MIN_STRENGTH { tl } else { 0 };
-    tr = if tr > HAPTIC_RUMBLE_MIN_STRENGTH { tr } else { 0 };
-    if tl == 0 && tr == 0 {
-        return None;
-    }
-    let scaled: (u32, u32) = match intensity {
-        RumbleHapticsIntensity::VeryWeak => (tl / 5, tr / 5),
-        RumbleHapticsIntensity::Weak => (tl / 2, tr / 2),
-        RumbleHapticsIntensity::Strong => (tl.saturating_mul(2), tr.saturating_mul(2)),
-        RumbleHapticsIntensity::VeryStrong => (tl.saturating_mul(5), tr.saturating_mul(5)),
-        _ => (tl, tr),
+    // Extra: die Rechnung lebt in chiaki_input::rumble (auch vom Mando-Modus der
+    // Capture-Ansicht genutzt).
+    let (mul, div) = match intensity {
+        RumbleHapticsIntensity::VeryWeak => (1, 5),
+        RumbleHapticsIntensity::Weak => (1, 2),
+        RumbleHapticsIntensity::Strong => (2, 1),
+        RumbleHapticsIntensity::VeryStrong => (5, 1),
+        _ => (1, 1),
     };
-    let left = scaled.0.min(u16::MAX as u32) as u16;
-    let right = scaled.1.min(u16::MAX as u32) as u16;
-    // Minimum, wenn über 0 (C: "controllers that shift up to 9 bits").
-    let left = if left > 0 && left < (1 << 9) { 1 << 9 } else { left };
-    let right = if right > 0 && right < (1 << 9) { 1 << 9 } else { right };
-    Some((left, right))
+    chiaki_input::rumble::haptics_rumble(buf, mul, div)
 }
 
 #[cfg(test)]
