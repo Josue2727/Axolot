@@ -2,13 +2,14 @@
 //! Mando del PC con la capturadora. La PS5 manda la imagen por HDMI, pero un mando conectado
 //! al PC (8BitDo, Xbox…) no llega a la consola. Aquí se abre una sesión de Remote Play igual
 //! que la de PS-WRAP (chiaki-ng): el mando se anuncia como **DualSense** y la sesión lleva
-//! vídeo a 360p y 30 fps que no se decodifica ni se muestra. Solo envía los botones y recibe
+//! vídeo a 360p y 60 fps que no se decodifica ni se muestra. Solo envía los botones y recibe
 //! la vibración (la háptica de los juegos de PS5 se convierte en vibración clásica, como el
 //! `haptic_override` de PS-WRAP). Se conecta al primer botón pulsado y, si la PS5 está en
 //! reposo, la enciende.
 //!
-//! Antes se anunciaba como mando sin DualSense (`enable_dualsense: false`) y sin vídeo, y con
-//! GTA VI no se podía jugar.
+//! Las palancas «que iban a todos lados» eran un fallo del núcleo (bytes al revés en
+//! `chiaki-core/src/feedback.rs`), no del mando. Para lo que quede, [`crate::diagnostico`]
+//! resume en el log lo que manda el mando mientras se juega.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -29,6 +30,7 @@ use chiaki_input::gamepad::apply_deadzone;
 use chiaki_input::{GamepadEvent, GamepadManager, combine_states};
 use chiaki_plus::consola::{self, DiscoveryHostState};
 
+use crate::diagnostico::{Diagnostico, Entrada};
 use crate::menu::{EstadoMando, TeclaMenu};
 
 /// Cada cuánto se leen los mandos.
@@ -438,10 +440,10 @@ fn abrir(c: &Consola, parar: &AtomicBool, avisar: &dyn Fn(&str, bool)) -> Result
     })
 }
 
-/// Perfil de vídeo de la sesión del mando: el mínimo válido (360p a 30 fps, 2 Mbps). La imagen
-/// no se usa, pero la PS5 necesita un perfil real (con 0 fps cerraba la sesión).
+/// Perfil de vídeo de la sesión del mando: 360p (2 Mbps) a 60 fps como PS-WRAP. La imagen no
+/// se usa; la sesión es la misma que la de un Remote Play normal.
 fn perfil_mando() -> ConnectVideoProfile {
-    ConnectVideoProfile::from_preset(VideoResolutionPreset::Res360p, VideoFpsPreset::Fps30)
+    ConnectVideoProfile::from_preset(VideoResolutionPreset::Res360p, VideoFpsPreset::Fps60)
 }
 
 /// Botones recién pulsados → teclas del menú (con repetición al mantener la cruceta).
@@ -527,6 +529,7 @@ fn hilo(config: Config, c: Canales) {
     let mut lector = LectorMenu::default();
     // Botones que había al cerrar el menú: no llegan a la PS5 hasta soltarlos.
     let mut tragados = 0u32;
+    let mut diag = Diagnostico::default();
 
     while !c.parar.load(Ordering::Relaxed) {
         for ev in gp.poll() {
@@ -670,10 +673,14 @@ fn hilo(config: Config, c: Canales) {
                 a.vibrado = None;
             }
             if fin.is_none() && a.conectada {
-                if a.enviado != Some(estado) && a.ultimo_envio.elapsed() >= ENTRE_ENVIOS {
+                let enviar = a.enviado != Some(estado) && a.ultimo_envio.elapsed() >= ENTRE_ENVIOS;
+                if enviar {
                     let _ = a.sesion.send_controller_state(&estado);
                     a.enviado = Some(estado);
                     a.ultimo_envio = Instant::now();
+                }
+                if let Some(l) = diag.anotar(&estado, enviar, Entrada::leer(), Instant::now()) {
+                    tracing::info!("plus: mando (diagnóstico) {l}");
                 }
                 let (l, r) = a.vibracion;
                 let toca = a.vibrado.is_none_or(|t| t.elapsed() >= RENOVAR_VIBRACION);
@@ -697,6 +704,7 @@ fn hilo(config: Config, c: Canales) {
                 a.cerrar();
             }
             no_antes_de = Instant::now() + PAUSA_TRAS_FALLO;
+            diag = Diagnostico::default();
         }
 
         let e = if !config.enviar {
@@ -774,7 +782,7 @@ mod tests {
     #[test]
     fn el_mando_abre_una_sesion_normal() {
         let p = perfil_mando();
-        assert_eq!((p.width, p.height, p.max_fps), (640, 360, 30));
+        assert_eq!((p.width, p.height, p.max_fps), (640, 360, 60));
         assert!(p.bitrate > 0);
     }
 
