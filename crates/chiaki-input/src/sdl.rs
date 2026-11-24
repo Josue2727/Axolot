@@ -71,38 +71,6 @@ const EJE_DER_Y: c_int = 3;
 const EJE_L2: c_int = 4;
 const EJE_R2: c_int = 5;
 
-/// Grados alrededor de cada dirección recta en los que el stick se endereza.
-pub const RECTO_GRADOS: f32 = 15.0;
-
-/// Endereza el stick cerca de arriba/abajo/izquierda/derecha: al empujar «recto» el 8BitDo
-/// marca a veces un 10–15 % de lado y el personaje se desviaba. Es continuo (sin saltos):
-/// los primeros [`RECTO_GRADOS`] junto a cada eje van al eje y el resto hasta la diagonal se
-/// reparte, así que las diagonales siguen exactas. Con poca inclinación (apuntar fino) no
-/// cambia nada; entra poco a poco entre el 20 % y el 40 % del recorrido.
-pub fn enderezar(x: i16, y: i16) -> (i16, i16) {
-    const MAX: f32 = 32767.0;
-    let (fx, fy) = (f32::from(x), f32::from(y));
-    let fuerza = fx.hypot(fy);
-    let mezcla = ((fuerza / MAX - 0.2) / 0.2).clamp(0.0, 1.0);
-    if mezcla == 0.0 {
-        return (x, y);
-    }
-    let zona = RECTO_GRADOS.to_radians() * mezcla;
-    let (mayor, menor) = (fx.abs().max(fy.abs()), fx.abs().min(fy.abs()));
-    let angulo = menor.atan2(mayor); // 0..45°
-    let cuarto = std::f32::consts::FRAC_PI_4;
-    let nuevo = if angulo <= zona {
-        0.0
-    } else {
-        (angulo - zona) / (cuarto - zona) * cuarto
-    };
-    let fuerza = fuerza.min(MAX);
-    let (m, n) = (fuerza * nuevo.cos(), fuerza * nuevo.sin());
-    let (nx, ny) = if fx.abs() >= fy.abs() { (m, n) } else { (n, m) };
-    let con_signo = |v: f32, original: f32| (v.round() * original.signum()) as i16;
-    (con_signo(nx, fx), con_signo(ny, fy))
-}
-
 /// Gatillo de SDL (0..32767) → 0..255, como chiaki-ng (`value >> 7`).
 pub fn gatillo(valor: i16) -> u8 {
     (valor.max(0) >> 7) as u8
@@ -284,13 +252,11 @@ impl Api {
 
     fn leer(&self, gp: *mut c_void) -> ControllerState {
         // SAFETY: `gp` es un mando abierto por este hilo y aún no cerrado.
-        let mut s = estado_desde(
+        // Palancas tal cual, como PS-WRAP/chiaki-ng.
+        estado_desde(
             |b| unsafe { (self.boton)(gp, b) },
             |e| unsafe { (self.eje)(gp, e) },
-        );
-        (s.left_x, s.left_y) = enderezar(s.left_x, s.left_y);
-        (s.right_x, s.right_y) = enderezar(s.right_x, s.right_y);
-        s
+        )
     }
 }
 
@@ -554,49 +520,6 @@ mod tests {
         assert_eq!(s.right_x, -32768);
         assert_eq!(s.l2_state, 255);
         assert_eq!(s.r2_state, 128);
-    }
-
-    #[test]
-    fn enderezar_corrige_casi_recto() {
-        // Lo medido con el 8BitDo: arriba del todo con un 25 % a la derecha (~14°).
-        assert_eq!(enderezar(8000, -32768), (0, -32767));
-        assert_eq!(enderezar(-8000, -32768), (0, -32767));
-        assert_eq!(enderezar(32767, 7000), (32767, 0));
-        // Recto ya estaba bien.
-        assert_eq!(enderezar(0, 32767), (0, 32767));
-        assert_eq!(enderezar(-32768, 0), (-32767, 0));
-        // Diagonal: igual.
-        let (x, y) = enderezar(23170, -23170);
-        assert!((x - 23170).abs() <= 2 && (y + 23170).abs() <= 2, "{x} {y}");
-        // 30°: sigue inclinado, pero menos (22,5°).
-        let (x, y) = enderezar(28377, 16384);
-        let grados = f32::from(y).atan2(f32::from(x)).to_degrees();
-        assert!((grados - 22.5).abs() < 0.5, "{grados}");
-        // Poca inclinación (apuntar fino): sin cambios.
-        assert_eq!(enderezar(3000, 1000), (3000, 1000));
-        assert_eq!(enderezar(0, 0), (0, 0));
-    }
-
-    #[test]
-    fn enderezar_es_continuo() {
-        // Sin saltos al girar el stick a fondo ni al ir inclinándolo.
-        let mut anterior = enderezar(32767, 0);
-        for paso in 1..=900 {
-            let a = (paso as f32 / 10.0).to_radians();
-            let actual = enderezar((32767.0 * a.cos()) as i16, (32767.0 * a.sin()) as i16);
-            let salto = (f32::from(actual.0) - f32::from(anterior.0))
-                .hypot(f32::from(actual.1) - f32::from(anterior.1));
-            assert!(salto < 1500.0, "salto de {salto} a {}°", paso as f32 / 10.0);
-            anterior = actual;
-        }
-        let mut anterior = enderezar(0, 0);
-        for v in (0..=32767).step_by(200) {
-            let actual = enderezar(v / 4, v);
-            let salto = (f32::from(actual.0) - f32::from(anterior.0))
-                .hypot(f32::from(actual.1) - f32::from(anterior.1));
-            assert!(salto < 1500.0, "salto de {salto} en {v}");
-            anterior = actual;
-        }
     }
 
     #[test]
