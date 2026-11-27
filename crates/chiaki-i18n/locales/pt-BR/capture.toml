@@ -29,6 +29,8 @@ mando_pausado = "Desconectado"
 colores = "Cores"
 nitidez = "Nitidez AMD (CAS)"
 fluidez = "Fluidez AMD (interpolação)"
+rtx_vsr = "NVIDIA RTX Video (ampliação)"
+rtx_hdr = "NVIDIA RTX Video HDR"
 volumen = "Volume"
 volumen_valor = "{n}%"
 silenciado = "Mudo"
@@ -71,9 +73,22 @@ no_amd = "A fluidez AMD precisa de uma placa de vídeo AMD Radeon (AMF do driver
 sin_amf = "A fluidez AMD não está disponível: atualize o driver AMD Adrenalin"
 fallo = "A fluidez AMD parou de funcionar e foi desativada (detalhes no log)"
 
+[capture.rtx]
+apagada = "Desativado"
+activa = "Ativado"
+sin_ampliar = "Ativado (janela não é maior)"
+monitor_sdr = "Tela sem HDR"
+no_nvidia = "Só NVIDIA RTX"
+fallo_corto = "Erro (veja o log)"
+vsr_encendida = "NVIDIA RTX Video Super Resolution ativado: a imagem da placa de captura é ampliada com IA até o tamanho da janela. Escolha a qualidade no NVIDIA App → Sistema → Vídeo. F7 para desativar"
+vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution desativado (F7)"
+hdr_encendido = "NVIDIA RTX Video HDR ativado: em uma tela com o HDR do Windows ativado, a imagem é convertida em HDR. F8 para desativar"
+hdr_apagado_aviso = "NVIDIA RTX Video HDR desativado (F8)"
+no_nvidia_aviso = "O RTX Video precisa de uma placa de vídeo NVIDIA GeForce RTX (driver 530 ou mais recente)"
+
 # Avisos curtos na parte de baixo da tela.
 [capture.aviso]
-ayuda = "Tab ou Select + RB: menu · F9 clipe · F12 captura de tela · F11 tela cheia · + − volume · Ctrl+Q sair"
+ayuda = "Tab ou Select + RB: menu · F9 clipe · F12 captura de tela · F11 tela cheia · F7/F8 NVIDIA RTX Video · + − volume · Ctrl+Q sair"
 clips_prueba = "Os clipes ficam desativados no modo de teste"
 grabacion_prueba = "A gravação fica desativada no modo de teste"
 directo_prueba = "A live fica desativada no modo de teste"

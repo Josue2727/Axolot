@@ -29,6 +29,8 @@ mando_pausado = "Déconnectée"
 colores = "Couleurs"
 nitidez = "Netteté AMD (CAS)"
 fluidez = "Fluidité AMD (interpolation)"
+rtx_vsr = "NVIDIA RTX Video (agrandissement)"
+rtx_hdr = "NVIDIA RTX Video HDR"
 volumen = "Volume"
 volumen_valor = "{n} %"
 silenciado = "Muet"
@@ -71,9 +73,22 @@ no_amd = "La fluidité AMD nécessite une carte graphique AMD Radeon (AMF du pil
 sin_amf = "La fluidité AMD n'est pas disponible : mettez à jour le pilote AMD Adrenalin"
 fallo = "La fluidité AMD a cessé de fonctionner et a été désactivée (détails dans le journal)"
 
+[capture.rtx]
+apagada = "Désactivé"
+activa = "Activé"
+sin_ampliar = "Activé (fenêtre pas plus grande)"
+monitor_sdr = "Écran sans HDR"
+no_nvidia = "NVIDIA RTX uniquement"
+fallo_corto = "Erreur (voir le journal)"
+vsr_encendida = "NVIDIA RTX Video Super Resolution activé : l'image de la carte de capture est agrandie par IA à la taille de la fenêtre. Choisissez la qualité dans NVIDIA App → Système → Vidéo. F7 pour désactiver"
+vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution désactivé (F7)"
+hdr_encendido = "NVIDIA RTX Video HDR activé : sur un écran avec le HDR de Windows activé, l'image est convertie en HDR. F8 pour désactiver"
+hdr_apagado_aviso = "NVIDIA RTX Video HDR désactivé (F8)"
+no_nvidia_aviso = "RTX Video nécessite une carte graphique NVIDIA GeForce RTX (pilote 530 ou plus récent)"
+
 # Messages courts en bas de l'écran.
 [capture.aviso]
-ayuda = "Tab ou Select + RB : menu · F9 clip · F12 capture · F11 plein écran · + − volume · Ctrl+Q quitter"
+ayuda = "Tab ou Select + RB : menu · F9 clip · F12 capture · F11 plein écran · F7/F8 NVIDIA RTX Video · + − volume · Ctrl+Q quitter"
 clips_prueba = "Les clips sont désactivés en mode test"
 grabacion_prueba = "L'enregistrement est désactivé en mode test"
 directo_prueba = "Le direct est désactivé en mode test"

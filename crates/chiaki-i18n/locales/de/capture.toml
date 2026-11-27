@@ -29,6 +29,8 @@ mando_pausado = "Getrennt"
 colores = "Farben"
 nitidez = "AMD-Schärfung (CAS)"
 fluidez = "AMD-Zwischenbilder (Interpolation)"
+rtx_vsr = "NVIDIA RTX Video (Hochskalierung)"
+rtx_hdr = "NVIDIA RTX Video HDR"
 volumen = "Lautstärke"
 volumen_valor = "{n} %"
 silenciado = "Stumm"
@@ -71,9 +73,22 @@ no_amd = "AMD-Zwischenbilder brauchen eine AMD-Radeon-Grafikkarte (AMF aus dem A
 sin_amf = "AMD-Zwischenbilder sind nicht verfügbar: Aktualisiere den AMD-Adrenalin-Treiber"
 fallo = "AMD-Zwischenbilder funktionierten nicht mehr und wurden ausgeschaltet (Details im Log)"
 
+[capture.rtx]
+apagada = "Aus"
+activa = "An"
+sin_ampliar = "An (Fenster nicht größer)"
+monitor_sdr = "Bildschirm ohne HDR"
+no_nvidia = "Nur NVIDIA RTX"
+fallo_corto = "Fehler (siehe Log)"
+vsr_encendida = "NVIDIA RTX Video Super Resolution an: Das Bild der Capture-Karte wird per KI auf die Fenstergröße hochskaliert. Die Qualität wählst du in der NVIDIA App → System → Video. F7 zum Ausschalten"
+vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution aus (F7)"
+hdr_encendido = "NVIDIA RTX Video HDR an: Auf einem Bildschirm mit eingeschaltetem Windows-HDR wird das Bild in HDR umgewandelt. F8 zum Ausschalten"
+hdr_apagado_aviso = "NVIDIA RTX Video HDR aus (F8)"
+no_nvidia_aviso = "RTX Video braucht eine NVIDIA-GeForce-RTX-Grafikkarte (Treiber 530 oder neuer)"
+
 # Kurze Hinweise unten auf dem Bildschirm.
 [capture.aviso]
-ayuda = "Tab oder Select + RB: Menü · F9 Clip · F12 Screenshot · F11 Vollbild · + − Lautstärke · Strg+Q Beenden"
+ayuda = "Tab oder Select + RB: Menü · F9 Clip · F12 Screenshot · F11 Vollbild · F7/F8 NVIDIA RTX Video · + − Lautstärke · Strg+Q Beenden"
 clips_prueba = "Clips sind im Testmodus aus"
 grabacion_prueba = "Aufnahmen sind im Testmodus aus"
 directo_prueba = "Livestreams sind im Testmodus aus"
