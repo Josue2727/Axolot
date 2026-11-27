@@ -38,7 +38,27 @@ pub(crate) fn sections(
     let resumen = s.plus_resumen();
     let momentos = s.plus_momentos_auto();
     let retencion = s.plus_retencion_dias().clamp(0, 365);
-    let whisper = chiaki_plus::subtitulos::disponible().is_some();
+    let whisper = chiaki_plus::subtitulos::disponible();
+    // Extra: dónde corre whisper y qué haría «Automático» en esta PC.
+    let whisper_dispositivo =
+        chiaki_plus::subtitulos::Dispositivo::desde(&s.plus_whisper_dispositivo());
+    let whisper_auto = whisper.as_ref().map(|w| {
+        let auto = chiaki_plus::subtitulos::Whisper {
+            dispositivo: chiaki_plus::subtitulos::Dispositivo::Auto,
+            ..w.clone()
+        };
+        match (auto.en_gpu(), w.gpu) {
+            (true, Some(chiaki_plus::subtitulos::BackendGpu::Vulkan)) => {
+                t!("settings.extras.whisper_device_now_vulkan")
+            }
+            (true, _) => t!("settings.extras.whisper_device_now_cuda"),
+            (false, Some(chiaki_plus::subtitulos::BackendGpu::Cuda)) => {
+                t!("settings.extras.whisper_device_now_cuda_no_nvidia")
+            }
+            (false, _) => t!("settings.extras.whisper_device_now_cpu"),
+        }
+    });
+    let whisper = whisper.is_some();
     let idioma_app = s.plus_idioma();
     drop(s);
 
@@ -217,6 +237,25 @@ pub(crate) fn sections(
         ],
         idioma.to_string(),
         |v, s| s.set_plus_subtitulos_idioma(v.to_string()),
+    ));
+    // Extra: whisper en la GPU o en el procesador.
+    let whisper_desc = match whisper_auto {
+        Some(ahora) => format!("{} {}", t!("settings.extras.whisper_device_desc"), ahora),
+        None => t!("settings.extras.subtitles_missing").to_string(),
+    };
+    grabacion.push(select_row(
+        "plus-whisper-dispositivo",
+        t!("settings.extras.whisper_device"),
+        Some(whisper_desc.as_str()),
+        "whisper gpu cpu procesador tarjeta grafica gráfica cuda vulkan nvidia subtitulos subtítulos device processor",
+        config.clips && config.vertical && subtitulos && whisper,
+        vec![
+            SelectOption::new("auto", t!("settings.extras.whisper_device_auto")),
+            SelectOption::new("gpu", t!("settings.extras.whisper_device_gpu")),
+            SelectOption::new("cpu", t!("settings.extras.whisper_device_cpu")),
+        ],
+        whisper_dispositivo.clave().to_string(),
+        |v, s| s.set_plus_whisper_dispositivo(v.to_string()),
     ));
     grabacion.push(toggle_row(
         "plus-resumen",
