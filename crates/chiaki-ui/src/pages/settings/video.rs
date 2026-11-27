@@ -83,7 +83,7 @@ pub(crate) fn sections(
     ));
     // Custom-Auflösung: nur bei window_type = Custom Resolution wirksam —
     // dann nutzt das Connect-Video-Profil width/height statt des Presets
-    // (geklemt 360p..4K, gerade Maße; siehe backend::sessions).
+    // (geklemt 360p..1080p — Extra: mehr streamt die PS5 nicht —, gerade Maße; siehe backend::sessions).
     window.push(text_row(
         "video-custom-width",
         t!("settings.video.custom_width"),
