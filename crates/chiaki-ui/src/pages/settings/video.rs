@@ -4,6 +4,7 @@
 //! libplacebo-Renderparameter (`placebo_render_params.ini`, Sektion
 //! `placebo_settings` — schreibbar über die chiaki-settings-API).
 
+use chiaki_i18n::t;
 use chiaki_settings::settings::{
     Decoder, PlaceboColorAdjustmentPreset, PlaceboColorMappingPreset,
     PlaceboDebandPreset, PlaceboDeinterlaceAlgorithm, PlaceboDownscaler,
@@ -45,29 +46,28 @@ pub(crate) fn sections(
     // wäre der Hinweis nur Lärm): Rust-Renderer rendert ohne libplacebo.
     let mut sections: Vec<Section> = Vec::new();
     if !searching {
-        let mut banner = Section::new("Note (Rust renderer)");
+        let mut banner = Section::new(t!("settings.video.section_note"));
         banner.push(super::info_row(
-            "Rendering fine-tuning parameters (libplacebo) have no effect in the Rust renderer \
-             and are stored only for INI compatibility.",
-            "rust renderer libplacebo inactive note",
+            t!("settings.video.note"),
+            "rust renderer libplacebo inactive note nota inactivo",
         ));
         sections.push(banner);
     }
 
-    let mut window = Section::new("Window");
+    let mut window = Section::new(t!("settings.video.section_window"));
     window.push(select_row(
         "video-window-type",
-        "Window type",
-        Some("How the stream window is sized and presented"),
-        "fullscreen zoom stretch windowed resizable",
+        t!("settings.video.window_type"),
+        Some(t!("settings.video.window_type_desc")),
+        "fullscreen zoom stretch windowed resizable ventana pantalla completa estirar",
         true,
         opts(&[
-            ("Selected Resolution", "Stream Resolution"),
-            ("Custom Resolution", "Custom Resolution"),
-            ("Adjust Manually", "Adjust Resolution Manually"),
-            ("Fullscreen", "Fullscreen"),
-            ("Zoom", "Zoom"),
-            ("Stretch", "Stretch"),
+            ("Selected Resolution", t!("settings.video.window_selected")),
+            ("Custom Resolution", t!("settings.video.window_custom")),
+            ("Adjust Manually", t!("settings.video.window_adjust")),
+            ("Fullscreen", t!("settings.video.window_fullscreen")),
+            ("Zoom", t!("settings.video.window_zoom")),
+            ("Stretch", t!("settings.video.window_stretch")),
         ]),
         window_type_value(s.window_type()),
         |v, s: &mut Settings| {
@@ -86,12 +86,9 @@ pub(crate) fn sections(
     // (geklemt 360p..4K, gerade Maße; siehe backend::sessions).
     window.push(text_row(
         "video-custom-width",
-        "Custom resolution width",
-        Some(
-            "Stream resolution when window type = Custom Resolution (clamped 640–3840, \
-             even dimensions) — takes effect at the next session start",
-        ),
-        "width pixels",
+        t!("settings.video.custom_width"),
+        Some(t!("settings.video.custom_width_desc")),
+        "width pixels ancho pixeles píxeles",
         window_custom,
         s.custom_resolution_width().to_string(),
         "1920",
@@ -103,12 +100,9 @@ pub(crate) fn sections(
     ));
     window.push(text_row(
         "video-custom-height",
-        "Custom resolution height",
-        Some(
-            "Stream resolution when window type = Custom Resolution (clamped 360–2160, \
-             even dimensions) — takes effect at the next session start",
-        ),
-        "height pixels",
+        t!("settings.video.custom_height"),
+        Some(t!("settings.video.custom_height_desc")),
+        "height pixels alto pixeles píxeles",
         window_custom,
         s.custom_resolution_height().to_string(),
         "1080",
@@ -122,9 +116,9 @@ pub(crate) fn sections(
     // ClickEvent.click_count ≥ 2 — wie der C++-Double-Click-Handler).
     window.push(toggle_row(
         "video-fullscreen-doubleclick",
-        "Toggle fullscreen on double-click",
-        Some("Double-clicking the stream toggles between windowed and fullscreen"),
-        "double click fullscreen",
+        t!("settings.video.fullscreen_doubleclick"),
+        Some(t!("settings.video.fullscreen_doubleclick_desc")),
+        "double click fullscreen doble clic pantalla completa",
         true,
         s.fullscreen_double_click_enabled(),
     ));
@@ -132,9 +126,9 @@ pub(crate) fn sections(
     // versteckt (Stream-Seite, CursorStyle::None), solange gestreamt wird.
     window.push(toggle_row(
         "video-hide-cursor",
-        "Hide cursor during stream",
-        Some("Hides the mouse cursor over the video area during the stream"),
-        "mouse pointer",
+        t!("settings.video.hide_cursor"),
+        Some(t!("settings.video.hide_cursor_desc")),
+        "mouse pointer cursor raton ratón ocultar",
         true,
         s.hide_cursor(),
     ));
@@ -143,12 +137,9 @@ pub(crate) fn sections(
     let zoom_factor = s.zoom_factor();
     window.push(slider_row(
         "video-zoom-factor",
-        "Zoom factor",
-        Some(
-            "Custom zoom at stream start (fit × factor) — \
-             left end = Auto/off",
-        ),
-        "zoom scale content custom",
+        t!("settings.video.zoom_factor"),
+        Some(t!("settings.video.zoom_factor_desc")),
+        "zoom scale content custom escala personalizado",
         true,
         if zoom_factor > 0.0 { zoom_factor } else { -1.0 },
         -1.0,
@@ -157,7 +148,7 @@ pub(crate) fn sections(
         if zoom_factor > 0.0 {
             format!("{} %", (zoom_factor * 100.0).round() as i64)
         } else {
-            "Auto/off".to_string()
+            t!("settings.video.zoom_auto").to_string()
         },
         |v, s| {
             // Alles unter 1.0 gilt als Auto/aus (Key wird auf -1 gesetzt).
@@ -166,40 +157,37 @@ pub(crate) fn sections(
     ));
 
     let backend_opengl = s.render_backend() == RenderBackend::OpenGL;
-    let mut rendering = Section::new("Rendering");
+    let mut rendering = Section::new(t!("settings.video.section_rendering"));
     // Video-Ausgabe (GPU-Pfad, settings/video_output): "gpu" erzwingt das
     // D3D11-Sink-Fenster (Zero-Copy), "cpu" den Kompatibilitäts-Pfad,
     // "auto" nur bei Zero-Copy-Kombination — wirksam beim nächsten
     // Session-Start.
     rendering.push(select_row(
         "video-output",
-        "Video output",
-        Some(
-            "gpu = D3D11-Zero-Copy (recommended), cpu = compatibility path, \
-             auto = automatic — takes effect at the next session start",
-        ),
-        "video output gpu cpu d3d11 zero copy sink",
+        t!("settings.video.video_output"),
+        Some(t!("settings.video.video_output_desc")),
+        "video output gpu cpu d3d11 zero copy sink salida",
         true,
         opts(&[
-            ("auto", "Auto"),
-            ("gpu", "GPU (D3D11-Zero-Copy)"),
-            ("cpu", "CPU (Compatibility)"),
+            ("auto", t!("settings.video.auto")),
+            ("gpu", t!("settings.video.video_output_gpu")),
+            ("cpu", t!("settings.video.video_output_cpu")),
         ]),
         &s.video_output(),
         |v, s| s.set_video_output(v),
     ));
     rendering.push(select_row(
         "video-hw-decoder",
-        "Hardware decoder",
-        Some("Auto picks the fastest decoder for this GPU"),
-        "nvdec cuda d3d11 vaapi hardware decoder",
+        t!("settings.video.hw_decoder"),
+        Some(t!("settings.video.hw_decoder_desc")),
+        "nvdec cuda d3d11 vaapi hardware decoder decodificador",
         true,
         opts(&[
-            ("auto", "Auto"),
+            ("auto", t!("settings.video.auto")),
             ("cuda", "NVDEC (CUDA)"),
             ("d3d11va", "D3D11VA"),
             ("vulkan", "Vulkan Video"),
-            ("none", "None (software)"),
+            ("none", t!("settings.video.hw_decoder_none")),
         ]),
         &s.hw_decoder(),
         |v, s| s.set_hardware_decoder(v.to_string()),
@@ -207,17 +195,17 @@ pub(crate) fn sections(
     rendering.push(inactive(
         select_row(
             "video-decoder",
-            "Decoder",
-            Some("Stream decoder implementation"),
-            "decoder ffmpeg pi software",
+            t!("settings.video.decoder"),
+            Some(t!("settings.video.decoder_desc")),
+            "decoder ffmpeg pi software decodificador",
             true,
-            opts(&[("ffmpeg", "FFmpeg"), ("pi", "Pi (stored for compatibility)")]),
+            opts(&[("ffmpeg", "FFmpeg"), ("pi", t!("settings.video.decoder_pi"))]),
             decoder_value(s.decoder()),
             |v, s| {
                 s.set_decoder(if v == "pi" { Decoder::Pi } else { Decoder::Ffmpeg });
             },
         ),
-        "Pi decoder not ported — FFmpeg always runs",
+        t!("settings.video.decoder_reason"),
     ));
     // vsync: steuert das Present-Interval des D3D11-Sink-Fensters (GPU-Pfad,
     // wirksam beim Session-Start). Aus = Present(0) ohne Sync (niedrigste
@@ -225,13 +213,9 @@ pub(crate) fn sections(
     // Grenzen (gleichmäßige Kadenz, +bis 1 Refresh-Intervall Latenz).
     rendering.push(toggle_row(
         "video-vsync",
-        "Vertical sync",
-        Some(
-            "On = frame swap at display cadence (smoother, +some latency); \
-             off = lowest latency. Takes effect at the next session start \
-             (GPU video path)",
-        ),
-        "vsync tearing fluent sync interval",
+        t!("settings.video.vsync"),
+        Some(t!("settings.video.vsync_desc")),
+        "vsync tearing fluent sync interval sincronizacion sincronización vertical",
         true,
         s.vsync_enabled(),
     ));
@@ -241,22 +225,18 @@ pub(crate) fn sections(
     // C++-Clients). Kostet im Mittel ~8 ms Latenz bei 60 fps.
     rendering.push(toggle_row(
         "video-frame-pacing",
-        "Frame pacing",
-        Some(
-            "On = even display cadence (1/FPS), smooths irregular frame arrival — \
-             costs up to 1 frame of latency. Takes effect at the next session \
-             start (GPU video path)",
-        ),
-        "frame pacing smooth judder cadence timing",
+        t!("settings.video.frame_pacing"),
+        Some(t!("settings.video.frame_pacing_desc")),
+        "frame pacing smooth judder cadence timing ritmo cuadros fluido",
         true,
         s.frame_pacing(),
     ));
     rendering.push(inactive(
         select_row(
             "video-render-backend",
-            "Renderer backend",
-            Some("Changing the backend restarts the application"),
-            "vulkan opengl gpu",
+            t!("settings.video.render_backend"),
+            Some(t!("settings.video.render_backend_desc")),
+            "vulkan opengl gpu motor renderizado",
             true,
             opts(&[("vulkan", "Vulkan"), ("opengl", "OpenGL")]),
             if backend_opengl { "opengl" } else { "vulkan" },
@@ -268,33 +248,33 @@ pub(crate) fn sections(
                 });
             },
         ),
-        "Rendering always runs via GPUI (D3D11) — the key only affects the HDR codec choice",
+        t!("settings.video.render_backend_reason"),
     ));
     rendering.push(inactive(
         toggle_row(
             "video-vulkan-deferred-swap",
-            "Vulkan deferred swap",
+            t!("settings.video.vulkan_deferred_swap"),
             None,
-            "swapchain",
+            "swapchain vulkan",
             !backend_opengl,
             s.vulkan_deferred_swap(),
         ),
-        "No Vulkan swapchain in the Rust renderer",
+        t!("settings.video.vulkan_deferred_swap_reason"),
     ));
     rendering.push(inactive(
         select_row(
             "video-render-preset",
-            "Render preset",
-            Some("Quality presets for scaling and sharpness"),
-            "quality upscaling preset placebo",
+            t!("settings.video.render_preset"),
+            Some(t!("settings.video.render_preset_desc")),
+            "quality upscaling preset placebo calidad preajuste escalado",
             true,
             opts(&[
-                ("fast", "Fast"),
-                ("default", "Default"),
-                ("high_quality", "High Quality"),
-                ("high_quality_spatial", "High Quality + Spatial"),
-                ("high_quality_advanced_spatial", "High Quality + Adv Spatial"),
-                ("custom", "Custom"),
+                ("fast", t!("settings.video.preset_fast")),
+                ("default", t!("settings.video.preset_default")),
+                ("high_quality", t!("settings.video.preset_high_quality")),
+                ("high_quality_spatial", t!("settings.video.preset_high_quality_spatial")),
+                ("high_quality_advanced_spatial", t!("settings.video.preset_high_quality_advanced_spatial")),
+                ("custom", t!("settings.video.preset_custom")),
             ]),
             preset_value(s.placebo_preset()),
             |v, s| {
@@ -308,21 +288,21 @@ pub(crate) fn sections(
                 });
             },
         ),
-        "libplacebo not ported — only controls visibility of the fine-tuning rows",
+        t!("settings.video.render_preset_reason"),
     ));
     rendering.push(inactive(
         select_row(
             "video-frame-mixer",
-            "Frame mixer",
-            Some("Interpolation of consecutive frames (motion smoothness)"),
-            "interpolation motion",
+            t!("settings.video.frame_mixer"),
+            Some(t!("settings.video.frame_mixer_desc")),
+            "interpolation motion interpolacion interpolación movimiento mezclador",
             true,
             opts(&[
-                ("none", "None"),
+                ("none", t!("settings.video.mixer_none")),
                 ("oversample", "Oversample"),
                 ("hermite", "Hermite"),
-                ("linear", "Linear"),
-                ("cubic", "Cubic"),
+                ("linear", t!("settings.video.mixer_linear")),
+                ("cubic", t!("settings.video.mixer_cubic")),
             ]),
             frame_mixer_value(s.placebo_frame_mixer()),
             |v, s| {
@@ -335,27 +315,27 @@ pub(crate) fn sections(
                 });
             },
         ),
-        "libplacebo not ported — INI compatibility only",
+        t!("settings.video.placebo_reason"),
     ));
 
     let vsr = s.nv_vsr_enabled();
-    let mut vsr_section = Section::new("NVIDIA Video Super Resolution");
+    let mut vsr_section = Section::new(t!("settings.video.section_vsr"));
     vsr_section.push(toggle_row(
         "video-nv-vsr",
-        "Enable NVIDIA VSR",
-        Some("AI-upscaling of the stream \u{2014} sharp picture for viewers (e.g. Discord)"),
-        "vsr ai upscale sharp rtx",
+        t!("settings.video.vsr"),
+        Some(t!("settings.video.vsr_desc")),
+        "vsr ai upscale sharp rtx ia escalado nitido nítido",
         true,
         vsr,
     ));
     vsr_section.push(select_row(
         "video-nv-vsr-scale",
-        "Upscale factor",
-        Some("Auto targets the display resolution, like browser VSR"),
-        "scale factor resolution",
+        t!("settings.video.vsr_scale"),
+        Some(t!("settings.video.vsr_scale_desc")),
+        "scale factor resolution escalado factor resolucion resolución",
         vsr,
         opts(&[
-            ("0", "Auto (Display)"),
+            ("0", t!("settings.video.vsr_scale_auto")),
             ("150", "1.5x"),
             ("200", "2x"),
             ("300", "3x"),
@@ -368,27 +348,24 @@ pub(crate) fn sections(
     // entspricht dem C++-Verhalten (high ab 3x Scale, sonst medium).
     vsr_section.push(select_row(
         "video-nv-vsr-quality",
-        "VSR quality",
-        Some(
-            "Quality of the VSR network — Auto = like the C++ client \
-             (High from 3x upscale, otherwise Medium)",
-        ),
-        "vsr quality level ai network",
+        t!("settings.video.vsr_quality"),
+        Some(t!("settings.video.vsr_quality_desc")),
+        "vsr quality level ai network calidad ia",
         vsr,
         opts(&[
-            ("0", "Auto"),
-            ("1", "Low"),
-            ("2", "Medium"),
-            ("3", "High"),
+            ("0", t!("settings.video.auto")),
+            ("1", t!("settings.video.quality_low")),
+            ("2", t!("settings.video.quality_medium")),
+            ("3", t!("settings.video.quality_high")),
         ]),
         &s.nv_vsr_quality().to_string(),
         |v, s| s.set_nv_vsr_quality(v.parse().unwrap_or(0)),
     ));
     vsr_section.push(text_row(
         "video-nv-vsr-sdk-path",
-        "VFX SDK path",
-        Some("Optional. Folder containing NVVideoEffects.dll \u{2014} empty = auto-detect"),
-        "sdk path dll",
+        t!("settings.video.vsr_sdk_path"),
+        Some(t!("settings.video.vsr_sdk_path_desc")),
+        "sdk path dll ruta carpeta",
         vsr,
         s.nv_vsr_sdk_path(),
         "C:\\Program Files\\NVIDIA Corporation\\VFXSDK\\VideoFX\\bin",
@@ -406,121 +383,109 @@ pub(crate) fn sections(
     let vsr_cuda = chiaki_media::vsr::cuda_available();
     vsr_section.push(info_row(
         if !vsr_cuda {
-            "Status: no NVIDIA driver detected (nvcuda.dll) — VSR needs a GeForce \
-             RTX GPU; streams run without upscaling."
+            t!("settings.video.vsr_status_no_cuda")
         } else if !vsr_sdk {
-            "Status: VFX SDK not found — unpack the NVIDIA Video Effects SDK next to \
-             axolot.exe (vfx_sdk/sdk/VideoFX/bin) or set the folder above; streams \
-             run without upscaling."
+            t!("settings.video.vsr_status_no_sdk")
         } else {
-            "Status: VSR ready — the stream badge shows the active upscale factor."
+            t!("settings.video.vsr_status_ready")
         },
-        "vsr status sdk nvidia ready available",
+        "vsr status sdk nvidia ready available estado listo",
     ));
     vsr_section.push(toggle_row(
         "video-show-vsr-badge",
-        "Show VSR badge in stream",
-        Some("Green status badge in the top-right corner while upscaling is active"),
-        "vsr badge indicator overlay hud",
+        t!("settings.video.vsr_badge"),
+        Some(t!("settings.video.vsr_badge_desc")),
+        "vsr badge indicator overlay hud insignia indicador",
         vsr,
         s.show_vsr_badge(),
     ));
     vsr_section.push(super::info_row(
-        "Requires an NVIDIA RTX GPU, the CUDA decoder and the NVIDIA Video Effects SDK.",
-        "vsr requirement rtx",
+        t!("settings.video.vsr_requirement"),
+        "vsr requirement rtx requisito",
     ));
 
     // Stream Overlay: Master + pro-Badge-Einzel-Toggles + Debug-Zeile —
     // alle live wirksam (das Stream-HUD liest die Keys 1×/Frame live aus
     // dem Settings-Lock; kein Session-Neustart nötig). Der VSR-Badge-Toggle
     // bleibt bewusst in der VSR-Sektion (Abhängigkeit `visible: vsr`).
-    let mut overlay = Section::new("Stream Overlay");
+    let mut overlay = Section::new(t!("settings.video.section_overlay"));
     overlay.push(toggle_row(
         "video-show-stream-stats",
-        "Show stream stats during gameplay",
-        Some(
-            "Master for the stats badges — off hides the entire badge row in the stream \
-             (VSR badge separate)",
-        ),
-        "hud overlay stats debug bitrate fps latency master",
+        t!("settings.video.show_stats"),
+        Some(t!("settings.video.show_stats_desc")),
+        "hud overlay stats debug bitrate fps latency master estadisticas estadísticas latencia",
         true,
         s.show_stream_stats(),
     ));
     overlay.push(toggle_row(
         "video-overlay-bitrate",
-        "Badge: Bitrate",
-        Some("Mbit/s badge in the stats row of the stream HUD"),
-        "hud overlay badge bitrate mbit",
+        t!("settings.video.badge_bitrate"),
+        Some(t!("settings.video.badge_bitrate_desc")),
+        "hud overlay badge bitrate mbit insignia",
         true,
         s.overlay_bitrate(),
     ));
     overlay.push(toggle_row(
         "video-overlay-rtt",
-        "Badge: RTT",
-        Some("Latency badge (Senkusha RTT) in the stats row"),
-        "hud overlay badge rtt latency ping",
+        t!("settings.video.badge_rtt"),
+        Some(t!("settings.video.badge_rtt_desc")),
+        "hud overlay badge rtt latency ping insignia latencia",
         true,
         s.overlay_rtt(),
     ));
     overlay.push(toggle_row(
         "video-overlay-loss",
-        "Badge: Loss",
-        Some("Packet loss badge in the stats row"),
-        "hud overlay badge loss packet",
+        t!("settings.video.badge_loss"),
+        Some(t!("settings.video.badge_loss_desc")),
+        "hud overlay badge loss packet insignia perdida pérdida paquetes",
         true,
         s.overlay_loss(),
     ));
     overlay.push(toggle_row(
         "video-overlay-frametime",
-        "Badge: Frame-Time",
-        Some(
-            "Time per displayed frame — GPU path: media thread (decode + VSR + \
-             handoff), CPU path: presenter overhead (alloc + NV12→BGRA + wrap)",
-        ),
-        "hud overlay badge frame time",
+        t!("settings.video.badge_frametime"),
+        Some(t!("settings.video.badge_frametime_desc")),
+        "hud overlay badge frame time insignia tiempo cuadro",
         true,
         s.overlay_frametime(),
     ));
     overlay.push(toggle_row(
         "video-overlay-fps",
-        "Badge: FPS",
-        Some("Framerate badge in the stats row"),
-        "hud overlay badge fps framerate",
+        t!("settings.video.badge_fps"),
+        Some(t!("settings.video.badge_fps_desc")),
+        "hud overlay badge fps framerate insignia cuadros",
         true,
         s.overlay_fps(),
     ));
     overlay.push(toggle_row(
         "video-overlay-audio",
-        "Badge: Audio",
-        Some("Audio buffer fill badge in the stats row"),
-        "hud overlay badge audio buffer",
+        t!("settings.video.badge_audio"),
+        Some(t!("settings.video.badge_audio_desc")),
+        "hud overlay badge audio buffer insignia bufer búfer",
         true,
         s.overlay_audio(),
     ));
     overlay.push(toggle_row(
         "video-overlay-decoder",
-        "Badge: Decoder",
-        Some("Decoder backend badge in the stats row"),
-        "hud overlay badge decoder backend",
+        t!("settings.video.badge_decoder"),
+        Some(t!("settings.video.badge_decoder_desc")),
+        "hud overlay badge decoder backend insignia decodificador",
         true,
         s.overlay_decoder(),
     ));
     overlay.push(toggle_row(
         "video-overlay-haptics",
-        "Badge: Haptics",
-        Some("Haptics mode badge in the stats row"),
-        "hud overlay badge haptics rumble",
+        t!("settings.video.badge_haptics"),
+        Some(t!("settings.video.badge_haptics_desc")),
+        "hud overlay badge haptics rumble insignia vibracion vibración",
         true,
         s.overlay_haptics(),
     ));
     overlay.push(toggle_row(
         "video-overlay-debug",
-        "Debug line in stream",
-        Some(
-            "Monospaced line below the HUD: presented fps/drops, media ms (dec/vsr), slot-drops, \
-             conv p95, sink gen/uploads/drops",
-        ),
-        "hud overlay debug line drops p95 sink slot conv",
+        t!("settings.video.debug_line"),
+        Some(t!("settings.video.debug_line_desc")),
+        "hud overlay debug line drops p95 sink slot conv depuracion depuración",
         true,
         s.overlay_debug(),
     ));
@@ -536,32 +501,23 @@ pub(crate) fn sections(
         }
         state.virtualcam_available.unwrap_or(false)
     };
-    let mut virtualcam = Section::new("Virtual camera");
+    let mut virtualcam = Section::new(t!("settings.video.section_virtualcam"));
     virtualcam.push(toggle_row(
         "video-virtualcam-enabled",
-        "Virtual camera feed",
-        Some(
-            "Feeding the stream into the OBS Virtual Camera (Discord/OBS bind it as a webcam) — \
-             the stream window stays open; a windowless feed is the headless action below. \
-             Effective from the next session start",
-        ),
-        "virtual camera webcam obs discord stream feed",
+        t!("settings.video.virtualcam"),
+        Some(t!("settings.video.virtualcam_desc")),
+        "virtual camera webcam obs discord stream feed camara cámara virtual",
         true,
         s.virtualcam_enabled(),
     ));
     virtualcam.push(select_row(
         "video-virtualcam-resolution",
-        "Camera resolution",
-        Some(
-            "Camera output size — with VSR active the camera runs at the VSR \
-             output (upscaled sharpness for viewers); without VSR: stream \
-             resolution or downscale to 720p/1080p. Effective on the next \
-             session start",
-        ),
-        "virtual camera resolution 720 1080 downscale",
+        t!("settings.video.camera_resolution"),
+        Some(t!("settings.video.camera_resolution_desc")),
+        "virtual camera resolution 720 1080 downscale camara cámara resolucion resolución",
         true,
         opts(&[
-            ("stream", "Stream resolution"),
+            ("stream", t!("settings.video.camera_res_stream")),
             ("720p", "720p"),
             ("1080p", "1080p"),
         ]),
@@ -570,24 +526,17 @@ pub(crate) fn sections(
     ));
     virtualcam.push(info_row(
         if cam_available {
-            "Status: OBS Virtual Camera found — bind it in Discord/OBS as a webcam. \
-             After the first session, restart Discord so it lists the camera. \
-             OBS must not run its own Virtual Camera at the same time (one writer)."
+            t!("settings.video.cam_found")
         } else {
-            "Status: OBS Virtual Camera not found — install OBS Studio (the Virtual Camera is \
-             registered with OBS) or start OBS's Virtual Camera once."
+            t!("settings.video.cam_missing")
         },
-        "virtual camera status obs installed discord",
+        "virtual camera status obs installed discord camara cámara estado instalada",
     ));
     virtualcam.push(toggle_row_with(
         "video-virtualcam-autostart",
-        "Start with Windows (headless camera)",
-        Some(
-            "Registers the app with --virtualcam in the autostart (headless feed + audio, \
-             no window). Note: this only takes effect at the next Windows login — \
-             use the action below to start the headless feed right now",
-        ),
-        "virtual camera autostart windows headless background",
+        t!("settings.video.autostart"),
+        Some(t!("settings.video.autostart_desc")),
+        "virtual camera autostart windows headless background inicio camara cámara sin ventana",
         true,
         s.virtualcam_autostart(),
         |v, s| {
@@ -604,19 +553,19 @@ pub(crate) fn sections(
     if headless_running {
         let pid = chiaki_virtualcam::ipc::running_pid(&chiaki_virtualcam::ipc::default_pid_path());
         virtualcam.push(info_row(
-            &format!(
-                "Headless-Feed: running{} — windowless session with camera + local audio",
-                pid.map(|p| format!(" (PID {p})")).unwrap_or_default()
-            ),
-            "headless feed running status",
+            &match pid {
+                Some(p) => t!("settings.video.headless_running_pid", pid = p),
+                None => t!("settings.video.headless_running").to_string(),
+            },
+            "headless feed running status sin ventana estado",
         ));
         virtualcam.push(action_row(
             "video-virtualcam-headless-stop",
-            "Headless feed",
-            Some("Cleanly stops the windowless session (the camera closes, the console stays on)"),
-            "headless feed stop quit",
+            t!("settings.video.headless"),
+            Some(t!("settings.video.headless_stop_desc")),
+            "headless feed stop quit detener parar sin ventana",
             true,
-            "Stop headless feed",
+            t!("settings.video.headless_stop"),
             false,
             |shell, cx| {
                 // WICHTIG: shell.push_toast (NICHT super::push_toast) — wir
@@ -625,15 +574,15 @@ pub(crate) fn sections(
                 // Re-Entry, siehe HANDOFF Fix-Runde 7) und reißt die App ab.
                 if chiaki_virtualcam::request_stop() {
                     shell.push_toast(
-                        ToastData::new(ToastKind::Info, "Headless feed").message(
-                            "Stop signal sent — the session will shut down cleanly",
+                        ToastData::new(ToastKind::Info, t!("settings.video.headless")).message(
+                            t!("settings.video.headless_stop_sent"),
                         ),
                         cx,
                     );
                 } else {
                     shell.push_toast(
-                        ToastData::new(ToastKind::Warn, "Headless feed").message(
-                            "Not running anymore (stop event not found)",
+                        ToastData::new(ToastKind::Warn, t!("settings.video.headless")).message(
+                            t!("settings.video.headless_not_running"),
                         ),
                         cx,
                     );
@@ -643,27 +592,23 @@ pub(crate) fn sections(
     } else {
         virtualcam.push(action_row(
             "video-virtualcam-headless-start",
-            "Headless feed",
-            Some(
-                "Starts a separate windowless session now: stream into the virtual camera \
-                 (with VSR if active), audio stays local, this window stays untouched. \
-                 Stop via this button or Ctrl+C",
-            ),
-            "headless feed start now windowless",
+            t!("settings.video.headless"),
+            Some(t!("settings.video.headless_start_desc")),
+            "headless feed start now windowless iniciar sin ventana",
             true,
-            "Start headless feed now",
+            t!("settings.video.headless_start"),
             false,
             |shell, cx| {
                 // shell.push_toast statt super::push_toast (Re-Entry, siehe oben).
                 match crate::backend::vcam::start_headless_now(&shell.backend) {
                     Ok(pid) => shell.push_toast(
-                        ToastData::new(ToastKind::Success, "Headless feed started").message(
-                            format!("Windowless session running (PID {pid}) — check the camera in OBS/Discord"),
+                        ToastData::new(ToastKind::Success, t!("settings.video.headless_started")).message(
+                            t!("settings.video.headless_started_msg", pid = pid),
                         ),
                         cx,
                     ),
                     Err(err) => shell.push_toast(
-                        ToastData::new(ToastKind::Warn, "Headless-Feed").message(err),
+                        ToastData::new(ToastKind::Warn, t!("settings.video.headless")).message(err),
                         cx,
                     ),
                 }
@@ -671,35 +616,16 @@ pub(crate) fn sections(
         ));
     }
 
-    let ft_display_reason = "libplacebo display target not ported — INI compatibility only";
-    let mut display = Section::new("Display");
+    let ft_display_reason = t!("settings.video.display_reason");
+    let mut display = Section::new(t!("settings.video.section_display"));
     display.push(inactive(
         select_row(
             "video-display-prim",
-            "Target Primaries",
-            Some("Color primaries of the stream window (Auto recommended)"),
-            "hdr display primaries gamut color",
+            t!("settings.video.display_prim"),
+            Some(t!("settings.video.display_prim_desc")),
+            "hdr display primaries gamut color pantalla primarios gama",
             true,
-            indexed_options(&[
-                "Auto",
-                "ITU-R Rec. BT.601 NTSC (Standard Gamut)",
-                "ITU-R Rec. BT.601 PAL (Standard Gamut)",
-                "ITU-R Rec. BT.709 (Standard Gamut)",
-                "ITU-R Rec. BT.470 M (Standard Gamut)",
-                "EBU Tech. 3213-E (Standard Gamut)",
-                "ITU-R Rec. BT.2020 (Wide Gamut)",
-                "Apple RGB (Wide Gamut)",
-                "Adobe RGB (Wide Gamut)",
-                "ProPhoto RGB (Wide Gamut)",
-                "CIE 1931 RGB primaries (Wide Gamut)",
-                "DCI-P3 (Wide Gamut)",
-                "DCI-P3 with D65 white point (Wide Gamut)",
-                "Panasonic V-Gamut (Wide Gamut)",
-                "Sony S-Gamut (Wide Gamut)",
-                "Traditional film primaries with Illuminant C (Wide Gamut)",
-                "ACES Primaries #0 (Wide Gamut)",
-                "ACES Primaries #1 (Wide Gamut)",
-            ]),
+            indexed_options(primaries_labels()),
             &s.display_target_prim().to_string(),
             |v, s| s.set_display_target_prim(v.parse().unwrap_or(0)),
         ),
@@ -708,29 +634,11 @@ pub(crate) fn sections(
     display.push(inactive(
         select_row(
             "video-display-trc",
-            "Target Transfer Characteristics",
-            Some("Transfer function (gamma) of the stream window"),
-            "hdr display trc gamma transfer",
+            t!("settings.video.display_trc"),
+            Some(t!("settings.video.display_trc_desc")),
+            "hdr display trc gamma transfer pantalla transferencia curva",
             true,
-            indexed_options(&[
-                "Auto",
-                "ITU-R Rec. BT.1886 (SDR)",
-                "IEC 61966-2-4 sRGB (SDR)",
-                "Linear light content (SDR)",
-                "IPure power gamma 1.8 (SDR)",
-                "Pure power gamma 2.0 (SDR)",
-                "Pure power gamma 2.2 (SDR)",
-                "Pure power gamma 2.4 (SDR)",
-                "Pure power gamma 2.6 (SDR)",
-                "Pure power gamma 2.8 (SDR)",
-                "ProPhoto RGB (SDR)",
-                "Digital Cinema Distribution Master (SDR)",
-                "ITU-R BT.2100 PQ / SMPTE ST2048 (HDR)",
-                "ITU-R BT.2100 HLG / ARIB STD-B67 (HDR)",
-                "Panasonic V-Log (HDR)",
-                "Sony S-Log1 (HDR)",
-                "Sony S-Log2 (HDR)",
-            ]),
+            indexed_options(trc_labels()),
             &s.display_target_trc().to_string(),
             |v, s| s.set_display_target_trc(v.parse().unwrap_or(0)),
         ),
@@ -740,11 +648,11 @@ pub(crate) fn sections(
     display.push(inactive(
         select_row(
             "video-display-peak-mode",
-            "Target Peak",
-            Some("Peak luminance of the display"),
-            "hdr peak nits sdr",
+            t!("settings.video.display_peak"),
+            Some(t!("settings.video.display_peak_desc")),
+            "hdr peak nits sdr pico brillo",
             true,
-            opts(&[("0", "Auto"), ("1000", "Numeric Value")]),
+            opts(&[("0", t!("settings.video.auto")), ("1000", t!("settings.video.numeric_value"))]),
             if peak == 0 { "0" } else { "1000" },
             |v, s| s.set_display_target_peak(if v == "0" { 0 } else { 1000 }),
         ),
@@ -753,9 +661,9 @@ pub(crate) fn sections(
     display.push(inactive(
         slider_row(
             "video-display-peak-value",
-            "Target Peak Value",
-            Some("In nits"),
-            "hdr peak nits",
+            t!("settings.video.display_peak_value"),
+            Some(t!("settings.video.display_peak_value_desc")),
+            "hdr peak nits pico valor",
             peak != 0,
             peak.max(10) as f64,
             10.0,
@@ -770,11 +678,15 @@ pub(crate) fn sections(
     display.push(inactive(
         select_row(
             "video-display-contrast-mode",
-            "Target Contrast",
-            Some("Contrast of the display"),
-            "hdr contrast infinity",
+            t!("settings.video.display_contrast"),
+            Some(t!("settings.video.display_contrast_desc")),
+            "hdr contrast infinity contraste infinito",
             true,
-            opts(&[("0", "Auto"), ("-1", "Infinity"), ("1000", "Numeric Value")]),
+            opts(&[
+                ("0", t!("settings.video.auto")),
+                ("-1", t!("settings.video.infinity")),
+                ("1000", t!("settings.video.numeric_value")),
+            ]),
             &match contrast {
                 -1 => "-1".to_string(),
                 0 => "0".to_string(),
@@ -791,9 +703,9 @@ pub(crate) fn sections(
     display.push(inactive(
         slider_row(
             "video-display-contrast-value",
-            "Target Contrast Value",
+            t!("settings.video.display_contrast_value"),
             None,
-            "hdr contrast value",
+            "hdr contrast value contraste valor",
             contrast > 0,
             contrast.max(10) as f64,
             10.0,
@@ -825,11 +737,11 @@ pub(crate) fn sections(
     drop(s);
 
     // „Erweitert“-Umschalter für die Fine-Tuning-Sektionen.
-    let mut advanced = Section::new("Advanced");
+    let mut advanced = Section::new(t!("settings.video.section_advanced"));
     advanced.push(SRow {
-        search: "advanced show more fine tuning placebo".to_string(),
+        search: "advanced show more fine tuning placebo avanzado mostrar ajuste fino".to_string(),
         visible: true,
-        element: crate::components::Button::new("video-advanced-toggle", if advanced_open { "Hide advanced" } else { "Show advanced" })
+        element: crate::components::Button::new("video-advanced-toggle", if advanced_open { t!("settings.video.advanced_hide") } else { t!("settings.video.advanced_show") })
             .variant(crate::components::ButtonVariant::Ghost)
             .on_click(|_, _w, cx| {
                 super::mutate_state(cx, |s| s.advanced_open = !s.advanced_open);
@@ -842,12 +754,62 @@ pub(crate) fn sections(
     sections
 }
 // Index-basierte Select-Optionen (Wert = Index-String, z. B. Display-Enums).
-fn indexed_options(labels: &'static [&'static str]) -> Vec<SelectOption> {
+fn indexed_options(labels: Vec<String>) -> Vec<SelectOption> {
     labels
-        .iter()
+        .into_iter()
         .enumerate()
-        .map(|(i, label)| SelectOption::new(i.to_string(), *label))
+        .map(|(i, label)| SelectOption::new(i.to_string(), label))
         .collect()
+}
+
+/// Opciones de «Target primaries» (el valor es el índice que guarda el INI).
+fn primaries_labels() -> Vec<String> {
+    let estandar = |n: &str| t!("settings.video.gamut_standard", name = n);
+    let wide = |n: &str| t!("settings.video.gamut_wide", name = n);
+    vec![
+        t!("settings.video.auto").to_string(),
+        estandar("ITU-R Rec. BT.601 NTSC"),
+        estandar("ITU-R Rec. BT.601 PAL"),
+        estandar("ITU-R Rec. BT.709"),
+        estandar("ITU-R Rec. BT.470 M"),
+        estandar("EBU Tech. 3213-E"),
+        wide("ITU-R Rec. BT.2020"),
+        wide("Apple RGB"),
+        wide("Adobe RGB"),
+        wide("ProPhoto RGB"),
+        wide(t!("settings.video.prim_cie1931")),
+        wide("DCI-P3"),
+        wide(t!("settings.video.prim_dci_p3_d65")),
+        wide("Panasonic V-Gamut"),
+        wide("Sony S-Gamut"),
+        wide(t!("settings.video.prim_film_c")),
+        wide("ACES Primaries #0"),
+        wide("ACES Primaries #1"),
+    ]
+}
+
+/// Opciones de «Target transfer characteristics» (el valor es el índice del INI).
+fn trc_labels() -> Vec<String> {
+    let gamma = |n: &str| t!("settings.video.trc_pure_gamma", n = n);
+    vec![
+        t!("settings.video.auto").to_string(),
+        "ITU-R Rec. BT.1886 (SDR)".to_string(),
+        "IEC 61966-2-4 sRGB (SDR)".to_string(),
+        t!("settings.video.trc_linear").to_string(),
+        gamma("1.8"),
+        gamma("2.0"),
+        gamma("2.2"),
+        gamma("2.4"),
+        gamma("2.6"),
+        gamma("2.8"),
+        "ProPhoto RGB (SDR)".to_string(),
+        "Digital Cinema Distribution Master (SDR)".to_string(),
+        "ITU-R BT.2100 PQ / SMPTE ST2048 (HDR)".to_string(),
+        "ITU-R BT.2100 HLG / ARIB STD-B67 (HDR)".to_string(),
+        "Panasonic V-Log (HDR)".to_string(),
+        "Sony S-Log1 (HDR)".to_string(),
+        "Sony S-Log2 (HDR)".to_string(),
+    ]
 }
 // ---------------------------------------------------------------------------
 // Fine-Tuning-Sektionen (placebo_render_params.ini → placebo_settings/*)
@@ -938,8 +900,7 @@ fn no_empty_name<E>(_: E) -> Option<&'static str> {
 mod ft {
     use super::Settings;
     use crate::pages::settings::{inactive, select_row, slider_row, toggle_row_with, SRow};
-
-    const FT_REASON: &str = "libplacebo not ported — INI compatibility only";
+    use chiaki_i18n::t;
 
     pub(super) fn bool_row(
         id: &'static str,
@@ -953,12 +914,12 @@ mod ft {
                 id,
                 label,
                 subtitle,
-                "placebo fine tuning",
+                "placebo fine tuning ajuste fino",
                 true,
                 value,
                 move |v, s| set(s, v),
             ),
-            FT_REASON,
+            t!("settings.video.placebo_reason"),
         )
     }
 
@@ -978,7 +939,7 @@ mod ft {
                 id,
                 label,
                 subtitle,
-                "placebo fine tuning",
+                "placebo fine tuning ajuste fino",
                 true,
                 options,
                 name_of(current).unwrap_or("").to_string(),
@@ -988,7 +949,7 @@ mod ft {
                     }
                 },
             ),
-            FT_REASON,
+            t!("settings.video.placebo_reason"),
         )
     }
 
@@ -1007,7 +968,7 @@ mod ft {
                 id,
                 label,
                 None,
-                "placebo fine tuning",
+                "placebo fine tuning ajuste fino",
                 true,
                 value,
                 min,
@@ -1016,7 +977,7 @@ mod ft {
                 format!("{value:.2}{suffix}"),
                 move |v, s| set(s, v),
             ),
-            FT_REASON,
+            t!("settings.video.placebo_reason"),
         )
     }
 
@@ -1035,7 +996,7 @@ mod ft {
                 id,
                 label,
                 None,
-                "placebo fine tuning",
+                "placebo fine tuning ajuste fino",
                 true,
                 value as f64,
                 min as f64,
@@ -1044,17 +1005,17 @@ mod ft {
                 format!("{value}{suffix}"),
                 move |v, s| set(s, v.round() as i64),
             ),
-            FT_REASON,
+            t!("settings.video.placebo_reason"),
         )
     }
 }
 
 fn fine_tuning_upscaling(s: &Settings) -> Section {
-    let mut section = Section::new("Fine-Tuning: Upscaling");
+    let mut section = Section::new(t!("settings.video.section_ft_upscaling"));
     section.push(ft::enum_row(
         "video-ft-upscaler",
-        "Upscaler",
-        Some("Main image scaler (libplacebo)"),
+        t!("settings.video.ft_upscaler"),
+        Some(t!("settings.video.ft_upscaler_desc")),
         &UPSCALERS,
         s.placebo_upscaler(),
         no_empty_name,
@@ -1062,7 +1023,7 @@ fn fine_tuning_upscaling(s: &Settings) -> Section {
     ));
     section.push(ft::enum_row(
         "video-ft-plane-upscaler",
-        "Plane upscaler",
+        t!("settings.video.ft_plane_upscaler"),
         None,
         &UPSCALERS,
         s.placebo_plane_upscaler(),
@@ -1071,7 +1032,7 @@ fn fine_tuning_upscaling(s: &Settings) -> Section {
     ));
     section.push(ft::enum_row(
         "video-ft-downscaler",
-        "Downscaler",
+        t!("settings.video.ft_downscaler"),
         None,
         &DOWNSCALERS,
         s.placebo_downscaler(),
@@ -1080,7 +1041,7 @@ fn fine_tuning_upscaling(s: &Settings) -> Section {
     ));
     section.push(ft::enum_row(
         "video-ft-plane-downscaler",
-        "Plane downscaler",
+        t!("settings.video.ft_plane_downscaler"),
         None,
         &DOWNSCALERS,
         s.placebo_plane_downscaler(),
@@ -1089,7 +1050,7 @@ fn fine_tuning_upscaling(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-antiringing",
-        "Antiringing strength",
+        t!("settings.video.ft_antiringing"),
         s.placebo_antiringing_strength(),
         0.0,
         1.0,
@@ -1101,17 +1062,17 @@ fn fine_tuning_upscaling(s: &Settings) -> Section {
 }
 
 fn fine_tuning_deband(s: &Settings) -> Section {
-    let mut section = Section::new("Fine-Tuning: Deband");
+    let mut section = Section::new(t!("settings.video.section_ft_deband"));
     section.push(ft::bool_row(
         "video-ft-deband",
-        "Deband",
-        Some("Remove banding artifacts from the stream"),
+        t!("settings.video.ft_deband"),
+        Some(t!("settings.video.ft_deband_desc")),
         s.placebo_deband_enabled(),
         Settings::set_placebo_deband_enabled,
     ));
     section.push(ft::enum_row(
         "video-ft-deband-preset",
-        "Deband preset",
+        t!("settings.video.ft_deband_preset"),
         None,
         &[("", PlaceboDebandPreset::None), ("default", PlaceboDebandPreset::Default)],
         s.placebo_deband_preset(),
@@ -1120,7 +1081,7 @@ fn fine_tuning_deband(s: &Settings) -> Section {
     ));
     section.push(ft::int_row(
         "video-ft-deband-iterations",
-        "Deband iterations",
+        t!("settings.video.ft_deband_iterations"),
         s.placebo_deband_iterations(),
         1,
         4,
@@ -1130,7 +1091,7 @@ fn fine_tuning_deband(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-deband-threshold",
-        "Deband threshold",
+        t!("settings.video.ft_deband_threshold"),
         s.placebo_deband_threshold(),
         0.0,
         20.0,
@@ -1140,7 +1101,7 @@ fn fine_tuning_deband(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-deband-radius",
-        "Deband radius",
+        t!("settings.video.ft_deband_radius"),
         s.placebo_deband_radius(),
         1.0,
         64.0,
@@ -1150,7 +1111,7 @@ fn fine_tuning_deband(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-deband-grain",
-        "Deband grain",
+        t!("settings.video.ft_deband_grain"),
         s.placebo_deband_grain(),
         0.0,
         64.0,
@@ -1162,17 +1123,17 @@ fn fine_tuning_deband(s: &Settings) -> Section {
 }
 
 fn fine_tuning_sigmoid(s: &Settings) -> Section {
-    let mut section = Section::new("Fine-Tuning: Sigmoid");
+    let mut section = Section::new(t!("settings.video.section_ft_sigmoid"));
     section.push(ft::bool_row(
         "video-ft-sigmoid",
-        "Sigmoid",
-        Some("Sigmoidal contrast during upscaling"),
+        t!("settings.video.ft_sigmoid"),
+        Some(t!("settings.video.ft_sigmoid_desc")),
         s.placebo_sigmoid_enabled(),
         Settings::set_placebo_sigmoid_enabled,
     ));
     section.push(ft::enum_row(
         "video-ft-sigmoid-preset",
-        "Sigmoid preset",
+        t!("settings.video.ft_sigmoid_preset"),
         None,
         &[("", PlaceboSigmoidPreset::None), ("default", PlaceboSigmoidPreset::Default)],
         s.placebo_sigmoid_preset(),
@@ -1181,7 +1142,7 @@ fn fine_tuning_sigmoid(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-sigmoid-center",
-        "Sigmoid center",
+        t!("settings.video.ft_sigmoid_center"),
         s.placebo_sigmoid_center(),
         0.0,
         1.0,
@@ -1191,7 +1152,7 @@ fn fine_tuning_sigmoid(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-sigmoid-slope",
-        "Sigmoid slope",
+        t!("settings.video.ft_sigmoid_slope"),
         s.placebo_sigmoid_slope(),
         1.0,
         20.0,
@@ -1203,24 +1164,24 @@ fn fine_tuning_sigmoid(s: &Settings) -> Section {
 }
 
 fn fine_tuning_deinterlace(s: &Settings) -> Section {
-    let mut section = Section::new("Fine-Tuning: Deinterlace");
+    let mut section = Section::new(t!("settings.video.section_ft_deinterlace"));
     section.push(ft::bool_row(
         "video-ft-deinterlace",
-        "Deinterlace",
+        t!("settings.video.ft_deinterlace"),
         None,
         s.placebo_deinterlace_enabled(),
         Settings::set_placebo_deinterlace_enabled,
     ));
     section.push(ft::bool_row(
         "video-ft-deinterlace-skip-spatial",
-        "Skip spatial deinterlacing",
+        t!("settings.video.ft_deinterlace_skip_spatial"),
         None,
         s.placebo_deinterlace_skip_spatial(),
         Settings::set_placebo_deinterlace_skip_spatial,
     ));
     section.push(ft::enum_row(
         "video-ft-deinterlace-algo",
-        "Deinterlace algorithm",
+        t!("settings.video.ft_deinterlace_algo"),
         None,
         &DEINTERLACE_ALGOS,
         s.placebo_deinterlace_algorithm(),
@@ -1231,17 +1192,17 @@ fn fine_tuning_deinterlace(s: &Settings) -> Section {
 }
 
 fn fine_tuning_color_adjustment(s: &Settings) -> Section {
-    let mut section = Section::new("Fine-Tuning: Color Adjustment");
+    let mut section = Section::new(t!("settings.video.section_ft_color_adjustment"));
     section.push(ft::bool_row(
         "video-ft-color-adjustment",
-        "Color adjustment",
+        t!("settings.video.ft_color_adjustment"),
         None,
         s.placebo_color_adjustment_enabled(),
         Settings::set_placebo_color_adjustment_enabled,
     ));
     section.push(ft::enum_row(
         "video-ft-color-adjustment-preset",
-        "Color adjustment preset",
+        t!("settings.video.ft_color_adjustment_preset"),
         None,
         &[("", PlaceboColorAdjustmentPreset::None), ("neutral", PlaceboColorAdjustmentPreset::Neutral)],
         s.placebo_color_adjustment_preset(),
@@ -1250,7 +1211,7 @@ fn fine_tuning_color_adjustment(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-brightness",
-        "Brightness",
+        t!("settings.video.ft_brightness"),
         s.placebo_color_adjustment_brightness(),
         -1.0,
         1.0,
@@ -1260,7 +1221,7 @@ fn fine_tuning_color_adjustment(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-contrast",
-        "Contrast",
+        t!("settings.video.ft_contrast"),
         s.placebo_color_adjustment_contrast(),
         0.0,
         2.0,
@@ -1270,7 +1231,7 @@ fn fine_tuning_color_adjustment(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-saturation",
-        "Saturation",
+        t!("settings.video.ft_saturation"),
         s.placebo_color_adjustment_saturation(),
         0.0,
         3.0,
@@ -1280,7 +1241,7 @@ fn fine_tuning_color_adjustment(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-hue",
-        "Hue",
+        t!("settings.video.ft_hue"),
         s.placebo_color_adjustment_hue(),
         -3.15,
         3.15,
@@ -1290,7 +1251,7 @@ fn fine_tuning_color_adjustment(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-gamma",
-        "Gamma",
+        t!("settings.video.ft_gamma"),
         s.placebo_color_adjustment_gamma(),
         0.0,
         3.0,
@@ -1300,7 +1261,7 @@ fn fine_tuning_color_adjustment(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-temperature",
-        "Temperature",
+        t!("settings.video.ft_temperature"),
         s.placebo_color_adjustment_temperature(),
         -1.0,
         1.0,
@@ -1312,17 +1273,17 @@ fn fine_tuning_color_adjustment(s: &Settings) -> Section {
 }
 
 fn fine_tuning_peak_detection(s: &Settings) -> Section {
-    let mut section = Section::new("Fine-Tuning: Peak Detection");
+    let mut section = Section::new(t!("settings.video.section_ft_peak_detection"));
     section.push(ft::bool_row(
         "video-ft-peak-detect",
-        "Peak detection",
-        Some("Dynamic tone mapping to the display peak"),
+        t!("settings.video.ft_peak_detect"),
+        Some(t!("settings.video.ft_peak_detect_desc")),
         s.placebo_peak_detection_enabled(),
         Settings::set_placebo_peak_detection_enabled,
     ));
     section.push(ft::enum_row(
         "video-ft-peak-detect-preset",
-        "Peak detection preset",
+        t!("settings.video.ft_peak_detect_preset"),
         None,
         &[
             ("", PlaceboPeakDetectionPreset::None),
@@ -1335,7 +1296,7 @@ fn fine_tuning_peak_detection(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-peak-smoothing",
-        "Peak smoothing period",
+        t!("settings.video.ft_peak_smoothing"),
         s.placebo_peak_smoothing_period(),
         0.0,
         100.0,
@@ -1345,7 +1306,7 @@ fn fine_tuning_peak_detection(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-scene-threshold-low",
-        "Scene threshold low",
+        t!("settings.video.ft_scene_threshold_low"),
         s.placebo_scene_threshold_low(),
         0.0,
         10.0,
@@ -1355,7 +1316,7 @@ fn fine_tuning_peak_detection(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-scene-threshold-high",
-        "Scene threshold high",
+        t!("settings.video.ft_scene_threshold_high"),
         s.placebo_scene_threshold_high(),
         0.0,
         10.0,
@@ -1365,7 +1326,7 @@ fn fine_tuning_peak_detection(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-peak-percentile",
-        "Peak percentile",
+        t!("settings.video.ft_peak_percentile"),
         s.placebo_peak_percentile(),
         0.0,
         100.0,
@@ -1375,7 +1336,7 @@ fn fine_tuning_peak_detection(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-black-cutoff",
-        "Black cutoff",
+        t!("settings.video.ft_black_cutoff"),
         s.placebo_black_cutoff(),
         0.0,
         100.0,
@@ -1385,7 +1346,7 @@ fn fine_tuning_peak_detection(s: &Settings) -> Section {
     ));
     section.push(ft::bool_row(
         "video-ft-allow-delayed-peak",
-        "Allow delayed peak",
+        t!("settings.video.ft_allow_delayed_peak"),
         None,
         s.placebo_allow_delayed_peak(),
         Settings::set_placebo_allow_delayed_peak,
@@ -1394,17 +1355,17 @@ fn fine_tuning_peak_detection(s: &Settings) -> Section {
 }
 
 fn fine_tuning_color_mapping(s: &Settings) -> Section {
-    let mut section = Section::new("Fine-Tuning: Color Mapping");
+    let mut section = Section::new(t!("settings.video.section_ft_color_mapping"));
     section.push(ft::bool_row(
         "video-ft-color-map",
-        "Color mapping",
-        Some("Gamut mapping between stream and display color space"),
+        t!("settings.video.ft_color_map"),
+        Some(t!("settings.video.ft_color_map_desc")),
         s.placebo_color_mapping_enabled(),
         Settings::set_placebo_color_mapping_enabled,
     ));
     section.push(ft::enum_row(
         "video-ft-color-map-preset",
-        "Color mapping preset",
+        t!("settings.video.ft_color_map_preset"),
         None,
         &[
             ("", PlaceboColorMappingPreset::None),
@@ -1417,7 +1378,7 @@ fn fine_tuning_color_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::enum_row(
         "video-ft-gamut-mapping",
-        "Gamut mapping function",
+        t!("settings.video.ft_gamut_mapping"),
         None,
         &GAMUTS,
         s.placebo_gamut_mapping_function(),
@@ -1426,7 +1387,7 @@ fn fine_tuning_color_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-perceptual-deadzone",
-        "Perceptual deadzone",
+        t!("settings.video.ft_perceptual_deadzone"),
         s.placebo_perceptual_deadzone(),
         0.0,
         1.0,
@@ -1436,7 +1397,7 @@ fn fine_tuning_color_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-perceptual-strength",
-        "Perceptual strength",
+        t!("settings.video.ft_perceptual_strength"),
         s.placebo_perceptual_strength(),
         0.0,
         1.0,
@@ -1446,7 +1407,7 @@ fn fine_tuning_color_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-colorimetric-gamma",
-        "Colorimetric gamma",
+        t!("settings.video.ft_colorimetric_gamma"),
         s.placebo_colorimetric_gamma(),
         0.0,
         4.0,
@@ -1456,7 +1417,7 @@ fn fine_tuning_color_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-softclip-knee",
-        "Softclip knee",
+        t!("settings.video.ft_softclip_knee"),
         s.placebo_softclip_knee(),
         0.0,
         1.0,
@@ -1466,7 +1427,7 @@ fn fine_tuning_color_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-softclip-desat",
-        "Softclip desaturation",
+        t!("settings.video.ft_softclip_desat"),
         s.placebo_softclip_desat(),
         0.0,
         1.0,
@@ -1476,7 +1437,7 @@ fn fine_tuning_color_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::int_row(
         "video-ft-lut3d-size-i",
-        "3D LUT size (intensity)",
+        t!("settings.video.ft_lut3d_size_i"),
         s.placebo_lut3d_size_i(),
         2,
         64,
@@ -1486,7 +1447,7 @@ fn fine_tuning_color_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::int_row(
         "video-ft-lut3d-size-c",
-        "3D LUT size (chroma)",
+        t!("settings.video.ft_lut3d_size_c"),
         s.placebo_lut3d_size_c(),
         2,
         64,
@@ -1496,7 +1457,7 @@ fn fine_tuning_color_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::int_row(
         "video-ft-lut3d-size-h",
-        "3D LUT size (hue)",
+        t!("settings.video.ft_lut3d_size_h"),
         s.placebo_lut3d_size_h(),
         16,
         512,
@@ -1506,14 +1467,14 @@ fn fine_tuning_color_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::bool_row(
         "video-ft-lut3d-tricubic",
-        "3D LUT tricubic interpolation",
+        t!("settings.video.ft_lut3d_tricubic"),
         None,
         s.placebo_lut3d_tricubic_enabled(),
         Settings::set_placebo_lut3d_tricubic_enabled,
     ));
     section.push(ft::bool_row(
         "video-ft-gamut-expansion",
-        "Gamut expansion",
+        t!("settings.video.ft_gamut_expansion"),
         None,
         s.placebo_gamut_expansion_enabled(),
         Settings::set_placebo_gamut_expansion_enabled,
@@ -1522,10 +1483,10 @@ fn fine_tuning_color_mapping(s: &Settings) -> Section {
 }
 
 fn fine_tuning_tone_mapping(s: &Settings) -> Section {
-    let mut section = Section::new("Fine-Tuning: Tone Mapping");
+    let mut section = Section::new(t!("settings.video.section_ft_tone_mapping"));
     section.push(ft::enum_row(
         "video-ft-tone-mapping",
-        "Tone mapping function",
+        t!("settings.video.ft_tone_mapping"),
         None,
         &TONES,
         s.placebo_tone_mapping_function(),
@@ -1534,7 +1495,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-knee-adaptation",
-        "Knee adaptation speed",
+        t!("settings.video.ft_knee_adaptation"),
         s.placebo_knee_adaptation(),
         0.0,
         1.0,
@@ -1544,7 +1505,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-knee-minimum",
-        "Knee minimum",
+        t!("settings.video.ft_knee_minimum"),
         s.placebo_knee_minimum(),
         0.0,
         0.5,
@@ -1554,7 +1515,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-knee-maximum",
-        "Knee maximum",
+        t!("settings.video.ft_knee_maximum"),
         s.placebo_knee_maximum(),
         0.5,
         1.0,
@@ -1564,7 +1525,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-knee-default",
-        "Knee default",
+        t!("settings.video.ft_knee_default"),
         s.placebo_knee_default(),
         0.0,
         1.0,
@@ -1574,7 +1535,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-knee-offset",
-        "Knee offset",
+        t!("settings.video.ft_knee_offset"),
         s.placebo_knee_offset(),
         0.0,
         2.0,
@@ -1584,7 +1545,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-slope-tuning",
-        "Slope tuning",
+        t!("settings.video.ft_slope_tuning"),
         s.placebo_slope_tuning(),
         0.0,
         10.0,
@@ -1594,7 +1555,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-slope-offset",
-        "Slope offset",
+        t!("settings.video.ft_slope_offset"),
         s.placebo_slope_offset(),
         0.0,
         1.0,
@@ -1604,7 +1565,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-spline-contrast",
-        "Spline contrast",
+        t!("settings.video.ft_spline_contrast"),
         s.placebo_spline_contrast(),
         0.0,
         1.5,
@@ -1614,7 +1575,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-reinhard-contrast",
-        "Reinhard contrast",
+        t!("settings.video.ft_reinhard_contrast"),
         s.placebo_reinhard_contrast(),
         0.0,
         1.0,
@@ -1624,7 +1585,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-linear-knee",
-        "Linear knee",
+        t!("settings.video.ft_linear_knee"),
         s.placebo_linear_knee(),
         0.0,
         1.0,
@@ -1634,7 +1595,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-exposure",
-        "Exposure",
+        t!("settings.video.ft_exposure"),
         s.placebo_exposure(),
         0.0,
         10.0,
@@ -1644,14 +1605,14 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::bool_row(
         "video-ft-inverse-tone-mapping",
-        "Inverse tone mapping",
-        Some("Expand SDR content into the HDR range"),
+        t!("settings.video.ft_inverse_tone_mapping"),
+        Some(t!("settings.video.ft_inverse_tone_mapping_desc")),
         s.placebo_inverse_tone_mapping_enabled(),
         Settings::set_placebo_inverse_tone_mapping_enabled,
     ));
     section.push(ft::enum_row(
         "video-ft-tone-metadata",
-        "Tone mapping metadata",
+        t!("settings.video.ft_tone_metadata"),
         None,
         &TONE_METADATA,
         s.placebo_tone_mapping_metadata(),
@@ -1660,7 +1621,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::int_row(
         "video-ft-tone-lut-size",
-        "Tone mapping LUT size",
+        t!("settings.video.ft_tone_lut_size"),
         s.placebo_tone_lut_size(),
         16,
         1024,
@@ -1670,7 +1631,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-contrast-recovery",
-        "Contrast recovery",
+        t!("settings.video.ft_contrast_recovery"),
         s.placebo_contrast_recovery(),
         0.0,
         1.0,
@@ -1680,7 +1641,7 @@ fn fine_tuning_tone_mapping(s: &Settings) -> Section {
     ));
     section.push(ft::float_row(
         "video-ft-contrast-smoothness",
-        "Contrast smoothness",
+        t!("settings.video.ft_contrast_smoothness"),
         s.placebo_contrast_smoothness(),
         0.0,
         20.0,
