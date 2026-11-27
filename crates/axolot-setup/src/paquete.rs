@@ -198,6 +198,25 @@ pub fn empaquetar(stub: &Path, carpeta: &Path, salida: &Path) -> io::Result<Pie>
     Ok(pie)
 }
 
+/// Error de paquete dañado (corrupto o cortado): se ve igual pase lo que pase dentro.
+fn danado(detalle: impl std::fmt::Display) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("the installer is damaged ({detalle}); download it again"),
+    )
+}
+
+/// `read_exact` que da «dañado» si el paquete se acaba antes de tiempo.
+fn leer_justo(r: &mut impl Read, buf: &mut [u8]) -> io::Result<()> {
+    r.read_exact(buf).map_err(|e| {
+        if e.kind() == io::ErrorKind::UnexpectedEof {
+            danado("it ends early")
+        } else {
+            e
+        }
+    })
+}
+
 /// Lee y cuenta (CRC, total y avance).
 struct Lector<R: Read, F: FnMut(u64)> {
     dentro: R,
@@ -208,7 +227,8 @@ struct Lector<R: Read, F: FnMut(u64)> {
 
 impl<R: Read, F: FnMut(u64)> Read for Lector<R, F> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let n = self.dentro.read(buf)?;
+        // Lo que falle aquí es del paquete (deflate corrupto), no del disco de destino.
+        let n = self.dentro.read(buf).map_err(danado)?;
         self.crc.update(&buf[..n]);
         self.total += n as u64;
         (self.avance)(self.total);
@@ -238,18 +258,17 @@ pub fn extraer(
     let mut escritos = Vec::new();
     loop {
         let mut b2 = [0u8; 2];
-        r.read_exact(&mut b2)?;
+        leer_justo(&mut r, &mut b2)?;
         let largo = u16::from_le_bytes(b2) as usize;
         if largo == 0 {
             break;
         }
         let mut ruta = vec![0u8; largo];
-        r.read_exact(&mut ruta)?;
-        let ruta = String::from_utf8(ruta).map_err(|_| io::Error::other("bad path in package"))?;
-        let rel = ruta_segura(&ruta)
-            .ok_or_else(|| io::Error::other(format!("unsafe path in package: {ruta}")))?;
+        leer_justo(&mut r, &mut ruta)?;
+        let ruta = String::from_utf8(ruta).map_err(|_| danado("bad path"))?;
+        let rel = ruta_segura(&ruta).ok_or_else(|| danado(format!("unsafe path {ruta}")))?;
         let mut b8 = [0u8; 8];
-        r.read_exact(&mut b8)?;
+        leer_justo(&mut r, &mut b8)?;
         let tam = u64::from_le_bytes(b8);
         let final_ = destino.join(&rel);
         if let Some(padre) = final_.parent() {
@@ -259,15 +278,13 @@ pub fn extraer(
         let copiados = io::copy(&mut (&mut r).take(tam), &mut salida)?;
         salida.flush()?;
         if copiados != tam {
-            return Err(io::Error::other(format!("package ends early ({ruta})")));
+            return Err(danado(format!("it ends early in {ruta}")));
         }
         escritos.push(ruta);
     }
     let crc = r.crc.clone().finalize();
     if crc != pie.crc || r.total != pie.total || escritos.len() as u64 != u64::from(pie.archivos) {
-        return Err(io::Error::other(
-            "the installer is damaged (checksum mismatch); download it again",
-        ));
+        return Err(danado("checksum mismatch"));
     }
     Ok((pie, escritos))
 }
