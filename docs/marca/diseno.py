@@ -385,8 +385,9 @@ def pegatina(pc, grupo, s, borde=PIEL_ALTA, brillo=ROSA):
            spread=0)
 
 
-def trazo(pc, pts, color, ancho, opacidad=1.0, recorte=True, nombre="trazo", cerrado=False):
-    """Línea suave (abierta) por los puntos, recortada a la capa de debajo."""
+def trazo(pc, pts, color, ancho, opacidad=1.0, recorte=True, nombre="trazo", cerrado=False, guiones=None):
+    """Línea suave (abierta) por los puntos, recortada a la capa de debajo; `guiones` la hace punteada
+    (en múltiplos del ancho)."""
     nudos = []
     n = len(pts)
     for i, (x, y) in enumerate(pts):
@@ -394,23 +395,14 @@ def trazo(pc, pts, color, ancho, opacidad=1.0, recorte=True, nombre="trazo", cer
         dx, dy = (b[0] - a[0]) / 6, (b[1] - a[1]) / 6
         nudos.append({"anchor": r2((x, y)), "in": r2((x - dx, y - dy)), "out": r2((x + dx, y + dy)), "smooth": True})
     capa = pc.run("shape.create", kind="path", path={"subpaths": [{"closed": cerrado, "knots": nudos}]}, fill=None,
-                  stroke={"width": round(ancho, 2), "color": color, "cap": "round", "join": "round"},
+                  stroke={"width": round(ancho, 2), "color": color, "cap": "round", "join": "round",
+                          **({"dashes": guiones} if guiones else {})},
                   name=nombre)["layer"]
     if recorte:
         recortar(pc, capa)
     if opacidad < 1:
         props(pc, capa, opacity=opacidad)
     return capa
-
-
-def esponjoso(c, r, n=9, amp=0.075, puntos=72):
-    """Círculo con borde ondulado (pompón, nube)."""
-    pts = []
-    for i in range(puntos):
-        a = 2 * math.pi * i / puntos
-        rr = r * (1 + amp * math.sin(n * a))
-        pts.append((c[0] + rr * math.cos(a), c[1] + rr * math.sin(a)))
-    return suave(pts)
 
 
 # Silueta del mando (mitad derecha, de arriba al centro de abajo); la izquierda es su espejo.
@@ -541,8 +533,9 @@ def mando(pc, M, s):
     return cuerpo
 
 
-def gorro(pc, P, s, ang=8.0):
-    """Gorrito de lana turquesa con franja rosa, puño acanalado y pompón amarillo, un poco ladeado.
+def gorro(pc, P, s, ang=6.0):
+    """Gorrito de hélice: copa de gajos azul, rojo y amarillo con costuras, y encima una hélice de dos
+    aspas (azul y roja) con centro amarillo. Un poco ladeado; las branquias asoman por los lados.
     `P` es el espacio de la cabeza (ancho 600, origen en su centro)."""
     ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
     piv = (0, -160)
@@ -551,53 +544,75 @@ def gorro(pc, P, s, ang=8.0):
         x, y = x - piv[0], y - piv[1]
         return P(piv[0] + x * ca - y * sa, piv[1] + x * sa + y * ca)
 
-    # Copa: un poco caída hacia la derecha.
-    copa_pts = [(-240, -148), (-238, -214), (-204, -276), (-136, -324), (-44, -348), (48, -348), (134, -324),
-                (200, -280), (238, -218), (244, -148), (120, -132), (0, -128), (-120, -132)]
-    copa = forma(pc, camino(suave([G(x, y) for x, y in copa_pts])), vertical("#7AF0FB", "#139CC0"), "gorro")
+    # Copa: media esfera vista de frente y un poco desde arriba. phi = azimut (0 = de frente),
+    # th = altura (0 = borde, 90 = cima).
+    R, H, yb, ry = 254, 178, -150, 24
+
+    def local(phi, th):
+        f, t = math.radians(phi), math.radians(th)
+        return (R * math.sin(f) * math.cos(t), yb + ry * math.cos(f) * math.cos(t) - H * math.sin(t))
+
+    def punto(phi, th):
+        return G(*local(phi, th))
+
+    def meridiano(phi, desde=0, hasta=90, n=24):
+        return [punto(phi, desde + (hasta - desde) * i / n) for i in range(n + 1)]
+
+    def borde(a, b, n=24):
+        return [punto(a + (b - a) * i / n, 0) for i in range(n + 1)]
+
+    silueta = meridiano(-90) + meridiano(90, 90, 0)[1:] + borde(90, -90)[1:-1]
+    copa = forma(pc, poligono(silueta), "#1A1340", "gorro")
     contorno(pc, copa, 8.5 * s)
-    volumen(pc, copa, s, "#0A5F7A", "#E9FDFF", 0.9)
-    # Franja rosa (sigue la curva de la copa).
-    franja = [(-250, -246), (-120, -232), (0, -228), (120, -232), (250, -246), (250, -212), (120, -198), (0, -194),
-              (-120, -198), (-250, -212)]
-    luz(pc, poligono([G(x, y) for x, y in franja]), "#FF6FAE", 0, 1.0, nombre="franja")
-    luz(pc, poligono([G(x, y) for x, y in franja[:5] + [(250, -238), (0, -220), (-250, -238)]]), "#FFFFFF", 1.5 * s,
-        0.35, "Screen", nombre="franja brillo")
-    # Punto de lana: meridianos de la copa.
-    for i in range(-6, 7):
-        x0 = i * 40
-        alto = 150 + 175 * math.sqrt(max(0.0, 1 - (x0 / 262) ** 2))
-        pts = [G(x0 * (1 - 0.42 * t), -150 - t * (alto - 150)) for t in (0, 0.3, 0.55, 0.78)]
-        trazo(pc, pts, "#0B7FA0", 3.4 * s, 0.3, nombre="punto")
-    luz(pc, elipse(G(-90, -300), 78 * s, 26 * s, -24), "#FFFFFF", 12 * s, 0.45, "Screen", nombre="luz gorro")
-    # Puño acanalado.
-    puno_pts = [(-262, -184), (-130, -170), (0, -166), (130, -170), (262, -184), (274, -150), (264, -114),
-                (130, -100), (0, -96), (-130, -100), (-264, -114), (-274, -150)]
-    puno = forma(pc, camino(suave([G(x, y) for x, y in puno_pts], 1 / 7)), vertical("#2CC4E2", "#0A86A8"), "puño")
-    contorno(pc, puno, 8.5 * s)
-    volumen(pc, puno, s * 0.8, "#065A74", "#D8FAFF", 0.9)
-    for i in range(-10, 11):
-        x = i * 25
-        curva = 1 - (x / 270) ** 2
-        top = -172 - 6 * curva + 4
-        bot = -106 + 8 * curva - 4
-        trazo(pc, [G(x * 1.0, top), G(x * 1.02, (top + bot) / 2), G(x * 1.04, bot)], "#06708F", 4.2 * s, 0.6,
-              nombre="canal")
-    # Pompón.
-    c = G(36, -372)
-    pom = forma(pc, esponjoso(c, 58 * s, 13, 0.07), vertical("#FFF1C4", "#F4B044"), "pompón")
-    contorno(pc, pom, 7.5 * s)
-    volumen(pc, pom, s * 0.9, "#C9671A", "#FFFFFF", 0.8)
-    luz(pc, elipse((c[0] + 10 * s, c[1] + 22 * s), 46 * s, 26 * s), "#E08A2A", 10 * s, 0.45, "Multiply",
-        nombre="sombra pompón")
-    for k in range(18):
-        a = 2 * math.pi * k / 18 + (k % 2) * 0.17
-        rr = (14 + (k * 7) % 30) * s
-        p0 = (c[0] + rr * math.cos(a), c[1] + rr * math.sin(a))
-        p1 = (c[0] + (rr + 10 * s) * math.cos(a + 0.35), c[1] + (rr + 10 * s) * math.sin(a + 0.35))
-        trazo(pc, [p0, p1], "#FFFFFF" if k % 3 else "#E9A040", 3.2 * s, 0.55 if k % 3 else 0.4, nombre="lana")
-    luz(pc, elipse((c[0] - 18 * s, c[1] - 20 * s), 22 * s, 14 * s, -30), "#FFFFFF", 6 * s, 0.7, "Screen",
-        nombre="brillo pompón")
+    gajos = (((-90, -30), ("#6FA8FF", "#1F55C9")), ((-30, 30), ("#FF7C82", "#D21F3C")),
+             ((30, 90), ("#FFEC94", "#F7BC28")))
+    for (a, b), (claro, oscuro) in gajos:
+        pts = borde(a, b) + meridiano(b)[1:] + meridiano(a, 90, 0)[1:-1]
+        g = forma(pc, poligono(pts), vertical(claro, oscuro), "gajo")
+        recortar(pc, g)
+    # Costuras: línea oscura y pespunte claro al lado.
+    for phi in (-30, 30):
+        trazo(pc, meridiano(phi, 0, 88, 16), CONTORNO, 4 * s, 0.85, nombre="costura")
+        lado = 1 if phi > 0 else -1
+        p = meridiano(phi + lado * 7, 4, 80, 16)
+        trazo(pc, p, "#FFFFFF", 2.6 * s, 0.7, nombre="pespunte", guiones=[2.2, 2.6])
+    # Volumen: sombra abajo y a la derecha, luz arriba a la izquierda.
+    luz(pc, elipse(G(0, -138), 300 * s, 46 * s), "#2B0F3F", 22 * s, 0.3, "Multiply", nombre="sombra gorro")
+    luz(pc, elipse(G(210, -220), 70 * s, 130 * s, 20), "#7A2A10", 40 * s, 0.14, "Multiply", nombre="sombra lado")
+    luz(pc, elipse(G(-96, -282), 74 * s, 30 * s, -28), "#FFFFFF", 14 * s, 0.55, "Screen", nombre="luz gorro")
+    luz(pc, elipse(G(-120, -262), 22 * s, 8 * s, -30), "#FFFFFF", 2 * s, 0.8, nombre="especular gorro")
+
+    # Hélice: botón en la cima, eje, aspas y centro.
+    cima = local(0, 90)
+    boton = forma(pc, elipse(G(cima[0], cima[1] + 4), 22 * s, 9 * s), vertical("#FFE47A", "#E39A12"), "botón")
+    contorno(pc, boton, 5.5 * s)
+    eje = forma(pc, capsula(G(cima[0], cima[1] + 2), 8 * s, G(cima[0], cima[1] - 44), 7 * s),
+                vertical("#F4F1FA", "#9C94B4"), "eje")
+    contorno(pc, eje, 5 * s)
+    hub = (cima[0], cima[1] - 50)
+    giro = -10.0  # las aspas no van del todo horizontales: parece que giran
+    cg, sg = math.cos(math.radians(giro)), math.sin(math.radians(giro))
+
+    def H_(u, v):
+        return G(hub[0] + u * cg - v * sg, hub[1] + u * sg + v * cg)
+
+    # Estela del giro: dos arcos que rodean las puntas de las aspas.
+    for a0, a1 in ((148, 206), (-28, 30)):
+        arco = [H_(204 * math.cos(math.radians(a)), 40 * math.sin(math.radians(a))) for a in range(a0, a1 + 1, 4)]
+        trazo(pc, arco, "#FFFFFF", 4.5 * s, 0.6, recorte=False, nombre="giro")
+    aspa = [(12, -5), (56, -14), (108, -20), (150, -17), (172, -3), (166, 9), (140, 15), (100, 17), (56, 12),
+            (12, 5)]
+    for lado, (claro, oscuro) in ((-1, ("#7DB3FF", "#1F55C9")), (1, ("#FF8A8F", "#C81E36"))):
+        pts = [H_(lado * u, v) for u, v in aspa]
+        a = forma(pc, suave(pts), vertical(claro, oscuro), "aspa")
+        contorno(pc, a, 6 * s)
+        luz(pc, suave([H_(lado * u, v) for u, v in ((40, -8), (100, -14), (150, -11), (100, -6))]), "#FFFFFF",
+            2 * s, 0.6, nombre="brillo aspa")
+        luz(pc, suave([H_(lado * u, v) for u, v in ((40, 8), (110, 14), (160, 6), (110, 6))]), "#2B0F3F",
+            3 * s, 0.3, "Multiply", nombre="sombra aspa")
+    centro = forma(pc, elipse(H_(0, 0), 19 * s, 14 * s), vertical("#FFE47A", "#E39A12"), "centro hélice")
+    contorno(pc, centro, 6 * s)
+    luz(pc, elipse(H_(-5, -5), 7 * s, 4 * s), "#FFFFFF", 1.5 * s, 0.85, nombre="brillo centro")
     return copa
 
 
@@ -659,7 +674,7 @@ def mascota(pc, cx, cy, s=1.0, sombra_suelo=True):
         b = forma(pc, poligono(tubo_pts(lambda t: bez2(h0, cc, h1, t), lambda t: (34 - 6 * t) * s, 30)), piel, "brazo")
         contorno(pc, b, 8 * s)
         volumen(pc, b, s * 0.6, "#D63D86")
-    # Cabeza (con branquias) y el gorrito encima.
+    # Cabeza (con branquias) y el gorrito de hélice encima.
     hx, hy = M(512, 405)
     hs = 0.78 * s
     cabeza(pc, hx, hy, hs)
