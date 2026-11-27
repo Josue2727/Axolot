@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Traducciones de Axolot.
 //!
-//! Cada idioma es un archivo `locales/<código>.toml` (BCP 47: `en`, `es-419`, `pt-BR`…) con
-//! tablas por pantalla y claves con el texto:
+//! Cada idioma es una carpeta `locales/<código>/` (BCP 47: `en`, `es-419`, `pt-BR`…) con un
+//! archivo `.toml` por parte de la app (`general.toml`, `inicio.toml`, `capturadora.toml`…),
+//! con tablas por pantalla y claves con el texto:
 //!
 //! ```toml
 //! [language]
@@ -18,8 +19,9 @@
 //! tampoco está, la clave (así se ve qué falta). Las pruebas exigen que `en` y `es-419`
 //! tengan las mismas claves y los mismos `{marcadores}`.
 //!
-//! Para añadir un idioma: copia `locales/en.toml` con el código nuevo y tradúcelo. `build.rs`
-//! lo incrusta solo; aparece en Ajustes → Apariencia → Idioma. Ver `docs/TRANSLATING.md`.
+//! Para añadir un idioma: copia la carpeta `locales/en/` con el código nuevo y tradúcela.
+//! `build.rs` la incrusta sola; aparece en Ajustes → Apariencia → Idioma. Ver
+//! `docs/TRANSLATING.md`.
 
 use std::collections::HashMap;
 use std::fmt::Display;
@@ -72,12 +74,21 @@ fn aplanar(prefijo: &str, tabla: &toml::Table, salida: &mut HashMap<String, Stri
     }
 }
 
-fn cargar(id: &'static str, texto: &str) -> Result<Idioma, String> {
-    let tabla: toml::Table = texto
-        .parse()
-        .map_err(|e| format!("locales/{id}.toml: {e}"))?;
+fn cargar(id: &'static str, partes: &[(&str, &str)]) -> Result<Idioma, String> {
     let mut textos = HashMap::new();
-    aplanar("", &tabla, &mut textos);
+    for (archivo, texto) in partes {
+        let tabla: toml::Table = texto
+            .parse()
+            .map_err(|e| format!("locales/{id}/{archivo}: {e}"))?;
+        let mut nuevos = HashMap::new();
+        aplanar("", &tabla, &mut nuevos);
+        if let Some(k) = nuevos.keys().find(|k| textos.contains_key(*k)) {
+            return Err(format!(
+                "locales/{id}/{archivo}: «{k}» ya está en otro archivo"
+            ));
+        }
+        textos.extend(nuevos);
+    }
     let nombre = textos
         .get("language.name")
         .cloned()
@@ -220,7 +231,7 @@ mod tests {
         assert_eq!(
             idiomas().len(),
             ARCHIVOS.len(),
-            "algún locales/*.toml no se pudo leer"
+            "algún locales/*/*.toml no se pudo leer"
         );
         assert_eq!(idiomas()[0].id, BASE);
         for i in idiomas() {

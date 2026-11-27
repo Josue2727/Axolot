@@ -84,7 +84,21 @@ pub(crate) fn sections(
         },
     ));
 
+    let obs = chiaki_plus::obs::instalado();
     let mut grabacion = Section::new("Recording (OBS)");
+    grabacion.push(action_row(
+        "plus-obs-falta",
+        "OBS Studio no está instalado",
+        Some(
+            "Grabar, los clips con F9, las versiones para TikTok/YouTube y el directo usan OBS \
+             Studio (gratis). Instálalo y vuelve a abrir esta página para activarlos",
+        ),
+        "obs instalar descargar grabar clips directo tiktok youtube",
+        !obs,
+        "Descargar OBS",
+        false,
+        |_, cx| cx.open_url("https://obsproject.com/download"),
+    ));
     grabacion.push(toggle_row(
         "plus-grabar-siempre",
         "Grabar siempre que juegue",
@@ -288,6 +302,13 @@ pub(crate) fn sections(
         format!("{margen:.0} dB"),
         |v, s| s.set_plus_reacciones_margen(v.round()),
     ));
+
+    if !obs {
+        // Sin OBS solo se ve el aviso de arriba.
+        for r in grabacion.rows.iter_mut().skip(1) {
+            r.visible = false;
+        }
+    }
 
     let mut presencia = Section::new("Discord");
     presencia.push(toggle_row(
