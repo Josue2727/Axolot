@@ -720,7 +720,7 @@ macro_rules! placebo_enum {
 /// Fehler-Typ der Crate.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("IO-Fehler bei Settings-Zugriff: {0}")]
+    #[error("I/O error accessing settings: {0}")]
     Io(#[from] std::io::Error),
 }
 
@@ -1377,7 +1377,11 @@ impl Settings {
     acc_float!(plus_nitidez, set_plus_nitidez, "plus/nitidez", 0.2);
     acc_float!(plus_viveza, set_plus_viveza, "plus/viveza", 0.15);
     acc_bool!(plus_atajos_mando, set_plus_atajos_mando, "plus/atajos_mando", true);
-    acc_bool!(plus_enderezar, set_plus_enderezar, "plus/enderezar", true);
+    // Extra: la bienvenida del primer arranque ya se hizo (o se saltó).
+    acc_bool!(plus_bienvenida_hecha, set_plus_bienvenida_hecha, "plus/bienvenida_hecha", false);
+    // Enderezar palancas: apagado por defecto. Engancha la palanca a arriba/abajo/izquierda/derecha
+    // y quita precisión al moverse («no te puedes expresar al moverte», 27-nov).
+    acc_bool!(plus_enderezar, set_plus_enderezar, "plus/enderezar", false);
     acc_bool!(plus_mando_remoto, set_plus_mando_remoto, "plus/mando_remoto", true);
     // Extra: el teclado también llega a la PS5 en el visor de capturadora.
     acc_bool!(plus_teclado_remoto, set_plus_teclado_remoto, "plus/teclado_remoto", false);

@@ -602,11 +602,11 @@ impl Capa {
                 let _ = SetWindowDisplayAffinity(hwnd, WDA_MONITOR);
             }
             tracing::info!(
-                "captura: capa de avisos {}",
+                "capture: notice overlay {}",
                 if privada {
-                    "privada (no sale en capturas ni en Discord)"
+                    "private (hidden from screenshots and Discord)"
                 } else {
-                    "SIN exclusión de capturas (Windows antiguo)"
+                    "NOT excluded from captures (old Windows)"
                 }
             );
             Ok(Capa {

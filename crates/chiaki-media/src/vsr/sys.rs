@@ -332,11 +332,11 @@ pub fn status_name(code: NvCVStatus) -> &'static str {
         NVCV_ERR_FEATURENOTFOUND => "NVCV_ERR_FEATURENOTFOUND",
         NVCV_ERR_RESOLUTION => "NVCV_ERR_RESOLUTION",
         NVCV_ERR_UNSUPPORTEDGPU => "NVCV_ERR_UNSUPPORTEDGPU",
-        NVCV_ERR_CUDA => "NVCV_ERR_CUDA (-1999: ungemappter CUDA-Fehler, z. B. INVALID_CONTEXT=201)",
+        NVCV_ERR_CUDA => "NVCV_ERR_CUDA (-1999: unmapped CUDA error, e.g. INVALID_CONTEXT=201)",
         c if (-210..=-200).contains(&c) => "NVCV_ERR_GL/D3D_*",
         c if (-199..=-100).contains(&c) => "NVCV_ERR_TRITON_*",
         c if c <= -1000 => "NVCV_ERR_CUDA_*",
-        _ => "NVCV_ERR_<unbekannt>",
+        _ => "NVCV_ERR_<unknown>",
     }
 }
 

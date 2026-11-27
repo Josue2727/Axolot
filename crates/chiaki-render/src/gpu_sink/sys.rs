@@ -301,7 +301,7 @@ pub fn set_hdr10(d3d: &mut D3d11, si: bool) -> SysResult<()> {
         };
         let admite = sc3.CheckColorSpaceSupport(espacio).unwrap_or(0);
         if admite & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT.0 as u32 == 0 {
-            return Err(SysError::Message(format!("la salida no admite el espacio de color {}", espacio.0)));
+            return Err(SysError::Message(format!("the output does not support color space {}", espacio.0)));
         }
         d3d.render_target = None;
         d3d.context.OMSetRenderTargets(None, None::<&ID3D11DepthStencilView>);
@@ -317,7 +317,7 @@ pub fn set_hdr10(d3d: &mut D3d11, si: bool) -> SysResult<()> {
         d3d.render_target = create_backbuffer_view(&d3d.device, &d3d.swap_chain)?;
         d3d.hdr10 = si;
     }
-    tracing::info!("GPU-Sink: swapchain en {}", if si { "HDR10" } else { "SDR" });
+    tracing::info!("GPU-Sink: swapchain in {}", if si { "HDR10" } else { "SDR" });
     Ok(())
 }
 
@@ -1270,11 +1270,11 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
             ps_nv12_cas: ps_nv12_cas
                 .ok_or_else(|| SysError::Message("CreatePixelShader(nv12 cas): null".into()))?,
             nitidez_cb: nitidez_cb
-                .ok_or_else(|| SysError::Message("CreateBuffer(nitidez): null".into()))?,
+                .ok_or_else(|| SysError::Message("CreateBuffer(sharpness): null".into()))?,
             color_cb: color_cb
                 .ok_or_else(|| SysError::Message("CreateBuffer(color): null".into()))?,
             ps_rgba_ajuste: ps_rgba_ajuste
-                .ok_or_else(|| SysError::Message("CreatePixelShader(rgba ajuste): null".into()))?,
+                .ok_or_else(|| SysError::Message("CreatePixelShader(rgba adjust): null".into()))?,
             ps_p010_pq,
             ps_p010_sdr,
             ps_pq_sdr,

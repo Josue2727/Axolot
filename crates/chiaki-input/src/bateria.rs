@@ -47,7 +47,7 @@ pub fn anotar(clave: &str, b: Bateria) {
     let mut m = mandos();
     if m.get(clave) != Some(&b) {
         tracing::debug!(
-            "mandos: batería de «{}»: {:?} {:?}",
+            "controllers: battery of '{}': {:?} {:?}",
             b.nombre,
             b.porcentaje,
             b.carga

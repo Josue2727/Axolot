@@ -191,7 +191,7 @@ tearing_desc = "Con vsync apagado, cada cuadro sale en cuanto llega (menos laten
 performance = "Prioridad de rendimiento"
 performance_desc = "Núcleos P del procesador, sin EcoQoS y temporizador de 1 ms (al abrir Axolot)"
 straighten = "Enderezar palancas torcidas"
-straighten_desc = "Si al empujar recto el control marca algo de lado (el personaje se va abriendo o la cámara gira sola), Axolot lo endereza cerca de arriba, abajo, izquierda y derecha. Las diagonales y el apuntado fino no cambian. Cuánto se tuerce queda en el registro"
+straighten_desc_off = "Apagado por defecto: las palancas llegan a la PS5 tal cual las mueves. Enciéndelo solo si al empujar recto tu control marca algo de lado (el personaje se va abriendo o la cámara gira sola): Axolot la endereza cuando va casi recta hacia arriba, abajo, izquierda o derecha, a cambio de algo de precisión al moverte. Cuánto se tuerce queda en el registro"
 ps5_buttons = "Botones de PS5 en controles Xbox / 8BitDo"
 ps5_buttons_desc = "Select = panel táctil (tocar o mantener) · Select + Start = botón PS · Select + Y = Crear. Los controles de Sony no cambian"
 remote_controller = "Control de la PC con la capturadora"

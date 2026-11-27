@@ -1,0 +1,7 @@
+# Axolot: português do Brasil. Deve ter todas as chaves de locales/en.
+# Use “você”, “controle” (não “comando”), “tela”, “console” e “placa de captura”. Remote Play = “Uso remoto”
+# (termo oficial da Sony no Brasil). Deixe os {marcadores} como estão. Veja docs/TRANSLATING.md.
+
+[language]
+name = "Português (Brasil)"
+auto = "Automático (idioma do Windows)"

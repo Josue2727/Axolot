@@ -86,14 +86,14 @@ pub fn aplicar() -> String {
         )
         .is_ok()
         {
-            hecho.push("sin EcoQoS".to_owned());
+            hecho.push("EcoQoS off".to_owned());
         }
         let p = nucleos_rendimiento(&cpu_sets());
         if !p.is_empty() && SetProcessDefaultCpuSets(proc, Some(&p)).as_bool() {
-            hecho.push(format!("{} núcleos P preferidos", p.len()));
+            hecho.push(format!("{} preferred P-cores", p.len()));
         }
         if windows::Win32::Media::timeBeginPeriod(1) == 0 {
-            hecho.push("temporizador 1 ms".to_owned());
+            hecho.push("1 ms timer".to_owned());
         }
     }
     hecho.join(", ")

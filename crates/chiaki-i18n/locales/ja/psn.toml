@@ -1,0 +1,22 @@
+# Axolot：PSNへのサインインとPSN経由のリモート接続。
+# 日本語：です・ます調、「本体」「コントローラー」「キャプチャーボード」。{プレースホルダー}はそのまま。
+
+[psn]
+device_ready = "準備完了"
+device_remote_play_off = "リモートプレイ：オフ"
+main_ps4 = "いつも使うPS4"
+expired_title = "PSNのサインインの有効期限が切れました"
+expired_body = "トークンを更新できませんでした（{error}）。設定でもう一度サインインしてください。"
+not_signed_in_title = "PSNにサインインしていません"
+not_signed_in_body = "先に設定でPSNアカウントを接続してください。"
+devices_failed = "PSNの機器リストを読み込めませんでした"
+error_not_signed_in = "PSNにサインインしていません：設定 → PSNとネットワークで接続してください。"
+error_account_id = "PSNのアカウントIDがないか無効です：設定でPSNにもう一度サインインしてください。"
+error_holepunch = "PSN接続（ホールパンチング）を開始できませんでした：{error}"
+login_window_title = "PSNサインイン"
+login_failed = "PSNへのサインインに失敗しました"
+save_failed = "設定を保存できませんでした：{error}"
+connected_title = "PSNに接続しました"
+connected_body = "サインインしました：PSN経由のリモートプレイが有効です。"
+partial_title = "PSNに一部接続しました"
+partial_body = "トークンは保存しましたが、アカウントIDの取得に失敗しました：{error}"

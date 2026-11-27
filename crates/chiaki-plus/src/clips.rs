@@ -87,7 +87,7 @@ impl Sonido {
             .flatten()
             .filter(|d| es_wav(d));
         if self == Sonido::Propio && propio.is_none() {
-            tracing::warn!("plus: falta el sonido propio del clip; suena Burbuja");
+            tracing::warn!("plus: custom clip sound is missing; playing Bubble");
         }
         let datos: &[u8] = match propio {
             Some(d) => {
@@ -108,7 +108,7 @@ impl Sonido {
             )
         };
         if !ok.as_bool() {
-            tracing::warn!("plus: no se pudo sonar el aviso del clip");
+            tracing::warn!("plus: could not play the clip sound");
         }
     }
 }
@@ -186,11 +186,11 @@ pub fn poner_propio(origen: &Path) -> Result<(), ErrorSonido> {
     let ffmpeg = crate::vertical::ffmpeg();
     preparar(origen, &archivo_propio(), ffmpeg.as_deref())?;
     tracing::info!(
-        "plus: sonido propio del clip guardado ({})",
+        "plus: custom clip sound saved ({})",
         if ffmpeg.is_some() {
-            "con ffmpeg disponible"
+            "ffmpeg available"
         } else {
-            "sin ffmpeg"
+            "no ffmpeg"
         }
     );
     Ok(())
@@ -257,7 +257,7 @@ fn convertir(ffmpeg: &Path, origen: &Path, destino: &Path) -> Result<(), ErrorSo
         let _ = std::fs::remove_file(destino);
         let error = String::from_utf8_lossy(&salida.stderr);
         let ultima = error.lines().last().unwrap_or("").trim();
-        tracing::warn!("plus: ffmpeg no pudo convertir el sonido del clip: {ultima}");
+        tracing::warn!("plus: ffmpeg could not convert the clip sound: {ultima}");
         return Err(ErrorSonido::NoEsAudio);
     }
     Ok(())
@@ -407,25 +407,25 @@ pub fn colocar(clip: &Path, destino: &Path) -> PathBuf {
     }
     if let Some(c) = destino.parent() {
         if let Err(e) = std::fs::create_dir_all(c) {
-            tracing::warn!("plus: no se pudo crear {}: {e}", c.display());
+            tracing::warn!("plus: could not create {}: {e}", c.display());
             return clip.to_path_buf();
         }
     }
     let destino = ruta_libre(destino.to_path_buf());
     for _ in 0..5 {
         if std::fs::rename(clip, &destino).is_ok() {
-            tracing::info!("plus: clip movido a {}", destino.display());
+            tracing::info!("plus: clip moved to {}", destino.display());
             return destino;
         }
         // Otro disco: copiar y borrar el original.
         if std::fs::copy(clip, &destino).is_ok() {
             let _ = std::fs::remove_file(clip);
-            tracing::info!("plus: clip copiado a {}", destino.display());
+            tracing::info!("plus: clip copied to {}", destino.display());
             return destino;
         }
         std::thread::sleep(Duration::from_secs(1));
     }
-    tracing::warn!("plus: no se pudo mover el clip {}", clip.display());
+    tracing::warn!("plus: could not move clip {}", clip.display());
     clip.to_path_buf()
 }
 
@@ -482,7 +482,7 @@ pub fn limpiar_viejos(dias: u32) -> Result<(usize, u64), String> {
             .map(|m| m.len())
             .sum();
         crate::retencion::a_la_papelera(&viejos)?;
-        tracing::info!("plus: {} clips viejos a la Papelera", viejos.len());
+        tracing::info!("plus: {} old clips moved to the Recycle Bin", viejos.len());
         guardar_lista_sin_borrados(&texto);
         return Ok((viejos.len(), bytes));
     }

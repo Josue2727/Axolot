@@ -1,0 +1,606 @@
+//! Extra: bienvenida del primer arranque. Antes de usar Axolot por primera vez pide, paso a paso,
+//! el idioma, el estilo (tema y fondo de Inicio) y cómo se juega (qué hacer al abrir, el mando
+//! del PC con la capturadora y despertar la consola). Cada elección se aplica y se guarda al
+//! momento; «Saltar» deja lo que haya. Se marca hecha con `plus/bienvenida_hecha` y se puede
+//! repetir desde Ajustes › Extras › Apariencia.
+//!
+//! Teclado: ← → (o ↑ ↓) cambian la elección principal del paso, Enter sigue y Esc vuelve atrás.
+
+use chiaki_i18n::t;
+use chiaki_settings::settings::Settings;
+use gpui::{
+    div, prelude::FluentBuilder as _, px, Context, ElementId, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled,
+};
+
+use crate::app::AppShell;
+use crate::components::{Button, ButtonVariant, Toggle};
+use crate::{icons, theme};
+
+/// Pasos: idioma, estilo, cómo juegas y listo.
+pub const PASOS: u8 = 4;
+
+/// Valores de «Al abrir Axolot» (`plus/al_abrir`).
+const AL_ABRIR: [&str; 3] = ["inicio", "capturadora", "ultima"];
+
+/// ¿Hay que enseñar la bienvenida al arrancar?
+pub fn pendiente(s: &Settings) -> bool {
+    !s.plus_bienvenida_hecha()
+}
+
+fn guardar(shell: &mut AppShell, cx: &mut Context<AppShell>, f: impl FnOnce(&mut Settings)) {
+    let r = shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .update(f);
+    if let Err(e) = r {
+        tracing::warn!("welcome: could not save settings: {e}");
+    }
+    cx.notify();
+}
+
+/// Idiomas a elegir: «auto» (el de Windows) y los que hay.
+fn idiomas() -> Vec<(String, String)> {
+    let mut v = vec![("auto".to_owned(), t!("language.auto").to_owned())];
+    v.extend(
+        chiaki_i18n::idiomas()
+            .iter()
+            .map(|i| (i.id.to_owned(), i.nombre.clone())),
+    );
+    v
+}
+
+fn idioma_guardado(shell: &AppShell) -> String {
+    let s = shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .plus_idioma();
+    if s.trim().is_empty() {
+        "auto".to_owned()
+    } else {
+        s
+    }
+}
+
+fn al_abrir_guardado(shell: &AppShell) -> String {
+    let s = shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .plus_al_abrir();
+    if AL_ABRIR.contains(&s.as_str()) {
+        s
+    } else {
+        "inicio".to_owned()
+    }
+}
+
+fn nombre_al_abrir(id: &str) -> &'static str {
+    match id {
+        "capturadora" => t!("settings.extras.open_capture"),
+        "ultima" => t!("settings.extras.open_last"),
+        _ => t!("settings.extras.open_home"),
+    }
+}
+
+fn elegir_idioma(shell: &mut AppShell, id: &str, cx: &mut Context<AppShell>) {
+    chiaki_i18n::usar(id);
+    let guardado = if id == "auto" {
+        String::new()
+    } else {
+        id.to_owned()
+    };
+    guardar(shell, cx, |s| s.set_plus_idioma(guardado));
+}
+
+fn elegir_tema(shell: &mut AppShell, id: &str, cx: &mut Context<AppShell>) {
+    theme::usar(id);
+    let id = id.to_owned();
+    guardar(shell, cx, |s| s.set_plus_tema(id));
+}
+
+fn elegir_fondo(shell: &mut AppShell, id: &str, cx: &mut Context<AppShell>) {
+    crate::fondos::usar(id);
+    let id = id.to_owned();
+    guardar(shell, cx, |s| s.set_plus_fondo(id));
+}
+
+fn elegir_al_abrir(shell: &mut AppShell, id: &str, cx: &mut Context<AppShell>) {
+    let id = id.to_owned();
+    guardar(shell, cx, |s| s.set_plus_al_abrir(id));
+}
+
+/// Abre la bienvenida en el primer paso (desde Ajustes).
+pub fn abrir(shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    shell.bienvenida = Some(0);
+    cx.notify();
+}
+
+/// Termina (o salta) la bienvenida: no vuelve a salir al arrancar.
+fn terminar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    shell.bienvenida = None;
+    guardar(shell, cx, |s| s.set_plus_bienvenida_hecha(true));
+}
+
+fn ir(shell: &mut AppShell, paso: u8, cx: &mut Context<AppShell>) {
+    if paso >= PASOS {
+        terminar(shell, cx);
+    } else {
+        shell.bienvenida = Some(paso);
+        cx.notify();
+    }
+}
+
+/// La opción siguiente/anterior de una lista (con vuelta).
+fn vecina<'a>(ids: &'a [&'a str], actual: &str, mas: bool) -> &'a str {
+    let n = ids.len();
+    let i = ids.iter().position(|x| *x == actual).unwrap_or(0);
+    let j = if mas { (i + 1) % n } else { (i + n - 1) % n };
+    ids[j]
+}
+
+/// Teclas con la bienvenida abierta. `true` = la tecla era suya.
+pub fn tecla(shell: &mut AppShell, tecla: &str, cx: &mut Context<AppShell>) -> bool {
+    let Some(paso) = shell.bienvenida else {
+        return false;
+    };
+    let mas = match tecla {
+        "right" | "down" => Some(true),
+        "left" | "up" => Some(false),
+        _ => None,
+    };
+    match tecla {
+        "enter" => ir(shell, paso + 1, cx),
+        "escape" | "backspace" => {
+            if paso > 0 {
+                ir(shell, paso - 1, cx);
+            }
+        }
+        _ => match (paso, mas) {
+            (0, Some(mas)) => {
+                let lista = idiomas();
+                let ids: Vec<&str> = lista.iter().map(|(id, _)| id.as_str()).collect();
+                let actual = idioma_guardado(shell);
+                let nuevo = vecina(&ids, &actual, mas).to_owned();
+                elegir_idioma(shell, &nuevo, cx);
+            }
+            (1, Some(mas)) => {
+                let ids: Vec<&str> = theme::paletas().iter().map(|p| p.id).collect();
+                let nuevo = vecina(&ids, theme::actual().id, mas).to_owned();
+                elegir_tema(shell, &nuevo, cx);
+            }
+            (2, Some(mas)) => {
+                let actual = al_abrir_guardado(shell);
+                let nuevo = vecina(&AL_ABRIR, &actual, mas).to_owned();
+                elegir_al_abrir(shell, &nuevo, cx);
+            }
+            // En el último paso las flechas no hacen nada; Tab, letras… siguen su camino.
+            _ => return mas.is_some(),
+        },
+    }
+    true
+}
+
+/// Una opción para elegir (borde del color de acento y ✓ si es la elegida).
+fn opcion(
+    id: impl Into<ElementId>,
+    elegida: bool,
+    contenido: impl IntoElement,
+    cx: &mut Context<AppShell>,
+    al_elegir: impl Fn(&mut AppShell, &mut Context<AppShell>) + 'static,
+) -> gpui::AnyElement {
+    div()
+        .id(id.into())
+        .flex()
+        .items_center()
+        .gap_2()
+        .px(px(theme::SP_4))
+        .py(px(theme::SP_3))
+        .rounded(px(theme::RADIUS_MD))
+        .bg(if elegida {
+            theme::accent().opacity(0.16)
+        } else {
+            theme::surface()
+        })
+        .border_2()
+        .border_color(if elegida {
+            theme::accent()
+        } else {
+            theme::HAIRLINE
+        })
+        .cursor_pointer()
+        .hover(|s| s.border_color(theme::accent()))
+        .on_click(cx.listener(move |shell, _ev, _w, cx| al_elegir(shell, cx)))
+        .child(contenido)
+        .when(elegida, |el| {
+            el.child(icons::icon(icons::paths::CHECK, 16.0, theme::accent()))
+        })
+        .into_any_element()
+}
+
+fn texto(s: impl Into<SharedString>) -> gpui::Div {
+    div().child(s.into())
+}
+
+fn paso_idioma(shell: &AppShell, cx: &mut Context<AppShell>) -> gpui::AnyElement {
+    let actual = idioma_guardado(shell);
+    div()
+        .flex()
+        .flex_wrap()
+        .gap_3()
+        .children(idiomas().into_iter().map(|(id, nombre)| {
+            let elegida = id == actual;
+            let clave = id.clone();
+            opcion(
+                SharedString::from(format!("bienvenida-idioma-{id}")),
+                elegida,
+                texto(nombre).text_size(px(theme::SIZE_HEADLINE)),
+                cx,
+                move |shell, cx| elegir_idioma(shell, &clave, cx),
+            )
+        }))
+        .into_any_element()
+}
+
+/// Muestra de un tema: su fondo con una franja del color de acento.
+fn muestra(p: &theme::Paleta) -> gpui::Div {
+    div()
+        .flex()
+        .flex_row()
+        .w(px(44.0))
+        .h(px(28.0))
+        .rounded(px(theme::RADIUS_SM))
+        .overflow_hidden()
+        .border_1()
+        .border_color(theme::HAIRLINE)
+        .child(div().flex_1().bg(p.bg))
+        .child(div().w(px(12.0)).bg(p.surface2))
+        .child(div().w(px(12.0)).bg(p.accent))
+}
+
+fn paso_estilo(cx: &mut Context<AppShell>) -> gpui::AnyElement {
+    let tema = theme::actual().id;
+    let fondo = crate::fondos::actual().id;
+    div()
+        .flex()
+        .flex_col()
+        .gap_4()
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_3()
+                .children(theme::paletas().iter().map(|p| {
+                    let id = p.id;
+                    opcion(
+                        SharedString::from(format!("bienvenida-tema-{id}")),
+                        id == tema,
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_3()
+                            .child(muestra(p))
+                            .child(texto(chiaki_i18n::t(p.nombre))),
+                        cx,
+                        move |shell, cx| elegir_tema(shell, id, cx),
+                    )
+                })),
+        )
+        .child(
+            texto(t!("settings.extras.background"))
+                .text_size(px(theme::SIZE_HEADLINE))
+                .font_weight(FontWeight(theme::WEIGHT_HEADLINE)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_2()
+                .children(crate::fondos::FONDOS.iter().map(|f| {
+                    let id = f.id;
+                    opcion(
+                        SharedString::from(format!("bienvenida-fondo-{id}")),
+                        id == fondo,
+                        texto(chiaki_i18n::t(f.nombre)),
+                        cx,
+                        move |shell, cx| elegir_fondo(shell, id, cx),
+                    )
+                })),
+        )
+        .into_any_element()
+}
+
+/// Fila con interruptor: título, explicación y el interruptor a la derecha.
+fn fila_interruptor(
+    id: &'static str,
+    titulo: &'static str,
+    detalle: &'static str,
+    activo: bool,
+    cx: &mut Context<AppShell>,
+    cambiar: impl Fn(&mut Settings, bool) + 'static,
+) -> gpui::AnyElement {
+    let shell = cx.entity().downgrade();
+    let cambiar = std::rc::Rc::new(cambiar);
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap_4()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .gap_1()
+                .child(texto(titulo).font_weight(FontWeight(theme::WEIGHT_HEADLINE)))
+                .child(
+                    texto(detalle)
+                        .text_size(px(theme::SIZE_CAPTION))
+                        .text_color(theme::text_secondary()),
+                ),
+        )
+        .child(Toggle::new(id, activo).on_change(move |on, _w, cx| {
+            let cambiar = cambiar.clone();
+            let _ = shell.update(cx, |shell, cx| guardar(shell, cx, |s| cambiar(s, on)));
+        }))
+        .into_any_element()
+}
+
+fn paso_juego(shell: &AppShell, cx: &mut Context<AppShell>) -> gpui::AnyElement {
+    let al_abrir = al_abrir_guardado(shell);
+    let (mando, despertar) = {
+        let s = shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        (s.plus_mando_remoto(), s.plus_despertar_al_abrir())
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap_4()
+        .child(
+            texto(t!("settings.extras.open_on_start"))
+                .text_size(px(theme::SIZE_HEADLINE))
+                .font_weight(FontWeight(theme::WEIGHT_HEADLINE)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_3()
+                .children(AL_ABRIR.iter().map(|&id| {
+                    opcion(
+                        SharedString::from(format!("bienvenida-al-abrir-{id}")),
+                        id == al_abrir,
+                        texto(nombre_al_abrir(id)),
+                        cx,
+                        move |shell, cx| elegir_al_abrir(shell, id, cx),
+                    )
+                })),
+        )
+        .child(fila_interruptor(
+            "bienvenida-mando-remoto",
+            t!("settings.extras.remote_controller"),
+            t!("settings.extras.remote_controller_desc"),
+            mando,
+            cx,
+            |s, on| s.set_plus_mando_remoto(on),
+        ))
+        .child(fila_interruptor(
+            "bienvenida-despertar",
+            t!("settings.extras.wake_on_start"),
+            t!("settings.extras.wake_on_start_desc"),
+            despertar,
+            cx,
+            |s, on| s.set_plus_despertar_al_abrir(on),
+        ))
+        .into_any_element()
+}
+
+fn paso_listo(shell: &AppShell) -> gpui::AnyElement {
+    let idioma = chiaki_i18n::actual().nombre.clone();
+    let linea = |s: String| {
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(icons::icon(icons::paths::CHECK, 16.0, theme::accent()))
+            .child(texto(s))
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .child(linea(t!("welcome.summary_language", name = idioma)))
+        .child(linea(t!(
+            "welcome.summary_theme",
+            name = chiaki_i18n::t(theme::actual().nombre)
+        )))
+        .child(linea(t!(
+            "welcome.summary_open",
+            name = nombre_al_abrir(&al_abrir_guardado(shell))
+        )))
+        .into_any_element()
+}
+
+/// Puntos de avance (el paso actual, alargado).
+fn puntos(paso: u8) -> gpui::Div {
+    div().flex().gap_1().children((0..PASOS).map(|i| {
+        div()
+            .h(px(6.0))
+            .w(px(if i == paso { 22.0 } else { 6.0 }))
+            .rounded(px(3.0))
+            .bg(if i <= paso {
+                theme::accent()
+            } else {
+                theme::surface2()
+            })
+    }))
+}
+
+/// La capa de la bienvenida (encima de todo menos avisos y diálogos).
+pub fn capa(shell: &mut AppShell, paso: u8, cx: &mut Context<AppShell>) -> gpui::AnyElement {
+    let paso = paso.min(PASOS - 1);
+    let (titulo, detalle, cuerpo) = match paso {
+        0 => (
+            t!("welcome.language_title"),
+            t!("welcome.language_desc"),
+            paso_idioma(shell, cx),
+        ),
+        1 => (
+            t!("welcome.theme_title"),
+            t!("welcome.theme_desc"),
+            paso_estilo(cx),
+        ),
+        2 => (
+            t!("welcome.play_title"),
+            t!("welcome.play_desc"),
+            paso_juego(shell, cx),
+        ),
+        _ => (
+            t!("welcome.done_title"),
+            t!("welcome.done_desc"),
+            paso_listo(shell),
+        ),
+    };
+    let ultimo = paso + 1 == PASOS;
+    let botones = div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .when(!ultimo, |el| {
+            el.child(
+                Button::new("bienvenida-saltar", t!("welcome.skip"))
+                    .variant(ButtonVariant::Ghost)
+                    .on_click(cx.listener(|shell, _ev, _w, cx| terminar(shell, cx))),
+            )
+        })
+        .when(paso > 0, |el| {
+            el.child(
+                Button::new("bienvenida-atras", t!("welcome.back"))
+                    .variant(ButtonVariant::Ghost)
+                    .on_click(cx.listener(move |shell, _ev, _w, cx| ir(shell, paso - 1, cx))),
+            )
+        })
+        .child(
+            Button::new(
+                "bienvenida-seguir",
+                if ultimo {
+                    t!("welcome.start")
+                } else {
+                    t!("welcome.next")
+                },
+            )
+            .variant(ButtonVariant::Primary)
+            .on_click(cx.listener(move |shell, _ev, _w, cx| ir(shell, paso + 1, cx))),
+        );
+
+    div()
+        .id("bienvenida")
+        .absolute()
+        .inset_0()
+        .occlude()
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(theme::bg())
+        .child(
+            div()
+                .id("bienvenida-tarjeta")
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w_full()
+                .max_w(px(760.0))
+                .max_h_full()
+                .overflow_y_scroll()
+                .m(px(theme::SP_5))
+                .p(px(theme::SP_6))
+                .rounded(px(theme::RADIUS_LG))
+                .bg(theme::surface())
+                .border_1()
+                .border_color(theme::OUTLINE)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_4()
+                        .child(
+                            gpui::img(icons::image_paths::PS5)
+                                .w(px(88.0))
+                                .h(px(88.0))
+                                .flex_shrink_0(),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap_3()
+                                        .child(puntos(paso))
+                                        .child(
+                                            texto(t!("welcome.step", n = paso + 1, total = PASOS))
+                                                .text_size(px(theme::SIZE_CAPTION))
+                                                .text_color(theme::text_secondary()),
+                                        ),
+                                )
+                                .child(
+                                    texto(titulo)
+                                        .text_size(px(theme::SIZE_DISPLAY))
+                                        .font_weight(FontWeight(theme::WEIGHT_DISPLAY)),
+                                )
+                                .child(texto(detalle).text_color(theme::text_secondary())),
+                        ),
+                )
+                .child(cuerpo)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap_4()
+                        .pt(px(theme::SP_2))
+                        .child(
+                            texto(t!("welcome.keys"))
+                                .text_size(px(theme::SIZE_CAPTION))
+                                .text_color(theme::text_secondary()),
+                        )
+                        .child(botones),
+                ),
+        )
+        .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vecina_da_la_vuelta() {
+        let ids = ["a", "b", "c"];
+        assert_eq!(vecina(&ids, "a", true), "b");
+        assert_eq!(vecina(&ids, "c", true), "a");
+        assert_eq!(vecina(&ids, "a", false), "c");
+        // Si la actual no está, se parte de la primera.
+        assert_eq!(vecina(&ids, "x", true), "b");
+    }
+
+    #[test]
+    fn al_abrir_tiene_nombre() {
+        for id in AL_ABRIR {
+            assert!(!nombre_al_abrir(id).is_empty());
+        }
+    }
+}

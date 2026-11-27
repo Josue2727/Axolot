@@ -46,6 +46,21 @@ pub enum Accion {
     Salir,
 }
 
+/// ¿Se cierra el menú al elegir esta acción en él (clic, Enter o ✕ en el mando)? Sí, para
+/// seguir jugando, salvo lo que se ajusta en su fila (volumen y nitidez con ← →), el clip (abre
+/// su página) y el directo (se cierra cuando se confirma).
+pub fn cierra_al_elegir(a: Accion) -> bool {
+    !matches!(
+        a,
+        Accion::Clip
+            | Accion::Directo
+            | Accion::VolumenMas
+            | Accion::VolumenMenos
+            | Accion::NitidezMas
+            | Accion::NitidezMenos
+    )
+}
+
 /// Estado del mando del PC → PS5 (ver [`crate::mando`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EstadoMando {
@@ -710,6 +725,31 @@ mod tests {
         }
         assert_eq!(titulo(Pagina::Clip), t!("capture.menu.titulo_clip"));
         assert_eq!(pie(Pagina::Principal), t!("capture.menu.pie"));
+    }
+
+    #[test]
+    fn elegir_cierra_el_menu() {
+        // Lo que se hace de una vez cierra el menú; lo que se ajusta en la fila, no.
+        for a in [
+            Accion::Captura,
+            Accion::Grabar,
+            Accion::Colores,
+            Accion::Nitidez,
+            Accion::Sonido,
+            Accion::Mando,
+            Accion::PantallaCompleta,
+            Accion::Estadisticas,
+        ] {
+            assert!(cierra_al_elegir(a), "{a:?}");
+        }
+        for a in [
+            Accion::Clip,
+            Accion::Directo,
+            Accion::VolumenMas,
+            Accion::NitidezMenos,
+        ] {
+            assert!(!cierra_al_elegir(a), "{a:?}");
+        }
     }
 
     #[test]

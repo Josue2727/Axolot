@@ -44,7 +44,7 @@ pub fn parse(argv: &[String]) -> Result<Parsed, String> {
                 // ein oder zwei Strichen); beide Formen werden akzeptiert.
                 i += 1;
                 let value = argv.get(i).ok_or_else(|| {
-                    format!("Option '{arg}' erwartet einen Profilnamen als Wert")
+                    format!("Option '{arg}' expects a profile name as its value")
                 })?;
                 args.profile = Some(value.clone());
             }
@@ -61,14 +61,14 @@ pub fn parse(argv: &[String]) -> Result<Parsed, String> {
                 args.virtualcam = value;
             }
             _ if arg.starts_with("--profile=") || arg.starts_with("-profile=") => {
-                args.profile = Some(arg.split_once('=').expect("Präfix geprüft").1.to_string());
+                args.profile = Some(arg.split_once('=').expect("prefix checked").1.to_string());
             }
             _ if arg.starts_with("--virtualcam=") || arg.starts_with("-virtualcam=") => {
-                let value = arg.split_once('=').expect("Präfix geprüft").1.to_string();
+                let value = arg.split_once('=').expect("prefix checked").1.to_string();
                 args.virtualcam = Some((!value.is_empty()).then_some(value));
             }
             _ => {
-                return Err(format!("Unbekanntes Argument '{arg}'"));
+                return Err(format!("Unknown argument '{arg}'"));
             }
         }
         i += 1;

@@ -54,7 +54,7 @@ an official app (see [Disclaimer](#disclaimer)).
 | **Versions for social media** | Each clip can also get a vertical 1080×1920 version for TikTok, Reels and Shorts, a YouTube version, and local subtitles with whisper.cpp (on the graphics card if your whisper.cpp has it, otherwise on the processor). Off by default. |
 | **Live streaming** | «Go live» from the menu: Twitch, YouTube, Kick or TikTok through OBS, using your GPU encoder. |
 | **Discord** | Rich Presence with the game you are playing. |
-| **Themes and languages** | Five color themes and six Home backgrounds, and English or Latin American Spanish, all switchable live. The capture-card menu follows the theme too. Anyone can add a language. |
+| **Themes and languages** | Five color themes and six Home backgrounds, and seven languages (English, Spanish, German, French, Japanese, Brazilian Portuguese and Simplified Chinese), all switchable live. The capture-card menu follows the theme too. Anyone can add a language. |
 | **Stability** | The latest stream fixes from chiaki-ng, plus a few of our own. |
 
 Everything from chiaki-rust is still there: console discovery and registration, LAN and internet
@@ -202,7 +202,11 @@ or a front-panel port.
   (jade), *Neón* (violet) and *Grafito* (orange). They change instantly.
 - **Home background:** the soft swoosh, six scenes (sunset, Xochimilco at night, neon city,
   waves, swamp, tiles) or none.
-- **Language:** automatic (follows Windows), English or Español (Latinoamérica).
+- **Language:** automatic (follows Windows), English, Español (Latinoamérica), Deutsch,
+  Français, 日本語, Português (Brasil) or 简体中文.
+
+The first time Axolot opens, a short welcome asks for the language, the look and how you play
+(**Settings → Extras → Appearance → Welcome tour** shows it again).
 
 Translations are plain text files in
 [`crates/chiaki-i18n/locales`](crates/chiaki-i18n/locales). Want Axolot in your language? See
@@ -210,9 +214,13 @@ Translations are plain text files in
 
 ## Install and build
 
-**Install:** download `axolot-win64-portable-1.0.0.zip` from Releases, unzip it anywhere you can
-write (for example `%LOCALAPPDATA%\Axolot`) and run `axolot.exe`. Settings and data stay in the
-`data` folder next to it.
+**Install:** download `axolot-setup-<version>.exe` from Releases and run it. It installs Axolot for
+your user in `%LOCALAPPDATA%\Axolot` without administrator rights, adds it to the Start menu (and
+the desktop if you want) and to **Installed apps**, where you can uninstall it. Updating keeps your
+settings, consoles and recordings.
+
+**Portable:** download `axolot-win64-portable-<version>.zip`, unzip it anywhere you can write and
+run `axolot.exe`. Settings and data stay in the `data` folder next to it.
 
 Requirements:
 - Windows 10/11 x64 and a DirectX 11 GPU;

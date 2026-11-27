@@ -1,0 +1,113 @@
+# Axolot : la vue du stream (connexion, HUD, panneau du stream, dialogues) et les messages de session.
+# Français : vouvoiement, « manette », « carte de capture ». Laissez les {marqueurs} tels quels.
+
+[stream]
+no_video = "Aucun signal vidéo"
+waiting_frames = "En attente des images de la session…"
+connecting_to = "Connexion à {name}"
+fake_mode = "Mode FAKE (CHIAKI_UI_FAKE_STREAM) : aucune vraie console"
+station_failed = "échec"
+console_fallback = "Console"
+console_registered = "Console enregistrée"
+ended = "Stream terminé"
+wifi_drops_title = "Coupures Wi-Fi/réseau"
+wifi_drops_body = "Beaucoup d'images se perdent sur le réseau, le stream peut donc saccader. (Seuil : Paramètres → Audio et latence)"
+capture_hint = "Select + LB prend des captures d'écran avec la carte de capture. Ici, utilisez Select + Y (bouton Créer de la PS5)"
+
+[stream.station]
+wake = "Réveil"
+login = "Connexion"
+calibrate = "Calibrage de la connexion"
+streaming = "Diffusion"
+
+[stream.status]
+wake_fake = "Envoi du paquet de réveil (fake)…"
+wake_standby = "La console est en mode repos : réveil envoyé, en attente de réponse…"
+wake_ready = "La console est joignable"
+login_pin = "La console demande le code PIN de connexion"
+login_request = "Demande de session (Session Request + Ctrl)…"
+calibrate = "Senkusha : calibrage RTT/MTU avec la console…"
+streaming = "Stream en cours"
+
+[stream.error]
+not_registered = "La console {mac} n'est pas enregistrée"
+not_visible = "Console introuvable : attendez qu'elle apparaisse ou vérifiez l'adresse"
+manual_not_found = "Hôte manuel {id} introuvable"
+manual_no_registration = "Aucun enregistrement stocké pour l'hôte manuel"
+direct_needs_registration = "La connexion directe à {host} nécessite d'abord un enregistrement (enregistrement automatique prévu plus tard)"
+
+[stream.zoom]
+fit = "Original"
+zoom = "Zoom"
+stretch = "Étirer"
+
+[stream.hud]
+bitrate = "DÉBIT"
+rtt = "RTT"
+loss = "PERTES"
+frame_time = "TEMPS/IMAGE"
+fps = "FPS"
+audio = "AUDIO"
+decoder = "DÉCODEUR"
+haptics = "HAPTIQUE"
+decoder_software = "Logiciel"
+decoder_none = "Aucun décodeur"
+haptics_dualsense = "Retour haptique DualSense"
+haptics_rumble = "Vibrations (repli)"
+off = "désactivé"
+live = "Stream"
+live_fake = "Stream (FAKE)"
+
+[stream.panel]
+title = "Panneau du stream"
+save_clip = "Sauvegarder un clip (F9)"
+record = "Enregistrer la partie : {state}"
+recording = "en cours"
+yes = "oui"
+no = "non"
+live = "Passer en direct : {state}"
+press_again_stop = "appuyez à nouveau pour arrêter"
+press_again_start = "appuyez à nouveau pour démarrer"
+streamer = "Mode streamer : {state}"
+mute_mic = "Couper le micro"
+unmute_mic = "Activer le micro"
+scaling = "Mise à l'échelle : {mode}"
+rest_mode = "Mode repos (console)"
+disconnect = "Se déconnecter…"
+hint = "H ou Select+RB = panneau · F9 clip · F11 · Esc"
+options = "Options (H)"
+
+[stream.dialog]
+end_title = "Terminer le stream ?"
+end_body = "La connexion à la console va être fermée."
+disconnect = "Se déconnecter"
+rest_mode = "Mode repos"
+pin_title = "Saisissez le code PIN de connexion"
+pin_body = "Saisissez le code PIN à 8 chiffres affiché sur la console (tapez juste les chiffres, il est envoyé automatiquement)."
+pin_incorrect = "Code PIN incorrect : saisissez-le à nouveau (Esc = annuler)"
+pin_cancel_hint = "Esc = annuler"
+keyboard_title = "Clavier de la console"
+keyboard_body = "Tapez un texte et envoyez-le à la console."
+keyboard_placeholder = "Texte…"
+send = "Envoyer"
+
+[stream.vcam]
+no_manual_host = "Aucun hôte manuel associé et aucune console unique trouvée sur le réseau"
+already_running = "La caméra sans fenêtre tourne déjà"
+no_address = "Aucune adresse connue pour cette console"
+no_exe_path = "Impossible de trouver le .exe d'Axolot : {error}"
+spawn_failed = "Impossible de démarrer la caméra sans fenêtre : {error}"
+
+[session]
+vsr_unavailable = "VSR indisponible"
+vsr_no_sdk = "VFX SDK introuvable (Paramètres → Vidéo). La session continue sans upscaling."
+vsr_no_driver = "Aucun pilote NVIDIA (nvcuda.dll) : VSR nécessite une carte graphique GeForce RTX. La session continue sans upscaling."
+vcam_unavailable = "Caméra virtuelle indisponible"
+hdr_unavailable = "HDR indisponible"
+hdr_needs_gpu = "Le HDR de la console a besoin de la sortie vidéo par le GPU (Paramètres → Vidéo → Sortie vidéo). La session continue en SDR."
+regist_started = "Enregistrement auprès de {host} (cible {target}, broadcast : {broadcast})"
+regist_canceled = "Enregistrement annulé"
+regist_failed = "Échec de l'enregistrement : vérifiez le code PIN (détails dans le fichier journal)"
+regist_done_line = "Console enregistrée : {name}"
+save_failed = "Impossible d'enregistrer les paramètres : {error}"
+regist_start_failed = "Impossible de lancer l'enregistrement : {error}"

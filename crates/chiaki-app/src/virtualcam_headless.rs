@@ -123,7 +123,7 @@ impl SessionCallbacks for HeadlessCallbacks {
 /// Session-Ende; Fehler als Text (main.rs: stderr + Exit 1).
 pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> {
     init_tracing();
-    tracing::info!("Headless-Virtualcam-Modus startet (host-Vorgabe: {host:?})");
+    tracing::info!("Headless virtualcam mode starting (requested host: {host:?})");
 
     let settings = Settings::open(profile.as_deref()).map_err(|e| format!("Settings: {e}"))?;
     let (registered, host_addr) = resolve_host(&settings, host.as_deref())?;
@@ -140,11 +140,11 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
     let instance = chiaki_virtualcam::ipc::InstanceGuard::acquire(
         chiaki_virtualcam::ipc::default_pid_path(),
     )
-    .map_err(|err| format!("Headless-Instanz: {err}"))?;
+    .map_err(|err| format!("Headless instance: {err}"))?;
 
     // GUI-fähiger Stop (Settings-Button): Named Event im Hauptloop.
     let stop_event = chiaki_virtualcam::ipc::StopEvent::create()
-        .map_err(|err| format!("Stop-Event: {err}"))?;
+        .map_err(|err| format!("Stop event: {err}"))?;
 
     // Kamera VOR der Session öffnen (Fehler → sauber beenden statt still
     // ohne Feed zu laufen — im Headless-Modus ist die Kamera der Zweck).
@@ -165,7 +165,7 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
         };
         if !cuda || !sdk {
             tracing::warn!(
-                "VSR aktiviert, aber nicht verfügbar (CUDA-Treiber: {cuda}, VFX-SDK: {sdk}) — Headless-Feed läuft ohne VSR"
+                "VSR enabled but not available (CUDA driver: {cuda}, VFX SDK: {sdk}) — headless feed runs without VSR"
             );
             nv_vsr = false;
         }
@@ -184,7 +184,7 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
             video_profile.height,
             nv_vsr_scale,
         );
-        tracing::info!("Kamera im VSR-Output-Format {w}x{h} (virtualcam_resolution ohne Wirkung)");
+        tracing::info!("Camera uses the VSR output size {w}x{h} (virtualcam_resolution has no effect)");
         (w, h, CamResolution::Stream)
     } else {
         (
@@ -199,9 +199,9 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
         fps: video_profile.max_fps,
         resolution: cam_resolution,
     })
-    .map_err(|err| format!("Virtuelle Kamera: {err}"))?;
+    .map_err(|err| format!("Virtual camera: {err}"))?;
     tracing::info!(
-        "Kamera aktiv: {}x{} @ {} (Quelle {}x{}, VSR {nv_vsr})",
+        "Camera active: {}x{} @ {} (source {}x{}, VSR {nv_vsr})",
         cam.dims().0,
         cam.dims().1,
         video_profile.max_fps,
@@ -227,7 +227,7 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
 
     let mut session = Session::new(connect_info, Arc::new(HeadlessCallbacks { shared: Arc::clone(&shared) }))
         .map_err(|e| format!("Session: {e}"))?;
-    session.start().map_err(|e| format!("Session-Start: {e}"))?;
+    session.start().map_err(|e| format!("Session start: {e}"))?;
 
     let (media_tx, media_rx) = std::sync::mpsc::channel::<MediaCmd>();
     *lock(shared.media_tx.lock()) = Some(media_tx);
@@ -261,7 +261,7 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
         .name("chiaki-vcam-media".into())
         .spawn(move || media_loop(media_settings, media_rx, media_shared, cam));
     if let Err(err) = media_thread {
-        return Err(format!("Media-Thread: {err}"));
+        return Err(format!("Media thread: {err}"));
     }
 
     // Ctrl+C → sauberes Beenden (Session stoppen, Media-Kanal schließen).
@@ -272,7 +272,7 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
     });
 
     println!(
-        "Headless-Virtualcam läuft: {} ({}) {}x{}@{} — Ctrl+C beendet.",
+        "Headless virtualcam running: {} ({}) {}x{}@{} — Ctrl+C to stop.",
         registered.server_nickname,
         host_addr,
         video_profile.width,
@@ -284,8 +284,8 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
     // der GUI abwarten (Wait ersetzt den Sleep — Stop wirkt sofort).
     while !shared.quit_flag.load(Ordering::SeqCst) && !stop_flag.load(Ordering::SeqCst) {
         if stop_event.wait(100) {
-            tracing::info!("Stop-Signal (GUI) empfangen — Headless-Feed wird beendet");
-            println!("Stop-Signal empfangen — Headless-Feed wird beendet.");
+            tracing::info!("Stop signal (GUI) received — stopping headless feed");
+            println!("Stop signal received — stopping headless feed.");
             break;
         }
     }
@@ -312,7 +312,7 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
         tracing::info!("{reason}");
         println!("{reason}");
     }
-    tracing::info!("Headless-Virtualcam beendet");
+    tracing::info!("Headless virtualcam stopped");
     Ok(())
 }
 
@@ -359,11 +359,11 @@ fn resolve_host(
             .map(|r| (*r).clone())
             .ok_or_else(|| {
                 format!(
-                    "Keine registrierten Hosts in der Registry — „{arg}“ kann nicht aufgelöst werden"
+                    "No registered hosts in the registry — cannot resolve '{arg}'"
                 )
             })?;
         tracing::info!(
-            "„{arg}“ ist kein Registry-Nickname — benutze registrierten Host „{}“ mit Adresse {arg}",
+            "'{arg}' is not a registered nickname — using registered host '{}' with address {arg}",
             first.server_nickname
         );
         return Ok((first, arg.to_string()));
@@ -372,7 +372,7 @@ fn resolve_host(
     find_pair(&|_: &RegisteredHost| true)
         .map(|(ri, mi)| (registered[ri].clone(), manual[mi].host.clone()))
         .ok_or_else(|| {
-            "Kein zugeordneter manueller Host in der Host-Registry — --virtualcam <host>              mit Nickname oder IP angeben oder in der App (Consoles) einen manuellen Host anlegen"
+            "No matching manual host in the host registry — pass --virtualcam <host> with a nickname or IP, or add a manual host in the app (Consoles)"
                 .to_string()
         })
 }
@@ -402,7 +402,7 @@ fn media_loop(
     let mut decoder = match Decoder::new_opts(settings.codec, settings.hw_backend, settings.max_fps, DecoderOpts::default()) {
         Ok(d) => Some(d),
         Err(err) => {
-            tracing::error!("Decoder-Init fehlgeschlagen ({err:?}) — nur Audio + kein Kamera-Feed");
+            tracing::error!("Decoder init failed ({err:?}) — audio only, no camera feed");
             None
         }
     };
@@ -426,7 +426,7 @@ fn media_loop(
         match rx.recv_timeout(Duration::from_millis(5)) {
             Ok(MediaCmd::AudioHeader(header)) => {
                 if let Err(err) = opus.set_header(header) {
-                    tracing::error!("OpusDecoder-Init fehlgeschlagen: {err:?}");
+                    tracing::error!("OpusDecoder init failed: {err:?}");
                     continue;
                 }
                 match AudioOutput::new(
@@ -437,10 +437,10 @@ fn media_loop(
                 ) {
                     Ok(out) => {
                         out.set_volume(settings.audio_volume as f32 / 128.0);
-                        tracing::info!("Audio-Ausgabe '{}' (lokal, Volume {}/128)", out.device_name(), settings.audio_volume);
+                        tracing::info!("Audio output '{}' (local, volume {}/128)", out.device_name(), settings.audio_volume);
                         audio_out = Some(out);
                     }
-                    Err(err) => tracing::error!("AudioOutput-Init fehlgeschlagen: {err:?}"),
+                    Err(err) => tracing::error!("AudioOutput init failed: {err:?}"),
                 }
             }
             Ok(MediaCmd::Audio(packet)) => {
@@ -462,7 +462,7 @@ fn media_loop(
                     // CPU-Transfer-Pfad: NV12 liegt im Systemspeicher; GPU-
                     // Frames (raw-Output) gibt es hier bewusst nicht.
                     let Some((y, uv)) = frame.nv12_cpu_planes() else {
-                        tracing::warn!("Headless: GPU-Frame im CPU-Pfad übersprungen");
+                        tracing::warn!("Headless: skipped GPU frame in CPU path");
                         continue;
                     };
                     // VSR einmalig mit dem ersten Frame initialisieren (wie
@@ -483,7 +483,7 @@ fn media_loop(
                         );
                         tracing::info!(
                             "VSR: {} ({:?})",
-                            if vsr_inited { "aktiv" } else { "NICHT aktiv" },
+                            if vsr_inited { "active" } else { "NOT active" },
                             up.last_error()
                         );
                     }
@@ -519,7 +519,7 @@ fn media_loop(
                     shared.cam_errors.store(cam.errors(), Ordering::Relaxed);
                 }
                 Ok(None) => {}
-                Err(err) => tracing::warn!("Decode-Fehler: {err:?}"),
+                Err(err) => tracing::warn!("Decode error: {err:?}"),
             }
         }
 
@@ -529,7 +529,7 @@ fn media_loop(
             log_tick = 0;
             let frames = shared.cam_frames.load(Ordering::Relaxed);
             tracing::info!(
-                "Kamera: {} Frames gesendet (Δ+{}), {} Fehler, Slot-Drops {}",
+                "Camera: {} frames sent (Δ+{}), {} errors, slot drops {}",
                 frames,
                 frames.saturating_sub(cam_frames_prev),
                 shared.cam_errors.load(Ordering::Relaxed),
@@ -539,7 +539,7 @@ fn media_loop(
         }
     }
     // cam dropped hier → Kamera schließt (Mapping frei).
-    tracing::info!("Headless-Media-Thread beendet");
+    tracing::info!("Headless media thread stopped");
 }
 
 /// tracing-Init des Headless-Modus: Logdatei `chiaki-virtualcam.log` im

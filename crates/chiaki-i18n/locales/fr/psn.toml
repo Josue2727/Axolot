@@ -1,0 +1,22 @@
+# Axolot : connexion au PSN et connexions à distance via PSN.
+# Français : vouvoiement, « manette », « carte de capture ». Laissez les {marqueurs} tels quels.
+
+[psn]
+device_ready = "Prête"
+device_remote_play_off = "Lecture à distance désactivée"
+main_ps4 = "Console PS4 principale"
+expired_title = "Connexion PSN expirée"
+expired_body = "Impossible de renouveler le jeton ({error}). Reconnectez-vous dans Paramètres."
+not_signed_in_title = "Non connecté au PSN"
+not_signed_in_body = "Connectez d'abord votre compte PSN dans Paramètres."
+devices_failed = "Impossible de charger la liste des appareils PSN"
+error_not_signed_in = "Non connecté au PSN : connectez-vous dans Paramètres → PSN et réseau."
+error_account_id = "ID de compte PSN manquant ou invalide : reconnectez-vous au PSN dans Paramètres."
+error_holepunch = "Impossible de lancer la connexion PSN (hole punching) : {error}"
+login_window_title = "Connexion PSN"
+login_failed = "Échec de la connexion PSN"
+save_failed = "Impossible d'enregistrer les paramètres : {error}"
+connected_title = "PSN connecté"
+connected_body = "Connecté : la Lecture à distance via PSN est active."
+partial_title = "PSN partiellement connecté"
+partial_body = "Jetons enregistrés, mais la récupération de l'ID de compte a échoué : {error}"

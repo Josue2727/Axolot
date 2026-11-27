@@ -1,0 +1,201 @@
+# Visionneuse de carte de capture (axolot --capturadora) : menu rapide, messages et statistiques.
+# Français : vouvoiement, « manette », « carte de capture ». Laissez les {marqueurs} tels quels.
+
+[capture.menu]
+titulo = "Menu rapide"
+titulo_clip = "Sauvegarder un clip"
+privado = "Visible par vous seul"
+pie = "↑↓ choisir · ←→ régler · A / Enter valider · B / Esc fermer\nSelect + RB ou Tab : menu · Select + LB ou F12 : capture d'écran"
+pie_clip = "↑↓ choisir · A / Enter / F9 sauvegarder · B / Esc annuler\nOBS garde les 5 dernières min en mémoire, pas sur le disque"
+si = "Activé"
+no = "Désactivé"
+clip = "Sauvegarder un clip…"
+clip_rango = "De 15 s à 5 min"
+obs_apagado = "OBS fermé"
+captura = "Capture d'écran"
+grabar = "Enregistrer la partie"
+grabando = "Enregistrement"
+directo = "Passer en direct"
+directo_parar = "Appuyez à nouveau pour arrêter"
+directo_empezar = "Appuyez à nouveau pour démarrer"
+grabaciones = "Ouvrir les enregistrements"
+streamer = "Mode streamer"
+mando = "Manette PC → PS5"
+mando_apagado = "Désactivée dans Paramètres"
+mando_esperando = "Appuyez sur un bouton"
+mando_conectando = "Connexion…"
+mando_conectado = "Connectée"
+mando_pausado = "Déconnectée"
+colores = "Couleurs"
+nitidez = "Netteté AMD (CAS)"
+fluidez = "Fluidité AMD (interpolation)"
+rtx_vsr = "NVIDIA RTX Video (agrandissement)"
+rtx_hdr = "NVIDIA RTX Video HDR"
+volumen = "Volume"
+volumen_valor = "{n} %"
+silenciado = "Muet"
+estadisticas = "Stats (vous seul)"
+completa = "Plein écran"
+salir = "Quitter"
+
+# F9 : combien de secondes sauvegarder.
+[capture.clip]
+s15 = "15 dernières secondes"
+s30 = "30 dernières secondes"
+s60 = "Dernière minute"
+s120 = "2 dernières minutes"
+s300 = "5 dernières minutes"
+otro = "Clip"
+
+# Niveaux AMD FidelityFX CAS (F5).
+[capture.nitidez]
+apagada = "Désactivée"
+suave = "Faible"
+media = "Moyenne"
+fuerte = "Forte"
+aviso = "Netteté AMD (CAS) : {nivel} · F5 pour changer"
+
+[capture.colores]
+bt709_limitado = "BT.709 limité"
+bt601_limitado = "BT.601 limité"
+bt709_completo = "BT.709 complet"
+bt601_completo = "BT.601 complet"
+aviso = "Couleurs : {nombre} (F2 pour changer)"
+
+[capture.fluidez]
+apagada = "Désactivée"
+activa = "Activée"
+ritmo = "{de} → {a} fps"
+no_disponible = "AMD uniquement"
+encendida = "Fluidité AMD activée : images intermédiaires avec AMD FRC. Ajoute environ 8 ms de délai à 60 fps (17 ms à 30) : idéal pour regarder ou jouer tranquille, désactivez-la en compétitif. F6 pour désactiver"
+apagada_aviso = "Fluidité AMD désactivée (F6)"
+no_amd = "La fluidité AMD nécessite une carte graphique AMD Radeon (AMF du pilote Adrenalin)"
+sin_amf = "La fluidité AMD n'est pas disponible : mettez à jour le pilote AMD Adrenalin"
+fallo = "La fluidité AMD a cessé de fonctionner et a été désactivée (détails dans le journal)"
+
+[capture.rtx]
+apagada = "Désactivé"
+activa = "Activé"
+sin_ampliar = "Activé (fenêtre pas plus grande)"
+monitor_sdr = "Écran sans HDR"
+no_nvidia = "NVIDIA RTX uniquement"
+fallo_corto = "Erreur (voir le journal)"
+vsr_encendida = "NVIDIA RTX Video Super Resolution activé : l'image de la carte de capture est agrandie par IA à la taille de la fenêtre. Choisissez la qualité dans NVIDIA App → Système → Vidéo. F7 pour désactiver"
+vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution désactivé (F7)"
+hdr_encendido = "NVIDIA RTX Video HDR activé : sur un écran avec le HDR de Windows activé, l'image est convertie en HDR. F8 pour désactiver"
+hdr_apagado_aviso = "NVIDIA RTX Video HDR désactivé (F8)"
+no_nvidia_aviso = "RTX Video nécessite une carte graphique NVIDIA GeForce RTX (pilote 530 ou plus récent)"
+
+# Messages courts en bas de l'écran.
+[capture.aviso]
+ayuda = "Tab ou Select + RB : menu · F9 clip · F12 capture · F11 plein écran · F7/F8 NVIDIA RTX Video · + − volume · Ctrl+Q quitter"
+clips_prueba = "Les clips sont désactivés en mode test"
+grabacion_prueba = "L'enregistrement est désactivé en mode test"
+directo_prueba = "Le direct est désactivé en mode test"
+directo_parando = "Arrêt du direct…"
+directo_empezando = "Lancement du direct avec OBS…"
+directo_confirmar_parar = "Appuyez à nouveau pour arrêter le direct"
+directo_confirmar_empezar = "Appuyez à nouveau pour passer en direct : les spectateurs voient ce qui est à l'écran ici, sans le menu ni les messages"
+grabaciones = "Ouverture de {carpeta} : parties et clips sont ici ; TikTok et YouTube dans les dossiers d'à côté"
+grabaciones_error = "Impossible d'ouvrir {carpeta}"
+streamer_activado = "Mode streamer : si le signal coupe, Discord et l'enregistrement affichent « Je reviens tout de suite ». Vous seul voyez le menu et les messages"
+streamer_desactivado = "Mode streamer désactivé"
+mando_prueba = "La manette n'est pas utilisée en mode test"
+mando_activar = "Activez-la dans Axolot : Paramètres → Extras → Manette (Xbox / 8BitDo) → « Manette PC avec la carte de capture »"
+audio_silenciado = "Son coupé (M)"
+audio_activado = "Son activé (M)"
+sin_imagen = "Il n'y a pas d'image de la PS5 à capturer"
+volumen = "Volume {n} %"
+estadisticas_visibles = "Stats en haut à droite (F4) : vous seul les voyez"
+estadisticas_ocultas = "Stats masquées (F4)"
+limpio_activado = "Mode épuré : aucun message à l'écran (F3 pour désactiver)"
+limpio_desactivado = "Messages à l'écran activés (F3)"
+captura_copiada = "Capture enregistrée dans Images\\PS5 et copiée : collez-la dans Discord avec Ctrl+V"
+captura_guardada = "Capture enregistrée : {archivo}"
+captura_error = "Impossible de faire la capture d'écran : {error}"
+grabacion_pausa = "Aucune image de la PS5 : enregistrement en pause (il reprend tout seul)"
+grabacion_sigue = "L'image est revenue : l'enregistrement reprend"
+
+# Statut Discord pendant le jeu via la carte de capture (« PS5 · Carte de capture »).
+[capture.discord]
+modo = "Carte de capture"
+
+# Ce que voient les spectateurs (Discord, enregistrement) en mode streamer quand il n'y a pas d'image.
+[capture.espera]
+texto = "Je reviens tout de suite\nLa partie reprend dans un instant"
+
+# État de la carte de capture et du signal HDMI.
+[capture.senal]
+buscando = "Recherche de la carte de capture…"
+sin_capturadora = "Carte de capture introuvable\nBranchez-la sur un port USB 3.0 de la carte mère (à l'arrière, bleu ou rouge)"
+abriendo = "Ouverture de « {nombre} »…"
+error = "La carte de capture a échoué : {error}\nNouvelle tentative…"
+sin_senal = "Aucun signal de la PS5\nAllumez-la avec la touche PS de la manette et vérifiez le câble HDMI"
+hdcp = "Tout est noir ? Sur la PS5 : Paramètres → Système → HDMI → désactivez « Activer HDCP »"
+
+# Statistiques (F4), coin supérieur droit.
+[capture.stats]
+pantalla = "{fps} fps à l'écran · {ms} ms de délai"
+capturadora = "{fps} fps depuis la carte de capture"
+grabando = "Enregistrement"
+grabando_tiempo = "Enregistrement {tiempo}"
+sin_grabar = "Pas d'enregistrement"
+grabacion_desconocida = "Enregistrement : …"
+mando = "Manette → PS5 : {estado}"
+mando_apagado = "désactivée"
+mando_esperando = "appuyez sur un bouton"
+mando_conectando = "connexion…"
+mando_conectado = "connectée"
+mando_pausado = "déconnectée"
+
+# Mode vidéo de la carte de capture.
+[capture.modo]
+describir = "{ancho}x{alto} à {fps} fps {formato}"
+mjpg = "Image compressée (MJPG) : branchez la carte de capture sur un port USB 3 de la carte mère pour moins de délai"
+lento = "La carte de capture n'atteint pas 1080p60 : branchez-la sur un port USB 3 de la carte mère (à l'arrière, bleu ou rouge)"
+
+# Erreurs de capture d'écran (affichées après « Impossible de faire la capture d'écran : »).
+[capture.foto]
+sin_imagen = "il n'y a pas d'image à capturer"
+sin_carpeta = "dossier Images introuvable"
+crear_carpeta = "impossible de créer {carpeta} : {error}"
+guardar_png = "impossible d'enregistrer le PNG : {error}"
+
+# Erreurs de la carte de capture (affichées après « La carte de capture a échoué : »).
+[capture.video]
+sin_modos = "la carte de capture ne propose aucun mode YUY2/NV12/MJPG"
+no_responde = "la carte de capture ne répond plus"
+cerro = "la carte de capture a fermé la vidéo"
+
+# Rapport de la carte de capture (diagnostic).
+[capture.diagnostico]
+ninguna = "aucune source vidéo connectée"
+capturadora = "carte de capture : {nombre}"
+no_capturadora = "{nombre} (ne ressemble pas à une carte de capture)"
+modos = "modes : {lista}"
+se_usa = "utilisé : {modo}"
+no_abre = "impossible de l'ouvrir : {error}"
+audio = "audio : {nombre}"
+sin_audio = "audio : entrée audio introuvable"
+
+# Manette PC → PS5 via la Lecture à distance (sans vidéo).
+[capture.mando]
+conectando = "Connexion de la manette à la PS5…"
+conectado = "Manette connectée à la PS5 : vous pouvez jouer"
+desconectado = "Manette déconnectée de la PS5 (menu → Manette PC pour la reconnecter)"
+sin_consola = "Pour utiliser cette manette avec la carte de capture, enregistrez d'abord votre PS5 dans Axolot"
+pide_pin = "La PS5 demande le code PIN de connexion : enregistrez-le dans Axolot (paramètres de la console) et appuyez sur un bouton"
+no_encuentro = "PS5 introuvable sur le réseau : vérifiez qu'elle est connectée au routeur"
+encendiendo = "Allumage de la PS5…"
+clave_no_valida = "Impossible d'allumer la PS5 : clé d'enregistrement invalide"
+no_enciende = "Impossible d'allumer la PS5 ({error})"
+encendido_tarde = "La PS5 n'a pas fini de s'allumer : appuyez sur un bouton pour réessayer"
+no_prepara = "Impossible de préparer la Lecture à distance pour la manette ({error})"
+no_conecta = "Impossible de connecter la manette à la PS5 ({error})"
+en_uso = "La PS5 a déjà la Lecture à distance ouverte sur un autre appareil : fermez-la et appuyez sur un bouton"
+rechazado = "La PS5 a refusé la manette : activez la Lecture à distance sur la PS5 (Paramètres → Système → Lecture à distance)"
+cerro = "La PS5 a fermé la connexion de la manette (elle s'est éteinte, est passée en mode repos ou la manette a été changée sur la PS5) : appuyez sur un bouton pour la reconnecter"
+desconecto = "La PS5 a déconnecté la manette : appuyez sur un bouton pour la reconnecter"
+login = "La PS5 n'a pas accepté la manette ({detalle}). Vérifiez qu'aucune autre Lecture à distance n'est ouverte (téléphone, PS-WRAP) et que la PS5 n'est pas sur l'écran de choix d'utilisateur. Appuyez sur un bouton pour réessayer"
+corte = "La connexion de la manette a été coupée ({razon}). Appuyez sur un bouton pour la reconnecter"
+corte_detalle = "La connexion de la manette a été coupée ({razon}) : {detalle}. Appuyez sur un bouton pour la reconnecter"

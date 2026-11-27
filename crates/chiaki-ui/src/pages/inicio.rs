@@ -59,7 +59,7 @@ pub(crate) fn recordar_sesion(shell: &AppShell, e: &ConsoleEntry) {
             s.set_plus_ultima_hora(ahora_unix());
         });
     if let Err(err) = r {
-        tracing::warn!("inicio: no se pudo guardar la última sesión: {err}");
+        tracing::warn!("startup: could not save the last session: {err}");
     }
 }
 
@@ -238,6 +238,10 @@ static PENDIENTE: Mutex<Option<AlAbrir>> = Mutex::new(None);
 /// «Despertar al abrir»; después espera (como mucho [`ESPERA_AL_ABRIR`]) a que la consola
 /// aparezca en la red para despertarla o conectarse.
 pub(crate) fn al_abrir(shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    // Con la bienvenida abierta se espera a que termine (puede cambiar estos ajustes).
+    if shell.bienvenida.is_some() {
+        return;
+    }
     if !EMPEZADO.swap(true, Ordering::SeqCst) {
         let (modo, despertar, id) = {
             let s = shell
@@ -252,12 +256,12 @@ pub(crate) fn al_abrir(shell: &mut AppShell, cx: &mut Context<AppShell>) {
             )
         };
         if modo == "capturadora" {
-            tracing::info!("inicio: al abrir → capturadora");
+            tracing::info!("startup: on open → capture card");
             crate::pages::settings::extras::abrir_capturadora(shell, cx);
         }
         let conectar = modo == "ultima" && !id.is_empty();
         if despertar || conectar {
-            tracing::info!("inicio: al abrir → despertar={despertar} conectar={conectar}");
+            tracing::info!("startup: on open → wake={despertar} connect={conectar}");
             *PENDIENTE.lock().unwrap_or_else(|p| p.into_inner()) = Some(AlAbrir {
                 hasta: Instant::now() + ESPERA_AL_ABRIR,
                 despertar,
@@ -278,7 +282,7 @@ pub(crate) fn al_abrir(shell: &mut AppShell, cx: &mut Context<AppShell>) {
             return;
         };
         if Instant::now() > p.hasta {
-            tracing::info!("inicio: la consola no apareció en la red a tiempo");
+            tracing::info!("startup: the console did not show up on the network in time");
             *guarda = None;
             return;
         }

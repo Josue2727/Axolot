@@ -1,0 +1,22 @@
+# Axolot：PSN 登录和 PSN 远程连接。
+# 简体中文：「手柄」「主机」「采集卡」「片段」「遥控游玩」。保留 {占位符} 原样。
+
+[psn]
+device_ready = "就绪"
+device_remote_play_off = "遥控游玩已关闭"
+main_ps4 = "主要 PS4 主机"
+expired_title = "PSN 登录已过期"
+expired_body = "无法续期令牌（{error}）。请在设置中重新登录。"
+not_signed_in_title = "未登录 PSN"
+not_signed_in_body = "请先在设置中连接你的 PSN 账号。"
+devices_failed = "无法加载 PSN 设备列表"
+error_not_signed_in = "未登录 PSN：请在「设置 → PSN 与网络」中连接。"
+error_account_id = "PSN 账号 ID 缺失或无效：请在设置中重新登录 PSN。"
+error_holepunch = "无法建立 PSN 连接（NAT 打洞）：{error}"
+login_window_title = "PSN 登录"
+login_failed = "PSN 登录失败"
+save_failed = "无法保存设置：{error}"
+connected_title = "PSN 已连接"
+connected_body = "已登录：PSN 遥控游玩已开启。"
+partial_title = "PSN 部分连接"
+partial_body = "令牌已保存，但获取账号 ID 失败：{error}"

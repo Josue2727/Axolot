@@ -287,13 +287,13 @@ pub fn hacer(
         Ok(png) => match copiar(ventana, &img, &png) {
             Ok(()) => true,
             Err(e) => {
-                tracing::warn!("captura: no pude copiar la imagen al portapapeles: {e}");
+                tracing::warn!("capture: could not copy the image to the clipboard: {e}");
                 false
             }
         },
         Err(_) => false,
     };
-    tracing::info!("captura: imagen guardada en {}", ruta.display());
+    tracing::info!("capture: image saved to {}", ruta.display());
     Ok(Hecha { ruta, copiada })
 }
 

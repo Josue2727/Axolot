@@ -42,13 +42,13 @@ use chiaki_core::controller::ControllerState;
 /// Fehler-Typ der Crate (Konvention: ein Error-Enum pro Crate, thiserror).
 #[derive(Debug, thiserror::Error)]
 pub enum InputError {
-    #[error("gilrs-Fehler: {0}")]
+    #[error("gilrs error: {0}")]
     Gilrs(String),
-    #[error("hidapi-Fehler: {0}")]
+    #[error("hidapi error: {0}")]
     Hid(#[from] hidapi::HidError),
-    #[error("ViGEm-Fehler: {0}")]
+    #[error("ViGEm error: {0}")]
     Vigem(String),
-    #[error("Haptics-Audio-Fehler: {0}")]
+    #[error("Haptics audio error: {0}")]
     Audio(String),
     #[error("{0}")]
     Other(String),

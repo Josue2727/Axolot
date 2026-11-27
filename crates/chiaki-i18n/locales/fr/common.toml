@@ -1,0 +1,41 @@
+# Axolot : textes partagés par toute l'appli (boutons, navigation, thèmes).
+# Français : vouvoiement, « manette », « carte de capture ». Laissez les {marqueurs} tels quels.
+
+[common]
+cancel = "Annuler"
+ok = "OK"
+select = "Choisir"
+
+[common.status]
+ready = "Prête"
+standby = "En veille"
+offline = "Hors ligne"
+unregistered = "Non enregistrée"
+
+[nav]
+home = "Accueil"
+consoles = "Consoles"
+settings = "Paramètres"
+about = "À propos"
+
+[theme]
+vice = "Vice (coucher de soleil)"
+azulejo = "Azulejo (bleu)"
+xochimilco = "Xochimilco (jade)"
+neon = "Néon (violet)"
+grafito = "Graphite (orange)"
+
+[app]
+tagline = "Client PS Remote Play"
+play_anywhere = "Jouez où vous voulez"
+connection_ended = "Connexion terminée"
+pin_required = "Code PIN requis"
+
+[startup]
+capture_failed = "Impossible d'ouvrir la carte de capture : {error}"
+settings_open_failed = "Impossible d'ouvrir settings.ini : {error}"
+settings_save_failed = "Impossible d'enregistrer settings.ini : {error}"
+pswrap_imported = "Importé depuis PS-WRAP :\n\n• Consoles : {consoles}\n• Paramètres : {settings}\n• Session PSN : {psn}"
+none = "aucun"
+yes = "oui"
+no = "non"

@@ -586,7 +586,7 @@ fn apply_custom_resolution(settings: &Settings, profile: &mut chiaki_settings::s
     let height = pedido.1.clamp(360, 1080) as u32 & !1;
     if pedido.0 > 1920 || pedido.1 > 1080 {
         tracing::warn!(
-            "Resolución personalizada {}x{}: la PS5 transmite hasta 1920x1080, se pide {width}x{height}",
+            "Custom resolution {}x{}: the PS5 streams at most 1920x1080, requesting {width}x{height}",
             pedido.0,
             pedido.1
         );
@@ -604,7 +604,7 @@ pub fn keyboard_mapper_from_settings(settings: &Settings) -> KeyboardMapper {
             chiaki_input::Key::from_qt_name(&key_name),
             chiaki_input::ButtonOrAxis::from_ext(button),
         ) else {
-            tracing::warn!("Keymap-Eintrag ignoriert: button={button} key='{key_name}'");
+            tracing::warn!("Keymap entry ignored: button={button} key='{key_name}'");
             continue;
         };
         mapper.set_mapping(key, target);
@@ -712,7 +712,7 @@ impl ActiveSession {
         if let Some(Some(err)) =
             self.with_session(|session| session.set_login_pin(pin.as_bytes()).err())
         {
-            tracing::error!("set_login_pin fehlgeschlagen: {err}");
+            tracing::error!("set_login_pin failed: {err}");
         }
     }
 
@@ -721,7 +721,7 @@ impl ActiveSession {
         if let Some(Some(err)) =
             self.with_session(|session| session.send_controller_state(state).err())
         {
-            tracing::warn!("send_controller_state fehlgeschlagen: {err}");
+            tracing::warn!("send_controller_state failed: {err}");
         }
     }
 
@@ -733,7 +733,7 @@ impl ActiveSession {
     /// C: `chiaki_session_goto_bed()` (Ruhemodus).
     pub fn goto_bed(&self) {
         if let Some(Some(err)) = self.with_session(|session| session.goto_bed().err()) {
-            tracing::warn!("goto_bed fehlgeschlagen: {err}");
+            tracing::warn!("goto_bed failed: {err}");
         }
     }
 
@@ -746,14 +746,14 @@ impl ActiveSession {
     /// C: `chiaki_session_go_home()`.
     pub fn go_home(&self) {
         if let Some(Some(err)) = self.with_session(|session| session.go_home().err()) {
-            tracing::warn!("go_home fehlgeschlagen: {err}");
+            tracing::warn!("go_home failed: {err}");
         }
     }
 
     /// C: `chiaki_session_request_idr()`.
     pub fn request_idr(&self) {
         if let Some(Some(err)) = self.with_session(|session| session.request_idr().err()) {
-            tracing::warn!("request_idr fehlgeschlagen: {err}");
+            tracing::warn!("request_idr failed: {err}");
         }
     }
 
@@ -768,13 +768,13 @@ impl ActiveSession {
             if let Some(Some(err)) =
                 self.with_session(|session| session.connect_microphone().err())
             {
-                tracing::warn!("connect_microphone fehlgeschlagen: {err}");
+                tracing::warn!("connect_microphone failed: {err}");
             }
         }
         if let Some(Some(err)) =
             self.with_session(|session| session.toggle_microphone(!unmuted).err())
         {
-            tracing::warn!("toggle_microphone fehlgeschlagen: {err}");
+            tracing::warn!("toggle_microphone failed: {err}");
         }
     }
 
@@ -786,7 +786,7 @@ impl ActiveSession {
         match r {
             Some(Ok(())) => true,
             Some(Err(err)) => {
-                tracing::error!("keyboard_submit fehlgeschlagen: {err}");
+                tracing::error!("keyboard_submit failed: {err}");
                 false
             }
             None => false,
@@ -796,7 +796,7 @@ impl ActiveSession {
     /// Keyboard-Overlay abbrechen (C: `chiaki_session_keyboard_reject`).
     pub fn keyboard_reject(&self) {
         if let Some(Some(err)) = self.with_session(|session| session.keyboard_reject().err()) {
-            tracing::warn!("keyboard_reject fehlgeschlagen: {err}");
+            tracing::warn!("keyboard_reject failed: {err}");
         }
     }
 
@@ -900,7 +900,7 @@ impl SessionManager {
             .name("chiaki-ui-connect".into())
             .spawn(move || {
                 if let Err(err) = this.connect(request.clone()) {
-                    tracing::error!("Session-Start fehlgeschlagen: {err}");
+                    tracing::error!("Session start failed: {err}");
                     this.events.send(UiEvent::Session {
                         session_id: 0,
                         event: SessionEvent::Quit {
@@ -911,7 +911,7 @@ impl SessionManager {
                 }
             });
         if let Err(err) = spawn {
-            tracing::error!("Connect-Thread konnte nicht gestartet werden: {err}");
+            tracing::error!("Could not start connect thread: {err}");
         }
     }
 
@@ -953,7 +953,7 @@ impl SessionManager {
             let sdk = chiaki_media::vsr::sdk_dir_resolvable(media.nv_vsr_sdk_path.as_deref());
             if !cuda || !sdk {
                 tracing::warn!(
-                    "VSR aktiviert, aber nicht verfügbar (CUDA-Treiber: {cuda}, VFX-SDK: {sdk}) — Session läuft ohne VSR"
+                    "VSR enabled but unavailable (CUDA driver: {cuda}, VFX SDK: {sdk}) — session runs without VSR"
                 );
                 media.nv_vsr = false;
                 self.events.send(UiEvent::Toast(
@@ -1012,14 +1012,14 @@ impl SessionManager {
                             GpuPathKind::D3d11Copy
                         };
                         tracing::info!(
-                            "GPU-Videopfad aktiv ({kind:?}, Sink {video_size:?}, overlay {:?})",
+                            "GPU video path active ({kind:?}, sink {video_size:?}, overlay {:?})",
                             GPUI_WINDOW_TITLE
                         );
                         media.gpu = Some(GpuPath { sink: sink.handle(), kind });
                         Some(sink)
                     }
                     Err(err) => {
-                        tracing::error!("GPU-Sink-Start fehlgeschlagen ({err}) — CPU-Pfad");
+                        tracing::error!("GPU sink start failed ({err}) — using CPU path");
                         None
                     }
                 }
@@ -1053,7 +1053,7 @@ impl SessionManager {
                 media.nv_vsr_scale,
             );
             tracing::info!(
-                "Virtuelle Kamera im VSR-Output-Format {w}x{h} (virtualcam_resolution ohne Wirkung)"
+                "Virtual camera uses VSR output format {w}x{h} (virtualcam_resolution has no effect)"
             );
             (w, h, CamResolution::Stream)
         } else {
@@ -1072,7 +1072,7 @@ impl SessionManager {
             }) {
                 Ok(feed) => Some(feed),
                 Err(err) => {
-                    tracing::error!("Virtuelle Kamera nicht verfügbar: {err}");
+                    tracing::error!("Virtual camera unavailable: {err}");
                     self.events.send(UiEvent::Toast(
                         ToastData::new(ToastKind::Warn, chiaki_i18n::t!("session.vcam_unavailable")).message(err),
                     ));
@@ -1085,7 +1085,7 @@ impl SessionManager {
         drop(settings);
 
         tracing::info!(
-            "Starte Session #{session_id} zu {} (ps5={}, link={:?}, {}x{}@{} {}, hw={:?}, vsr={} {}%)",
+            "Starting session #{session_id} to {} (ps5={}, link={:?}, {}x{}@{} {}, hw={:?}, vsr={} {}%)",
             request.host,
             request.ps5,
             request.link,
@@ -1186,12 +1186,12 @@ impl SessionManager {
                 *lock(telemetry_for_thread.haptics_mode.lock()) = "off".into();
                 // GPU-Sink zuletzt (Stop-Nachricht + Join des Render-Threads).
                 drop(gpu_sink_for_stop);
-                tracing::info!("Session #{session_id} beendet");
+                tracing::info!("Session #{session_id} ended");
                 events.send(UiEvent::Session {
                     session_id,
                     event: SessionEvent::Quit {
                         reason: chiaki_core::session::QuitReason::Stopped,
-                        reason_str: "Session beendet".to_string(),
+                        reason_str: "Session ended".to_string(),
                     },
                 });
                 // Teardown abgeschlossen — wait_stopped (App-Ende) läuft weiter.
@@ -1235,7 +1235,7 @@ impl SessionManager {
         while !shared.stop_done.load(Ordering::SeqCst) {
             if started.elapsed() >= timeout {
                 tracing::warn!(
-                    "Session-Teardown-Timeout nach {timeout:?} — Prozess-Ende läuft weiter"
+                    "Session teardown timed out after {timeout:?} — shutdown continues"
                 );
                 return;
             }
@@ -1278,12 +1278,12 @@ impl SessionManager {
             return;
         }
         tracing::info!(
-            "Konsole {} ist im Standby — Wakeup vor Session-Start (Wartezeit bis {} s)",
+            "Console {} is in standby — waking it before session start (waiting up to {} s)",
             request.host,
             WAKEUP_WAIT.as_secs(),
         );
         if let Err(err) = self.discovery.wake(&request.host, &request.regist_key, request.ps5) {
-            tracing::warn!("Wakeup vor Session-Start fehlgeschlagen: {err} — versuche trotzdem");
+            tracing::warn!("Wakeup before session start failed: {err} — trying anyway");
             return;
         }
         let started = std::time::Instant::now();
@@ -1298,7 +1298,7 @@ impl SessionManager {
             match state {
                 Some(DiscoveryHostState::Ready) => {
                     tracing::info!(
-                        "Konsole {} ist bereit (nach {} ms) — Session-Start",
+                        "Console {} is ready (after {} ms) — starting session",
                         request.host,
                         started.elapsed().as_millis(),
                     );
@@ -1310,7 +1310,7 @@ impl SessionManager {
             }
             if started.elapsed() >= WAKEUP_WAIT {
                 tracing::info!(
-                    "Wakeup bestätigt sich nicht — Verbindung zu {} wird trotzdem versucht",
+                    "Wakeup not confirmed — trying to connect to {} anyway",
                     request.host,
                 );
                 return;
@@ -1318,7 +1318,7 @@ impl SessionManager {
             if last_wakeup.elapsed() >= WAKEUP_RESEND {
                 last_wakeup = std::time::Instant::now();
                 if let Err(err) = self.discovery.wake(&request.host, &request.regist_key, request.ps5) {
-                    tracing::warn!("Wakeup erneut senden fehlgeschlagen: {err}");
+                    tracing::warn!("Resending wakeup failed: {err}");
                 }
             }
             std::thread::sleep(Duration::from_millis(200));
@@ -1624,7 +1624,7 @@ impl SessionManager {
             });
         // Thread detached; Fehler (nur bei OS-Ressourcenknappheit) loggen.
         if let Err(err) = spawn {
-            tracing::error!("Regist-Thread konnte nicht gestartet werden: {err}");
+            tracing::error!("Could not start regist thread: {err}");
         }
         ret
     }
@@ -1783,7 +1783,7 @@ struct MediaTimings {
                     match cmd {
                         AudioStreamCmd::Header(header) => {
                             if let Err(err) = opus.set_header(header) {
-                                tracing::error!("OpusDecoder-Init fehlgeschlagen: {err:?}");
+                                tracing::error!("OpusDecoder init failed: {err:?}");
                                 continue;
                             }
                             match AudioOutput::new(
@@ -1795,7 +1795,7 @@ struct MediaTimings {
                                 Ok(out) => {
                                     out.set_volume(volume as f32 / 128.0);
                                     tracing::info!(
-                                        "Audio-Ausgabe '{}' (Puffer-Ziel {} Bytes, Volume {}/128)",
+                                        "Audio output '{}' (buffer target {} bytes, volume {}/128)",
                                         out.device_name(),
                                         buffer_size,
                                         volume
@@ -1803,7 +1803,7 @@ struct MediaTimings {
                                     audio_out = Some(out);
                                 }
                                 Err(err) => {
-                                    tracing::error!("AudioOutput-Init fehlgeschlagen: {err:?}")
+                                    tracing::error!("AudioOutput init failed: {err:?}")
                                 }
                             }
                         }
@@ -1836,7 +1836,7 @@ struct MediaTimings {
                     }
                 }
             })
-            .expect("Audio-Thread starten");
+            .expect("failed to spawn audio thread");
     }
     use chiaki_media::cuda_d3d11::CudaD3d11Interop;
     use chiaki_media::d3d11_copy::D3d11Nv12Downloader;
@@ -1892,7 +1892,7 @@ struct MediaTimings {
                     Some(b) => format!("{b:?}"),
                     None => "Software".into(),
                 };
-                tracing::info!("Media-Thread: Decoder bereit ({name}, raw={decoder_raw})");
+                tracing::info!("Media thread: decoder ready ({name}, raw={decoder_raw})");
                 *session
                     .telemetry
                     .decoder_backend
@@ -1904,7 +1904,7 @@ struct MediaTimings {
                 // Raw-Pfad nicht möglich (z. B. D3D11VA fehlt) → CPU-Fallback.
                 if gpu.is_some() {
                     tracing::warn!(
-                        "Decoder-Init fehlgeschlagen ({err:?}) — erneuter Versuch ohne raw-Output"
+                        "Decoder init failed ({err:?}) — retrying without raw output"
                     );
                     decoder_raw = false;
                     match make_decoder(false) {
@@ -1913,7 +1913,7 @@ struct MediaTimings {
                                 Some(b) => format!("{b:?}"),
                                 None => "Software".into(),
                             };
-                            tracing::info!("Media-Thread: Decoder bereit ({name}, raw=false)");
+                            tracing::info!("Media thread: decoder ready ({name}, raw=false)");
                             *session
                                 .telemetry
                                 .decoder_backend
@@ -1923,24 +1923,24 @@ struct MediaTimings {
                         }
                         Err(err) => {
                             tracing::error!(
-                                "Decoder-Init fehlgeschlagen ({err:?}) — Video deaktiviert"
+                                "Decoder init failed ({err:?}) — video disabled"
                             );
                             *session
                                 .telemetry
                                 .decoder_backend
                                 .lock()
                                 .unwrap_or_else(|e| e.into_inner()) =
-                                Some("kein Decoder".into());
+                                Some("no decoder".into());
                             None
                         }
                     }
                 } else {
-                    tracing::error!("Decoder-Init fehlgeschlagen ({err:?}) — Video deaktiviert");
+                    tracing::error!("Decoder init failed ({err:?}) — video disabled");
                     *session
                         .telemetry
                         .decoder_backend
                         .lock()
-                        .unwrap_or_else(|e| e.into_inner()) = Some("kein Decoder".into());
+                        .unwrap_or_else(|e| e.into_inner()) = Some("no decoder".into());
                     None
                 }
             }
@@ -1997,7 +1997,7 @@ struct MediaTimings {
                     if haptics.is_none() {
                         match HapticsPlayer::open() {
                             Ok(player) => {
-                                tracing::info!("Haptics-Ausgabe: {}", player.device_name());
+                                tracing::info!("Haptics output: {}", player.device_name());
                                 *session
                                     .telemetry
                                     .haptics_mode
@@ -2046,7 +2046,7 @@ struct MediaTimings {
                             scale_haptics(&data, settings.haptic_override)
                         };
                         if let Err(err) = player.push_haptics_frame(&scaled) {
-                            tracing::warn!("Haptics-Frame verworfen: {err}");
+                            tracing::warn!("Haptics frame dropped: {err}");
                         }
                     } else if settings.rumble_haptics_intensity
                         != chiaki_settings::settings::RumbleHapticsIntensity::Off
@@ -2141,7 +2141,7 @@ struct MediaTimings {
                                                     }
                                                     cam_gpu_error_logged = true;
                                                     tracing::warn!(
-                                                        "Kamera-Feed: D3D11-Download nicht möglich ({err})"
+                                                        "Camera feed: D3D11 download not possible ({err})"
                                                     );
                                                     None
                                                 }
@@ -2176,7 +2176,7 @@ struct MediaTimings {
                                             Err(err) if !cam_gpu_error_logged => {
                                                 cam_gpu_error_logged = true;
                                                 tracing::warn!(
-                                                    "Kamera-Feed: D3D11-Download fehlgeschlagen ({err})"
+                                                    "Camera feed: D3D11 download failed ({err})"
                                                 );
                                             }
                                             Err(_) => {}
@@ -2219,14 +2219,14 @@ struct MediaTimings {
                                     .unwrap_or_else(|e| e.into_inner()) =
                                     up.last_error().map(str::to_string);
                                 if let Some(ms) = up.engine_load_ms() {
-                                    tracing::info!("VSR: Engine in {ms} ms geladen");
+                                    tracing::info!("VSR: engine loaded in {ms} ms");
                                 }
                                 if let Some(gpu) = &gpu {
                                     if gpu.kind == GpuPathKind::CudaVsrInterop {
                                         if vsr_inited {
                                             if let Some((w, h, pitch)) = up.gpu_rgba_dims() {
                                                 tracing::info!(
-                                                    "VSR GPU-RGBA-Output-Dims: {}x{} (pitch {})",
+                                                    "VSR GPU RGBA output dims: {}x{} (pitch {})",
                                                     w, h, pitch
                                                 );
                                             }
@@ -2237,7 +2237,7 @@ struct MediaTimings {
                                             ) {
                                                 Ok(i) => interop = Some(i),
                                                 Err(err) => tracing::error!(
-                                                    "CUDA-D3D11-Interop fehlgeschlagen: {err}"
+                                                    "CUDA-D3D11 interop failed: {err}"
                                                 ),
                                             }
                                         } else if decoder_raw {
@@ -2247,7 +2247,7 @@ struct MediaTimings {
                                             // CPU-Transfer-Pfad umgebaut (Frames
                                             // laufen dann als submit_cpu weiter).
                                             tracing::warn!(
-                                                "VSR nicht aktiv ({:?}) — Decoder-Wechsel auf CPU-Transfer-Pfad",
+                                                "VSR not active ({:?}) — switching decoder to CPU transfer path",
                                                 up.last_error().unwrap_or("?")
                                             );
                                             rebuild_decoder_cpu = true;
@@ -2273,7 +2273,7 @@ struct MediaTimings {
                                         ));
                                     }
                                     Err(err) => {
-                                        tracing::error!("NV12-Kopie fehlgeschlagen: {err:?}")
+                                        tracing::error!("NV12 copy failed: {err:?}")
                                     }
                                 }
                             } else if frame.memory == FrameMemory::CudaDevice
@@ -2321,7 +2321,7 @@ struct MediaTimings {
                                                 t.frames += 1;
                                             } else {
                                                 tracing::warn!(
-                                                    "Interop-Schreibvorgang fehlgeschlagen: {:?}",
+                                                    "Interop write failed: {:?}",
                                                     r.err()
                                                 );
                                             }
@@ -2363,7 +2363,7 @@ struct MediaTimings {
                                             Err(err) if !cam_gpu_error_logged => {
                                                 cam_gpu_error_logged = true;
                                                 tracing::warn!(
-                                                    "Kamera-Feed: VSR-Output-Download fehlgeschlagen ({err})"
+                                                    "Camera feed: VSR output download failed ({err})"
                                                 );
                                             }
                                             Err(_) => {}
@@ -2378,7 +2378,7 @@ struct MediaTimings {
                             }
                         }
                         Ok(None) => {} // vor dem ersten IDR noch kein Frame
-                        Err(err) => tracing::warn!("Decode-Fehler: {err:?}"),
+                        Err(err) => tracing::warn!("Decode error: {err:?}"),
                     }
                 }
                 if rebuild_decoder_cpu {
@@ -2386,7 +2386,7 @@ struct MediaTimings {
                     vsr_inited = false;
                     decoder = make_decoder(false).ok();
                     if decoder.is_none() {
-                        tracing::error!("Decoder-Wechsel auf CPU-Pfad fehlgeschlagen");
+                        tracing::error!("Switching decoder to CPU path failed");
                     }
                     continue;
                 }
@@ -2439,7 +2439,7 @@ struct MediaTimings {
                                             presented_gpu = true;
                                         } else {
                                             tracing::warn!(
-                                                "Interop-Schreibvorgang fehlgeschlagen: {:?}",
+                                                "Interop write failed: {:?}",
                                                 r.err()
                                             );
                                         }
@@ -2511,7 +2511,7 @@ struct MediaTimings {
                                 Ok(out) => out,
                                 Err(err) => {
                                     tracing::error!(
-                                        "VSR-Output-Übernahme fehlgeschlagen: {err:?}"
+                                        "Taking over VSR output failed: {err:?}"
                                     );
                                     nv12
                                 }
@@ -2608,7 +2608,7 @@ struct MediaTimings {
                     // Virtual-Cam-Feed: kumulative Zähler + Format.
                     let cam_line = cam.as_ref().map(|f| {
                         format!(
-                            " | Kamera: gesendet {}, Fehler {}, {}x{}",
+                            " | Camera: sent {}, errors {}, {}x{}",
                             f.frames_sent(),
                             f.errors(),
                             f.dims().0,
@@ -2616,7 +2616,7 @@ struct MediaTimings {
                         )
                     });
                     tracing::info!(
-                        "Media-Pipeline (Ø über {} Frames, {} Samples): decode {:.2} ms, nv12-copy {:.2} ms, vsr {:.2} ms, out-take {:.2} ms — Summe {:.2} ms/Frame (Budget 16,7), pass-ema {:.2} ms | Presenter Δ: gen {}, präsentiert {}, UI-Drops {}, Slot-Drops {}{}{}{}",
+                        "Media pipeline (avg over {} frames, {} samples): decode {:.2} ms, nv12-copy {:.2} ms, vsr {:.2} ms, out-take {:.2} ms — total {:.2} ms/frame (budget 16.7), pass-ema {:.2} ms | Presenter Δ: gen {}, presented {}, UI drops {}, slot drops {}{}{}{}",
                         t.frames, t.samples,
                         t.decode_us as f64 / n / 1000.0,
                         t.nv12_copy_us as f64 / n / 1000.0,
@@ -2648,7 +2648,7 @@ struct MediaTimings {
         // sehen danach kein Bild mehr), dann Audio/Haptics/Decoder.
         if let Some(feed) = cam.take() {
             tracing::info!(
-                "Virtuelle Kamera schließt: {} Frames gesendet, {} Fehler",
+                "Virtual camera closing: {} frames sent, {} errors",
                 feed.frames_sent(),
                 feed.errors()
             );
@@ -2661,7 +2661,7 @@ struct MediaTimings {
             player.close(); // waveOut sauber schließen
         }
         drop(decoder);
-        tracing::info!("Media-Thread beendet");
+        tracing::info!("Media thread ended");
     }
 
     /// Mic aufbauen (C++ ToggleMute-Pfad: connect + AudioInput un/stumm).
@@ -2673,7 +2673,7 @@ struct MediaTimings {
     ) {
         if ensure_connected {
             if let Err(err) = session.connect_microphone_internal() {
-                tracing::warn!("connect_microphone fehlgeschlagen: {err:?}");
+                tracing::warn!("connect_microphone failed: {err:?}");
                 return;
             }
         }
@@ -2689,7 +2689,7 @@ struct MediaTimings {
                 },
             ) {
                 Ok(input) => {
-                    tracing::info!("Mikrofon '{}' geöffnet", input.device_name());
+                    tracing::info!("Microphone '{}' opened", input.device_name());
                     *mic = Some(input);
                 }
                 Err(err) => tracing::error!(

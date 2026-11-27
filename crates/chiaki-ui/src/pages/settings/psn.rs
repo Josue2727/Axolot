@@ -89,7 +89,7 @@ pub(crate) fn sections(
                     s.set_psn_account_id(String::new());
                 });
                 if let Err(err) = result {
-                    tracing::warn!("PSN-Sign-out konnte nicht gespeichert werden: {err}");
+                    tracing::warn!("Could not save PSN sign-out: {err}");
                 }
                 shell.push_toast(
                     crate::components::ToastData::new(

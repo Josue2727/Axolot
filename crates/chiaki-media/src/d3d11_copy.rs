@@ -46,10 +46,10 @@ impl D3d11Nv12Downloader {
         height: u32,
     ) -> Result<Self, String> {
         if device_ptr.is_null() || context_ptr.is_null() {
-            return Err("D3D11-Download: Device/Context ist null".into());
+            return Err("D3D11 download: device/context is null".into());
         }
         if width == 0 || height == 0 || width % 2 != 0 || height % 2 != 0 {
-            return Err(format!("D3D11-Download: ungültige Dimensionen {width}x{height}"));
+            return Err(format!("D3D11 download: invalid dimensions {width}x{height}"));
         }
         let device = unsafe { ID3D11Device::from_raw(device_ptr as *mut _) };
         let context = unsafe { ID3D11DeviceContext::from_raw(context_ptr as *mut _) };
@@ -74,11 +74,11 @@ impl D3d11Nv12Downloader {
         unsafe {
             device
                 .CreateTexture2D(&desc, None, Some(&mut staging))
-                .map_err(|e| format!("D3D11-Download: Staging-Textur fehlgeschlagen: {e}"))?;
+                .map_err(|e| format!("D3D11 download: staging texture failed: {e}"))?;
         }
         staging
             .as_ref()
-            .ok_or_else(|| "D3D11-Download: CreateTexture2D lieferte keine Textur".to_string())?;
+            .ok_or_else(|| "D3D11 download: CreateTexture2D returned no texture".to_string())?;
         Ok(D3d11Nv12Downloader {
             _device: device,
             context,
@@ -89,7 +89,7 @@ impl D3d11Nv12Downloader {
     }
 
     fn staging_texture(&self) -> Result<&ID3D11Texture2D, String> {
-        Ok(self.staging.as_ref().expect("Staging-Textur im Konstruktor erzeugt"))
+        Ok(self.staging.as_ref().expect("staging texture created in the constructor"))
     }
 
     /// Kopiert die NV12-Planes der Decoded-Textur in zwei Host-Buffer
@@ -108,13 +108,13 @@ impl D3d11Nv12Downloader {
         out_uv: &mut Vec<u8>,
     ) -> Result<(), String> {
         if src_texture.is_null() {
-            return Err("D3D11-Download: Quelltextur ist null".into());
+            return Err("D3D11 download: source texture is null".into());
         }
         // Extra (arreglo): tomar prestado el puntero COM. El cast anterior
         // (`&*(ptr as *const ID3D11Texture2D)`) leía el objeto COM como si fuera el envoltorio
         // de Rust: D3D recibía un puntero falso y la copia no hacía nada.
         let src = ID3D11Texture2D::from_raw_borrowed(&src_texture)
-            .ok_or_else(|| "D3D11-Download: Quelltextur ist null".to_string())?;
+            .ok_or_else(|| "D3D11 download: source texture is null".to_string())?;
         let (w, h) = (self.width as usize, self.height as usize);
         // Extra (arreglo): con NV12 D3D11 solo copia subrecursos enteros, y la superficie del
         // decodificador está alineada (p. ej. 1088 filas): la textura de lectura tiene que
@@ -123,7 +123,7 @@ impl D3d11Nv12Downloader {
         src.GetDesc(&mut sd);
         if sd.Width < self.width || sd.Height < self.height {
             return Err(format!(
-                "D3D11-Download: Quelltextur {}x{} kleiner als {}x{}",
+                "D3D11 download: source texture {}x{} smaller than {}x{}",
                 sd.Width, sd.Height, self.width, self.height
             ));
         }
@@ -137,7 +137,7 @@ impl D3d11Nv12Downloader {
             let mut nueva: Option<ID3D11Texture2D> = None;
             self._device
                 .CreateTexture2D(&cd, None, Some(&mut nueva))
-                .map_err(|e| format!("D3D11-Download: Staging-Textur fehlgeschlagen: {e}"))?;
+                .map_err(|e| format!("D3D11 download: staging texture failed: {e}"))?;
             self.staging = nueva;
         }
         let staging = self.staging_texture()?;
@@ -165,7 +165,7 @@ impl D3d11Nv12Downloader {
         let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
         self.context
             .Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
-            .map_err(|e| format!("D3D11-Download: Map(Y) fehlgeschlagen: {e}"))?;
+            .map_err(|e| format!("D3D11 download: Map(Y) failed: {e}"))?;
         let src_rows = std::slice::from_raw_parts(mapped.pData as *const u8, mapped.RowPitch as usize * h);
         for row in 0..h {
             let start = row * mapped.RowPitch as usize;

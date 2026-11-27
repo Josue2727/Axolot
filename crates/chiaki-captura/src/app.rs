@@ -95,7 +95,7 @@ impl Informe {
             }
         };
         format!(
-            "{}{:.1} fps capturados, {:.1} fps mostrados, {:.1} ms de la captura a la pantalla, {:.0} s",
+            "{}{:.1} fps captured, {:.1} fps shown, {:.1} ms from capture to screen, {:.0} s",
             self.modo
                 .as_deref()
                 .map(|m| format!("{m}: "))
@@ -189,7 +189,7 @@ fn guardar_streamer(v: bool) {
         if let Ok(mut s) = chiaki_settings::Settings::open(None) {
             s.set_streamer_mode(v);
             if let Err(e) = s.save() {
-                tracing::warn!("captura: no se pudo guardar el modo streamer: {e}");
+                tracing::warn!("capture: could not save streamer mode: {e}");
             }
         }
     });
@@ -920,7 +920,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     };
     // Para mostrar el fotograma real a su hora tras la intermedia.
     let temporizador = Temporizador::nuevo()
-        .inspect_err(|e| tracing::warn!("captura: sin temporizador de alta resolución: {e}"))
+        .inspect_err(|e| tracing::warn!("capture: no high-resolution timer: {e}"))
         .ok();
     // Menú y avisos en una capa que no sale en capturas (OBS, Discord), con los colores del
     // tema de la app.
@@ -932,7 +932,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let mut capa = match Capa::nueva(hwnd, tema) {
         Ok(k) => Some(k),
         Err(e) => {
-            tracing::warn!("captura: sin capa privada ({e}); los avisos van en la imagen");
+            tracing::warn!("capture: no private overlay ({e}); notices go on the image");
             None
         }
     };
@@ -1073,7 +1073,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         if let Some(nuevas) = vigia.revisar(ahora)
             && nuevas != opciones
         {
-            tracing::info!("captura: opciones nuevas desde Ajustes: {nuevas:?}");
+            tracing::info!("capture: new options from Settings: {nuevas:?}");
             opciones = nuevas;
             aplicar_opciones(hwnd, &mut pantalla, &opciones);
         }
@@ -1081,7 +1081,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         if ahora >= proxima_bateria {
             proxima_bateria = ahora + Duration::from_secs(10);
             for b in avisos_bateria.nuevas_bajas() {
-                tracing::info!("captura: batería baja en «{}»", b.nombre);
+                tracing::info!("capture: low battery on '{}'", b.nombre);
                 if opciones.bateria && !cfg.limpio {
                     temporal = Some((
                         Aviso {
@@ -1221,6 +1221,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         if confirmar_directo.is_some_and(|t| t.elapsed() < CONFIRMAR_DIRECTO) {
                             confirmar_directo = None;
                             g.alternar_directo();
+                            if desde_menu {
+                                menu_rapido.cerrar();
+                            }
                             toast = Some(
                                 if en_marcha {
                                     t!("capture.aviso.directo_parando")
@@ -1248,7 +1251,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     toast = Some(match grabacion::abrir_carpeta(&carpeta) {
                         Ok(()) => t!("capture.aviso.grabaciones", carpeta = carpeta.display()),
                         Err(e) => {
-                            tracing::warn!("captura: no pude abrir {}: {e}", carpeta.display());
+                            tracing::warn!("capture: could not open {}: {e}", carpeta.display());
                             t!(
                                 "capture.aviso.grabaciones_error",
                                 carpeta = carpeta.display()
@@ -1433,6 +1436,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     let _ = unsafe { DestroyWindow(hwnd) };
                 }
             }
+            // Elegido en el menú (clic, Enter o ✕): se cierra para seguir jugando.
+            if desde_menu && menu_rapido.abierto && menu::cierra_al_elegir(accion) {
+                menu_rapido.cerrar();
+            }
             if let Some(t) = toast.filter(|_| !cfg.limpio || desde_menu) {
                 let ms = if t.chars().count() > 70 { 5000 } else { 2500 };
                 temporal = Some((
@@ -1586,15 +1593,15 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             g.alternar_grabacion();
             let (registro, texto) = match cambio {
                 CambioGrabacion::Pausar => (
-                    "PS5 sin imagen: grabación en pausa",
+                    "no picture from the PS5: recording paused",
                     t!("capture.aviso.grabacion_pausa"),
                 ),
                 CambioGrabacion::Reanudar => (
-                    "vuelve la imagen: sigue la grabación",
+                    "picture is back: recording resumed",
                     t!("capture.aviso.grabacion_sigue"),
                 ),
             };
-            tracing::info!("captura: {registro}");
+            tracing::info!("capture: {registro}");
             temporal = Some((
                 Aviso {
                     texto: texto.to_owned(),
@@ -1670,7 +1677,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         .map(|d| format!("● {}", d.texto())),
                 };
                 if let Err(e) = k.mostrar(&contenido) {
-                    tracing::warn!("captura: la capa privada falló ({e}); avisos en la imagen");
+                    tracing::warn!("capture: private overlay failed ({e}); notices on the image");
                     capa = None;
                     repintar = true;
                 }

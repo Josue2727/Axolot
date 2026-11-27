@@ -167,14 +167,14 @@ impl FeedbackState {
     /// Convenience: formatiert in ein festes 0x19-Byte-Array (v9).
     pub fn to_array_v9(&self) -> [u8; FEEDBACK_STATE_BUF_SIZE_V9] {
         let mut buf = [0u8; FEEDBACK_STATE_BUF_SIZE_V9];
-        self.format_v9(&mut buf).expect("0x19-Array passt immer");
+        self.format_v9(&mut buf).expect("0x19 array always fits");
         buf
     }
 
     /// Convenience: formatiert in ein festes 0x1c-Byte-Array (v12).
     pub fn to_array_v12(&self) -> [u8; FEEDBACK_STATE_BUF_SIZE_V12] {
         let mut buf = [0u8; FEEDBACK_STATE_BUF_SIZE_V12];
-        self.format_v12(&mut buf).expect("0x1c-Array passt immer");
+        self.format_v12(&mut buf).expect("0x1c array always fits");
         buf
     }
 }

@@ -193,7 +193,7 @@ fn set_dont_fragment_socket<S: std::os::windows::io::AsRawSocket>(
 #[cfg(not(windows))]
 fn set_dont_fragment_socket<S>(_sock: &S, _ipv6: bool, _on: bool) -> ChiakiResult<()> {
     // Nur der Windows-Pfad wird unterstützt (Zielplattform des Ports).
-    tracing::warn!("sock: IP_DONTFRAG ist nur unter Windows implementiert");
+    tracing::warn!("sock: IP_DONTFRAG is only implemented on Windows");
     Err(ChiakiError::Unknown)
 }
 
