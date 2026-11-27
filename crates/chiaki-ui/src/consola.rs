@@ -163,7 +163,8 @@ pub(crate) fn cargar(ruta: &str) -> Option<Vec<u8>> {
     let id = partes.next()?;
     let tipo = TipoConsola::TODAS.into_iter().find(|t| t.id() == id)?;
     let tema_id = partes.next()?;
-    let tema = temas::TEMAS.iter().find(|t| t.id == tema_id)?;
+    // Extra: también los temas de la comunidad.
+    let tema = temas::encontrar(tema_id)?;
     let (ancho, alto) = plantilla::medida(partes.next()?)?;
     if partes.next().is_some() {
         return None;

@@ -129,6 +129,8 @@ struct Pinceles {
     valor: ID2D1SolidColorBrush,
     panel: ID2D1SolidColorBrush,
     elegida: ID2D1SolidColorBrush,
+    /// Texto e íconos de la fila elegida, sobre el acento.
+    sobre_acento: ID2D1SolidColorBrush,
     aviso: ID2D1SolidColorBrush,
     directo: ID2D1SolidColorBrush,
 }
@@ -175,6 +177,7 @@ impl Lienzo {
                 valor: pincel(de(tema.accent_soft, 1.0))?,
                 panel: pincel(de(tema.surface, 0.94))?,
                 elegida: pincel(de(tema.accent, 0.95))?,
+                sobre_acento: pincel(de(tema.accent_text, 1.0))?,
                 aviso: pincel(color(0.0, 0.0, 0.0, 0.78))?,
                 directo: pincel(color(0.86, 0.11, 0.16, 0.92))?,
             };
@@ -427,7 +430,7 @@ impl Lienzo {
                 fila.icono.encode_utf16(&mut icono),
                 &f.icono,
                 rect(columna, e),
-                if elegida { &p.blanco } else { &p.gris },
+                if elegida { &p.sobre_acento } else { &p.gris },
             );
             let x = ICONO_X + ICONO_ANCHO + ICONO_HUECO;
             let dentro = Rect {
@@ -435,14 +438,15 @@ impl Lienzo {
                 w: r.w - x - 18.0,
                 ..*r
             };
-            self.texto(fila.texto, &f.fila, rect(dentro, e), &p.blanco);
+            let tinta = if elegida { &p.sobre_acento } else { &p.blanco };
+            self.texto(fila.texto, &f.fila, rect(dentro, e), tinta);
             let con_tecla = !fila.tecla.is_empty();
             if con_tecla {
                 self.texto(
                     fila.tecla,
                     &f.tecla,
                     rect(dentro, e),
-                    if elegida { &p.blanco } else { &p.gris },
+                    if elegida { &p.sobre_acento } else { &p.gris },
                 );
             }
             // El valor acaba antes de la tecla, con aire («F5 · ← →» es más ancha que «F2»).
@@ -459,7 +463,7 @@ impl Lienzo {
                 &fila.valor,
                 &f.valor,
                 rect(valor, e),
-                if elegida { &p.blanco } else { &p.valor },
+                if elegida { &p.sobre_acento } else { &p.valor },
             );
         }
         self.texto(menu::pie(pagina), &f.pie, rect(d.pie, e), &p.gris);
