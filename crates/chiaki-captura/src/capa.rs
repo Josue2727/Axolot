@@ -5,6 +5,7 @@
 //! Solo existe mientras hay algo que mostrar; el resto del tiempo el visor sigue en
 //! «Independent Flip» sin nada encima.
 
+use chiaki_settings::temas::{self, Tema};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows::Win32::Graphics::Direct2D::Common::{
     D2D_RECT_F, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
@@ -146,7 +147,8 @@ pub struct Lienzo {
 }
 
 impl Lienzo {
-    pub fn nuevo() -> Result<Lienzo> {
+    /// Lienzo con los colores de `tema` (el de la app: Ajustes → Extras → Apariencia).
+    pub fn nuevo(tema: &Tema) -> Result<Lienzo> {
         // SAFETY: fábricas COM y un DC de memoria propios.
         unsafe {
             let d2d: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None)?;
@@ -163,12 +165,16 @@ impl Lienzo {
             };
             let rt = d2d.CreateDCRenderTarget(&props)?;
             let pincel = |c: D2D1_COLOR_F| rt.CreateSolidColorBrush(&c, None);
+            let de = |v: u32, a: f32| {
+                let [r, g, b] = temas::rgb(v);
+                color(r, g, b, a)
+            };
             let pinceles = Pinceles {
-                blanco: pincel(color(1.0, 1.0, 1.0, 1.0))?,
-                gris: pincel(color(0.66, 0.69, 0.74, 1.0))?,
-                valor: pincel(color(0.62, 0.78, 1.0, 1.0))?,
-                panel: pincel(color(0.07, 0.08, 0.10, 0.94))?,
-                elegida: pincel(color(0.20, 0.45, 0.95, 0.95))?,
+                blanco: pincel(de(tema.text_primary, 1.0))?,
+                gris: pincel(de(tema.text_secondary, 1.0))?,
+                valor: pincel(de(tema.accent_soft, 1.0))?,
+                panel: pincel(de(tema.surface, 0.94))?,
+                elegida: pincel(de(tema.accent, 0.95))?,
                 aviso: pincel(color(0.0, 0.0, 0.0, 0.78))?,
                 directo: pincel(color(0.86, 0.11, 0.16, 0.92))?,
             };
@@ -561,7 +567,7 @@ pub struct Capa {
 }
 
 impl Capa {
-    pub fn nueva(dueno: HWND) -> Result<Capa> {
+    pub fn nueva(dueno: HWND, tema: &Tema) -> Result<Capa> {
         // SAFETY: registro de clase y ventana emergente propiedad del visor.
         unsafe {
             let instancia = GetModuleHandleW(None)?;
@@ -606,7 +612,7 @@ impl Capa {
             Ok(Capa {
                 hwnd,
                 dueno,
-                lienzo: Lienzo::nuevo()?,
+                lienzo: Lienzo::nuevo(tema)?,
                 visible: false,
                 ultimo: None,
                 privada,
@@ -737,7 +743,7 @@ mod tests {
 
     #[test]
     fn dibuja_menu_y_aviso_y_deja_el_resto_transparente() {
-        let mut l = Lienzo::nuevo().unwrap();
+        let mut l = Lienzo::nuevo(temas::buscar("")).unwrap();
         let c = contenido();
         l.pintar(&c, 1920, 1080).unwrap();
         let d = menu::disponer(1920.0, 1080.0, c.menu.as_ref().unwrap().0.len());
@@ -768,7 +774,7 @@ mod tests {
             // Prueba ignorada: cambiar el idioma global no estorba a las demás.
             chiaki_i18n::usar(&idioma);
         }
-        let mut l = Lienzo::nuevo().unwrap();
+        let mut l = Lienzo::nuevo(temas::buscar("")).unwrap();
         let (w, h) = (1920, 1080);
         l.pintar(&contenido(), w, h).unwrap();
         // Sobre gris medio, para ver la transparencia.
