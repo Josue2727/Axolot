@@ -1,0 +1,12 @@
+# Axolot: el ajolote y su color (Ajustes › Extras › Apariencia y la bienvenida).
+
+[mascot]
+color = "Color del ajolote"
+color_desc = "La mascota junto a AXOLOT, en Inicio y en la bienvenida. «Según el tema» lo cambia con cada tema"
+by_theme = "Según el tema"
+pink = "Rosa"
+blue = "Azul"
+jade = "Jade"
+lavender = "Lavanda"
+golden = "Dorado"
+white = "Blanco"

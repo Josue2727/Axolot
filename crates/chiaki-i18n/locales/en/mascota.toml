@@ -1,0 +1,13 @@
+# Axolot: the axolotl mascot and its color (Settings › Extras › Appearance and the welcome).
+# English is the reference: every key must exist here.
+
+[mascot]
+color = "Axolotl color"
+color_desc = "The mascot next to AXOLOT, on Home and in the welcome. “Same as the theme” changes it with each theme"
+by_theme = "Same as the theme"
+pink = "Pink"
+blue = "Blue"
+jade = "Jade"
+lavender = "Lavender"
+golden = "Golden"
+white = "White"

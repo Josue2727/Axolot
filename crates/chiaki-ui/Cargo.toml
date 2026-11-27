@@ -37,6 +37,9 @@ windows.workspace = true
 # ändert den Produktions-Build nicht (Features sind target-gegate).
 [dev-dependencies]
 gpui = { version = "0.2.2", features = ["test-support"] }
+# Extra: las pruebas rasterizan el ajolote y las consolas en SVG igual que gpui (que ya trae
+# resvg 0.45: mismo crate y versión, sin dependencias nuevas en Cargo.lock).
+resvg = { version = "0.45", default-features = false }
 
 [[bin]]
 name = "chiaki-ui"

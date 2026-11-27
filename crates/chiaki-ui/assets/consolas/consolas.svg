@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="240" height="240">
+<!-- Axolot: consolas genéricas (siluetas propias, sin logos ni símbolos de ninguna marca). Plantilla:
+     los colores salen de las clases del estilo «colores» (f- relleno, s- trazo, c- parada de
+     degradado), que la app pone según el tema (crates/chiaki-ui/src/consola.rs). Lo que se muestra
+     lo elige el último <use>: #vertical (PS5), #plana (PS4), #caja (Xbox One) o #torre (Xbox Series). -->
+<style id="colores">
+.f-clara{fill:#F3EEFF}.s-clara{stroke:#F3EEFF}.c-clara{stop-color:#F3EEFF}.fl-clara{flood-color:#F3EEFF}
+.f-clara-2{fill:#B6A9D6}.s-clara-2{stroke:#B6A9D6}.c-clara-2{stop-color:#B6A9D6}.fl-clara-2{flood-color:#B6A9D6}
+.f-oscura{fill:#2D2261}.s-oscura{stroke:#2D2261}.c-oscura{stop-color:#2D2261}.fl-oscura{flood-color:#2D2261}
+.f-oscura-2{fill:#161130}.s-oscura-2{stroke:#161130}.c-oscura-2{stop-color:#161130}.fl-oscura-2{flood-color:#161130}
+.f-cara{fill:#382A78}.s-cara{stroke:#382A78}.c-cara{stop-color:#382A78}.fl-cara{flood-color:#382A78}
+.f-borde{fill:#9286B3}.s-borde{stroke:#9286B3}.c-borde{stop-color:#9286B3}.fl-borde{flood-color:#9286B3}
+.f-luz{fill:#FF8CC0}.s-luz{stroke:#FF8CC0}.c-luz{stop-color:#FF8CC0}.fl-luz{flood-color:#FF8CC0}
+.f-sombra{fill:#08061A}.s-sombra{stroke:#08061A}.c-sombra{stop-color:#08061A}.fl-sombra{flood-color:#08061A}
+</style>
+<defs>
+<filter id="difuso" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
+<filter id="brillo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.6"/></filter>
+<linearGradient id="g-clara" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="c-clara"/><stop offset="1" class="c-clara-2"/></linearGradient>
+<linearGradient id="g-clara-d" x1="1" y1="0" x2="0" y2="0"><stop offset="0" class="c-clara"/><stop offset="1" class="c-clara-2"/></linearGradient>
+<linearGradient id="g-oscura" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="c-oscura"/><stop offset="1" class="c-oscura-2"/></linearGradient>
+<linearGradient id="g-oscura-h" x1="0" y1="0" x2="1" y2="0"><stop offset="0" class="c-oscura-2"/><stop offset="0.5" class="c-oscura"/><stop offset="1" class="c-oscura-2"/></linearGradient>
+<linearGradient id="g-cara" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="c-cara"/><stop offset="1" class="c-oscura"/></linearGradient>
+
+<!-- Consola vertical con alas claras (PS5). -->
+<g id="vertical" stroke-linejoin="round">
+<ellipse cx="60" cy="111" rx="30" ry="4" class="f-sombra" opacity="0.6" filter="url(#difuso)"/>
+<rect x="43" y="101" width="34" height="8" rx="4" fill="url(#g-oscura)" class="s-borde" stroke-width="1.5"/>
+<rect x="50" y="12" width="20" height="92" rx="6" fill="url(#g-oscura-h)" class="s-borde" stroke-width="1.5"/>
+<path d="M50 14 C42 15 36 24 36 44 C36 70 38 90 47 103 L52 103 L52 16 Z" fill="url(#g-clara)" class="s-borde" stroke-width="1.5"/>
+<path d="M70 14 C78 15 84 24 84 44 C84 70 82 90 73 103 L68 103 L68 16 Z" fill="url(#g-clara-d)" class="s-borde" stroke-width="1.5"/>
+<path d="M53.5 20 V96 M66.5 20 V96" class="s-luz" stroke-width="3" stroke-linecap="round" opacity="0.6" filter="url(#brillo)"/>
+<path d="M53.5 20 V96 M66.5 20 V96" class="s-luz" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M40 30 C40 24 43 19 47 18" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity="0.7"/>
+<circle cx="60" cy="90" r="1.6" class="f-clara-2"/>
+<rect x="57" y="78" width="6" height="2" rx="1" class="f-clara-2" opacity="0.8"/>
+</g>
+
+<!-- Consola plana en capas (PS4). -->
+<g id="plana" stroke-linejoin="round">
+<ellipse cx="60" cy="86" rx="50" ry="5" class="f-sombra" opacity="0.6" filter="url(#difuso)"/>
+<path d="M22 38 L102 38 L112 52 L8 52 Z" fill="url(#g-cara)" class="s-borde" stroke-width="1.5"/>
+<path d="M8 52 L112 52 L110 66 L10 66 Z" fill="url(#g-oscura)" class="s-borde" stroke-width="1.5"/>
+<path d="M10 66 L110 66 L106 80 L14 80 Z" fill="url(#g-oscura)" class="s-borde" stroke-width="1.5"/>
+<path d="M28 44.5 L92 44.5" class="s-luz" stroke-width="3.5" stroke-linecap="round" opacity="0.6" filter="url(#brillo)"/>
+<path d="M28 44.5 L92 44.5" class="s-luz" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M18 59 H64" class="s-oscura-2" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M16 55 L104 55" stroke="#FFFFFF" stroke-width="1" stroke-linecap="round" opacity="0.25"/>
+<circle cx="96" cy="59" r="1.6" class="f-clara-2"/>
+<circle cx="102" cy="59" r="1.6" class="f-clara-2"/>
+</g>
+
+<!-- Caja ancha con rejilla (Xbox One). -->
+<g id="caja" stroke-linejoin="round">
+<ellipse cx="60" cy="88" rx="52" ry="5" class="f-sombra" opacity="0.6" filter="url(#difuso)"/>
+<path d="M16 36 L104 36 L114 48 L6 48 Z" fill="url(#g-cara)" class="s-borde" stroke-width="1.5"/>
+<path d="M20 39 H62 M17 42.5 H64 M14 46 H66" class="s-oscura-2" stroke-width="1.4" stroke-linecap="round" opacity="0.9"/>
+<rect x="6" y="48" width="108" height="34" rx="2.5" fill="url(#g-oscura)" class="s-borde" stroke-width="1.5"/>
+<path d="M70 49 V81" class="s-borde" stroke-width="1" opacity="0.6"/>
+<path d="M14 56 H62 M14 61 H62 M14 66 H62 M14 71 H62 M14 76 H62" class="s-oscura-2" stroke-width="2" stroke-linecap="round"/>
+<path d="M76 58 H106" class="s-oscura-2" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="103" cy="71" r="4" class="f-luz" opacity="0.5" filter="url(#brillo)"/>
+<circle cx="103" cy="71" r="2.3" class="f-luz"/>
+<path d="M8 50 H112" stroke="#FFFFFF" stroke-width="1" stroke-linecap="round" opacity="0.2"/>
+</g>
+
+<!-- Torre con rejilla redonda arriba (Xbox Series). -->
+<g id="torre" stroke-linejoin="round">
+<ellipse cx="60" cy="110" rx="32" ry="4.5" class="f-sombra" opacity="0.6" filter="url(#difuso)"/>
+<path d="M34 24 L78 24 L90 14 L46 14 Z" fill="url(#g-cara)" class="s-borde" stroke-width="1.5"/>
+<ellipse cx="62" cy="19" rx="14" ry="3.6" class="f-oscura-2"/>
+<ellipse cx="62" cy="19.6" rx="10" ry="2.4" class="f-luz" opacity="0.55" filter="url(#brillo)"/>
+<path d="M53 18.4 H71 M51 20 H73" class="s-oscura-2" stroke-width="0.8" stroke-dasharray="1.2 1.4"/>
+<path d="M78 24 L90 14 L90 94 L78 106 Z" fill="url(#g-oscura)" class="s-borde" stroke-width="1.5" opacity="0.95"/>
+<rect x="34" y="24" width="44" height="82" rx="2" fill="url(#g-oscura-h)" class="s-borde" stroke-width="1.5"/>
+<path d="M40 28 V50" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" opacity="0.3"/>
+<circle cx="41" cy="32" r="3" class="f-luz" opacity="0.5" filter="url(#brillo)"/>
+<circle cx="41" cy="32" r="1.6" class="f-luz"/>
+<path d="M44 44 H70" class="s-oscura-2" stroke-width="2" stroke-linecap="round"/>
+</g>
+</defs>
+<use href="#vertical"/>
+</svg>
