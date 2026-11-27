@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/marca/banner-1280x640.png" alt="Axolot: PS5 Remote Play and capture-card viewer for Windows, written in Rust" width="100%">
+  <img src="docs/marca/banner-1280x640.png" alt="Axolot: Remote Play for PS5 and PS4, plus a capture-card viewer. Windows, open source, written in Rust" width="100%">
 </p>
 
 <p align="center">
@@ -299,13 +299,12 @@ Axolot is an unofficial fan project made **just for fun**, to enjoy our games mo
 ## Made with AI
 
 <p align="center">
-  <img src="docs/marca/ia-en-1280x320.png" alt="Made with AI assistance: code, art and docs with Claude Code and PhotoCraft, directed and tested by a person" width="100%">
+  <img src="docs/marca/ia-en-1280x320.png" alt="Made with the help of AI: code and text written with Claude Code (Anthropic), directed by a person and tested on real hardware" width="100%">
 </p>
 
-Most of Axolot's new code, the artwork and these docs were written with **AI assistance**:
-[Claude Code](https://claude.com/claude-code) (Anthropic) for code and text, and PhotoCraft for
-the images. A person decided what to build, tested it on real hardware and is responsible for
-it. Every change is visible in the git history.
+Most of Axolot's new code and these docs were written with **AI assistance**, using
+[Claude Code](https://claude.com/claude-code) (Anthropic). A person decided what to build, tested
+it on real hardware and is responsible for it. Every change is visible in the git history.
 
 ## Star history
 
