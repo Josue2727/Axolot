@@ -238,6 +238,10 @@ static PENDIENTE: Mutex<Option<AlAbrir>> = Mutex::new(None);
 /// «Despertar al abrir»; después espera (como mucho [`ESPERA_AL_ABRIR`]) a que la consola
 /// aparezca en la red para despertarla o conectarse.
 pub(crate) fn al_abrir(shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    // Con la bienvenida abierta se espera a que termine (puede cambiar estos ajustes).
+    if shell.bienvenida.is_some() {
+        return;
+    }
     if !EMPEZADO.swap(true, Ordering::SeqCst) {
         let (modo, despertar, id) = {
             let s = shell

@@ -1,0 +1,186 @@
+# 采集卡查看器（axolot --capturadora）：快捷菜单、提示和统计信息。
+# 简体中文：「手柄」「主机」「采集卡」「片段」「遥控游玩」。保留 {占位符} 原样。
+
+[capture.menu]
+titulo = "快捷菜单"
+titulo_clip = "保存片段"
+privado = "只有你能看到"
+pie = "↑↓ 选择 · ←→ 调整 · A / Enter 确认 · B / Esc 关闭\nSelect + RB 或 Tab：菜单 · Select + LB 或 F12：截图"
+pie_clip = "↑↓ 选择 · A / Enter / F9 保存 · B / Esc 取消\nOBS 在内存中保留最近 5 分钟，不写入磁盘"
+si = "开"
+no = "关"
+clip = "保存片段…"
+clip_rango = "15 秒到 5 分钟"
+obs_apagado = "OBS 未开启"
+captura = "截图"
+grabar = "录制游戏画面"
+grabando = "录制中"
+directo = "开始直播"
+directo_parar = "再按一次停止"
+directo_empezar = "再按一次开始"
+grabaciones = "打开录像"
+streamer = "主播模式"
+mando = "电脑手柄 → PS5"
+mando_apagado = "已在设置中关闭"
+mando_esperando = "请按任意按钮"
+mando_conectando = "正在连接…"
+mando_conectado = "已连接"
+mando_pausado = "已断开"
+colores = "色彩"
+nitidez = "AMD 锐化（CAS）"
+fluidez = "AMD 流畅度（插帧）"
+volumen = "音量"
+volumen_valor = "{n}%"
+silenciado = "已静音"
+estadisticas = "统计信息（仅你可见）"
+completa = "全屏"
+salir = "退出"
+
+# F9：保存多少秒。
+[capture.clip]
+s15 = "最近 15 秒"
+s30 = "最近 30 秒"
+s60 = "最近 1 分钟"
+s120 = "最近 2 分钟"
+s300 = "最近 5 分钟"
+otro = "片段"
+
+# AMD FidelityFX CAS 等级（F5）。
+[capture.nitidez]
+apagada = "关"
+suave = "低"
+media = "中"
+fuerte = "高"
+aviso = "AMD 锐化（CAS）：{nivel} · 按 F5 切换"
+
+[capture.colores]
+bt709_limitado = "BT.709 有限范围"
+bt601_limitado = "BT.601 有限范围"
+bt709_completo = "BT.709 全范围"
+bt601_completo = "BT.601 全范围"
+aviso = "色彩：{nombre}（按 F2 切换）"
+
+[capture.fluidez]
+apagada = "关"
+activa = "开"
+ritmo = "{de} → {a} fps"
+no_disponible = "仅限 AMD"
+encendida = "AMD 流畅度已开启：用 AMD FRC 生成中间帧。60 fps 时约增加 8 ms 延迟（30 fps 时为 17 ms）：适合观看或休闲游玩，竞技对局请关闭。按 F6 关闭"
+apagada_aviso = "AMD 流畅度已关闭（F6）"
+no_amd = "AMD 流畅度需要 AMD Radeon 显卡（Adrenalin 驱动中的 AMF）"
+sin_amf = "AMD 流畅度不可用：请更新 AMD Adrenalin 驱动"
+fallo = "AMD 流畅度停止工作，已自动关闭（详情见日志）"
+
+# 屏幕底部的简短提示。
+[capture.aviso]
+ayuda = "Tab 或 Select + RB：菜单 · F9 片段 · F12 截图 · F11 全屏 · + − 音量 · Ctrl+Q 退出"
+clips_prueba = "测试模式下片段功能已关闭"
+grabacion_prueba = "测试模式下录制功能已关闭"
+directo_prueba = "测试模式下直播功能已关闭"
+directo_parando = "正在停止直播…"
+directo_empezando = "正在通过 OBS 开始直播…"
+directo_confirmar_parar = "再按一次停止直播"
+directo_confirmar_empezar = "再按一次开始直播：观众会看到这里屏幕上的画面，但看不到菜单和提示"
+grabaciones = "正在打开 {carpeta}：游戏录像和片段都在这里；TikTok 和 YouTube 版本在旁边的文件夹中"
+grabaciones_error = "无法打开 {carpeta}"
+streamer_activado = "主播模式：如果信号中断，Discord 和录像会显示「马上回来」。菜单和提示只有你能看到"
+streamer_desactivado = "主播模式已关闭"
+mando_prueba = "测试模式下不使用手柄"
+mando_activar = "请在 Axolot 中开启：设置 → 附加功能 → 手柄（Xbox / 8BitDo）→「采集卡模式下使用电脑手柄」"
+audio_silenciado = "音频已静音（M）"
+audio_activado = "音频已开启（M）"
+sin_imagen = "没有可截取的 PS5 画面"
+volumen = "音量 {n}%"
+estadisticas_visibles = "统计信息显示在右上角（F4）：只有你能看到"
+estadisticas_ocultas = "统计信息已隐藏（F4）"
+limpio_activado = "简洁模式：不显示屏幕提示（按 F3 关闭）"
+limpio_desactivado = "屏幕提示已开启（F3）"
+captura_copiada = "截图已保存到「图片\\PS5」并已复制：在 Discord 中按 Ctrl+V 粘贴"
+captura_guardada = "截图已保存：{archivo}"
+captura_error = "无法截图：{error}"
+grabacion_pausa = "没有来自 PS5 的画面：录制已暂停（会自动恢复）"
+grabacion_sigue = "画面已恢复：重新开始录制"
+
+# 通过采集卡游玩时的 Discord 状态（「PS5 · 采集卡」）。
+[capture.discord]
+modo = "采集卡"
+
+# 主播模式下没有画面时，观众（Discord、录像）看到的内容。
+[capture.espera]
+texto = "马上回来\n游戏稍后继续"
+
+# 采集卡和 HDMI 信号状态。
+[capture.senal]
+buscando = "正在查找采集卡…"
+sin_capturadora = "找不到采集卡\n请将其插入主板上的 USB 3.0 接口（机箱背面，蓝色或红色）"
+abriendo = "正在打开「{nombre}」…"
+error = "采集卡出错：{error}\n正在重试…"
+sin_senal = "没有来自 PS5 的信号\n请用手柄上的 PS 按钮开启主机，并检查 HDMI 线"
+hdcp = "画面全黑？在 PS5 上：设置 → 系统 → HDMI → 关闭「启用 HDCP」"
+
+# 统计信息（F4），右上角。
+[capture.stats]
+pantalla = "屏幕 {fps} fps · 延迟 {ms} ms"
+capturadora = "采集卡 {fps} fps"
+grabando = "录制中"
+grabando_tiempo = "录制中 {tiempo}"
+sin_grabar = "未录制"
+grabacion_desconocida = "录制：…"
+mando = "手柄 → PS5：{estado}"
+mando_apagado = "关闭"
+mando_esperando = "请按任意按钮"
+mando_conectando = "正在连接…"
+mando_conectado = "已连接"
+mando_pausado = "已断开"
+
+# 采集卡的视频模式。
+[capture.modo]
+describir = "{ancho}x{alto}，{fps} fps {formato}"
+mjpg = "压缩画面（MJPG）：将采集卡插入主板上的 USB 3 接口可降低延迟"
+lento = "采集卡无法达到 1080p60：请将其插入主板上的 USB 3 接口（机箱背面，蓝色或红色）"
+
+# 截图错误（显示在「无法截图：」之后）。
+[capture.foto]
+sin_imagen = "没有可截取的画面"
+sin_carpeta = "找不到「图片」文件夹"
+crear_carpeta = "无法创建 {carpeta}：{error}"
+guardar_png = "无法保存 PNG：{error}"
+
+# 采集卡错误（显示在「采集卡出错：」之后）。
+[capture.video]
+sin_modos = "采集卡不提供 YUY2/NV12/MJPG 模式"
+no_responde = "采集卡停止响应"
+cerro = "采集卡关闭了视频"
+
+# 采集卡报告（诊断）。
+[capture.diagnostico]
+ninguna = "未连接视频源"
+capturadora = "采集卡：{nombre}"
+no_capturadora = "{nombre}（看起来不是采集卡）"
+modos = "模式：{lista}"
+se_usa = "正在使用：{modo}"
+no_abre = "无法打开：{error}"
+audio = "音频：{nombre}"
+sin_audio = "音频：找不到它的音频输入"
+
+# 通过遥控游玩将电脑手柄连接到 PS5（无视频）。
+[capture.mando]
+conectando = "正在将手柄连接到 PS5…"
+conectado = "手柄已连接到 PS5：现在可以开始玩了"
+desconectado = "手柄已与 PS5 断开（菜单 → 电脑手柄 可重新连接）"
+sin_consola = "要在采集卡模式下使用此手柄，请先在 Axolot 中注册你的 PS5"
+pide_pin = "PS5 要求输入登录 PIN 码：请在 Axolot（主机设置）中保存后按任意按钮"
+no_encuentro = "在网络上找不到 PS5：请检查它是否已连接到路由器"
+encendiendo = "正在开启 PS5…"
+clave_no_valida = "无法开启 PS5：注册密钥无效"
+no_enciende = "无法开启 PS5（{error}）"
+encendido_tarde = "PS5 未能完成开机：请按任意按钮重试"
+no_prepara = "无法为手柄准备遥控游玩（{error}）"
+no_conecta = "无法将手柄连接到 PS5（{error}）"
+en_uso = "PS5 已在其他设备上打开了遥控游玩：请将其关闭后按任意按钮"
+rechazado = "PS5 拒绝了手柄：请在 PS5 上开启遥控游玩（设置 → 系统 → 遥控游玩）"
+cerro = "PS5 关闭了手柄连接（主机已关机、进入待机模式，或在 PS5 上切换了手柄）：请按任意按钮重新连接"
+desconecto = "PS5 断开了手柄：请按任意按钮重新连接"
+login = "PS5 不接受该手柄（{detalle}）。请确保没有打开其他遥控游玩（手机、PS-WRAP），且 PS5 不在选择用户界面。请按任意按钮重试"
+corte = "手柄连接中断（{razon}）。请按任意按钮重新连接"
+corte_detalle = "手柄连接中断（{razon}）：{detalle}。请按任意按钮重新连接"

@@ -54,7 +54,7 @@ oficial (ver [Aviso legal](#aviso-legal)).
 | **Versiones para redes** | Cada clip puede salir también en vertical 1080×1920 para TikTok, Reels y Shorts, en versión para YouTube y con subtítulos locales con whisper.cpp. Viene apagado. |
 | **Transmitir en directo** | «Transmitir en directo» desde el menú: Twitch, YouTube, Kick o TikTok por OBS, con el codificador de tu tarjeta gráfica. |
 | **Discord** | Rich Presence con el juego que estás jugando. |
-| **Temas e idiomas** | Cinco temas de color, seis fondos de Inicio, y español latino o inglés; todo se cambia al momento. El menú de la capturadora también sigue el tema. Cualquiera puede agregar un idioma. |
+| **Temas e idiomas** | Cinco temas de color, seis fondos de Inicio, y siete idiomas (español, inglés, alemán, francés, japonés, portugués de Brasil y chino simplificado); todo se cambia al momento. El menú de la capturadora también sigue el tema. Cualquiera puede agregar un idioma. |
 | **Estabilidad** | Los arreglos recientes del stream de chiaki-ng, y algunos propios. |
 
 Todo lo de chiaki-rust sigue ahí:
@@ -204,7 +204,11 @@ En **Ajustes → Extras → Apariencia**:
   *Xochimilco* (jade), *Neón* (violeta) y *Grafito* (naranja). Se cambian al momento.
 - **Fondo de Inicio:** las ondas suaves, seis escenas (atardecer, Xochimilco de noche, ciudad
   neón, olas, pantano, azulejos) o ninguno.
-- **Idioma:** automático (sigue al de Windows), English o Español (Latinoamérica).
+- **Idioma:** automático (sigue al de Windows), English, Español (Latinoamérica), Deutsch,
+  Français, 日本語, Português (Brasil) o 简体中文.
+
+La primera vez que abres Axolot, una bienvenida corta te pide el idioma, el estilo y cómo juegas
+(**Ajustes → Extras → Apariencia → Bienvenida** la muestra otra vez).
 
 Las traducciones son archivos de texto en
 [`crates/chiaki-i18n/locales`](crates/chiaki-i18n/locales). ¿Quieres Axolot en tu idioma? Mira
@@ -212,9 +216,13 @@ Las traducciones son archivos de texto en
 
 ## Instalar y compilar
 
-**Instalar:** baja `axolot-win64-portable-1.0.0.zip` de Releases, descomprímelo donde puedas
-escribir (por ejemplo `%LOCALAPPDATA%\Axolot`) y abre `axolot.exe`. Los ajustes y datos quedan en
-la carpeta `data` de al lado.
+**Instalar:** baja `axolot-setup-<versión>.exe` de Releases y ábrelo. Instala Axolot para tu usuario
+en `%LOCALAPPDATA%\Axolot` sin permisos de administrador, lo pone en el menú Inicio (y en el
+escritorio si quieres) y en **Aplicaciones instaladas**, desde donde se desinstala. Al actualizar
+conserva tus ajustes, consolas y grabaciones.
+
+**Portable:** baja `axolot-win64-portable-<versión>.zip`, descomprímelo donde puedas escribir y abre
+`axolot.exe`. Los ajustes y datos quedan en la carpeta `data` de al lado.
 
 Necesitas:
 - Windows 10/11 x64 y una tarjeta gráfica con DirectX 11;

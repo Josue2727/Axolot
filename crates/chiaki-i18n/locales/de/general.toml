@@ -1,0 +1,7 @@
+# Axolot: Deutsch. Muss alle Schlüssel aus locales/en enthalten.
+# Duzen wie auf der PS5, „Controller“, „Konsole“, „Capture-Karte“, Tasten Strg und Umschalt.
+# Lass die {Platzhalter} unverändert. Siehe docs/TRANSLATING.md.
+
+[language]
+name = "Deutsch"
+auto = "Automatisch (Windows-Sprache)"

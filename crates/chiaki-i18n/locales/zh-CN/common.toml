@@ -1,0 +1,41 @@
+# Axolot：全应用共用的文本（按钮、导航、主题）。
+# 简体中文：「手柄」「主机」「采集卡」「片段」「遥控游玩」。保留 {占位符} 原样。
+
+[common]
+cancel = "取消"
+ok = "确定"
+select = "选择"
+
+[common.status]
+ready = "就绪"
+standby = "待机"
+offline = "离线"
+unregistered = "未注册"
+
+[nav]
+home = "主页"
+consoles = "主机"
+settings = "设置"
+about = "关于"
+
+[theme]
+vice = "Vice（日落）"
+azulejo = "Azulejo（蓝）"
+xochimilco = "Xochimilco（翡翠）"
+neon = "霓虹（紫）"
+grafito = "石墨（橙）"
+
+[app]
+tagline = "PS 遥控游玩客户端"
+play_anywhere = "随时随地畅玩"
+connection_ended = "连接已结束"
+pin_required = "需要 PIN 码"
+
+[startup]
+capture_failed = "无法打开采集卡：{error}"
+settings_open_failed = "无法打开 settings.ini：{error}"
+settings_save_failed = "无法保存 settings.ini：{error}"
+pswrap_imported = "已从 PS-WRAP 导入：\n\n• 主机：{consoles}\n• 设置：{settings}\n• PSN 会话：{psn}"
+none = "无"
+yes = "是"
+no = "否"

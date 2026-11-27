@@ -77,6 +77,8 @@ pub struct AppShell {
     /// Home-Suchfeld (Filter für die Konsolen-Kacheln; ui-v3-Prototyp).
     pub home_search: String,
     pub home_search_focus: FocusHandle,
+    /// Extra: paso de la bienvenida abierta (`None` = cerrada; ver `pages::bienvenida`).
+    pub bienvenida: Option<u8>,
 }
 
 impl AppShell {
@@ -106,6 +108,12 @@ impl AppShell {
             };
             pedida.map(Route::Stream).unwrap_or(Route::Home)
         };
+        // Extra: la primera vez pide idioma, estilo y cómo juegas (no si arranca jugando).
+        let bienvenida = {
+            let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
+            (!matches!(initial_route, Route::Stream(_)) && pages::bienvenida::pendiente(&s))
+                .then_some(0)
+        };
 
         Self {
             backend,
@@ -120,6 +128,7 @@ impl AppShell {
             rail_focus,
             home_search: String::new(),
             home_search_focus: cx.focus_handle(),
+            bienvenida,
         }
     }
 
@@ -254,6 +263,12 @@ impl AppShell {
 
     /// Tab/Shift-Tab: gpui-Fokuszyklus.
     fn handle_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // Extra: con la bienvenida abierta, flechas, Enter y Esc son suyos.
+        if self.bienvenida.is_some()
+            && pages::bienvenida::tecla(self, event.keystroke.key.as_ref(), cx)
+        {
+            return;
+        }
         match event.keystroke.key.as_ref() {
             "tab" => {
                 if event.keystroke.modifiers.shift {
@@ -414,6 +429,11 @@ impl Render for AppShell {
             Route::Stream(host) => pages::stream::page(self, host, window, cx).into_any_element(),
         };
 
+        // Extra: bienvenida del primer arranque, encima de la página (debajo de avisos y diálogos).
+        let bienvenida = self
+            .bienvenida
+            .map(|paso| pages::bienvenida::capa(self, paso, cx));
+
         // Toasts (unten rechts, absolute Overlay-Ebene).
         let toasts: Vec<gpui::AnyElement> = self
             .toasts
@@ -506,6 +526,7 @@ impl Render for AppShell {
                             .child(content),
                     ),
             )
+            .children(bienvenida)
             .child(
                 div()
                     .absolute()

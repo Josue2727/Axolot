@@ -609,6 +609,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "axolot-setup"
+version = "1.0.0"
+dependencies = [
+ "chiaki-i18n",
+ "crc32fast",
+ "flate2",
+ "windows 0.62.2",
+ "windows-registry 0.6.1",
+ "winresource",
+]
+
+[[package]]
 name = "backtrace"
 version = "0.3.77"
 source = "registry+https://github.com/rust-lang/crates.io-index"

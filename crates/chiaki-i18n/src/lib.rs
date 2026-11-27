@@ -18,8 +18,9 @@
 //!
 //! En el código se usa la clave completa con [`t!`]: `t!("home.welcome")` o
 //! `t!("consoles.visible", shown = 2, total = 3)`. Si falta en el idioma elegido se usa el
-//! inglés, y si tampoco está, la clave (así se ve qué falta). Las pruebas exigen que `en` y
-//! `es-419` tengan las mismas claves y los mismos `{marcadores}`, y que toda clave escrita
+//! inglés, y si tampoco está, la clave (así se ve qué falta). Las pruebas exigen que los idiomas
+//! completos ([`COMPLETOS`]) tengan las mismas claves que `en` y los mismos `{marcadores}`, y que
+//! toda clave escrita
 //! como `t!("…")` en el workspace exista en `en`.
 //!
 //! Como el idioma cambia en vivo, ningún texto traducible se guarda en un `const`/`static`:
@@ -38,6 +39,10 @@ include!(concat!(env!("OUT_DIR"), "/idiomas.rs"));
 
 /// Idioma de referencia: todas las claves deben estar aquí.
 pub const BASE: &str = "en";
+
+/// Traducciones completas (las pruebas exigen todas las claves). Las que se añadan después
+/// pueden ir a medias: lo que falte sale en inglés.
+pub const COMPLETOS: [&str; 6] = ["es-419", "de", "fr", "ja", "pt-BR", "zh-CN"];
 
 /// Un idioma cargado.
 #[derive(Debug)]
@@ -249,9 +254,9 @@ mod tests {
         }
     }
 
-    /// Las traducciones completas (en, es-419) tienen las mismas claves y marcadores. Las de
-    /// la comunidad pueden estar a medias (lo que falte sale en inglés), pero sin claves de
-    /// más ni marcadores distintos.
+    /// Las traducciones completas ([`COMPLETOS`]) tienen las mismas claves y marcadores que
+    /// `en`. Las de la comunidad pueden estar a medias (lo que falte sale en inglés), pero sin
+    /// claves de más ni marcadores distintos.
     #[test]
     fn claves_y_marcadores_coinciden() {
         let en = base();
@@ -270,10 +275,13 @@ mod tests {
                     i.id
                 );
             }
-            if i.id == "es-419" {
+            if COMPLETOS.contains(&i.id) {
                 let faltan: Vec<&str> = en.claves().filter(|k| i.texto(k).is_none()).collect();
-                assert!(faltan.is_empty(), "es-419: faltan {faltan:?}");
+                assert!(faltan.is_empty(), "{}: faltan {faltan:?}", i.id);
             }
+        }
+        for c in COMPLETOS {
+            assert!(idiomas().iter().any(|i| i.id == c), "falta la carpeta locales/{c}");
         }
     }
 
@@ -285,7 +293,12 @@ mod tests {
         assert_eq!(id("es_MX"), "es-419");
         assert_eq!(id("ES"), "es-419");
         assert_eq!(id("en-US"), "en");
-        assert_eq!(id("ja-JP"), "en");
+        assert_eq!(id("ja-JP"), "ja");
+        assert_eq!(id("de-AT"), "de");
+        assert_eq!(id("fr-CA"), "fr");
+        assert_eq!(id("pt-PT"), "pt-BR");
+        assert_eq!(id("zh-Hans-CN"), "zh-CN");
+        assert_eq!(id("ko-KR"), "en");
         assert_eq!(id(""), "en");
     }
 

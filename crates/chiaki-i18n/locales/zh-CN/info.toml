@@ -1,0 +1,21 @@
+# Axolot：「关于」页面（入门、数据文件夹、版本和致谢）。
+# 简体中文：「手柄」「主机」「采集卡」「片段」「遥控游玩」。保留 {占位符} 原样。
+
+[info]
+title = "信息与入门"
+subtitle = "首次串流所需的一切"
+welcome_title = "欢迎与便携模式"
+welcome_desc = "Axolot 把所有内容（设置、已注册的主机、日志）保存在同一个文件夹中：便携模式下位于应用旁边，否则位于你的用户文件夹。"
+mode = "模式"
+portable = "便携"
+user_dir = "用户文件夹"
+data_folder = "数据文件夹"
+psn_title = "连接 PSN"
+psn_desc = "用你的 PSN 账号登录，即可通过互联网使用遥控游玩（同时会获取注册所需的 PSN 账号 ID）。"
+psn_button = "开始登录 PSN"
+regist_desc = "在主机上开启遥控游玩，显示 8 位 PIN 码，然后按向导操作即可。"
+get_started = "入门"
+about = "关于"
+version = "版本"
+log_dir = "日志文件夹"
+credits = "仅限 Windows · Axolot 是 chiaki-rust 的分支，chiaki-rust 是 chiaki-ng 的 Rust 移植版 · AGPL-3.0 许可（含 OpenSSL 例外条款）"
