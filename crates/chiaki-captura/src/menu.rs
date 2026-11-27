@@ -17,6 +17,8 @@ pub enum Accion {
     ClipDe(u32),
     Captura,
     Grabar,
+    /// Empieza o para el directo (pide confirmación: pulsar otra vez).
+    Directo,
     /// Abre la carpeta de las grabaciones y clips.
     Grabaciones,
     Streamer,
@@ -55,6 +57,10 @@ pub enum EstadoMando {
 pub struct Datos {
     pub clips: bool,
     pub grabando: Option<bool>,
+    /// Directo en marcha: «En directo · 12:34», «Reconectando…» (`None` = no hay).
+    pub directo: Option<String>,
+    /// Se pulsó «Transmitir en directo» y falta confirmarlo.
+    pub confirmar_directo: bool,
     /// Carpeta de las grabaciones, abreviada para la fila.
     pub carpeta: String,
     pub streamer: bool,
@@ -106,6 +112,17 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
                 Some(true) => "Grabando".into(),
                 Some(false) => "No".into(),
                 None => "…".into(),
+            },
+            "",
+        ),
+        fila(
+            Accion::Directo,
+            "Transmitir en directo",
+            match (d.confirmar_directo, &d.directo) {
+                (true, Some(_)) => "Pulsa otra vez para parar".into(),
+                (true, None) => "Pulsa otra vez para empezar".into(),
+                (false, Some(t)) => t.clone(),
+                (false, None) => "No".into(),
             },
             "",
         ),
@@ -424,6 +441,8 @@ mod tests {
         Datos {
             clips: true,
             grabando: Some(true),
+            directo: None,
+            confirmar_directo: false,
             carpeta: "Grabaciones".into(),
             streamer: false,
             mando: EstadoMando::Conectado,
@@ -496,6 +515,24 @@ mod tests {
         assert_eq!(valor(&f, Accion::Grabar), "…");
         assert_eq!(valor(&f, Accion::Mando), "Pulsa un botón");
         assert_eq!(valor(&f, Accion::Sonido), "Silenciado");
+        // Directo: apagado, confirmación y en marcha.
+        assert_eq!(valor(&f, Accion::Directo), "No");
+        d.confirmar_directo = true;
+        assert_eq!(
+            valor(&filas(&d), Accion::Directo),
+            "Pulsa otra vez para empezar"
+        );
+        d.directo = Some("En directo · 12:34".into());
+        assert_eq!(
+            valor(&filas(&d), Accion::Directo),
+            "Pulsa otra vez para parar"
+        );
+        d.confirmar_directo = false;
+        assert_eq!(valor(&filas(&d), Accion::Directo), "En directo · 12:34");
+        // El panel sigue cabiendo en 1080p.
+        let n = filas(&d).len();
+        let p = disponer(1920.0, 1080.0, n).panel;
+        assert!(p.y + p.h <= 1080.0, "{n} filas no caben");
     }
 
     #[test]

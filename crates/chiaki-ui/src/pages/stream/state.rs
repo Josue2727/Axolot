@@ -162,7 +162,9 @@ pub fn shutdown(backend: &Backend, cx: &mut App) {
 /// Esc im Stream (ohne offenen Dialog): Trennen-Bestätigung statt hartem
 /// Extra: filas del panel del stream (clip, grabar, streamer, micro, escala, reposo,
 /// desconectar), en el orden de `hud::panel`.
-pub const PANEL_FILAS: usize = 7;
+pub const PANEL_FILAS: usize = 8;
+/// Extra: tiempo para confirmar «Transmitir en directo».
+const CONFIRMAR_DIRECTO: Duration = Duration::from_secs(5);
 
 /// Rausnavigieren (Spec §2.4: „Abbrechen immer möglich", C++-Confirm-Pfad).
 pub(crate) fn maybe_open_disconnect_dialog(
@@ -293,6 +295,10 @@ pub struct StreamSnapshot {
     pub panel_sel: usize,
     /// Extra: ¿OBS graba? (fila «Grabar» del panel).
     pub grabando: Option<bool>,
+    /// Extra: directo en marcha (fila «Transmitir en directo» del panel).
+    pub directo: Option<String>,
+    /// Extra: se pulsó «Transmitir en directo» y falta confirmarlo.
+    pub confirmar_directo: bool,
     /// Extra: modo streamer (fila del panel).
     pub streamer: bool,
     pub hud_open: bool,
@@ -393,6 +399,8 @@ pub struct StreamUiState {
     panel_previo: u32,
     panel_tragados: u32,
     pedir_desconexion: bool,
+    /// Extra: «Transmitir en directo» pulsado una vez (falta confirmar).
+    confirmar_directo: Option<Instant>,
 
     // Stats-Buchhaltung.
     stats: HudStats,
@@ -475,6 +483,7 @@ impl StreamUiState {
             panel_previo: 0,
             panel_tragados: 0,
             pedir_desconexion: false,
+            confirmar_directo: None,
             stats: HudStats::default(),
             last_stats_at: Instant::now(),
             last_video_bytes: 0,
@@ -1183,7 +1192,16 @@ impl StreamUiState {
                 self.panel_open = false;
             }
             1 => crate::plus::alternar_grabacion(),
+            // Directo: pide pulsarlo otra vez (no se empieza ni se corta sin querer).
             2 => {
+                if self.confirmar_directo.is_some_and(|t| t.elapsed() < CONFIRMAR_DIRECTO) {
+                    self.confirmar_directo = None;
+                    crate::plus::alternar_directo();
+                } else {
+                    self.confirmar_directo = Some(Instant::now());
+                }
+            }
+            3 => {
                 let mut s = self
                     .backend
                     .settings()
@@ -1191,9 +1209,9 @@ impl StreamUiState {
                     .unwrap_or_else(|e| e.into_inner());
                 crate::plus::alternar_streamer(&mut s);
             }
-            3 => self.toggle_mic(),
-            4 => self.cycle_zoom(),
-            5 => self.goto_bed(),
+            4 => self.toggle_mic(),
+            5 => self.cycle_zoom(),
+            6 => self.goto_bed(),
             _ => self.pedir_desconexion = true,
         }
     }
@@ -1601,6 +1619,10 @@ impl StreamUiState {
             panel_open: self.panel_open,
             panel_sel: self.panel_sel,
             grabando: crate::plus::grabando(),
+            directo: crate::plus::directo(),
+            confirmar_directo: self
+                .confirmar_directo
+                .is_some_and(|t| t.elapsed() < CONFIRMAR_DIRECTO),
             streamer,
             hud_open: self.hud_open,
             zoom: self.zoom,
