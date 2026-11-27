@@ -51,7 +51,7 @@ an official app (see [Disclaimer](#disclaimer)).
 | **Sharper, truer picture** | On a 1440p or 4K screen, Radeon cards can upscale the stream with AMD VideoSR, and GeForce RTX cards can upscale Remote Play and the capture card with **NVIDIA RTX Video Super Resolution** (F7 in the viewer) and turn them into HDR with **RTX Video HDR** (F8), using only the driver. The capture-card viewer has AMD FidelityFX CAS sharpening (F5). Both viewers get correct chroma placement and smooth scaling. See [docs/NVIDIA.md](docs/NVIDIA.md). |
 | **Controller mode** | While you watch the capture card, the controller on your PC reaches the console through Remote Play with the video turned off. |
 | **Clips and recording** | F9 saves the last 15 s to 5 min, and you can record the whole session. Each clip and reaction also marks a chapter in the recording. Everything here is optional and needs OBS. |
-| **Versions for social media** | Each clip can also get a vertical 1080×1920 version for TikTok, Reels and Shorts, a YouTube version, and local subtitles with whisper.cpp. Off by default. |
+| **Versions for social media** | Each clip can also get a vertical 1080×1920 version for TikTok, Reels and Shorts, a YouTube version, and local subtitles with whisper.cpp (on the graphics card if your whisper.cpp has it, otherwise on the processor). Off by default. |
 | **Live streaming** | «Go live» from the menu: Twitch, YouTube, Kick or TikTok through OBS, using your GPU encoder. |
 | **Discord** | Rich Presence with the game you are playing. |
 | **Themes and languages** | Five color themes and six Home backgrounds, and English or Latin American Spanish, all switchable live. The capture-card menu follows the theme too. Anyone can add a language. |

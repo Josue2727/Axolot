@@ -51,7 +51,7 @@ oficial (ver [Aviso legal](#aviso-legal)).
 | **Imagen más nítida y fiel** | En una pantalla 1440p o 4K, las Radeon pueden ampliar el stream con AMD VideoSR, y las GeForce RTX pueden ampliar Remote Play y la capturadora con **NVIDIA RTX Video Super Resolution** (F7 en el visor) y pasarlos a HDR con **RTX Video HDR** (F8), solo con el driver. El visor de capturadora tiene nitidez AMD FidelityFX CAS (F5). Los dos visores ubican bien el color y escalan suave. Ver [docs/NVIDIA.es.md](docs/NVIDIA.es.md). |
 | **Modo control** | Mientras ves la capturadora, el control de tu PC llega a la consola por Remote Play con el video apagado. |
 | **Clips y grabación** | F9 guarda los últimos 15 s a 5 min, y puedes grabar la partida entera. Cada clip y cada reacción marcan un capítulo en la grabación. Todo esto es opcional y necesita OBS. |
-| **Versiones para redes** | Cada clip puede salir también en vertical 1080×1920 para TikTok, Reels y Shorts, en versión para YouTube y con subtítulos locales con whisper.cpp. Viene apagado. |
+| **Versiones para redes** | Cada clip puede salir también en vertical 1080×1920 para TikTok, Reels y Shorts, en versión para YouTube y con subtítulos locales con whisper.cpp (en la tarjeta gráfica si tu whisper.cpp la trae, si no en el procesador). Viene apagado. |
 | **Transmitir en directo** | «Transmitir en directo» desde el menú: Twitch, YouTube, Kick o TikTok por OBS, con el codificador de tu tarjeta gráfica. |
 | **Discord** | Rich Presence con el juego que estás jugando. |
 | **Temas e idiomas** | Cinco temas de color, seis fondos de Inicio, y español latino o inglés; todo se cambia al momento. El menú de la capturadora también sigue el tema. Cualquiera puede agregar un idioma. |

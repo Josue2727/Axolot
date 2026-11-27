@@ -323,22 +323,12 @@ pub fn trozo_ajeno(lineas: &[Linea]) -> bool {
 /// Whisper sin VAD sobre un `.wav` → líneas limpias.
 fn whisper_wav(w: &Whisper, wav: &Path, base: &Path) -> Result<Vec<Linea>, String> {
     let srt = base.with_extension("srt");
-    let ok = Command::new(&w.cli)
-        .arg("-m")
-        .arg(&w.modelo)
-        .args([
-            "-l", "es", "-t", "8", "-ml", "24", "-sow", "-osrt", "-np", "-of",
-        ])
-        .arg(base)
-        .arg("-f")
-        .arg(wav)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags_sin_ventana()
-        .status()
-        .map_err(|e| format!("whisper: {e}"))?
-        .success();
+    // Extra: el modelo, los hilos y GPU o procesador los pone `correr`.
+    let mut args: Vec<&std::ffi::OsStr> = ["-l", "es", "-ml", "24", "-sow", "-osrt", "-np", "-of"]
+        .map(std::ffi::OsStr::new)
+        .into();
+    args.extend([base.as_os_str(), "-f".as_ref(), wav.as_os_str()]);
+    let ok = w.correr(&args)?;
     let texto = std::fs::read_to_string(&srt).unwrap_or_default();
     let _ = std::fs::remove_file(&srt);
     if !ok {

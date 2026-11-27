@@ -1386,6 +1386,8 @@ impl Settings {
     acc_bool!(plus_reacciones, set_plus_reacciones, "plus/reacciones", true);
     acc_bool!(plus_subtitulos, set_plus_subtitulos, "plus/subtitulos", true);
     acc_string!(plus_subtitulos_idioma, set_plus_subtitulos_idioma, "plus/subtitulos_idioma");
+    // Extra: whisper en la GPU o en el procesador ("auto", "gpu" o "cpu"; vacío = "auto").
+    acc_string!(plus_whisper_dispositivo, set_plus_whisper_dispositivo, "plus/whisper_dispositivo");
     acc_bool!(plus_resumen, set_plus_resumen, "plus/resumen", true);
     acc_bool!(plus_momentos_auto, set_plus_momentos_auto, "plus/momentos_auto", false);
     acc_int!(plus_retencion_dias, set_plus_retencion_dias, "plus/retencion_dias", 0);
