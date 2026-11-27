@@ -38,8 +38,10 @@ windows.workspace = true
 [dev-dependencies]
 gpui = { version = "0.2.2", features = ["test-support"] }
 # Extra: las pruebas rasterizan el ajolote y las consolas en SVG igual que gpui (que ya trae
-# resvg 0.45: mismo crate y versión, sin dependencias nuevas en Cargo.lock).
+# resvg 0.45: mismo crate y versión, sin dependencias nuevas en Cargo.lock), y el ejemplo
+# `marca` dibuja con él las imágenes de docs/marca y las guarda con png (el de tiny-skia).
 resvg = { version = "0.45", default-features = false }
+png = "0.17"
 
 [[bin]]
 name = "chiaki-ui"
