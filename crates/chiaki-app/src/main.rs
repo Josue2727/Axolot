@@ -205,7 +205,7 @@ fn capturadora(argv: &[String]) -> ExitCode {
         }
         Err(e) => {
             tracing::error!("capturadora: {e}");
-            mensaje(&format!("No se pudo abrir la capturadora: {e}"), false);
+            mensaje(&chiaki_i18n::t!("startup.capture_failed", error = e), false);
             ExitCode::from(1)
         }
     }
@@ -215,21 +215,21 @@ fn capturadora(argv: &[String]) -> ExitCode {
 /// cuadro de mensaje (la exe de release no tiene consola). Nunca muestra claves ni tokens.
 fn importar_pswrap(sin_dialogo: bool) -> ExitCode {
     let (texto, ok) = match chiaki_settings::Settings::open(None) {
-        Err(e) => (format!("No se pudo abrir settings.ini: {e}"), false),
+        Err(e) => (chiaki_i18n::t!("startup.settings_open_failed", error = e), false),
         Ok(mut s) => match chiaki_plus::importar::importar(&mut s) {
             Err(e) => (e, false),
             Ok(inf) => match s.save() {
-                Err(e) => (format!("No se pudo guardar settings.ini: {e}"), false),
+                Err(e) => (chiaki_i18n::t!("startup.settings_save_failed", error = e), false),
                 Ok(()) => {
-                    let mut t = format!(
-                        "Importado desde PS-WRAP:\n\n• Consolas: {}\n• Ajustes: {}\n• Sesión PSN: {}",
-                        if inf.consolas.is_empty() {
-                            "ninguna".to_owned()
+                    let mut t = chiaki_i18n::t!(
+                        "startup.pswrap_imported",
+                        consoles = if inf.consolas.is_empty() {
+                            chiaki_i18n::t!("startup.none").to_owned()
                         } else {
                             inf.consolas.join(", ")
                         },
-                        inf.ajustes,
-                        if inf.tokens_psn { "sí" } else { "no" }
+                        settings = inf.ajustes,
+                        psn = if inf.tokens_psn { chiaki_i18n::t!("startup.yes") } else { chiaki_i18n::t!("startup.no") }
                     );
                     for a in &inf.avisos {
                         t.push_str(&format!("\n• {a}"));

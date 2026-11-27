@@ -30,3 +30,12 @@ tagline = "Cliente de PS Remote Play"
 play_anywhere = "Juega donde sea"
 connection_ended = "Se terminó la conexión"
 pin_required = "Se necesita el PIN"
+
+[startup]
+capture_failed = "No se pudo abrir la capturadora: {error}"
+settings_open_failed = "No se pudo abrir settings.ini: {error}"
+settings_save_failed = "No se pudo guardar settings.ini: {error}"
+pswrap_imported = "Importado desde PS-WRAP:\n\n• Consolas: {consoles}\n• Ajustes: {settings}\n• Sesión de PSN: {psn}"
+none = "ninguna"
+yes = "sí"
+no = "no"
