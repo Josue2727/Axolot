@@ -278,6 +278,8 @@ pub(crate) struct MediaSettings {
     pub max_fps: u32,
     pub hw_backend: HwBackend,
     pub nv_vsr: bool,
+    /// Extra: `settings/amd_vsr` — superresolución AMD en el sink de GPU (solo Radeon).
+    pub amd_vsr: bool,
     pub nv_vsr_scale: u32,
     /// `settings/nv_vsr_quality` — `None` = Auto (C++: Qualität aus dem
     /// Scale-Faktor ableiten), `Some(1..=3)` = fixes SDK-QualityLevel.
@@ -354,6 +356,7 @@ impl MediaSettings {
             max_fps: profile.max_fps,
             hw_backend: hw,
             nv_vsr,
+            amd_vsr: settings.amd_vsr_enabled(),
             nv_vsr_scale,
             nv_vsr_quality,
             nv_vsr_sdk_path: {
@@ -965,6 +968,8 @@ impl SessionManager {
                     vsync: media.vsync,
                     paced: media.frame_pacing,
                     frame_period_us: 1_000_000 / media.max_fps.max(1),
+                    // Con NVIDIA VSR el sink dibuja su salida RGBA; la de AMD es para NV12.
+                    amd_sr: media.amd_vsr && !media.nv_vsr,
                 };
                 match chiaki_render::gpu_sink::GpuSink::new(GPUI_WINDOW_TITLE, video_size, sink_config) {
                     Ok(sink) => {

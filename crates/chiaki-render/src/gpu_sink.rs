@@ -36,9 +36,10 @@
 //!   geprüft; `is_lost()` liefert dem Media-Thread das Signal, auf den CPU-
 //!   Pfad ([`crate::presenter::VideoPresenter`]) zurückzufallen.
 
+pub mod amd_sr;
 pub mod sys;
 
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -137,11 +138,14 @@ pub struct GpuSinkConfig {
     pub paced: bool,
     /// Periodendauer des Anzeige-Takts in µs (1_000_000 / Stream-FPS).
     pub frame_period_us: u32,
+    /// Superresolución AMD (AMF VideoSR) al ampliar el video NV12; solo hace algo con una
+    /// Radeon (`settings/amd_vsr`). Ver [`amd_sr`].
+    pub amd_sr: bool,
 }
 
 impl Default for GpuSinkConfig {
     fn default() -> Self {
-        GpuSinkConfig { vsync: false, paced: false, frame_period_us: 16_667 }
+        GpuSinkConfig { vsync: false, paced: false, frame_period_us: 16_667, amd_sr: false }
     }
 }
 
@@ -167,6 +171,10 @@ struct SinkShared {
     paced: AtomicBool,
     /// Anzeige-Takt-Periode in µs (1_000_000 / Stream-FPS).
     frame_period_us: AtomicU32,
+    /// Superresolución AMD pedida (ver [`GpuSinkConfig::amd_sr`]).
+    amd_sr: AtomicBool,
+    /// [`amd_sr::EstadoSr`] como u8, para el HUD.
+    amd_sr_estado: AtomicU8,
     stats: SinkStats,
     lost: AtomicBool,
     stopping: AtomicBool,
@@ -307,6 +315,16 @@ impl GpuSinkHandle {
         self.shared.vsync.store(vsync, Ordering::Relaxed);
     }
 
+    /// Superresolución AMD encendida o apagada (vale desde el siguiente fotograma).
+    pub fn set_amd_sr(&self, activa: bool) {
+        self.shared.amd_sr.store(activa, Ordering::Relaxed);
+    }
+
+    /// Qué está haciendo la superresolución AMD.
+    pub fn amd_sr_estado(&self) -> amd_sr::EstadoSr {
+        amd_sr::EstadoSr::desde_u8(self.shared.amd_sr_estado.load(Ordering::Relaxed))
+    }
+
     /// Statistik-Snapshot über das Handle (der Owner-Sink darf schon gedroppt
     /// sein — die Zähler leben im Arc weiter).
     pub fn stats_values(&self) -> SinkStatsValues {
@@ -382,6 +400,8 @@ impl GpuSink {
             vsync: AtomicBool::new(config.vsync),
             paced: AtomicBool::new(config.paced),
             frame_period_us: AtomicU32::new(config.frame_period_us.max(1_000)),
+            amd_sr: AtomicBool::new(config.amd_sr),
+            amd_sr_estado: AtomicU8::new(0),
             stats: SinkStats::default(),
             lost: AtomicBool::new(false),
             stopping: AtomicBool::new(false),
@@ -471,6 +491,8 @@ impl Drop for GpuSink {
 
 /// Besitzende Objekte des Render-Threads.
 struct RenderState {
+    /// Superresolución AMD (primero: se suelta antes que el dispositivo).
+    sr: amd_sr::SuperResolucion,
     d3d: D3d11,
     shaders: Shaders,
     nv12: Nv12Texture,
@@ -610,16 +632,21 @@ fn render_thread(
 
         // --- Frame verarbeiten (falls einer da ist).
         let mut dirty = false;
+        let mut nv12_nuevo = false;
         let input = shared.slot.lock().unwrap().take();
         match input {
             Some(FrameInput::Cpu(frame)) => {
                 let result = handle_cpu_frame(&shared, state, frame);
                 dirty |= result;
+                nv12_nuevo = result;
             }
             Some(FrameInput::D3d11 { texture, array_index }) => {
-                dirty |= handle_d3d11_frame(&shared, state, texture, array_index);
+                let result = handle_d3d11_frame(&shared, state, texture, array_index);
+                dirty |= result;
+                nv12_nuevo = result;
             }
             Some(FrameInput::RgbaReady) => {
+                state.sr.invalidar();
                 state.active_source = ActiveSource::Rgba;
                 shared.stats.rgba_presents.fetch_add(1, Ordering::Relaxed);
                 dirty = true;
@@ -627,16 +654,25 @@ fn render_thread(
             None => {}
         }
 
+        // Superresolución AMD del fotograma NV12 nuevo (si está pedida y amplía).
+        if nv12_nuevo {
+            if shared.amd_sr.load(Ordering::Relaxed) {
+                let zoom: sys::ZoomMode = (*shared.zoom.lock().unwrap()).into();
+                let video = texture_size_of(&state.nv12.texture).unwrap_or((0, 0));
+                let ventana = (state.d3d.width, state.d3d.height);
+                state.sr.procesar(&state.d3d.device, &state.d3d.context, &state.nv12, video, ventana, zoom);
+            } else {
+                state.sr.apagar();
+            }
+            shared.amd_sr_estado.store(state.sr.estado() as u8, Ordering::Relaxed);
+        }
+
         if follow_resized {
             // Nach Resize: Backbuffer ist leer → einmal sofort zeichnen, damit
             // kein schwarzes Flackern zwischen Resize und nächstem Frame bleibt.
             let zoom = *shared.zoom.lock().unwrap();
             let zoom_factor = *shared.zoom_factor.lock().unwrap();
-            let source = match state.active_source {
-                ActiveSource::Nv12 => DrawSource::Nv12(&state.nv12.srv_y, &state.nv12.srv_uv),
-                ActiveSource::Rgba => DrawSource::Rgba(&state.rgba.srv),
-            };
-            let desc = active_texture_size(state).unwrap_or((1280, 720));
+            let (source, desc) = current_source(state);
             let _ = sys::draw_and_present(
                 &state.d3d,
                 &state.shaders,
@@ -679,14 +715,11 @@ fn render_thread(
             let started = Instant::now();
             let zoom = *shared.zoom.lock().unwrap();
             let zoom_factor = *shared.zoom_factor.lock().unwrap();
-            let source = match state.active_source {
-                ActiveSource::Nv12 => DrawSource::Nv12(&state.nv12.srv_y, &state.nv12.srv_uv),
-                ActiveSource::Rgba => DrawSource::Rgba(&state.rgba.srv),
-            };
             // Video-Auflösung für den Letterbox-Viewport aus der Input-Textur
             // der AKTUELLEN Quelle (RGBA-Pfad: die BGRA-Interop-Textur — nicht
-            // die NV12-Textur, die im Interop-Modus nie Frames sieht).
-            let desc = active_texture_size(state).unwrap_or((1280, 720));
+            // die NV12-Textur, die im Interop-Modus nie Frames sieht; mit
+            // superresolución AMD: su salida).
+            let (source, desc) = current_source(state);
             let sync_interval = shared.vsync.load(Ordering::Relaxed) as u32;
             // RGBA-Quelle: Zeichnen+Present unter interop_lock — der Media-
             // Thread schreibt JEDEN Frame per CUDA-Interop in DIESE Textur;
@@ -841,6 +874,21 @@ fn active_texture_size(state: &RenderState) -> Option<(u32, u32)> {
     }
 }
 
+/// Qué dibujar y con qué tamaño: la salida de la superresolución AMD si el último fotograma
+/// pasó por ella; si no, la textura de la fuente activa.
+fn current_source(state: &RenderState) -> (DrawSource<'_>, (u32, u32)) {
+    if state.active_source == ActiveSource::Nv12 {
+        if let Some(sr) = state.sr.fuente() {
+            return sr;
+        }
+    }
+    let source = match state.active_source {
+        ActiveSource::Nv12 => DrawSource::Nv12(&state.nv12.srv_y, &state.nv12.srv_uv),
+        ActiveSource::Rgba => DrawSource::Rgba(&state.rgba.srv),
+    };
+    (source, active_texture_size(state).unwrap_or((1280, 720)))
+}
+
 fn recreate_nv12(state: &mut RenderState, w: u32, h: u32) -> SysResult<()> {
     let nv12 = sys::create_nv12_texture(&state.d3d.device, w, h)?;
     state.nv12 = nv12;
@@ -890,6 +938,7 @@ fn build_state(hwnd: HWND, video_w: u32, video_h: u32) -> SysResult<RenderState>
     let rgba = sys::create_rgba_texture(&d3d.device, video_w, video_h)
         .map_err(|e| SysError::Message(format!("create_rgba_texture: {e}")))?;
     Ok(RenderState {
+        sr: amd_sr::SuperResolucion::new(),
         d3d,
         shaders,
         nv12,

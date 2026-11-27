@@ -319,7 +319,16 @@ pub(crate) fn sections(
     ));
 
     let vsr = s.nv_vsr_enabled();
+    let amd_sr = s.amd_vsr_enabled();
     let mut vsr_section = Section::new(t!("settings.video.section_vsr"));
+    vsr_section.push(toggle_row(
+        "video-amd-vsr",
+        t!("settings.video.amd_sr"),
+        Some(t!("settings.video.amd_sr_desc")),
+        "amd radeon videosr fsr upscale sharp escalado nitido nítido superresolucion superresolución",
+        true,
+        amd_sr,
+    ));
     vsr_section.push(toggle_row(
         "video-nv-vsr",
         t!("settings.video.vsr"),
@@ -396,7 +405,7 @@ pub(crate) fn sections(
         t!("settings.video.vsr_badge"),
         Some(t!("settings.video.vsr_badge_desc")),
         "vsr badge indicator overlay hud insignia indicador",
-        vsr,
+        vsr || amd_sr,
         s.show_vsr_badge(),
     ));
     vsr_section.push(super::info_row(

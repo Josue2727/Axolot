@@ -992,6 +992,8 @@ impl Settings {
 
     acc_int!(reorder_timeout_ms, set_reorder_timeout_ms, "settings/av_reorder_timeout_ms", 16);
     acc_bool!(nv_vsr_enabled, set_nv_vsr_enabled, "settings/nv_vsr", false);
+    // Extra: superresolución AMD (AMF VideoSR) en el sink de GPU; solo hace algo con Radeon.
+    acc_bool!(amd_vsr_enabled, set_amd_vsr_enabled, "settings/amd_vsr", false);
     acc_int!(nv_vsr_scale, set_nv_vsr_scale, "settings/nv_vsr_scale", 0);
     acc_string!(nv_vsr_sdk_path, set_nv_vsr_sdk_path, "settings/nv_vsr_sdk_path");
 

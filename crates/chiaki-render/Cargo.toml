@@ -9,6 +9,7 @@ thiserror.workspace = true
 tracing.workspace = true
 chiaki-core.workspace = true
 chiaki-media.workspace = true
+chiaki-amf = { path = "../chiaki-amf" }
 gpui = "0.2.2"
 # RenderImage-Baukasten: `image::Frame`/`RgbaImage` muessen typidentisch mit der
 # von gpui 0.2.2 verwendeten `image`-Version (0.25.x) sein (kein Re-Export durch gpui).
