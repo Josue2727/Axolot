@@ -2444,7 +2444,11 @@ struct MediaTimings {
                                 // Render-Thread läuft in Einreihenfolge vor
                                 // jeder späteren Decode-Nutzung derselben
                                 // Surface (DecodedFrame-Vertrag).
-                                unsafe { gpu.submit_d3d11(texture, subresource) };
+                                // Extra: con el tamaño real (sin las filas de relleno de la
+                                // superficie: HEVC 1080p llega en 1920×1152).
+                                unsafe {
+                                    gpu.submit_d3d11_tam(texture, subresource, frame.width, frame.height)
+                                };
                                 presented_gpu = true;
                             }
                         }

@@ -80,6 +80,10 @@ enum FrameInput {
     D3d11 {
         texture: *mut std::os::raw::c_void,
         array_index: u32,
+        /// Extra: tamaño real del video. La superficie del decodificador está alineada (HEVC:
+        /// 1080 → 1152 filas); sin esto se dibujaban las filas de relleno y en 4K el video
+        /// quedaba en 3600×2160 con bandas.
+        tam: Option<(u32, u32)>,
     },
     /// Interop-Schreibvorgang abgeschlossen — RGBA-Textur zeichnen.
     RgbaReady,
@@ -242,7 +246,27 @@ impl GpuSinkHandle {
         }
         {
             let mut slot = self.shared.slot.lock().unwrap();
-            if slot.replace(FrameInput::D3d11 { texture, array_index }).is_some() {
+            if slot.replace(FrameInput::D3d11 { texture, array_index, tam: None }).is_some() {
+                self.shared.stats.frames_dropped.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        self.wake();
+    }
+
+    /// Extra: como [`GpuSinkHandle::submit_d3d11`], con el tamaño real del video (`ancho`×`alto`
+    /// del fotograma decodificado): se copia y se dibuja solo eso, sin las filas de relleno de la
+    /// superficie del decodificador.
+    ///
+    /// # Safety
+    /// La misma que [`GpuSinkHandle::submit_d3d11`].
+    pub unsafe fn submit_d3d11_tam(&self, texture: *mut std::os::raw::c_void, array_index: u32, ancho: u32, alto: u32) {
+        if self.shared.stopping.load(Ordering::Relaxed) {
+            return;
+        }
+        {
+            let mut slot = self.shared.slot.lock().unwrap();
+            let tam = Some((ancho, alto));
+            if slot.replace(FrameInput::D3d11 { texture, array_index, tam }).is_some() {
                 self.shared.stats.frames_dropped.fetch_add(1, Ordering::Relaxed);
             }
         }
@@ -670,8 +694,8 @@ fn render_thread(
                 dirty |= result;
                 nv12_nuevo = result;
             }
-            Some(FrameInput::D3d11 { texture, array_index }) => {
-                let result = handle_d3d11_frame(&shared, state, texture, array_index);
+            Some(FrameInput::D3d11 { texture, array_index, tam }) => {
+                let result = handle_d3d11_frame(&shared, state, texture, array_index, tam);
                 dirty |= result;
                 nv12_nuevo = result;
             }
@@ -890,6 +914,7 @@ fn handle_d3d11_frame(
     state: &mut RenderState,
     texture: *mut std::os::raw::c_void,
     array_index: u32,
+    tam: Option<(u32, u32)>, // Extra: tamaño real del video (sin el relleno de la superficie)
 ) -> bool {
     use windows::core::Interface;
     // Textur-Größe an die Quelltextur angleichen (Fall: Session-Wechsel).
@@ -897,8 +922,14 @@ fn handle_d3d11_frame(
         unsafe { Interface::from_raw(texture.cast()) };
     let mut desc = windows::Win32::Graphics::Direct3D11::D3D11_TEXTURE2D_DESC::default();
     unsafe { src.GetDesc(&mut desc) };
-    if texture_size_of(&state.nv12.texture) != Some((desc.Width, desc.Height)) {
-        if let Err(err) = recreate_nv12(state, desc.Width, desc.Height) {
+    // Extra: la textura propia mide lo que el video, no la superficie alineada (copy_d3d11_nv12
+    // copia lo que cabe: la parte de arriba a la izquierda).
+    let (w, h) = match tam {
+        Some((w, h)) if w >= 2 && h >= 2 => (w.min(desc.Width) & !1, h.min(desc.Height) & !1),
+        _ => (desc.Width, desc.Height),
+    };
+    if texture_size_of(&state.nv12.texture) != Some((w, h)) {
+        if let Err(err) = recreate_nv12(state, w, h) {
             tracing::error!("GPU-Sink: NV12-Textur-Rebuild fehlgeschlagen: {err}");
             std::mem::forget(src); // Leihe — kein Release.
             return false;
