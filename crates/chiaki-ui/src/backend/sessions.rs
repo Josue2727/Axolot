@@ -280,6 +280,8 @@ pub(crate) struct MediaSettings {
     pub nv_vsr: bool,
     /// Extra: `settings/amd_vsr` — superresolución AMD en el sink de GPU (solo Radeon).
     pub amd_vsr: bool,
+    /// Extra: `settings/amd_frc` — fluidez AMD en el sink de GPU (solo Radeon).
+    pub amd_frc: bool,
     /// Extra: `settings/nv_rtx_vsr` / `settings/nv_rtx_hdr` — RTX Video del driver NVIDIA en el
     /// sink de GPU, ya cruzado con lo que tiene esta PC (sin NVIDIA quedan en `false`).
     pub rtx_vsr: bool,
@@ -373,6 +375,7 @@ impl MediaSettings {
             hw_backend: hw,
             nv_vsr,
             amd_vsr: settings.amd_vsr_enabled(),
+            amd_frc: settings.amd_frc_enabled(), // Extra
             rtx_vsr, // Extra
             rtx_hdr, // Extra
             nv_vsr_scale,
@@ -1003,6 +1006,8 @@ impl SessionManager {
                     amd_sr: media.amd_vsr && !media.nv_vsr,
                     rtx_vsr: media.rtx_vsr, // Extra
                     rtx_hdr: media.rtx_hdr, // Extra
+                    // Extra: la fluidez AMD también va sobre NV12.
+                    fluidez: media.amd_frc && !media.nv_vsr,
                 };
                 match chiaki_render::gpu_sink::GpuSink::new(GPUI_WINDOW_TITLE, video_size, sink_config) {
                     Ok(sink) => {

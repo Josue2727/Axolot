@@ -43,6 +43,7 @@
 mod d3d;
 mod error;
 mod frc;
+pub mod ritmo;
 mod sys;
 mod videosr;
 
@@ -52,6 +53,7 @@ use std::sync::{Arc, Mutex};
 
 pub use error::{descripcion_resultado, nombre_resultado, Error};
 pub use frc::Frc;
+pub use ritmo::{Paso, Ritmo};
 pub use videosr::{AlgoritmoSr, VideoSr};
 
 use error::comprobar;

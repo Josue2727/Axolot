@@ -57,6 +57,7 @@ haptics_rumble = "振動で代替"
 off = "オフ"
 live = "ストリーミング"
 live_fake = "ストリーミング（FAKE）"
+fluidez = "AMDなめらか表示 · {de} → {a} fps"
 
 [stream.panel]
 title = "ストリーミングパネル"

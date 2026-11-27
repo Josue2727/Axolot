@@ -333,12 +333,7 @@ fn crear(
 /// `true` al terminar, también si falló (la creación real dirá por qué).
 fn calentar(device: &ID3D11Device) -> Arc<AtomicBool> {
     let listo = Arc::new(AtomicBool::new(false));
-    let luid = device
-        .cast::<IDXGIDevice>()
-        .and_then(|d| unsafe { d.GetAdapter() })
-        .and_then(|a| unsafe { a.GetDesc() })
-        .map(|d| d.AdapterLuid)
-        .ok();
+    let luid = luid_de(device);
     let bandera = Arc::clone(&listo);
     let hilo = std::thread::Builder::new()
         .name("videosr-amd".into())
@@ -365,6 +360,16 @@ fn calentar(device: &ID3D11Device) -> Arc<AtomicBool> {
         listo.store(true, Ordering::Release);
     }
     listo
+}
+
+/// LUID del adaptador de `device` (para crear otro dispositivo en la misma GPU).
+pub(crate) fn luid_de(device: &ID3D11Device) -> Option<LUID> {
+    device
+        .cast::<IDXGIDevice>()
+        .and_then(|d| unsafe { d.GetAdapter() })
+        .and_then(|a| unsafe { a.GetDesc() })
+        .map(|d| d.AdapterLuid)
+        .ok()
 }
 
 /// Un dispositivo D3D11 (11.1 si se puede) en el adaptador `luid`, o en el predeterminado.

@@ -47,7 +47,7 @@ an official app (see [Disclaimer](#disclaimer)).
 | | |
 |---|---|
 | **Capture-card viewer** | Shows a USB HDMI capture card in a low-latency window, with a quick menu (Tab, or Select + RB on a controller). The menu, notices and stats are only visible to you: they never show up in OBS or Discord. |
-| **AMD smoothness (F6)** | On AMD Radeon cards, AMD FRC adds in-between frames in the capture-card viewer, so 30 fps games look like 60 and 60 like 120. It costs half a frame of delay and is off by default. |
+| **AMD smoothness (F6)** | On AMD Radeon cards, AMD FRC adds in-between frames in Remote Play and in the capture-card viewer, so 30 fps games look like 60, and 60 like 120 if your monitor reaches 120 Hz. It costs half a frame of delay, doesn't work with HDR and is off by default. |
 | **Sharper, truer picture** | On a 1440p or 4K screen, Radeon cards can upscale the stream with AMD VideoSR, and GeForce RTX cards can upscale Remote Play and the capture card with **NVIDIA RTX Video Super Resolution** (F7 in the viewer) and turn them into HDR with **RTX Video HDR** (F8), using only the driver. The capture-card viewer has AMD FidelityFX CAS sharpening (F5). Both viewers get correct chroma placement and smooth scaling. See [docs/NVIDIA.md](docs/NVIDIA.md). |
 | **Tuned to your PC** | The first time it opens, it looks at what your PC can do (your graphics card's video decoder, the processor, the memory, the screen and whether you're on cable or Wi-Fi) and picks resolution, fps, codec and upscaling, from a 2012 PC to a current one. It doesn't touch what you already changed; Settings → Stream → «Set up for this PC» does it again. |
 | **Controller mode** | While you watch the capture card, the controller on your PC reaches the console through Remote Play with the video turned off. |
@@ -177,6 +177,9 @@ or a front-panel port.
 - Playing 1080p on a bigger screen? The PS5 streams at most 1080p, so upscale it on the PC: with a
   Radeon, **Settings → Video → AMD VideoSR**; with a GeForce RTX, **Settings → Video → NVIDIA RTX
   Video Super Resolution** (and RTX Video HDR on an HDR screen). See [docs/NVIDIA.md](docs/NVIDIA.md).
+- A 30 fps game? With a Radeon, **F6** during the stream (or **Settings → Video → AMD
+  smoothness**) adds in-between frames so it looks like 60. It adds about 17 ms of delay: turn it
+  off for competitive matches.
 
 **Capture-card viewer keys**
 

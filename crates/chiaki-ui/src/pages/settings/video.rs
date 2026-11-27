@@ -358,6 +358,17 @@ pub(crate) fn sections(
         amd_sr,
     ));
     vsr_section.push(info_row(&estado_amd(gpu), "amd status estado radeon listo")); // Extra
+    // Extra: fluidez AMD (imágenes intermedias con AMF FRC; F6 durante el stream).
+    let amd_frc = s.amd_frc_enabled();
+    vsr_section.push(toggle_row_with(
+        "video-amd-frc",
+        t!("settings.video.amd_frc"),
+        Some(t!("settings.video.amd_frc_desc")),
+        "amd radeon fluidez smoothness frame generation interpolation interpolacion interpolación frc fps fluido 60 120",
+        true,
+        amd_frc,
+        |v, s| s.set_amd_frc_enabled(v),
+    ));
     vsr_section.push(toggle_row(
         "video-nv-vsr",
         t!("settings.video.vsr"),
@@ -434,7 +445,7 @@ pub(crate) fn sections(
         t!("settings.video.vsr_badge"),
         Some(t!("settings.video.vsr_badge_desc")),
         "vsr badge indicator overlay hud insignia indicador",
-        vsr || amd_sr || rtx_vsr || rtx_hdr, // Extra: RTX Video
+        vsr || amd_sr || rtx_vsr || rtx_hdr || amd_frc, // Extra: RTX Video y fluidez AMD
         s.show_vsr_badge(),
     ));
     vsr_section.push(super::info_row(

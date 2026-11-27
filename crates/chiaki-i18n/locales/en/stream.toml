@@ -57,6 +57,7 @@ haptics_rumble = "Rumble fallback"
 off = "off"
 live = "Stream"
 live_fake = "Stream (FAKE)"
+fluidez = "AMD smoothness · {de} → {a} fps"
 
 [stream.panel]
 title = "Stream panel"

@@ -57,6 +57,7 @@ haptics_rumble = "改用震动"
 off = "关"
 live = "串流"
 live_fake = "串流（模拟）"
+fluidez = "AMD 流畅度 · {de} → {a} fps"
 
 [stream.panel]
 title = "串流面板"

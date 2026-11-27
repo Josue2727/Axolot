@@ -242,12 +242,16 @@ pub fn debug_line(text: &str) -> gpui::AnyElement {
 }
 
 /// VSR-Badge oben rechts: „● NVIDIA VSR · 2x" (grün) solange VSR aktiv
-/// (Extra: „● AMD VideoSR" mit der superresolución AMD, „● RTX VSR · HDR" con RTX Video).
+/// (Extra: „● AMD VideoSR" mit der superresolución AMD, „● RTX VSR · HDR" con RTX Video,
+/// „● Fluidez AMD · 30 → 60 fps" con la fluidez AMD).
 pub fn vsr_badge(snap: &StreamSnapshot) -> Option<gpui::AnyElement> {
-    if !(snap.vsr_active || snap.amd_sr_active || snap.rtx.activa()) || !snap.vsr_badge_wanted {
+    let escalado = snap.vsr_active || snap.amd_sr_active || snap.rtx.activa();
+    if !(escalado || snap.fluidez.is_some()) || !snap.vsr_badge_wanted {
         return None;
     }
-    let label = if let Some(rtx) = snap.rtx.etiqueta() {
+    let label = if !escalado {
+        String::new()
+    } else if let Some(rtx) = snap.rtx.etiqueta() {
         format!("● {rtx}")
     } else if !snap.vsr_active {
         "● AMD VideoSR".to_string()
@@ -255,6 +259,18 @@ pub fn vsr_badge(snap: &StreamSnapshot) -> Option<gpui::AnyElement> {
         format!("● NVIDIA VSR · {}x", snap.vsr_scale / 100)
     } else {
         "● NVIDIA VSR".to_string()
+    };
+    // Extra: fluidez AMD.
+    let label = match snap.fluidez {
+        Some((de, a)) => {
+            let fluidez = t!("stream.hud.fluidez", de = de, a = a);
+            if label.is_empty() {
+                format!("● {fluidez}")
+            } else {
+                format!("{label} · {fluidez}")
+            }
+        }
+        None => label,
     };
     Some(
         div()

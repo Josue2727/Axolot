@@ -37,6 +37,8 @@
 //!   Pfad ([`crate::presenter::VideoPresenter`]) zurückzufallen.
 
 pub mod amd_sr;
+// Extra: fluidez AMD (imágenes intermedias con AMF FRC).
+pub mod fluidez;
 // Extra: RTX Video (superresolución y HDR del driver NVIDIA).
 pub mod rtx;
 pub mod sys;
@@ -151,11 +153,22 @@ pub struct GpuSinkConfig {
     pub rtx_vsr: bool,
     /// Extra: RTX Video HDR (`settings/nv_rtx_hdr`), cuando el monitor de la ventana está en HDR.
     pub rtx_hdr: bool,
+    /// Extra: fluidez AMD (`settings/amd_frc`): imágenes intermedias con AMF FRC; solo hace algo
+    /// con una Radeon. Ver [`fluidez`].
+    pub fluidez: bool,
 }
 
 impl Default for GpuSinkConfig {
     fn default() -> Self {
-        GpuSinkConfig { vsync: false, paced: false, frame_period_us: 16_667, amd_sr: false, rtx_vsr: false, rtx_hdr: false }
+        GpuSinkConfig {
+            vsync: false,
+            paced: false,
+            frame_period_us: 16_667,
+            amd_sr: false,
+            rtx_vsr: false,
+            rtx_hdr: false,
+            fluidez: false,
+        }
     }
 }
 
@@ -190,6 +203,11 @@ struct SinkShared {
     rtx_hdr: AtomicBool,
     /// Extra: [`rtx::EstadoRtx`] como u8, para el HUD.
     rtx_estado: AtomicU8,
+    /// Extra: fluidez AMD pedida (ver [`GpuSinkConfig::fluidez`]), su
+    /// [`fluidez::EstadoFluidez`] como u8 y las imágenes distintas por segundo, para el HUD.
+    fluidez: AtomicBool,
+    fluidez_estado: AtomicU8,
+    fluidez_fps: AtomicU32,
     stats: SinkStats,
     lost: AtomicBool,
     stopping: AtomicBool,
@@ -372,6 +390,20 @@ impl GpuSinkHandle {
         rtx::EstadoRtx::desde_u8(self.shared.rtx_estado.load(Ordering::Relaxed))
     }
 
+    /// Extra: fluidez AMD encendida o apagada (vale desde el siguiente fotograma).
+    pub fn set_fluidez(&self, activa: bool) {
+        self.shared.fluidez.store(activa, Ordering::Relaxed);
+    }
+
+    /// Extra: qué está haciendo la fluidez AMD y cuántas imágenes distintas por segundo llegan
+    /// (0 si aún no se sabe).
+    pub fn fluidez(&self) -> (fluidez::EstadoFluidez, u32) {
+        (
+            fluidez::EstadoFluidez::desde_u8(self.shared.fluidez_estado.load(Ordering::Relaxed)),
+            self.shared.fluidez_fps.load(Ordering::Relaxed),
+        )
+    }
+
     /// Statistik-Snapshot über das Handle (der Owner-Sink darf schon gedroppt
     /// sein — die Zähler leben im Arc weiter).
     pub fn stats_values(&self) -> SinkStatsValues {
@@ -452,6 +484,9 @@ impl GpuSink {
             rtx_vsr: AtomicBool::new(config.rtx_vsr), // Extra
             rtx_hdr: AtomicBool::new(config.rtx_hdr), // Extra
             rtx_estado: AtomicU8::new(0),             // Extra
+            fluidez: AtomicBool::new(config.fluidez), // Extra
+            fluidez_estado: AtomicU8::new(0),         // Extra
+            fluidez_fps: AtomicU32::new(0),           // Extra
             stats: SinkStats::default(),
             lost: AtomicBool::new(false),
             stopping: AtomicBool::new(false),
@@ -541,6 +576,8 @@ impl Drop for GpuSink {
 
 /// Besitzende Objekte des Render-Threads.
 struct RenderState {
+    /// Extra: fluidez AMD (antes que el dispositivo, como `sr`).
+    fluidez: fluidez::Fluidez,
     /// Extra: RTX Video (antes que el dispositivo, como `sr`).
     rtx: rtx::RtxSink,
     /// Extra: si el monitor de la ventana está en HDR.
@@ -639,12 +676,19 @@ fn render_thread(
     let mut present_jitter_ema_us: u64 = 0;
     let mut present_dt_min_us: u64 = 0;
     let mut present_dt_max_us: u64 = 0;
+    // Extra: reloj de alta resolución para el fotograma real que va tras la intermedia.
+    let reloj = fluidez::Reloj::nuevo();
     'loop_: loop {
-        // Blockierend auf Nachrichten; WM_APP_FRAME/WM_TIMER/WM_APP_STOP.
-        if !sys::get_message(&mut msg) {
-            break; // WM_QUIT
-        }
-        sys::translate_and_dispatch(&msg);
+        // Blockierend auf Nachrichten; WM_APP_FRAME/WM_TIMER/WM_APP_STOP. Extra: con la fluidez
+        // AMD, también hasta la hora del fotograma real pendiente (`toca_real`).
+        let toca_real = match fluidez::esperar(&mut msg, state.fluidez.proximo(), reloj.as_ref()) {
+            fluidez::Espera::Salir => break, // WM_QUIT
+            fluidez::Espera::Plazo => true,
+            fluidez::Espera::Mensaje => {
+                sys::translate_and_dispatch(&msg);
+                false
+            }
+        };
         // Stop-Flag VOR dem Follow-Tick prüfen: der Tick (Overlay-Geometrie/
         // Z-Ordnung, sys::set_pos_below/hide_window/…) endet damit BEVOR der
         // Teardown das Overlay-Fenster (gpui) oder das Sink-Fenster anrührt;
@@ -652,9 +696,9 @@ fn render_thread(
         if shared.stopping.load(Ordering::Relaxed) {
             break 'loop_;
         }
-        let is_frame = msg.message == sys::WM_APP_FRAME;
-        let is_timer = msg.message == windows::Win32::UI::WindowsAndMessaging::WM_TIMER;
-        if !is_frame && !is_timer {
+        let is_frame = !toca_real && msg.message == sys::WM_APP_FRAME;
+        let is_timer = !toca_real && msg.message == windows::Win32::UI::WindowsAndMessaging::WM_TIMER;
+        if !is_frame && !is_timer && !toca_real {
             continue;
         }
 
@@ -668,7 +712,9 @@ fn render_thread(
         let mut follow_resized = false;
         {
             let d3d = &mut state.d3d;
-            match follow_tick(hwnd, &shared, d3d, &mut follow_visible) {
+            // Extra: a la hora del fotograma real, sin seguir al overlay (va justo).
+            let seguir = if toca_real { Ok(false) } else { follow_tick(hwnd, &shared, d3d, &mut follow_visible) };
+            match seguir {
                 Ok(resized) => {
                     follow_resized = resized;
                     if resized {
@@ -691,7 +737,7 @@ fn render_thread(
         // --- Frame verarbeiten (falls einer da ist).
         let mut dirty = false;
         let mut nv12_nuevo = false;
-        let input = shared.slot.lock().unwrap().take();
+        let input = if toca_real { None } else { shared.slot.lock().unwrap().take() };
         match input {
             Some(FrameInput::Cpu(frame)) => {
                 let result = handle_cpu_frame(&shared, state, frame);
@@ -706,6 +752,7 @@ fn render_thread(
             Some(FrameInput::RgbaReady) => {
                 state.sr.invalidar();
                 state.rtx.invalidar(); // Extra
+                state.fluidez.apagar(); // Extra
                 state.active_source = ActiveSource::Rgba;
                 shared.stats.rgba_presents.fetch_add(1, Ordering::Relaxed);
                 dirty = true;
@@ -713,20 +760,53 @@ fn render_thread(
             None => {}
         }
 
-        // Superresolución AMD del fotograma NV12 nuevo (si está pedida y amplía).
+        // Extra: fluidez AMD. Decide qué se muestra con el fotograma nuevo: él mismo, la
+        // intermedia (y él a la hora de `proximo`) o nada (repetido, con el real pendiente).
+        let mut mostrar = fluidez::Mostrar::Real;
         if nv12_nuevo {
+            let pq = chiaki_media::colorimetria::actual().pq;
+            if shared.fluidez.load(Ordering::Relaxed) && !pq && !rtx::es_p010(&state.nv12.texture) {
+                let video = texture_size_of(&state.nv12.texture).unwrap_or((0, 0));
+                let hz = state.fluidez.hz_monitor(hwnd);
+                mostrar = state.fluidez.llega(
+                    &state.d3d.device,
+                    &state.d3d.context,
+                    &state.shaders.vs,
+                    &state.nv12,
+                    video,
+                    hz,
+                );
+            } else {
+                state.fluidez.apagar();
+            }
+            shared.fluidez_estado.store(state.fluidez.estado() as u8, Ordering::Relaxed);
+            shared.fluidez_fps.store(state.fluidez.fps(), Ordering::Relaxed);
+            if mostrar == fluidez::Mostrar::Nada {
+                dirty = false;
+            }
+        }
+        if toca_real {
+            state.fluidez.toca();
+            dirty = true;
+        }
+
+        // Superresolución AMD del fotograma NV12 nuevo (si está pedida y amplía). Extra: o de lo
+        // que va a mostrar la fluidez AMD (la intermedia, o el fotograma real a su hora).
+        if (nv12_nuevo && mostrar != fluidez::Mostrar::Nada) || toca_real {
             // Extra: no con HDR10 (PQ): AMD VideoSR es para SDR.
             if shared.amd_sr.load(Ordering::Relaxed) && !chiaki_media::colorimetria::actual().pq {
                 let zoom: sys::ZoomMode = (*shared.zoom.lock().unwrap()).into();
                 let video = texture_size_of(&state.nv12.texture).unwrap_or((0, 0));
                 let ventana = (state.d3d.width, state.d3d.height);
-                state.sr.procesar(&state.d3d.device, &state.d3d.context, &state.nv12, video, ventana, zoom);
+                let fuente = state.fluidez.medio().unwrap_or(&state.nv12);
+                state.sr.procesar(&state.d3d.device, &state.d3d.context, fuente, video, ventana, zoom);
             } else {
                 state.sr.apagar();
             }
             shared.amd_sr_estado.store(state.sr.estado() as u8, Ordering::Relaxed);
+        }
 
-            // Extra: RTX Video (NVIDIA) del fotograma NV12 nuevo: superresolución si amplía y
+        if nv12_nuevo {            // Extra: RTX Video (NVIDIA) del fotograma NV12 nuevo: superresolución si amplía y
             // HDR10 si el monitor de la ventana está en HDR.
             let monitor_hdr = state.vigia.consultar(hwnd.0 as isize).is_some_and(|m| m.hdr);
             state.monitor_hdr = monitor_hdr;
@@ -792,7 +872,8 @@ fn render_thread(
             // (Abstand ≥ Periode) wird sofort präsentiert. Bewusst VOR dem
             // interop_lock: während des Wartens darf der Media-Thread den
             // nächsten Frame schreiben.
-            if shared.paced.load(Ordering::Relaxed) {
+            // Extra: con la fluidez AMD activa, el ritmo lo pone ella (intermedia y real).
+            if shared.paced.load(Ordering::Relaxed) && state.fluidez.estado() != fluidez::EstadoFluidez::Activa {
                 let period_us = shared.frame_period_us.load(Ordering::Relaxed).max(1_000) as u64;
                 let now = Instant::now();
                 let since_present = last_present
@@ -998,6 +1079,10 @@ fn current_source(state: &RenderState) -> (DrawSource<'_>, (u32, u32)) {
         if let (Some(sr), false) = (state.sr.fuente(), pq) {
             return sr;
         }
+        // Extra: la intermedia de la fluidez AMD, mientras se muestra.
+        if let (Some(medio), false) = (state.fluidez.fuente(), pq) {
+            return medio;
+        }
     }
     let source = match state.active_source {
         // Extra: HDR10 (PQ) en P010 o, por CPU, en NV12.
@@ -1064,6 +1149,7 @@ fn build_state(hwnd: HWND, video_w: u32, video_h: u32) -> SysResult<RenderState>
     let rgba = sys::create_rgba_texture(&d3d.device, video_w, video_h)
         .map_err(|e| SysError::Message(format!("create_rgba_texture: {e}")))?;
     Ok(RenderState {
+        fluidez: fluidez::Fluidez::new(),        // Extra
         rtx: rtx::RtxSink::new(),                 // Extra
         vigia: chiaki_nvidia::hdr::Vigia::new(), // Extra
         monitor_hdr: false,                      // Extra
