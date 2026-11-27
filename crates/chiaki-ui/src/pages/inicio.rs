@@ -204,16 +204,8 @@ pub(crate) fn abrir_clips(shell: &mut AppShell, cx: &mut Context<AppShell>) {
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .plus_clips_carpeta();
-    let carpeta = if elegida.trim().is_empty() {
-        chiaki_plus::obs::perfil()
-            .and_then(|p| p.carpeta)
-            .unwrap_or_else(|| {
-                std::path::PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default())
-                    .join("Videos")
-            })
-    } else {
-        std::path::PathBuf::from(elegida.trim())
-    };
+    // La elegida en Ajustes o la de OBS (o la carpeta Videos del sistema, la de fábrica de OBS).
+    let carpeta = chiaki_plus::carpetas::clips(Some(std::path::Path::new(elegida.trim())));
     if let Err(e) = chiaki_plus::grabacion::abrir_carpeta(&carpeta) {
         shell.push_toast(
             ToastData::new(ToastKind::Danger, t!("home.qa_clips"))
