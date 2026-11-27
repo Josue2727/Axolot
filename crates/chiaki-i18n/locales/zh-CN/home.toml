@@ -95,6 +95,7 @@ done_desc = "你可以随时在「设置 › 附加功能」中更改这些选�
 summary_language = "语言：{name}"
 summary_theme = "外观：{name}"
 summary_open = "Axolot 打开时：{name}"
+summary_video = "适合这台电脑的画面：{detail}"
 back = "上一步"
 next = "下一步"
 skip = "跳过"

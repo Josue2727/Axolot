@@ -22,6 +22,8 @@ members = [
     "crates/chiaki-xbox",
     # Extra: instalador de Windows (por usuario, sin administrador).
     "crates/axolot-setup",
+    # Extra: ajustes de stream según lo que puede hacer el PC.
+    "crates/chiaki-equipo",
 ]
 
 [workspace.package]
@@ -45,6 +47,7 @@ chiaki-plus = { path = "crates/chiaki-plus" }
 chiaki-captura = { path = "crates/chiaki-captura" }
 chiaki-nvidia = { path = "crates/chiaki-nvidia" }
 chiaki-xbox = { path = "crates/chiaki-xbox" }
+chiaki-equipo = { path = "crates/chiaki-equipo" }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "time"] }

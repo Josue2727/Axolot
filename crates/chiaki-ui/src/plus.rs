@@ -53,6 +53,110 @@ pub fn ajustes_gpu_recomendados(s: &mut chiaki_settings::Settings) {
     }
 }
 
+/// Extra: la primera vez (sin las claves guardadas), los ajustes de stream que le convienen a
+/// este PC: resolución, fps y códec según su decodificador, su pantalla y su red, la
+/// superresolución AMD con una Radeon… (ver `chiaki_equipo`). Solo rellena lo que el usuario
+/// nunca guardó; el botón «Ajustar para este PC» de Ajustes › Stream lo aplica todo.
+///
+/// Como `ajustes_gpu_recomendados`: en el hilo principal y antes de crear la ventana. Con
+/// todas las claves guardadas ni se mira el PC.
+pub fn ajustes_del_equipo(s: &mut chiaki_settings::Settings) {
+    if !chiaki_equipo::faltan(s) {
+        return;
+    }
+    let (r, cambios) = ajustar_al_equipo(s, false);
+    tracing::info!("plus: stream settings for this PC: {r:?}; changed: {cambios:?}");
+    if let Err(e) = s.save() {
+        tracing::warn!("plus: could not save the stream settings for this PC: {e}");
+    }
+}
+
+/// Mira el PC y escribe lo que le conviene (`todas`: también lo ya guardado). No guarda el
+/// archivo.
+pub fn ajustar_al_equipo(
+    s: &mut chiaki_settings::Settings,
+    todas: bool,
+) -> (chiaki_equipo::Recomendacion, Vec<chiaki_equipo::Cambio>) {
+    let mut e = chiaki_equipo::detectar();
+    e.whisper_gpu = chiaki_plus::subtitulos::disponible().is_some_and(|w| w.en_gpu());
+    let r = chiaki_equipo::recomendar(&e, &chiaki_equipo::Actual::de(s));
+    let cambios = chiaki_equipo::aplicar(s, &r, todas);
+    (r, cambios)
+}
+
+fn resolucion_txt(r: chiaki_settings::settings::ResolutionPreset) -> &'static str {
+    use chiaki_settings::settings::ResolutionPreset;
+    match r {
+        ResolutionPreset::P360 => "360p",
+        ResolutionPreset::P540 => "540p",
+        ResolutionPreset::P720 => "720p",
+        ResolutionPreset::P1080 => "1080p",
+    }
+}
+
+/// «1080p · 60 fps · H.265»: lo principal del video (bienvenida y avisos).
+pub fn resumen_video(
+    res: chiaki_settings::settings::ResolutionPreset,
+    fps: chiaki_settings::settings::FpsPreset,
+    codec: chiaki_settings::settings::Codec,
+) -> String {
+    use chiaki_settings::settings::Codec;
+    let codec = match codec {
+        Codec::H264 => "H.264",
+        Codec::H265 => "H.265",
+        Codec::H265Hdr => "H.265 HDR",
+    };
+    format!("{} · {} fps · {codec}", resolucion_txt(res), fps as i32)
+}
+
+/// El aviso de «Ajustar para este PC»: qué quedó (título) y, si la resolución no llegó a
+/// 1080p, por qué (mensaje).
+pub fn aviso_del_equipo(
+    r: &chiaki_equipo::Recomendacion,
+    cambio: bool,
+) -> (String, Option<String>) {
+    use chiaki_equipo::Limite;
+    let mut partes = vec![resumen_video(r.resolucion_local, r.fps, r.codec_local)];
+    if r.amd_sr {
+        partes.push("AMD VideoSR".to_owned());
+    }
+    if r.rtx_vsr {
+        partes.push("RTX Video".to_owned());
+    }
+    if r.subtitulos == Some(false) {
+        partes.push(t!("settings.stream.auto_no_subtitles").to_owned());
+    }
+    let detail = partes.join(" · ");
+    let titulo = if cambio {
+        t!("settings.stream.auto_done", detail = detail)
+    } else {
+        t!("settings.stream.auto_same", detail = detail)
+    };
+    let res = resolucion_txt(r.resolucion_local);
+    let motivo = match r.limite {
+        Limite::Ninguno => None,
+        Limite::Pantalla { ancho, alto } => Some(t!(
+            "settings.stream.auto_limit_display",
+            res = res,
+            w = ancho,
+            h = alto
+        )),
+        Limite::WiFi { mbps } => Some(t!(
+            "settings.stream.auto_limit_wifi",
+            res = res,
+            mbps = mbps
+        )),
+        Limite::Memoria { mib } => Some(t!(
+            "settings.stream.auto_limit_memory",
+            res = res,
+            gb = mib.div_ceil(1024)
+        )),
+        Limite::Procesador { .. } => Some(t!("settings.stream.auto_limit_cpu", res = res)),
+        Limite::Grafica => Some(t!("settings.stream.auto_limit_gpu", res = res)),
+    };
+    (titulo, motivo)
+}
+
 /// `axolot --conectar <consola>`: al abrir, ir directo al stream de esa consola (acceso
 /// directo «Jugar PS5»). Vale el apodo registrado (PS5-123) o una IP.
 pub fn conectar_al_abrir(consola: String) {

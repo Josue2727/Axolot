@@ -95,6 +95,7 @@ done_desc = "You can change all of this whenever you want in Settings › Extras
 summary_language = "Language: {name}"
 summary_theme = "Look: {name}"
 summary_open = "When Axolot opens: {name}"
+summary_video = "Video for your PC: {detail}"
 back = "Back"
 next = "Next"
 skip = "Skip"

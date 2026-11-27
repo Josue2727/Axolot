@@ -108,6 +108,43 @@ pub(crate) fn sections(
         ])
     };
 
+    // Extra: resolución, fps, códec y extras según lo que puede hacer este PC.
+    let mut pc = Section::new(t!("settings.stream.section_pc"));
+    pc.push(super::action_row(
+        "stream-auto-pc",
+        t!("settings.stream.auto"),
+        Some(t!("settings.stream.auto_desc")),
+        "auto pc hardware gpu detect recommended ajustar automatico automático equipo recomendado tarjeta grafica gráfica",
+        true,
+        t!("settings.stream.auto_button"),
+        false,
+        |shell, cx| {
+            use crate::components::{ToastData, ToastKind};
+            let settings = shell.backend.settings().clone();
+            let mut s = settings.lock().unwrap_or_else(|e| e.into_inner());
+            let (r, cambios) = crate::plus::ajustar_al_equipo(&mut s, true);
+            let guardado = s.save();
+            drop(s);
+            tracing::info!("plus: set up for this PC: {r:?}; changed: {cambios:?}");
+            let toast = match guardado {
+                Ok(()) => {
+                    let (titulo, motivo) = crate::plus::aviso_del_equipo(&r, !cambios.is_empty());
+                    let toast = ToastData::new(ToastKind::Success, titulo)
+                        .timeout(std::time::Duration::from_secs(8));
+                    match motivo {
+                        Some(m) => toast.message(m),
+                        None => toast,
+                    }
+                }
+                Err(e) => ToastData::new(
+                    ToastKind::Danger,
+                    t!("settings.stream.auto_save_failed", error = e),
+                ),
+            };
+            shell.push_toast(toast, cx);
+        },
+    ));
+
     let mut target = Section::new(t!("settings.stream.section_target"));
     target.push(ui_select_row(
         "stream-target",
@@ -172,6 +209,7 @@ pub(crate) fn sections(
         bitrate_local,
         AUTO_BITRATES[resolution_index(resolution_value(res_local))],
         is_ps5,
+        false,
     ));
     local.push(select_row(
         "stream-codec-local",
@@ -242,6 +280,7 @@ pub(crate) fn sections(
         bitrate_remote,
         AUTO_BITRATES[resolution_index(resolution_value(res_remote))],
         is_ps5,
+        true,
     ));
     remote.push(select_row(
         "stream-codec-remote",
@@ -267,11 +306,18 @@ pub(crate) fn sections(
         "local remote explanation lan internet remoto red casa",
     ));
 
-    vec![target, local, remote, notes]
+    vec![pc, target, local, remote, notes]
 }
 
 /// Bitrate-Slider (2..100 Mbps, Anzeige „Auto (n Mbps)“ bei 0).
-fn bitrate_row(id: &'static str, current_kbps: u64, auto_kbps: u64, is_ps5: bool) -> super::SRow {
+// Extra: `remote` (antes el deslizador de «Remoto» guardaba en la clave de «Local»).
+fn bitrate_row(
+    id: &'static str,
+    current_kbps: u64,
+    auto_kbps: u64,
+    is_ps5: bool,
+    remote: bool,
+) -> super::SRow {
     let value = if current_kbps != 0 { current_kbps } else { auto_kbps } as f64 / 1000.0;
     let value_text = if current_kbps != 0 {
         t!("settings.stream.bitrate_mbps", n = current_kbps / 1000)
@@ -291,10 +337,11 @@ fn bitrate_row(id: &'static str, current_kbps: u64, auto_kbps: u64, is_ps5: bool
         value_text,
         move |v, s| {
             let kbps = (v * 1000.0).round() as u64;
-            if is_ps5 {
-                s.set_bitrate_local_ps5(kbps);
-            } else {
-                s.set_bitrate_local_ps4(kbps);
+            match (is_ps5, remote) {
+                (true, false) => s.set_bitrate_local_ps5(kbps),
+                (true, true) => s.set_bitrate_remote_ps5(kbps),
+                (false, false) => s.set_bitrate_local_ps4(kbps),
+                (false, true) => s.set_bitrate_remote_ps4(kbps),
             }
         },
     )
