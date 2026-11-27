@@ -2,7 +2,7 @@
 #
 #   pwsh scripts\linux-vm\crear-vm.ps1 -Distro debian13 -Imagen C:\VMs\axolot-linux-debian13\descarga\disk.raw
 #
-# Reglas de esta PC (ver docs/linux/pruebas.md):
+# Reglas de esta PC:
 # - Las VMs van en C:\VMs\axolot-linux-<distro>, nunca en P: (WinBtrfs se bloquea con los VDI).
 # - Solo red NAT, con un reenvío de puerto de 127.0.0.1 al SSH del invitado.
 # - VirtualBox corre sobre WHP: 4 vCPU, BIOS (el EFI a veces se traba al reiniciar), sin USB y
