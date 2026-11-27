@@ -81,13 +81,11 @@ pub struct AppShell {
 
 impl AppShell {
     pub fn new(backend: Backend, cx: &mut Context<Self>) -> Self {
-        crate::theme::usar(
-            &backend
-                .settings()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .plus_tema(),
-        );
+        {
+            let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
+            crate::theme::usar(&s.plus_tema());
+            crate::fondos::usar(&s.plus_fondo());
+        }
         let rail_focus = (0..Route::nav_items().len()).map(|_| cx.focus_handle()).collect();
         // FAKE-Stream-Smoke (StreamView-Agent): mit `CHIAKI_UI_FAKE_STREAM=1`
         // startet die App direkt in der Stream-Ansicht (Testpattern ohne
@@ -477,22 +475,25 @@ impl Render for AppShell {
                     .relative()
                     .flex_1()
                     .overflow_hidden()
-                    .when(matches!(self.route, Route::Home), |el| {
+                    .when_some(
+                        matches!(self.route, Route::Home)
+                            .then(crate::fondos::actual)
+                            .and_then(|f| Some((f.ruta?, f.opacidad))),
+                        |el, (ruta, opacidad)| {
                         // Das Artwork gehört zur Home-Landing (Prototyp) —
                         // auf Arbeitsseiten (Settings etc.) bleibt der
                         // Hintergrund ruhig wegen der Textdichte.
+                        // Extra: el fondo se elige en Extras → Apariencia.
                         el.child(
                             div()
                                 .absolute()
                                 .inset_0()
                                 .child(
-                                    gpui::img(icons::image_paths::BG_SWOOSH)
+                                    gpui::img(ruta)
                                         .size_full()
                                         .object_fit(gpui::ObjectFit::Cover)
-                                        // Zusätzlich leicht abgedimmt: das
-                                        // Asset ist vorgeblurt, die Deckkraft
-                                        // hält den Hintergrund dezent.
-                                        .opacity(0.7),
+                                        // Abgedimmt, damit der Text lesbar bleibt.
+                                        .opacity(opacidad),
                                 ),
                         )
                     })

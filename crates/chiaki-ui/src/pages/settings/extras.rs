@@ -58,6 +58,22 @@ pub(crate) fn sections(
             s.set_plus_tema(v.to_string());
         },
     ));
+    apariencia.push(select_row(
+        "plus-fondo",
+        t!("settings.extras.background"),
+        Some(t!("settings.extras.background_desc")),
+        "fondo inicio imagen pantalla wallpaper background home atardecer xochimilco neon olas pantano baldosa",
+        true,
+        crate::fondos::FONDOS
+            .iter()
+            .map(|f| SelectOption::new(f.id, chiaki_i18n::t(f.nombre)))
+            .collect(),
+        crate::fondos::actual().id,
+        |v, s| {
+            crate::fondos::usar(v);
+            s.set_plus_fondo(v.to_string());
+        },
+    ));
     let mut idiomas = vec![SelectOption::new("auto", chiaki_i18n::t!("language.auto"))];
     idiomas.extend(
         chiaki_i18n::idiomas()

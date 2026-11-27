@@ -92,6 +92,13 @@ pub mod image_paths {
     pub const BG_SWOOSH: &str = "images/bg-swoosh.png";
     pub const PS5: &str = "images/ps5.png";
     pub const LOGO: &str = "images/logo.png";
+    // Extra: fondos de Inicio (ver `crate::fondos`).
+    pub const FONDO_ATARDECER: &str = "images/fondos/atardecer.png";
+    pub const FONDO_XOCHIMILCO: &str = "images/fondos/xochimilco.png";
+    pub const FONDO_NEON: &str = "images/fondos/neon.png";
+    pub const FONDO_OLAS: &str = "images/fondos/olas.png";
+    pub const FONDO_PANTANO: &str = "images/fondos/pantano.png";
+    pub const FONDO_BALDOSA: &str = "images/fondos/baldosa.png";
 }
 
 static IMAGE_BG_SWOOSH: &[u8] = include_bytes!("../assets/bg-swoosh.png");
@@ -103,6 +110,12 @@ pub static IMAGES: &[(&str, &[u8])] = &[
     (image_paths::BG_SWOOSH, IMAGE_BG_SWOOSH),
     (image_paths::PS5, IMAGE_PS5),
     (image_paths::LOGO, IMAGE_LOGO),
+    (image_paths::FONDO_ATARDECER, include_bytes!("../assets/fondos/atardecer.png")),
+    (image_paths::FONDO_XOCHIMILCO, include_bytes!("../assets/fondos/xochimilco.png")),
+    (image_paths::FONDO_NEON, include_bytes!("../assets/fondos/neon.png")),
+    (image_paths::FONDO_OLAS, include_bytes!("../assets/fondos/olas.png")),
+    (image_paths::FONDO_PANTANO, include_bytes!("../assets/fondos/pantano.png")),
+    (image_paths::FONDO_BALDOSA, include_bytes!("../assets/fondos/baldosa.png")),
 ];
 
 /// gpui-`AssetSource`, die nur die eingebetteten Icons kennt.
