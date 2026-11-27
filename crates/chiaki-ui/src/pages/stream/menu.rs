@@ -496,10 +496,9 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
         (false, Some(texto)) => (texto.clone(), EstadoFila::Encendida),
         (false, None) => (t!("capture.menu.no").to_owned(), EstadoFila::Apagada),
     };
+    // Con una Xbox, «Reposo» corta el stream y la apaga por internet (`backend::xbox::Reposo`).
     let reposo = if !d.sesion {
         sin_consola()
-    } else if d.xbox {
-        no_en_xbox()
     } else if d.confirmar == Some(Accion::Reposo) {
         (
             t!("stream.menu.press_again").to_owned(),
@@ -1360,7 +1359,7 @@ mod tests {
             ..datos()
         };
         let f = filas(&d);
-        for a in [Accion::Microfono, Accion::Reposo] {
+        for a in [Accion::Microfono] {
             let x = fila(&f, a);
             assert_eq!(x.estado, EstadoFila::NoDisponible, "{a:?}");
             assert_eq!(x.valor, t!("stream.menu.not_on_xbox"), "{a:?}");
@@ -1378,6 +1377,7 @@ mod tests {
             Accion::BotonPs,
             Accion::PanelTactil,
             Accion::RefrescarImagen,
+            Accion::Reposo,
         ] {
             assert_eq!(fila(&f, a).estado, EstadoFila::Comando, "{a:?}");
         }

@@ -45,6 +45,12 @@ fn recordar(gamertag: Option<String>) {
     crate::pages::inicio_xbox::olvidar();
 }
 
+/// La cuenta venció en otro pedido (ya se borró del disco): Ajustes e Inicio dejan de
+/// mostrarla.
+pub(crate) fn cuenta_vencida() {
+    recordar(None);
+}
+
 /// Hay una cuenta de Xbox guardada.
 pub(crate) fn conectado() -> bool {
     gamertag_guardado().is_some()
