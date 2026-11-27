@@ -447,7 +447,8 @@ pub(crate) fn sections(
         teclado_remoto,
     ));
 
-    vec![apariencia, grabacion, presencia, imagen, mando]
+    // Extra: Xbox Remote Play (en pruebas).
+    vec![apariencia, grabacion, presencia, imagen, mando, super::xbox::section()]
 }
 
 fn chiaki_plus_apagado(upscaler: &str) -> bool {

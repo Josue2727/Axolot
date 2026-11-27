@@ -1,0 +1,20 @@
+[package]
+name = "chiaki-xbox"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+description = "Xbox Remote Play para Axolot: cuenta Microsoft, tokens de Xbox Live y consolas (base: Greenlight, MIT)"
+
+[dependencies]
+serde = { workspace = true }
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+ureq.workspace = true
+
+# La misma versión que chiaki-captura: DPAPI para guardar la cuenta cifrada.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security_Cryptography",
+] }

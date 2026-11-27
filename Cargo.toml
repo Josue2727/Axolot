@@ -16,6 +16,8 @@ members = [
     "crates/chiaki-captura",
     "crates/chiaki-i18n",
     "crates/chiaki-amf",
+    # Extra: Xbox Remote Play (base: Greenlight, MIT).
+    "crates/chiaki-xbox",
 ]
 
 [workspace.package]
@@ -37,6 +39,7 @@ chiaki-virtualcam = { path = "crates/chiaki-virtualcam" }
 chiaki-ui = { path = "crates/chiaki-ui" }
 chiaki-plus = { path = "crates/chiaki-plus" }
 chiaki-captura = { path = "crates/chiaki-captura" }
+chiaki-xbox = { path = "crates/chiaki-xbox" }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "time"] }
