@@ -908,6 +908,27 @@ float4 main(VSOut i) : SV_Target {
 }
 "#;
 
+/// Extra: RGBA ya convertido (RTX Video, Maxine) con el brillo, el contraste y la gamma de
+/// Ajustes, como el camino NV12. Solo en SDR: la salida HDR10 de RTX Video (PQ) va tal cual.
+const PS_RGBA_AJUSTE_SRC: &str = r#"
+Texture2D    rgbaTex : register(t0);
+SamplerState linSamp : register(s0);
+
+struct VSOut {
+    float4 pos : SV_POSITION;
+    float2 uv  : TEXCOORD0;
+};
+
+float4 main(VSOut i) : SV_Target {
+    float3 rgb = rgbaTex.Sample(linSamp, i.uv).rgb;
+    rgb = saturate((rgb - 0.5) * ajuste.y + 0.5 + ajuste.x);
+    if (abs(ajuste.z - 1.0) > 0.001 && ajuste.z > 0.0) {
+        rgb = pow(rgb, 1.0 / ajuste.z);
+    }
+    return float4(rgb, 1.0);
+}
+"#;
+
 pub struct Shaders {
     pub vs: ID3D11VertexShader,
     pub ps_nv12: ID3D11PixelShader,
@@ -918,6 +939,8 @@ pub struct Shaders {
     pub nitidez_cb: ID3D11Buffer,
     /// Extra: constantes de color (matriz, rango, viveza, tramado).
     pub color_cb: ID3D11Buffer,
+    /// Extra: RGBA con brillo, contraste y gamma (ver [`PS_RGBA_AJUSTE_SRC`]).
+    pub ps_rgba_ajuste: ID3D11PixelShader,
 }
 
 pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
@@ -970,6 +993,17 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
             ),
             None::<&ID3D11ClassLinkage>,
             Some(&mut ps_nv12),
+        )?;
+        // Extra: RGBA con los ajustes de Ajustes (brillo, contraste, gamma).
+        let ajuste_blob = compile(&format!("{COLOR_HLSL}{PS_RGBA_AJUSTE_SRC}"), "ps_5_0")?;
+        let mut ps_rgba_ajuste: Option<ID3D11PixelShader> = None;
+        device.CreatePixelShader(
+            std::slice::from_raw_parts(
+                ajuste_blob.GetBufferPointer() as *const u8,
+                ajuste_blob.GetBufferSize(),
+            ),
+            None::<&ID3D11ClassLinkage>,
+            Some(&mut ps_rgba_ajuste),
         )?;
         let ps_bgra_blob = compile(PS_RGBA_PASSTHROUGH_SRC, "ps_5_0")?;
         let mut ps_bgra: Option<ID3D11PixelShader> = None;
@@ -1038,6 +1072,8 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
                 .ok_or_else(|| SysError::Message("CreateBuffer(nitidez): null".into()))?,
             color_cb: color_cb
                 .ok_or_else(|| SysError::Message("CreateBuffer(color): null".into()))?,
+            ps_rgba_ajuste: ps_rgba_ajuste
+                .ok_or_else(|| SysError::Message("CreatePixelShader(rgba ajuste): null".into()))?,
         })
     }
 }
@@ -1137,7 +1173,8 @@ pub fn draw_and_present(
             d3d.context.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             d3d.context.VSSetShader(Some(&shaders.vs), None);
             let fuerza = nitidez();
-            if let DrawSource::Nv12(..) = source {
+            // Extra: también con RGBA en SDR (brillo, contraste y gamma de Ajustes).
+            if matches!(source, DrawSource::Nv12(..)) || !d3d.hdr10 {
                 let k = constantes_color();
                 d3d.context
                     .UpdateSubresource(&shaders.color_cb, 0, None, k.as_ptr().cast(), 0, 0);
@@ -1159,6 +1196,8 @@ pub fn draw_and_present(
                     &shaders.ps_nv12_cas
                 }
                 DrawSource::Nv12(..) => &shaders.ps_nv12,
+                // Extra: en SDR con los ajustes; en HDR10 (PQ) tal cual.
+                DrawSource::Rgba(..) if !d3d.hdr10 => &shaders.ps_rgba_ajuste,
                 DrawSource::Rgba(..) => &shaders.ps_bgra,
             };
             d3d.context.PSSetShader(Some(ps), None);
