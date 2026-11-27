@@ -41,6 +41,9 @@ use crate::ffmpeg::{self, sys};
 /// `Auto` probiert nacheinander Cuda → D3D11Va → Vulkan und fällt bei
 /// Nichtverfügbarkeit auf Software zurück (wie der C-Client, der ohne
 /// `hw_decoder_name` software-dekodiert).
+///
+/// Extra (Linux): `Auto` prueba VA-API (AMD e Intel, y NVIDIA con nvidia-vaapi-driver) → Cuda
+/// (NVDEC con el driver propietario de NVIDIA) → Vulkan Video.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HwBackend {
     Auto,
@@ -48,6 +51,8 @@ pub enum HwBackend {
     Cuda,
     D3D11Va,
     Vulkan,
+    /// Extra (Linux): VA-API, el decodificador por GPU de Mesa (AMD, Intel).
+    Vaapi,
 }
 
 impl HwBackend {
@@ -57,7 +62,30 @@ impl HwBackend {
             HwBackend::Cuda => Some("cuda"),
             HwBackend::D3D11Va => Some("d3d11va"),
             HwBackend::Vulkan => Some("vulkan"),
+            HwBackend::Vaapi => Some("vaapi"),
             HwBackend::Auto | HwBackend::None => None,
+        }
+    }
+
+    /// Backends que prueba `Auto`, en orden, en esta plataforma.
+    pub fn auto_order() -> &'static [HwBackend] {
+        if cfg!(windows) {
+            &[HwBackend::Cuda, HwBackend::D3D11Va, HwBackend::Vulkan]
+        } else {
+            &[HwBackend::Vaapi, HwBackend::Cuda, HwBackend::Vulkan]
+        }
+    }
+
+    /// Valor de `settings/hw_decoder` → backend (como el cliente en C: "auto", "none", "cuda",
+    /// "d3d11va", "vulkan"; más "vaapi"). Cualquier otro valor es `Auto`.
+    pub fn from_setting(value: &str) -> HwBackend {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "none" => HwBackend::None,
+            "cuda" => HwBackend::Cuda,
+            "d3d11va" => HwBackend::D3D11Va,
+            "vulkan" => HwBackend::Vulkan,
+            "vaapi" => HwBackend::Vaapi,
+            _ => HwBackend::Auto,
         }
     }
 }
@@ -409,7 +437,7 @@ impl Decoder {
 
             let backends: &[HwBackend] = match hw_backend {
                 HwBackend::None => &[],
-                HwBackend::Auto => &[HwBackend::Cuda, HwBackend::D3D11Va, HwBackend::Vulkan],
+                HwBackend::Auto => HwBackend::auto_order(),
                 other => &[other],
             };
             for &backend in backends {
@@ -1132,6 +1160,99 @@ impl Drop for Decoder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // --- Decodificación de verdad (Extra: también corre en Linux) ------------
+    //
+    // `tests/datos/tres.h264` y `tres.h265`: tres fotogramas clave de 128×72 de la carta de
+    // ajuste `testsrc2` de FFmpeg, cada uno con sus cabeceras (SPS/PPS, y VPS en HEVC).
+
+    const TRES_H264: &[u8] = include_bytes!("../tests/datos/tres.h264");
+    const TRES_H265: &[u8] = include_bytes!("../tests/datos/tres.h265");
+
+    /// Parte un flujo Annex B en unidades de acceso: cada una empieza en el NAL `primer_nal`
+    /// (SPS en H.264, VPS en HEVC).
+    fn unidades(flujo: &[u8], es_primero: impl Fn(u8) -> bool) -> Vec<&[u8]> {
+        let mut cortes = Vec::new();
+        let mut i = 0;
+        while i + 4 < flujo.len() {
+            if flujo[i..i + 4] == [0, 0, 0, 1] && es_primero(flujo[i + 4]) {
+                cortes.push(i);
+            }
+            i += 1;
+        }
+        cortes.push(flujo.len());
+        cortes.windows(2).map(|w| &flujo[w[0]..w[1]]).collect()
+    }
+
+    fn decodificar(codec: Codec, backend: HwBackend, flujo: &[u8]) -> (Option<HwBackend>, u32) {
+        crate::test_setup::reference_dlls();
+        let unidades = match codec {
+            Codec::H264 => unidades(flujo, |b| b & 0x1f == 7),
+            _ => unidades(flujo, |b| (b >> 1) & 0x3f == 32),
+        };
+        assert_eq!(unidades.len(), 3, "the sample has three access units");
+        let mut dec = Decoder::new(codec, backend, 30).expect("decoder");
+        let mut fotogramas = 0;
+        for unidad in unidades {
+            if let Some(f) = dec.decode_packet(unidad).expect("decode") {
+                assert_eq!((f.width, f.height), (128, 72));
+                assert_eq!(f.memory, FrameMemory::Cpu);
+                let (y, uv) = f.nv12_cpu_planes().expect("NV12 in system memory");
+                // La carta de ajuste no es un plano liso: la luma tiene de todo.
+                let (min, max) = y.iter().fold((255u8, 0u8), |(a, b), &v| (a.min(v), b.max(v)));
+                assert!(max - min > 100, "luma range {min}..{max}");
+                assert!(!uv.is_empty());
+                fotogramas += 1;
+            }
+        }
+        (dec.used_hw_backend(), fotogramas)
+    }
+
+    #[test]
+    fn decodifica_h264_por_software() {
+        let (backend, fotogramas) = decodificar(Codec::H264, HwBackend::None, TRES_H264);
+        assert_eq!(backend, None);
+        assert_eq!(fotogramas, 3);
+    }
+
+    #[test]
+    fn decodifica_hevc_por_software() {
+        let (backend, fotogramas) = decodificar(Codec::H265, HwBackend::None, TRES_H265);
+        assert_eq!(backend, None);
+        assert_eq!(fotogramas, 3);
+    }
+
+    /// Con `Auto` decodifica con lo que haya: la GPU si el equipo tiene un decodificador que
+    /// sirva, o software (máquinas virtuales y CI). En los dos casos salen los fotogramas.
+    #[test]
+    fn decodifica_con_auto() {
+        let (backend, fotogramas) = decodificar(Codec::H264, HwBackend::Auto, TRES_H264);
+        assert!(backend.is_none_or(|b| HwBackend::auto_order().contains(&b)), "{backend:?}");
+        assert!(fotogramas >= 1, "decoded {fotogramas} frames with {backend:?}");
+    }
+
+    /// Linux: pedir VA-API donde no hay (una VM, un contenedor) no rompe la sesión: cae a
+    /// software. En un equipo con GPU de AMD o Intel, usa VA-API.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn vaapi_o_software() {
+        let (backend, fotogramas) = decodificar(Codec::H264, HwBackend::Vaapi, TRES_H264);
+        assert!(matches!(backend, None | Some(HwBackend::Vaapi)), "{backend:?}");
+        assert!(fotogramas >= 1, "decoded {fotogramas} frames with {backend:?}");
+    }
+
+    #[test]
+    fn orden_de_auto_y_valores_del_ajuste() {
+        let orden = HwBackend::auto_order();
+        if cfg!(windows) {
+            assert_eq!(orden, [HwBackend::Cuda, HwBackend::D3D11Va, HwBackend::Vulkan]);
+        } else {
+            assert_eq!(orden, [HwBackend::Vaapi, HwBackend::Cuda, HwBackend::Vulkan]);
+        }
+        assert_eq!(HwBackend::from_setting(" VAAPI "), HwBackend::Vaapi);
+        assert_eq!(HwBackend::from_setting("d3d11va"), HwBackend::D3D11Va);
+        assert_eq!(HwBackend::from_setting("otra cosa"), HwBackend::Auto);
+    }
 
     // --- nv12_aligned_height (REWORK.md Root Cause 1) -----------------------
 
