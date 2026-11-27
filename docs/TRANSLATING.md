@@ -1,0 +1,91 @@
+# Translating Axolot
+
+> Leer en español: [TRADUCIR.md](TRADUCIR.md).
+
+Axolot's interface comes in English and Latin American Spanish, and adding a new language only
+takes a folder of text files. You don't need to know Rust.
+
+## How the translations are stored
+
+Every language is a folder in `crates/chiaki-i18n/locales/`, named with its
+[BCP 47 code](https://www.w3.org/International/articles/language-tags/): `en`, `es-419`, `pt-BR`,
+`fr`, `de`… Inside it there is one `.toml` file per part of the app, so several people can work at
+the same time without stepping on each other:
+
+| File | What it covers |
+|---|---|
+| `general.toml` | The language's own name |
+| `common.toml` | Buttons, navigation, theme names, startup messages |
+| `home.toml` | Home page |
+| `consoles.toml` | Consoles page and the registration wizard |
+| `info.toml` | About page |
+| `settings.toml`, `video.toml` | Settings |
+| `stream.toml` | Stream view, HUD, menu and connection messages |
+| `psn.toml` | PSN sign-in |
+| `extras.toml` | Recording, clips, OBS, Discord and the Extras settings |
+| `capture.toml` | Capture card viewer (being added) |
+
+Each file has tables (`[home]`, `[settings.video]`…) and lines like this:
+
+```toml
+[home]
+welcome = "Welcome back! Your PS5 is one click away."
+```
+
+The part before `=` is the key. The app looks texts up by key, so **never change keys or table
+names**. Only translate the text between quotes.
+
+English (`en`) is the reference: every key exists there. If your language is missing a key, the app
+shows the English text, so a half-finished translation still works.
+
+## Add a language
+
+1. Copy the folder `crates/chiaki-i18n/locales/en/` to `crates/chiaki-i18n/locales/<code>/`, for
+   example `locales/pt-BR/`.
+2. In `general.toml`, set `name` under `[language]` to the language's name in that same language
+   (`"Português (Brasil)"`, `"Français"`…).
+3. Translate the text between quotes, file by file. You can delete lines you haven't translated yet;
+   they'll show up in English. Don't add keys that aren't in `en`.
+4. Test it (see below) and open a pull request, or send it with the
+   [translation issue template](../.github/ISSUE_TEMPLATE/translation.md).
+
+## Rules for the text
+
+- **Keep the `{placeholders}` exactly as they are**: `{n}`, `{name}`, `{error}`… The app replaces
+  them with a number, a console name or an error. You can move them inside the sentence, but don't
+  translate, rename or remove them.
+  `consoles.visible = "{shown} of {total} consoles visible"` can become
+  `"{shown} de {total} consolas a la vista"`.
+- `\n` is a line break and `\"` is a quote mark inside the text: keep them.
+- Leave product and key names as they are: PS5, PSN, Remote Play, OBS, Discord, HDR, F9, Tab, Ctrl+Q…
+- Keep it short. Many texts sit on buttons or narrow columns.
+- Use the quote marks your language uses (“ ”, « », „ “…).
+
+## Test your translation
+
+From the repository folder:
+
+```sh
+cargo test -p chiaki-i18n
+```
+
+The tests check that:
+
+- every `.toml` file can be read,
+- your language has no keys that English doesn't have,
+- every text has the same `{placeholders}` as in English,
+- every key the code uses exists in English.
+
+Then build and open Axolot, go to **Settings → Extras → Appearance → Language** and choose your
+language. The interface switches right away, with no restart. **Automatic** follows the Windows
+display language and picks the closest match (Windows in `es-MX` uses `es-419`).
+
+## For developers
+
+- Show texts with `chiaki_i18n::t!("table.key")`, which returns a `&'static str`. For texts with
+  values, use `t!("table.key", n = 3, name = x)`, which returns a `String`.
+- Add every new key to `locales/en/` and `locales/es-419/`. The tests require both to have the same
+  keys and placeholders.
+- The language can change while the app is open, so never keep a translated text in a `const` or
+  `static`. Ask for it with `t!` when you paint.
+- Don't translate log messages (`tracing::*`), settings keys, ids or file names.
