@@ -118,6 +118,7 @@ pub fn aplicar_nitidez(s: &chiaki_settings::Settings) {
         chiaki_render::gpu_sink::sys::set_viveza(s.plus_viveza() as f32);
     }
     chiaki_input::atajos::set_activos(s.plus_atajos_mando());
+    chiaki_input::sdl::set_enderezar(s.plus_enderezar());
     tracing::info!(
         "plus: nitidez del video {f:.2} · viveza {:.2} · sin espera de refresco: {}",
         s.plus_viveza(),
@@ -208,6 +209,19 @@ pub fn guardar_clip() {
 /// Panel del stream: empezar o parar la grabación de la partida.
 pub fn alternar_grabacion() {
     GRABACION.get_or_init(Grabacion::nueva).alternar_grabacion();
+}
+
+/// Panel del stream: empezar o parar el directo (la plataforma se pone en OBS).
+pub fn alternar_directo() {
+    GRABACION.get_or_init(Grabacion::nueva).alternar_directo();
+}
+
+/// Directo en marcha («En directo · 12:34», «Reconectando…»); `None` si no hay.
+pub fn directo() -> Option<String> {
+    GRABACION
+        .get()
+        .and_then(Grabacion::directo)
+        .map(|d| d.texto())
 }
 
 /// ¿OBS graba? `None` si aún no se sabe (o no hay grabación en esta sesión).

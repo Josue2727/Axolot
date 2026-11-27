@@ -24,6 +24,7 @@ pub(crate) fn sections(
     let fuerza = s.plus_nitidez();
     let viveza = s.plus_viveza().clamp(0.0, 1.0);
     let atajos = s.plus_atajos_mando();
+    let enderezar = s.plus_enderezar();
     let mando_remoto = s.plus_mando_remoto();
     let rendimiento = s.plus_rendimiento();
     let tearing = s.plus_tearing();
@@ -354,6 +355,18 @@ pub(crate) fn sections(
     ));
 
     let mut mando = Section::new("Controller (Xbox / 8BitDo)");
+    mando.push(toggle_row(
+        "plus-enderezar",
+        "Enderezar palancas torcidas",
+        Some(
+            "Si al empujar recto el mando marca algo de lado (el personaje se va abriendo o la \
+             cámara gira sola), chiaki lo endereza cerca de arriba, abajo, izquierda y derecha. \
+             Las diagonales y el apuntado fino no cambian. Cuánto se tuerce queda en el log",
+        ),
+        "mando palanca stick torcido desvio derecha recto enderezar drift calibrar 8bitdo",
+        true,
+        enderezar,
+    ));
     mando.push(toggle_row(
         "plus-atajos-mando",
         "Botones de PS5 en mandos Xbox / 8BitDo",

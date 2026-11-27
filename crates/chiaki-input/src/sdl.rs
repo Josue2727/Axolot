@@ -16,7 +16,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -74,6 +74,149 @@ const EJE_R2: c_int = 5;
 /// Gatillo de SDL (0..32767) → 0..255, como chiaki-ng (`value >> 7`).
 pub fn gatillo(valor: i16) -> u8 {
     (valor.max(0) >> 7) as u8
+}
+
+/// Grados junto a cada dirección recta (arriba, abajo, izquierda, derecha) en los que la
+/// palanca se endereza: con el ajuste `plus/enderezar` (por defecto sí).
+pub const RECTO_GRADOS: u8 = 15;
+static RECTO: AtomicU8 = AtomicU8::new(RECTO_GRADOS);
+
+/// Enciende/apaga el enderezado de palancas (vale en caliente).
+pub fn set_enderezar(activo: bool) {
+    RECTO.store(if activo { RECTO_GRADOS } else { 0 }, Ordering::Relaxed);
+}
+
+/// Grados de enderezado en uso (0 = palancas tal cual).
+pub fn enderezado() -> u8 {
+    RECTO.load(Ordering::Relaxed)
+}
+
+/// Endereza la palanca cerca de arriba/abajo/izquierda/derecha. Hay mandos que al empujar
+/// «recto» marcan un buen trozo de lado (el 8BitDo Ultimate 2 medido en Windows: arriba del
+/// todo con un 25 % a la derecha, unos 14°) y en el juego el personaje se va abriendo o la
+/// cámara gira sola. Es continuo (sin saltos): los primeros `grados` junto a cada eje van al
+/// eje y el resto hasta la diagonal se reparte, así que las diagonales siguen exactas. Con
+/// poca inclinación (apuntar fino) no cambia nada; entra poco a poco entre el 20 % y el 40 %
+/// del recorrido.
+pub fn enderezar(x: i16, y: i16, grados: f32) -> (i16, i16) {
+    const MAX: f32 = 32767.0;
+    if grados <= 0.0 {
+        return (x, y);
+    }
+    let (fx, fy) = (f32::from(x), f32::from(y));
+    let fuerza = fx.hypot(fy);
+    let mezcla = ((fuerza / MAX - 0.2) / 0.2).clamp(0.0, 1.0);
+    if mezcla == 0.0 {
+        return (x, y);
+    }
+    let zona = grados.min(40.0).to_radians() * mezcla;
+    let (mayor, menor) = (fx.abs().max(fy.abs()), fx.abs().min(fy.abs()));
+    let angulo = menor.atan2(mayor); // 0..45°
+    let cuarto = std::f32::consts::FRAC_PI_4;
+    let nuevo = if angulo <= zona {
+        0.0
+    } else {
+        (angulo - zona) / (cuarto - zona) * cuarto
+    };
+    let fuerza = fuerza.min(MAX);
+    let (m, n) = (fuerza * nuevo.cos(), fuerza * nuevo.sin());
+    let (nx, ny) = if fx.abs() >= fy.abs() { (m, n) } else { (n, m) };
+    let con_signo = |v: f32, original: f32| (v.round() * original.signum()) as i16;
+    (con_signo(nx, fx), con_signo(ny, fy))
+}
+
+/// Aplica el enderezado en uso a las dos palancas.
+fn enderezado_de(mut s: ControllerState) -> ControllerState {
+    let g = f32::from(enderezado());
+    if g > 0.0 {
+        (s.left_x, s.left_y) = enderezar(s.left_x, s.left_y, g);
+        (s.right_x, s.right_y) = enderezar(s.right_x, s.right_y, g);
+    }
+    s
+}
+
+/// Dirección recta más cercana y cuánto se tuerce (grados) con la palanca casi a fondo.
+/// Direcciones: 0 arriba, 1 abajo, 2 izquierda, 3 derecha. Signo: hacia la derecha en
+/// arriba/abajo, hacia abajo en izquierda/derecha. `None` si no va a fondo o va en diagonal.
+fn inclinacion(x: i16, y: i16) -> Option<(usize, f32)> {
+    let (fx, fy) = (f32::from(x), f32::from(y));
+    if fx.hypot(fy) < 0.85 * 32767.0 {
+        return None;
+    }
+    let (dir, grados) = if fy.abs() >= fx.abs() {
+        (
+            if fy < 0.0 { 0 } else { 1 },
+            fx.atan2(fy.abs()).to_degrees(),
+        )
+    } else {
+        (
+            if fx < 0.0 { 2 } else { 3 },
+            fy.atan2(fx.abs()).to_degrees(),
+        )
+    };
+    (grados.abs() <= 25.0).then_some((dir, grados))
+}
+
+/// Lo que se tuerce cada palanca al empujarla recta, para el log (antes de enderezar).
+#[derive(Debug, Default)]
+struct Desvio {
+    /// `[palanca][dirección]`: suma de grados y lecturas (una cada [`INTERVALO`]).
+    suma: [[f32; 4]; 2],
+    n: [[u32; 4]; 2],
+}
+
+/// Lecturas mínimas para contar una dirección (medio segundo empujando).
+const DESVIO_MUESTRAS: u32 = 125;
+/// Desvío por debajo del cual la palanca cuenta como recta.
+const DESVIO_MINIMO: f32 = 3.0;
+/// Cada cuánto se resume en el log.
+const DESVIO_CADA: Duration = Duration::from_secs(60);
+
+impl Desvio {
+    fn anotar(&mut self, s: &ControllerState) {
+        for (p, (x, y)) in [(s.left_x, s.left_y), (s.right_x, s.right_y)]
+            .into_iter()
+            .enumerate()
+        {
+            if let Some((d, g)) = inclinacion(x, y) {
+                self.suma[p][d] += g;
+                self.n[p][d] += 1;
+            }
+        }
+    }
+
+    /// «palanca izquierda arriba: 12° hacia la derecha · …» con lo que se tuerce de verdad;
+    /// `None` si no hay bastantes lecturas o va recta. Vacía lo anotado.
+    fn resumen(&mut self) -> Option<String> {
+        const PALANCA: [&str; 2] = ["izquierda", "derecha"];
+        const DIR: [&str; 4] = ["arriba", "abajo", "a la izquierda", "a la derecha"];
+        let mut partes = Vec::new();
+        for p in 0..2 {
+            for d in 0..4 {
+                if self.n[p][d] < DESVIO_MUESTRAS {
+                    continue;
+                }
+                let g = self.suma[p][d] / self.n[p][d] as f32;
+                if g.abs() < DESVIO_MINIMO {
+                    continue;
+                }
+                let hacia = match (d < 2, g > 0.0) {
+                    (true, true) => "hacia la derecha",
+                    (true, false) => "hacia la izquierda",
+                    (false, true) => "hacia abajo",
+                    (false, false) => "hacia arriba",
+                };
+                partes.push(format!(
+                    "palanca {} {}: {:.0}° {hacia}",
+                    PALANCA[p],
+                    DIR[d],
+                    g.abs()
+                ));
+            }
+        }
+        *self = Desvio::default();
+        (!partes.is_empty()).then(|| partes.join(" · "))
+    }
 }
 
 /// Estado para la PS a partir de los botones y ejes de SDL. Los sticks pasan tal cual: SDL y
@@ -250,9 +393,9 @@ impl Api {
         }
     }
 
-    fn leer(&self, gp: *mut c_void) -> ControllerState {
+    /// Lectura sin enderezar (palancas tal cual, como PS-WRAP/chiaki-ng).
+    fn leer_crudo(&self, gp: *mut c_void) -> ControllerState {
         // SAFETY: `gp` es un mando abierto por este hilo y aún no cerrado.
-        // Palancas tal cual, como PS-WRAP/chiaki-ng.
         estado_desde(
             |b| unsafe { (self.boton)(gp, b) },
             |e| unsafe { (self.eje)(gp, e) },
@@ -379,6 +522,9 @@ impl Drop for Sdl {
 struct Abierto {
     gp: *mut c_void,
     ultimo: ControllerState,
+    nombre: String,
+    desvio: Desvio,
+    resumido: Instant,
 }
 
 fn bucle(
@@ -438,8 +584,17 @@ fn bucle(
                     continue;
                 }
                 tracing::info!("mandos: SDL3 abre «{}» ({vid:04x}:{pid:04x})", info.name);
-                let estado = api.leer(gp);
-                abiertos.insert(id, Abierto { gp, ultimo: estado });
+                let estado = enderezado_de(api.leer_crudo(gp));
+                abiertos.insert(
+                    id,
+                    Abierto {
+                        gp,
+                        ultimo: estado,
+                        nombre: info.name.clone(),
+                        desvio: Desvio::default(),
+                        resumido: Instant::now(),
+                    },
+                );
                 let _ = tx.send(Novedad::Conectado { id, info, estado });
             }
         }
@@ -451,7 +606,24 @@ fn bucle(
                 let _ = tx.send(Novedad::Desconectado(id));
                 return false;
             }
-            let estado = api.leer(a.gp);
+            let crudo = api.leer_crudo(a.gp);
+            a.desvio.anotar(&crudo);
+            if a.resumido.elapsed() >= DESVIO_CADA {
+                a.resumido = Instant::now();
+                if let Some(r) = a.desvio.resumen() {
+                    let g = enderezado();
+                    tracing::info!(
+                        "mandos: «{}» al empujar recto se tuerce: {r} ({})",
+                        a.nombre,
+                        if g > 0 {
+                            format!("chiaki lo endereza hasta {g}°")
+                        } else {
+                            "enderezar está apagado en Ajustes".to_owned()
+                        }
+                    );
+                }
+            }
+            let estado = enderezado_de(crudo);
             if !estado.equals(&a.ultimo) {
                 a.ultimo = estado;
                 let _ = tx.send(Novedad::Estado { id, estado });
@@ -520,6 +692,75 @@ mod tests {
         assert_eq!(s.right_x, -32768);
         assert_eq!(s.l2_state, 255);
         assert_eq!(s.r2_state, 128);
+    }
+
+    #[test]
+    fn enderezar_corrige_casi_recto() {
+        let g = f32::from(RECTO_GRADOS);
+        // Lo medido con el 8BitDo: arriba del todo con un 25 % a la derecha (~14°).
+        assert_eq!(enderezar(8000, -32768, g), (0, -32767));
+        assert_eq!(enderezar(-8000, -32768, g), (0, -32767));
+        assert_eq!(enderezar(32767, 7000, g), (32767, 0));
+        // Recto ya estaba bien.
+        assert_eq!(enderezar(0, 32767, g), (0, 32767));
+        assert_eq!(enderezar(-32768, 0, g), (-32767, 0));
+        // Diagonal: igual.
+        let (x, y) = enderezar(23170, -23170, g);
+        assert!((x - 23170).abs() <= 2 && (y + 23170).abs() <= 2, "{x} {y}");
+        // 30°: sigue inclinado, pero menos (22,5°).
+        let (x, y) = enderezar(28377, 16384, g);
+        let grados = f32::from(y).atan2(f32::from(x)).to_degrees();
+        assert!((grados - 22.5).abs() < 0.5, "{grados}");
+        // Poca inclinación (apuntar fino): sin cambios.
+        assert_eq!(enderezar(3000, 1000, g), (3000, 1000));
+        assert_eq!(enderezar(0, 0, g), (0, 0));
+        // Apagado: tal cual.
+        assert_eq!(enderezar(8000, -32768, 0.0), (8000, -32768));
+    }
+
+    #[test]
+    fn enderezar_es_continuo() {
+        let g = f32::from(RECTO_GRADOS);
+        // Sin saltos al girar la palanca a fondo ni al ir inclinándola.
+        let mut anterior = enderezar(32767, 0, g);
+        for paso in 1..=900 {
+            let a = (paso as f32 / 10.0).to_radians();
+            let actual = enderezar((32767.0 * a.cos()) as i16, (32767.0 * a.sin()) as i16, g);
+            let salto = (f32::from(actual.0) - f32::from(anterior.0))
+                .hypot(f32::from(actual.1) - f32::from(anterior.1));
+            assert!(salto < 1500.0, "salto de {salto} a {}°", paso as f32 / 10.0);
+            anterior = actual;
+        }
+        let mut anterior = enderezar(0, 0, g);
+        for v in (0..=32767).step_by(200) {
+            let actual = enderezar(v / 4, v, g);
+            let salto = (f32::from(actual.0) - f32::from(anterior.0))
+                .hypot(f32::from(actual.1) - f32::from(anterior.1));
+            assert!(salto < 1500.0, "salto de {salto} en {v}");
+            anterior = actual;
+        }
+    }
+
+    #[test]
+    fn mide_lo_que_se_tuerce_la_palanca() {
+        let mut d = Desvio::default();
+        let mut s = ControllerState::default();
+        // Izquierda arriba con un 25 % a la derecha (~14°), derecha recta a la derecha.
+        (s.left_x, s.left_y) = (8000, -32000);
+        (s.right_x, s.right_y) = (32767, 300);
+        for _ in 0..DESVIO_MUESTRAS {
+            d.anotar(&s);
+        }
+        let r = d.resumen().unwrap();
+        assert_eq!(r, "palanca izquierda arriba: 14° hacia la derecha", "{r}");
+        // Tras resumir se vacía; pocas lecturas no cuentan.
+        assert_eq!(d.resumen(), None);
+        d.anotar(&s);
+        assert_eq!(d.resumen(), None);
+        // A medio recorrido o en diagonal no se mide.
+        assert_eq!(inclinacion(4000, -16000), None);
+        assert_eq!(inclinacion(23170, -23170), None);
+        assert_eq!(inclinacion(-6000, 32000).map(|(d, _)| d), Some(1));
     }
 
     #[test]

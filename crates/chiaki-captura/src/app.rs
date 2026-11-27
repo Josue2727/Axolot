@@ -628,11 +628,14 @@ fn datos_menu(
     mando: Option<&Mando>,
     cfg: &Config,
     completa: bool,
+    confirmar_directo: bool,
 ) -> menu::Datos {
     let (m, r) = COLORES[cfg.color];
     menu::Datos {
         clips: grabar.is_some(),
         grabando: grabar.and_then(Grabacion::grabando),
+        directo: grabar.and_then(Grabacion::directo).map(|d| d.texto()),
+        confirmar_directo,
         carpeta: carpeta_grabaciones(grabar)
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
@@ -646,6 +649,9 @@ fn datos_menu(
         completa,
     }
 }
+
+/// Tiempo para confirmar «Transmitir en directo» (pulsarlo otra vez).
+const CONFIRMAR_DIRECTO: Duration = Duration::from_secs(5);
 
 /// Lo que muestran las estadísticas (F4) del último intervalo.
 struct Medidas<'a> {
@@ -812,6 +818,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     // Se publica al llegar la imagen de la PS5, no al abrir el visor.
     let mut discord = PresenciaAuto::default();
     let mut streamer = ajustes.as_ref().is_some_and(|s| s.streamer_mode());
+    // «Transmitir en directo» pulsado una vez: falta la confirmación.
+    let mut confirmar_directo: Option<Instant> = None;
     drop(ajustes);
     // Mando del PC (8BitDo, Xbox…): maneja el menú y, al pulsar un botón, se conecta a la PS5
     // por Remote Play sin vídeo.
@@ -864,9 +872,17 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         let ahora = Instant::now();
         let mut repintar = false;
         let eventos: Vec<Evento> = EVENTOS.with(|v| std::mem::take(&mut *v.borrow_mut()));
+        let confirmando = confirmar_directo.is_some_and(|t| t.elapsed() < CONFIRMAR_DIRECTO);
         let filas = menu::filas_de(
             menu_rapido.pagina,
-            &datos_menu(grabar, streamer, mando.as_ref(), &cfg, completa),
+            &datos_menu(
+                grabar,
+                streamer,
+                mando.as_ref(),
+                &cfg,
+                completa,
+                confirmando,
+            ),
         );
         let mut teclas_menu: Vec<TeclaMenu> =
             mando.as_ref().map(Mando::teclas_menu).unwrap_or_default();
@@ -956,6 +972,35 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         g.alternar_grabacion();
                     }
                     None => toast = Some("Grabación desactivada en la prueba".to_owned()),
+                },
+                Accion::Directo => match grabar {
+                    Some(g) => {
+                        let en_marcha = g.directo().is_some();
+                        if confirmar_directo.is_some_and(|t| t.elapsed() < CONFIRMAR_DIRECTO) {
+                            confirmar_directo = None;
+                            g.alternar_directo();
+                            toast = Some(
+                                if en_marcha {
+                                    "Parando el directo…"
+                                } else {
+                                    "Empezando el directo con OBS…"
+                                }
+                                .to_owned(),
+                            );
+                        } else {
+                            confirmar_directo = Some(Instant::now());
+                            toast = Some(
+                                if en_marcha {
+                                    "Pulsa otra vez para parar el directo"
+                                } else {
+                                    "Pulsa otra vez para empezar el directo: sale lo que se ve \
+                                     aquí, sin el menú ni los avisos"
+                                }
+                                .to_owned(),
+                            );
+                        }
+                    }
+                    None => toast = Some("Directo desactivado en la prueba".to_owned()),
                 },
                 Accion::Grabaciones => {
                     let carpeta = carpeta_grabaciones(grabar);
@@ -1259,13 +1304,23 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         (
                             menu::filas_de(
                                 menu_rapido.pagina,
-                                &datos_menu(grabar, streamer, mando.as_ref(), &cfg, completa),
+                                &datos_menu(
+                                    grabar,
+                                    streamer,
+                                    mando.as_ref(),
+                                    &cfg,
+                                    completa,
+                                    confirmando,
+                                ),
                             ),
                             menu_rapido.sel,
                             menu_rapido.pagina,
                         )
                     }),
                     stats: (cfg.estadisticas && !stats_txt.is_empty()).then(|| stats_txt.clone()),
+                    directo: grabar
+                        .and_then(Grabacion::directo)
+                        .map(|d| format!("● {}", d.texto())),
                 };
                 if let Err(e) = k.mostrar(&contenido) {
                     tracing::warn!("captura: la capa privada falló ({e}); avisos en la imagen");

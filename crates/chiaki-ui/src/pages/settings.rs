@@ -600,6 +600,10 @@ fn set_bool(s: &mut chiaki_settings::settings::Settings, id: &str, value: bool) 
             s.set_plus_atajos_mando(value);
             crate::plus::aplicar_nitidez(s);
         }
+        "plus-enderezar" => {
+            s.set_plus_enderezar(value);
+            crate::plus::aplicar_nitidez(s);
+        }
         "plus-tearing" => {
             s.set_plus_tearing(value);
             crate::plus::aplicar_nitidez(s);

@@ -78,6 +78,8 @@ enum Orden {
     Clip(Origen, u32),
     /// Menú rápido: empezar o parar la grabación de la partida.
     AlternarGrabacion,
+    /// Menú rápido: empezar o parar el directo (la plataforma se elige en OBS).
+    AlternarDirecto,
     /// Cierre de la app: parar ya lo nuestro y avisar al terminar.
     Salir(Sender<()>),
 }
@@ -96,8 +98,47 @@ pub const CLIP_POR_DEFECTO: u32 = 30;
 /// Lo que ofrece el visor de la capturadora al pulsar F9.
 pub const DURACIONES: [u32; 5] = [15, 30, 60, 120, 300];
 
+/// Directo en marcha, para la interfaz.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnDirecto {
+    /// «Twitch», «YouTube - RTMPS», «Kick»… (lo puesto en OBS › Ajustes › Emisión).
+    pub plataforma: Option<String>,
+    pub duracion: Duration,
+    pub reconectando: bool,
+}
+
+impl EnDirecto {
+    /// «En directo · 12:34» o «Reconectando…».
+    pub fn texto(&self) -> String {
+        if self.reconectando {
+            "Reconectando…".to_owned()
+        } else {
+            format!("En directo · {}", reloj(self.duracion))
+        }
+    }
+}
+
+/// «12:34» o «1:02:03».
+pub fn reloj(d: Duration) -> String {
+    let s = d.as_secs();
+    match (s / 3600, s / 60 % 60, s % 60) {
+        (0, m, s) => format!("{m}:{s:02}"),
+        (h, m, s) => format!("{h}:{m:02}:{s:02}"),
+    }
+}
+
+/// Aviso de directo que pierde fotogramas: más del 5 % en el último tramo, como mucho uno
+/// cada [`AVISO_PERDIDOS`].
+pub fn pierde_fotogramas(saltados: u64, total: u64) -> bool {
+    total >= 60 && saltados * 20 > total
+}
+const AVISO_PERDIDOS: Duration = Duration::from_secs(300);
+/// Lo que se espera a que obs-websocket conteste tras abrir OBS.
+const ESPERA_OBS: Duration = Duration::from_secs(20);
+
 pub struct Grabacion {
     tx: Sender<Orden>,
+    directo: Arc<Mutex<Option<EnDirecto>>>,
     avisos: Mutex<Receiver<Aviso>>,
     /// 0 = aún no se sabe, 1 = sin grabar, 2 = grabando (lo refresca el hilo).
     grabando: Arc<AtomicU8>,
@@ -142,6 +183,15 @@ struct Estado {
     /// Momentos de esta grabación (tiempo desde el inicio).
     marcas: Vec<(Duration, Origen)>,
     avisar: Sender<Aviso>,
+    /// El directo lo empezó chiaki (se para al cerrar la app).
+    directo_mio: bool,
+    /// Desde cuándo transmite (si se empezó desde chiaki), por si OBS no da la duración.
+    directo_desde: Option<Instant>,
+    directo: Arc<Mutex<Option<EnDirecto>>>,
+    plataforma: Option<String>,
+    /// Fotogramas saltados y totales del directo en el último refresco.
+    cuenta_directo: (u64, u64),
+    aviso_perdidos: Option<Instant>,
 }
 
 impl Estado {
@@ -189,6 +239,7 @@ impl Estado {
             if c.clips {
                 self.preparar_bufer();
             }
+            self.preparar_directo();
             if !obs::escena_instalada(&self.escena) {
                 match obs::instalar(&self.escena) {
                     Ok(r) => tracing::info!(
@@ -287,6 +338,179 @@ impl Estado {
             }
             Ok(false) => {}
             Err(e) => tracing::warn!("plus: no pude ampliar el búfer de OBS: {e}"),
+        }
+    }
+
+    /// Directo por GPU si OBS lo tenía por CPU (solo con OBS cerrado).
+    fn preparar_directo(&mut self) {
+        match obs::asegurar_directo_por_gpu() {
+            Ok(Some(c)) => {
+                tracing::info!(
+                    "plus: el directo de OBS ahora va por la GPU ({c}, {} kbps) en vez de x264",
+                    obs::KBPS_DIRECTO
+                );
+                self.perfil = obs::perfil();
+            }
+            Ok(None) => {}
+            Err(e) => tracing::warn!("plus: no pude poner el directo por GPU: {e}"),
+        }
+    }
+
+    /// Empieza o para el directo (abre OBS si hace falta). La plataforma y la clave se
+    /// ponen en OBS › Ajustes › Emisión: chiaki no las guarda ni las lee en claro.
+    fn alternar_directo(&mut self) {
+        if self.perfil.is_none() {
+            self.perfil = obs::perfil();
+        }
+        if obs::exe().is_none() {
+            self.avisar("El directo va por OBS y OBS no está instalado", true);
+            return;
+        }
+        if !obs::corriendo() {
+            if self.config.clips {
+                self.preparar_bufer();
+            }
+            self.preparar_directo();
+            if !obs::escena_instalada(&self.escena) {
+                if let Err(e) = obs::instalar(&self.escena) {
+                    tracing::warn!("plus: no se pudo añadir la escena a OBS: {e}");
+                }
+            }
+            match obs::abrir(&self.escena, false, self.config.clips) {
+                Ok(()) => {
+                    self.obs_mio = true;
+                    self.bufer_mio = self.config.clips;
+                }
+                Err(e) => {
+                    self.avisar(e, true);
+                    return;
+                }
+            }
+        }
+        let limite = Instant::now() + ESPERA_OBS;
+        let plataforma = loop {
+            match obs::plataforma() {
+                Err(_) if Instant::now() < limite => std::thread::sleep(Duration::from_secs(1)),
+                r => break r,
+            }
+        };
+        let en_marcha = obs::directo().map_or_else(|| obs::salidas().transmitiendo, |d| d.activo);
+        if en_marcha {
+            let duracion = self.directo().map(|d| d.duracion);
+            let v = self.ordenar(Accion::DetenerDirecto);
+            if !v.llego() {
+                self.avisar(v.explicar("parar el directo"), true);
+                return;
+            }
+            self.terminar_directo();
+            self.avisar(
+                match duracion {
+                    Some(d) if !d.is_zero() => format!("Directo terminado ({})", reloj(d)),
+                    _ => "Directo terminado".to_owned(),
+                },
+                false,
+            );
+            return;
+        }
+        match plataforma {
+            Ok(Some(p)) => {
+                obs::cambiar_escena(&self.escena);
+                let v = self.ordenar(Accion::IniciarDirecto);
+                if !v.llego() {
+                    self.avisar(v.explicar("empezar el directo"), true);
+                    return;
+                }
+                self.directo_mio = true;
+                self.directo_desde = Some(Instant::now());
+                self.cuenta_directo = (0, 0);
+                self.avisar(format!("En directo en {p} · el menú (Tab) lo para"), false);
+                self.plataforma = Some(p);
+            }
+            Ok(None) => self.avisar(
+                "Falta la plataforma del directo: en OBS › Ajustes › Emisión elige Twitch, \
+                 YouTube, Kick o TikTok (o un servidor propio), pon tu clave de \
+                 retransmisión y vuelve a intentarlo",
+                true,
+            ),
+            Err(e) => self.avisar(
+                format!("El directo necesita obs-websocket (OBS › Herramientas): {e}"),
+                true,
+            ),
+        }
+    }
+
+    fn directo(&self) -> Option<EnDirecto> {
+        self.directo.lock().ok().and_then(|g| g.clone())
+    }
+
+    fn terminar_directo(&mut self) {
+        self.directo_mio = false;
+        self.directo_desde = None;
+        self.plataforma = None;
+        self.cuenta_directo = (0, 0);
+        if let Ok(mut g) = self.directo.lock() {
+            *g = None;
+        }
+    }
+
+    /// Al cerrar la app: para el directo si lo empezó chiaki (sin imagen no tiene sentido).
+    fn parar_directo(&mut self) {
+        if self.directo_mio && obs::salidas().transmitiendo {
+            let v = self.ordenar(Accion::DetenerDirecto);
+            if !v.llego() {
+                tracing::warn!("plus: {}", v.explicar("parar el directo"));
+            } else {
+                tracing::info!("plus: directo terminado al cerrar");
+            }
+        }
+        self.terminar_directo();
+    }
+
+    /// Estado del directo para la interfaz y avisos si se corta o pierde fotogramas.
+    fn refrescar_directo(&mut self) {
+        let d = obs::directo()
+            .or_else(|| {
+                obs::salidas().transmitiendo.then_some(obs::Directo {
+                    activo: true,
+                    ..obs::Directo::default()
+                })
+            })
+            .filter(|d| d.activo || d.reconectando);
+        let Some(d) = d else {
+            if self.directo().is_some() {
+                self.avisar("El directo terminó", false);
+            }
+            self.terminar_directo();
+            return;
+        };
+        if self.plataforma.is_none() {
+            self.plataforma = obs::plataforma().ok().flatten();
+        }
+        let (s0, t0) = self.cuenta_directo;
+        self.cuenta_directo = (d.saltados, d.total);
+        if pierde_fotogramas(d.saltados.saturating_sub(s0), d.total.saturating_sub(t0))
+            && self
+                .aviso_perdidos
+                .is_none_or(|t| t.elapsed() >= AVISO_PERDIDOS)
+        {
+            self.aviso_perdidos = Some(Instant::now());
+            self.avisar(
+                "El directo pierde fotogramas: la conexión no da para esa calidad. Baja la \
+                 tasa en OBS › Ajustes › Salida › Emisión",
+                true,
+            );
+        }
+        let duracion = if d.duracion.is_zero() {
+            self.directo_desde.map(|t| t.elapsed()).unwrap_or_default()
+        } else {
+            d.duracion
+        };
+        if let Ok(mut g) = self.directo.lock() {
+            *g = Some(EnDirecto {
+                plataforma: self.plataforma.clone(),
+                duracion,
+                reconectando: d.reconectando,
+            });
         }
     }
 
@@ -494,6 +718,7 @@ impl Estado {
             if self.config.clips {
                 self.preparar_bufer();
             }
+            self.preparar_directo();
             match obs::abrir(&self.escena, true, self.config.clips) {
                 Ok(()) => {
                     self.obs_mio = true;
@@ -698,6 +923,8 @@ impl Grabacion {
         let estado = Arc::clone(&grabando);
         let desde = Arc::new(AtomicU64::new(0));
         let desde_hilo = Arc::clone(&desde);
+        let directo = Arc::new(Mutex::new(None));
+        let directo_hilo = Arc::clone(&directo);
         let _ = std::thread::Builder::new()
             .name("plus-grabacion".into())
             .spawn(move || {
@@ -715,6 +942,12 @@ impl Grabacion {
                     grabando_desde: None,
                     marcas: Vec::new(),
                     avisar,
+                    directo_mio: false,
+                    directo_desde: None,
+                    directo: directo_hilo,
+                    plataforma: None,
+                    cuenta_directo: (0, 0),
+                    aviso_perdidos: None,
                 };
                 let mut refrescado: Option<Instant> = None;
                 loop {
@@ -738,7 +971,12 @@ impl Grabacion {
                             // Tras pulsar, el registro de OBS tarda: no pisar el estado nuevo.
                             refrescado = Some(Instant::now());
                         }
+                        Ok(Orden::AlternarDirecto) => {
+                            e.alternar_directo();
+                            e.refrescar_directo();
+                        }
                         Ok(Orden::Salir(listo)) => {
+                            e.parar_directo();
                             if e.obs_mio || e.grabacion_mia || e.bufer_mio {
                                 e.parar();
                             }
@@ -747,6 +985,7 @@ impl Grabacion {
                         }
                         Err(RecvTimeoutError::Timeout) => {}
                         Err(RecvTimeoutError::Disconnected) => {
+                            e.parar_directo();
                             e.parar();
                             break;
                         }
@@ -759,6 +998,7 @@ impl Grabacion {
                     if refrescado.is_none_or(|t| t.elapsed() >= REFRESCO_ESTADO) {
                         refrescado = Some(Instant::now());
                         e.refrescar_estado();
+                        e.refrescar_directo();
                     }
                     let s = e
                         .grabando_desde
@@ -769,6 +1009,7 @@ impl Grabacion {
             });
         Grabacion {
             tx,
+            directo,
             avisos: Mutex::new(avisos),
             carpeta: obs::perfil().and_then(|p| p.carpeta),
             grabando,
@@ -798,6 +1039,16 @@ impl Grabacion {
     /// Menú rápido: empezar o parar la grabación.
     pub fn alternar_grabacion(&self) {
         let _ = self.tx.send(Orden::AlternarGrabacion);
+    }
+
+    /// Menú rápido: empieza o para el directo (con la plataforma puesta en OBS).
+    pub fn alternar_directo(&self) {
+        let _ = self.tx.send(Orden::AlternarDirecto);
+    }
+
+    /// Directo en marcha (`None` si no hay; se refresca cada pocos segundos).
+    pub fn directo(&self) -> Option<EnDirecto> {
+        self.directo.lock().ok().and_then(|g| g.clone())
     }
 
     /// Desde cuándo graba la partida (si la grabación la empezó o la retomó chiaki).
@@ -1031,5 +1282,26 @@ mod tests {
             .contains("(con subtítulos)"));
         assert!(aviso_versiones(true, false, false).error);
         assert!(aviso_versiones(false, false, false).error);
+    }
+
+    #[test]
+    fn texto_del_directo() {
+        let d = EnDirecto {
+            plataforma: Some("Twitch".into()),
+            duracion: Duration::from_secs(754),
+            reconectando: false,
+        };
+        assert_eq!(d.texto(), "En directo · 12:34");
+        assert_eq!(reloj(Duration::from_secs(3723)), "1:02:03");
+        assert_eq!(reloj(Duration::ZERO), "0:00");
+        let r = EnDirecto {
+            reconectando: true,
+            ..d
+        };
+        assert_eq!(r.texto(), "Reconectando…");
+        // Pérdidas: más del 5 % de un tramo de al menos un segundo.
+        assert!(pierde_fotogramas(10, 180));
+        assert!(!pierde_fotogramas(9, 180));
+        assert!(!pierde_fotogramas(5, 20), "tramo corto");
     }
 }

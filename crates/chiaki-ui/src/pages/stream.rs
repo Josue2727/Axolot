@@ -138,7 +138,7 @@ pub fn page(
             cx.global_mut::<StreamUiState>().cycle_zoom();
         }
     });
-    // Extra: clip, grabar y modo streamer (mismas filas que con el mando).
+    // Extra: clip, grabar, directo y modo streamer (mismas filas que con el mando).
     let on_clip = cx.listener(|_shell, _ev, _window, cx| {
         if cx.has_global::<StreamUiState>() {
             cx.global_mut::<StreamUiState>().activar_panel(0);
@@ -149,9 +149,14 @@ pub fn page(
             cx.global_mut::<StreamUiState>().activar_panel(1);
         }
     });
-    let on_streamer = cx.listener(|_shell, _ev, _window, cx| {
+    let on_directo = cx.listener(|_shell, _ev, _window, cx| {
         if cx.has_global::<StreamUiState>() {
             cx.global_mut::<StreamUiState>().activar_panel(2);
+        }
+    });
+    let on_streamer = cx.listener(|_shell, _ev, _window, cx| {
+        if cx.has_global::<StreamUiState>() {
+            cx.global_mut::<StreamUiState>().activar_panel(3);
         }
     });
     // settings/fullscreen_doubleclick: Doppelklick-Toggle nur wenn der
@@ -307,6 +312,7 @@ pub fn page(
                     hud::PanelHandlers {
                         clip: Box::new(on_clip),
                         grabar: Box::new(on_grabar),
+                        directo: Box::new(on_directo),
                         streamer: Box::new(on_streamer),
                         disconnect: Box::new(on_disconnect),
                         goto_bed: Box::new(on_goto_bed),

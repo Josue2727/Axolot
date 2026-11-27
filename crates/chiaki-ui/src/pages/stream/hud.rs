@@ -317,6 +317,12 @@ pub fn panel(
         None => "…",
     };
     let streamer = if snap.streamer { "sí" } else { "no" };
+    let directo = match (snap.confirmar_directo, &snap.directo) {
+        (true, Some(_)) => "pulsa otra vez para parar".to_owned(),
+        (true, None) => "pulsa otra vez para empezar".to_owned(),
+        (false, Some(t)) => t.to_lowercase(),
+        (false, None) => "no".to_owned(),
+    };
 
     div()
         .absolute()
@@ -355,36 +361,45 @@ pub fn panel(
                         )
                         .child(
                             Button::new(
-                                "panel-streamer",
-                                etiqueta(2, format!("Modo streamer: {streamer}")),
+                                "panel-directo",
+                                etiqueta(2, format!("Directo: {directo}")),
                             )
                             .variant(variante(2))
+                            .full_width()
+                            .on_click(handlers.directo),
+                        )
+                        .child(
+                            Button::new(
+                                "panel-streamer",
+                                etiqueta(3, format!("Modo streamer: {streamer}")),
+                            )
+                            .variant(variante(3))
                             .full_width()
                             .on_click(handlers.streamer),
                         )
                         .child(
-                            Button::new("panel-mic", etiqueta(3, mic_label.into()))
-                                .variant(variante(3))
+                            Button::new("panel-mic", etiqueta(4, mic_label.into()))
+                                .variant(variante(4))
                                 .full_width()
                                 .on_click(handlers.mic),
                         )
                         .child(
                             Button::new(
                                 "panel-zoom",
-                                etiqueta(4, format!("Scaling: {}", snap.zoom.label())),
+                                etiqueta(5, format!("Scaling: {}", snap.zoom.label())),
                             )
-                            .variant(variante(4))
+                            .variant(variante(5))
                             .full_width()
                             .on_click(handlers.zoom),
                         )
                         .child(
-                            Button::new("panel-gotobed", etiqueta(5, "Rest mode (console)".into()))
-                                .variant(variante(5))
+                            Button::new("panel-gotobed", etiqueta(6, "Rest mode (console)".into()))
+                                .variant(variante(6))
                                 .full_width()
                                 .on_click(handlers.goto_bed),
                         )
                         .child(
-                            Button::new("panel-disconnect", etiqueta(6, "Disconnect…".into()))
+                            Button::new("panel-disconnect", etiqueta(7, "Disconnect…".into()))
                                 .variant(ButtonVariant::Danger)
                                 .full_width()
                                 .on_click(handlers.disconnect),
@@ -406,6 +421,7 @@ pub fn panel(
 pub struct PanelHandlers {
     pub clip: Manejador,
     pub grabar: Manejador,
+    pub directo: Manejador,
     pub streamer: Manejador,
     pub disconnect: Manejador,
     pub goto_bed: Manejador,

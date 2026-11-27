@@ -1358,6 +1358,7 @@ impl Settings {
     acc_float!(plus_nitidez, set_plus_nitidez, "plus/nitidez", 0.2);
     acc_float!(plus_viveza, set_plus_viveza, "plus/viveza", 0.15);
     acc_bool!(plus_atajos_mando, set_plus_atajos_mando, "plus/atajos_mando", true);
+    acc_bool!(plus_enderezar, set_plus_enderezar, "plus/enderezar", true);
     acc_bool!(plus_mando_remoto, set_plus_mando_remoto, "plus/mando_remoto", true);
     acc_bool!(plus_rendimiento, set_plus_rendimiento, "plus/rendimiento", true);
     acc_bool!(plus_tearing, set_plus_tearing, "plus/tearing", true);

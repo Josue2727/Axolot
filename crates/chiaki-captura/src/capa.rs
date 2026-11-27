@@ -49,11 +49,16 @@ pub struct Contenido {
     pub menu: Option<(Vec<Fila>, usize, Pagina)>,
     /// Estadísticas (F4): esquina de arriba a la derecha, una cosa por línea.
     pub stats: Option<String>,
+    /// Directo en marcha («● En directo · 12:34»): píldora roja arriba a la izquierda.
+    pub directo: Option<String>,
 }
 
 impl Contenido {
     pub fn vacio(&self) -> bool {
-        self.aviso.is_none() && self.menu.is_none() && self.stats.is_none()
+        self.aviso.is_none()
+            && self.menu.is_none()
+            && self.stats.is_none()
+            && self.directo.is_none()
     }
 }
 
@@ -89,6 +94,7 @@ struct Pinceles {
     panel: ID2D1SolidColorBrush,
     elegida: ID2D1SolidColorBrush,
     aviso: ID2D1SolidColorBrush,
+    directo: ID2D1SolidColorBrush,
 }
 
 /// Mapa de bits en memoria donde se dibuja la capa (sin ventana: también sirve en pruebas).
@@ -127,6 +133,7 @@ impl Lienzo {
                 panel: pincel(color(0.07, 0.08, 0.10, 0.94))?,
                 elegida: pincel(color(0.20, 0.45, 0.95, 0.95))?,
                 aviso: pincel(color(0.0, 0.0, 0.0, 0.78))?,
+                directo: pincel(color(0.86, 0.11, 0.16, 0.92))?,
             };
             let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
             let dc = CreateCompatibleDC(None);
@@ -264,6 +271,9 @@ impl Lienzo {
             if let Some(s) = &c.stats {
                 self.dibujar_stats(s, wr, e);
             }
+            if let Some(d) = &c.directo {
+                self.dibujar_directo(d, e);
+            }
             if let Some((filas, sel, pagina)) = &c.menu {
                 self.dibujar_menu(filas, *sel, *pagina, wr, hr, e);
             }
@@ -348,6 +358,24 @@ impl Lienzo {
             );
         }
         self.texto(menu::pie(pagina), &f.pie, rect(d.pie, e), &p.gris);
+    }
+
+    fn dibujar_directo(&self, t: &str, e: f32) {
+        let Some(f) = &self.formatos else { return };
+        let r = Rect {
+            x: 24.0,
+            y: 24.0,
+            w: 36.0 + 10.5 * t.chars().count() as f32,
+            h: 38.0,
+        };
+        self.redondeado(rect(r, e), 19.0 * e, &self.pinceles.directo);
+        let dentro = Rect {
+            x: r.x + 18.0,
+            y: r.y + 9.0,
+            w: r.w - 24.0,
+            h: r.h - 12.0,
+        };
+        self.texto(t, &f.pie, rect(dentro, e), &self.pinceles.blanco);
     }
 
     fn dibujar_stats(&self, t: &str, wr: f32, e: f32) {
@@ -569,6 +597,8 @@ mod tests {
         let d = Datos {
             clips: true,
             grabando: Some(true),
+            directo: Some("En directo · 12:34".into()),
+            confirmar_directo: false,
             carpeta: "Grabaciones".into(),
             streamer: true,
             mando: EstadoMando::Conectado,
@@ -590,6 +620,7 @@ mod tests {
                  Grabando 0:34:12\nMando → PS5: conectado"
                     .into(),
             ),
+            directo: Some("● En directo · 12:34".into()),
         }
     }
 
@@ -610,6 +641,7 @@ mod tests {
         );
         assert_eq!(alfa(&l, 1500, 700), 0, "fuera del menú no se tapa el juego");
         assert!(alfa(&l, 1800, 60) > 150, "estadísticas arriba a la derecha");
+        assert!(alfa(&l, 40, 43) > 150, "directo arriba a la izquierda");
         assert!(alfa(&l, 960, 1080 - 40 - 32) > 150, "aviso abajo");
         // Vacío: todo transparente.
         l.pintar(&Contenido::default(), 640, 360).unwrap();

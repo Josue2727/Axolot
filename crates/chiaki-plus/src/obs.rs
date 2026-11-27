@@ -216,7 +216,8 @@ fn marca_tiempo() -> String {
 pub fn ini(texto: &str, seccion: &str, clave: &str) -> Option<String> {
     let mut dentro = false;
     for l in texto.lines() {
-        let l = l.trim();
+        // OBS guarda los .ini con BOM: sin quitarlo, la primera sección no se reconoce.
+        let l = l.trim().trim_start_matches('\u{feff}');
         if l.starts_with('[') {
             dentro = l == format!("[{seccion}]");
         } else if dentro {
@@ -275,6 +276,8 @@ pub struct Perfil {
     pub detener_bufer: Option<Atajo>,
     pub guardar_clip: Option<Atajo>,
     pub reanudar_grabacion: Option<Atajo>,
+    pub iniciar_directo: Option<Atajo>,
+    pub detener_directo: Option<Atajo>,
     pub carpeta: Option<PathBuf>,
     pub segundos_bufer: Option<u32>,
 }
@@ -291,6 +294,8 @@ pub fn perfil_de(t: &str) -> Perfil {
         detener_bufer: a("OBSBasic.StopReplayBuffer"),
         guardar_clip: a("OBSBasic.SaveReplayBuffer"),
         reanudar_grabacion: a("OBSBasic.UnpauseRecording"),
+        iniciar_directo: a("OBSBasic.StartStreaming"),
+        detener_directo: a("OBSBasic.StopStreaming"),
         carpeta: ini(t, sal, "RecFilePath")
             .or_else(|| ini(t, sal, "FilePath"))
             .map(|p| PathBuf::from(p.replace('/', r"\"))),
@@ -398,12 +403,179 @@ pub fn asegurar_bufer(segundos: u32, mb: u32) -> Result<bool, String> {
     if nuevo == previo {
         return Ok(false);
     }
+    guardar_perfil(&ruta, &previo, &nuevo)?;
+    Ok(true)
+}
+
+/// Escribe el perfil nuevo; la primera vez guarda el de antes en `basic.ini.antes-de-chiaki`.
+fn guardar_perfil(ruta: &Path, previo: &str, nuevo: &str) -> Result<(), String> {
     let copia = ruta.with_extension("ini.antes-de-chiaki");
     if !copia.exists() {
-        std::fs::write(&copia, &previo).map_err(|e| format!("{}: {e}", copia.display()))?;
+        std::fs::write(&copia, previo).map_err(|e| format!("{}: {e}", copia.display()))?;
     }
-    std::fs::write(&ruta, nuevo).map_err(|e| format!("{}: {e}", ruta.display()))?;
-    Ok(true)
+    std::fs::write(ruta, nuevo).map_err(|e| format!("{}: {e}", ruta.display()))
+}
+
+// ------------------------------------------------------------------ directo
+
+/// Tasa del directo que chiaki pone en OBS: la que admiten Twitch, YouTube, Kick y TikTok.
+pub const KBPS_DIRECTO: u32 = 6000;
+
+/// Codificador H.264 por GPU para el directo, del mismo fabricante que el de la grabación
+/// (`av1_texture_amf`, `jim_av1_nvenc`, `obs_qsv11_av1`… o en modo sencillo `amd_av1`,
+/// `nvenc`, `qsv`…). H.264 porque es lo único que aceptan todas las plataformas. `None` si la
+/// grabación no va por GPU.
+pub fn h264_de_gpu(grabacion: &str, avanzado: bool) -> Option<&'static str> {
+    let g = grabacion.to_ascii_lowercase();
+    let fabricante = if g.contains("amf") || g.starts_with("amd") {
+        0
+    } else if g.contains("nvenc") {
+        1
+    } else if g.contains("qsv") {
+        2
+    } else {
+        return None;
+    };
+    Some(match (avanzado, fabricante) {
+        (true, 0) => "h264_texture_amf",
+        (true, 1) if g.starts_with("jim_") => "jim_nvenc",
+        (true, 1) => "obs_nvenc_h264_tex",
+        (true, _) => "obs_qsv11_v2",
+        (false, 0) => "amd",
+        (false, 1) => "nvenc",
+        (false, _) => "qsv",
+    })
+}
+
+/// Perfil con el directo por GPU si iba por CPU (x264, lo de fábrica de OBS), con el mismo
+/// fabricante que la grabación. Devuelve el perfil y el codificador puesto (`None` = igual).
+pub fn con_directo_por_gpu(t: &str) -> (String, Option<&'static str>) {
+    let avanzado = ini(t, "Output", "Mode").as_deref() == Some("Advanced");
+    let (sal, clave, x264) = if avanzado {
+        ("AdvOut", "Encoder", "obs_x264")
+    } else {
+        ("SimpleOutput", "StreamEncoder", "x264")
+    };
+    if ini(t, sal, clave).is_some_and(|v| v.trim() != x264) {
+        return (t.to_owned(), None);
+    }
+    match ini(t, sal, "RecEncoder").and_then(|g| h264_de_gpu(g.trim(), avanzado)) {
+        Some(gpu) => (fijar_ini(t, sal, clave, gpu), Some(gpu)),
+        None => (t.to_owned(), None),
+    }
+}
+
+/// Ajustes del codificador del directo (`streamEncoder.json`): tasa constante, clave cada 2 s.
+pub fn ajustes_directo(codificador: &str) -> Json {
+    let mut j = json!({"rate_control": "CBR", "bitrate": KBPS_DIRECTO, "keyint_sec": 2});
+    if codificador.contains("amf") {
+        j["preset"] = "quality".into();
+        j["profile"] = "high".into();
+    }
+    j
+}
+
+/// Pone el directo por GPU en el perfil (solo con OBS cerrado; si ya está, nada). Con el
+/// x264 de fábrica, un directo a 1080p60 se come el procesador. Devuelve el codificador puesto.
+pub fn asegurar_directo_por_gpu() -> Result<Option<&'static str>, String> {
+    if corriendo() {
+        return Ok(None);
+    }
+    let ruta = ruta_perfil();
+    let previo = std::fs::read_to_string(&ruta).map_err(|e| format!("{}: {e}", ruta.display()))?;
+    let (nuevo, puesto) = con_directo_por_gpu(&previo);
+    let Some(c) = puesto else {
+        return Ok(None);
+    };
+    guardar_perfil(&ruta, &previo, &nuevo)?;
+    let json = ruta.with_file_name("streamEncoder.json");
+    if ini(&nuevo, "Output", "Mode").as_deref() == Some("Advanced") && !json.exists() {
+        let texto = serde_json::to_string_pretty(&ajustes_directo(c)).unwrap_or_default();
+        std::fs::write(&json, texto).map_err(|e| format!("{}: {e}", json.display()))?;
+    }
+    Ok(Some(c))
+}
+
+/// Estado del directo según OBS (`GetStreamStatus`).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Directo {
+    pub activo: bool,
+    pub reconectando: bool,
+    pub duracion: Duration,
+    /// Fotogramas que no salieron (red o codificador saturados) y total enviados.
+    pub saltados: u64,
+    pub total: u64,
+}
+
+pub fn directo_de(j: &Json) -> Directo {
+    let n = |k: &str| j.get(k).and_then(Json::as_u64).unwrap_or(0);
+    let b = |k: &str| j.get(k).and_then(Json::as_bool).unwrap_or(false);
+    Directo {
+        activo: b("outputActive"),
+        reconectando: b("outputReconnecting"),
+        duracion: Duration::from_millis(n("outputDuration")),
+        saltados: n("outputSkippedFrames"),
+        total: n("outputTotalFrames"),
+    }
+}
+
+/// Estado del directo (solo con obs-websocket). `None` si OBS no está o no responde.
+pub fn directo() -> Option<Directo> {
+    if !corriendo() {
+        return None;
+    }
+    obs_ws::con(|o| o.pedir("GetStreamStatus", None))
+        .ok()
+        .map(|j| directo_de(&j))
+}
+
+/// Plataforma puesta en OBS › Ajustes › Emisión («Twitch», «YouTube - RTMPS», «Kick»…).
+/// `None` si falta la clave de retransmisión. La clave no sale de aquí ni va al log.
+pub fn plataforma_de(j: &Json) -> Option<String> {
+    let tipo = j
+        .get("streamServiceType")
+        .and_then(Json::as_str)
+        .unwrap_or_default();
+    let s = j
+        .get("streamServiceSettings")
+        .cloned()
+        .unwrap_or(Json::Null);
+    let texto = |k: &str| {
+        s.get(k)
+            .and_then(Json::as_str)
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+    };
+    let lista = match tipo {
+        "rtmp_common" => texto("key").is_some(),
+        "rtmp_custom" => texto("key").is_some() && texto("server").is_some(),
+        "whip_custom" => texto("server").is_some(),
+        _ => false,
+    };
+    if !lista {
+        return None;
+    }
+    if tipo == "rtmp_common" {
+        return Some(texto("service").unwrap_or("tu plataforma").to_owned());
+    }
+    let srv = texto("server").unwrap_or_default().to_ascii_lowercase();
+    let nombre = [
+        ("kick", "Kick"),
+        ("tiktok", "TikTok"),
+        ("twitch", "Twitch"),
+        ("youtube", "YouTube"),
+    ]
+    .into_iter()
+    .find(|(k, _)| srv.contains(k))
+    .map_or("tu servidor", |(_, n)| n);
+    Some(nombre.to_owned())
+}
+
+/// Plataforma del directo configurada en OBS (ver [`plataforma_de`]).
+pub fn plataforma() -> Result<Option<String>, String> {
+    obs_ws::con(|o| o.pedir("GetStreamServiceSettings", None))
+        .map(|j| plataforma_de(&j))
+        .map_err(|e| e.texto)
 }
 
 // ------------------------------------------------------------------ estado
@@ -560,6 +732,8 @@ pub enum Accion {
     IniciarBufer,
     DetenerBufer,
     GuardarClip,
+    IniciarDirecto,
+    DetenerDirecto,
 }
 
 impl Accion {
@@ -570,6 +744,8 @@ impl Accion {
             Accion::IniciarBufer => "StartReplayBuffer",
             Accion::DetenerBufer => "StopReplayBuffer",
             Accion::GuardarClip => "SaveReplayBuffer",
+            Accion::IniciarDirecto => "StartStream",
+            Accion::DetenerDirecto => "StopStream",
         }
     }
 
@@ -580,6 +756,8 @@ impl Accion {
             Accion::IniciarBufer => p.iniciar_bufer,
             Accion::DetenerBufer => p.detener_bufer,
             Accion::GuardarClip => p.guardar_clip,
+            Accion::IniciarDirecto => p.iniciar_directo,
+            Accion::DetenerDirecto => p.detener_directo,
         }
     }
 
@@ -592,6 +770,8 @@ impl Accion {
             Accion::IniciarBufer => s.bufer,
             Accion::DetenerBufer => !s.bufer,
             Accion::GuardarClip => clips_pedidos(ahora) > clips_pedidos(antes),
+            Accion::IniciarDirecto => s.transmitiendo,
+            Accion::DetenerDirecto => !s.transmitiendo,
         }
     }
 }
@@ -1115,6 +1295,105 @@ mod tests {
         assert_eq!(
             Via::SinAtajo.explicar("grabar"),
             "OBS no tiene atajo para grabar"
+        );
+    }
+
+    #[test]
+    fn directo_por_gpu_del_mismo_fabricante() {
+        // Como el perfil «Grabacion AV1»: graba con AMF y el directo seguía en x264.
+        let t = "\u{feff}[Output]\r\nMode=Advanced\r\n\r\n[AdvOut]\r\nEncoder=obs_x264\r\n\
+                 RecEncoder=av1_texture_amf\r\nRecRB=true\r\n";
+        let (n, c) = con_directo_por_gpu(t);
+        assert_eq!(c, Some("h264_texture_amf"));
+        assert_eq!(
+            ini(&n, "AdvOut", "Encoder").as_deref(),
+            Some("h264_texture_amf")
+        );
+        assert_eq!(
+            n.replace("h264_texture_amf", "obs_x264"),
+            t,
+            "el resto, igual"
+        );
+        // Ya por GPU (o elegido a mano): no se toca.
+        assert_eq!(con_directo_por_gpu(&n), (n.clone(), None));
+        // Grabación por CPU: no se sabe qué GPU hay.
+        let cpu = "[Output]\nMode=Advanced\n\n[AdvOut]\nRecEncoder=obs_x264\n";
+        assert_eq!(con_directo_por_gpu(cpu).1, None);
+        // Sin la clave de directo (x264 de fábrica) y NVIDIA.
+        let nv = "[Output]\nMode=Advanced\n\n[AdvOut]\nRecEncoder=obs_nvenc_av1_tex\n";
+        assert_eq!(con_directo_por_gpu(nv).1, Some("obs_nvenc_h264_tex"));
+        assert_eq!(h264_de_gpu("jim_av1_nvenc", true), Some("jim_nvenc"));
+        assert_eq!(h264_de_gpu("obs_qsv11_av1", true), Some("obs_qsv11_v2"));
+        // Modo sencillo.
+        let s = "[Output]\nMode=Simple\n\n[SimpleOutput]\nStreamEncoder=x264\nRecEncoder=amd_av1\n";
+        let (n, c) = con_directo_por_gpu(s);
+        assert_eq!(c, Some("amd"));
+        assert_eq!(
+            ini(&n, "SimpleOutput", "StreamEncoder").as_deref(),
+            Some("amd")
+        );
+        // Ajustes del directo: tasa constante que admiten todas las plataformas.
+        let j = ajustes_directo("h264_texture_amf");
+        assert_eq!(j["rate_control"], "CBR");
+        assert_eq!(j["bitrate"], KBPS_DIRECTO);
+        assert_eq!(j["keyint_sec"], 2);
+        assert!(ajustes_directo("obs_nvenc_h264_tex")
+            .get("preset")
+            .is_none());
+    }
+
+    #[test]
+    fn plataforma_del_directo_sin_sacar_la_clave() {
+        let sin_clave = json!({"streamServiceType": "rtmp_common",
+            "streamServiceSettings": {"service": "Twitch", "server": "auto", "key": ""}});
+        assert_eq!(plataforma_de(&sin_clave), None);
+        let twitch = json!({"streamServiceType": "rtmp_common",
+            "streamServiceSettings": {"service": "Twitch", "server": "auto", "key": "live_123_secreto"}});
+        let p = plataforma_de(&twitch).unwrap();
+        assert_eq!(p, "Twitch");
+        assert!(!p.contains("secreto"));
+        let kick = json!({"streamServiceType": "rtmp_custom", "streamServiceSettings":
+            {"server": "rtmps://fa723fc1b171.global-contribute.live-video.net/app", "key": "sk_x"}});
+        assert_eq!(plataforma_de(&kick).as_deref(), Some("tu servidor"));
+        let kick = json!({"streamServiceType": "rtmp_custom",
+            "streamServiceSettings": {"server": "rtmps://ingest.kick.com/app", "key": "sk_x"}});
+        assert_eq!(plataforma_de(&kick).as_deref(), Some("Kick"));
+        let sin_servidor = json!({"streamServiceType": "rtmp_custom",
+            "streamServiceSettings": {"server": "", "key": "x"}});
+        assert_eq!(plataforma_de(&sin_servidor), None);
+        assert_eq!(plataforma_de(&Json::Null), None);
+    }
+
+    #[test]
+    fn lee_el_estado_del_directo() {
+        let j = json!({"outputActive": true, "outputReconnecting": false,
+            "outputDuration": 754_000, "outputSkippedFrames": 3, "outputTotalFrames": 45240});
+        let d = directo_de(&j);
+        assert!(d.activo && !d.reconectando);
+        assert_eq!(d.duracion, Duration::from_secs(754));
+        assert_eq!((d.saltados, d.total), (3, 45240));
+        assert_eq!(directo_de(&Json::Null), Directo::default());
+        assert_eq!(Accion::IniciarDirecto.peticion(), "StartStream");
+        assert_eq!(Accion::DetenerDirecto.peticion(), "StopStream");
+        let log = "==== Streaming Start ====\n";
+        assert!(Accion::IniciarDirecto.hecha_en("", log));
+        assert!(!Accion::DetenerDirecto.hecha_en("", log));
+    }
+
+    /// Con el OBS de verdad abierto y solo lecturas (no empieza ningún directo ni toca el
+    /// perfil): plataforma (sin la clave), estado del directo y qué codificador pondría.
+    /// `cargo test -p chiaki-plus directo_real -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn directo_real() {
+        println!("plataforma: {:?}", plataforma());
+        println!("directo: {:?}", directo());
+        let t = std::fs::read_to_string(ruta_perfil()).unwrap();
+        println!(
+            "perfil: directo {:?} · grabación {:?} → pondría {:?}",
+            ini(&t, "AdvOut", "Encoder"),
+            ini(&t, "AdvOut", "RecEncoder"),
+            con_directo_por_gpu(&t).1
         );
     }
 }

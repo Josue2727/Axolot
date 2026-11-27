@@ -117,6 +117,7 @@ impl Mando {
         }
         if let Some(s) = &ajustes {
             chiaki_input::atajos::set_activos(s.plus_atajos_mando());
+            chiaki_input::sdl::set_enderezar(s.plus_enderezar());
         }
         drop(ajustes);
         let parar = Arc::new(AtomicBool::new(false));
