@@ -497,9 +497,10 @@ impl Render for AppShell {
                     .flex_1()
                     .overflow_hidden()
                     .when_some(
+                        // Extra: el fondo elegido, o el del tema (ver `fondos::imagen`).
                         matches!(self.route, Route::Home)
-                            .then(crate::fondos::actual)
-                            .and_then(|f| Some((f.ruta?, f.opacidad))),
+                            .then(crate::fondos::imagen)
+                            .flatten(),
                         |el, (ruta, opacidad)| {
                         // Das Artwork gehört zur Home-Landing (Prototyp) —
                         // auf Arbeitsseiten (Settings etc.) bleibt der
