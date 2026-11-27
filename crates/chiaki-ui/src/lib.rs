@@ -105,6 +105,9 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
                     ..Default::default()
                 }),
                 window_min_size: Some(gpui::Size::new(px(960.0), px(560.0))),
+                // Linux: el identificador con el que el escritorio une la ventana con su
+                // .desktop (icono y nombre en el dock y en Alt+Tab).
+                app_id: (!cfg!(windows)).then(|| "io.github.Josue2727.Axolot".to_owned()),
                 ..Default::default()
             },
             |window, cx| {
@@ -316,6 +319,10 @@ pub fn init_tracing(verbose: bool) {
     use tracing_subscriber::util::SubscriberInitExt as _;
 
     let default_filter = if verbose { "debug" } else { "info" };
+    // Linux: el backend gráfico de gpui (blade) y naga registran cada búfer y cada shader en
+    // `info`; sin esto llenan el log al abrir la app.
+    #[cfg(not(windows))]
+    let default_filter = &format!("{default_filter},blade_graphics=warn,naga=warn");
 
     let file_layer = std::fs::create_dir_all(chiaki_settings::app_paths::log_dir())
         .ok()
@@ -341,7 +348,135 @@ pub fn init_tracing(verbose: bool) {
         )
         .with(file_layer)
         .with(console_layer)
+        .with(servidor_grafico::capa())
         .init();
+}
+
+/// Linux: si el servidor gráfico desaparece (cierre de sesión, X11 o Xwayland caídos), gpui
+/// 0.2.2 no termina: se queda dando vueltas y registra el mismo error de conexión sin parar. En
+/// la prueba con Xvfb fueron 1,2 millones de avisos y 7 GB de log en un par de minutos. Esta
+/// capa de tracing cuenta esos avisos y cierra el proceso cuando llegan en ráfaga.
+mod servidor_grafico {
+    // En Windows la capa no existe: el contador solo lo usan las pruebas.
+    #![cfg_attr(windows, allow(dead_code))]
+
+    /// Avisos de conexión perdida en [`VENTANA`] que bastan para darla por muerta.
+    const LIMITE: u32 = 20;
+    const VENTANA: std::time::Duration = std::time::Duration::from_secs(2);
+
+    /// ¿Es el aviso que gpui repite cuando se cortó la conexión con el servidor gráfico?
+    pub(crate) fn es_conexion_perdida(mensaje: &str) -> bool {
+        mensaje.contains("error while polling for X11 events")
+            || mensaje.contains("X11 connection: IOError")
+    }
+
+    /// Cuenta los avisos de una ráfaga: `true` cuando se llega al límite dentro de la ventana.
+    #[derive(Default)]
+    pub(crate) struct Rafaga {
+        inicio: Option<std::time::Instant>,
+        cuenta: u32,
+    }
+
+    impl Rafaga {
+        pub(crate) fn apuntar(&mut self, ahora: std::time::Instant) -> bool {
+            match self.inicio {
+                Some(inicio) if ahora.duration_since(inicio) <= VENTANA => self.cuenta += 1,
+                _ => {
+                    self.inicio = Some(ahora);
+                    self.cuenta = 1;
+                }
+            }
+            self.cuenta >= LIMITE
+        }
+    }
+
+    #[cfg(windows)]
+    pub(crate) fn capa() -> tracing_subscriber::layer::Identity {
+        tracing_subscriber::layer::Identity::new()
+    }
+
+    #[cfg(not(windows))]
+    pub(crate) fn capa() -> Capa {
+        Capa { rafaga: std::sync::Mutex::new(Rafaga::default()) }
+    }
+
+    #[cfg(not(windows))]
+    pub(crate) struct Capa {
+        rafaga: std::sync::Mutex<Rafaga>,
+    }
+
+    #[cfg(not(windows))]
+    struct Mensaje(bool);
+
+    #[cfg(not(windows))]
+    impl tracing::field::Visit for Mensaje {
+        fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+            if field.name() == "message" && es_conexion_perdida(value) {
+                self.0 = true;
+            }
+        }
+
+        fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+            if field.name() == "message" && es_conexion_perdida(&format!("{value:?}")) {
+                self.0 = true;
+            }
+        }
+    }
+
+    #[cfg(not(windows))]
+    impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Capa {
+        fn on_event(
+            &self,
+            event: &tracing::Event<'_>,
+            _ctx: tracing_subscriber::layer::Context<'_, S>,
+        ) {
+            let mut mensaje = Mensaje(false);
+            event.record(&mut mensaje);
+            if !mensaje.0 {
+                return;
+            }
+            let muerta = self
+                .rafaga
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .apuntar(std::time::Instant::now());
+            if muerta {
+                // Aquí no se puede usar tracing (estamos dentro de una capa).
+                eprintln!("axolot: the display server connection was lost; exiting");
+                std::process::exit(1);
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod pruebas {
+        use super::*;
+
+        #[test]
+        fn reconoce_el_aviso_de_gpui() {
+            assert!(es_conexion_perdida(
+                "error while polling for X11 events: X11 connection: IOError"
+            ));
+            assert!(!es_conexion_perdida("Discovery service started"));
+        }
+
+        #[test]
+        fn solo_una_rafaga_cierra() {
+            let t0 = std::time::Instant::now();
+            let mut r = Rafaga::default();
+            // Avisos sueltos, uno cada 3 s: nunca llegan al límite.
+            for i in 0..100 {
+                assert!(!r.apuntar(t0 + std::time::Duration::from_secs(3 * i)));
+            }
+            // Una ráfaga dentro de la ventana sí.
+            let mut r = Rafaga::default();
+            let mut cerro = false;
+            for i in 0..LIMITE {
+                cerro = r.apuntar(t0 + std::time::Duration::from_millis(u64::from(i)));
+            }
+            assert!(cerro);
+        }
+    }
 }
 
 /// `MakeWriter`-Adapter für eine geteilte Logdatei.
