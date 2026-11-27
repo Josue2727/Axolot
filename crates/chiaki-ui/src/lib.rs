@@ -34,6 +34,8 @@ mod plantilla_svg;
 pub mod plus;
 pub mod psn_login;
 pub mod theme;
+// Extra (Linux): barra de título propia donde el escritorio no pone una (GNOME en Wayland).
+mod ventana_linux;
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

@@ -483,7 +483,7 @@ impl Render for AppShell {
         let gpu_stream = cx.has_global::<crate::pages::stream::state::StreamUiState>()
             && cx.global::<crate::pages::stream::state::StreamUiState>().gpu_active();
         let shell_bg = if gpu_stream { gpui::transparent_black() } else { theme::bg() };
-        div()
+        let raiz = div()
             .id("shell")
             .size_full()
             .flex()
@@ -545,7 +545,9 @@ impl Render for AppShell {
                     .gap_2()
                     .children(toasts),
             )
-            .children(modal)
+            .children(modal);
+        // Extra (Linux): en GNOME (Wayland) el marco de la ventana lo dibuja la app.
+        crate::ventana_linux::con_barra(raiz, window, cx)
     }
 }
 
