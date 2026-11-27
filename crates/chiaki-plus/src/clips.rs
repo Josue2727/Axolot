@@ -446,8 +446,13 @@ fn destino_a(
 }
 
 /// Mueve el clip a `destino` (reintenta mientras OBS lo tenga abierto; entre discos copia y
-/// borra). Devuelve dónde quedó.
+/// borra). Devuelve dónde quedó: si no se pudo (carpeta sin permiso, disco lleno o
+/// desconectado), el clip se queda donde estaba y no se pierde.
 pub fn colocar(clip: &Path, destino: &Path) -> PathBuf {
+    colocar_con(clip, destino, 5, Duration::from_secs(1))
+}
+
+fn colocar_con(clip: &Path, destino: &Path, intentos: u32, pausa: Duration) -> PathBuf {
     if clip == destino {
         return clip.to_path_buf();
     }
@@ -458,18 +463,25 @@ pub fn colocar(clip: &Path, destino: &Path) -> PathBuf {
         }
     }
     let destino = ruta_libre(destino.to_path_buf());
-    for _ in 0..5 {
+    for _ in 0..intentos {
         if std::fs::rename(clip, &destino).is_ok() {
             tracing::info!("plus: clip moved to {}", destino.display());
             return destino;
         }
-        // Otro disco: copiar y borrar el original.
-        if std::fs::copy(clip, &destino).is_ok() {
-            let _ = std::fs::remove_file(clip);
-            tracing::info!("plus: clip copied to {}", destino.display());
-            return destino;
+        // Otro disco: copiar y borrar el original (si la copia quedó a medias, por ejemplo con
+        // el disco lleno, se borra la copia y el original sigue).
+        match std::fs::copy(clip, &destino) {
+            Ok(_) => {
+                let _ = std::fs::remove_file(clip);
+                tracing::info!("plus: clip copied to {}", destino.display());
+                return destino;
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(&destino);
+                tracing::debug!("plus: clip copy to {} failed: {e}", destino.display());
+            }
         }
-        std::thread::sleep(Duration::from_secs(1));
+        std::thread::sleep(pausa);
     }
     tracing::warn!("plus: could not move clip {}", clip.display());
     clip.to_path_buf()
@@ -538,13 +550,98 @@ pub fn limpiar_viejos(dias: u32) -> Result<(usize, u64), String> {
 
 /// La lista se queda solo con los clips que siguen existiendo.
 fn guardar_lista_sin_borrados(texto: &str) {
-    let quedan: String = texto
-        .lines()
-        .filter(|l| Path::new(l.trim()).is_file())
-        .map(|l| format!("{}\n", l.trim()))
-        .collect();
+    let quedan = lista_sin_borrados(texto);
     if quedan != texto {
         let _ = std::fs::write(lista(), quedan);
+    }
+}
+
+/// ¿Se puede saber ahora si `p` se borró? Solo si su carpeta está: con el disco desconectado
+/// (un USB, una unidad de red caída) no está, y la entrada se queda para cuando vuelva.
+fn alcanzable(p: &Path) -> bool {
+    p.parent().is_some_and(Path::is_dir)
+}
+
+/// Las entradas que siguen valiendo: el archivo existe, o su disco no está conectado ahora.
+/// Quita las líneas vacías, las rutas relativas (no son de Axolot) y las repetidas.
+pub fn lista_sin_borrados(texto: &str) -> String {
+    let mut vistas = std::collections::HashSet::new();
+    texto
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .filter(|l| {
+            let p = Path::new(l);
+            p.is_absolute() && (p.is_file() || !alcanzable(p))
+        })
+        .filter(|l| vistas.insert(clave(Path::new(l))))
+        .map(|l| format!("{l}\n"))
+        .collect()
+}
+
+/// Extensiones de video que OBS puede grabar (FLV, MKV, MP4, MOV, MPEG-TS; los MP4/MOV
+/// fragmentados e híbridos también son `.mp4`/`.mov`).
+const EXTENSIONES_VIDEO: [&str; 6] = ["mp4", "mkv", "mov", "flv", "ts", "m4v"];
+
+/// ¿Es un video de los que graba OBS?
+pub fn es_video(p: &Path) -> bool {
+    p.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| EXTENSIONES_VIDEO.iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+/// Ruta para comparar: en Windows sin distinguir mayúsculas ni `/` de `\`.
+fn clave(p: &Path) -> String {
+    let s = p.to_string_lossy();
+    if cfg!(windows) {
+        s.replace('/', "\\").to_lowercase()
+    } else {
+        s.into_owned()
+    }
+}
+
+/// Para reconocer clips en una carpeta de grabaciones sin suponer cómo los nombra OBS: los que
+/// apuntó Axolot y los que empiezan con el prefijo de clips del perfil de OBS (`RecRBPrefix`).
+#[derive(Debug, Clone, Default)]
+pub struct Reconocer {
+    prefijo: String,
+    apuntados: std::collections::HashSet<String>,
+}
+
+impl Reconocer {
+    /// Con el prefijo dado y la lista de clips de Axolot en `texto`.
+    pub fn con(prefijo: &str, texto: &str) -> Reconocer {
+        Reconocer {
+            prefijo: prefijo.trim().to_lowercase(),
+            apuntados: texto
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .map(|l| clave(Path::new(l)))
+                .collect(),
+        }
+    }
+
+    /// Con el perfil activo de OBS y `clips-axolot.txt`.
+    pub fn ahora() -> Reconocer {
+        let prefijo = crate::obs::perfil()
+            .map(|p| p.prefijo_clips)
+            .unwrap_or_else(|| crate::obs::PREFIJO_CLIPS.to_owned());
+        Reconocer::con(
+            &prefijo,
+            &std::fs::read_to_string(lista()).unwrap_or_default(),
+        )
+    }
+
+    pub fn es_clip(&self, p: &Path) -> bool {
+        if self.apuntados.contains(&clave(p)) {
+            return true;
+        }
+        let nombre = p
+            .file_name()
+            .map(|n| n.to_string_lossy().to_lowercase())
+            .unwrap_or_default();
+        !self.prefijo.is_empty() && nombre.starts_with(&self.prefijo)
     }
 }
 
@@ -572,27 +669,99 @@ mod tests {
 
     #[test]
     fn a_donde_va_el_clip() {
-        let clip = Path::new(r"C:\Videos\Clip AV1_2026.mp4");
+        // Rutas armadas con `join`: valen igual en Windows y en Linux.
+        let grabaciones = std::env::temp_dir().join("Vídeos de prueba");
+        let clip = grabaciones.join("Replay 2026-11-27 08-05-03.mkv");
         let nada = Opciones::default();
-        assert_eq!(destino_a(clip, &nada, Some("Astro Bot"), HORA), None);
+        assert_eq!(destino_a(&clip, &nada, Some("Astro Bot"), HORA), None);
         let renombrar = Opciones {
             nombre_con_juego: true,
             ..Opciones::default()
         };
+        // Conserva el contenedor que eligió OBS.
         assert_eq!(
-            destino_a(clip, &renombrar, Some("Astro Bot"), HORA),
-            Some(PathBuf::from(
-                r"C:\Videos\Astro Bot 2026-11-27 08-05-03.mp4"
-            ))
+            destino_a(&clip, &renombrar, Some("Astro Bot"), HORA),
+            Some(grabaciones.join("Astro Bot 2026-11-27 08-05-03.mkv"))
         );
+        let otra = std::env::temp_dir().join("Mis clips 🎮");
         let mover = Opciones {
-            carpeta: Some(PathBuf::from(r"D:\Clips")),
+            carpeta: Some(otra.clone()),
             ..Opciones::default()
         };
         assert_eq!(
-            destino_a(clip, &mover, None, HORA),
-            Some(PathBuf::from(r"D:\Clips\Clip AV1_2026.mp4"))
+            destino_a(&clip, &mover, None, HORA),
+            Some(otra.join("Replay 2026-11-27 08-05-03.mkv"))
         );
+    }
+
+    #[test]
+    fn la_lista_aguanta_discos_que_ya_no_estan() {
+        let dir = carpeta_de_prueba("lista");
+        let sigue = dir.join("Clip con espacios y tildes ñ.mp4");
+        std::fs::write(&sigue, b"x").unwrap();
+        let borrado = dir.join("borrado.mp4");
+        // Un disco (o carpeta de red) que no está conectado ahora: no se puede saber si se
+        // borró, así que la entrada se queda.
+        let desconectado = dir.join("no-montado").join("clip.mp4");
+        let texto = format!(
+            "{}\n\n{}\r\n{}\nrelativa.mp4\n{}\n",
+            sigue.display(),
+            borrado.display(),
+            desconectado.display(),
+            sigue.display()
+        );
+        assert_eq!(
+            lista_sin_borrados(&texto),
+            format!("{}\n{}\n", sigue.display(), desconectado.display())
+        );
+        // Basura o un archivo vacío no rompen nada.
+        assert_eq!(lista_sin_borrados(""), "");
+        assert_eq!(lista_sin_borrados("\u{0}\n:\n"), "");
+        assert!(caducados("\u{0}\n:::\n", 1, SystemTime::now()).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reconoce_clips_sin_suponer_el_nombre() {
+        let dir = std::env::temp_dir().join("grabaciones");
+        let movido = dir.join("Astro Bot 2026-11-27 08-05-03.mp4");
+        let r = Reconocer::con("Repetición", &format!("{}\n", movido.display()));
+        // Con el prefijo del perfil de OBS (cualquier idioma, sin distinguir mayúsculas).
+        assert!(r.es_clip(&dir.join("repetición 2026-11-27 08-00-00.mkv")));
+        // Uno que Axolot movió o renombró: está en la lista.
+        assert!(r.es_clip(&movido));
+        // La grabación completa, con el formato de fábrica de OBS, no.
+        assert!(!r.es_clip(&dir.join("2026-11-27 08-00-00.mp4")));
+        // Sin prefijo en el perfil solo cuentan los de la lista.
+        let sin = Reconocer::con("", "");
+        assert!(!sin.es_clip(&dir.join("Replay 1.mp4")));
+        assert!(Reconocer::con(crate::obs::PREFIJO_CLIPS, "").es_clip(&dir.join("Replay 1.mp4")));
+        for v in ["a.MP4", "a.mkv", "a.mov", "a.flv", "a.ts", "a.m4v"] {
+            assert!(es_video(Path::new(v)), "{v}");
+        }
+        for v in ["a.txt", "a.srt", "a", "a.m3u8"] {
+            assert!(!es_video(Path::new(v)), "{v}");
+        }
+    }
+
+    #[test]
+    fn si_no_se_puede_mover_el_clip_no_se_pierde() {
+        let dir = carpeta_de_prueba("mover");
+        let clip = dir.join("Replay 1.mp4");
+        std::fs::write(&clip, b"x").unwrap();
+        // La «carpeta» elegida es un archivo: no se puede crear ni escribir dentro.
+        let ocupado = dir.join("no-es-carpeta");
+        std::fs::write(&ocupado, b"y").unwrap();
+        let quedo = colocar_con(&clip, &ocupado.join("Replay 1.mp4"), 2, Duration::ZERO);
+        assert_eq!(quedo, clip);
+        assert_eq!(std::fs::read(&clip).unwrap(), b"x");
+        // El original ya no existe (lo borró el usuario): tampoco revienta.
+        let falta = dir.join("no-existe.mp4");
+        assert_eq!(
+            colocar_con(&falta, &dir.join("sub").join("a.mp4"), 2, Duration::ZERO),
+            falta
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
