@@ -122,6 +122,19 @@ Si se llega a hacer, Axolot buscaría la DLL en una carpeta que elija la persona
 Blackwell. Se distribuye por NGC con una clave de API, trae TensorRT y corre en CUDA. Es
 demasiado pesado y difícil de redistribuir para Axolot.
 
+**Lo que usa [Veyra-NRVideo](https://github.com/Likely7/Veyra-NRVideo)** (visor de capturadora
+con Direct3D 12). Revisamos su código en noviembre de 2026:
+- Superresolución y HDR con el **RTX Video SDK** (NGX) y Maxine, y generación de cuadros con
+  Maxine VFG o DLSS-FG alimentado con el Optical Flow del driver. Los tres traen DLL propietarias
+  de NVIDIA en su release, y algunas modificadas. Axolot usa el procesador de video de D3D11, que
+  ya viene en el driver y acepta HDR10 (P010) directo, sin el «proxy» SDR que Veyra necesita.
+- **Parches al driver**: falsifica la arquitectura de la GPU y engancha DLL para destrabar la
+  generación de cuadros en RTX 30/40. No se copia.
+- Ajustes del proceso: sin EcoQoS, temporizador de 1 ms, MMCSS y prioridad alta. Axolot ya los
+  tenía (`chiaki-plus::rendimiento`, el visor y el arranque).
+- Ideas que quedan por si hacen falta: medir en vivo la latencia de presentación con
+  `GetFrameStatistics` y reparar el perfil de G-SYNC del driver para ventanas.
+
 ## NVIDIA Smooth Motion
 
 Smooth Motion es la generación de cuadros del driver (RTX 50 desde el driver 572.16, RTX 40
@@ -140,6 +153,11 @@ Para probarla con el visor de capturadora:
 
 No la uses junto con la fluidez AMD, y si se ve mal, apágala. Axolot solo presenta cuando llega un
 cuadro, que no es lo que Smooth Motion espera de un juego.
+
+**Axolot no puede encenderla solo.** Probamos escribir el perfil de `axolot.exe` en el driver por
+NvAPI, como hace la NVIDIA App. El driver protege esos ajustes: pide permisos de administrador, y
+en el driver 621.40 el ajuste de encenderla ni siquiera aparece entre los que conoce. Por eso
+se enciende a mano en la NVIDIA App.
 
 ## Si algo no funciona
 
