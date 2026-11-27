@@ -141,42 +141,69 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
     Ok(())
 }
 
-/// Setzt das Fenster-/Taskbar-Icon aus dem eingebetteten Prototyp-Logo
-/// (Multi-Size-ICO). Fehler werden bewusst nur geloggt — ein fehlendes Icon
-/// darf die App nicht killen.
+const ICON_FILE: &[u8] = include_bytes!("../assets/logo.ico");
+
+/// Die Bilddaten (PNG oder DIB) des Eintrags eines `.ico`, der zu `lado` Pixeln passt:
+/// genau diese Größe, sonst die nächstgrößere, sonst die größte.
+/// `CreateIconFromResourceEx` will ein einzelnes Bild, nicht die ganze Datei.
+fn imagen_ico(ico: &[u8], lado: u32) -> Option<&[u8]> {
+    let u16_en = |i: usize| Some(u16::from_le_bytes(ico.get(i..i + 2)?.try_into().ok()?));
+    let u32_en = |i: usize| Some(u32::from_le_bytes(ico.get(i..i + 4)?.try_into().ok()?));
+    if u16_en(0)? != 0 || u16_en(2)? != 1 {
+        return None;
+    }
+    let entradas = (0..usize::from(u16_en(4)?)).filter_map(|n| {
+        let e = 6 + 16 * n;
+        // 0 bedeutet 256.
+        let w = match *ico.get(e)? {
+            0 => 256,
+            w => u32::from(w),
+        };
+        let tam = usize::try_from(u32_en(e + 8)?).ok()?;
+        let ini = usize::try_from(u32_en(e + 12)?).ok()?;
+        Some((w, ico.get(ini..ini.checked_add(tam)?)?))
+    });
+    entradas
+        .min_by_key(|&(w, _)| if w >= lado { (0, w) } else { (1, u32::MAX - w) })
+        .map(|(_, datos)| datos)
+}
+
+/// Setzt das Fenster-/Taskbar-Icon aus dem eingebetteten Logo (Multi-Size-ICO),
+/// klein und groß je mit dem passenden Bild. Fehler werden bewusst nur geloggt —
+/// ein fehlendes Icon darf die App nicht killen.
 fn set_window_icon() {
     use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateIconFromResourceEx, FindWindowW, SendMessageW, ICON_BIG, ICON_SMALL,
-        WM_SETICON,
+        FindWindowW, GetSystemMetrics, SendMessageW, ICON_BIG, ICON_SMALL, SM_CXICON,
+        SM_CXSMICON, WM_SETICON,
     };
 
-    const ICON_FILE: &[u8] = include_bytes!("../assets/logo.ico");
-    const LR_DEFAULTCOLOR: u32 = 0x0000_0000;
-
     let result = (|| -> windows::core::Result<()> {
-        use windows::Win32::UI::WindowsAndMessaging::IMAGE_FLAGS;
         unsafe {
             let hwnd = FindWindowW(None, windows::core::w!("Axolot"))?;
             if hwnd.is_invalid() {
                 return Err(windows::core::Error::from_win32());
             }
-            let hicon = CreateIconFromResourceEx(
-                ICON_FILE,
-                true,
-                0x0003_0000,
-                0,
-                0,
-                IMAGE_FLAGS(LR_DEFAULTCOLOR),
-            )?;
-            SendMessageW(hwnd, WM_SETICON, WPARAM(ICON_SMALL as usize), LPARAM(hicon.0 as isize));
-            SendMessageW(hwnd, WM_SETICON, WPARAM(ICON_BIG as usize), LPARAM(hicon.0 as isize));
+            for (cual, metrica) in [(ICON_SMALL, SM_CXSMICON), (ICON_BIG, SM_CXICON)] {
+                let lado = GetSystemMetrics(metrica).max(16);
+                let hicon = icono(lado)?;
+                SendMessageW(hwnd, WM_SETICON, WPARAM(cual as usize), LPARAM(hicon.0 as isize));
+            }
             Ok(())
         }
     })();
     if let Err(err) = result {
         tracing::debug!("Fenster-Icon nicht gesetzt: {err}");
     }
+}
+
+/// Ein `HICON` von `lado` Pixeln aus dem eingebetteten Logo.
+fn icono(lado: i32) -> windows::core::Result<windows::Win32::UI::WindowsAndMessaging::HICON> {
+    use windows::Win32::UI::WindowsAndMessaging::{CreateIconFromResourceEx, LR_DEFAULTCOLOR};
+    let datos = imagen_ico(ICON_FILE, lado.unsigned_abs())
+        .ok_or_else(|| windows::core::Error::from_hresult(windows::Win32::Foundation::E_INVALIDARG))?;
+    // SAFETY: `datos` ist ein einzelnes Bild aus dem eingebetteten ICO.
+    unsafe { CreateIconFromResourceEx(datos, true, 0x0003_0000, lado, lado, LR_DEFAULTCOLOR) }
 }
 
 /// Backend-Event-Loop: tickt alle 100 ms, leert die UiEventQueue der Shell
@@ -307,5 +334,37 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for FileWriter {
 
     fn make_writer(&'a self) -> Self::Writer {
         FileWriter(Arc::clone(&self.0))
+    }
+}
+
+#[cfg(test)]
+mod pruebas_icono {
+    use super::*;
+
+    #[test]
+    fn elige_la_imagen_del_tamano_justo() {
+        for lado in [16, 20, 24, 32, 40, 48, 64, 256] {
+            let datos = imagen_ico(ICON_FILE, lado).expect("imagen");
+            assert!(datos.starts_with(b"\x89PNG"), "{lado}: no es PNG");
+            // Ancho en la cabecera IHDR del PNG.
+            let w = u32::from_be_bytes(datos[16..20].try_into().unwrap());
+            let esperado = [16, 24, 32, 48, 64, 128, 256]
+                .into_iter()
+                .find(|&t| t >= lado)
+                .unwrap();
+            assert_eq!(w, esperado, "lado {lado}");
+        }
+        assert!(imagen_ico(ICON_FILE, 512).is_some(), "sin uno mayor, el más grande");
+        assert!(imagen_ico(b"no es un ico", 32).is_none());
+    }
+
+    #[test]
+    fn windows_crea_los_iconos() {
+        use windows::Win32::UI::WindowsAndMessaging::DestroyIcon;
+        for lado in [16, 32, 48] {
+            let h = icono(lado).expect("CreateIconFromResourceEx");
+            assert!(!h.is_invalid());
+            unsafe { DestroyIcon(h).unwrap() };
+        }
     }
 }
