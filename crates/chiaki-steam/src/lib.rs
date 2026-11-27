@@ -987,6 +987,18 @@ fn steam_dir_linux(home: Option<PathBuf>) -> PathBuf {
         .clone()
 }
 
+/// Qué ejecutable y qué opciones se le dan a Steam. Fuera de Flatpak, los de siempre; dentro
+/// (`FLATPAK_ID` puesto por Flatpak), `flatpak run <id>` con las opciones detrás.
+fn exe_para_steam(flatpak_id: Option<&str>, exe: PathBuf, opciones: &str) -> (PathBuf, String) {
+    match flatpak_id.map(str::trim).filter(|id| !id.is_empty()) {
+        Some(id) => {
+            let opciones = format!("run {id} {opciones}");
+            (PathBuf::from("/usr/bin/flatpak"), opciones.trim_end().to_owned())
+        }
+        None => (exe, opciones.to_owned()),
+    }
+}
+
 /// `atoll`-Semantik: führende Dezimalziffern parsen, sonst 0.
 #[cfg(test)]
 fn atoll(s: &str) -> u64 {
@@ -1466,12 +1478,16 @@ impl SteamShortcuts {
             });
         }
         let exe = std::env::current_exe().map_err(|e| SteamError::IoOther { source: e })?;
+        // Extra (Linux): dentro de Flatpak el ejecutable (/app/bin/axolot) no existe fuera del
+        // sandbox; Steam tiene que abrir `flatpak run <id>`.
+        let flatpak_id = std::env::var("FLATPAK_ID").ok();
+        let (exe, launch_options) = exe_para_steam(flatpak_id.as_deref(), exe, launch_options);
         let shortcut = AppShortcut {
             app_name: app_name.to_string(),
             exe,
             start_dir: None,  // → Exe-Verzeichnis (QFileInfo::absolutePath)
             icon: None,       // Icon kommt aus dem Grid-Artwork ("icon")
-            launch_options: launch_options.to_string(),
+            launch_options,
             tags: DEFAULT_STEAM_SHORTCUT_TAGS
                 .iter()
                 .map(|s| s.to_string())
@@ -2167,6 +2183,28 @@ mod tests {
                 PathBuf::from("C:\\Program Files (x86)\\Steam"),
                 PathBuf::from("D:\\SteamLibrary"),
             ]
+        );
+    }
+
+    #[test]
+    fn exe_para_steam_dentro_y_fuera_de_flatpak() {
+        let exe = PathBuf::from("/usr/bin/axolot");
+        assert_eq!(
+            exe_para_steam(None, exe.clone(), "--profile=Sala"),
+            (exe.clone(), "--profile=Sala".to_owned())
+        );
+        assert_eq!(exe_para_steam(Some(" "), exe.clone(), ""), (exe, String::new()));
+        let app = PathBuf::from("/app/bin/axolot");
+        assert_eq!(
+            exe_para_steam(Some("io.github.Josue2727.Axolot"), app.clone(), "--profile=Sala"),
+            (
+                PathBuf::from("/usr/bin/flatpak"),
+                "run io.github.Josue2727.Axolot --profile=Sala".to_owned()
+            )
+        );
+        assert_eq!(
+            exe_para_steam(Some("io.github.Josue2727.Axolot"), app, "").1,
+            "run io.github.Josue2727.Axolot"
         );
     }
 
