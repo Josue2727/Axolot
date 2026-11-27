@@ -41,6 +41,9 @@ ago_yesterday = "ayer"
 ago_days = "hace {n} días"
 your_xbox = "Tus Xbox (en pruebas)"
 xbox_off = "{name} está apagada. Enciéndela o pon el modo de energía en Suspensión para que Axolot la despierte"
+xbox_waking = "Encendiendo…"
+xbox_waking_toast = "Encendiendo {name}. Puede tardar hasta un minuto"
+xbox_ready = "{name} ya está encendida. Ábrela desde Inicio para jugar"
 
 [home.action]
 choose = "Elige una acción"
