@@ -41,6 +41,9 @@ ago_yesterday = "yesterday"
 ago_days = "{n} days ago"
 your_xbox = "Your Xbox consoles (testing)"
 xbox_off = "{name} is off. Turn it on, or set its power mode to Sleep so Axolot can wake it"
+xbox_waking = "Turning on…"
+xbox_waking_toast = "Turning on {name}. It can take up to a minute"
+xbox_ready = "{name} is on. Open it from Home to play"
 
 [home.action]
 choose = "Choose an action"

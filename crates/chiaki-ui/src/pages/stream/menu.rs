@@ -207,13 +207,6 @@ fn sin_consola() -> (String, EstadoFila) {
     )
 }
 
-fn no_en_xbox() -> (String, EstadoFila) {
-    (
-        t!("stream.menu.not_on_xbox").to_owned(),
-        EstadoFila::NoDisponible,
-    )
-}
-
 fn en_espera() -> (String, EstadoFila) {
     (t!("stream.menu.waiting").to_owned(), EstadoFila::Encendida)
 }
@@ -383,10 +376,9 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
                 paths::MIC_OFF
             },
             t!("stream.menu.microphone"),
+            // Con una Xbox, el micrófono va por WebRTC (`chiaki_xbox::stream::Microfono`).
             if !d.sesion {
                 sin_consola()
-            } else if d.xbox {
-                no_en_xbox()
             } else if d.mic {
                 (t!("stream.menu.mic_on").to_owned(), EstadoFila::Encendida)
             } else {
@@ -496,10 +488,9 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
         (false, Some(texto)) => (texto.clone(), EstadoFila::Encendida),
         (false, None) => (t!("capture.menu.no").to_owned(), EstadoFila::Apagada),
     };
+    // Con una Xbox, «Reposo» corta el stream y la apaga por internet (`backend::xbox::Reposo`).
     let reposo = if !d.sesion {
         sin_consola()
-    } else if d.xbox {
-        no_en_xbox()
     } else if d.confirmar == Some(Accion::Reposo) {
         (
             t!("stream.menu.press_again").to_owned(),
@@ -1360,11 +1351,10 @@ mod tests {
             ..datos()
         };
         let f = filas(&d);
-        for a in [Accion::Microfono, Accion::Reposo] {
-            let x = fila(&f, a);
-            assert_eq!(x.estado, EstadoFila::NoDisponible, "{a:?}");
-            assert_eq!(x.valor, t!("stream.menu.not_on_xbox"), "{a:?}");
-        }
+        // El micrófono y «Reposo» también (por WebRTC y apagándola por internet).
+        assert_eq!(fila(&f, Accion::Microfono).estado, EstadoFila::Apagada);
+        let mic = filas(&Datos { mic: true, ..d });
+        assert_eq!(fila(&mic, Accion::Microfono).estado, EstadoFila::Encendida);
         // Los botones (con nombres de Xbox), pedir un cuadro completo y desconectar sí.
         assert_eq!(
             fila(&f, Accion::BotonPs).texto,
@@ -1378,6 +1368,7 @@ mod tests {
             Accion::BotonPs,
             Accion::PanelTactil,
             Accion::RefrescarImagen,
+            Accion::Reposo,
         ] {
             assert_eq!(fila(&f, a).estado, EstadoFila::Comando, "{a:?}");
         }
