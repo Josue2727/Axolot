@@ -1435,6 +1435,20 @@ impl Settings {
     acc_bool!(plus_clip_nombre, set_plus_clip_nombre, "plus/clip_nombre", false);
     acc_int!(plus_clips_retencion, set_plus_clips_retencion, "plus/clips_retencion", 0);
 
+    // -- Extra: Inicio rediseñado (portada, orden, principal y recientes) ------------------
+    // Ids de los dispositivos de Inicio en el orden elegido, separados por `~` (ver
+    // `chiaki_ui::dispositivos`). Los que no estén en la lista van detrás.
+    acc_string!(plus_inicio_orden, set_plus_inicio_orden, "plus/inicio_orden");
+    // El dispositivo principal (sale en la portada); vacío = el primero de la fila.
+    acc_string!(plus_inicio_principal, set_plus_inicio_principal, "plus/inicio_principal");
+    acc_bool!(plus_inicio_portada, set_plus_inicio_portada, "plus/inicio_portada", true);
+    // El ajolote en las pantallas vacías y de carga.
+    acc_bool!(plus_inicio_ajolote, set_plus_inicio_ajolote, "plus/inicio_ajolote", true);
+    // Tamaño de las tarjetas de Inicio: "s", "m" (o vacío) o "l".
+    acc_string!(plus_inicio_tamano, set_plus_inicio_tamano, "plus/inicio_tamano");
+    // Lo último que jugaste, para la barra lateral (ver `chiaki_ui::recientes`).
+    acc_string!(plus_recientes, set_plus_recientes, "plus/recientes");
+
     /// Escribe un valor tal cual (importación desde PS-WRAP: mismas claves
     /// QSettings que el C++, así que se copian 1:1).
     pub fn set_imported_value(&mut self, key: &str, value: Value) {
@@ -1799,6 +1813,41 @@ impl Settings {
 
     pub fn profiles(&self) -> &[String] {
         &self.profiles
+    }
+
+    /// Extra: color, PIN (solo su sal y su hash, nunca el PIN) y nombre visible de cada perfil,
+    /// para «¿Quién juega?». Va en la INI base, la que comparten todos los perfiles; el formato
+    /// lo decide `chiaki_ui::perfiles`.
+    pub fn plus_perfiles(&self) -> String {
+        self.base_store().string_or("plus/perfiles", "")
+    }
+
+    pub fn set_plus_perfiles(&mut self, value: String) {
+        self.base_store_mut().set_value("plus/perfiles", Value::Str(value));
+    }
+
+    /// Extra: el perfil con el que abre Axolot (`""` = el principal). Solo lo escribe el
+    /// selector de perfiles nuevo: un `current_profile` viejo, que nunca hizo nada, no cambia
+    /// de perfil a nadie al actualizar. `None` = nunca se eligió.
+    pub fn plus_perfil_activo(&self) -> Option<String> {
+        let base = self.base_store();
+        base.contains("plus/perfil_activo")
+            .then(|| base.string_or("plus/perfil_activo", ""))
+    }
+
+    pub fn set_plus_perfil_activo(&mut self, profile: String) {
+        self.base_store_mut()
+            .set_value("plus/perfil_activo", Value::Str(profile));
+    }
+
+    /// Extra: al abrir, preguntar «¿Quién juega?» (en la INI base: vale para todos).
+    pub fn plus_preguntar_perfil(&self) -> bool {
+        self.base_store().bool_or("plus/preguntar_perfil", false)
+    }
+
+    pub fn set_plus_preguntar_perfil(&mut self, value: bool) {
+        self.base_store_mut()
+            .set_value("plus/preguntar_perfil", Value::Bool(value));
     }
 
     /// `GetCurrentProfile()` (aus der Basis-INI).
