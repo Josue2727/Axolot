@@ -66,10 +66,14 @@ architecture.
 ### In development
 
 - **Xbox Remote Play**, based on [Greenlight](https://github.com/unknownskl/greenlight)
-  (testing). In Settings → Extras you sign in with your Microsoft account, see your consoles and
-  press **Play** to stream your Xbox over the same network: video, audio and your controller
+  (testing). Sign in with your Microsoft account in Settings → Extras and your consoles show up
+  on Home; one click streams your Xbox over the same network: video, audio and your controller
   (with rumble), with the same picture improvements, HUD and recordings as the PS5. The
   microphone comes in the next phase.
+- **Linux** (in progress). chiaki-rust runs only on Windows, by design; Axolot is being ported
+  to Linux in the same code, for CachyOS and Arch, Debian and Ubuntu, Fedora and the Steam Deck,
+  as a Flatpak first. Remote Play comes first and the capture-card viewer after it; RTX Video
+  and the AMD picture upgrades stay Windows-only. There is no Linux build yet.
 
 ## Made for GTA VI
 
