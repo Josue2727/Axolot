@@ -1,0 +1,186 @@
+# キャプチャーボードビューアー（axolot --capturadora）：クイックメニュー、通知、統計。
+# 日本語：です・ます調、「キャプチャーボード」「コントローラー」「クリップ」。{プレースホルダー}はそのまま。
+
+[capture.menu]
+titulo = "クイックメニュー"
+titulo_clip = "クリップを保存"
+privado = "自分だけに表示されます"
+pie = "↑↓ 選択 · ←→ 調整 · A / Enter 決定 · B / Esc 閉じる\nSelect + RBまたはTab：メニュー · Select + LBまたはF12：スクリーンショット"
+pie_clip = "↑↓ 選択 · A / Enter / F9 保存 · B / Esc キャンセル\nOBSは直近5分をディスクではなくメモリーに保持します"
+si = "オン"
+no = "オフ"
+clip = "クリップを保存…"
+clip_rango = "15秒～5分"
+obs_apagado = "OBS：オフ"
+captura = "スクリーンショット"
+grabar = "ゲームプレイを録画"
+grabando = "録画中"
+directo = "ライブ配信"
+directo_parar = "もう一度押すと停止"
+directo_empezar = "もう一度押すと開始"
+grabaciones = "録画を開く"
+streamer = "ストリーマーモード"
+mando = "PCのコントローラー → PS5"
+mando_apagado = "設定でオフ"
+mando_esperando = "ボタンを押してください"
+mando_conectando = "接続中…"
+mando_conectado = "接続済み"
+mando_pausado = "切断"
+colores = "色"
+nitidez = "AMDシャープネス（CAS）"
+fluidez = "AMDなめらか表示（フレーム補間）"
+volumen = "音量"
+volumen_valor = "{n}%"
+silenciado = "ミュート中"
+estadisticas = "統計（自分だけ）"
+completa = "全画面"
+salir = "終了"
+
+# F9：保存する秒数。
+[capture.clip]
+s15 = "直近15秒"
+s30 = "直近30秒"
+s60 = "直近1分"
+s120 = "直近2分"
+s300 = "直近5分"
+otro = "クリップ"
+
+# AMD FidelityFX CASのレベル（F5）。
+[capture.nitidez]
+apagada = "オフ"
+suave = "弱"
+media = "中"
+fuerte = "強"
+aviso = "AMDシャープネス（CAS）：{nivel} · F5で変更"
+
+[capture.colores]
+bt709_limitado = "BT.709 リミテッド"
+bt601_limitado = "BT.601 リミテッド"
+bt709_completo = "BT.709 フル"
+bt601_completo = "BT.601 フル"
+aviso = "色：{nombre}（F2で変更）"
+
+[capture.fluidez]
+apagada = "オフ"
+activa = "オン"
+ritmo = "{de} → {a} fps"
+no_disponible = "AMDのみ"
+encendida = "AMDなめらか表示：オン。AMD FRCで中間フレームを生成します。60 fpsで約8 ms（30 fpsで17 ms）の遅延が増えます。観戦やのんびりしたプレイに最適ですが、対戦ではオフにしてください。F6でオフ"
+apagada_aviso = "AMDなめらか表示：オフ（F6）"
+no_amd = "AMDなめらか表示にはAMD Radeonグラフィックカードが必要です（AdrenalinドライバーのAMF）"
+sin_amf = "AMDなめらか表示を利用できません：AMD Adrenalinドライバーを更新してください"
+fallo = "AMDなめらか表示が動作しなくなったため、オフにしました（詳細はログにあります）"
+
+# 画面下部に表示される短い通知。
+[capture.aviso]
+ayuda = "TabまたはSelect + RB：メニュー · F9 クリップ · F12 スクリーンショット · F11 全画面 · + − 音量 · Ctrl+Q 終了"
+clips_prueba = "テストモードではクリップは無効です"
+grabacion_prueba = "テストモードでは録画は無効です"
+directo_prueba = "テストモードではライブ配信は無効です"
+directo_parando = "ライブ配信を停止しています…"
+directo_empezando = "OBSでライブ配信を開始しています…"
+directo_confirmar_parar = "もう一度押すとライブ配信を停止します"
+directo_confirmar_empezar = "もう一度押すとライブ配信を開始します：視聴者にはこの画面が、メニューや通知を除いて表示されます"
+grabaciones = "{carpeta}を開いています：ゲームプレイとクリップはここに、TikTok用とYouTube用は隣のフォルダーにあります"
+grabaciones_error = "{carpeta}を開けませんでした"
+streamer_activado = "ストリーマーモード：信号が途切れると、Discordと録画には「すぐ戻ります」と表示されます。メニューと通知は自分だけに表示されます"
+streamer_desactivado = "ストリーマーモード：オフ"
+mando_prueba = "テストモードではコントローラーは使用されません"
+mando_activar = "Axolotでオンにしてください：設定 → エクストラ → コントローラー（Xbox / 8BitDo）→「キャプチャーボードでPCのコントローラーを使う」"
+audio_silenciado = "音声をミュートしました（M）"
+audio_activado = "音声をオンにしました（M）"
+sin_imagen = "キャプチャーできるPS5の映像がありません"
+volumen = "音量 {n}%"
+estadisticas_visibles = "統計を右上に表示しました（F4）：自分だけに表示されます"
+estadisticas_ocultas = "統計を非表示にしました（F4）"
+limpio_activado = "クリーンモード：画面上の通知を表示しません（F3でオフ）"
+limpio_desactivado = "画面上の通知：オン（F3）"
+captura_copiada = "スクリーンショットをピクチャ\\PS5に保存してコピーしました：DiscordにCtrl+Vで貼り付けられます"
+captura_guardada = "スクリーンショットを保存しました：{archivo}"
+captura_error = "スクリーンショットを撮れませんでした：{error}"
+grabacion_pausa = "PS5の映像がありません：録画を一時停止しました（自動で再開します）"
+grabacion_sigue = "映像が戻りました：録画を再開します"
+
+# キャプチャーボードでプレイ中のDiscordステータス（「PS5 · キャプチャーボード」）。
+[capture.discord]
+modo = "キャプチャーボード"
+
+# 映像がないとき、ストリーマーモードで視聴者（Discord、録画）に表示される内容。
+[capture.espera]
+texto = "すぐ戻ります\nまもなくゲームを再開します"
+
+# キャプチャーボードとHDMI信号の状態。
+[capture.senal]
+buscando = "キャプチャーボードを探しています…"
+sin_capturadora = "キャプチャーボードが見つかりません\nマザーボードのUSB 3.0ポート（背面の青または赤のポート）に接続してください"
+abriendo = "「{nombre}」を開いています…"
+error = "キャプチャーボードでエラーが発生しました：{error}\n再試行しています…"
+sin_senal = "PS5からの信号がありません\nコントローラーのPSボタンでPS5の電源を入れ、HDMIケーブルを確認してください"
+hdcp = "画面が真っ黒ですか？PS5の「設定」→「システム」→「HDMI」で「HDCPを有効にする」をオフにしてください"
+
+# 統計（F4）、右上に表示。
+[capture.stats]
+pantalla = "画面 {fps} fps · 遅延 {ms} ms"
+capturadora = "キャプチャーボード {fps} fps"
+grabando = "録画中"
+grabando_tiempo = "録画中 {tiempo}"
+sin_grabar = "録画していません"
+grabacion_desconocida = "録画：…"
+mando = "コントローラー → PS5：{estado}"
+mando_apagado = "オフ"
+mando_esperando = "ボタンを押してください"
+mando_conectando = "接続中…"
+mando_conectado = "接続済み"
+mando_pausado = "切断"
+
+# キャプチャーボードの映像モード。
+[capture.modo]
+describir = "{ancho}x{alto} {fps} fps {formato}"
+mjpg = "圧縮映像（MJPG）：遅延を減らすには、キャプチャーボードをマザーボードのUSB 3ポートに接続してください"
+lento = "キャプチャーボードが1080p60に届きません：マザーボードのUSB 3ポート（背面の青または赤のポート）に接続してください"
+
+# スクリーンショットのエラー（「スクリーンショットを撮れませんでした：」の後に表示）。
+[capture.foto]
+sin_imagen = "キャプチャーできる映像がありません"
+sin_carpeta = "ピクチャフォルダーが見つかりません"
+crear_carpeta = "{carpeta}を作成できませんでした：{error}"
+guardar_png = "PNGを保存できませんでした：{error}"
+
+# キャプチャーボードのエラー（「キャプチャーボードでエラーが発生しました：」の後に表示）。
+[capture.video]
+sin_modos = "キャプチャーボードがYUY2/NV12/MJPGのモードに対応していません"
+no_responde = "キャプチャーボードが応答しなくなりました"
+cerro = "キャプチャーボードが映像を閉じました"
+
+# キャプチャーボードのレポート（診断）。
+[capture.diagnostico]
+ninguna = "映像ソースが接続されていません"
+capturadora = "キャプチャーボード：{nombre}"
+no_capturadora = "{nombre}（キャプチャーボードではないようです）"
+modos = "モード：{lista}"
+se_usa = "使用中：{modo}"
+no_abre = "開けませんでした：{error}"
+audio = "音声：{nombre}"
+sin_audio = "音声：音声入力が見つかりませんでした"
+
+# PCのコントローラー → リモートプレイでPS5へ（映像なし）。
+[capture.mando]
+conectando = "コントローラーをPS5に接続しています…"
+conectado = "コントローラーがPS5に接続されました：プレイできます"
+desconectado = "コントローラーがPS5から切断されました（メニュー → PCのコントローラーで再接続）"
+sin_consola = "キャプチャーボードでこのコントローラーを使うには、先にAxolotでPS5を登録してください"
+pide_pin = "PS5がログインPINを求めています：Axolot（本体の設定）でPINを保存してから、ボタンを押してください"
+no_encuentro = "ネットワーク上にPS5が見つかりません：ルーターに接続されているか確認してください"
+encendiendo = "PS5の電源を入れています…"
+clave_no_valida = "PS5の電源を入れられませんでした：登録キーが無効です"
+no_enciende = "PS5の電源を入れられませんでした（{error}）"
+encendido_tarde = "PS5の起動が完了しませんでした：ボタンを押してもう一度お試しください"
+no_prepara = "コントローラー用のリモートプレイを準備できませんでした（{error}）"
+no_conecta = "コントローラーをPS5に接続できませんでした（{error}）"
+en_uso = "PS5はすでに別の機器でリモートプレイ中です：そちらを終了してからボタンを押してください"
+rechazado = "PS5がコントローラーを拒否しました：PS5でリモートプレイを有効にしてください（設定 → システム → リモートプレイ）"
+cerro = "PS5がコントローラーの接続を閉じました（電源が切れた、レストモードになった、またはPS5側でコントローラーが切り替えられた）：ボタンを押すと再接続します"
+desconecto = "PS5がコントローラーを切断しました：ボタンを押すと再接続します"
+login = "PS5がコントローラーを受け付けませんでした（{detalle}）。ほかのリモートプレイ（スマートフォン、PS-WRAP）が開いていないこと、PS5がユーザー選択画面になっていないことを確認してください。ボタンを押すと再試行します"
+corte = "コントローラーの接続が切れました（{razon}）。ボタンを押すと再接続します"
+corte_detalle = "コントローラーの接続が切れました（{razon}）：{detalle}。ボタンを押すと再接続します"

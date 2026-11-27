@@ -71,7 +71,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Build (release)
-        run: cargo build --release --locked -p chiaki-app
+        run: cargo build --release --locked -p chiaki-app -p axolot-setup
 
       - name: Download FFmpeg and SDL3 (checked)
         shell: pwsh
@@ -135,6 +135,29 @@ jobs:
           # Do not ship the runner's settings or logs.
           Get-ChildItem "$dir/data" -Exclude README.txt | Remove-Item -Recurse -Force
 
+      # axolot-setup.exe with the portable folder packed inside: per-user install in
+      # %LOCALAPPDATA%\Axolot, no admin. It is a GUI-subsystem exe, hence Start-Process -Wait. A silent
+      # install into a scratch folder checks the package before it ships.
+      - name: Installer
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.version }}"
+          $dir = "axolot-win64-portable-$ver"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $p = Start-Process -FilePath target/release/axolot-setup.exe -Wait -PassThru -NoNewWindow `
+            -ArgumentList @('--empaquetar', $dir, '--salida', "dist/axolot-setup-$ver.exe")
+          if ($p.ExitCode -ne 0) { throw "axolot-setup --empaquetar failed ($($p.ExitCode))" }
+          $prueba = Join-Path $env:RUNNER_TEMP 'axolot-prueba'
+          $p = Start-Process -FilePath "dist/axolot-setup-$ver.exe" -Wait -PassThru -NoNewWindow `
+            -ArgumentList @('--silencioso', '--destino', $prueba, '--sin-accesos', '--sin-registro')
+          if ($p.ExitCode -ne 0) { throw "silent install failed ($($p.ExitCode))" }
+          foreach ($f in Get-ChildItem $dir -Recurse -File) {
+            $rel = $f.FullName.Substring((Resolve-Path $dir).Path.Length + 1)
+            if ((Get-FileHash $f.FullName).Hash -ne (Get-FileHash (Join-Path $prueba $rel)).Hash) {
+              throw "installed $rel differs from the portable folder"
+            }
+          }
+
       - name: Zip and checksums
         shell: pwsh
         run: |
@@ -142,7 +165,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path $dir -DestinationPath "dist/$dir.zip"
           Push-Location dist
-          Get-ChildItem *.zip | ForEach-Object {
+          Get-ChildItem *.zip, *.exe | ForEach-Object {
             "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name
           } | Out-File -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt | Out-Host
@@ -179,5 +202,6 @@ jobs:
           body_path: docs/releases/v${{ needs.build.outputs.version }}.md
           files: |
             dist/*.zip
+            dist/*.exe
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true

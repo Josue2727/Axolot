@@ -2,8 +2,9 @@
 
 > Read in English: [TRANSLATING.md](TRANSLATING.md).
 
-La interfaz de Axolot viene en inglés y en español de Latinoamérica, y agregar un idioma nuevo solo
-requiere una carpeta con archivos de texto. No necesitas saber Rust.
+La interfaz de Axolot viene en inglés, español de Latinoamérica, alemán, francés, japonés, portugués
+de Brasil y chino simplificado, y agregar un idioma nuevo solo requiere una carpeta con archivos de
+texto. No necesitas saber Rust.
 
 ## Cómo se guardan las traducciones
 
@@ -23,7 +24,8 @@ pueden traducir a la vez sin pisarse:
 | `stream.toml` | El stream, el HUD, el menú y los mensajes de conexión |
 | `psn.toml` | El inicio de sesión en PSN |
 | `extras.toml` | Grabación, clips, OBS, Discord y los ajustes de Extras |
-| `capture.toml` | El visor de la capturadora (en camino) |
+| `capture.toml` | El visor de la capturadora |
+| `setup.toml` | El instalador y el desinstalador de Windows |
 
 Cada archivo tiene tablas (`[home]`, `[settings.video]`…) y líneas como esta:
 
@@ -89,8 +91,10 @@ más parecido (Windows en `es-MX` usa `es-419`).
 
 - Muestra los textos con `chiaki_i18n::t!("tabla.clave")`, que devuelve un `&'static str`. Para
   textos con valores usa `t!("tabla.clave", n = 3, name = x)`, que devuelve un `String`.
-- Agrega cada clave nueva a `locales/en/` y a `locales/es-419/`. Las pruebas exigen que los dos
-  tengan las mismas claves y marcadores.
+- Agrega cada clave nueva a `locales/en/` y a cada traducción completa (`COMPLETOS` en
+  `crates/chiaki-i18n/src/lib.rs`: `es-419`, `de`, `fr`, `ja`, `pt-BR`, `zh-CN`). Las pruebas exigen
+  que todas tengan las mismas claves y marcadores que el inglés.
+- Los mensajes del registro y de error van solo en inglés.
 - El idioma puede cambiar con la app abierta, así que nunca guardes un texto traducido en un `const`
   o un `static`. Pídelo con `t!` al pintar.
 - No traduzcas los mensajes del log (`tracing::*`), las claves de ajustes, los ids ni los nombres de

@@ -1,0 +1,21 @@
+# Axolot: die Info-Seite (erste Schritte, Datenordner, Version und Credits).
+# Deutsch: duzen, „Controller“, „Konsole“, „Capture-Karte“. Lass die {Platzhalter} unverändert.
+
+[info]
+title = "Info & erste Schritte"
+subtitle = "Alles für deinen ersten Stream"
+welcome_title = "Willkommen & portabler Modus"
+welcome_desc = "Axolot speichert alles (Einstellungen, registrierte Konsolen, Logs) in einem einzigen Ordner: im portablen Modus neben der App, sonst in deinem Benutzerordner."
+mode = "Modus"
+portable = "Portabel"
+user_dir = "Benutzerordner"
+data_folder = "Datenordner"
+psn_title = "PSN verbinden"
+psn_desc = "Melde dich mit deinem PSN-Konto an, um Remote Play über das Internet zu nutzen (dabei wird auch die PSN-Konto-ID für die Registrierung abgerufen)."
+psn_button = "PSN-Anmeldung starten"
+regist_desc = "Schalte Remote Play auf der Konsole ein, lass dir die 8-stellige PIN anzeigen und folge dem Assistenten. Das war’s."
+get_started = "Erste Schritte"
+about = "Über Axolot"
+version = "Version"
+log_dir = "Log-Ordner"
+credits = "Nur Windows · Axolot ist ein Fork von chiaki-rust, dem Rust-Port von chiaki-ng · AGPL-3.0 mit OpenSSL-Ausnahme"

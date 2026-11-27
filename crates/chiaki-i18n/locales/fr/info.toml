@@ -1,0 +1,21 @@
+# Axolot : la page À propos (premiers pas, dossier des données, version et crédits).
+# Français : vouvoiement, « manette », « carte de capture ». Laissez les {marqueurs} tels quels.
+
+[info]
+title = "Infos et premiers pas"
+subtitle = "Tout ce qu'il faut pour votre premier stream"
+welcome_title = "Bienvenue et mode portable"
+welcome_desc = "Axolot garde tout (paramètres, consoles enregistrées, journaux) dans un seul dossier : à côté de l'appli en mode portable, sinon dans votre dossier utilisateur."
+mode = "Mode"
+portable = "Portable"
+user_dir = "Dossier utilisateur"
+data_folder = "Dossier des données"
+psn_title = "Connecter le PSN"
+psn_desc = "Connectez-vous avec votre compte PSN pour utiliser la Lecture à distance via Internet (cela récupère aussi l'ID de compte PSN pour l'enregistrement)."
+psn_button = "Lancer la connexion PSN"
+regist_desc = "Activez la Lecture à distance sur la console, affichez le code PIN à 8 chiffres et suivez l'assistant. C'est tout."
+get_started = "Premiers pas"
+about = "À propos"
+version = "Version"
+log_dir = "Dossier des journaux"
+credits = "Windows uniquement · Axolot est un fork de chiaki-rust, le portage Rust de chiaki-ng · AGPL-3.0 avec exception OpenSSL"

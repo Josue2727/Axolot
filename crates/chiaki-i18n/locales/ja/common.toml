@@ -1,0 +1,41 @@
+# Axolot：アプリ全体で共通のテキスト（ボタン、ナビゲーション、テーマ）。
+# 日本語：です・ます調、「本体」「コントローラー」「キャプチャーボード」。{プレースホルダー}はそのまま。
+
+[common]
+cancel = "キャンセル"
+ok = "OK"
+select = "選択"
+
+[common.status]
+ready = "準備完了"
+standby = "レストモード"
+offline = "オフライン"
+unregistered = "未登録"
+
+[nav]
+home = "ホーム"
+consoles = "本体"
+settings = "設定"
+about = "情報"
+
+[theme]
+vice = "Vice（夕焼け）"
+azulejo = "Azulejo（ブルー）"
+xochimilco = "Xochimilco（ジェイド）"
+neon = "ネオン（バイオレット）"
+grafito = "グラファイト（オレンジ）"
+
+[app]
+tagline = "PSリモートプレイクライアント"
+play_anywhere = "どこでもプレイ"
+connection_ended = "接続が終了しました"
+pin_required = "PINが必要です"
+
+[startup]
+capture_failed = "キャプチャーボードを開けませんでした：{error}"
+settings_open_failed = "settings.iniを開けませんでした：{error}"
+settings_save_failed = "settings.iniを保存できませんでした：{error}"
+pswrap_imported = "PS-WRAPからインポートしました：\n\n• 本体：{consoles}\n• 設定：{settings}\n• PSNセッション：{psn}"
+none = "なし"
+yes = "はい"
+no = "いいえ"

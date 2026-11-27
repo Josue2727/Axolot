@@ -1,0 +1,21 @@
+# Axolot: a página Sobre (primeiros passos, pasta de dados, versão e créditos).
+# Português do Brasil: você, “controle”, “tela”, “placa de captura”. Deixe os {marcadores} como estão.
+
+[info]
+title = "Informações e primeiros passos"
+subtitle = "Tudo o que você precisa para sua primeira sessão"
+welcome_title = "Boas-vindas e modo portátil"
+welcome_desc = "O Axolot guarda tudo (configurações, consoles registrados, logs) em uma única pasta: ao lado do app no modo portátil; caso contrário, na sua pasta de usuário."
+mode = "Modo"
+portable = "Portátil"
+user_dir = "Pasta de usuário"
+data_folder = "Pasta de dados"
+psn_title = "Conectar a PSN"
+psn_desc = "Entre com sua conta PSN para jogar com o Uso remoto pela internet (isso também obtém o ID da conta PSN para o registro)."
+psn_button = "Iniciar login na PSN"
+regist_desc = "Ative o Uso remoto no console, mostre o PIN de 8 dígitos e siga o assistente. Só isso."
+get_started = "Primeiros passos"
+about = "Sobre"
+version = "Versão"
+log_dir = "Pasta de logs"
+credits = "Só para Windows · O Axolot é um fork do chiaki-rust, a versão em Rust do chiaki-ng · AGPL-3.0 com exceção para OpenSSL"

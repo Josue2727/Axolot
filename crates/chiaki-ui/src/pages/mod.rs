@@ -9,6 +9,8 @@
 //! Seiten erhalten das AppShell-Model direkt und bauen Elemente über die
 //! Komponenten (`crate::components`) mit `cx.listener(...)`-Callbacks.
 
+// Extra: bienvenida del primer arranque (idioma, estilo y cómo juegas).
+pub(crate) mod bienvenida;
 pub mod consoles;
 pub mod home;
 // Extra: última sesión, «Al abrir Axolot», despertar al abrir y acceso a Clips.

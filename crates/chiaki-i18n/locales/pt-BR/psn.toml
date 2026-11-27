@@ -1,0 +1,22 @@
+# Axolot: login na PSN e conexões remotas pela PSN.
+# Português do Brasil: você, “controle”, “tela”, “placa de captura”. Deixe os {marcadores} como estão.
+
+[psn]
+device_ready = "Pronto"
+device_remote_play_off = "Uso remoto desativado"
+main_ps4 = "PS4 principal"
+expired_title = "O login na PSN expirou"
+expired_body = "Não foi possível renovar o token ({error}). Entre de novo em Configurações."
+not_signed_in_title = "Você não entrou na PSN"
+not_signed_in_body = "Primeiro conecte sua conta PSN em Configurações."
+devices_failed = "Não foi possível carregar a lista de dispositivos da PSN"
+error_not_signed_in = "Você não entrou na PSN: conecte sua conta em Configurações → PSN e rede."
+error_account_id = "ID da conta PSN ausente ou inválido: entre na PSN de novo em Configurações."
+error_holepunch = "Não foi possível iniciar a conexão pela PSN (holepunch): {error}"
+login_window_title = "Login na PSN"
+login_failed = "Falha no login na PSN"
+save_failed = "Não foi possível salvar as configurações: {error}"
+connected_title = "PSN conectada"
+connected_body = "Login feito: o Uso remoto pela PSN está ativado."
+partial_title = "PSN conectada em parte"
+partial_body = "Tokens salvos, mas não foi possível obter o ID da conta: {error}"

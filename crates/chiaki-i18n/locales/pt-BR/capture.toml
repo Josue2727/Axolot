@@ -1,0 +1,186 @@
+# Visualizador da placa de captura (axolot --capturadora): menu rápido, avisos e estatísticas.
+# Português do Brasil: você, “controle”, “tela”, “placa de captura”. Deixe os {marcadores} como estão.
+
+[capture.menu]
+titulo = "Menu rápido"
+titulo_clip = "Salvar clipe"
+privado = "Só você vê isto"
+pie = "↑↓ escolher · ←→ ajustar · A / Enter selecionar · B / Esc fechar\nSelect + RB ou Tab: menu · Select + LB ou F12: captura de tela"
+pie_clip = "↑↓ escolher · A / Enter / F9 salvar · B / Esc cancelar\nO OBS guarda os últimos 5 min na memória, não no disco"
+si = "Sim"
+no = "Não"
+clip = "Salvar clipe…"
+clip_rango = "De 15 s a 5 min"
+obs_apagado = "OBS desligado"
+captura = "Captura de tela"
+grabar = "Gravar a partida"
+grabando = "Gravando"
+directo = "Fazer live"
+directo_parar = "Pressione de novo para parar"
+directo_empezar = "Pressione de novo para começar"
+grabaciones = "Abrir gravações"
+streamer = "Modo streamer"
+mando = "Controle do PC → PS5"
+mando_apagado = "Desativado nas Configurações"
+mando_esperando = "Aperte um botão"
+mando_conectando = "Conectando…"
+mando_conectado = "Conectado"
+mando_pausado = "Desconectado"
+colores = "Cores"
+nitidez = "Nitidez AMD (CAS)"
+fluidez = "Fluidez AMD (interpolação)"
+volumen = "Volume"
+volumen_valor = "{n}%"
+silenciado = "Mudo"
+estadisticas = "Estatísticas (só você)"
+completa = "Tela cheia"
+salir = "Sair"
+
+# F9: quantos segundos salvar.
+[capture.clip]
+s15 = "Últimos 15 segundos"
+s30 = "Últimos 30 segundos"
+s60 = "Último minuto"
+s120 = "Últimos 2 minutos"
+s300 = "Últimos 5 minutos"
+otro = "Clipe"
+
+# Níveis do AMD FidelityFX CAS (F5).
+[capture.nitidez]
+apagada = "Desativada"
+suave = "Baixa"
+media = "Média"
+fuerte = "Alta"
+aviso = "Nitidez AMD (CAS): {nivel} · F5 para mudar"
+
+[capture.colores]
+bt709_limitado = "BT.709 limitado"
+bt601_limitado = "BT.601 limitado"
+bt709_completo = "BT.709 completo"
+bt601_completo = "BT.601 completo"
+aviso = "Cores: {nombre} (F2 para mudar)"
+
+[capture.fluidez]
+apagada = "Desativada"
+activa = "Ativada"
+ritmo = "{de} → {a} fps"
+no_disponible = "Só AMD"
+encendida = "Fluidez AMD ativada: quadros intermediários com AMD FRC. Adiciona cerca de 8 ms de atraso a 60 fps (17 ms a 30): ótimo para assistir ou jogar com calma; desative em partidas competitivas. F6 para desativar"
+apagada_aviso = "Fluidez AMD desativada (F6)"
+no_amd = "A fluidez AMD precisa de uma placa de vídeo AMD Radeon (AMF do driver Adrenalin)"
+sin_amf = "A fluidez AMD não está disponível: atualize o driver AMD Adrenalin"
+fallo = "A fluidez AMD parou de funcionar e foi desativada (detalhes no log)"
+
+# Avisos curtos na parte de baixo da tela.
+[capture.aviso]
+ayuda = "Tab ou Select + RB: menu · F9 clipe · F12 captura de tela · F11 tela cheia · + − volume · Ctrl+Q sair"
+clips_prueba = "Os clipes ficam desativados no modo de teste"
+grabacion_prueba = "A gravação fica desativada no modo de teste"
+directo_prueba = "A live fica desativada no modo de teste"
+directo_parando = "Encerrando a live…"
+directo_empezando = "Iniciando a live com o OBS…"
+directo_confirmar_parar = "Pressione de novo para encerrar a live"
+directo_confirmar_empezar = "Pressione de novo para entrar ao vivo: o público vê o que está na tela aqui, sem o menu nem os avisos"
+grabaciones = "Abrindo {carpeta}: a partida e os clipes ficam aqui; TikTok e YouTube nas pastas ao lado"
+grabaciones_error = "Não foi possível abrir {carpeta}"
+streamer_activado = "Modo streamer: se o sinal cair, o Discord e a gravação mostram “Já volto”. Só você vê o menu e os avisos"
+streamer_desactivado = "Modo streamer desativado"
+mando_prueba = "O controle não é usado no modo de teste"
+mando_activar = "Ative no Axolot: Configurações → Extras → Controle (Xbox / 8BitDo) → “Controle do PC com a placa de captura”"
+audio_silenciado = "Áudio no mudo (M)"
+audio_activado = "Áudio ligado (M)"
+sin_imagen = "Não há imagem do PS5 para capturar"
+volumen = "Volume {n}%"
+estadisticas_visibles = "Estatísticas no canto superior direito (F4): só você as vê"
+estadisticas_ocultas = "Estatísticas ocultas (F4)"
+limpio_activado = "Modo limpo: sem avisos na tela (F3 para desativar)"
+limpio_desactivado = "Avisos na tela ativados (F3)"
+captura_copiada = "Captura de tela salva em Imagens\\PS5 e copiada: cole no Discord com Ctrl+V"
+captura_guardada = "Captura de tela salva: {archivo}"
+captura_error = "Não foi possível tirar a captura de tela: {error}"
+grabacion_pausa = "Sem imagem do PS5: gravação pausada (ela continua sozinha)"
+grabacion_sigue = "A imagem voltou: gravando de novo"
+
+# Status do Discord enquanto você joga pela placa de captura (“PS5 · Placa de captura”).
+[capture.discord]
+modo = "Placa de captura"
+
+# O que o público vê (Discord, gravação) no modo streamer quando não há imagem.
+[capture.espera]
+texto = "Já volto\nO jogo continua em instantes"
+
+# Estado da placa de captura e do sinal HDMI.
+[capture.senal]
+buscando = "Procurando a placa de captura…"
+sin_capturadora = "Placa de captura não encontrada\nConecte-a a uma porta USB 3.0 da placa-mãe (atrás, azul ou vermelha)"
+abriendo = "Abrindo “{nombre}”…"
+error = "A placa de captura falhou: {error}\nTentando de novo…"
+sin_senal = "Sem sinal do PS5\nLigue-o com o botão PS do controle e confira o cabo HDMI"
+hdcp = "Tudo preto? No PS5: Configurações → Sistema → HDMI → desative “Ativar HDCP”"
+
+# Estatísticas (F4), no canto superior direito.
+[capture.stats]
+pantalla = "{fps} fps na tela · {ms} ms de atraso"
+capturadora = "{fps} fps da placa de captura"
+grabando = "Gravando"
+grabando_tiempo = "Gravando {tiempo}"
+sin_grabar = "Sem gravar"
+grabacion_desconocida = "Gravação: …"
+mando = "Controle → PS5: {estado}"
+mando_apagado = "desativado"
+mando_esperando = "aperte um botão"
+mando_conectando = "conectando…"
+mando_conectado = "conectado"
+mando_pausado = "desconectado"
+
+# Modo de vídeo da placa de captura.
+[capture.modo]
+describir = "{ancho}x{alto} a {fps} fps {formato}"
+mjpg = "Imagem comprimida (MJPG): conecte a placa de captura a uma porta USB 3 da placa-mãe para ter menos atraso"
+lento = "A placa de captura não chega a 1080p60: conecte-a a uma porta USB 3 da placa-mãe (atrás, azul ou vermelha)"
+
+# Erros da captura de tela (aparecem depois de “Não foi possível tirar a captura de tela:”).
+[capture.foto]
+sin_imagen = "não há imagem para capturar"
+sin_carpeta = "a pasta Imagens não foi encontrada"
+crear_carpeta = "não foi possível criar {carpeta}: {error}"
+guardar_png = "não foi possível salvar o PNG: {error}"
+
+# Erros da placa de captura (aparecem depois de “A placa de captura falhou:”).
+[capture.video]
+sin_modos = "a placa de captura não oferece nenhum modo YUY2/NV12/MJPG"
+no_responde = "a placa de captura parou de responder"
+cerro = "a placa de captura fechou o vídeo"
+
+# Relatório das placas de captura (diagnóstico).
+[capture.diagnostico]
+ninguna = "nenhuma fonte de vídeo conectada"
+capturadora = "placa de captura: {nombre}"
+no_capturadora = "{nombre} (não parece ser uma placa de captura)"
+modos = "modos: {lista}"
+se_usa = "em uso: {modo}"
+no_abre = "não foi possível abrir: {error}"
+audio = "áudio: {nombre}"
+sin_audio = "áudio: a entrada de áudio dela não foi encontrada"
+
+# Controle do PC → PS5 pelo Uso remoto (sem vídeo).
+[capture.mando]
+conectando = "Conectando o controle ao PS5…"
+conectado = "Controle conectado ao PS5: já dá para jogar"
+desconectado = "Controle desconectado do PS5 (menu → Controle do PC para reconectar)"
+sin_consola = "Para usar este controle com a placa de captura, primeiro registre seu PS5 no Axolot"
+pide_pin = "O PS5 está pedindo o PIN de login: salve-o no Axolot (configurações do console) e aperte um botão"
+no_encuentro = "PS5 não encontrado na rede: confira se ele está conectado ao roteador"
+encendiendo = "Ligando o PS5…"
+clave_no_valida = "Não foi possível ligar o PS5: chave de registro inválida"
+no_enciende = "Não foi possível ligar o PS5 ({error})"
+encendido_tarde = "O PS5 não terminou de ligar: aperte um botão para tentar de novo"
+no_prepara = "Não foi possível preparar o Uso remoto para o controle ({error})"
+no_conecta = "Não foi possível conectar o controle ao PS5 ({error})"
+en_uso = "O PS5 já está com o Uso remoto aberto em outro dispositivo: feche-o e aperte um botão"
+rechazado = "O PS5 recusou o controle: ative o Uso remoto no PS5 (Configurações → Sistema → Uso remoto)"
+cerro = "O PS5 fechou a conexão do controle (ele desligou, entrou em modo de repouso ou o controle foi trocado no PS5): aperte um botão para reconectar"
+desconecto = "O PS5 desconectou o controle: aperte um botão para reconectar"
+login = "O PS5 não aceitou o controle ({detalle}). Confira se não há outro Uso remoto aberto (celular, PS-WRAP) e se o PS5 não está na escolha de usuário. Aperte um botão para tentar de novo"
+corte = "A conexão do controle caiu ({razon}). Aperte um botão para reconectar"
+corte_detalle = "A conexão do controle caiu ({razon}): {detalle}. Aperte um botão para reconectar"

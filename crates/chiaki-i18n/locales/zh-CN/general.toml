@@ -1,0 +1,7 @@
+# Axolot：简体中文（中国大陆）。必须包含 en 中的所有键。
+# 用语：「手柄」（不用「控制器」）、「主机」、「采集卡」、「片段」（clip）、「串流」、「遥控游玩」（Remote Play）。
+# 保留 {占位符} 原样，使用全角标点。参见 docs/TRANSLATING.md。
+
+[language]
+name = "简体中文"
+auto = "自动（Windows 语言）"

@@ -102,6 +102,16 @@ pub(crate) fn sections(
             });
         },
     ));
+    apariencia.push(action_row(
+        "plus-bienvenida",
+        t!("welcome.again"),
+        Some(t!("welcome.again_desc")),
+        "bienvenida welcome asistente wizard primer arranque first run tour idioma language tema theme empezar",
+        true,
+        t!("welcome.again_button"),
+        false,
+        |shell, cx| crate::pages::bienvenida::abrir(shell, cx),
+    ));
 
     let obs = chiaki_plus::obs::instalado();
     let mut grabacion = Section::new(t!("settings.extras.section_recording"));
