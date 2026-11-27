@@ -1370,6 +1370,8 @@ impl Settings {
     acc_bool!(plus_atajos_mando, set_plus_atajos_mando, "plus/atajos_mando", true);
     acc_bool!(plus_enderezar, set_plus_enderezar, "plus/enderezar", true);
     acc_bool!(plus_mando_remoto, set_plus_mando_remoto, "plus/mando_remoto", true);
+    // Extra: el teclado también llega a la PS5 en el visor de capturadora.
+    acc_bool!(plus_teclado_remoto, set_plus_teclado_remoto, "plus/teclado_remoto", false);
     acc_bool!(plus_rendimiento, set_plus_rendimiento, "plus/rendimiento", true);
     acc_bool!(plus_tearing, set_plus_tearing, "plus/tearing", true);
     acc_bool!(plus_reacciones, set_plus_reacciones, "plus/reacciones", true);

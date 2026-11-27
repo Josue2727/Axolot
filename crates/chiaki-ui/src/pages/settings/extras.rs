@@ -28,6 +28,7 @@ pub(crate) fn sections(
     let atajos = s.plus_atajos_mando();
     let enderezar = s.plus_enderezar();
     let mando_remoto = s.plus_mando_remoto();
+    let teclado_remoto = s.plus_teclado_remoto();
     let rendimiento = s.plus_rendimiento();
     let tearing = s.plus_tearing();
     let reacciones = s.plus_reacciones();
@@ -436,6 +437,14 @@ pub(crate) fn sections(
         "mando control controller 8bitdo xbox capturadora capture card remote play sin video botones buttons encender wake computadora computer pc",
         true,
         mando_remoto,
+    ));
+    mando.push(toggle_row(
+        "plus-teclado-remoto",
+        t!("settings.extras.remote_keyboard"),
+        Some(t!("settings.extras.remote_keyboard_desc")),
+        "teclado keyboard capturadora capture card teclas keys jugar play remote play",
+        true,
+        teclado_remoto,
     ));
 
     vec![apariencia, grabacion, presencia, imagen, mando]

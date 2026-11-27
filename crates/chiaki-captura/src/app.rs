@@ -32,9 +32,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     LoadCursorW, LoadIconW, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
     PeekMessageW, PostQuitMessage, QS_ALLINPUT, RegisterClassExW, SIZE_MINIMIZED, SW_SHOW,
     SWP_FRAMECHANGED, SWP_NOOWNERZORDER, SetCursor, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    TranslateMessage, WM_CLOSE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
-    WM_PAINT, WM_QUIT, WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE, WM_SYSKEYDOWN, WNDCLASSEXW,
-    WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
+    TranslateMessage, WM_CLOSE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
+    WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WM_QUIT, WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE,
+    WM_SYSKEYDOWN, WM_SYSKEYUP, WNDCLASSEXW, WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW, WS_POPUP,
+    WS_VISIBLE,
 };
 use windows::core::{PCWSTR, w};
 
@@ -44,6 +45,7 @@ use super::interpolar::{Fluidez, Temporizador};
 use super::mando::Mando;
 use super::menu::{self, Accion, EstadoMando, Menu, TeclaMenu};
 use super::pantalla::{Aviso, Pantalla};
+use super::teclado::Teclado;
 use super::{Compartido, EstadoVideo, audio, bloquear, foto, video};
 use chiaki_i18n::t;
 use chiaki_plus::grabacion::{self, Grabacion};
@@ -124,6 +126,11 @@ enum Evento {
         y: i32,
         boton: Option<Boton>,
     },
+    /// Extra: tecla soltada y ventana sin foco (para el teclado → PS5).
+    TeclaSuelta {
+        vk: VIRTUAL_KEY,
+    },
+    SinFoco,
     Tamano,
     Repintar,
 }
@@ -229,6 +236,16 @@ extern "system" fn proc_ventana(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                     alt,
                 });
                 LRESULT(0)
+            }
+            WM_KEYUP | WM_SYSKEYUP => {
+                empujar(Evento::TeclaSuelta {
+                    vk: VIRTUAL_KEY(wp.0 as u16),
+                });
+                DefWindowProcW(hwnd, msg, wp, lp)
+            }
+            WM_KILLFOCUS => {
+                empujar(Evento::SinFoco);
+                DefWindowProcW(hwnd, msg, wp, lp)
             }
             WM_SETCURSOR if (lp.0 & 0xFFFF) as u32 == HTCLIENT && cursor_oculto() => {
                 SetCursor(None);
@@ -854,7 +871,6 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let mut streamer = ajustes.as_ref().is_some_and(|s| s.streamer_mode());
     // «Transmitir en directo» pulsado una vez: falta la confirmación.
     let mut confirmar_directo: Option<Instant> = None;
-    drop(ajustes);
     // Mando del PC (8BitDo, Xbox…): maneja el menú y, al pulsar un botón, se conecta a la PS5
     // por Remote Play sin vídeo.
     let mando = if op.prueba {
@@ -862,6 +878,12 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     } else {
         Some(Mando::iniciar())
     };
+    // Extra: y el teclado, si está activado, con las teclas de Remote Play.
+    let mut teclado = match (&mando, &ajustes) {
+        (Some(m), Some(s)) if m.usa_teclado() => Some(Teclado::desde_ajustes(s)),
+        _ => None,
+    };
+    drop(ajustes);
     let mut espera_previa = false;
     let mut ultimo_seq = 0u64;
     let mut ultimo_fotograma: Option<Instant> = None;
@@ -928,6 +950,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         );
         let mut teclas_menu: Vec<TeclaMenu> =
             mando.as_ref().map(Mando::teclas_menu).unwrap_or_default();
+        let mut teclado_cambio = false;
         // (acción, pedida desde el menú)
         let mut acciones: Vec<(Accion, bool)> = Vec::new();
         for e in eventos {
@@ -937,6 +960,12 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     repintar = true;
                 }
                 Evento::Repintar => repintar = true,
+                Evento::TeclaSuelta { vk } => {
+                    teclado_cambio |= teclado.as_mut().is_some_and(|t| t.soltar_vk(vk.0));
+                }
+                Evento::SinFoco => {
+                    teclado_cambio |= teclado.as_mut().is_some_and(Teclado::soltar_todo);
+                }
                 // Ctrl+Shift+… son los atajos de OBS (grabar, clips): no son para el visor.
                 Evento::Tecla {
                     ctrl: true,
@@ -944,6 +973,13 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     ..
                 } => {}
                 Evento::Tecla { vk, ctrl, alt, .. } => {
+                    // Teclado → PS5: con el menú cerrado, las teclas del mapa van a la consola.
+                    if let Some(t) = teclado.as_mut().filter(|_| !menu_rapido.abierto)
+                        && let Some(tecla) = t.para_la_ps5(vk.0, ctrl, alt)
+                    {
+                        teclado_cambio |= t.apretar(tecla);
+                        continue;
+                    }
                     let para_menu = if menu_rapido.abierto {
                         tecla_de_menu(vk)
                     } else {
@@ -1218,6 +1254,14 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         }
         if let Some(m) = &mando {
             m.menu_abierto(menu_rapido.abierto);
+            if let Some(t) = teclado.as_mut() {
+                if menu_rapido.abierto {
+                    teclado_cambio |= t.soltar_todo();
+                }
+                if teclado_cambio {
+                    m.teclado(t.estado());
+                }
+            }
         }
         if op
             .segundos

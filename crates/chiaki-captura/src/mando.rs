@@ -11,9 +11,9 @@
 //! `chiaki-core/src/feedback.rs`), no del mando. Para lo que quede, [`crate::diagnostico`]
 //! resume en el log lo que manda el mando mientras se juega.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -70,6 +70,9 @@ pub struct Mando {
     ordenes: Sender<Orden>,
     menu: Arc<AtomicBool>,
     estado: Arc<AtomicU8>,
+    /// Extra: lo que aprieta el teclado (ver `crate::teclado`).
+    teclado: Arc<Mutex<ControllerState>>,
+    con_teclado: bool,
     hilo: Option<JoinHandle<()>>,
 }
 
@@ -81,6 +84,7 @@ struct Canales {
     ordenes: Receiver<Orden>,
     menu: Arc<AtomicBool>,
     estado: Arc<AtomicU8>,
+    teclado: Arc<Mutex<ControllerState>>,
 }
 
 fn estado_a_u8(e: EstadoMando) -> u8 {
@@ -106,16 +110,24 @@ fn u8_a_estado(v: u8) -> EstadoMando {
 impl Mando {
     pub fn iniciar() -> Mando {
         let ajustes = chiaki_settings::Settings::open(None).ok();
+        let mandos = ajustes.as_ref().is_none_or(|s| s.plus_mando_remoto());
+        let teclado = ajustes.as_ref().is_some_and(|s| s.plus_teclado_remoto());
         let config = Config {
-            enviar: ajustes.as_ref().is_none_or(|s| s.plus_mando_remoto()),
+            enviar: mandos || teclado,
+            mandos,
+            teclado,
             consola: ajustes.as_ref().and_then(consola_registrada),
             zona_muerta: ajustes
                 .as_ref()
                 .map_or(0.0, |s| s.stick_deadzone().clamp(0, 90) as f32 / 100.0),
         };
-        if !config.enviar {
+        if !config.mandos {
             tracing::info!("plus: mando del PC → PS5 desactivado en Ajustes (el menú sí va)");
         }
+        if config.teclado {
+            tracing::info!("plus: teclado del PC → PS5 activado");
+        }
+        let con_teclado = config.teclado;
         if let Some(s) = &ajustes {
             chiaki_input::atajos::set_activos(s.plus_atajos_mando());
             chiaki_input::sdl::set_enderezar(s.plus_enderezar());
@@ -124,6 +136,7 @@ impl Mando {
         let parar = Arc::new(AtomicBool::new(false));
         let menu = Arc::new(AtomicBool::new(false));
         let estado = Arc::new(AtomicU8::new(0));
+        let teclado = Arc::new(Mutex::new(ControllerState::default()));
         let (avisos_tx, avisos) = mpsc::channel();
         let (teclas_tx, teclas) = mpsc::channel();
         let (ordenes, ordenes_rx) = mpsc::channel();
@@ -134,6 +147,7 @@ impl Mando {
             ordenes: ordenes_rx,
             menu: Arc::clone(&menu),
             estado: Arc::clone(&estado),
+            teclado: Arc::clone(&teclado),
         };
         let hilo = std::thread::Builder::new()
             .name("chiaki-captura-mando".into())
@@ -146,6 +160,8 @@ impl Mando {
             ordenes,
             menu,
             estado,
+            teclado,
+            con_teclado,
             hilo,
         }
     }
@@ -169,6 +185,17 @@ impl Mando {
         u8_a_estado(self.estado.load(Ordering::Relaxed))
     }
 
+    /// ¿Se juega también con el teclado? (Ajustes → Extras → «Teclado de la PC con la
+    /// capturadora»).
+    pub fn usa_teclado(&self) -> bool {
+        self.con_teclado
+    }
+
+    /// Lo que aprieta ahora el teclado (ver `crate::teclado`).
+    pub fn teclado(&self, e: ControllerState) {
+        *self.teclado.lock().unwrap_or_else(|p| p.into_inner()) = e;
+    }
+
     pub fn conectar(&self) {
         let _ = self.ordenes.send(Orden::Conectar);
     }
@@ -188,8 +215,12 @@ impl Drop for Mando {
 }
 
 struct Config {
-    /// Mandar el mando a la PS5 (si no, solo se usa para el menú).
+    /// Abrir la sesión con la PS5 (para el mando, el teclado o los dos).
     enviar: bool,
+    /// Mandar el mando a la PS5 (si no, solo se usa para el menú).
+    mandos: bool,
+    /// Mandar el teclado a la PS5.
+    teclado: bool,
     consola: Option<Consola>,
     zona_muerta: f32,
 }
@@ -535,6 +566,14 @@ fn hilo(config: Config, c: Canales) {
             lector.leer(estado.buttons, ahora);
             tragados &= estado.buttons;
             estado.buttons &= !tragados;
+        }
+        if !config.mandos {
+            estado = ControllerState::default();
+        }
+        // Extra: el teclado se suma al mando (el visor lo suelta todo al abrir el menú).
+        if config.teclado && !en_menu {
+            let teclado = *c.teclado.lock().unwrap_or_else(|p| p.into_inner());
+            estado = combine_states(&[estado, teclado]);
         }
 
         while let Ok(o) = c.ordenes.try_recv() {

@@ -25,6 +25,8 @@ pub mod rumble;
 // Extra: FFI con SDL3.dll (cargada en tiempo de ejecución), única excepción a deny(unsafe_code).
 #[allow(unsafe_code)]
 pub mod sdl;
+// Extra: Axolot abierto desde Steam (Steam Input).
+pub mod steam;
 pub mod vigem;
 
 pub use dualsense::haptics::HapticsPlayer;

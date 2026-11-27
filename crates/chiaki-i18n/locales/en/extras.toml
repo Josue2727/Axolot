@@ -186,6 +186,8 @@ ps5_buttons = "PS5 buttons on Xbox / 8BitDo controllers"
 ps5_buttons_desc = "Select = touchpad (tap or hold) · Select + Start = PS button · Select + Y = Create. Sony controllers don't change"
 remote_controller = "PC controller with the capture card"
 remote_controller_desc = "With the capture card, your computer's controller buttons reach the PS5 through Remote Play without video (the picture still comes over HDMI). It connects when you press a button and turns on the PS5 if it's in rest mode"
+remote_keyboard = "Keyboard with the capture card"
+remote_keyboard_desc = "Play with the keyboard in the capture card viewer, with the same keys as Remote Play. Keys you use for the PS5 stop working as viewer shortcuts (for example = and - for volume); Tab and F1–F12 stay with the viewer"
 capture_opening = "Opening the capture card viewer…"
 capture_open_failed = "Couldn't open the capture card viewer"
 

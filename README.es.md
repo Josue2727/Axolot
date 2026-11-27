@@ -113,10 +113,25 @@ grabar no aparecen; en su lugar sale un botón «Descargar OBS».
 - **Xbox, 8BitDo y la mayoría de los genéricos** funcionan por SDL. Axolot los traduce al
   esquema del DualSense, y con combinaciones de Select tienes el botón PS, Create y el touchpad.
 - Un **arreglo de sticks** opcional endereza los sticks gastados que se van de lado.
-- **Teclado y mouse** también funcionan en Remote Play.
+- **Teclado y mouse** también funcionan en Remote Play, y el teclado también sirve para jugar con
+  la capturadora (Ajustes → Extras → Control (Xbox / 8BitDo) → **Teclado con la capturadora**). Las teclas son
+  las mismas en los dos.
 
 Con capturadora, el control de tu PC también puede manejar la consola: menú rápido →
 **Control de la PC → PS5**.
+
+### Steam y Steam Input
+
+Ajustes → Sistema → Steam agrega **Axolot** y **Axolot · Capturadora** a tu biblioteca de
+Steam, con sus propias imágenes. Reinicia Steam para verlos.
+
+- **DualSense:** desactiva Steam Input para Axolot (Steam → Axolot → Propiedades → Control →
+  Desactivar Steam Input). Si lo dejas activo, Steam se queda con el control y pierdes la
+  vibración HD, los gatillos adaptativos, el giroscopio y el panel táctil. Axolot sigue
+  funcionando y te lo avisa en Ajustes.
+- **Xbox y 8BitDo:** funcionan con Steam Input activo o no. Steam se queda con el botón Guía,
+  así que usa **Select + Start** para el botón PS.
+- Si mueves la carpeta de Axolot, vuelve a presionar el botón: actualiza el acceso.
 
 ## Capturadoras: cuál comprar
 
