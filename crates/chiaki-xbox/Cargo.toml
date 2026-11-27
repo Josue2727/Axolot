@@ -13,8 +13,13 @@ tracing.workspace = true
 ureq.workspace = true
 
 # WebRTC sans-IO para el stream de la consola (fase 2). Cripto de Windows (CNG): sin OpenSSL
-# ni aws-lc (que necesitan CMake/NASM).
-str0m = { version = "0.26", default-features = false, features = ["wincrypto"] }
+# ni aws-lc (que necesitan CMake/NASM). `pii` tapa direcciones IP y credenciales ICE en el log
+# de str0m (con el log detallado de Ajustes).
+str0m = { version = "0.26", default-features = false, features = ["wincrypto", "pii"] }
+
+[dev-dependencies]
+# Para revisar en las pruebas que el log no lleva tokens ni direcciones.
+tracing-subscriber.workspace = true
 
 # La misma versión que chiaki-captura: DPAPI para guardar la cuenta cifrada.
 [target.'cfg(windows)'.dependencies]
