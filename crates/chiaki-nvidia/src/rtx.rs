@@ -538,7 +538,9 @@ impl RtxVideo {
 /// ¿El driver aplica de verdad la superresolución? La llamada se acepta aunque el usuario la
 /// haya apagado en la NVIDIA App (*System → Video → RTX Video Enhancement*), y no hay forma de
 /// leer ese ajuste: se procesa la misma imagen con detalle fino con y sin la extensión y se
-/// comparan. `Ok(false)` = el driver no la aplica (apagada en la NVIDIA App).
+/// comparan. `Ok(false)` = el driver no la aplicó: apagada en la NVIDIA App, o la estaba usando
+/// otro programa (el driver la aplica a un solo video a la vez: con Axolot transmitiendo con VSR,
+/// la prueba en otro proceso no la recibe).
 ///
 /// # Safety
 /// `device` debe ser un `ID3D11Device` vivo de una NVIDIA; usa su contexto inmediato.

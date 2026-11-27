@@ -5,7 +5,9 @@
 //!
 //! El driver no avisa si aplicó la superresolución: se comprueba comparando la imagen con y
 //! sin la extensión. Si la NVIDIA App la tiene apagada, las dos salen iguales y la prueba lo
-//! dice (sin fallar: no es un error de Axolot).
+//! dice (sin fallar: no es un error de Axolot). El driver la aplica a un solo video a la vez:
+//! con otro programa usando VSR (Axolot transmitiendo, un video en el navegador) estas pruebas
+//! no la reciben y las que exigen que actúe fallan.
 
 use core::ffi::c_void;
 
