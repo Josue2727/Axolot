@@ -1,0 +1,26 @@
+# Axolot: textos compartidos por toda la app (botones, navegación, temas).
+# Español de Latinoamérica: tuteo, «control», «video», «computadora». Deja los {marcadores} como están.
+
+[common]
+cancel = "Cancelar"
+ok = "Aceptar"
+select = "Elegir"
+
+[common.status]
+ready = "lista"
+standby = "en reposo"
+offline = "sin conexión"
+unregistered = "sin registrar"
+
+[nav]
+home = "Inicio"
+consoles = "Consolas"
+settings = "Ajustes"
+about = "Información"
+
+[theme]
+vice = "Vice (atardecer)"
+azulejo = "Azulejo (azul)"
+xochimilco = "Xochimilco (jade)"
+neon = "Neón (violeta)"
+grafito = "Grafito (naranja)"

@@ -45,6 +45,7 @@ use crate::components::{
 use crate::icons;
 use crate::pages::{page_header, page_scaffold};
 use crate::theme;
+use chiaki_i18n::t;
 
 /// Kategorien (Reihenfolge wie QML-v2-SettingsPage, Spec §2.3).
 pub const CATEGORIES: [&str; 9] = [
@@ -58,6 +59,21 @@ pub const CATEGORIES: [&str; 9] = [
     "Extras",
     "System",
 ];
+
+/// Name visible de una categoría (los de [`CATEGORIES`] son ids internos).
+pub(crate) fn category_label(cat: &str) -> &'static str {
+    match cat {
+        "General" => t!("settings.category.general"),
+        "Video" => t!("settings.category.video"),
+        "Stream" => t!("settings.category.stream"),
+        "Audio & Latency" => t!("settings.category.audio"),
+        "Controls" => t!("settings.category.controls"),
+        "Consoles" => t!("settings.category.consoles"),
+        "PSN & Network" => t!("settings.category.psn"),
+        "Extras" => t!("settings.category.extras"),
+        _ => t!("settings.category.system"),
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Seiten-Zustand (gpui-Global; app.rs bleibt unangetastet)
@@ -207,7 +223,12 @@ pub(crate) fn commit_setting_and_state(
 }
 
 /// Toast aus einem Komponenten-Callback heraus.
-pub(crate) fn push_toast(cx: &mut App, kind: ToastKind, title: &'static str, message: &'static str) {
+pub(crate) fn push_toast(
+    cx: &mut App,
+    kind: ToastKind,
+    title: impl Into<gpui::SharedString>,
+    message: impl Into<gpui::SharedString>,
+) {
     update_shell(cx, |shell, cx| {
         shell.push_toast(ToastData::new(kind, title).message(message), cx);
     });
@@ -346,7 +367,7 @@ fn row(
 /// Erklärzeilen-Suffix für im Rust-Build inaktive Settings
 /// („— im Rust-Build ohne Funktion (…Grund…)“).
 pub(crate) fn inactive_hint(reason: &str) -> String {
-    format!(" \u{2014} not functional in the Rust build ({reason})")
+    format!(" \u{2014} {}", t!("settings.inactive_hint", reason = reason))
 }
 
 /// Markiert eine Row als im Rust-Build inaktiv: setzt das Audit-Flag
@@ -354,7 +375,7 @@ pub(crate) fn inactive_hint(reason: &str) -> String {
 /// „Rust: inaktiv“ (Warn-Farbe) + Hinweistext an (Suchtext wird erweitert).
 pub(crate) fn inactive_with(mut row: SRow, hint: String, reason: &'static str) -> SRow {
     row.inactive = Some(reason);
-    row.search.push_str(" rust inactive ");
+    row.search.push_str(" rust inactive inactivo ");
     row.search.push_str(&hint.to_lowercase());
     row.element = div()
         .flex()
@@ -371,7 +392,7 @@ pub(crate) fn inactive_with(mut row: SRow, hint: String, reason: &'static str) -
                     div()
                         .text_size(px(theme::SIZE_CAPTION))
                         .text_color(theme::warn())
-                        .child("Rust: inactive"),
+                        .child(t!("settings.inactive")),
                 )
                 .child(
                     div()
@@ -391,7 +412,7 @@ pub(crate) fn inactive(row: SRow, reason: &'static str) -> SRow {
 }
 
 /// Select-Optionen aus (Wert, Label)-Paaren.
-pub(crate) fn opts(pairs: &'static [(&'static str, &'static str)]) -> Vec<SelectOption> {
+pub(crate) fn opts(pairs: &[(&'static str, &'static str)]) -> Vec<SelectOption> {
     pairs
         .iter()
         .map(|(value, label)| SelectOption::new(*value, *label))
@@ -432,7 +453,7 @@ pub(crate) fn select_row(
 /// Controller-Button-Namen für Kombo-Selects (Index = Chiaki-Button-Code,
 /// wie im QML `buttonNames`-Array: 0 = „Not Used“, 1..16 = Button-Bits).
 pub(crate) fn button_combo_names() -> Vec<String> {
-    let mut names = vec!["Not Used".to_string()];
+    let mut names = vec![t!("settings.not_used").to_string()];
     for bit in 0..16u32 {
         names.push(
             chiaki_settings::settings::controller_button_name(1 << bit).to_string(),
@@ -830,7 +851,7 @@ pub fn page(
             rendered.push(
                 div()
                     .mt(px(theme::SP_2))
-                    .child(SectionLabel::new(*cat))
+                    .child(SectionLabel::new(category_label(cat)))
                     .into_any_element(),
             );
         }
@@ -865,7 +886,7 @@ fn build_children(
     let searching = !needle.is_empty();
 
     let mut children: Vec<gpui::AnyElement> = Vec::new();
-    children.push(page_header(shell, "Settings", None, window, cx));
+    children.push(page_header(shell, t!("settings.title"), None, window, cx));
 
     // Kopfzeile: Suchfeld + Treffer-Zählung bzw. aktive Kategorie.
     let search_focus = cx
@@ -889,7 +910,7 @@ fn build_children(
         .child(
             TextField::new("settings-search")
                 .value(search.clone())
-                .placeholder("Search all settings")
+                .placeholder(t!("settings.search_placeholder"))
                 .width(360.0)
                 .focus_handle(search_focus.clone().unwrap_or_else(|| cx.focus_handle()))
                 .on_change(|v: &gpui::SharedString, _w, cx| {
@@ -903,14 +924,14 @@ fn build_children(
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
                     .text_color(theme::text_secondary())
-                    .child(format!(
-                        "{hits} result{} for \u{201C}{}\u{201D}",
-                        if hits == 1 { "" } else { "s" },
-                        search.trim()
-                    )),
+                    .child(if hits == 1 {
+                        t!("settings.results_one", query = search.trim())
+                    } else {
+                        t!("settings.results_many", n = hits, query = search.trim())
+                    }),
             )
             .child(
-                Button::new("settings-search-clear", "Clear").on_click(|_, _w, cx| {
+                Button::new("settings-search-clear", t!("settings.clear")).on_click(|_, _w, cx| {
                     mutate_state(cx, |s| s.search = String::new());
                 }),
             );
@@ -919,7 +940,7 @@ fn build_children(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
                 .text_color(theme::text_secondary())
-                .child(CATEGORIES[category].to_string()),
+                .child(category_label(CATEGORIES[category])),
         );
     }
     children.push(top.into_any_element());
@@ -944,7 +965,7 @@ fn build_children(
                 })
                 .hover(|s| s.bg(theme::surface2()))
                 .cursor_pointer()
-                .child(cat.to_string())
+                .child(category_label(cat))
                 .on_click(cx.listener(move |_, _ev, _window, cx| {
                     let state = cx.global_mut::<SettingsUiState>();
                     state.category = i;
@@ -959,8 +980,8 @@ fn build_children(
     let content: gpui::AnyElement = if searching && hits == 0 {
         EmptyState::new(
             icons::paths::SEARCH,
-            "No settings match",
-            format!("\u{201C}{}\u{201D} \u{2014} try another term.", search.trim()),
+            t!("settings.no_match"),
+            t!("settings.no_match_hint", query = search.trim()),
         )
         .into_any_element()
     } else {
@@ -992,7 +1013,7 @@ fn build_children(
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(SectionLabel::new("Settings"))
+                    .child(SectionLabel::new(t!("settings.title")))
                     .children(rail),
             )
             .child(
@@ -1097,15 +1118,13 @@ fn key_capture_overlay(
                         .text_size(px(theme::SIZE_HEADLINE))
                         .font_weight(gpui::FontWeight(theme::WEIGHT_HEADLINE))
                         .text_color(theme::text_primary())
-                        .child("Key Capture"),
+                        .child(t!("settings.key_capture_title")),
                 )
                 .child(
                     div()
                         .text_size(px(theme::SIZE_BODY))
                         .text_color(theme::text_secondary())
-                        .child(
-                            "Press any key to configure the button, or click outside to cancel.",
-                        ),
+                        .child(t!("settings.key_capture_hint")),
                 ),
         )
         .into_any_element()

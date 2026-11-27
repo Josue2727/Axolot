@@ -55,6 +55,16 @@ impl StatusKind {
     pub fn color(self) -> gpui::Hsla {
         theme::status_color(self.as_str())
     }
+
+    /// Texto visible del estado (en el idioma actual).
+    pub fn label(self) -> &'static str {
+        match self {
+            StatusKind::Ready => chiaki_i18n::t!("common.status.ready"),
+            StatusKind::Standby => chiaki_i18n::t!("common.status.standby"),
+            StatusKind::Offline => chiaki_i18n::t!("common.status.offline"),
+            StatusKind::Unregistered => chiaki_i18n::t!("common.status.unregistered"),
+        }
+    }
 }
 
 /// Status-Badge: Farb-Punkt + Label.
@@ -67,7 +77,7 @@ pub struct StatusBadge {
 
 impl StatusBadge {
     pub fn new(status: StatusKind) -> Self {
-        Self { status, label: SharedString::from(status.as_str()) }
+        Self { status, label: SharedString::from(status.label()) }
     }
 
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {

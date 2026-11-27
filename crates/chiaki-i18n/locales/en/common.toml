@@ -1,0 +1,26 @@
+# Axolot: texts shared by the whole app (buttons, navigation, themes).
+# English is the reference: every key must exist here. Keep {placeholders} as they are.
+
+[common]
+cancel = "Cancel"
+ok = "OK"
+select = "Select"
+
+[common.status]
+ready = "ready"
+standby = "standby"
+offline = "offline"
+unregistered = "unregistered"
+
+[nav]
+home = "Home"
+consoles = "Consoles"
+settings = "Settings"
+about = "About"
+
+[theme]
+vice = "Vice (sunset)"
+azulejo = "Azulejo (blue)"
+xochimilco = "Xochimilco (jade)"
+neon = "Neon (violet)"
+grafito = "Graphite (orange)"

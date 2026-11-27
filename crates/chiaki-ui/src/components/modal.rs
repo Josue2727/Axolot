@@ -80,8 +80,8 @@ impl Dialog {
 
     /// Standard: Abbrechen (Ghost, schließt) + Bestätigen (Primary, schließt).
     pub fn confirm(self) -> Self {
-        self.button(DialogButton::new("Cancel", ButtonVariant::Ghost))
-            .button(DialogButton::new("OK", ButtonVariant::Primary))
+        self.button(DialogButton::new(chiaki_i18n::t!("common.cancel"), ButtonVariant::Ghost))
+            .button(DialogButton::new(chiaki_i18n::t!("common.ok"), ButtonVariant::Primary))
     }
 
     pub fn button(mut self, button: DialogButton) -> Self {
