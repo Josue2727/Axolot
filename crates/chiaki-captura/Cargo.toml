@@ -8,6 +8,7 @@ description = "Jugar la PS5 por una capturadora HDMI USB: visor de baja latencia
 
 [dependencies]
 chiaki-i18n.workspace = true
+chiaki-amf = { path = "../chiaki-amf" }
 chiaki-plus.workspace = true
 chiaki-settings.workspace = true
 chiaki-core.workspace = true

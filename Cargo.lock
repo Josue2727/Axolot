@@ -1077,6 +1077,7 @@ dependencies = [
 name = "chiaki-captura"
 version = "1.0.0"
 dependencies = [
+ "chiaki-amf",
  "chiaki-core",
  "chiaki-i18n",
  "chiaki-input",

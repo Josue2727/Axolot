@@ -17,7 +17,8 @@ use windows::Win32::Graphics::Direct2D::{
 };
 use windows::Win32::Graphics::Direct3D::Fxc::{D3DCOMPILE_OPTIMIZATION_LEVEL3, D3DCompile};
 use windows::Win32::Graphics::Direct3D::{
-    D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob,
+    D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL, D3D_FEATURE_LEVEL_11_0,
+    D3D_FEATURE_LEVEL_11_1, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob,
 };
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_CONSTANT_BUFFER, D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE,
@@ -239,20 +240,27 @@ impl Gpu {
         // SAFETY: creación estándar de dispositivo; si no hay GPU (pruebas en CI) se usa WARP.
         unsafe {
             let mut r = Err(windows::core::Error::empty());
-            for tipo in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
-                r = D3D11CreateDevice(
-                    None,
-                    tipo,
-                    HMODULE::default(),
-                    D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-                    None,
-                    D3D11_SDK_VERSION,
-                    Some(&mut disp),
-                    None,
-                    Some(&mut ctx),
-                );
-                if r.is_ok() {
-                    break;
+            // 11.1 primero: la fluidez AMD (AMF FRC) no arranca en un dispositivo 11.0.
+            let niveles: [Option<&[D3D_FEATURE_LEVEL]>; 2] = [
+                Some(&[D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0]),
+                None,
+            ];
+            'fuera: for tipo in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
+                for n in niveles {
+                    r = D3D11CreateDevice(
+                        None,
+                        tipo,
+                        HMODULE::default(),
+                        D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                        n,
+                        D3D11_SDK_VERSION,
+                        Some(&mut disp),
+                        None,
+                        Some(&mut ctx),
+                    );
+                    if r.is_ok() {
+                        break 'fuera;
+                    }
                 }
             }
             r?;
@@ -389,6 +397,23 @@ impl Gpu {
     }
 
     /// Copia una imagen BGRA de fuera (misma medida que el video) a una textura propia legible.
+    pub fn dispositivo(&self) -> &ID3D11Device {
+        &self.disp
+    }
+
+    /// Como [`Gpu::copiar_a_vista`] con un puntero crudo (las texturas que devuelve AMF).
+    ///
+    /// # Safety
+    /// `tex` debe ser un `ID3D11Texture2D` vivo del mismo dispositivo.
+    pub unsafe fn copiar_raw(
+        &self,
+        tex: *mut std::ffi::c_void,
+    ) -> Option<ID3D11ShaderResourceView> {
+        // SAFETY: lo garantiza quien llama; solo se toma prestada.
+        let t = unsafe { ID3D11Texture2D::from_raw_borrowed(&tex) }?;
+        self.copiar_a_vista(t)
+    }
+
     pub fn copiar_a_vista(&self, tex: &ID3D11Texture2D) -> Option<ID3D11ShaderResourceView> {
         let o = self.copia.as_ref()?;
         let mut d = D3D11_TEXTURE2D_DESC::default();
@@ -455,6 +480,11 @@ impl Gpu {
                 MinDepth: 0.0,
                 MaxDepth: 1.0,
             }]));
+            // AMF (fluidez) usa el mismo contexto inmediato y puede dejar su estado puesto.
+            self.ctx.IASetInputLayout(None);
+            self.ctx.RSSetState(None);
+            self.ctx.OMSetBlendState(None, None, u32::MAX);
+            self.ctx.OMSetDepthStencilState(None, 0);
             self.ctx
                 .IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             self.ctx.VSSetShader(&self.vs, None);
