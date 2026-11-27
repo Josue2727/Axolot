@@ -337,14 +337,16 @@ pub fn init_tracing(verbose: bool) {
 
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(default_filter));
-    // Extra: Xbox — con RUST_LOG=trace, el ICE de str0m escribiría credenciales ICE y
-    // direcciones IP: ese crate nunca pasa de debug (ver `chiaki_xbox::LOG_TOPE`).
-    let filter = match chiaki_xbox::LOG_TOPE.parse() {
-        Ok(tope) if filter.max_level_hint().is_none_or(|n| n == LevelFilter::TRACE) => {
-            filter.add_directive(tope)
+    // Extra: Xbox — con RUST_LOG=trace, str0m escribiría credenciales ICE y direcciones IP:
+    // sus crates nunca pasan de debug (ver `chiaki_xbox::LOG_TOPE`).
+    let mut filter = filter;
+    if filter.max_level_hint().is_none_or(|n| n == LevelFilter::TRACE) {
+        for tope in chiaki_xbox::LOG_TOPE {
+            if let Ok(tope) = tope.parse() {
+                filter = filter.add_directive(tope);
+            }
         }
-        _ => filter,
-    };
+    }
 
     tracing_subscriber::registry()
         .with(filter)
