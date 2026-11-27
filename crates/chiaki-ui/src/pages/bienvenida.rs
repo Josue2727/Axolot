@@ -43,7 +43,7 @@ fn guardar(shell: &mut AppShell, cx: &mut Context<AppShell>, f: impl FnOnce(&mut
 
 /// Idiomas a elegir: «auto» (el de Windows) y los que hay.
 fn idiomas() -> Vec<(String, String)> {
-    let mut v = vec![("auto".to_owned(), t!("language.auto").to_owned())];
+    let mut v = vec![("auto".to_owned(), crate::plus::idioma_automatico().to_owned())];
     v.extend(
         chiaki_i18n::idiomas()
             .iter()

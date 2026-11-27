@@ -122,7 +122,7 @@ pub(crate) fn sections(
             s.set_plus_fondo(v.to_string());
         },
     ));
-    let mut idiomas = vec![SelectOption::new("auto", chiaki_i18n::t!("language.auto"))];
+    let mut idiomas = vec![SelectOption::new("auto", crate::plus::idioma_automatico())];
     idiomas.extend(
         chiaki_i18n::idiomas()
             .iter()
@@ -237,6 +237,7 @@ pub(crate) fn sections(
         |v, s| s.set_plus_vertical_audio(v.to_string()),
     ));
 
+    let solo_win_plus_capturadora = grabacion.filas(); // Extra (Linux): ver Section::solo_windows
     grabacion.push(action_row(
         "plus-capturadora",
         t!("settings.extras.capture_card"),
@@ -247,6 +248,7 @@ pub(crate) fn sections(
         false,
         abrir_capturadora,
     ));
+    grabacion.solo_windows(solo_win_plus_capturadora);
 
     grabacion.push(toggle_row(
         "plus-subtitulos",
@@ -415,6 +417,7 @@ pub(crate) fn sections(
     ));
 
     let mut imagen = Section::new(t!("settings.extras.section_image"));
+    let solo_win_plus_upscaler = imagen.filas(); // Extra (Linux): ver Section::solo_windows
     imagen.push(select_row(
         "plus-upscaler",
         t!("settings.extras.sharpening"),
@@ -488,6 +491,7 @@ pub(crate) fn sections(
         true,
         rendimiento,
     ));
+    imagen.solo_windows(solo_win_plus_upscaler);
 
     let mut mando = Section::new(t!("settings.extras.section_controller"));
     mando.push(toggle_row(
@@ -506,6 +510,7 @@ pub(crate) fn sections(
         true,
         atajos,
     ));
+    let solo_win_plus_mando_remoto = mando.filas(); // Extra (Linux): ver Section::solo_windows
     mando.push(toggle_row(
         "plus-mando-remoto",
         t!("settings.extras.remote_controller"),
@@ -522,13 +527,17 @@ pub(crate) fn sections(
         true,
         teclado_remoto,
     ));
+    mando.solo_windows(solo_win_plus_mando_remoto);
 
     // Extra: opciones nuevas, cada una con su interruptor.
+    let solo_win_imagen = imagen.filas(); // Extra (Linux): brillo, contraste y gamma van en el sink
     super::opciones::imagen(shell, &mut imagen);
+    imagen.solo_windows(solo_win_imagen);
     super::opciones::mando(shell, &mut mando);
     super::opciones::clips(shell, &mut grabacion);
     let inicio = super::opciones::inicio(shell);
-    let visor = super::opciones::visor(shell);
+    let mut visor = super::opciones::visor(shell);
+    visor.solo_windows(0); // Extra (Linux): todavía no hay visor de capturadora
     // Extra: Xbox Remote Play (en pruebas).
     vec![
         inicio,

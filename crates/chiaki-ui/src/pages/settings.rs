@@ -308,6 +308,22 @@ impl Section {
     fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
+
+    /// Extra (Linux): cuántas filas hay, para marcar un tramo con [`Section::solo_windows`].
+    pub(crate) fn filas(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// Extra (Linux): las filas desde `desde` solo existen en Windows (dependen del sink de
+    /// D3D11, de un driver de Windows o del visor de la capturadora). En Windows no cambia nada;
+    /// en Linux no se muestran ni salen en la búsqueda, y la sección desaparece si queda vacía.
+    pub(crate) fn solo_windows(&mut self, desde: usize) {
+        if !cfg!(windows) {
+            for fila in self.rows.iter_mut().skip(desde) {
+                fila.visible = false;
+            }
+        }
+    }
 }
 
 /// Label-/Erklärtext-Spalte + Suchtext einer Row.
