@@ -44,6 +44,7 @@ fn exe_dir() -> Option<PathBuf> {
 /// Axolot: antes era `%APPDATA%/Chiaki-Rs` (la de chiaki-rust). Si solo existe
 /// esa, se copia la primera vez (sin tocar la original, que puede seguir usando
 /// chiaki-rust) para no perder consolas registradas ni ajustes.
+#[cfg(windows)]
 fn fallback_app_data() -> PathBuf {
     match std::env::var("APPDATA") {
         Ok(dir) if !dir.is_empty() => {
@@ -61,8 +62,43 @@ fn fallback_app_data() -> PathBuf {
     }
 }
 
+/// Linux y otros Unix: `$XDG_DATA_HOME/axolot` (normalmente `~/.local/share/axolot`), como
+/// pide la especificación XDG Base Directory. En Flatpak, `XDG_DATA_HOME` ya apunta dentro de
+/// `~/.var/app/<id>/`. Sin `HOME`, el directorio de trabajo (como en Windows sin `APPDATA`).
+#[cfg(not(windows))]
+fn fallback_app_data() -> PathBuf {
+    xdg_data_home(
+        std::env::var_os("XDG_DATA_HOME").map(PathBuf::from),
+        std::env::var_os("HOME").map(PathBuf::from),
+    )
+    .map(|d| d.join("axolot"))
+    .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
+}
+
+/// `XDG_DATA_HOME` si es una ruta absoluta (la especificación manda ignorar las relativas);
+/// si no, `$HOME/.local/share`.
+#[cfg(any(not(windows), test))]
+fn xdg_data_home(xdg: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
+    xdg.filter(|p| p.is_absolute())
+        .or_else(|| home.filter(|h| h.is_absolute()).map(|h| h.join(".local").join("share")))
+}
+
+/// ¿Se usa `data/` junto al ejecutable? En Windows, siempre que se pueda escribir (Axolot es
+/// portable). En Linux el ejecutable suele estar en `/usr/bin`, `/app/bin` (Flatpak) o dentro de
+/// una AppImage: ahí solo se usa si alguien ya creó esa carpeta a propósito (modo portable).
+#[cfg(windows)]
+fn usar_data_junto_al_exe(data_dir: &Path) -> bool {
+    dir_writable(data_dir)
+}
+
+#[cfg(not(windows))]
+fn usar_data_junto_al_exe(data_dir: &Path) -> bool {
+    data_dir.is_dir() && dir_writable(data_dir)
+}
+
 /// Copia una carpeta entera (a una carpeta temporal y luego la renombra, para que un corte a
 /// medias no deje una copia incompleta que parezca buena).
+#[cfg_attr(not(windows), allow(dead_code))]
 fn copiar_carpeta(desde: &Path, hasta: &Path) -> std::io::Result<()> {
     fn copiar(desde: &Path, hasta: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(hasta)?;
@@ -99,7 +135,7 @@ pub fn base_path() -> &'static Path {
     BASE_CACHE.get_or_init(|| {
         if let Some(exe_dir) = exe_dir() {
             let data_dir = exe_dir.join("data");
-            if dir_writable(&data_dir) {
+            if usar_data_junto_al_exe(&data_dir) {
                 return data_dir;
             }
         }
@@ -218,6 +254,22 @@ mod tests {
     #[test]
     fn base_path_is_absolute() {
         assert!(base_path().is_absolute(), "base_path = {:?}", base_path());
+    }
+
+    #[test]
+    fn carpeta_de_datos_xdg() {
+        let abs = std::env::temp_dir();
+        assert_eq!(
+            xdg_data_home(Some(abs.join("xdg")), Some(abs.join("casa"))),
+            Some(abs.join("xdg"))
+        );
+        // Una XDG_DATA_HOME relativa no vale: se usa HOME.
+        assert_eq!(
+            xdg_data_home(Some(PathBuf::from("rel")), Some(abs.join("casa"))),
+            Some(abs.join("casa").join(".local").join("share"))
+        );
+        assert_eq!(xdg_data_home(None, Some(PathBuf::from("rel"))), None);
+        assert_eq!(xdg_data_home(None, None), None);
     }
 
     #[test]

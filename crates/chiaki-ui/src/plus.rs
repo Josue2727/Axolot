@@ -246,6 +246,9 @@ pub fn fuerza_nitidez(s: &chiaki_settings::Settings) -> f32 {
 /// Lleva la nitidez al render (vale en caliente, también desde Ajustes).
 pub fn aplicar_nitidez(s: &chiaki_settings::Settings) {
     let f = fuerza_nitidez(s);
+    // Linux: el presenter de gpui todavía no aplica estos ajustes.
+    #[cfg(not(windows))]
+    let _ = f;
     #[cfg(windows)]
     {
         chiaki_render::gpu_sink::sys::set_nitidez(f);

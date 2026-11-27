@@ -7,6 +7,10 @@ license.workspace = true
 [dependencies]
 tracing.workspace = true
 thiserror.workspace = true
+# default_pid_path über app_paths (data-Ordner)
+chiaki-settings.workspace = true
+
+[target.'cfg(windows)'.dependencies]
 # OBS-Virtual-Camera-Anbindung (Entscheidung HANDOFF §8/D7): das OBS-Backend
 # des Crates schreibt die Shared-Memory-Queue (`OBSVirtualCamVideo`), die der
 # bei der OBS-Installation registrierte DirectShow-Filter („OBS Virtual
@@ -19,10 +23,12 @@ winreg = "0.52"
 # ipc.rs: Instanz-Mutex/Stop-Event zwischen GUI und Headless-Runner
 # (Win32_Security: SECURITY_ATTRIBUTES in CreateMutexW/CreateEventW-Signatur)
 windows = { workspace = true, features = ["Win32_Security"] }
-# default_pid_path über app_paths (data-Ordner)
-chiaki-settings.workspace = true
 
-[dev-dependencies]
+# Linux: el mismo crate con su backend v4l2loopback (/dev/videoN).
+[target.'cfg(not(windows))'.dependencies]
+virtualcam = { version = "1.0.0", default-features = false, features = ["v4l2"] }
+
+[target.'cfg(windows)'.dev-dependencies]
 # probe_filter-Example: direkte COM-Inspektion des registrierten OBS-Filters.
 windows = { workspace = true, features = [
     "Win32_System_Com",

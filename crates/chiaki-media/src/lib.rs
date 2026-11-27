@@ -21,6 +21,8 @@
 pub mod audio;
 pub mod colorimetria;
 pub mod cuda_d3d11;
+// Linux: misma API, sin D3D11 (siempre da error y se sigue por la CPU).
+#[cfg_attr(not(windows), path = "linux/d3d11_copy.rs")]
 pub mod d3d11_copy;
 pub mod decoder;
 pub mod ffmpeg;

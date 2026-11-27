@@ -1214,6 +1214,7 @@ dependencies = [
  "chiaki-nvidia",
  "chiaki-settings",
  "cpal",
+ "libc",
  "rand 0.8.8",
  "serde_json",
  "sha2 0.10.9",

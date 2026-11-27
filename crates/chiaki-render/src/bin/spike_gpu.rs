@@ -44,6 +44,11 @@ const OVERLAY_TITLE: &str = "chiaki-gpu-spike-overlay";
 // Windows-FFI: Prozess-CPU-Zeit (GetProcessTimes) — nur für die Messung.
 // ---------------------------------------------------------------------------
 
+#[cfg(not(windows))]
+#[path = "linux/cpu.rs"]
+mod win;
+
+#[cfg(windows)]
 mod win {
     use windows::Win32::Foundation::FILETIME;
     use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};

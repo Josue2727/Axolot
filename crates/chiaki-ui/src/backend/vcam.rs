@@ -6,12 +6,16 @@
 //! und lässt sich über den Stop-Event ([`request_stop`]) sauber beenden.
 //! Liveness prüft die GUI über den Instanz-Mutex ([`is_running`]).
 
+#[cfg(unix)]
+use std::os::unix::process::CommandExt as _;
+#[cfg(windows)]
 use std::os::windows::process::CommandExt as _;
 
 use super::Backend;
 
 /// DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP — ohne Konsole, eigener
 /// Prozessgruppen-Verbund; überlebt das Schließen des GUI-Fensters.
+#[cfg(windows)]
 const SPAWN_FLAGS: u32 = 0x0000_0008 | 0x0000_0200;
 
 /// Host-Adresse für den Headless-Start auflösen (gleiche Reihenfolge wie
@@ -57,7 +61,11 @@ fn spawn_detached(addr: &str) -> Result<u32, String> {
         .map_err(|e| chiaki_i18n::t!("stream.vcam.no_exe_path", error = e))?;
     let mut cmd = std::process::Command::new(exe);
     cmd.arg("--virtualcam").arg(addr);
+    #[cfg(windows)]
     cmd.creation_flags(SPAWN_FLAGS);
+    // Linux: grupo de procesos propio, para que siga vivo al cerrar la GUI o la terminal.
+    #[cfg(unix)]
+    cmd.process_group(0);
     let child = cmd
         .spawn()
         .map_err(|e| chiaki_i18n::t!("stream.vcam.spawn_failed", error = e))?;

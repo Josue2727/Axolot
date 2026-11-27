@@ -17,25 +17,40 @@
 
 #![windows_subsystem = "windows"]
 
+#[cfg(windows)]
 mod dialogo;
+#[cfg(windows)]
 mod instalar;
+#[cfg(windows)]
 mod obs;
+#[cfg(windows)]
 mod paquete;
+#[cfg(windows)]
 mod sistema;
 
+#[cfg(windows)]
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
 use std::sync::atomic::Ordering;
 
+#[cfg(windows)]
 use chiaki_i18n::t;
+#[cfg(windows)]
 use dialogo::{Dialogo, Icono};
+#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::IDCANCEL;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+#[cfg(windows)]
 const BOTON_SI: i32 = 100;
+#[cfg(windows)]
 const BOTON_ABRIR: i32 = 101;
+#[cfg(windows)]
 const BOTON_CON_OBS: i32 = 102;
+#[cfg(windows)]
 const BOTON_DESCARGA: i32 = 103;
 
+#[cfg(windows)]
 #[derive(Debug, Default, PartialEq)]
 struct Opciones {
     desinstalar: bool,
@@ -50,6 +65,7 @@ struct Opciones {
     salida: Option<PathBuf>,
 }
 
+#[cfg(windows)]
 fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
     let mut o = Opciones::default();
     let mut it = args.iter();
@@ -77,16 +93,30 @@ fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
 }
 
 /// En modo consola (silencioso, empaquetar) los mensajes salen por la consola que lo lanzó.
+#[cfg(windows)]
 fn consola() {
     use windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
     // SAFETY: sin efectos si ya hay consola o no hay padre con consola.
     let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
 }
 
+#[cfg(windows)]
 fn titulo() -> String {
     t!("setup.title", version = VERSION)
 }
 
+/// Linux: no hay instalador; Axolot se instala con el paquete de la distro o con Flatpak
+/// (ver `packaging/linux`).
+#[cfg(not(windows))]
+fn main() {
+    eprintln!(
+        "axolot-setup {VERSION}: this installer is for Windows; on Linux install Axolot with \
+         your distribution's package or Flatpak"
+    );
+    std::process::exit(1);
+}
+
+#[cfg(windows)]
 fn main() {
     chiaki_i18n::usar("auto");
     sistema::iniciar_com();
@@ -116,10 +146,12 @@ fn main() {
     std::process::exit(codigo);
 }
 
+#[cfg(windows)]
 fn exe_actual() -> Result<PathBuf, String> {
     std::env::current_exe().map_err(|e| format!("cannot find this program: {e}"))
 }
 
+#[cfg(windows)]
 fn empaquetar(carpeta: &Path, salida: Option<&Path>) -> i32 {
     let resultado = (|| {
         let exe = exe_actual()?;
@@ -152,6 +184,7 @@ fn empaquetar(carpeta: &Path, salida: Option<&Path>) -> i32 {
 }
 
 /// Instalación completa: archivos, accesos y registro. Devuelve si algo estaba en uso.
+#[cfg(windows)]
 fn instalar_todo(
     exe: &Path,
     destino: &Path,
@@ -192,6 +225,7 @@ fn instalar_todo(
     Ok(hecho.en_uso)
 }
 
+#[cfg(windows)]
 fn instalar(o: &Opciones) -> i32 {
     let exe = match exe_actual() {
         Ok(e) => e,
@@ -342,6 +376,7 @@ fn instalar(o: &Opciones) -> i32 {
 
 /// Instala OBS Studio con su diálogo de espera. Si no se puede, lo explica y ofrece la página
 /// oficial. Devuelve si quedó instalado.
+#[cfg(windows)]
 fn instalar_obs(titulo: &str) -> bool {
     let r = dialogo::con_avance(
         titulo,
@@ -374,6 +409,7 @@ fn instalar_obs(titulo: &str) -> bool {
 }
 
 /// Error: diálogo (o consola en modo silencioso). Devuelve el código de salida.
+#[cfg(windows)]
 fn fallo(o: &Opciones, encabezado: &str, detalle: &str) -> i32 {
     if o.silencioso || o.empaquetar.is_some() {
         eprintln!("axolot-setup: {detalle}");
@@ -391,6 +427,7 @@ fn fallo(o: &Opciones, encabezado: &str, detalle: &str) -> i32 {
 
 /// Carpeta a desinstalar: `--destino`, la del propio desinstalador si es una instalación, o la
 /// de siempre.
+#[cfg(windows)]
 fn carpeta_a_desinstalar(o: &Opciones, exe: &Path) -> Result<PathBuf, String> {
     if let Some(d) = &o.destino {
         return Ok(d.clone());
@@ -401,6 +438,7 @@ fn carpeta_a_desinstalar(o: &Opciones, exe: &Path) -> Result<PathBuf, String> {
     sistema::carpeta_instalacion().map_err(|e| format!("install folder: {e}"))
 }
 
+#[cfg(windows)]
 fn desinstalar(o: &Opciones) -> i32 {
     let exe = match exe_actual() {
         Ok(e) => e,
@@ -504,7 +542,7 @@ fn desinstalar(o: &Opciones) -> i32 {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(windows, test))]
 mod tests {
     use super::*;
 

@@ -1309,7 +1309,18 @@ pub fn ultimo_video(carpeta: &std::path::Path) -> Option<PathBuf> {
         .map(|(_, p)| p)
 }
 
+/// Linux: abre la carpeta con el gestor de archivos del escritorio (`xdg-open`; en Flatpak
+/// pasa por el portal). Sin seleccionar el video: eso pide D-Bus (`FileManager1.ShowItems`).
+#[cfg(not(windows))]
+pub fn abrir_carpeta(carpeta: &std::path::Path) -> std::io::Result<()> {
+    std::process::Command::new("xdg-open")
+        .arg(carpeta)
+        .spawn()
+        .map(drop)
+}
+
 /// Abre la carpeta en el Explorador con el vídeo más reciente seleccionado.
+#[cfg(windows)]
 pub fn abrir_carpeta(carpeta: &std::path::Path) -> std::io::Result<()> {
     use std::os::windows::process::CommandExt;
     let mut c = std::process::Command::new("explorer.exe");

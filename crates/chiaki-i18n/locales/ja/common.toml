@@ -33,6 +33,7 @@ pin_required = "PINが必要です"
 
 [startup]
 capture_failed = "キャプチャーボードを開けませんでした：{error}"
+capture_unsupported = "キャプチャーボードのビューアーは、Linux ではまだ使えません。"
 settings_open_failed = "settings.iniを開けませんでした：{error}"
 settings_save_failed = "settings.iniを保存できませんでした：{error}"
 pswrap_imported = "PS-WRAPからインポートしました：\n\n• 本体：{consoles}\n• 設定：{settings}\n• PSNセッション：{psn}"

@@ -9,7 +9,8 @@ description = "Instalador y desinstalador de Axolot para Windows: por usuario, s
 name = "axolot-setup"
 path = "src/main.rs"
 
-[dependencies]
+# Solo Windows: en Linux Axolot se instala con paquetes (ver packaging/linux).
+[target.'cfg(windows)'.dependencies]
 chiaki-i18n.workspace = true
 crc32fast = "1"
 flate2 = "1"

@@ -22,11 +22,16 @@ pub mod consola;
 pub mod discord;
 pub mod grabacion;
 pub mod importar;
+// Extra: equivalentes de Linux de lo que en Windows sale de la API del sistema.
+#[cfg(not(windows))]
+mod linux;
 pub mod marcas;
 pub mod momentos;
 pub mod obs;
 pub mod obs_ws;
 pub mod presencia;
+// Linux: /proc en vez de ToolHelp y ventanas (ver el archivo).
+#[cfg_attr(not(windows), path = "linux/proceso.rs")]
 pub mod proceso;
 pub mod reacciones;
 pub mod recorte;

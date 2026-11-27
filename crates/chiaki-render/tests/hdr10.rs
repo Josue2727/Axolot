@@ -7,6 +7,7 @@
 //! Se genera un HEVC de 10 bits gris a ~100 nits (con el `ffmpeg.exe` de `CHIAKI_FFMPEG_DIR`).
 //!
 //! `cargo test -p chiaki-render --test hdr10 -- --ignored --nocapture`
+#![cfg(windows)]
 
 use std::path::PathBuf;
 use std::process::Command;

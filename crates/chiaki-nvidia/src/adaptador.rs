@@ -12,10 +12,14 @@
 //! Para pruebas se puede forzar con la variable `AXOLOT_GPU` (`nvidia`, `amd`, `intel` o parte
 //! del nombre).
 
+#[cfg(windows)]
 use core::ffi::c_void;
 
+#[cfg(windows)]
 use windows::core::Interface;
+#[cfg(windows)]
 use windows::Win32::Graphics::Direct3D11::ID3D11Device;
+#[cfg(windows)]
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, IDXGIAdapter1, IDXGIDevice, IDXGIFactory1, IDXGIFactory6,
     DXGI_ADAPTER_DESC1, DXGI_ADAPTER_FLAG_SOFTWARE, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
@@ -28,6 +32,7 @@ pub const AMD: u32 = 0x1002;
 /// Id PCI de Intel.
 pub const INTEL: u32 = 0x8086;
 /// Id de Microsoft (WARP, pantalla básica, video de Hyper-V).
+#[cfg(windows)]
 const MICROSOFT: u32 = 0x1414;
 
 /// Una GPU tal como la ve DXGI.
@@ -72,6 +77,7 @@ impl InfoAdaptador {
         }
     }
 
+    #[cfg(windows)]
     fn desde(d: &DXGI_ADAPTER_DESC1, umd: i64) -> InfoAdaptador {
         let n = d
             .Description
@@ -135,6 +141,7 @@ pub fn adaptadores() -> Vec<InfoAdaptador> {
     lista().into_iter().map(|(_, i)| i).collect()
 }
 
+#[cfg(windows)]
 fn lista() -> Vec<(IDXGIAdapter1, InfoAdaptador)> {
     let mut v = Vec::new();
     // SAFETY: llamadas DXGI estándar; las descripciones se leen dentro de su tamaño.
@@ -181,6 +188,7 @@ pub fn preferido() -> Option<InfoAdaptador> {
 /// El puntero lleva **una referencia para quien llama**: hay que soltarla (por ejemplo
 /// adoptándolo con `IDXGIAdapter::from_raw`). `None` si no hay GPU de verdad (p. ej. en CI);
 /// entonces se usa el adaptador predeterminado como antes.
+#[cfg(windows)]
 pub fn adaptador_preferido() -> Option<(*mut c_void, InfoAdaptador)> {
     let mut l = lista();
     let forzar = std::env::var("AXOLOT_GPU").ok();
@@ -196,6 +204,7 @@ pub fn adaptador_preferido() -> Option<(*mut c_void, InfoAdaptador)> {
 ///
 /// # Safety
 /// `device` debe ser un `ID3D11Device` vivo (o nulo).
+#[cfg(windows)]
 pub unsafe fn de_dispositivo(device: *mut c_void) -> Option<InfoAdaptador> {
     // SAFETY: lo garantiza quien llama; solo se toma prestado.
     let dev = unsafe { ID3D11Device::from_raw_borrowed(&device) }?;
@@ -207,6 +216,63 @@ pub unsafe fn de_dispositivo(device: *mut c_void) -> Option<InfoAdaptador> {
         let umd = a1.CheckInterfaceSupport(&IDXGIDevice::IID).unwrap_or(0);
         Some(InfoAdaptador::desde(&d, umd))
     }
+}
+
+/// Linux: las GPU de `/sys/class/drm/cardN/device` (fabricante, modelo y, con amdgpu, la VRAM).
+/// No hay LUID: se usa el número de la tarjeta. Tampoco se lee la versión del driver (`umd`
+/// queda en cero). Orden: primero las que no son Intel y, entre ellas, la de más VRAM (la
+/// dedicada antes que la integrada).
+#[cfg(not(windows))]
+fn lista() -> Vec<((), InfoAdaptador)> {
+    let Ok(dir) = std::fs::read_dir("/sys/class/drm") else {
+        return Vec::new();
+    };
+    let mut v: Vec<InfoAdaptador> = dir
+        .flatten()
+        .filter_map(|e| {
+            let nombre = e.file_name().to_string_lossy().into_owned();
+            // `card0` sí; `card0-DP-1` (una salida de video) y `renderD128` no.
+            let indice: u32 = nombre.strip_prefix("card")?.parse().ok()?;
+            let dev = e.path().join("device");
+            let leer = |f: &str| std::fs::read_to_string(dev.join(f)).ok();
+            info_de_sysfs(
+                indice,
+                &leer("vendor")?,
+                &leer("device")?,
+                leer("mem_info_vram_total").as_deref(),
+            )
+        })
+        .collect();
+    v.sort_by_key(|a| std::cmp::Reverse((a.fabricante != INTEL, a.vram_mib)));
+    v.into_iter().map(|a| ((), a)).collect()
+}
+
+/// Una GPU a partir de los archivos de sysfs (`0x1002`, `0x7590`, VRAM en bytes).
+#[cfg(any(not(windows), test))]
+fn info_de_sysfs(
+    indice: u32,
+    vendor: &str,
+    device: &str,
+    vram_bytes: Option<&str>,
+) -> Option<InfoAdaptador> {
+    let hex = |s: &str| u32::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok();
+    let fabricante = hex(vendor)?;
+    let modelo = hex(device)?;
+    let marca = match fabricante {
+        NVIDIA => "NVIDIA",
+        AMD => "AMD",
+        INTEL => "Intel",
+        _ => "GPU",
+    };
+    Some(InfoAdaptador {
+        nombre: format!("{marca} {fabricante:04x}:{modelo:04x}"),
+        fabricante,
+        luid: (indice, 0),
+        vram_mib: vram_bytes
+            .and_then(|b| b.trim().parse::<u64>().ok())
+            .map_or(0, |b| b / (1 << 20)),
+        umd: [0; 4],
+    })
 }
 
 #[cfg(test)]
@@ -256,6 +322,20 @@ mod pruebas {
         assert_eq!(elegir(&[], None), None);
     }
 
+    #[test]
+    fn gpu_de_linux_desde_sysfs() {
+        let a = info_de_sysfs(1, "0x1002\n", "0x7590\n", Some("17163091968\n")).unwrap();
+        assert!(a.es_amd());
+        assert_eq!(a.nombre, "AMD 1002:7590");
+        assert_eq!(a.vram_mib, 16368);
+        assert_eq!(a.luid, (1, 0));
+        let n = info_de_sysfs(0, "0x10de", "0x2c05", None).unwrap();
+        assert!(n.es_nvidia());
+        assert_eq!(n.vram_mib, 0);
+        assert_eq!(info_de_sysfs(0, "basura", "0x1", None), None);
+    }
+
+    #[cfg(windows)]
     #[test]
     fn nunca_el_adaptador_por_software() {
         // En CI solo está WARP: la lista queda vacía y se usa el predeterminado.

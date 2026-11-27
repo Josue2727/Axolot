@@ -33,6 +33,7 @@ thiserror.workspace = true
 # Ctrl+C-Handling des Headless-Virtualcam-Modus (gleiche Crate wie chiaki-cli)
 ctrlc = "3" 
 
+[target.'cfg(windows)'.dependencies]
 # Prozess-Initialisierung des Binaries: HIGH_PRIORITY_CLASS wie gui/src/main.cpp
 # (SetPriorityClass, Win32_System_Threading — Features kommen aus der
 # Workspace-Dep, dort nur Ergänzungen, keine Entfernung).

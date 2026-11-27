@@ -83,6 +83,7 @@ const PRELOAD_FEATURE_VSR: &str = "nvVFXVideoSuperRes.dll";
 /// (C: `failCount > 30`).
 const MAX_CONSECUTIVE_FAILURES: i32 = 30;
 
+#[cfg(windows)]
 const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 0x0000_0008;
 
 /// C: `outW = (width * scalePct / 100) & ~1` — Output muss gerade sein.
@@ -461,12 +462,16 @@ impl VsrUpscaler {
         unsafe {
             // SAFETY: Handle bleibt für die Prozess-Laufzeit offen (Leak by
             // design — SDK/TensorRT halten globale Zustände).
-            libloading::os::windows::Library::load_with_flags(
+            #[cfg(windows)]
+            let lib = libloading::os::windows::Library::load_with_flags(
                 path,
                 LOAD_WITH_ALTERED_SEARCH_PATH,
             )
-            .map(libloading::Library::from)
-            .map_err(|e| {
+            .map(libloading::Library::from);
+            // Linux: los nombres del SDK son de Windows, así que aquí VSR queda apagado.
+            #[cfg(not(windows))]
+            let lib = Library::new(path);
+            lib.map_err(|e| {
                 tracing::error!("VSR: failed to load {} ({e})", path.display());
                 e
             })
@@ -517,10 +522,14 @@ impl VsrUpscaler {
             }
             unsafe {
                 // SAFETY: absichtlicher Leak via mem::forget (siehe oben).
-                match libloading::os::windows::Library::load_with_flags(
+                #[cfg(windows)]
+                let lib = libloading::os::windows::Library::load_with_flags(
                     &dll,
                     LOAD_WITH_ALTERED_SEARCH_PATH,
-                ) {
+                );
+                #[cfg(not(windows))]
+                let lib = Library::new(&dll);
+                match lib {
                     Ok(lib) => std::mem::forget(lib),
                     Err(e) => tracing::warn!("VSR: failed to pre-load {} ({e:?})", dll.display()),
                 }
@@ -1640,6 +1649,7 @@ mod tests {
 
     // --- DLL-Load + Symbol-Resolve (läuft ohne GPU) --------------------------
 
+    #[cfg(windows)]
     #[test]
     fn sdk_dlls_load_and_export_all_symbols() {
         crate::test_setup::reference_dlls();

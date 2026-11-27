@@ -8,6 +8,7 @@
 //! fotograma que toca, con su luma **y** su croma.
 //!
 //! `cargo test -p chiaki-render --test d3d11va_copia -- --ignored --nocapture`
+#![cfg(windows)]
 
 use std::path::PathBuf;
 use std::process::Command;

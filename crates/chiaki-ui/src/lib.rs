@@ -150,11 +150,13 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
     Ok(())
 }
 
+#[cfg_attr(not(windows), allow(dead_code))]
 const ICON_FILE: &[u8] = include_bytes!("../assets/logo.ico");
 
 /// Die Bilddaten (PNG oder DIB) des Eintrags eines `.ico`, der zu `lado` Pixeln passt:
 /// genau diese Größe, sonst die nächstgrößere, sonst die größte.
 /// `CreateIconFromResourceEx` will ein einzelnes Bild, nicht die ganze Datei.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn imagen_ico(ico: &[u8], lado: u32) -> Option<&[u8]> {
     let u16_en = |i: usize| Some(u16::from_le_bytes(ico.get(i..i + 2)?.try_into().ok()?));
     let u32_en = |i: usize| Some(u32::from_le_bytes(ico.get(i..i + 4)?.try_into().ok()?));
@@ -177,9 +179,14 @@ fn imagen_ico(ico: &[u8], lado: u32) -> Option<&[u8]> {
         .map(|(_, datos)| datos)
 }
 
+/// Linux: el icono lo pone el escritorio a partir del archivo `.desktop` del paquete.
+#[cfg(not(windows))]
+fn set_window_icon() {}
+
 /// Setzt das Fenster-/Taskbar-Icon aus dem eingebetteten Logo (Multi-Size-ICO),
 /// klein und groß je mit dem passenden Bild. Fehler werden bewusst nur geloggt —
 /// ein fehlendes Icon darf die App nicht killen.
+#[cfg(windows)]
 fn set_window_icon() {
     use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -207,6 +214,7 @@ fn set_window_icon() {
 }
 
 /// Ein `HICON` von `lado` Pixeln aus dem eingebetteten Logo.
+#[cfg(windows)]
 fn icono(lado: i32) -> windows::core::Result<windows::Win32::UI::WindowsAndMessaging::HICON> {
     use windows::Win32::UI::WindowsAndMessaging::{CreateIconFromResourceEx, LR_DEFAULTCOLOR};
     let datos = imagen_ico(ICON_FILE, lado.unsigned_abs())
@@ -372,6 +380,7 @@ mod pruebas_icono {
         assert!(imagen_ico(b"no es un ico", 32).is_none());
     }
 
+    #[cfg(windows)]
     #[test]
     fn windows_crea_los_iconos() {
         use windows::Win32::UI::WindowsAndMessaging::DestroyIcon;

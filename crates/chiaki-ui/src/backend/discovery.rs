@@ -190,6 +190,7 @@ pub(crate) fn wakeup_credential(regist_key: &[u8; 16]) -> Result<u64, DiscoveryE
 /// (`ip | !mask`). Virtuelle/sonstige Adapter (VirtualBox, VPN, Loopback)
 /// werden wie im C++ über den Typ gefiltert (Ethernet=6, 802.11=71).
 /// Fehler führen zu einer leeren Liste (Limited Broadcast bleibt aktiv).
+#[cfg(windows)]
 fn lan_broadcast_addrs() -> Vec<SocketAddr> {
     use windows::Win32::NetworkManagement::IpHelper::{GetAdaptersInfo, IP_ADAPTER_INFO};
 
@@ -262,4 +263,11 @@ fn lan_broadcast_addrs() -> Vec<SocketAddr> {
         }
     }
     out
+}
+
+/// Linux y otros: por ahora sin la lista por interfaz (falta `getifaddrs`); queda el broadcast
+/// limitado (255.255.255.255), que en una LAN normal basta para encontrar la consola.
+#[cfg(not(windows))]
+fn lan_broadcast_addrs() -> Vec<SocketAddr> {
+    Vec::new()
 }

@@ -156,7 +156,11 @@ pub fn init() -> ChiakiResult<&'static OpusLib> {
     Ok(OPUS.get().expect("just set"))
 }
 
+#[cfg(windows)]
 const DLL_NAMES: [&str; 3] = ["opus.dll", "libopus-0.dll", "libopus.dll"];
+// Linux: el soname de libopus (ABI estable desde 1.0) y el nombre sin versión.
+#[cfg(not(windows))]
+const DLL_NAMES: [&str; 2] = ["libopus.so.0", "libopus.so"];
 
 fn load() -> Result<OpusLib, OpusLoadError> {
     let mut tried: Vec<String> = Vec::new();
@@ -201,12 +205,16 @@ fn load() -> Result<OpusLib, OpusLoadError> {
 
 fn load_from_dir(dir: &std::path::Path) -> Result<OpusLib, OpusLoadError> {
     for name in DLL_NAMES {
+        #[cfg(windows)]
         let res = unsafe {
             // SAFETY: Handle bleibt prozesslang offen; LOAD_WITH_ALTERED_SEARCH_PATH
             // (0x8) lässt Dependent-DLLs relativ zum eigenen Ordner suchen.
             libloading::os::windows::Library::load_with_flags(dir.join(name), 0x0000_0008)
                 .map(libloading::Library::from)
         };
+        // SAFETY: igual que en Windows; libopus no tiene dependencias propias.
+        #[cfg(not(windows))]
+        let res = unsafe { Library::new(dir.join(name)) };
         if let Ok(lib) = res {
             tracing::info!("libopus loaded from {}: {}", dir.display(), name);
             return resolve(lib);

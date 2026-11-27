@@ -130,6 +130,9 @@ pub fn bitrate_de(info: &str) -> Option<u32> {
 
 /// Cabecera de ffmpeg de un archivo (sale por stderr).
 fn info(ff: &Path, p: &Path) -> String {
+    #[cfg(not(windows))]
+    use crate::linux::CommandExt;
+    #[cfg(windows)]
     use std::os::windows::process::CommandExt;
     Command::new(ff)
         .args(["-hide_banner", "-nostdin", "-i"])
@@ -141,7 +144,21 @@ fn info(ff: &Path, p: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Linux: sin abrir en exclusiva, se mira en `/proc` si otro proceso lo tiene abierto.
+#[cfg(not(windows))]
+fn esperar_libre(p: &Path, limite: Duration) -> bool {
+    let inicio = Instant::now();
+    while crate::linux::abierto_por_otro(p) {
+        if inicio.elapsed() >= limite {
+            return false;
+        }
+        std::thread::sleep(Duration::from_secs(5));
+    }
+    p.is_file()
+}
+
 /// Espera a que nadie (OBS) tenga el archivo abierto.
+#[cfg(windows)]
 fn esperar_libre(p: &Path, limite: Duration) -> bool {
     use std::os::windows::fs::OpenOptionsExt;
     let inicio = Instant::now();
@@ -161,7 +178,18 @@ fn esperar_libre(p: &Path, limite: Duration) -> bool {
     }
 }
 
+/// Linux: hasta que desaparece `/proc/<pid>`.
+#[cfg(not(windows))]
+pub(crate) fn esperar_proceso(pid: u32, limite: Duration) {
+    let inicio = Instant::now();
+    let ruta = std::path::PathBuf::from(format!("/proc/{pid}"));
+    while ruta.exists() && inicio.elapsed() < limite {
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
 /// Espera a que termine el proceso `pid` (el resumen, que lee el original).
+#[cfg(windows)]
 pub(crate) fn esperar_proceso(pid: u32, limite: Duration) {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{
@@ -199,6 +227,9 @@ fn limpiar_abandonados(carpeta: &Path) {
 
 /// Pasa las fechas del original a la copia (la retención y las marcas las usan).
 fn copiar_fechas(de: &Path, a: &Path) -> std::io::Result<()> {
+    #[cfg(not(windows))]
+    use crate::linux::FileTimesExt;
+    #[cfg(windows)]
     use std::os::windows::fs::FileTimesExt;
     let m = std::fs::metadata(de)?;
     let mut t = std::fs::FileTimes::new().set_modified(m.modified()?);
@@ -240,6 +271,9 @@ pub fn comprimir(video: &Path, calidad: u32) -> Result<(u64, u64), String> {
         Err(e)
     };
 
+    #[cfg(not(windows))]
+    use crate::linux::CommandExt;
+    #[cfg(windows)]
     use std::os::windows::process::CommandExt;
     let salida = Command::new(&ff)
         .args(argumentos_ffmpeg(video, &tmp, calidad))

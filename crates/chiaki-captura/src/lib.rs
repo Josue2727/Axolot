@@ -2,6 +2,10 @@
 //! Jugar la PS5 por una capturadora HDMI USB (MS2130 y similares) en vez de Remote Play:
 //! video con Media Foundation → D3D11 (flip model, pantalla completa sin bordes, VRR) y audio
 //! con WASAPI hacia la salida predeterminada de Windows.
+//!
+//! Por ahora solo Windows: en Linux el crate queda vacío (la versión con V4L2 y PipeWire está
+//! pendiente) y `chiaki-app` avisa que la capturadora no está disponible.
+#![cfg(windows)]
 
 pub mod app;
 pub mod audio;

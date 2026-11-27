@@ -48,6 +48,37 @@ pub fn base_de(grabaciones: &Path) -> PathBuf {
     }
 }
 
+/// Linux: la carpeta de videos de `user-dirs.dirs` (la que cada idioma llama distinto, como
+/// «Vídeos»), si no `~/Videos`.
+#[cfg(not(windows))]
+fn videos_del_usuario() -> PathBuf {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| home.join(".config"));
+    std::fs::read_to_string(config.join("user-dirs.dirs"))
+        .ok()
+        .and_then(|t| videos_de_user_dirs(&t, &home))
+        .unwrap_or_else(|| home.join("Videos"))
+}
+
+/// `XDG_VIDEOS_DIR="$HOME/Vídeos"` → `/home/x/Vídeos`.
+#[cfg(any(not(windows), test))]
+fn videos_de_user_dirs(texto: &str, home: &std::path::Path) -> Option<PathBuf> {
+    let valor = texto
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("XDG_VIDEOS_DIR="))?
+        .trim()
+        .trim_matches('"');
+    let ruta = match valor.strip_prefix("$HOME") {
+        Some(resto) => home.join(resto.trim_start_matches('/')),
+        None => PathBuf::from(valor),
+    };
+    (ruta.is_absolute() && ruta != home).then_some(ruta)
+}
+
+#[cfg(windows)]
 fn videos_del_usuario() -> PathBuf {
     PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join("Videos")
 }
@@ -55,6 +86,16 @@ fn videos_del_usuario() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn videos_de_linux() {
+        let home = std::env::temp_dir();
+        let t = "# comentario\nXDG_DESKTOP_DIR=\"$HOME/Escritorio\"\nXDG_VIDEOS_DIR=\"$HOME/Vídeos\"\n";
+        assert_eq!(videos_de_user_dirs(t, &home), Some(home.join("Vídeos")));
+        // Solo `$HOME` quiere decir que no hay carpeta de videos.
+        assert_eq!(videos_de_user_dirs("XDG_VIDEOS_DIR=\"$HOME/\"\n", &home), None);
+        assert_eq!(videos_de_user_dirs("", &home), None);
+    }
 
     #[test]
     fn junto_a_grabaciones_o_dentro() {

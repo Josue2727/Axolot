@@ -6,7 +6,9 @@ edition = "2024"
 license.workspace = true
 description = "Jugar la PS5 por una capturadora HDMI USB: visor de baja latencia con grabación, clips y Discord"
 
-[dependencies]
+# Por ahora solo Windows (Media Foundation + D3D11 + WASAPI): en Linux el crate queda vacío
+# (ver `#![cfg(windows)]` en lib.rs). La versión de Linux (V4L2 + PipeWire/ALSA) va aparte.
+[target.'cfg(windows)'.dependencies]
 chiaki-i18n.workspace = true
 chiaki-amf = { path = "../chiaki-amf" }
 # Extra: elegir la GPU, RTX Video y HDR.

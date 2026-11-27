@@ -16,6 +16,7 @@
 //! ```text
 //! cargo test -p chiaki-media --test vsr_gpu -- --ignored --nocapture
 //! ```
+#![cfg(windows)]
 
 use std::ptr::{self, NonNull};
 

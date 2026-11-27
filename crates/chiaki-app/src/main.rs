@@ -115,7 +115,7 @@ fn main() -> ExitCode {
     // directo a la consola (acceso «Jugar PS5»).
     let mut argv = argv;
     if let Some(i) = argv.iter().position(|a| a == "--jugar") {
-        if chiaki_captura::hay_capturadora() {
+        if hay_capturadora() {
             return capturadora(&argv);
         }
         argv[i] = "--conectar".to_owned();
@@ -172,9 +172,30 @@ fn real_main(args: Args) -> ExitCode {
     }
 }
 
+#[cfg(windows)]
+fn hay_capturadora() -> bool {
+    chiaki_captura::hay_capturadora()
+}
+
+/// Linux: la capturadora todavía es solo de Windows (Media Foundation).
+#[cfg(not(windows))]
+fn hay_capturadora() -> bool {
+    false
+}
+
+/// Linux: el visor de la capturadora todavía no existe (falta V4L2 + PipeWire).
+#[cfg(not(windows))]
+fn capturadora(_argv: &[String]) -> ExitCode {
+    chiaki_ui::init_tracing(false);
+    tracing::error!("capture card: not available on this platform yet");
+    mensaje(&chiaki_i18n::t!("startup.capture_unsupported"), false);
+    ExitCode::from(1)
+}
+
 /// Visor de la capturadora HDMI con grabación, clips (F9), TikTok y Discord.
 /// Opciones: `--prueba` (imagen sintética), `--con-obs`, `--ventana`, `--segundos N`,
 /// `--dispositivo <nombre>`.
+#[cfg(windows)]
 fn capturadora(argv: &[String]) -> ExitCode {
     let tiene = |f: &str| argv.iter().any(|a| a == f);
     let valor = |f: &str| {
@@ -304,7 +325,7 @@ fn init_process_priority() {
 #[cfg(not(windows))]
 fn init_process_priority() {}
 
-#[cfg(test)]
+#[cfg(all(windows, test))]
 mod tests {
     use super::*;
 

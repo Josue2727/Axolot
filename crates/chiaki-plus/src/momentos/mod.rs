@@ -38,6 +38,13 @@ pub fn salida_por_defecto() -> PathBuf {
     crate::carpetas::redes().join(hoy())
 }
 
+#[cfg(not(windows))]
+fn hoy() -> String {
+    let (a, m, d, ..) = crate::linux::hora_local();
+    format!("{a:04}-{m:02}-{d:02}")
+}
+
+#[cfg(windows)]
 fn hoy() -> String {
     // SAFETY: llamada sin punteros.
     let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
