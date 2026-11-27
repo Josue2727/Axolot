@@ -280,6 +280,10 @@ pub(crate) struct MediaSettings {
     pub nv_vsr: bool,
     /// Extra: `settings/amd_vsr` — superresolución AMD en el sink de GPU (solo Radeon).
     pub amd_vsr: bool,
+    /// Extra: `settings/nv_rtx_vsr` / `settings/nv_rtx_hdr` — RTX Video del driver NVIDIA en el
+    /// sink de GPU, ya cruzado con lo que tiene esta PC (sin NVIDIA quedan en `false`).
+    pub rtx_vsr: bool,
+    pub rtx_hdr: bool,
     pub nv_vsr_scale: u32,
     /// `settings/nv_vsr_quality` — `None` = Auto (C++: Qualität aus dem
     /// Scale-Faktor ableiten), `Some(1..=3)` = fixes SDK-QualityLevel.
@@ -334,7 +338,18 @@ impl MediaSettings {
         };
         // C++ (streamsession/vsrupscaler): "If VSR is active, the client
         // forces the CUDA decoder" — sonst die hw_decoder-Settings-Auswahl.
-        let nv_vsr = settings.nv_vsr_enabled();
+        // Extra: RTX Video (driver NVIDIA) antes que Maxine: no necesita el SDK ni el
+        // decodificador CUDA (el video sigue por D3D11VA). Maxine queda de respaldo para cuando
+        // RTX Video no está o está apagado.
+        let (rtx_hay_vsr, rtx_hay_hdr) = if settings.nv_rtx_vsr_enabled() || settings.nv_rtx_hdr_enabled() {
+            chiaki_render::gpu_sink::rtx::disponible()
+        } else {
+            (false, false)
+        };
+        let rtx_vsr = settings.nv_rtx_vsr_enabled() && rtx_hay_vsr;
+        let nv_vsr = settings.nv_vsr_enabled() && !rtx_vsr;
+        // Con Maxine la imagen llega en RGBA por CUDA: RTX Video HDR no tiene qué convertir.
+        let rtx_hdr = settings.nv_rtx_hdr_enabled() && rtx_hay_hdr && !nv_vsr;
         let hw = if nv_vsr {
             HwBackend::Cuda
         } else {
@@ -357,6 +372,8 @@ impl MediaSettings {
             hw_backend: hw,
             nv_vsr,
             amd_vsr: settings.amd_vsr_enabled(),
+            rtx_vsr, // Extra
+            rtx_hdr, // Extra
             nv_vsr_scale,
             nv_vsr_quality,
             nv_vsr_sdk_path: {
@@ -951,6 +968,8 @@ impl SessionManager {
                 // pintaba por CPU (más latencia, sin nitidez ni tearing).
                 _ => {
                     media.nv_vsr
+                        || media.rtx_vsr // Extra: RTX Video necesita el sink de GPU
+                        || media.rtx_hdr
                         || matches!(media.hw_backend, HwBackend::D3D11Va | HwBackend::Auto)
                 }
             };
@@ -970,6 +989,8 @@ impl SessionManager {
                     frame_period_us: 1_000_000 / media.max_fps.max(1),
                     // Con NVIDIA VSR el sink dibuja su salida RGBA; la de AMD es para NV12.
                     amd_sr: media.amd_vsr && !media.nv_vsr,
+                    rtx_vsr: media.rtx_vsr, // Extra
+                    rtx_hdr: media.rtx_hdr, // Extra
                 };
                 match chiaki_render::gpu_sink::GpuSink::new(GPUI_WINDOW_TITLE, video_size, sink_config) {
                     Ok(sink) => {

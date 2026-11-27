@@ -6,6 +6,7 @@ license.workspace = true
 description = "GPU para Axolot: elegir la GPU de alto rendimiento, RTX Video (superresolución y HDR del driver NVIDIA en el procesador de video D3D11) y estado HDR de cada monitor"
 
 [dependencies]
+tracing.workspace = true
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Devices_Display",

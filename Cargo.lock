@@ -1178,6 +1178,7 @@ dependencies = [
 name = "chiaki-nvidia"
 version = "1.0.0"
 dependencies = [
+ "tracing",
  "windows 0.62.2",
 ]
 
@@ -1265,6 +1266,7 @@ dependencies = [
  "chiaki-i18n",
  "chiaki-input",
  "chiaki-media",
+ "chiaki-nvidia",
  "chiaki-plus",
  "chiaki-remote",
  "chiaki-render",

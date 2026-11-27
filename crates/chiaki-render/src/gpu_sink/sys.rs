@@ -276,6 +276,49 @@ pub struct D3d11 {
     pub height: u32,
     /// Extra: la swapchain admite presentar sin esperar al refresco (tearing).
     pub tearing: bool,
+    /// Extra: la swapchain está en HDR10 (`R10G10B10A2`, PQ/BT.2020) para RTX Video HDR.
+    pub hdr10: bool,
+}
+
+/// Extra: pasa la swapchain a HDR10 (`R10G10B10A2` + `DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020`)
+/// o la devuelve a SDR (BGRA8, sRGB). Solo si el monitor de la ventana admite ese espacio de
+/// color; si no, error y queda como estaba. Después hay que volver a dibujar.
+pub fn set_hdr10(d3d: &mut D3d11, si: bool) -> SysResult<()> {
+    use windows::Win32::Graphics::Dxgi::Common::{
+        DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
+        DXGI_FORMAT_R10G10B10A2_UNORM,
+    };
+    use windows::Win32::Graphics::Dxgi::{IDXGISwapChain3, DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT};
+    if d3d.hdr10 == si {
+        return Ok(());
+    }
+    unsafe {
+        let sc3: IDXGISwapChain3 = d3d.swap_chain.cast()?;
+        let espacio = if si {
+            DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020
+        } else {
+            DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
+        };
+        let admite = sc3.CheckColorSpaceSupport(espacio).unwrap_or(0);
+        if admite & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT.0 as u32 == 0 {
+            return Err(SysError::Message(format!("la salida no admite el espacio de color {}", espacio.0)));
+        }
+        d3d.render_target = None;
+        d3d.context.OMSetRenderTargets(None, None::<&ID3D11DepthStencilView>);
+        let formato = if si { DXGI_FORMAT_R10G10B10A2_UNORM } else { DXGI_FORMAT_B8G8R8A8_UNORM };
+        d3d.swap_chain.ResizeBuffers(
+            0,
+            d3d.width,
+            d3d.height,
+            formato,
+            DXGI_SWAP_CHAIN_FLAG(flags_swapchain(d3d.tearing) as i32),
+        )?;
+        sc3.SetColorSpace1(espacio)?;
+        d3d.render_target = create_backbuffer_view(&d3d.device, &d3d.swap_chain)?;
+        d3d.hdr10 = si;
+    }
+    tracing::info!("GPU-Sink: swapchain en {}", if si { "HDR10" } else { "SDR" });
+    Ok(())
 }
 
 /// Extra: presentar sin esperar al refresco cuando vsync está apagado (menos latencia en
@@ -402,6 +445,7 @@ pub fn create_device_and_swapchain(hwnd: HWND, width: u32, height: u32) -> SysRe
             width,
             height,
             tearing,
+            hdr10: false, // Extra
         })
     }
 }
