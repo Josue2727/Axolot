@@ -1,5 +1,64 @@
 # Visor de capturadora (axolot --capturadora): menú rápido, avisos y estadísticas.
 
+[capture.menu]
+titulo = "Menú rápido"
+titulo_clip = "Guardar clip"
+privado = "Solo lo ves tú"
+pie = "↑↓ elegir · ←→ ajustar · A / Enter aceptar · B / Esc cerrar\nSelect + RB o Tab: menú · Select + LB o F12: captura"
+pie_clip = "↑↓ elegir · A / Enter / F9 guardar · B / Esc cancelar\nOBS guarda los últimos 5 min en memoria, no en disco"
+si = "Sí"
+no = "No"
+clip = "Guardar clip…"
+clip_rango = "15 s a 5 min"
+obs_apagado = "OBS apagado"
+captura = "Captura de pantalla"
+grabar = "Grabar la partida"
+grabando = "Grabando"
+directo = "Transmitir en directo"
+directo_parar = "Presiona otra vez para parar"
+directo_empezar = "Presiona otra vez para empezar"
+grabaciones = "Abrir grabaciones"
+streamer = "Modo streamer"
+mando = "Control del PC → PS5"
+mando_apagado = "Apagado en Ajustes"
+mando_esperando = "Presiona un botón"
+mando_conectando = "Conectando…"
+mando_conectado = "Conectado"
+mando_pausado = "Desconectado"
+colores = "Colores"
+nitidez = "Nitidez AMD (CAS)"
+fluidez = "Fluidez AMD (interpolación)"
+volumen = "Volumen"
+volumen_valor = "{n} %"
+silenciado = "Silenciado"
+estadisticas = "Estadísticas (solo tú)"
+completa = "Pantalla completa"
+salir = "Salir"
+
+# F9: cuántos segundos guardar.
+[capture.clip]
+s15 = "Últimos 15 segundos"
+s30 = "Últimos 30 segundos"
+s60 = "Último minuto"
+s120 = "Últimos 2 minutos"
+s300 = "Últimos 5 minutos"
+otro = "Clip"
+
+# Niveles de AMD FidelityFX CAS (F5).
+[capture.nitidez]
+apagada = "Apagada"
+suave = "Suave"
+media = "Media"
+fuerte = "Fuerte"
+aviso = "Nitidez AMD (CAS): {nivel} · F5 para cambiar"
+
+[capture.colores]
+bt709_limitado = "BT.709 limitado"
+bt601_limitado = "BT.601 limitado"
+bt709_completo = "BT.709 completo"
+bt601_completo = "BT.601 completo"
+aviso = "Colores: {nombre} (F2 para cambiar)"
+
 [capture.fluidez]
 apagada = "Apagada"
 activa = "Activa"
@@ -10,3 +69,117 @@ apagada_aviso = "Fluidez AMD apagada (F6)"
 no_amd = "La fluidez AMD necesita una tarjeta gráfica AMD Radeon (AMF del driver Adrenalin)"
 sin_amf = "La fluidez AMD no está disponible: actualiza el driver AMD Adrenalin"
 fallo = "La fluidez AMD dejó de funcionar y se apagó (detalles en el log)"
+
+# Avisos cortos abajo de la pantalla.
+[capture.aviso]
+ayuda = "Tab o Select + RB: menú · F9 clip · F12 captura · F11 pantalla completa · + − volumen · Ctrl+Q salir"
+clips_prueba = "Clips desactivados en la prueba"
+grabacion_prueba = "Grabación desactivada en la prueba"
+directo_prueba = "Directo desactivado en la prueba"
+directo_parando = "Parando el directo…"
+directo_empezando = "Empezando el directo con OBS…"
+directo_confirmar_parar = "Presiona otra vez para parar el directo"
+directo_confirmar_empezar = "Presiona otra vez para empezar el directo: sale lo que se ve aquí, sin el menú ni los avisos"
+grabaciones = "Abro {carpeta}: partida y clips aquí; TikTok y YouTube en las carpetas de al lado"
+grabaciones_error = "No pude abrir {carpeta}"
+streamer_activado = "Modo streamer: si se va la señal, en Discord y en la grabación sale «Volvemos enseguida». El menú y los avisos solo los ves tú"
+streamer_desactivado = "Modo streamer desactivado"
+mando_prueba = "El control no se usa en la prueba"
+mando_activar = "Actívalo en Axolot: Ajustes → Controller → «Control del PC con la capturadora»"
+audio_silenciado = "Audio silenciado (M)"
+audio_activado = "Audio activado (M)"
+sin_imagen = "No hay imagen de la PS5 que capturar"
+volumen = "Volumen {n} %"
+estadisticas_visibles = "Estadísticas arriba a la derecha (F4): solo las ves tú"
+estadisticas_ocultas = "Estadísticas ocultas (F4)"
+limpio_activado = "Modo limpio: sin avisos en pantalla (F3 para quitarlo)"
+limpio_desactivado = "Avisos en pantalla activados (F3)"
+captura_copiada = "Captura guardada en Imágenes\\PS5 y copiada: pégala en Discord con Ctrl+V"
+captura_guardada = "Captura guardada: {archivo}"
+captura_error = "No se pudo hacer la captura: {error}"
+grabacion_pausa = "PS5 sin imagen: grabación en pausa (sigue sola al volver)"
+grabacion_sigue = "Volvió la imagen: sigo grabando la partida"
+
+# Estado de Discord mientras se juega con la capturadora («PS5 · Capturadora»).
+[capture.discord]
+modo = "Capturadora"
+
+# Lo que ven los espectadores (Discord, grabación) en modo streamer cuando no hay imagen.
+[capture.espera]
+texto = "Volvemos enseguida\nLa partida sigue en un momento"
+
+# Estado de la capturadora y de la señal HDMI.
+[capture.senal]
+buscando = "Buscando la capturadora…"
+sin_capturadora = "No encuentro la capturadora\nConéctala a un USB 3.0 de la placa (atrás, azul o rojo)"
+abriendo = "Abriendo «{nombre}»…"
+error = "La capturadora falló: {error}\nReintentando…"
+sin_senal = "Sin señal de la PS5\nEnciéndela con el botón PS del control y revisa el cable HDMI"
+hdcp = "¿Todo negro? En la PS5: Ajustes → Sistema → HDMI → desactiva «Habilitar HDCP»"
+
+# Estadísticas (F4), arriba a la derecha.
+[capture.stats]
+pantalla = "{fps} fps en pantalla · {ms} ms de retraso"
+capturadora = "{fps} fps desde la capturadora"
+grabando = "Grabando"
+grabando_tiempo = "Grabando {tiempo}"
+sin_grabar = "Sin grabar"
+grabacion_desconocida = "Grabación: …"
+mando = "Control → PS5: {estado}"
+mando_apagado = "apagado"
+mando_esperando = "presiona un botón"
+mando_conectando = "conectando…"
+mando_conectado = "conectado"
+mando_pausado = "desconectado"
+
+# Modo de video de la capturadora.
+[capture.modo]
+describir = "{ancho}x{alto} a {fps} fps {formato}"
+mjpg = "Imagen comprimida (MJPG): conecta la capturadora a un USB 3 de la placa para menos retraso"
+lento = "La capturadora no llega a 1080p60: conéctala a un USB 3 de la placa (atrás, azul o rojo)"
+
+# Errores de la captura de pantalla (van tras «No se pudo hacer la captura:»).
+[capture.foto]
+sin_imagen = "no hay imagen que capturar"
+sin_carpeta = "no encuentro la carpeta Imágenes"
+crear_carpeta = "no pude crear {carpeta}: {error}"
+guardar_png = "no pude guardar el PNG: {error}"
+
+# Errores de la capturadora (van tras «La capturadora falló:»).
+[capture.video]
+sin_modos = "la capturadora no ofrece ningún modo YUY2/NV12/MJPG"
+no_responde = "la capturadora dejó de responder"
+cerro = "la capturadora cerró el video"
+
+# Informe de capturadoras (diagnóstico).
+[capture.diagnostico]
+ninguna = "ninguna fuente de video conectada"
+capturadora = "capturadora: {nombre}"
+no_capturadora = "{nombre} (no parece capturadora)"
+modos = "modos: {lista}"
+se_usa = "se usa: {modo}"
+no_abre = "no se pudo abrir: {error}"
+audio = "audio: {nombre}"
+sin_audio = "audio: no encontré su entrada de audio"
+
+# Control del PC → PS5 por Remote Play (sin video).
+[capture.mando]
+conectando = "Conectando el control a la PS5…"
+conectado = "Control conectado a la PS5: ya puedes jugar"
+desconectado = "Control desconectado de la PS5 (menú → Control del PC para volver)"
+sin_consola = "Para usar este control con la capturadora, primero registra la PS5 en Axolot"
+pide_pin = "La PS5 pide el PIN de inicio de sesión: guárdalo en Axolot (ajustes de la consola) y presiona un botón"
+no_encuentro = "No encuentro la PS5 en la red: revisa que esté conectada al router"
+encendiendo = "Encendiendo la PS5…"
+clave_no_valida = "No se pudo encender la PS5: clave de registro no válida"
+no_enciende = "No se pudo encender la PS5 ({error})"
+encendido_tarde = "La PS5 no terminó de encenderse: presiona un botón para reintentar"
+no_prepara = "No se pudo preparar Remote Play para el control ({error})"
+no_conecta = "No se pudo conectar el control a la PS5 ({error})"
+en_uso = "La PS5 ya tiene Remote Play abierto en otro dispositivo: ciérralo y presiona un botón"
+rechazado = "La PS5 rechazó el control: activa Remote Play en la PS5 (Ajustes → Sistema → Remote Play)"
+cerro = "La PS5 cerró la conexión del control (se apagó, entró en reposo o se cambió de control en la PS5): presiona un botón para reconectarlo"
+desconecto = "La PS5 desconectó el control: presiona un botón para reconectarlo"
+login = "La PS5 no aceptó el control ({detalle}). Revisa que no haya otro Remote Play abierto (celular, PS-WRAP) y que la PS5 no esté eligiendo usuario. Presiona un botón para reintentar"
+corte = "Se cortó la conexión del control ({razon}). Presiona un botón para reconectarlo"
+corte_detalle = "Se cortó la conexión del control ({razon}): {detalle}. Presiona un botón para reconectarlo"

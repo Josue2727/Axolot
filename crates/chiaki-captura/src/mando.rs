@@ -26,6 +26,7 @@ use chiaki_core::session::{
 };
 use chiaki_core::takion::DisableAudioVideo;
 use chiaki_core::video::{ConnectVideoProfile, VideoFpsPreset, VideoResolutionPreset};
+use chiaki_i18n::t;
 use chiaki_input::gamepad::apply_deadzone;
 use chiaki_input::{GamepadEvent, GamepadManager, combine_states};
 use chiaki_plus::consola::{self, DiscoveryHostState};
@@ -311,38 +312,21 @@ fn combinado(gp: &GamepadManager, zona: f32) -> ControllerState {
 pub fn texto_fin(razon: QuitReason, detalle: &str) -> Option<String> {
     let t = match razon {
         QuitReason::None | QuitReason::Stopped => return None,
-        QuitReason::SessionRequestRpInUse => {
-            "La PS5 ya tiene Remote Play abierto en otro dispositivo: ciérralo y pulsa un botón"
-                .to_owned()
-        }
+        QuitReason::SessionRequestRpInUse => t!("capture.mando.en_uso").to_owned(),
         QuitReason::SessionRequestConnectionRefused | QuitReason::CtrlConnectionRefused => {
-            "La PS5 rechazó el mando: activa Remote Play en la PS5 (Ajustes → Sistema → \
-             Remote Play)"
-                .to_owned()
+            t!("capture.mando.rechazado").to_owned()
         }
-        QuitReason::StreamConnectionRemoteShutdown => {
-            "La PS5 cerró la conexión del mando (se apagó, entró en reposo o se cambió de mando \
-             en la PS5): pulsa un botón para reconectarlo"
-                .to_owned()
+        QuitReason::StreamConnectionRemoteShutdown => t!("capture.mando.cerro").to_owned(),
+        QuitReason::StreamConnectionRemoteDisconnected => t!("capture.mando.desconecto").to_owned(),
+        QuitReason::CtrlUnknown if detalle.starts_with("login") => {
+            t!("capture.mando.login", detalle = detalle)
         }
-        QuitReason::StreamConnectionRemoteDisconnected => {
-            "La PS5 desconectó el mando: pulsa un botón para reconectarlo".to_owned()
-        }
-        QuitReason::CtrlUnknown if detalle.starts_with("login") => format!(
-            "La PS5 no aceptó el mando ({detalle}). Mira que no haya otro Remote Play abierto \
-             (móvil, PS-WRAP) y que la PS5 no esté eligiendo usuario. Pulsa un botón para \
-             reintentar"
+        otra if detalle.is_empty() => t!("capture.mando.corte", razon = quit_reason_string(otra)),
+        otra => t!(
+            "capture.mando.corte_detalle",
+            razon = quit_reason_string(otra),
+            detalle = detalle
         ),
-        otra => {
-            let mut t = format!(
-                "Se cortó la conexión del mando ({})",
-                quit_reason_string(otra)
-            );
-            if !detalle.is_empty() {
-                t = format!("{t}: {detalle}");
-            }
-            format!("{t}. Pulsa un botón para reconectarlo")
-        }
     };
     Some(t)
 }
@@ -369,24 +353,19 @@ fn abrir(c: &Consola, parar: &AtomicBool, avisar: &dyn Fn(&str, bool)) -> Result
         let halladas = consola::buscar_consolas(c.ps5, Duration::from_millis(ms), false);
         consola::elegir(&halladas, &[c.mac]).cloned()
     };
-    let mut host = buscar(1200).ok_or(
-        "No encuentro la PS5 en la red: comprueba que está conectada al router".to_owned(),
-    )?;
+    let mut host = buscar(1200).ok_or(t!("capture.mando.no_encuentro"))?;
     if host.state == DiscoveryHostState::Standby {
-        avisar("Encendiendo la PS5…", false);
-        let cred =
-            credencial(c).ok_or("No se pudo encender la PS5: clave de registro no válida")?;
+        avisar(t!("capture.mando.encendiendo"), false);
+        let cred = credencial(c).ok_or(t!("capture.mando.clave_no_valida"))?;
         chiaki_core::discovery::wakeup(None, &host.host_addr, cred, c.ps5)
-            .map_err(|e| format!("No se pudo encender la PS5 ({e:?})"))?;
+            .map_err(|e| t!("capture.mando.no_enciende", error = format!("{e:?}")))?;
         let hasta = Instant::now() + ESPERA_ENCENDIDO;
         loop {
             if parar.load(Ordering::Relaxed) {
                 return Err(String::new());
             }
             if Instant::now() >= hasta {
-                return Err(
-                    "La PS5 no terminó de encenderse: pulsa un botón para reintentar".into(),
-                );
+                return Err(t!("capture.mando.encendido_tarde").into());
             }
             if let Some(h) = buscar(1000).filter(|h| h.state == DiscoveryHostState::Ready) {
                 host = h;
@@ -424,10 +403,10 @@ fn abrir(c: &Consola, parar: &AtomicBool, avisar: &dyn Fn(&str, bool)) -> Result
     };
     let (tx, rx) = mpsc::channel();
     let mut sesion = Session::new(info, Arc::new(Sucesos(tx)))
-        .map_err(|e| format!("No se pudo preparar Remote Play para el mando ({e:?})"))?;
+        .map_err(|e| t!("capture.mando.no_prepara", error = format!("{e:?}")))?;
     sesion
         .start()
-        .map_err(|e| format!("No se pudo conectar el mando a la PS5 ({e:?})"))?;
+        .map_err(|e| t!("capture.mando.no_conecta", error = format!("{e:?}")))?;
     Ok(Activa {
         sesion,
         sucesos: rx,
@@ -575,10 +554,7 @@ fn hilo(config: Config, c: Canales) {
                         parar_vibracion(&gp);
                         a.cerrar();
                     }
-                    avisar(
-                        "Mando desconectado de la PS5 (menú → Mando para volver)",
-                        false,
-                    );
+                    avisar(t!("capture.mando.desconectado"), false);
                 }
             }
         }
@@ -614,16 +590,12 @@ fn hilo(config: Config, c: Canales) {
                 None => {
                     if !avisado_sin_consola {
                         avisado_sin_consola = true;
-                        avisar(
-                            "Para usar este mando con la capturadora, registra antes la PS5 en \
-                             chiaki (acceso «Chiaki»)",
-                            true,
-                        );
+                        avisar(t!("capture.mando.sin_consola"), true);
                     }
                     no_antes_de = ahora + PAUSA_TRAS_FALLO;
                 }
                 Some(cons) => {
-                    avisar("Conectando el mando a la PS5…", false);
+                    avisar(t!("capture.mando.conectando"), false);
                     conectando = Some(conectar_aparte(
                         cons.clone(),
                         Arc::clone(&c.parar),
@@ -639,18 +611,14 @@ fn hilo(config: Config, c: Canales) {
                 match s {
                     Suceso::Conectada => {
                         a.conectada = true;
-                        avisar("Mando conectado a la PS5: ya puedes jugar", false);
+                        avisar(t!("capture.mando.conectado"), false);
                     }
                     Suceso::PidePin => match config.consola.as_ref().and_then(|c| c.pin.clone()) {
                         Some(pin) if !a.pin_enviado => {
                             a.pin_enviado = true;
                             let _ = a.sesion.set_login_pin(&pin);
                         }
-                        _ => avisar(
-                            "La PS5 pide el PIN de inicio de sesión: guárdalo en chiaki (ajustes \
-                             de la consola) y pulsa un botón",
-                            true,
-                        ),
+                        _ => avisar(t!("capture.mando.pide_pin"), true),
                     },
                     Suceso::Vibrar(l, r) => {
                         a.vibracion = (l, r);
@@ -790,20 +758,31 @@ mod tests {
     #[test]
     fn explica_por_que_se_corta() {
         assert_eq!(texto_fin(QuitReason::Stopped, ""), None);
-        assert!(
-            texto_fin(QuitReason::SessionRequestRpInUse, "")
-                .unwrap()
-                .contains("otro dispositivo")
+        assert_eq!(
+            texto_fin(QuitReason::SessionRequestRpInUse, "").unwrap(),
+            t!("capture.mando.en_uso")
         );
-        let t = texto_fin(QuitReason::CtrlUnknown, "x").unwrap();
-        assert!(t.contains("Unknown Ctrl Error") && t.ends_with("reconectarlo"));
+        let razon = quit_reason_string(QuitReason::CtrlUnknown);
+        assert!(razon.contains("Unknown Ctrl Error"));
+        assert_eq!(
+            texto_fin(QuitReason::CtrlUnknown, "x").unwrap(),
+            t!("capture.mando.corte_detalle", razon = razon, detalle = "x")
+        );
+        assert_eq!(
+            texto_fin(QuitReason::CtrlUnknown, "").unwrap(),
+            t!("capture.mando.corte", razon = razon)
+        );
         // La PS5 rechaza el login (estado 0x2): se dice en claro, sin «Unknown».
-        let t = texto_fin(QuitReason::CtrlUnknown, "login 0x2").unwrap();
-        assert!(t.contains("no aceptó el mando (login 0x2)") && t.ends_with("reintentar"));
-        // «Server shutting down» también llega al cambiar de mando en la PS5: no decir solo
+        assert_eq!(
+            texto_fin(QuitReason::CtrlUnknown, "login 0x2").unwrap(),
+            t!("capture.mando.login", detalle = "login 0x2")
+        );
+        // «Server shutting down» también llega al cambiar de control en la PS5: no decir solo
         // que se apagó.
-        let t = texto_fin(QuitReason::StreamConnectionRemoteShutdown, "").unwrap();
-        assert!(t.contains("se cambió de mando") && t.ends_with("reconectarlo"));
+        assert_eq!(
+            texto_fin(QuitReason::StreamConnectionRemoteShutdown, "").unwrap(),
+            t!("capture.mando.cerro")
+        );
     }
 
     #[test]

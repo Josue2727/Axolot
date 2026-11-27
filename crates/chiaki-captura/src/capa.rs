@@ -19,8 +19,8 @@ use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FONT_WEIGHT, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_WEIGHT_SEMI_BOLD,
     DWRITE_MEASURING_MODE_NATURAL, DWRITE_PARAGRAPH_ALIGNMENT, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
     DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT, DWRITE_TEXT_ALIGNMENT_CENTER,
-    DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWriteCreateFactory,
-    IDWriteFactory, IDWriteTextFormat,
+    DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_METRICS,
+    DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection, IDWriteTextFormat,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::{
@@ -36,10 +36,44 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WDA_MONITOR, WM_NCHITTEST, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     WS_EX_TRANSPARENT, WS_POPUP,
 };
-use windows::core::{Result, w};
+use windows::core::{BOOL, PCWSTR, Result, w};
+
+use chiaki_i18n::t;
 
 use crate::menu::{self, Fila, Pagina, Rect};
 use crate::pantalla::Aviso;
+
+/// Fuente de los íconos del menú: la de Windows 11 y, si no está, la de Windows 10 (los
+/// códigos que usa el menú son los mismos en las dos).
+const ICONOS_11: PCWSTR = w!("Segoe Fluent Icons");
+const ICONOS_10: PCWSTR = w!("Segoe MDL2 Assets");
+
+/// Columna del ícono dentro de cada fila (unidades de referencia).
+const ICONO_X: f32 = 16.0;
+const ICONO_ANCHO: f32 = 36.0;
+/// Hueco entre el ícono y el texto.
+const ICONO_HUECO: f32 = 12.0;
+
+/// ¿Está instalada esta familia de fuentes?
+fn hay_fuente(dw: &IDWriteFactory, familia: PCWSTR) -> bool {
+    let mut coleccion: Option<IDWriteFontCollection> = None;
+    let (mut indice, mut existe) = (0u32, BOOL(0));
+    // SAFETY: fábrica DirectWrite válida; los punteros son variables locales.
+    unsafe {
+        dw.GetSystemFontCollection(&mut coleccion, false).is_ok()
+            && coleccion.is_some_and(|c| {
+                c.FindFamilyName(familia, &mut indice, &mut existe).is_ok() && existe.as_bool()
+            })
+    }
+}
+
+fn fuente_iconos(dw: &IDWriteFactory) -> PCWSTR {
+    if hay_fuente(dw, ICONOS_11) {
+        ICONOS_11
+    } else {
+        ICONOS_10
+    }
+}
 
 /// Lo que hay que mostrar en la capa.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -80,6 +114,7 @@ struct Formatos {
     titulo: IDWriteTextFormat,
     privado: IDWriteTextFormat,
     fila: IDWriteTextFormat,
+    icono: IDWriteTextFormat,
     valor: IDWriteTextFormat,
     tecla: IDWriteTextFormat,
     pie: IDWriteTextFormat,
@@ -100,6 +135,8 @@ struct Pinceles {
 /// Mapa de bits en memoria donde se dibuja la capa (sin ventana: también sirve en pruebas).
 pub struct Lienzo {
     dw: IDWriteFactory,
+    /// Familia de los íconos del menú ([`ICONOS_11`] o [`ICONOS_10`]).
+    iconos: PCWSTR,
     rt: ID2D1DCRenderTarget,
     pinceles: Pinceles,
     formatos: Option<Formatos>,
@@ -136,9 +173,11 @@ impl Lienzo {
                 directo: pincel(color(0.86, 0.11, 0.16, 0.92))?,
             };
             let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
+            let iconos = fuente_iconos(&dw);
             let dc = CreateCompatibleDC(None);
             Ok(Lienzo {
                 dw,
+                iconos,
                 rt,
                 pinceles,
                 formatos: None,
@@ -156,10 +195,21 @@ impl Lienzo {
         h: DWRITE_TEXT_ALIGNMENT,
         v: DWRITE_PARAGRAPH_ALIGNMENT,
     ) -> Result<IDWriteTextFormat> {
-        // SAFETY: fábrica DirectWrite válida.
+        self.formato_de(w!("Segoe UI"), tam, peso, h, v)
+    }
+
+    fn formato_de(
+        &self,
+        familia: PCWSTR,
+        tam: f32,
+        peso: DWRITE_FONT_WEIGHT,
+        h: DWRITE_TEXT_ALIGNMENT,
+        v: DWRITE_PARAGRAPH_ALIGNMENT,
+    ) -> Result<IDWriteTextFormat> {
+        // SAFETY: fábrica DirectWrite válida; `familia` es una cadena estática.
         unsafe {
             let f = self.dw.CreateTextFormat(
-                w!("Segoe UI"),
+                familia,
                 None,
                 peso,
                 DWRITE_FONT_STYLE_NORMAL,
@@ -192,6 +242,7 @@ impl Lienzo {
             titulo: self.formato(30.0 * e, sb, izq, medio)?,
             privado: self.formato(16.0 * e, n, der, medio)?,
             fila: self.formato(23.0 * e, n, izq, medio)?,
+            icono: self.formato_de(self.iconos, 22.0 * e, n, centro, medio)?,
             valor: self.formato(23.0 * e, sb, der, medio)?,
             tecla: self.formato(17.0 * e, n, der, medio)?,
             pie: self.formato(17.0 * e, n, izq, arriba)?,
@@ -287,16 +338,39 @@ impl Lienzo {
 
     fn texto(&self, t: &str, f: &IDWriteTextFormat, r: D2D_RECT_F, p: &ID2D1SolidColorBrush) {
         let t: Vec<u16> = t.encode_utf16().collect();
+        self.texto_utf16(&t, f, r, p);
+    }
+
+    fn texto_utf16(
+        &self,
+        t: &[u16],
+        f: &IDWriteTextFormat,
+        r: D2D_RECT_F,
+        p: &ID2D1SolidColorBrush,
+    ) {
         // SAFETY: dentro de BeginDraw.
         unsafe {
             self.rt.DrawText(
-                &t,
+                t,
                 f,
                 &r,
                 p,
                 D2D1_DRAW_TEXT_OPTIONS_CLIP,
                 DWRITE_MEASURING_MODE_NATURAL,
             );
+        }
+    }
+
+    /// Ancho en píxeles de `t` con el formato `f` (0 si DirectWrite falla).
+    fn ancho(&self, t: &str, f: &IDWriteTextFormat) -> f32 {
+        let t: Vec<u16> = t.encode_utf16().collect();
+        let mut m = DWRITE_TEXT_METRICS::default();
+        // SAFETY: fábrica DirectWrite válida; `m` es una variable local.
+        unsafe {
+            self.dw
+                .CreateTextLayout(&t, f, 10_000.0, 1_000.0)
+                .and_then(|l| l.GetMetrics(&mut m))
+                .map_or(0.0, |()| m.widthIncludingTrailingWhitespace)
         }
     }
 
@@ -325,15 +399,34 @@ impl Lienzo {
             rect(d.titulo, e),
             &p.blanco,
         );
-        self.texto("Solo lo ves tú", &f.privado, rect(d.titulo, e), &p.gris);
+        self.texto(
+            t!("capture.menu.privado"),
+            &f.privado,
+            rect(d.titulo, e),
+            &p.gris,
+        );
+        let mut icono = [0u16; 2];
         for (i, (fila, r)) in filas.iter().zip(&d.filas).enumerate() {
             let elegida = i == sel;
             if elegida {
                 self.redondeado(rect(*r, e), 10.0 * e, &p.elegida);
             }
+            // Ícono a la izquierda, centrado en su columna y en el alto de la fila.
+            let columna = Rect {
+                x: r.x + ICONO_X,
+                w: ICONO_ANCHO,
+                ..*r
+            };
+            self.texto_utf16(
+                fila.icono.encode_utf16(&mut icono),
+                &f.icono,
+                rect(columna, e),
+                if elegida { &p.blanco } else { &p.gris },
+            );
+            let x = ICONO_X + ICONO_ANCHO + ICONO_HUECO;
             let dentro = Rect {
-                x: r.x + 18.0,
-                w: r.w - 36.0,
+                x: r.x + x,
+                w: r.w - x - 18.0,
                 ..*r
             };
             self.texto(fila.texto, &f.fila, rect(dentro, e), &p.blanco);
@@ -346,8 +439,14 @@ impl Lienzo {
                     if elegida { &p.blanco } else { &p.gris },
                 );
             }
+            // El valor acaba antes de la tecla, con aire («F5 · ← →» es más ancha que «F2»).
+            let reserva = if con_tecla {
+                (self.ancho(fila.tecla, &f.tecla) / e + 20.0).max(72.0)
+            } else {
+                0.0
+            };
             let valor = Rect {
-                w: dentro.w - if con_tecla { 72.0 } else { 0.0 },
+                w: dentro.w - reserva,
                 ..dentro
             };
             self.texto(
@@ -593,34 +692,41 @@ mod tests {
     use super::*;
     use crate::menu::{Datos, EstadoMando, filas};
 
+    /// Muestra con los valores más largos de cada fila (confirmar el directo, fluidez activa).
     fn contenido() -> Contenido {
         let d = Datos {
             clips: true,
             grabando: Some(true),
-            directo: Some("En directo · 12:34".into()),
-            confirmar_directo: false,
-            carpeta: "Grabaciones".into(),
+            directo: None,
+            confirmar_directo: true,
+            carpeta: "Videos".into(),
             streamer: true,
             mando: EstadoMando::Conectado,
-            colores: "BT.709 limitado".into(),
-            nitidez: "Media".into(),
-            fluidez: "Apagada".into(),
+            colores: t!("capture.colores.bt709_limitado").into(),
+            nitidez: t!("capture.nitidez.media").into(),
+            fluidez: t!("capture.fluidez.ritmo", de = 30, a = 60),
             silencio: false,
             volumen: 80,
             estadisticas: true,
             completa: true,
         };
+        let stats = [
+            t!("capture.stats.pantalla", fps = 60, ms = "0.5"),
+            t!("capture.stats.capturadora", fps = 60),
+            "USB3.0 Video, 1920x1080 60 fps YUY2".to_owned(),
+            t!("capture.stats.grabando_tiempo", tiempo = "0:34:12"),
+            t!(
+                "capture.stats.mando",
+                estado = t!("capture.stats.mando_conectado")
+            ),
+        ];
         Contenido {
             aviso: Some(Aviso {
-                texto: "Mando conectado a la PS5: ya puedes jugar".into(),
+                texto: t!("capture.mando.conectado").into(),
                 centrado: false,
             }),
             menu: Some((filas(&d), 1, Pagina::Principal)),
-            stats: Some(
-                "60 fps en pantalla · 0,5 ms de retraso\nUSB3.0 Video, 1920×1080 a 60 fps YUY2\n\
-                 Grabando 0:34:12\nMando → PS5: conectado"
-                    .into(),
-            ),
+            stats: Some(stats.join("\n")),
             directo: Some("● En directo · 12:34".into()),
         }
     }
@@ -649,11 +755,19 @@ mod tests {
         assert!(l.pixeles().chunks(4).all(|p| p[3] == 0));
     }
 
-    /// Guarda el dibujo en BMP para mirarlo: `CHIAKI_PRUEBA_CAPA=ruta.bmp`.
+    /// Guarda el dibujo en BMP para mirarlo: `CHIAKI_PRUEBA_CAPA=ruta.bmp` (y, si se quiere,
+    /// `CHIAKI_PRUEBA_IDIOMA=es-419`). Sin la ruta no hace nada.
     #[test]
     #[ignore]
     fn guarda_bmp_de_muestra() {
-        let ruta = std::env::var("CHIAKI_PRUEBA_CAPA").expect("CHIAKI_PRUEBA_CAPA");
+        let Ok(ruta) = std::env::var("CHIAKI_PRUEBA_CAPA") else {
+            eprintln!("sin CHIAKI_PRUEBA_CAPA: no se guarda nada");
+            return;
+        };
+        if let Ok(idioma) = std::env::var("CHIAKI_PRUEBA_IDIOMA") {
+            // Prueba ignorada: cambiar el idioma global no estorba a las demás.
+            chiaki_i18n::usar(&idioma);
+        }
         let mut l = Lienzo::nuevo().unwrap();
         let (w, h) = (1920, 1080);
         l.pintar(&contenido(), w, h).unwrap();

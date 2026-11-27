@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Lógica pura de la capturadora: qué modo de video pedir y cómo pasar YUV a RGB.
 
+use chiaki_i18n::t;
+
 /// Formato de píxel que entrega la capturadora.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sub {
@@ -56,12 +58,12 @@ impl Modo {
     }
 
     pub fn describir(&self) -> String {
-        format!(
-            "{}x{} a {:.0} fps {}",
-            self.ancho,
-            self.alto,
-            self.fps(),
-            self.sub.nombre()
+        t!(
+            "capture.modo.describir",
+            ancho = self.ancho,
+            alto = self.alto,
+            fps = format!("{:.0}", self.fps()),
+            formato = self.sub.nombre()
         )
     }
 }
@@ -71,13 +73,9 @@ impl Modo {
 pub fn consejo(m: &Modo) -> Option<&'static str> {
     let px = u64::from(m.ancho) * u64::from(m.alto);
     if m.sub == Sub::Mjpg {
-        Some(
-            "Imagen comprimida (MJPG): conecta la capturadora a un USB 3 de la placa para menos retraso",
-        )
+        Some(t!("capture.modo.mjpg"))
     } else if px < TOPE_PIXELES || m.fps().round() < 50.0 {
-        Some(
-            "La capturadora no llega a 1080p60: conéctala a un USB 3 de la placa (atrás, azul o rojo)",
-        )
+        Some(t!("capture.modo.lento"))
     } else {
         None
     }
@@ -132,10 +130,10 @@ pub const COLORES: [(Matriz, Rango); 4] = [
 
 pub fn nombre_color(m: Matriz, r: Rango) -> &'static str {
     match (m, r) {
-        (Matriz::Bt709, Rango::Limitado) => "BT.709 limitado",
-        (Matriz::Bt601, Rango::Limitado) => "BT.601 limitado",
-        (Matriz::Bt709, Rango::Completo) => "BT.709 completo",
-        (Matriz::Bt601, Rango::Completo) => "BT.601 completo",
+        (Matriz::Bt709, Rango::Limitado) => t!("capture.colores.bt709_limitado"),
+        (Matriz::Bt601, Rango::Limitado) => t!("capture.colores.bt601_limitado"),
+        (Matriz::Bt709, Rango::Completo) => t!("capture.colores.bt709_completo"),
+        (Matriz::Bt601, Rango::Completo) => t!("capture.colores.bt601_completo"),
     }
 }
 
@@ -225,20 +223,17 @@ mod tests {
         };
         assert_eq!(consejo(&m(Sub::Yuy2, 1920, 1080, 60)), None);
         assert_eq!(consejo(&m(Sub::Nv12, 1920, 1080, 60)), None);
-        assert!(
-            consejo(&m(Sub::Mjpg, 1920, 1080, 60))
-                .unwrap()
-                .contains("MJPG")
+        assert_eq!(
+            consejo(&m(Sub::Mjpg, 1920, 1080, 60)),
+            Some(t!("capture.modo.mjpg"))
         );
-        assert!(
-            consejo(&m(Sub::Yuy2, 1280, 720, 60))
-                .unwrap()
-                .contains("USB 3")
+        assert_eq!(
+            consejo(&m(Sub::Yuy2, 1280, 720, 60)),
+            Some(t!("capture.modo.lento"))
         );
-        assert!(
-            consejo(&m(Sub::Yuy2, 1920, 1080, 30))
-                .unwrap()
-                .contains("USB 3")
+        assert_eq!(
+            consejo(&m(Sub::Yuy2, 1920, 1080, 30)),
+            Some(t!("capture.modo.lento"))
         );
         // 59.94 cuenta como 60.
         let ntsc = Modo {

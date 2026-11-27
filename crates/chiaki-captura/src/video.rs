@@ -19,6 +19,8 @@ use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninit
 use windows::Win32::System::Threading::AvSetMmThreadCharacteristicsW;
 use windows::core::{GUID, Interface, w};
 
+use chiaki_i18n::t;
+
 use super::dispositivo::{self, Camara};
 use super::formato::{self, Modo, Sub};
 use super::{Compartido, EstadoVideo, Fotograma, bloquear};
@@ -109,12 +111,7 @@ pub fn abrir_lector(cam: &Camara) -> windows::core::Result<IMFSourceReader> {
 pub fn configurar(lector: &IMFSourceReader) -> windows::core::Result<Modo> {
     let lista = modos(lector);
     let solo: Vec<Modo> = lista.iter().map(|(m, _)| *m).collect();
-    let elegido = formato::elegir(&solo).ok_or_else(|| {
-        windows::core::Error::new(
-            windows::core::HRESULT(0x80004005u32 as i32),
-            "la capturadora no ofrece ningún modo YUY2/NV12/MJPG",
-        )
-    })?;
+    let elegido = formato::elegir(&solo).ok_or_else(|| error(t!("capture.video.sin_modos")))?;
     let (_, nativo) = lista
         .iter()
         .find(|(m, _)| m.indice == elegido.indice)
@@ -211,10 +208,10 @@ fn capturar(cam: &Camara, c: &Compartido) -> windows::core::Result<()> {
         // SAFETY: lectura síncrona; los punteros apuntan a variables locales.
         unsafe { lector.ReadSample(FLUJO, 0, None, Some(&mut flags), None, Some(&mut muestra))? };
         if flags & MF_SOURCE_READERF_ERROR.0 as u32 != 0 {
-            return Err(error("la capturadora dejó de responder"));
+            return Err(error(t!("capture.video.no_responde")));
         }
         if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
-            return Err(error("la capturadora cerró el video"));
+            return Err(error(t!("capture.video.cerro")));
         }
         if flags & MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED.0 as u32 != 0 {
             // SAFETY: tipo actual del flujo seleccionado.
@@ -363,7 +360,7 @@ pub fn describir() -> Vec<String> {
         let mut v = Vec::new();
         let camaras = dispositivo::camaras()?;
         if camaras.is_empty() {
-            v.push("  [--] ninguna fuente de video conectada".to_owned());
+            v.push(format!("  [--] {}", t!("capture.diagnostico.ninguna")));
         }
         for cam in &camaras {
             let es = dispositivo::es_capturadora(&cam.nombre, &cam.enlace);
@@ -371,9 +368,9 @@ pub fn describir() -> Vec<String> {
                 "  [{}] {}",
                 if es { "OK" } else { "--" },
                 if es {
-                    format!("capturadora: {}", cam.nombre)
+                    t!("capture.diagnostico.capturadora", nombre = cam.nombre)
                 } else {
-                    format!("{} (no parece capturadora)", cam.nombre)
+                    t!("capture.diagnostico.no_capturadora", nombre = cam.nombre)
                 }
             ));
             if !es {
@@ -385,15 +382,24 @@ pub fn describir() -> Vec<String> {
                     let solo: Vec<Modo> = lista.iter().map(|(m, _)| *m).collect();
                     let mut vistos: Vec<String> = solo.iter().map(Modo::describir).collect();
                     vistos.dedup();
-                    v.push(format!("       modos: {}", vistos.join(", ")));
+                    v.push(format!(
+                        "       {}",
+                        t!("capture.diagnostico.modos", lista = vistos.join(", "))
+                    ));
                     if let Some(m) = formato::elegir(&solo) {
-                        v.push(format!("       se usa: {}", m.describir()));
+                        v.push(format!(
+                            "       {}",
+                            t!("capture.diagnostico.se_usa", modo = m.describir())
+                        ));
                         if let Some(c) = formato::consejo(&m) {
                             v.push(format!("  [!!] {c}"));
                         }
                     }
                 }
-                Err(e) => v.push(format!("       no se pudo abrir: {}", e.message())),
+                Err(e) => v.push(format!(
+                    "       {}",
+                    t!("capture.diagnostico.no_abre", error = e.message())
+                )),
             }
             match buscar_audio(cam) {
                 Some(id) => {
@@ -402,9 +408,12 @@ pub fn describir() -> Vec<String> {
                         .and_then(|l| l.into_iter().find(|e| e.id == id))
                         .map(|e| e.nombre)
                         .unwrap_or(id);
-                    v.push(format!("       audio: {nombre}"));
+                    v.push(format!(
+                        "       {}",
+                        t!("capture.diagnostico.audio", nombre = nombre)
+                    ));
                 }
-                None => v.push("       audio: no encontré su entrada de audio".to_owned()),
+                None => v.push(format!("       {}", t!("capture.diagnostico.sin_audio"))),
             }
         }
         Ok(v)

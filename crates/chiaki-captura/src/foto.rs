@@ -21,6 +21,8 @@ use windows::Win32::System::SystemInformation::GetLocalTime;
 use windows::Win32::UI::Shell::{FOLDERID_Pictures, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath};
 use windows::core::{HSTRING, w};
 
+use chiaki_i18n::t;
+
 use super::formato::{self, Sub};
 
 /// Formato de portapapeles «mapa de bits independiente del dispositivo» (`CF_DIB`).
@@ -233,17 +235,22 @@ pub fn copiar(ventana: isize, img: &Bgr, png: &[u8]) -> windows::core::Result<()
 
 /// Todo el proceso (en un hilo aparte): convertir, guardar y copiar.
 pub fn hacer(c: Copia, mat: [[f32; 4]; 3], ventana: isize) -> Result<Hecha, String> {
-    let img = a_bgr(&c, &mat).ok_or("no hay imagen que capturar")?;
-    let carpeta = carpeta().ok_or("no encuentro la carpeta Imágenes")?;
-    std::fs::create_dir_all(&carpeta)
-        .map_err(|e| format!("no pude crear {}: {e}", carpeta.display()))?;
+    let img = a_bgr(&c, &mat).ok_or(t!("capture.foto.sin_imagen"))?;
+    let carpeta = carpeta().ok_or(t!("capture.foto.sin_carpeta"))?;
+    std::fs::create_dir_all(&carpeta).map_err(|e| {
+        t!(
+            "capture.foto.crear_carpeta",
+            carpeta = carpeta.display(),
+            error = e
+        )
+    })?;
     // SAFETY: consulta de la hora local sin efectos.
     let t = unsafe { GetLocalTime() };
     let ruta = ruta_libre(
         &carpeta,
         &nombre(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond),
     );
-    guardar_png(&ruta, &img).map_err(|e| format!("no pude guardar el PNG: {}", e.message()))?;
+    guardar_png(&ruta, &img).map_err(|e| t!("capture.foto.guardar_png", error = e.message()))?;
     let copiada = match std::fs::read(&ruta) {
         Ok(png) => match copiar(ventana, &img, &png) {
             Ok(()) => true,
