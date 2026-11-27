@@ -83,6 +83,10 @@ impl RenderOnce for Toggle {
                         el.on_click(move |_, window, cx| handler(!checked, window, cx))
                     })
             })
+            // Extra: también con Tab, las flechas o el mando (Enter o Espacio lo cambian).
+            .when(self.focus.is_none() && !disabled, |el| {
+                el.tab_index(0).focus(move |s| s.border_2().border_color(theme::accent()))
+            })
             .when_some(self.focus, |el, fh| {
                 el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
             })

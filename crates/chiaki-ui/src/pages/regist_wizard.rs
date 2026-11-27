@@ -111,13 +111,13 @@ impl WizardState {
             pin: String::new(),
             console_pin: String::new(),
             regist: None,
-            host_focus: cx.focus_handle(),
-            account_focus: cx.focus_handle(),
-            pin_focus: cx.focus_handle(),
-            console_pin_focus: cx.focus_handle(),
+            host_focus: crate::components::foco(cx),
+            account_focus: crate::components::foco(cx),
+            pin_focus: crate::components::foco(cx),
+            console_pin_focus: crate::components::foco(cx),
             console_filter: crate::pages::consoles::ConsoleFilter::All,
             manual_host: String::new(),
-            manual_host_focus: cx.focus_handle(),
+            manual_host_focus: crate::components::foco(cx),
             manual_focus_pending: false,
             tile_focus: Vec::new(),
             ui_focus: Vec::new(),
@@ -143,7 +143,7 @@ impl WizardState {
         n: usize,
         cx: &mut Context<AppShell>,
     ) -> Vec<FocusHandle> {
-        self.tile_focus.resize_with(n, || cx.focus_handle());
+        self.tile_focus.resize_with(n, || crate::components::foco(cx));
         self.tile_focus.clone()
     }
 
@@ -154,7 +154,7 @@ impl WizardState {
         n: usize,
         cx: &mut Context<AppShell>,
     ) -> Vec<FocusHandle> {
-        self.ui_focus.resize_with(n, || cx.focus_handle());
+        self.ui_focus.resize_with(n, || crate::components::foco(cx));
         self.ui_focus.clone()
     }
 }

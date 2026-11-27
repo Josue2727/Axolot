@@ -15,6 +15,9 @@ use gpui::{
 
 use crate::theme;
 
+/// Extra: el aviso de cambio, compartido entre el ratón y las flechas.
+type AlCambiar = Rc<dyn Fn(f64, &mut Window, &mut App) + 'static>;
+
 /// Auf Steps runden + clampen (auch von Tests geprüft).
 fn snap_value(value: f64, min: f64, max: f64, step: f64) -> f64 {
     let steps = ((value - min) / step).round();
@@ -89,7 +92,12 @@ impl RenderOnce for Slider {
         let min = self.min;
         let max = self.max;
         let step = self.step;
-        let on_change = self.on_change;
+        // Rc: lo comparten el ratón y las flechas.
+        let on_change: Option<AlCambiar> =
+            self.on_change.map(Rc::from);
+        let on_change_teclas = on_change.clone();
+        let valor = self.value;
+        let con_foco_propio = self.focus.is_some();
         let disabled = self.disabled;
         let knob_px = (fraction * track_w).min(track_w - 12.0);
 
@@ -101,6 +109,27 @@ impl RenderOnce for Slider {
             .h(px(24.0))
             .when_some(self.focus, |el, fh| {
                 el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
+            })
+            // Extra: con el teclado o el mando, ← y → mueven un paso.
+            .when(!disabled && !con_foco_propio, |el| {
+                el.tab_index(0)
+                    .rounded(px(theme::RADIUS_SM))
+                    .focus(move |s| s.border_2().border_color(theme::accent()))
+                    .on_key_down(move |ev: &gpui::KeyDownEvent, window, cx| {
+                        let paso = match ev.keystroke.key.as_str() {
+                            "left" => -step,
+                            "right" => step,
+                            _ => return,
+                        };
+                        cx.stop_propagation();
+                        let nuevo = snap_value(valor + paso, min, max, step);
+                        if nuevo != valor {
+                            if let Some(cb) = on_change_teclas.as_ref() {
+                                cb(nuevo, window, cx);
+                                window.refresh();
+                            }
+                        }
+                    })
             })
             .child(
                 div()

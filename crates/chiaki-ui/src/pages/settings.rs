@@ -134,7 +134,7 @@ impl SettingsUiState {
             shell,
             category: 0,
             search: String::new(),
-            search_focus: cx.focus_handle(),
+            search_focus: crate::components::foco(cx),
             open_select: None,
             key_capture: None,
             capture_focus: cx.focus_handle(),
@@ -142,20 +142,32 @@ impl SettingsUiState {
             advanced_open: false,
             manual_ip: String::new(),
             manual_mac: String::new(),
-            manual_focus: cx.focus_handle(),
+            manual_focus: crate::components::foco(cx),
             renaming: None,
             rename_pending: String::new(),
-            rename_focus: cx.focus_handle(),
-            custom_width_focus: cx.focus_handle(),
-            custom_height_focus: cx.focus_handle(),
-            vsr_path_focus: cx.focus_handle(),
-            plus_app_id_focus: cx.focus_handle(),
-            plus_juego_focus: cx.focus_handle(),
+            rename_focus: crate::components::foco(cx),
+            custom_width_focus: crate::components::foco(cx),
+            custom_height_focus: crate::components::foco(cx),
+            vsr_path_focus: crate::components::foco(cx),
+            plus_app_id_focus: crate::components::foco(cx),
+            plus_juego_focus: crate::components::foco(cx),
             audio_out_devices: Vec::new(),
             audio_in_devices: Vec::new(),
             virtualcam_available: None,
         }
     }
+}
+
+/// Extra: abre Ajustes en la categoría `cat` (uno de [`CATEGORIES`]), sin búsqueda.
+pub(crate) fn abrir_categoria(shell: &mut AppShell, cat: &str, cx: &mut Context<AppShell>) {
+    ensure_state(cx);
+    if let Some(i) = CATEGORIES.iter().position(|c| *c == cat) {
+        let state = cx.global_mut::<SettingsUiState>();
+        state.category = i;
+        state.search.clear();
+    }
+    shell.navigate(crate::app::Route::Settings, cx);
+    cx.notify();
 }
 
 /// Stellt sicher, dass der Seiten-Zustand existiert (erstes `page()`).
