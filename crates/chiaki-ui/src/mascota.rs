@@ -286,7 +286,8 @@ pub(crate) fn cargar(ruta: &str) -> Option<Vec<u8>> {
     let pose_id = partes.next()?;
     let pose = Pose::TODAS.into_iter().find(|p| p.id() == pose_id)?;
     let tema_id = partes.next()?;
-    let tema = temas::TEMAS.iter().find(|t| t.id == tema_id)?;
+    // Extra: también los temas de la comunidad.
+    let tema = temas::encontrar(tema_id)?;
     let pelaje_id = partes.next()?;
     let pelaje = PELAJES.iter().find(|p| p.id == pelaje_id)?;
     let (ancho, alto) = plantilla::medida(partes.next()?)?;
@@ -311,6 +312,9 @@ mod tests {
                 t.ajolote
             );
         }
+        // Los temas de la comunidad eligen entre los mismos (`ajolote = "…"`).
+        let ids: Vec<&str> = PELAJES.iter().map(|p| p.id).collect();
+        assert_eq!(ids, temas::comunidad::AJOLOTES);
         for (i, p) in PELAJES.iter().enumerate() {
             assert!(
                 PELAJES[..i].iter().all(|q| q.id != p.id),
