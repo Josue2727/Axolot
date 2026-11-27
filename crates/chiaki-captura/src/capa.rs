@@ -604,6 +604,7 @@ mod tests {
             mando: EstadoMando::Conectado,
             colores: "BT.709 limitado".into(),
             nitidez: "Media".into(),
+            fluidez: "Apagada".into(),
             silencio: false,
             volumen: 80,
             estadisticas: true,

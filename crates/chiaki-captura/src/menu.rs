@@ -28,6 +28,8 @@ pub enum Accion {
     Nitidez,
     NitidezMas,
     NitidezMenos,
+    /// Fluidez AMD (F6): imágenes intermedias con AMF FRC.
+    Fluidez,
     Sonido,
     VolumenMas,
     VolumenMenos,
@@ -68,6 +70,8 @@ pub struct Datos {
     pub colores: String,
     /// Nivel de nitidez AMD (Apagada, Suave, Media, Fuerte).
     pub nitidez: String,
+    /// Fluidez AMD: «Apagada», «30 → 60», «Solo AMD»…
+    pub fluidez: String,
     pub silencio: bool,
     /// Volumen del audio de la consola (0–100 %).
     pub volumen: u32,
@@ -152,6 +156,12 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             "Nitidez AMD (CAS)",
             d.nitidez.clone(),
             "F5 · ← →",
+        ),
+        fila(
+            Accion::Fluidez,
+            "Fluidez AMD (interpolación)",
+            d.fluidez.clone(),
+            "F6",
         ),
         fila(
             Accion::Sonido,
@@ -448,6 +458,7 @@ mod tests {
             mando: EstadoMando::Conectado,
             colores: "BT.709 limitado".into(),
             nitidez: "Media".into(),
+            fluidez: "Apagada".into(),
             silencio: false,
             volumen: 100,
             estadisticas: false,
