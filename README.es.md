@@ -269,6 +269,8 @@ log de `data\log` ayuda muchísimo. ¡Gracias por probarlo!
 - **AMD**: FidelityFX CAS (MIT, con su aviso en los shaders) y el runtime AMF del driver
   Adrenalin (cabeceras MIT).
 - **NVIDIA**: RTX Video Super Resolution, heredado de chiaki-rust.
+- [**PEPE5918**](https://github.com/PEPE5918): prestó su equipo con NVIDIA para probar y
+  mejorar la calidad de imagen en esas tarjetas.
 - [OBS Studio](https://obsproject.com/) y obs-websocket, [FFmpeg](https://ffmpeg.org/),
   [SDL](https://libsdl.org/), [Opus](https://opus-codec.org/) y
   [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (no se incluye).
