@@ -33,6 +33,8 @@ mod system;
 mod video;
 // Extra: Xbox Remote Play (en pruebas), dentro de Extras.
 mod xbox;
+// Extra: opciones nuevas (Inicio, imagen, visor, mandos y clips).
+mod opciones;
 
 use gpui::{
     div, px, App, Context, ElementId, FocusHandle, Global, IntoElement, InteractiveElement as _,
@@ -355,8 +357,11 @@ fn row(
             .items_center()
             .justify_between()
             .gap(px(theme::SP_4))
-            .child(text_col)
-            .child(control)
+            // Extra: con descripciones largas (sobre todo en español) el control se apretaba y
+            // quedaba cortado o encima del texto. El texto toma lo que sobra y se parte en
+            // líneas; el control conserva su ancho.
+            .child(text_col.flex_1())
+            .child(div().flex_shrink_0().child(control))
             .into_any_element(),
         inactive: None,
     }

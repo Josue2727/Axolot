@@ -183,7 +183,10 @@ pub const FOCUS_RING_WIDTH: f32 = 2.0;
 pub const FOCUS_RING_OFFSET: f32 = 4.0;
 
 /// Schriftfamilie: Segoe UI Variable → Inter → System (Windows-Default).
-pub const FONT_FAMILY: &str = "Segoe UI Variable";
+/// Extra: «Segoe UI Variable» no existe como familia en DirectWrite (solo «… Text»,
+/// «… Display» y «… Small»), así que gpui siempre caía a «Segoe UI» y lo anotaba como error
+/// cinco veces por arranque. Se pide directo la que de verdad se usa: mismo aspecto.
+pub const FONT_FAMILY: &str = "Segoe UI";
 
 // ---------------------------------------------------------------------------
 // Status-Badge-Farben (Konsolen-Status; von StatusBadge/Home genutzt)

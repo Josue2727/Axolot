@@ -217,9 +217,51 @@ pub fn encajar(fuente: (u32, u32), destino: (u32, u32)) -> (f32, f32, f32, f32) 
     (((dw - w) / 2.0).floor(), ((dh - h) / 2.0).floor(), w, h)
 }
 
+/// Extra: como [`encajar`], pero el video crece solo en múltiplos enteros (1×, 2×, 3×…) para
+/// que cada píxel quede nítido. Si ni a 1× cabe, se achica como siempre.
+pub fn encajar_entero(fuente: (u32, u32), destino: (u32, u32)) -> (f32, f32, f32, f32) {
+    let (fw, fh) = (fuente.0.max(1), fuente.1.max(1));
+    let (dw, dh) = (destino.0.max(1), destino.1.max(1));
+    let veces = (dw / fw).min(dh / fh);
+    if veces == 0 {
+        return encajar(fuente, destino);
+    }
+    let (w, h) = (fw * veces, fh * veces);
+    (
+        ((dw - w) / 2) as f32,
+        ((dh - h) / 2) as f32,
+        w as f32,
+        h as f32,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn escalado_entero() {
+        // 1080p en una ventana de 1440p: a 1×, centrado.
+        assert_eq!(
+            encajar_entero((1920, 1080), (2560, 1440)),
+            (320.0, 180.0, 1920.0, 1080.0)
+        );
+        // 1080p en 4K: justo 2×.
+        assert_eq!(
+            encajar_entero((1920, 1080), (3840, 2160)),
+            (0.0, 0.0, 3840.0, 2160.0)
+        );
+        // 720p en 4K: 3×.
+        assert_eq!(
+            encajar_entero((1280, 720), (3840, 2160)),
+            (0.0, 0.0, 3840.0, 2160.0)
+        );
+        // Ventana más chica que el video: se achica como siempre.
+        assert_eq!(
+            encajar_entero((1920, 1080), (960, 540)),
+            encajar((1920, 1080), (960, 540))
+        );
+    }
 
     #[test]
     fn aconseja_usb3_si_el_modo_es_pobre() {

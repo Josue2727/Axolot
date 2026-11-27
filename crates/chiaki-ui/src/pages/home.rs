@@ -253,6 +253,8 @@ pub(crate) fn wake_entry(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Co
 /// ConnectRequest aus dem registrierten Host (+ ggf. manuellem Host-Eintrag)
 /// bauen, Session non-blocking starten und auf die Stream-Ansicht wechseln.
 pub(crate) fn connect_entry(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Context<AppShell>) {
+    // Extra: la última sesión para Inicio y «Al abrir → última consola».
+    crate::pages::inicio::recordar_sesion(shell, entry);
     // PSN-Remote-Host (C++ connectToHost-PSN-Zweig): Token-Check + Request.
     if entry.psn {
         let Some(duid) = entry.duid.clone() else {
@@ -686,6 +688,7 @@ pub fn page(
 ) -> impl IntoElement {
     let query = shell.home_search.to_lowercase();
     let all_entries = console_entries(shell);
+    let total_consolas = all_entries.len();
     let entries: Vec<ConsoleEntry> = if query.is_empty() {
         all_entries
     } else {
@@ -701,12 +704,37 @@ pub fn page(
 
     let mut children: Vec<gpui::AnyElement> = Vec::new();
 
-    // Topbar-Zeile: Suche rechts (ui-v3-Prototyp).
-    children.push(
-        div()
-            .flex()
-            .justify_end()
-            .child(
+    // Extra: una sola fila de cabecera. El buscador sale solo con 4 consolas o más (o si ya
+    // estabas buscando): con una o dos consolas era espacio perdido.
+    let con_buscador = total_consolas > 3 || !query.is_empty();
+    let mut cabecera = div()
+        .flex()
+        .items_end()
+        .justify_between()
+        .gap(px(theme::SP_4))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .text_size(px(theme::SIZE_HERO))
+                        .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
+                        .text_color(theme::text_primary())
+                        .child(t!("home.title")),
+                )
+                .child(
+                    div()
+                        .text_size(px(theme::SIZE_BODY))
+                        .text_color(theme::text_secondary())
+                        .child(t!("home.welcome")),
+                ),
+        );
+    if con_buscador {
+        cabecera = cabecera.child(
+            div().flex_shrink_0().child(
                 crate::components::TextField::new("home-search")
                     .placeholder(t!("home.search_placeholder"))
                     .value(shell.home_search.clone())
@@ -716,32 +744,10 @@ pub fn page(
                         shell.home_search = value.to_string();
                         cx.notify();
                     })),
-            )
-            .into_any_element(),
-    );
-
-    // Hero-Header: große Typo + Untertitel.
-    children.push(
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .text_size(px(theme::SIZE_HERO))
-                    .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
-                    .text_color(theme::text_primary())
-                    .child(t!("home.title")),
-            )
-            .child(
-                div()
-                    .text_size(px(theme::SIZE_BODY))
-                    .text_color(theme::text_secondary())
-                    .child(t!("home.welcome")),
-            )
-            .into_any_element(),
-    );
-
+            ),
+        );
+    }
+    children.push(cabecera.into_any_element());
     if entries.is_empty() {
         // Leerzustand: entweder Erststart (keine Konsolen) oder Suchfilter
         // ohne Treffer.
@@ -807,112 +813,102 @@ pub fn page(
                     .into_any_element(),
             );
         }
-
-        // Schnellaktionen (ui-v3: Karten mit Icon-Tile + Chevron).
-        children.push(
-            div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(icons::icon(icons::paths::PULSE, 16.0, theme::accent_soft()))
-                        .child(
-                            div()
-                                .text_size(px(theme::SIZE_TITLE))
-                                .font_weight(FontWeight(theme::WEIGHT_TITLE))
-                                .text_color(theme::text_primary())
-                                .child(t!("home.quick_actions")),
-                        ),
-                )
-                .child(
-                    div()
-                        .text_size(px(theme::SIZE_CAPTION))
-                        .text_color(theme::text_secondary())
-                        .child(t!("home.quick_actions_desc")),
-                )
-                .into_any_element(),
-        );
-        children.push(
-            div()
-                .flex()
-                .flex_row()
-                .flex_wrap()
-                .gap(px(theme::SP_4))
-                .child(
-                    // Extra: el visor de la capturadora HDMI, a un clic desde la portada.
-                    action_card(
-                        "qa-capturadora",
-                        icons::paths::PLAY,
-                        t!("home.qa_capture"),
-                        t!("home.qa_capture_desc"),
-                        true,
-                        ui_focus[4].clone(),
-                        cx.listener(|shell, _ev, _window, cx| {
-                            crate::pages::settings::extras::abrir_capturadora(shell, cx);
-                        }),
-                    )
-                    .into_any_element(),
-                )
-                .child(
-                    action_card(
-                        "qa-psn",
-                        icons::paths::LINK,
-                        t!("home.qa_psn"),
-                        t!("home.qa_psn_desc"),
-                        false,
-                        ui_focus[1].clone(),
-                        cx.listener(|shell, _ev, _window, _cx| {
-                            // Gleicher PSN-Login-Flow wie Settings/Info
-                            // (psn_login.rs): Tokens + Account-ID in den
-                            // Settings, Feedback als Toast-UiEvent.
-                            crate::psn_login::start_psn_login_for_settings(
-                                shell.backend.settings().clone(),
-                                shell.backend.event_sender(),
-                            );
-                        }),
-                    )
-                    .into_any_element(),
-                )
-                .child(
-                    action_card(
-                        "qa-regist",
-                        icons::paths::USER_PLUS,
-                        t!("home.register_console"),
-                        t!("home.qa_regist_desc"),
-                        false,
-                        ui_focus[2].clone(),
-                        cx.listener(|shell, _ev, _window, cx| {
-                            regist_wizard::open(shell, cx);
-                            shell.navigate(Route::Consoles, cx);
-                        }),
-                    )
-                    .into_any_element(),
-                )
-                .child(
-                    action_card(
-                        "qa-manual",
-                        icons::paths::NETWORK,
-                        t!("home.qa_manual"),
-                        t!("home.qa_manual_desc"),
-                        false,
-                        ui_focus[3].clone(),
-                        cx.listener(|shell, _ev, _window, cx| {
-                            shell.regist_wizard.manual_focus_pending = true;
-                            shell.navigate(Route::Consoles, cx);
-                        }),
-                    )
-                    .into_any_element(),
-                )
-                .into_any_element(),
-        );
-
-        // Recent Sessions + Tips (ui-v3-Zweierreihe).
-        children.push(sessions_and_tips_row().into_any_element());
     }
+    // Extra: la última sesión de verdad (se apaga en Ajustes → Extras → Inicio).
+    if let Some(tarjeta) = crate::pages::inicio::ultima_sesion(shell, &entries, cx) {
+        children.push(tarjeta);
+    }
+    // Acciones rápidas (ui-v3: Karten mit Icon-Tile + Chevron). Extra: también sin consolas, y
+    // solo las que sirven: PSN desaparece con la sesión iniciada, y registrar o agregar por IP
+    // es una sola tarjeta que lleva a Consolas.
+    children.push(
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(icons::icon(icons::paths::PULSE, 16.0, theme::accent_soft()))
+            .child(
+                div()
+                    .text_size(px(theme::SIZE_TITLE))
+                    .font_weight(FontWeight(theme::WEIGHT_TITLE))
+                    .text_color(theme::text_primary())
+                    .child(t!("home.quick_actions")),
+            )
+            .into_any_element(),
+    );
+    let mut acciones = div()
+        .flex()
+        .flex_row()
+        .flex_wrap()
+        .gap(px(theme::SP_4))
+        .child(
+            // Extra: el visor de la capturadora HDMI, a un clic desde la portada.
+            action_card(
+                "qa-capturadora",
+                icons::paths::PLAY,
+                t!("home.qa_capture"),
+                t!("home.qa_capture_desc"),
+                true,
+                ui_focus[4].clone(),
+                cx.listener(|shell, _ev, _window, cx| {
+                    crate::pages::settings::extras::abrir_capturadora(shell, cx);
+                }),
+            )
+            .into_any_element(),
+        );
+    if crate::pages::inicio::mostrar_clips(shell) {
+        acciones = acciones.child(
+            action_card(
+                "qa-clips",
+                icons::paths::FOLDER,
+                t!("home.qa_clips"),
+                t!("home.qa_clips_desc"),
+                false,
+                ui_focus[3].clone(),
+                cx.listener(|shell, _ev, _window, cx| {
+                    crate::pages::inicio::abrir_clips(shell, cx);
+                }),
+            )
+            .into_any_element(),
+        );
+    }
+    if !crate::pages::inicio::psn_conectado(shell) {
+        acciones = acciones.child(
+            action_card(
+                "qa-psn",
+                icons::paths::LINK,
+                t!("home.qa_psn"),
+                t!("home.qa_psn_desc"),
+                false,
+                ui_focus[1].clone(),
+                cx.listener(|shell, _ev, _window, _cx| {
+                    // Gleicher PSN-Login-Flow wie Settings/Info
+                    // (psn_login.rs): Tokens + Account-ID in den
+                    // Settings, Feedback als Toast-UiEvent.
+                    crate::psn_login::start_psn_login_for_settings(
+                        shell.backend.settings().clone(),
+                        shell.backend.event_sender(),
+                    );
+                }),
+            )
+            .into_any_element(),
+        );
+    }
+    acciones = acciones.child(
+        action_card(
+            "qa-agregar",
+            icons::paths::USER_PLUS,
+            t!("home.qa_add"),
+            t!("home.qa_add_desc"),
+            false,
+            ui_focus[2].clone(),
+            cx.listener(|shell, _ev, _window, cx| {
+                shell.navigate(Route::Consoles, cx);
+            }),
+        )
+        .into_any_element(),
+    );
+    children.push(acciones.into_any_element());
 
     // Status-/Tipp-Zeile (wie HomePage.qml-Footer).
     children.push(
@@ -995,124 +991,6 @@ fn action_card(
                 ),
         )
         .child(icons::icon(icons::paths::CHEVRON_RIGHT, 16.0, theme::text_secondary()))
-        .into_any_element()
-}
-
-/// Zweierreihe „Recent Sessions“ + „Tips & Guides“ (ui-v3).
-fn sessions_and_tips_row() -> gpui::AnyElement {
-    div()
-        .flex()
-        .flex_row()
-        .gap(px(theme::SP_4))
-        // Recent Sessions: leerer Zustand mit gestrichelter Andeutung —
-        // eine Sitzungshistorie existiert (noch) nicht als Feature.
-        .child(
-            div().flex_1().min_w_0().child(
-                Card::new("recent-sessions")
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .child(icons::icon(icons::paths::CLOCK, 16.0, theme::accent_soft()))
-                            .child(
-                                div()
-                                    .text_size(px(theme::SIZE_HEADLINE))
-                                    .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                    .text_color(theme::text_primary())
-                                    .child(t!("home.recent_sessions")),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .items_center()
-                            .justify_center()
-                            .gap_2()
-                            .w_full()
-                            .py(px(theme::SP_6))
-                            .rounded(px(theme::RADIUS_MD))
-                            .border_1()
-                            .border_color(theme::HAIRLINE)
-                            .child(icons::icon(
-                                icons::paths::CONSOLE,
-                                28.0,
-                                theme::text_disabled(),
-                            ))
-                            .child(
-                                div()
-                                    .text_size(px(theme::SIZE_HEADLINE))
-                                    .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                    .text_color(theme::text_primary())
-                                    .child(t!("home.no_recent")),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(theme::SIZE_CAPTION))
-                                    .text_color(theme::text_secondary())
-                                    .child(t!("home.no_recent_desc")),
-                            ),
-                    ),
-            ),
-        )
-        // Tips & Guides: statischer Einsteiger-Tipp mit Swoosh-Thumb.
-        .child(
-            div().flex_1().min_w_0().child(
-                Card::new("tips-guides")
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .child(icons::icon(
-                                icons::paths::LIGHTBULB,
-                                16.0,
-                                theme::accent_soft(),
-                            ))
-                            .child(
-                                div()
-                                    .text_size(px(theme::SIZE_HEADLINE))
-                                    .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                    .text_color(theme::text_primary())
-                                    .child(t!("home.tips")),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(theme::SP_3))
-                            .child(
-                                gpui::img(icons::image_paths::BG_SWOOSH)
-                                    .w(px(96.0))
-                                    .h(px(56.0))
-                                    .rounded(px(theme::RADIUS_MD))
-                                    .object_fit(gpui::ObjectFit::Cover),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_1()
-                                    .min_w_0()
-                                    .child(
-                                        div()
-                                            .text_size(px(theme::SIZE_BODY))
-                                            .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                            .text_color(theme::text_primary())
-                                            .child(t!("home.tip_title")),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_size(px(theme::SIZE_CAPTION))
-                                            .text_color(theme::text_secondary())
-                                            .child(t!("home.tip_desc")),
-                                    ),
-                            ),
-                    ),
-            ),
-        )
         .into_any_element()
 }
 

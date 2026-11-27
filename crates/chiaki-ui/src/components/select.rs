@@ -7,7 +7,8 @@
 //! werden, ohne die API zu ändern.
 
 use gpui::{
-    div, prelude::FluentBuilder as _, px, App, ClickEvent, ElementId, FocusHandle, IntoElement,
+    anchored, deferred, div, prelude::FluentBuilder as _, px, App, ClickEvent, ElementId,
+    FocusHandle, IntoElement,
     InteractiveElement as _, ParentElement, RenderOnce, SharedString, Styled,
     StatefulInteractiveElement as _, Window,
 };
@@ -140,6 +141,7 @@ impl RenderOnce for Select {
                     .items_center()
                     .justify_between()
                     .w(px(width))
+                    .gap_2()
                     .px(px(theme::SP_3))
                     .py(px(theme::SP_2))
                     .rounded(px(theme::RADIUS_SM))
@@ -162,20 +164,29 @@ impl RenderOnce for Select {
                                 }
                             })
                     })
-                    .child(label)
-                    .child(icons::icon(
+                    // Extra: un texto largo se corta con «…» en vez de salirse del recuadro.
+                    .child(div().flex_1().min_w_0().truncate().child(label))
+                    .child(div().flex_shrink_0().child(icons::icon(
                         icons::paths::CHEVRON_DOWN,
                         14.0,
                         theme::text_secondary(),
-                    )),
+                    ))),
             )
+            // Extra: la lista se dibuja diferida (encima de las filas y tarjetas que vienen
+            // después) y anclada a la ventana (la página con scroll ya no la corta). Un clic
+            // fuera la cierra.
             .when(open, |el| {
-                el.child(
+                let on_close = on_open_change.clone();
+                el.child(div().absolute().top_full().left_0().mt_1().child(deferred(
+                    anchored().snap_to_window_with_margin(px(8.0)).child(
                     div()
                         .id("select-popup")
-                        .absolute()
-                        .top_full()
-                        .mt_1()
+                        .occlude()
+                        .on_mouse_down_out(move |_, window, cx| {
+                            if let Some(cb) = on_close.as_ref() {
+                                cb(false, window, cx);
+                            }
+                        })
                         .w(px(width))
                         .max_h(px(320.0))
                         .overflow_y_scroll()
@@ -227,16 +238,18 @@ impl RenderOnce for Select {
                                         cb(false, window, cx);
                                     }
                                 })
+                                .gap_2()
                                 .child(opt.label.clone())
                                 .when(is_selected, |row| {
-                                    row.child(icons::icon(
+                                    row.child(div().flex_shrink_0().child(icons::icon(
                                         icons::paths::CHECK,
                                         14.0,
                                         theme::accent(),
-                                    ))
+                                    )))
                                 })
                         })),
-                )
+                    ),
+                ).with_priority(1)))
             })
     }
 }

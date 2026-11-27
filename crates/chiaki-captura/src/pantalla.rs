@@ -66,7 +66,11 @@ V vs(uint id : SV_VertexID) {
 }
 float4 rgb(float3 yuv) {
     float4 p = float4(yuv, 1);
-    return float4(saturate(dot(fr, p)), saturate(dot(fg, p)), saturate(dot(fb, p)), 1);
+    float3 c = saturate(float3(dot(fr, p), dot(fg, p), dot(fb, p)));
+    // Extra: gamma del visor (dst.z; 1 = sin cambio). El brillo y el contraste ya vienen
+    // dentro de la matriz.
+    if (abs(dst.z - 1.0) > 0.001 && dst.z > 0.0) c = pow(c, 1.0 / dst.z);
+    return float4(c, 1);
 }
 int2 px(float2 uv) { return int2(min(uint2(uv * tam.xy), uint2(tam.xy) - 1)); }
 // Croma 4:2:0 «left» (H.264/MPEG-2): cada muestra va con una columna par de la luma y a mitad
@@ -135,6 +139,8 @@ float4 ps_nv12(V i) : SV_Target { return float4(cas(px(i.uv), 1), 1); }
 // amplía o reduce, bilineal en vez del píxel más cercano.
 float4 ps_rgb(V i) : SV_Target {
     if (abs(dst.x - tam.x) < 0.5 && abs(dst.y - tam.y) < 0.5) return float4(cas(px(i.uv), 2), 1);
+    // Extra: escalado entero (dst.w = 1): cada píxel del video, un bloque nítido de píxeles.
+    if (dst.w > 0.5) return float4(t0.Load(int3(px(i.uv), 0)).rgb, 1);
     return float4(t0.SampleLevel(lin, i.uv, 0).rgb, 1);
 }
 ";
@@ -192,6 +198,53 @@ struct Texturas {
     planos: Vec<Plano>,
 }
 
+/// Extra: brillo, contraste y gamma del visor (solo la pantalla: las capturas F12 quedan
+/// como llegan por HDMI).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ajuste {
+    /// −0,5 … 0,5 (0 = sin cambio).
+    pub brillo: f32,
+    /// 0,5 … 1,5 (1 = sin cambio).
+    pub contraste: f32,
+    /// 0,5 … 2 (1 = sin cambio; más alto aclara los tonos medios).
+    pub gamma: f32,
+}
+
+impl Default for Ajuste {
+    fn default() -> Ajuste {
+        Ajuste {
+            brillo: 0.0,
+            contraste: 1.0,
+            gamma: 1.0,
+        }
+    }
+}
+
+impl Ajuste {
+    /// Con los valores fuera de rango (o no numéricos) acotados.
+    pub fn nuevo(brillo: f32, contraste: f32, gamma: f32) -> Ajuste {
+        let acotar = |v: f32, min: f32, max: f32, si_no: f32| {
+            if v.is_finite() {
+                v.clamp(min, max)
+            } else {
+                si_no
+            }
+        };
+        Ajuste {
+            brillo: acotar(brillo, -0.5, 0.5, 0.0),
+            contraste: acotar(contraste, 0.5, 1.5, 1.0),
+            gamma: acotar(gamma, 0.5, 2.0, 1.0),
+        }
+    }
+
+    /// Mete brillo y contraste en la matriz YUV → RGB: `(rgb − ½) · contraste + ½ + brillo`.
+    pub fn en_matriz(&self, m: [[f32; 4]; 3]) -> [[f32; 4]; 3] {
+        let c = self.contraste;
+        let desplazar = 0.5 * (1.0 - c) + self.brillo;
+        m.map(|f| [f[0] * c, f[1] * c, f[2] * c, f[3] * c + desplazar])
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Constantes {
@@ -237,6 +290,10 @@ pub struct Gpu {
     pub salida_hdr: std::cell::Cell<bool>,
     /// Extra: el último dibujo fue HDR10 (salida de RTX Video HDR).
     dibujo_hdr: std::cell::Cell<bool>,
+    /// Extra: brillo, contraste y gamma de la pantalla.
+    pub ajuste: Ajuste,
+    /// Extra: escalado entero (el video crece solo de a 1×, 2×, 3×…, sin suavizar).
+    pub entero: bool,
 }
 
 impl Gpu {
@@ -352,6 +409,8 @@ impl Gpu {
                 rtx: Default::default(),
                 salida_hdr: Default::default(),
                 dibujo_hdr: Default::default(),
+                ajuste: Ajuste::default(),
+                entero: false,
             })
         }
     }
@@ -500,14 +559,14 @@ impl Gpu {
     ) {
         let (x, y, w, h) = caja;
         let c = Constantes {
-            filas: matriz,
+            filas: self.ajuste.en_matriz(matriz),
             tam: [
                 fuente.0 as f32,
                 fuente.1 as f32,
                 if nitidez.is_some() { 1.0 } else { 0.0 },
                 nitidez.unwrap_or(0.0),
             ],
-            dst: [w, h, 0.0, 0.0],
+            dst: [w, h, self.ajuste.gamma, if self.entero { 1.0 } else { 0.0 }],
         };
         // SAFETY: recursos propios del mismo dispositivo.
         unsafe {
@@ -680,11 +739,18 @@ impl Gpu {
         // SAFETY: destino del mismo dispositivo.
         unsafe { self.ctx.ClearRenderTargetView(rtv, &[0.0, 0.0, 0.0, 1.0]) };
         let Some(t) = &self.tex else { return };
-        let caja = formato::encajar((t.ancho, t.alto), destino);
+        let caja = if self.entero {
+            formato::encajar_entero((t.ancho, t.alto), destino)
+        } else {
+            formato::encajar((t.ancho, t.alto), destino)
+        };
         self.dibujo_hdr.set(false);
         // Extra: RTX Video (NVIDIA): la imagen RGB (la de la fluidez o la convertida ahora) pasa
-        // por el driver y se dibuja 1:1. Sin nada que hacer, sigue como siempre.
-        if let Some((v, tam, hdr)) = self.rtx_video(matriz, (t.ancho, t.alto), caja) {
+        // por el driver y se dibuja 1:1. Sin nada que hacer, sigue como siempre. Con escalado
+        // entero no: se pidió ver los píxeles tal cual, sin suavizar.
+        if !self.entero
+            && let Some((v, tam, hdr)) = self.rtx_video(matriz, (t.ancho, t.alto), caja)
+        {
             self.dibujo_hdr.set(hdr);
             // En HDR10 la imagen está en PQ: sin nitidez CAS (pensada para SDR).
             let nitidez = if hdr { None } else { self.nitidez };

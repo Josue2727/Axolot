@@ -14,6 +14,7 @@ pub mod foto;
 pub mod interpolar;
 pub mod mando;
 pub mod menu;
+pub mod opciones;
 pub mod pantalla;
 // Extra: RTX Video (NVIDIA) en el visor.
 pub mod rtx;

@@ -1392,6 +1392,39 @@ impl Settings {
     acc_int!(plus_partida_calidad, set_plus_partida_calidad, "plus/partida_calidad", 20);
     acc_float!(plus_reacciones_margen, set_plus_reacciones_margen, "plus/reacciones_margen", 18.0);
 
+    // -- Extra: opciones nuevas de Inicio, visor, controles y clips -----------
+    // Al abrir Axolot: "" o "inicio" = Inicio, "capturadora" = el visor, "ultima" = conectar
+    // a la última consola.
+    acc_string!(plus_al_abrir, set_plus_al_abrir, "plus/al_abrir");
+    acc_bool!(plus_despertar_al_abrir, set_plus_despertar_al_abrir, "plus/despertar_al_abrir", false);
+    acc_bool!(plus_inicio_ultima, set_plus_inicio_ultima, "plus/inicio_ultima", true);
+    acc_bool!(plus_inicio_clips, set_plus_inicio_clips, "plus/inicio_clips", true);
+    // La última sesión de Remote Play: id de la consola (MAC o dirección), nombre y hora unix.
+    acc_string!(plus_ultima_id, set_plus_ultima_id, "plus/ultima_id");
+    acc_string!(plus_ultima_nombre, set_plus_ultima_nombre, "plus/ultima_nombre");
+    acc_int!(plus_ultima_hora, set_plus_ultima_hora, "plus/ultima_hora", 0);
+    // Visor de capturadora.
+    acc_bool!(plus_visor_encima, set_plus_visor_encima, "plus/visor_encima", false);
+    acc_bool!(plus_visor_entero, set_plus_visor_entero, "plus/visor_entero", false);
+    // Formato de F12: "" o "png" = PNG, "jpg" = JPG.
+    acc_string!(plus_captura_formato, set_plus_captura_formato, "plus/captura_formato");
+    acc_float!(plus_brillo, set_plus_brillo, "plus/brillo", 0.0);
+    acc_float!(plus_contraste, set_plus_contraste, "plus/contraste", 1.0);
+    acc_float!(plus_gamma, set_plus_gamma, "plus/gamma", 1.0);
+    // Controles.
+    acc_bool!(plus_bateria, set_plus_bateria, "plus/bateria", true);
+    acc_bool!(plus_vibracion_otros, set_plus_vibracion_otros, "plus/vibracion_otros", true);
+    acc_int!(plus_vibracion_fuerza, set_plus_vibracion_fuerza, "plus/vibracion_fuerza", 100);
+    // Clips.
+    acc_bool!(plus_clip_sonido, set_plus_clip_sonido, "plus/clip_sonido", true);
+    // "destello", "burbuja" o "cristal" (ver chiaki_plus::clips::Sonido).
+    acc_string!(plus_clip_sonido_tipo, set_plus_clip_sonido_tipo, "plus/clip_sonido_tipo");
+    // Nombre del archivo que eligió como sonido propio (la copia está en data\sonido-clip.wav).
+    acc_string!(plus_clip_sonido_nombre, set_plus_clip_sonido_nombre, "plus/clip_sonido_nombre");
+    acc_string!(plus_clips_carpeta, set_plus_clips_carpeta, "plus/clips_carpeta");
+    acc_bool!(plus_clip_nombre, set_plus_clip_nombre, "plus/clip_nombre", false);
+    acc_int!(plus_clips_retencion, set_plus_clips_retencion, "plus/clips_retencion", 0);
+
     /// Escribe un valor tal cual (importación desde PS-WRAP: mismas claves
     /// QSettings que el C++, así que se copian 1:1).
     pub fn set_imported_value(&mut self, key: &str, value: Value) {
