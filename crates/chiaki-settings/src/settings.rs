@@ -1349,8 +1349,9 @@ impl Settings {
 
     // chiaki-plus: por defecto solo clips (las partidas completas llenaban el disco).
     acc_bool!(plus_grabar_siempre, set_plus_grabar_siempre, "plus/grabar_siempre", false);
-    acc_bool!(plus_clips, set_plus_clips, "plus/clips", true);
-    acc_bool!(plus_vertical, set_plus_vertical, "plus/vertical", true);
+    // Axolot: grabar para redes es opcional (y necesita OBS): todo apagado de entrada.
+    acc_bool!(plus_clips, set_plus_clips, "plus/clips", false);
+    acc_bool!(plus_vertical, set_plus_vertical, "plus/vertical", false);
     acc_string!(plus_vertical_encuadre, set_plus_vertical_encuadre, "plus/vertical_encuadre");
     acc_string!(plus_vertical_audio, set_plus_vertical_audio, "plus/vertical_audio");
     acc_bool!(plus_discord, set_plus_discord, "plus/discord", true);

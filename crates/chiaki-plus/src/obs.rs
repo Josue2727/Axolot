@@ -61,9 +61,42 @@ pub fn carpeta_obs() -> PathBuf {
         .join("obs-studio")
 }
 
+/// Dónde puede estar `obs64.exe`: la carpeta que guarda el instalador oficial en el
+/// registro, Archivos de programa y la versión de Steam.
+fn candidatos() -> Vec<PathBuf> {
+    const EXE: &str = r"bin\64bit\obs64.exe";
+    let mut v = Vec::new();
+    for clave in [r"SOFTWARE\OBS Studio", r"SOFTWARE\WOW6432Node\OBS Studio"] {
+        if let Ok(d) = windows_registry::LOCAL_MACHINE
+            .open(clave)
+            .and_then(|k| k.get_string(""))
+        {
+            v.push(PathBuf::from(d).join(EXE));
+        }
+    }
+    for var in ["ProgramFiles", "ProgramW6432"] {
+        if let Some(d) = std::env::var_os(var) {
+            v.push(PathBuf::from(d).join("obs-studio").join(EXE));
+        }
+    }
+    v.push(PathBuf::from(r"C:\Program Files\obs-studio").join(EXE));
+    if let Some(d) = std::env::var_os("ProgramFiles(x86)") {
+        v.push(
+            PathBuf::from(d)
+                .join(r"Steam\steamapps\common\OBS Studio")
+                .join(EXE),
+        );
+    }
+    v
+}
+
 pub fn exe() -> Option<PathBuf> {
-    let p = PathBuf::from(r"C:\Program Files\obs-studio\bin\64bit\obs64.exe");
-    p.is_file().then_some(p)
+    candidatos().into_iter().find(|p| p.is_file())
+}
+
+/// ¿Está OBS Studio instalado? Sin él no se ofrece grabar, ni los clips, ni el directo.
+pub fn instalado() -> bool {
+    exe().is_some()
 }
 
 pub fn corriendo() -> bool {
@@ -1171,6 +1204,15 @@ pub fn video_nuevo(carpeta: &Path, desde: SystemTime) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// En este equipo OBS está instalado: lo encuentra por el registro. `--ignored`.
+    #[test]
+    #[ignore]
+    fn encuentra_obs_por_el_registro() {
+        let p = candidatos();
+        assert!(p.first().is_some_and(|p| p.is_file()), "{p:?}");
+        assert!(instalado());
+    }
 
     #[test]
     fn sabe_si_un_proceso_es_de_administrador() {

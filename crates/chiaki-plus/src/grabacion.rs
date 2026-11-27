@@ -840,6 +840,7 @@ impl Estado {
         if let Some(d) = self.grabando_desde {
             let t = SystemTime::now().duration_since(d).unwrap_or_default();
             self.marcas.push((t, origen));
+            capitulo(origen, t);
         }
         let bufer = self.segundos_bufer();
         self.avisar(
@@ -1179,18 +1180,51 @@ pub fn reacciones_de(
 
 /// Configuración desde los ajustes de chiaki.
 pub fn config_de(s: &chiaki_settings::Settings) -> Config {
+    // Todo lo de grabar va con OBS: sin él queda apagado aunque el ajuste diga lo contrario.
+    let obs = crate::obs::instalado();
     Config {
-        grabar_siempre: s.plus_grabar_siempre(),
-        clips: s.plus_clips(),
+        grabar_siempre: obs && s.plus_grabar_siempre(),
+        clips: obs && s.plus_clips(),
         vertical: s.plus_vertical(),
         encuadre: Encuadre::desde(&s.plus_vertical_encuadre()).unwrap_or(Encuadre::POR_DEFECTO),
         audio: Audio::desde(&s.plus_vertical_audio()).unwrap_or(Audio::JuegoMicro),
         subtitulos: s.plus_subtitulos(),
         idioma: idioma_de(&s.plus_subtitulos_idioma()),
         resumen: s.plus_resumen(),
-        momentos: s.plus_momentos_auto(),
+        momentos: obs && s.plus_momentos_auto(),
         retencion_dias: s.plus_retencion_dias().clamp(0, 3650) as u32,
         partida_calidad: crate::comprimir::calidad_de(s.plus_partida_calidad()),
+    }
+}
+
+/// Nombre del capítulo de la grabación para un clip o una reacción en `t`.
+fn nombre_capitulo(origen: Origen, t: Duration) -> String {
+    let s = t.as_secs();
+    let (h, m, s) = (s / 3600, s / 60 % 60, s % 60);
+    let cuando = if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    };
+    match origen {
+        Origen::Manual => format!("Clip {cuando}"),
+        Origen::Reaccion => format!("Momento {cuando}"),
+    }
+}
+
+/// Marca un capítulo en la grabación de OBS (obs-websocket 5.5+, OBS 30.2+). Solo funciona
+/// con Hybrid MP4, el formato de los perfiles de Axolot; si no se puede, no pasa nada (las
+/// marcas siguen en `marcas.txt`).
+fn capitulo(origen: Origen, t: Duration) {
+    let nombre = nombre_capitulo(origen, t);
+    let r = crate::obs_ws::con(|o| {
+        o.pedir(
+            "CreateRecordChapter",
+            Some(serde_json::json!({ "chapterName": nombre })),
+        )
+    });
+    if let Err(e) = r {
+        tracing::debug!("plus: OBS no marcó el capítulo «{nombre}»: {e:?}");
     }
 }
 
@@ -1282,6 +1316,17 @@ fn nombre_reaccion(p: &std::path::Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nombres_de_capitulo() {
+        let s = Duration::from_secs;
+        assert_eq!(nombre_capitulo(Origen::Manual, s(75)), "Clip 1:15");
+        assert_eq!(
+            nombre_capitulo(Origen::Reaccion, s(3600 + 62)),
+            "Momento 1:01:02"
+        );
+        assert_eq!(nombre_capitulo(Origen::Manual, s(5)), "Clip 0:05");
+    }
 
     #[test]
     fn nombra_los_clips_automaticos() {
