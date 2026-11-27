@@ -81,6 +81,13 @@ pub struct AppShell {
 
 impl AppShell {
     pub fn new(backend: Backend, cx: &mut Context<Self>) -> Self {
+        crate::theme::usar(
+            &backend
+                .settings()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .plus_tema(),
+        );
         let rail_focus = (0..Route::nav_items().len()).map(|_| cx.focus_handle()).collect();
         // FAKE-Stream-Smoke (StreamView-Agent): mit `CHIAKI_UI_FAKE_STREAM=1`
         // startet die App direkt in der Stream-Ansicht (Testpattern ohne
@@ -449,14 +456,14 @@ impl Render for AppShell {
         // ihren Bereich selbst; außerhalb des Streams BG + Swoosh-Artwork).
         let gpu_stream = cx.has_global::<crate::pages::stream::state::StreamUiState>()
             && cx.global::<crate::pages::stream::state::StreamUiState>().gpu_active();
-        let shell_bg = if gpu_stream { gpui::transparent_black() } else { theme::BG };
+        let shell_bg = if gpu_stream { gpui::transparent_black() } else { theme::bg() };
         div()
             .id("shell")
             .size_full()
             .flex()
             .flex_row()
             .bg(shell_bg)
-            .text_color(theme::TEXT_PRIMARY)
+            .text_color(theme::text_primary())
             .font_family(theme::FONT_FAMILY)
             .text_size(px(theme::SIZE_BODY))
             .key_context("Shell")
@@ -532,13 +539,13 @@ impl AppShell {
                     .px(px(theme::SP_3))
                     .h(px(40.0))
                     .rounded(px(theme::RADIUS_MD))
-                    .text_color(if active { theme::TEXT_PRIMARY } else { theme::TEXT_SECONDARY })
+                    .text_color(if active { theme::text_primary() } else { theme::text_secondary() })
                     .cursor_pointer()
-                    .hover(|s| s.bg(theme::SURFACE2).text_color(theme::TEXT_PRIMARY))
+                    .hover(|s| s.bg(theme::surface2()).text_color(theme::text_primary()))
                     .child(icons::icon(
                         icon,
                         18.0,
-                        if active { theme::ACCENT_SOFT } else { theme::TEXT_SECONDARY },
+                        if active { theme::accent_soft() } else { theme::text_secondary() },
                     ))
                     .child(
                         div()
@@ -547,7 +554,7 @@ impl AppShell {
                             .child(label),
                     );
                 let row = if active {
-                    row.bg(theme::ACCENT)
+                    row.bg(theme::accent())
                 } else {
                     row
                 };
@@ -569,7 +576,7 @@ impl AppShell {
             .px(px(theme::SP_4))
             .pt(px(theme::SP_5))
             .pb(px(theme::SP_4))
-            .bg(theme::SIDEBAR)
+            .bg(theme::sidebar())
             .border_r_1()
             .border_color(theme::HAIRLINE)
             // Logo-Block.
@@ -595,13 +602,13 @@ impl AppShell {
                                 div()
                                     .text_size(px(20.0))
                                     .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
-                                    .text_color(theme::ACCENT_SOFT)
+                                    .text_color(theme::accent_soft())
                                     .child("AXOLOT"),
                             )
                             .child(
                                 div()
                                     .text_size(px(theme::SIZE_CAPTION))
-                                    .text_color(theme::TEXT_SECONDARY)
+                                    .text_color(theme::text_secondary())
                                     .child("PS Remote Play Client"),
                             ),
                     ),
@@ -618,13 +625,13 @@ impl AppShell {
                         div()
                             .text_size(px(theme::SIZE_BODY))
                             .font_weight(FontWeight(theme::WEIGHT_TITLE))
-                            .text_color(theme::TEXT_PRIMARY)
+                            .text_color(theme::text_primary())
                             .child("Play Anywhere"),
                     )
                     .child(
                         div()
                             .text_size(px(theme::SIZE_CAPTION))
-                            .text_color(theme::TEXT_DISABLED)
+                            .text_color(theme::text_disabled())
                             .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
                     ),
             )

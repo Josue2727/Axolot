@@ -1357,6 +1357,8 @@ impl Settings {
     acc_string!(plus_discord_app_id, set_plus_discord_app_id, "plus/discord_app_id");
     acc_string!(plus_discord_juego, set_plus_discord_juego, "plus/discord_juego");
     acc_string!(plus_upscaler, set_plus_upscaler, "plus/upscaler");
+    // Axolot: tema de color de la interfaz (id de chiaki_ui::theme; vacío = el de por defecto).
+    acc_string!(plus_tema, set_plus_tema, "plus/tema");
     acc_float!(plus_nitidez, set_plus_nitidez, "plus/nitidez", 0.2);
     acc_float!(plus_viveza, set_plus_viveza, "plus/viveza", 0.15);
     acc_bool!(plus_atajos_mando, set_plus_atajos_mando, "plus/atajos_mando", true);

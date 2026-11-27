@@ -138,7 +138,7 @@ impl RenderOnce for ModalLayer {
         div()
             .absolute()
             .inset_0()
-            .bg(theme::BACKDROP)
+            .bg(theme::backdrop())
             .flex()
             .items_center()
             .justify_center()
@@ -159,7 +159,7 @@ impl RenderOnce for ModalLayer {
                     .flex_col()
                     .gap_4()
                     .rounded(px(theme::RADIUS_LG))
-                    .bg(theme::SURFACE)
+                    .bg(theme::surface())
                     .border_1()
                     .border_color(theme::OUTLINE)
                     .p(px(theme::SP_6))
@@ -173,13 +173,13 @@ impl RenderOnce for ModalLayer {
                         div()
                             .text_size(px(theme::SIZE_TITLE))
                             .font_weight(gpui::FontWeight(theme::WEIGHT_TITLE))
-                            .text_color(theme::TEXT_PRIMARY)
+                            .text_color(theme::text_primary())
                             .child(self.view.title),
                     )
                     .child(
                         div()
                             .text_size(px(theme::SIZE_BODY))
-                            .text_color(theme::TEXT_SECONDARY)
+                            .text_color(theme::text_secondary())
                             .child(self.view.body),
                     )
                     .child(

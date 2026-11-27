@@ -31,12 +31,12 @@ pub enum ButtonVariant {
 /// Interne Farb-Auswahl (pub(crate) für Tests).
 pub(crate) fn variant_colors(variant: ButtonVariant, disabled: bool) -> (Hsla, Hsla, Hsla) {
     if disabled {
-        return (theme::SURFACE2, theme::TEXT_DISABLED, theme::HAIRLINE);
+        return (theme::surface2(), theme::text_disabled(), theme::HAIRLINE);
     }
     match variant {
-        ButtonVariant::Primary => (theme::ACCENT, gpui::black(), gpui::black().opacity(0.2)),
-        ButtonVariant::Ghost => (gpui::transparent_black(), theme::TEXT_PRIMARY, theme::HAIRLINE),
-        ButtonVariant::Danger => (theme::DANGER, gpui::black(), gpui::black().opacity(0.2)),
+        ButtonVariant::Primary => (theme::accent(), gpui::black(), gpui::black().opacity(0.2)),
+        ButtonVariant::Ghost => (gpui::transparent_black(), theme::text_primary(), theme::HAIRLINE),
+        ButtonVariant::Danger => (theme::danger(), gpui::black(), gpui::black().opacity(0.2)),
     }
 }
 
@@ -97,8 +97,8 @@ impl RenderOnce for Button {
         let (bg, fg, line) = variant_colors(self.variant, self.disabled);
         let hover_bg = match self.variant {
             ButtonVariant::Primary => theme::accent_hover(),
-            ButtonVariant::Ghost => theme::SURFACE2,
-            ButtonVariant::Danger => Hsla { l: (theme::DANGER.l + 0.08).min(1.0), ..theme::DANGER },
+            ButtonVariant::Ghost => theme::surface2(),
+            ButtonVariant::Danger => Hsla { l: (theme::danger().l + 0.08).min(1.0), ..theme::danger() },
         };
 
         div()
@@ -137,7 +137,7 @@ impl RenderOnce for Button {
                     }))
             })
             .when_some(self.focus, |el, fh| {
-                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::ACCENT))
+                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
             })
             .child(self.label)
     }
@@ -198,11 +198,11 @@ impl IconButton {
 impl RenderOnce for IconButton {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let (bg, tint) = if self.active {
-            (Hsla { a: 0.14, ..theme::ACCENT }, theme::TEXT_PRIMARY)
+            (Hsla { a: 0.14, ..theme::accent() }, theme::text_primary())
         } else {
-            (gpui::transparent_black(), theme::TEXT_SECONDARY)
+            (gpui::transparent_black(), theme::text_secondary())
         };
-        let hover_bg = theme::SURFACE2;
+        let hover_bg = theme::surface2();
         let icon = icons::icon(self.icon_path, 22.0, tint);
 
         div()
@@ -222,7 +222,7 @@ impl RenderOnce for IconButton {
                 el.on_click(move |ev, window, cx| handler(ev, window, cx))
             })
             .when_some(self.focus, |el, fh| {
-                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::ACCENT))
+                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
             })
             // Tooltip-artiges Label unter dem Icon (Spec: „Keine Icons ohne Label").
             // nowrap: Die feste Kachel (56/40 px) darf das Label nicht

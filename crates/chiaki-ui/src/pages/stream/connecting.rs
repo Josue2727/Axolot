@@ -33,7 +33,7 @@ pub fn view(
     div()
         .absolute()
         .inset_0()
-        .bg(theme::BG)
+        .bg(theme::bg())
         .flex()
         .flex_col()
         .items_center()
@@ -43,13 +43,13 @@ pub fn view(
             div()
                 .text_size(px(theme::SIZE_DISPLAY))
                 .font_weight(gpui::FontWeight(theme::WEIGHT_DISPLAY))
-                .text_color(theme::TEXT_PRIMARY)
+                .text_color(theme::text_primary())
                 .child(format!("Connecting to {}", snap.host_label)),
         )
         .child(
             div()
                 .text_size(px(theme::SIZE_BODY))
-                .text_color(theme::TEXT_SECONDARY)
+                .text_color(theme::text_secondary())
                 .child(status),
         )
         .child(
@@ -63,7 +63,7 @@ pub fn view(
         .children(if snap.fake {
             vec![div()
                 .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::TEXT_DISABLED)
+                .text_color(theme::text_disabled())
                 .child("FAKE mode (CHIAKI_UI_FAKE_STREAM) — no real console".to_string())
                 .into_any_element()]
         } else {
@@ -79,10 +79,10 @@ pub fn view(
 
 fn station_row(index: usize, label: &str, state: StageState) -> gpui::AnyElement {
     let (dot_color, text_color, suffix) = match state {
-        StageState::Pending => (theme::TEXT_DISABLED, theme::TEXT_DISABLED, ""),
-        StageState::Active => (theme::ACCENT, theme::TEXT_PRIMARY, " …"),
-        StageState::Done => (theme::SUCCESS, theme::TEXT_PRIMARY, ""),
-        StageState::Failed => (theme::DANGER, theme::DANGER, " — failed"),
+        StageState::Pending => (theme::text_disabled(), theme::text_disabled(), ""),
+        StageState::Active => (theme::accent(), theme::text_primary(), " …"),
+        StageState::Done => (theme::success(), theme::text_primary(), ""),
+        StageState::Failed => (theme::danger(), theme::danger(), " — failed"),
     };
     div()
         .flex()
@@ -91,7 +91,7 @@ fn station_row(index: usize, label: &str, state: StageState) -> gpui::AnyElement
         .px(px(theme::SP_3))
         .py(px(theme::SP_2))
         .rounded(px(theme::RADIUS_MD))
-        .bg(theme::SURFACE)
+        .bg(theme::surface())
         .border_1()
         .border_color(if state == StageState::Active {
             theme::OUTLINE

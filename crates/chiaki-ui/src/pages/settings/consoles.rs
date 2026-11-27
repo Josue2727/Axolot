@@ -186,13 +186,13 @@ fn registered_host_row(
             div()
                 .text_size(px(theme::SIZE_BODY))
                 .font_weight(gpui::FontWeight(theme::WEIGHT_HEADLINE))
-                .text_color(theme::TEXT_PRIMARY)
+                .text_color(theme::text_primary())
                 .child(name.clone()),
         )
         .child(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::TEXT_DISABLED)
+                .text_color(theme::text_disabled())
                 .child(sub.clone()),
         );
 
@@ -209,7 +209,7 @@ fn registered_host_row(
                     div()
                         .text_size(px(10.0))
                         .font_weight(gpui::FontWeight(theme::WEIGHT_CAPTION))
-                        .text_color(theme::TEXT_SECONDARY)
+                        .text_color(theme::text_secondary())
                         .child("AUTO-CONNECT"),
                 )
                 .child(
@@ -289,7 +289,7 @@ fn rename_row(
         .child(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::TEXT_SECONDARY)
+                .text_color(theme::text_secondary())
                 .child(format!("Rename \u{201C}{name}\u{201D} (current key stays, only the display name changes)")),
         )
         .child(
@@ -352,7 +352,7 @@ fn unhide_row(text: String, mac: HostMac) -> gpui::AnyElement {
 
     let left = div()
         .text_size(px(theme::SIZE_BODY))
-        .text_color(theme::TEXT_SECONDARY)
+        .text_color(theme::text_secondary())
         .child(text);
     let button = Button::new(
         gpui::ElementId::Name(format!("host-unhide-{}", mac.to_hex_string()).into()),
@@ -374,7 +374,7 @@ fn manual_host_row(text: String, id: i32) -> gpui::AnyElement {
 
     let left = div()
         .text_size(px(theme::SIZE_BODY))
-        .text_color(theme::TEXT_SECONDARY)
+        .text_color(theme::text_secondary())
         .child(text);
     let button = Button::new(gpui::ElementId::Name(format!("manual-remove-{id}").into()), "Remove")
         .variant(ButtonVariant::Danger)
@@ -408,7 +408,7 @@ fn add_manual_host_row(
         .child(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::TEXT_SECONDARY)
+                .text_color(theme::text_secondary())
                 .child("Add manual host: address + registered console"),
         )
         .child(

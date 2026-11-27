@@ -130,7 +130,7 @@ impl RenderOnce for Select {
             .id(self.id)
             .relative()
             .when_some(self.focus, |el, fh| {
-                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::ACCENT))
+                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
             })
             .child(
                 // Trigger
@@ -143,18 +143,18 @@ impl RenderOnce for Select {
                     .px(px(theme::SP_3))
                     .py(px(theme::SP_2))
                     .rounded(px(theme::RADIUS_SM))
-                    .bg(theme::SURFACE2)
+                    .bg(theme::surface2())
                     .border_1()
-                    .border_color(if open { theme::ACCENT } else { theme::HAIRLINE })
+                    .border_color(if open { theme::accent() } else { theme::HAIRLINE })
                     .text_color(if self.disabled {
-                        theme::TEXT_DISABLED
+                        theme::text_disabled()
                     } else {
-                        theme::TEXT_PRIMARY
+                        theme::text_primary()
                     })
                     .text_size(px(theme::SIZE_BODY))
                     .cursor_pointer()
                     .when(!self.disabled, |el| {
-                        el.hover(move |s| s.border_color(theme::ACCENT))
+                        el.hover(move |s| s.border_color(theme::accent()))
                             .active(move |s| s.opacity(motion::PRESS_OPACITY))
                             .on_click(move |_, window, cx| {
                                 if let Some(cb) = on_open_change_trigger.as_ref() {
@@ -166,7 +166,7 @@ impl RenderOnce for Select {
                     .child(icons::icon(
                         icons::paths::CHEVRON_DOWN,
                         14.0,
-                        theme::TEXT_SECONDARY,
+                        theme::text_secondary(),
                     )),
             )
             .when(open, |el| {
@@ -180,7 +180,7 @@ impl RenderOnce for Select {
                         .max_h(px(320.0))
                         .overflow_y_scroll()
                         .rounded(px(theme::RADIUS_MD))
-                        .bg(theme::SURFACE)
+                        .bg(theme::surface())
                         .border_1()
                         .border_color(theme::OUTLINE)
                         .shadow(vec![gpui::BoxShadow {
@@ -208,9 +208,9 @@ impl RenderOnce for Select {
                                 .py(px(theme::SP_2))
                                 .text_size(px(theme::SIZE_BODY))
                                 .text_color(if is_selected {
-                                    theme::TEXT_PRIMARY
+                                    theme::text_primary()
                                 } else {
-                                    theme::TEXT_SECONDARY
+                                    theme::text_secondary()
                                 })
                                 .bg(if is_selected {
                                     gpui::black().opacity(0.25)
@@ -218,7 +218,7 @@ impl RenderOnce for Select {
                                     gpui::transparent_black()
                                 })
                                 .cursor_pointer()
-                                .hover(move |s| s.bg(theme::SURFACE2))
+                                .hover(move |s| s.bg(theme::surface2()))
                                 .on_click(move |_: &ClickEvent, window, cx| {
                                     if let Some(cb) = on_select.as_ref() {
                                         cb(&opt.value, window, cx);
@@ -232,7 +232,7 @@ impl RenderOnce for Select {
                                     row.child(icons::icon(
                                         icons::paths::CHECK,
                                         14.0,
-                                        theme::ACCENT,
+                                        theme::accent(),
                                     ))
                                 })
                         })),

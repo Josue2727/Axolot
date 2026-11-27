@@ -38,6 +38,24 @@ pub(crate) fn sections(
     let whisper = chiaki_plus::subtitulos::disponible().is_some();
     drop(s);
 
+    let mut apariencia = Section::new("Appearance");
+    apariencia.push(select_row(
+        "plus-tema",
+        "Tema de color",
+        Some("Colores de toda la app; se aplican al momento"),
+        "tema color colores apariencia theme paleta vice azulejo",
+        true,
+        crate::theme::paletas()
+            .iter()
+            .map(|p| SelectOption::new(p.id, p.nombre))
+            .collect(),
+        crate::theme::actual().id,
+        |v, s| {
+            crate::theme::usar(v);
+            s.set_plus_tema(v.to_string());
+        },
+    ));
+
     let mut grabacion = Section::new("Recording (OBS)");
     grabacion.push(toggle_row(
         "plus-grabar-siempre",
@@ -395,7 +413,7 @@ pub(crate) fn sections(
         mando_remoto,
     ));
 
-    vec![grabacion, presencia, imagen, mando]
+    vec![apariencia, grabacion, presencia, imagen, mando]
 }
 
 fn chiaki_plus_apagado(upscaler: &str) -> bool {

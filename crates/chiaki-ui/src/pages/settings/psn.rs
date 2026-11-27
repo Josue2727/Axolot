@@ -167,10 +167,10 @@ fn info_row_status(connected: bool, expiry: String, account: String) -> super::S
     let dot = div()
         .size(px(8.0))
         .rounded_full()
-        .bg(if connected { theme::SUCCESS } else { theme::WARN });
+        .bg(if connected { theme::success() } else { theme::warn() });
     let text = div()
         .text_size(px(theme::SIZE_BODY))
-        .text_color(theme::TEXT_PRIMARY)
+        .text_color(theme::text_primary())
         .child(if connected {
             "PSN account connected".to_string()
         } else {
@@ -185,7 +185,7 @@ fn info_row_status(connected: bool, expiry: String, account: String) -> super::S
     };
     let detail = div()
         .text_size(px(theme::SIZE_CAPTION))
-        .text_color(theme::TEXT_SECONDARY)
+        .text_color(theme::text_secondary())
         .child(detail);
 
     super::custom_row(

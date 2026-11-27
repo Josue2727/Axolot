@@ -300,14 +300,14 @@ fn row_text(label: &str, subtitle: Option<&str>) -> (gpui::Div, String) {
         .child(
             div()
                 .text_size(px(theme::SIZE_BODY))
-                .text_color(theme::TEXT_PRIMARY)
+                .text_color(theme::text_primary())
                 .child(label.to_string()),
         );
     if let Some(sub) = subtitle {
         col = col.child(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::TEXT_SECONDARY)
+                .text_color(theme::text_secondary())
                 .child(sub.to_string()),
         );
     }
@@ -370,13 +370,13 @@ pub(crate) fn inactive_with(mut row: SRow, hint: String, reason: &'static str) -
                 .child(
                     div()
                         .text_size(px(theme::SIZE_CAPTION))
-                        .text_color(theme::WARN)
+                        .text_color(theme::warn())
                         .child("Rust: inactive"),
                 )
                 .child(
                     div()
                         .text_size(px(theme::SIZE_CAPTION))
-                        .text_color(theme::TEXT_SECONDARY)
+                        .text_color(theme::text_secondary())
                         .child(hint),
                 ),
         )
@@ -648,7 +648,7 @@ pub(crate) fn slider_row(
                 div()
                     .min_w(px(150.0))
                     .text_size(px(theme::SIZE_CAPTION))
-                    .text_color(theme::TEXT_SECONDARY)
+                    .text_color(theme::text_secondary())
                     .child(value_text),
             )
             .into_any_element(),
@@ -723,7 +723,7 @@ pub(crate) fn info_row(text: &str, tags: &str) -> SRow {
         visible: true,
         element: div()
             .text_size(px(theme::SIZE_CAPTION))
-            .text_color(theme::TEXT_SECONDARY)
+            .text_color(theme::text_secondary())
             .child(text.to_string())
             .into_any_element(),
         inactive: None,
@@ -902,7 +902,7 @@ fn build_children(
             .child(
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
-                    .text_color(theme::TEXT_SECONDARY)
+                    .text_color(theme::text_secondary())
                     .child(format!(
                         "{hits} result{} for \u{201C}{}\u{201D}",
                         if hits == 1 { "" } else { "s" },
@@ -918,7 +918,7 @@ fn build_children(
         top = top.child(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::TEXT_SECONDARY)
+                .text_color(theme::text_secondary())
                 .child(CATEGORIES[category].to_string()),
         );
     }
@@ -936,13 +936,13 @@ fn build_children(
                 .py(px(theme::SP_2 + 2.0))
                 .rounded(px(theme::RADIUS_SM))
                 .text_size(px(theme::SIZE_BODY))
-                .text_color(if active { theme::TEXT_PRIMARY } else { theme::TEXT_SECONDARY })
+                .text_color(if active { theme::text_primary() } else { theme::text_secondary() })
                 .bg(if active {
-                    theme::ACCENT.opacity(0.16)
+                    theme::accent().opacity(0.16)
                 } else {
                     gpui::transparent_black()
                 })
-                .hover(|s| s.bg(theme::SURFACE2))
+                .hover(|s| s.bg(theme::surface2()))
                 .cursor_pointer()
                 .child(cat.to_string())
                 .on_click(cx.listener(move |_, _ev, _window, cx| {
@@ -1052,7 +1052,7 @@ fn key_capture_overlay(
         .id("key-capture-layer")
         .absolute()
         .inset_0()
-        .bg(theme::BACKDROP)
+        .bg(theme::backdrop())
         .flex()
         .items_center()
         .justify_center()
@@ -1088,7 +1088,7 @@ fn key_capture_overlay(
                 .flex_col()
                 .gap(px(theme::SP_2))
                 .rounded(px(theme::RADIUS_LG))
-                .bg(theme::SURFACE2)
+                .bg(theme::surface2())
                 .border_1()
                 .border_color(theme::OUTLINE)
                 .p(px(theme::SP_4))
@@ -1096,13 +1096,13 @@ fn key_capture_overlay(
                     div()
                         .text_size(px(theme::SIZE_HEADLINE))
                         .font_weight(gpui::FontWeight(theme::WEIGHT_HEADLINE))
-                        .text_color(theme::TEXT_PRIMARY)
+                        .text_color(theme::text_primary())
                         .child("Key Capture"),
                 )
                 .child(
                     div()
                         .text_size(px(theme::SIZE_BODY))
-                        .text_color(theme::TEXT_SECONDARY)
+                        .text_color(theme::text_secondary())
                         .child(
                             "Press any key to configure the button, or click outside to cancel.",
                         ),

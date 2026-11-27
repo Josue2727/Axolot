@@ -607,13 +607,13 @@ pub(crate) fn console_tile(
                 .size_full()
                 .p(px(theme::SP_4))
                 .rounded(px(theme::RADIUS_LG))
-                .bg(theme::SURFACE)
+                .bg(theme::surface())
                 .border_1()
                 .border_color(theme::HAIRLINE)
                 .cursor_pointer()
-                .hover(|s| s.bg(theme::SURFACE2))
+                .hover(|s| s.bg(theme::surface2()))
                 .track_focus(&focus)
-                .focus(|s| s.border_2().border_color(theme::ACCENT))
+                .focus(|s| s.border_2().border_color(theme::accent()))
                 .on_click(cx.listener(move |shell, _ev, _window, cx| {
                     connect_entry(shell, &click_entry, cx)
                 }))
@@ -646,7 +646,7 @@ pub(crate) fn console_tile(
                                 .whitespace_nowrap()
                                 .text_size(px(theme::SIZE_HEADLINE))
                                 .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                .text_color(theme::TEXT_PRIMARY)
+                                .text_color(theme::text_primary())
                                 .child(entry.name.clone()),
                         )
                         .child(
@@ -654,7 +654,7 @@ pub(crate) fn console_tile(
                                 .overflow_hidden()
                                 .whitespace_nowrap()
                                 .text_size(px(theme::SIZE_CAPTION))
-                                .text_color(theme::TEXT_SECONDARY)
+                                .text_color(theme::text_secondary())
                                 .child(direccion),
                         )
                         .children(entry.running_app.clone().map(|app| {
@@ -663,13 +663,13 @@ pub(crate) fn console_tile(
                                 .items_center()
                                 .gap_1()
                                 .min_w_0()
-                                .child(icons::icon(icons::paths::PULSE, 12.0, theme::SUCCESS))
+                                .child(icons::icon(icons::paths::PULSE, 12.0, theme::success()))
                                 .child(
                                     div()
                                         .overflow_hidden()
                                         .whitespace_nowrap()
                                         .text_size(px(theme::SIZE_CAPTION))
-                                        .text_color(theme::TEXT_PRIMARY)
+                                        .text_color(theme::text_primary())
                                         .child(app),
                                 )
                         })),
@@ -733,13 +733,13 @@ pub fn page(
                 div()
                     .text_size(px(theme::SIZE_HERO))
                     .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
-                    .text_color(theme::TEXT_PRIMARY)
+                    .text_color(theme::text_primary())
                     .child("Home"),
             )
             .child(
                 div()
                     .text_size(px(theme::SIZE_BODY))
-                    .text_color(theme::TEXT_SECONDARY)
+                    .text_color(theme::text_secondary())
                     .child("Welcome back! Your games are closer than you think."),
             )
             .into_any_element(),
@@ -823,19 +823,19 @@ pub fn page(
                         .flex()
                         .items_center()
                         .gap_2()
-                        .child(icons::icon(icons::paths::PULSE, 16.0, theme::ACCENT_SOFT))
+                        .child(icons::icon(icons::paths::PULSE, 16.0, theme::accent_soft()))
                         .child(
                             div()
                                 .text_size(px(theme::SIZE_TITLE))
                                 .font_weight(FontWeight(theme::WEIGHT_TITLE))
-                                .text_color(theme::TEXT_PRIMARY)
+                                .text_color(theme::text_primary())
                                 .child("Quick Actions"),
                         ),
                 )
                 .child(
                     div()
                         .text_size(px(theme::SIZE_CAPTION))
-                        .text_color(theme::TEXT_SECONDARY)
+                        .text_color(theme::text_secondary())
                         .child("Get started or manage your remote play setup."),
                 )
                 .into_any_element(),
@@ -928,7 +928,7 @@ pub fn page(
             .child(
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
-                    .text_color(theme::TEXT_DISABLED)
+                    .text_color(theme::text_disabled())
                     .child("Enter — Connect · Right-click — Console actions"),
             )
             .into_any_element(),
@@ -958,11 +958,11 @@ fn action_card(
         .w(px(300.0))
         .p(px(theme::SP_4))
         .rounded(px(theme::RADIUS_LG))
-        .bg(theme::SURFACE)
+        .bg(theme::surface())
         .border_1()
-        .border_color(if primary { theme::ACCENT } else { theme::HAIRLINE })
+        .border_color(if primary { theme::accent() } else { theme::HAIRLINE })
         .cursor_pointer()
-        .hover(|s| s.bg(theme::SURFACE2))
+        .hover(|s| s.bg(theme::surface2()))
         .track_focus(&focus)
         .on_click(on_click)
         .child(
@@ -972,10 +972,10 @@ fn action_card(
                 .justify_center()
                 .size(px(44.0))
                 .rounded(px(theme::RADIUS_MD))
-                .bg(theme::SURFACE2)
+                .bg(theme::surface2())
                 .border_1()
                 .border_color(theme::HAIRLINE)
-                .child(icons::icon(icon, 20.0, theme::ACCENT_SOFT)),
+                .child(icons::icon(icon, 20.0, theme::accent_soft())),
         )
         .child(
             div()
@@ -988,17 +988,17 @@ fn action_card(
                     div()
                         .text_size(px(theme::SIZE_HEADLINE))
                         .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                        .text_color(theme::TEXT_PRIMARY)
+                        .text_color(theme::text_primary())
                         .child(title.to_string()),
                 )
                 .child(
                     div()
                         .text_size(px(theme::SIZE_CAPTION))
-                        .text_color(theme::TEXT_SECONDARY)
+                        .text_color(theme::text_secondary())
                         .child(desc.to_string()),
                 ),
         )
-        .child(icons::icon(icons::paths::CHEVRON_RIGHT, 16.0, theme::TEXT_SECONDARY))
+        .child(icons::icon(icons::paths::CHEVRON_RIGHT, 16.0, theme::text_secondary()))
         .into_any_element()
 }
 
@@ -1018,12 +1018,12 @@ fn sessions_and_tips_row() -> gpui::AnyElement {
                             .flex()
                             .items_center()
                             .gap_2()
-                            .child(icons::icon(icons::paths::CLOCK, 16.0, theme::ACCENT_SOFT))
+                            .child(icons::icon(icons::paths::CLOCK, 16.0, theme::accent_soft()))
                             .child(
                                 div()
                                     .text_size(px(theme::SIZE_HEADLINE))
                                     .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                    .text_color(theme::TEXT_PRIMARY)
+                                    .text_color(theme::text_primary())
                                     .child("Recent Sessions"),
                             ),
                     )
@@ -1042,19 +1042,19 @@ fn sessions_and_tips_row() -> gpui::AnyElement {
                             .child(icons::icon(
                                 icons::paths::CONSOLE,
                                 28.0,
-                                theme::TEXT_DISABLED,
+                                theme::text_disabled(),
                             ))
                             .child(
                                 div()
                                     .text_size(px(theme::SIZE_HEADLINE))
                                     .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                    .text_color(theme::TEXT_PRIMARY)
+                                    .text_color(theme::text_primary())
                                     .child("No recent sessions"),
                             )
                             .child(
                                 div()
                                     .text_size(px(theme::SIZE_CAPTION))
-                                    .text_color(theme::TEXT_SECONDARY)
+                                    .text_color(theme::text_secondary())
                                     .child(
                                         "Your play history will appear here once you connect.",
                                     ),
@@ -1074,13 +1074,13 @@ fn sessions_and_tips_row() -> gpui::AnyElement {
                             .child(icons::icon(
                                 icons::paths::LIGHTBULB,
                                 16.0,
-                                theme::ACCENT_SOFT,
+                                theme::accent_soft(),
                             ))
                             .child(
                                 div()
                                     .text_size(px(theme::SIZE_HEADLINE))
                                     .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                    .text_color(theme::TEXT_PRIMARY)
+                                    .text_color(theme::text_primary())
                                     .child("Tips & Guides"),
                             ),
                     )
@@ -1106,13 +1106,13 @@ fn sessions_and_tips_row() -> gpui::AnyElement {
                                         div()
                                             .text_size(px(theme::SIZE_BODY))
                                             .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                            .text_color(theme::TEXT_PRIMARY)
+                                            .text_color(theme::text_primary())
                                             .child("Get the best experience"),
                                     )
                                     .child(
                                         div()
                                             .text_size(px(theme::SIZE_CAPTION))
-                                            .text_color(theme::TEXT_SECONDARY)
+                                            .text_color(theme::text_secondary())
                                             .child(
                                                 "Use a wired connection or 5 GHz Wi-Fi for \
                                                  lower latency and smoother gameplay.",
@@ -1145,13 +1145,13 @@ fn hero_card(
             .flex()
             .items_center()
             .gap_2()
-            .child(icons::icon(icon, 14.0, theme::TEXT_SECONDARY))
+            .child(icons::icon(icon, 14.0, theme::text_secondary()))
             .child(
                 div()
                     .overflow_hidden()
                     .whitespace_nowrap()
                     .text_size(px(theme::SIZE_CAPTION))
-                    .text_color(theme::TEXT_SECONDARY)
+                    .text_color(theme::text_secondary())
                     .child(text),
             )
     };
@@ -1194,7 +1194,7 @@ fn hero_card(
                                         .whitespace_nowrap()
                                         .text_size(px(theme::SIZE_DISPLAY))
                                         .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
-                                        .text_color(theme::TEXT_PRIMARY)
+                                        .text_color(theme::text_primary())
                                         .child(entry.name.clone()),
                                 )
                                 .child(
@@ -1257,7 +1257,7 @@ fn hero_card(
                                         .border_1()
                                         .border_color(theme::HAIRLINE)
                                         .cursor_pointer()
-                                        .hover(|s| s.bg(theme::SURFACE2))
+                                        .hover(|s| s.bg(theme::surface2()))
                                         .on_click(cx.listener(
                                             move |shell, _ev, _window, cx| {
                                                 open_host_menu(shell, &menu_entry_kebab, cx)
@@ -1266,7 +1266,7 @@ fn hero_card(
                                         .child(icons::icon(
                                             icons::paths::MORE,
                                             16.0,
-                                            theme::TEXT_SECONDARY,
+                                            theme::text_secondary(),
                                         )),
                                 )
                                 .child(
@@ -1274,7 +1274,7 @@ fn hero_card(
                                         .w(px(150.0))
                                         .italic()
                                         .text_size(px(theme::SIZE_HEADLINE))
-                                        .text_color(theme::TEXT_SECONDARY)
+                                        .text_color(theme::text_secondary())
                                         .child("“Great games travel further.”"),
                                 ),
                         ),

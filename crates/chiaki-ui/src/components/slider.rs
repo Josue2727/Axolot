@@ -100,7 +100,7 @@ impl RenderOnce for Slider {
             .w(px(track_w + 16.0))
             .h(px(24.0))
             .when_some(self.focus, |el, fh| {
-                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::ACCENT))
+                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
             })
             .child(
                 div()
@@ -108,7 +108,7 @@ impl RenderOnce for Slider {
                     .w(px(track_w))
                     .h(px(6.0))
                     .rounded_full()
-                    .bg(theme::SURFACE2)
+                    .bg(theme::surface2())
                     .border_1()
                     .border_color(theme::HAIRLINE)
                     .when(!disabled, |el| {
@@ -144,7 +144,7 @@ impl RenderOnce for Slider {
                             .h_full()
                             .w(px(fraction * track_w))
                             .rounded_full()
-                            .bg(if disabled { theme::TEXT_DISABLED } else { theme::ACCENT }),
+                            .bg(if disabled { theme::text_disabled() } else { theme::accent() }),
                     )
                     .child(
                         div()
@@ -153,9 +153,9 @@ impl RenderOnce for Slider {
                             .top(px(-5.0))
                             .size(px(16.0))
                             .rounded_full()
-                            .bg(if disabled { theme::TEXT_DISABLED } else { gpui::white() })
+                            .bg(if disabled { theme::text_disabled() } else { gpui::white() })
                             .border_2()
-                            .border_color(if disabled { theme::SURFACE } else { theme::ACCENT }),
+                            .border_color(if disabled { theme::surface() } else { theme::accent() }),
                     ),
             )
     }

@@ -197,16 +197,16 @@ pub fn page(
                     .px(px(theme::SP_3))
                     .py(px(theme::SP_2))
                     .rounded(px(theme::RADIUS_SM))
-                    .bg(if active { theme::SURFACE2 } else { theme::SURFACE })
+                    .bg(if active { theme::surface2() } else { theme::surface() })
                     .border_1()
-                    .border_color(if active { theme::ACCENT } else { theme::HAIRLINE })
+                    .border_color(if active { theme::accent() } else { theme::HAIRLINE })
                     .child(if done {
-                        icons::icon(icons::paths::CHECK, 14.0, theme::SUCCESS).into_any_element()
+                        icons::icon(icons::paths::CHECK, 14.0, theme::success()).into_any_element()
                     } else {
                         div()
                             .text_size(px(theme::SIZE_CAPTION))
                             .font_weight(FontWeight(theme::WEIGHT_CAPTION))
-                            .text_color(if active { theme::ACCENT } else { theme::TEXT_DISABLED })
+                            .text_color(if active { theme::accent() } else { theme::text_disabled() })
                             .child(format!("{}", i + 1))
                             .into_any_element()
                     })
@@ -219,9 +219,9 @@ pub fn page(
                                 theme::WEIGHT_BODY
                             }))
                             .text_color(if active || done {
-                                theme::TEXT_PRIMARY
+                                theme::text_primary()
                             } else {
-                                theme::TEXT_SECONDARY
+                                theme::text_secondary()
                             })
                             .child(step_label.to_string()),
                     )
@@ -306,11 +306,11 @@ fn step_target(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
         let is_selected = selected == target;
         let (bg, border) = if is_selected {
             (
-                gpui::Hsla { a: 0.14, ..theme::ACCENT },
-                gpui::Hsla { a: 0.6, ..theme::ACCENT },
+                gpui::Hsla { a: 0.14, ..theme::accent() },
+                gpui::Hsla { a: 0.6, ..theme::accent() },
             )
         } else {
-            (theme::SURFACE2, theme::HAIRLINE)
+            (theme::surface2(), theme::HAIRLINE)
         };
         card = card.child(
             div()
@@ -340,18 +340,18 @@ fn step_target(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
                             div()
                                 .text_size(px(theme::SIZE_HEADLINE))
                                 .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                .text_color(theme::TEXT_PRIMARY)
+                                .text_color(theme::text_primary())
                                 .child(label.to_string()),
                         )
                         .child(
                             div()
                                 .text_size(px(theme::SIZE_CAPTION))
-                                .text_color(theme::TEXT_SECONDARY)
+                                .text_color(theme::text_secondary())
                                 .child(hint.to_string()),
                         ),
                 )
                 .when(is_selected, |row| {
-                    row.child(icons::icon(icons::paths::CHECK, 16.0, theme::ACCENT))
+                    row.child(icons::icon(icons::paths::CHECK, 16.0, theme::accent()))
                 }),
         );
     }
@@ -366,7 +366,7 @@ fn step_target(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
             .child(
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
-                    .text_color(theme::TEXT_SECONDARY)
+                    .text_color(theme::text_secondary())
                     .child(
                         "Console IP — or 255.255.255.255 to broadcast on the local network.",
                     ),
@@ -468,7 +468,7 @@ fn step_auth(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
                 .child(
                     div()
                         .text_size(px(theme::SIZE_CAPTION))
-                        .text_color(theme::TEXT_SECONDARY)
+                        .text_color(theme::text_secondary())
                         .child(
                             "Opens the PlayStation sign-in window and fills the account ID automatically.",
                         ),
@@ -536,7 +536,7 @@ fn auth_row(
                 .child(
                     div()
                         .text_size(px(theme::SIZE_BODY))
-                        .text_color(theme::TEXT_PRIMARY)
+                        .text_color(theme::text_primary())
                         .child(label.to_string()),
                 )
                 .child(field),
@@ -544,7 +544,7 @@ fn auth_row(
         .child(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::TEXT_SECONDARY)
+                .text_color(theme::text_secondary())
                 .child(hint.to_string()),
         )
         .children(error_hint)
@@ -555,7 +555,7 @@ fn auth_row(
 fn text_hint(message: &str) -> gpui::AnyElement {
     div()
         .text_size(px(theme::SIZE_CAPTION))
-        .text_color(theme::DANGER)
+        .text_color(theme::danger())
         .child(message.to_string())
         .into_any_element()
 }
@@ -635,14 +635,14 @@ fn step_result(shell: &mut AppShell, _window: &mut Window, _cx: &mut Context<App
         .max_h(px(280.0))
         .p(px(theme::SP_2))
         .rounded(px(theme::RADIUS_SM))
-        .bg(theme::SURFACE2)
+        .bg(theme::surface2())
         .border_1()
         .border_color(theme::HAIRLINE);
     if snapshot.lines.is_empty() {
         log = log.child(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::TEXT_DISABLED)
+                .text_color(theme::text_disabled())
                 .child("Waiting for the console …"),
         );
     }
@@ -651,7 +651,7 @@ fn step_result(shell: &mut AppShell, _window: &mut Window, _cx: &mut Context<App
             div()
                 .id(("wizard-log-line", i))
                 .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::TEXT_SECONDARY)
+                .text_color(theme::text_secondary())
                 .child(line.clone()),
         );
     }
@@ -659,21 +659,21 @@ fn step_result(shell: &mut AppShell, _window: &mut Window, _cx: &mut Context<App
 
     // Statuszeile: läuft / erfolgreich (mit Host-Namen) / fehlgeschlagen.
     card.child(match (&snapshot.result, snapshot.running) {
-        (None, true) => status_row(StatusKind::Ready, "Registration running …", theme::TEXT_PRIMARY),
+        (None, true) => status_row(StatusKind::Ready, "Registration running …", theme::text_primary()),
         (Some(Ok(nickname)), _) => {
             // Hinweis: Der Erfolg kommt zusätzlich als Backend-Toast
             // (UiEvent::Toast) — hier die permanente Anzeige im Wizard.
             status_row(
                 StatusKind::Ready,
                 &format!("Console \"{nickname}\" registered"),
-                theme::SUCCESS,
+                theme::success(),
             )
         }
-        (Some(Err(reason)), _) => status_row(StatusKind::Unregistered, reason, theme::DANGER),
+        (Some(Err(reason)), _) => status_row(StatusKind::Unregistered, reason, theme::danger()),
         (None, false) => status_row(
             StatusKind::Offline,
             "No registration in progress — please go back and start again.",
-            theme::TEXT_SECONDARY,
+            theme::text_secondary(),
         ),
     })
 }

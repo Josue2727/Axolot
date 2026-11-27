@@ -147,7 +147,7 @@ fn stat_badge(label: &str, value: String) -> gpui::AnyElement {
             div()
                 .text_size(px(theme::SIZE_CAPTION))
                 .font_weight(gpui::FontWeight(theme::WEIGHT_CAPTION))
-                .text_color(theme::TEXT_SECONDARY)
+                .text_color(theme::text_secondary())
                 .child(label.to_string()),
         )
         .child(
@@ -157,7 +157,7 @@ fn stat_badge(label: &str, value: String) -> gpui::AnyElement {
                 .min_w(px(40.0))
                 .text_size(px(theme::SIZE_CAPTION))
                 .font_weight(gpui::FontWeight(theme::WEIGHT_CAPTION))
-                .text_color(theme::TEXT_PRIMARY)
+                .text_color(theme::text_primary())
                 .whitespace_nowrap()
                 .child(value),
         )
@@ -235,7 +235,7 @@ pub fn debug_line(text: &str) -> gpui::AnyElement {
         .whitespace_nowrap()
         .text_size(px(theme::SIZE_CAPTION))
         .font_family("Consolas")
-        .text_color(theme::TEXT_SECONDARY)
+        .text_color(theme::text_secondary())
         .child(text.to_string())
         .into_any_element()
 }
@@ -259,12 +259,12 @@ pub fn vsr_badge(snap: &StreamSnapshot) -> Option<gpui::AnyElement> {
             .rounded(px(theme::RADIUS_SM))
             .bg(gpui::black().opacity(0.35))
             .border_1()
-            .border_color(theme::SUCCESS)
+            .border_color(theme::success())
             .child(
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
                     .font_weight(gpui::FontWeight(theme::WEIGHT_CAPTION))
-                    .text_color(theme::SUCCESS)
+                    .text_color(theme::success())
                     .child(label),
             )
             .into_any_element(),
@@ -288,7 +288,7 @@ pub fn live_badge(snap: &StreamSnapshot) -> gpui::AnyElement {
                 .whitespace_nowrap()
                 .text_size(px(theme::SIZE_BODY))
                 .font_weight(gpui::FontWeight(theme::WEIGHT_HEADLINE))
-                .text_color(theme::TEXT_PRIMARY)
+                .text_color(theme::text_primary())
                 .child(snap.host_label.clone()),
         )
         .into_any_element()
@@ -335,7 +335,7 @@ pub fn panel(
                     div()
                         .text_size(px(theme::SIZE_HEADLINE))
                         .font_weight(gpui::FontWeight(theme::WEIGHT_HEADLINE))
-                        .text_color(theme::TEXT_PRIMARY)
+                        .text_color(theme::text_primary())
                         .child("Stream panel"),
                 )
                 .children(stats_row(snap))
@@ -408,7 +408,7 @@ pub fn panel(
                 .child(
                     div()
                         .text_size(px(theme::SIZE_CAPTION))
-                        .text_color(theme::TEXT_DISABLED)
+                        .text_color(theme::text_disabled())
                         // Kurz genug für eine Zeile in der 320-px-Panel-
                         // Breite (sonst hängt ein Solo-„?“ in Zeile 2).
                         .child("H o Select+RB = panel · F9 clip · F11 · Esc"),
