@@ -177,11 +177,36 @@ pub fn del_sistema() -> Option<String> {
         .filter(|l| !l.is_empty() && l != "C" && l != "POSIX")
 }
 
-/// Cambia de idioma. Vacío o `auto` sigue al de Windows.
+/// Extra: formato regional de Windows (números, fechas; p. ej. `es-PR`), si se puede leer.
+pub fn formato_regional() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Globalization::GetUserDefaultLocaleName;
+        let mut buf = [0u16; 85];
+        // SAFETY: búfer local del tamaño máximo de un nombre de configuración regional.
+        let n = unsafe { GetUserDefaultLocaleName(&mut buf) };
+        if n > 1 {
+            return Some(String::from_utf16_lossy(&buf[..n as usize - 1]));
+        }
+    }
+    None
+}
+
+/// Extra: el idioma de «Automático». Primero el de la pantalla de Windows si hay traducción
+/// (que no sea el inglés base); si no, el del formato regional; si no, inglés. Así Windows en
+/// inglés con formato regional `es-PR` sale en español (es-419), y en español sale en español.
+pub fn elegir_auto(pantalla: Option<&str>, regional: Option<&str>) -> usize {
+    let traducido = |c: Option<&str>| c.map(mejor).filter(|&i| i != 0);
+    traducido(pantalla)
+        .or_else(|| traducido(regional))
+        .unwrap_or(0)
+}
+
+/// Cambia de idioma. Vacío o `auto` sigue al de Windows (ver [`elegir_auto`]).
 pub fn usar(codigo: &str) {
     let codigo = codigo.trim();
     let i = if codigo.is_empty() || codigo.eq_ignore_ascii_case("auto") {
-        mejor(&del_sistema().unwrap_or_default())
+        elegir_auto(del_sistema().as_deref(), formato_regional().as_deref())
     } else {
         mejor(codigo)
     };
@@ -284,9 +309,29 @@ mod tests {
         assert_eq!(id("es-GT"), "es-419");
         assert_eq!(id("es_MX"), "es-419");
         assert_eq!(id("ES"), "es-419");
+        // Extra: Puerto Rico (y su variante de Windows con guion bajo).
+        assert_eq!(id("es-PR"), "es-419");
+        assert_eq!(id("es_PR"), "es-419");
         assert_eq!(id("en-US"), "en");
         assert_eq!(id("ja-JP"), "en");
         assert_eq!(id(""), "en");
+    }
+
+    /// Extra: «Automático» con el idioma de pantalla y el formato regional de Windows.
+    #[test]
+    fn automatico_mira_pantalla_y_formato_regional() {
+        let id = |p: Option<&str>, r: Option<&str>| idiomas()[elegir_auto(p, r)].id;
+        // Windows en inglés con formato regional de Puerto Rico: español.
+        assert_eq!(id(Some("en-US"), Some("es-PR")), "es-419");
+        // Windows en español: español, sea cual sea el formato.
+        assert_eq!(id(Some("es-PR"), Some("en-US")), "es-419");
+        assert_eq!(id(Some("es-MX"), None), "es-419");
+        // Todo en inglés: inglés.
+        assert_eq!(id(Some("en-US"), Some("en-PR")), "en");
+        // Un idioma sin traducción: el del formato regional, y si no, inglés.
+        assert_eq!(id(Some("de-DE"), Some("es-AR")), "es-419");
+        assert_eq!(id(Some("ja-JP"), Some("ja-JP")), "en");
+        assert_eq!(id(None, None), "en");
     }
 
     #[test]
