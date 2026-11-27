@@ -35,7 +35,7 @@ const MARCA: &str = "chiaki: partida comprimida";
 /// Cuánto esperar a que OBS suelte el archivo.
 const ESPERA_ARCHIVO: Duration = Duration::from_secs(600);
 /// Cuánto esperar al resumen (que lee la grabación original).
-const ESPERA_RESUMEN: Duration = Duration::from_secs(3 * 3600);
+pub(crate) const ESPERA_RESUMEN: Duration = Duration::from_secs(3 * 3600);
 /// Diferencia máxima de duración entre el original y la copia.
 const TOLERANCIA_S: f64 = 2.0;
 /// Temporales de una compresión cortada (apagado, cierre forzado) más viejos que esto se borran.
@@ -169,7 +169,7 @@ fn esperar_libre(p: &Path, limite: Duration) -> bool {
 }
 
 /// Espera a que termine el proceso `pid` (el resumen, que lee el original).
-fn esperar_proceso(pid: u32, limite: Duration) {
+pub(crate) fn esperar_proceso(pid: u32, limite: Duration) {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Threading::{
         OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,

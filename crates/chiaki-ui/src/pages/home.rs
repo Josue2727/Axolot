@@ -700,7 +700,7 @@ pub fn page(
             .collect()
     };
     let focus_handles = shell.regist_wizard.sync_tile_focus(entries.len().max(1), cx);
-    let ui_focus = shell.regist_wizard.sync_ui_focus(4, cx);
+    let ui_focus = shell.regist_wizard.sync_ui_focus(5, cx);
 
     let mut children: Vec<gpui::AnyElement> = Vec::new();
 
@@ -847,12 +847,27 @@ pub fn page(
                 .flex_wrap()
                 .gap(px(theme::SP_4))
                 .child(
+                    // Extra: el visor de la capturadora HDMI, a un clic desde la portada.
+                    action_card(
+                        "qa-capturadora",
+                        icons::paths::PLAY,
+                        "Play via capture card",
+                        "Low-latency HDMI viewer\nwith clips and live.",
+                        true,
+                        ui_focus[4].clone(),
+                        cx.listener(|shell, _ev, _window, cx| {
+                            crate::pages::settings::extras::abrir_capturadora(shell, cx);
+                        }),
+                    )
+                    .into_any_element(),
+                )
+                .child(
                     action_card(
                         "qa-psn",
                         icons::paths::LINK,
                         "Set up PSN Remote Play",
                         "Guide to enable remote play\non your PS5.",
-                        true,
+                        false,
                         ui_focus[1].clone(),
                         cx.listener(|shell, _ev, _window, _cx| {
                             // Gleicher PSN-Login-Flow wie Settings/Info

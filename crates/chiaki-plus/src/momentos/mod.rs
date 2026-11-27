@@ -226,6 +226,8 @@ pub struct Opciones {
     pub clips: usize,
     pub forzar: bool,
     pub paralelo: usize,
+    /// PID a esperar antes de empezar (el resumen de la partida, que lee el mismo archivo).
+    pub tras: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -262,6 +264,7 @@ Opciones:
     --clips <n>           clips con --auto (20)
     --paralelo <n>        grabaciones a la vez al medir (2)
     --forzar              vuelve a medir aunque haya señales en caché
+    --tras <pid>          espera a que termine ese proceso antes de empezar
 ";
 
 pub fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
@@ -274,6 +277,7 @@ pub fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
         clips: 20,
         forzar: false,
         paralelo: 2,
+        tras: None,
     };
     let mut i = 0;
     let valor = |i: &mut usize| -> Result<String, String> {
@@ -289,6 +293,7 @@ pub fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
             "--auto" => o.accion = Accion::Auto,
             "--senales" => o.accion = Accion::Senales,
             "--forzar" => o.forzar = true,
+            "--tras" => o.tras = Some(valor(&mut i)?.parse().map_err(|_| "--tras <pid>")?),
             "--trabajo" => o.trabajo = valor(&mut i)?.into(),
             "--salida" => o.salida = valor(&mut i)?.into(),
             "--candidatos" => {
@@ -393,12 +398,56 @@ pub fn nombre_de(p: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Argumentos para buscar los momentos de una partida recién grabada en un proceso aparte.
+pub fn argumentos_aparte(
+    video: &Path,
+    tras: Option<u32>,
+    salida: &Path,
+) -> Vec<std::ffi::OsString> {
+    let mut v: Vec<std::ffi::OsString> = vec!["--momentos".into(), "--auto".into()];
+    if let Some(p) = tras {
+        v.push("--tras".into());
+        v.push(p.to_string().into());
+    }
+    v.push("--salida".into());
+    v.push(salida.into());
+    v.push(video.into());
+    v
+}
+
+/// `axolot --momentos --auto` sobre `video` en un proceso aparte (sin ventana, prioridad baja)
+/// que sigue aunque se cierre la app.
+pub fn lanzar_aparte(
+    video: &Path,
+    tras: Option<u32>,
+    salida: &Path,
+) -> Result<std::process::Child, String> {
+    crate::proceso::aparte(&argumentos_aparte(video, tras, salida))
+}
+
+/// Clips que dejó `--auto` de esta partida en `salida` (sin contar las versiones verticales).
+pub fn clips_hechos(salida: &Path, video: &Path) -> usize {
+    let partida = nombre_de(video);
+    std::fs::read_dir(salida).map_or(0, |d| {
+        d.flatten()
+            .filter(|e| {
+                let n = e.file_name().to_string_lossy().into_owned();
+                n.contains(&partida) && n.ends_with(".mp4") && !n.ends_with(" vertical.mp4")
+            })
+            .count()
+    })
+}
+
 /// Punto de entrada de `axolot --momentos …` (lo que va detrás de `--momentos`).
 pub fn ejecutar(args: &[String]) -> Result<(), String> {
     let o = leer_opciones(args)?;
     let ff = crate::vertical::ffmpeg().ok_or("no encontré ffmpeg (viene con ShareX)")?;
     let mut reg = Registro::nuevo(&o.trabajo);
     reg.decir(&format!("axolot --momentos {}", args.join(" ")));
+    if let Some(pid) = o.tras {
+        reg.decir("esperando a que termine el resumen de la partida…");
+        crate::comprimir::esperar_proceso(pid, crate::comprimir::ESPERA_RESUMEN);
+    }
     match o.accion {
         Accion::Cortar | Accion::Subtitulos => {
             let plan_ruta = &o.rutas[0];
@@ -506,5 +555,41 @@ mod tests {
         assert_eq!(a(&["--cortar", "plan.tsv"]).unwrap().accion, Accion::Cortar);
         assert!(a(&[]).is_err() && a(&["--nada", "x"]).is_err());
         assert!(a(&["--clips"]).is_err());
+    }
+
+    #[test]
+    fn proceso_aparte_tras_el_resumen() {
+        let v = argumentos_aparte(
+            Path::new(r"D:\G\AV1_2026-11-26_21-00-00.mp4"),
+            Some(42),
+            Path::new(r"D:\Redes\2026-11-26"),
+        );
+        let s: Vec<String> = v.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(s[0], "--momentos");
+        let o = leer_opciones(&s[1..]).unwrap();
+        assert_eq!(o.accion, Accion::Auto);
+        assert_eq!(o.tras, Some(42));
+        assert_eq!(o.salida, PathBuf::from(r"D:\Redes\2026-11-26"));
+        assert_eq!(
+            o.rutas,
+            vec![PathBuf::from(r"D:\G\AV1_2026-11-26_21-00-00.mp4")]
+        );
+        let sin = argumentos_aparte(Path::new("x.mp4"), None, Path::new("r"));
+        assert_eq!(
+            leer_opciones(
+                &sin[1..]
+                    .iter()
+                    .map(|a| a.to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+            )
+            .unwrap()
+            .tras,
+            None
+        );
+        assert!(a_tras_invalido().is_err());
+    }
+
+    fn a_tras_invalido() -> Result<Opciones, String> {
+        leer_opciones(&["--tras".to_owned(), "x".to_owned(), "v.mp4".to_owned()])
     }
 }

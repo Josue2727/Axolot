@@ -29,6 +29,8 @@ pub struct Config {
     pub idioma: &'static str,
     /// Resumen de la partida al terminar (si hubo 2+ momentos).
     pub resumen: bool,
+    /// Buscar los mejores momentos de la partida al terminar (`--momentos --auto`).
+    pub momentos: bool,
     /// Partidas de chiaki con más días van a la Papelera (0 = nunca).
     pub retencion_dias: u32,
     /// Nivel QVBR al que se recomprime la partida completa al terminar (0 = calidad original).
@@ -58,6 +60,7 @@ impl Default for Config {
             subtitulos: true,
             idioma: "es",
             resumen: true,
+            momentos: false,
             retencion_dias: 0,
             partida_calidad: crate::comprimir::POR_DEFECTO,
         }
@@ -570,14 +573,15 @@ impl Estado {
         match marcas::grabacion_de(&carpeta, desde) {
             Some(video) => {
                 crate::retencion::apuntar(&video);
-                // El resumen lee el original: la compresión espera a que termine.
+                // El resumen, los momentos y la compresión leen el original: cada uno espera
+                // al anterior (la compresión lo reemplaza).
                 let resumen = if self.config.resumen && marcas_sesion.len() >= 2 {
                     self.lanzar_resumen(&video, &marcas_sesion)
                 } else {
                     None
                 };
-                self.lanzar_compresion(&video, resumen);
                 if marcas_sesion.is_empty() {
+                    self.despues_de_la_partida(&video, resumen);
                     return;
                 }
                 let ruta = marcas::ruta_marcas(&video);
@@ -601,9 +605,56 @@ impl Estado {
                     ),
                     Err(e) => tracing::warn!("plus: no se pudieron guardar las marcas: {e}"),
                 }
+                // Con las marcas ya escritas: los momentos las usan.
+                self.despues_de_la_partida(&video, resumen);
             }
             None => tracing::warn!("plus: no encontré la grabación para guardar las marcas"),
         }
+    }
+
+    /// Momentos (si están activados) y compresión, en ese orden, tras el resumen.
+    fn despues_de_la_partida(&self, video: &std::path::Path, resumen: Option<u32>) {
+        let previo = if self.config.momentos {
+            self.lanzar_momentos(video, resumen).or(resumen)
+        } else {
+            resumen
+        };
+        self.lanzar_compresion(video, previo);
+    }
+
+    /// `axolot --momentos --auto` sobre la partida, en un proceso aparte con prioridad baja.
+    /// Devuelve su PID.
+    fn lanzar_momentos(&self, video: &std::path::Path, tras: Option<u32>) -> Option<u32> {
+        let salida = crate::momentos::salida_por_defecto();
+        let mut hijo = match crate::momentos::lanzar_aparte(video, tras, &salida) {
+            Ok(h) => h,
+            Err(e) => {
+                tracing::warn!("plus: no se pudo lanzar la búsqueda de momentos: {e}");
+                self.avisar("No se pudo buscar los momentos (detalle en el log)", true);
+                return None;
+            }
+        };
+        self.avisar(
+            "Buscando los mejores momentos de la partida en segundo plano (unos minutos)",
+            false,
+        );
+        let (pid, tx, video) = (hijo.id(), self.avisar.clone(), video.to_path_buf());
+        std::thread::spawn(move || {
+            let ok = hijo.wait().is_ok_and(|s| s.success());
+            let n = crate::momentos::clips_hechos(&salida, &video);
+            let (texto, error) = match (ok, n) {
+                (true, 0) => ("No encontré momentos claros en la partida".to_owned(), false),
+                (true, 1) => (format!("1 momento listo en {}", salida.display()), false),
+                (true, n) => (format!("{n} momentos listos en {}", salida.display()), false),
+                (false, _) => (
+                    "No se pudieron sacar los momentos (detalle en momentos.log, en %TEMP%\\axolot-momentos)"
+                        .to_owned(),
+                    true,
+                ),
+            };
+            let _ = tx.send(Aviso { texto, error });
+        });
+        Some(pid)
     }
 
     /// Resumen en segundo plano: tramos de la grabación alrededor de cada momento.
@@ -1137,6 +1188,7 @@ pub fn config_de(s: &chiaki_settings::Settings) -> Config {
         subtitulos: s.plus_subtitulos(),
         idioma: idioma_de(&s.plus_subtitulos_idioma()),
         resumen: s.plus_resumen(),
+        momentos: s.plus_momentos_auto(),
         retencion_dias: s.plus_retencion_dias().clamp(0, 3650) as u32,
         partida_calidad: crate::comprimir::calidad_de(s.plus_partida_calidad()),
     }

@@ -33,6 +33,7 @@ pub(crate) fn sections(
     let subtitulos = s.plus_subtitulos();
     let idioma = chiaki_plus::grabacion::idioma_de(&s.plus_subtitulos_idioma());
     let resumen = s.plus_resumen();
+    let momentos = s.plus_momentos_auto();
     let retencion = s.plus_retencion_dias().clamp(0, 365);
     let whisper = chiaki_plus::subtitulos::disponible().is_some();
     drop(s);
@@ -110,29 +111,14 @@ pub(crate) fn sections(
         "plus-capturadora",
         "Jugar por capturadora HDMI",
         Some(
-            "Visor de baja latencia de la capturadora USB, con la misma grabación, clips y              Discord (F11 pantalla completa, F2 colores, F3 modo limpio, Ctrl+Q salir)",
+            "Visor de baja latencia de la capturadora USB, con la misma grabación, clips y \
+             Discord (F11 pantalla completa, F2 colores, F3 modo limpio, Ctrl+Q salir)",
         ),
         "capturadora hdmi cable captura usb ms2130",
         true,
         "Abrir",
         false,
-        |shell, cx| {
-            let r = std::env::current_exe().and_then(|exe| {
-                std::process::Command::new(exe).arg("--capturadora").spawn()
-            });
-            let t = match r {
-                Ok(_) => crate::components::ToastData::new(
-                    crate::components::ToastKind::Info,
-                    "Abriendo la capturadora…",
-                ),
-                Err(e) => crate::components::ToastData::new(
-                    crate::components::ToastKind::Danger,
-                    "No se pudo abrir la capturadora",
-                )
-                .message(e.to_string()),
-            };
-            shell.push_toast(t, cx);
-        },
+        abrir_capturadora,
     ));
 
     grabacion.push(toggle_row(
@@ -173,6 +159,22 @@ pub(crate) fn sections(
         "resumen highlights recopilacion partida youtube",
         config.grabar_siempre,
         resumen,
+    ));
+    grabacion.push(toggle_row(
+        "plus-momentos",
+        "Buscar los mejores momentos al terminar (desactivado)",
+        Some(
+            "Solo con partidas grabadas enteras (Grabar siempre o Grabar en el menú), no con \
+             clips sueltos. Al parar la grabación, en segundo plano: mide tu micrófono, las \
+             voces de Discord, el sonido del juego y los cortes de imagen; elige los mejores \
+             tramos de ~30 s (gritos, risas, golpes, tus F9) y corta hasta 3 clips horizontales \
+             y verticales con subtítulos en «Redes» junto a tus grabaciones. Usa GPU y CPU unos \
+             minutos con prioridad baja (se puede notar si vuelves a jugar enseguida) y no toca \
+             la grabación original. Avisa al terminar.",
+        ),
+        "momentos mejores highlights automatico clips redes tiktok shorts reels whisper",
+        true,
+        momentos,
     ));
     grabacion.push(slider_row(
         "plus-retencion",
@@ -401,4 +403,22 @@ fn chiaki_plus_apagado(upscaler: &str) -> bool {
         upscaler.trim().to_ascii_lowercase().as_str(),
         "off" | "no" | "apagado" | "ninguno"
     )
+}
+
+/// Abre el visor de la capturadora (`axolot --capturadora`) en su propio proceso.
+pub(crate) fn abrir_capturadora(shell: &mut AppShell, cx: &mut gpui::Context<AppShell>) {
+    let r = std::env::current_exe()
+        .and_then(|exe| std::process::Command::new(exe).arg("--capturadora").spawn());
+    let t = match r {
+        Ok(_) => crate::components::ToastData::new(
+            crate::components::ToastKind::Info,
+            "Abriendo la capturadora…",
+        ),
+        Err(e) => crate::components::ToastData::new(
+            crate::components::ToastKind::Danger,
+            "No se pudo abrir la capturadora",
+        )
+        .message(e.to_string()),
+    };
+    shell.push_toast(t, cx);
 }
