@@ -93,10 +93,10 @@ send = "Enviar"
 
 [stream.vcam]
 no_manual_host = "No hay un host manual vinculado ni una sola consola encontrada en la red"
-already_running = "Ya hay una cámara virtual sin ventana en marcha"
+already_running = "La cámara sin ventana ya está en marcha"
 no_address = "No se conoce la dirección de esta consola"
 no_exe_path = "No se pudo encontrar el .exe de Axolot: {error}"
-spawn_failed = "No se pudo iniciar el proceso sin ventana: {error}"
+spawn_failed = "No se pudo iniciar la cámara sin ventana: {error}"
 
 [session]
 vsr_unavailable = "VSR no disponible"
