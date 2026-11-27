@@ -93,10 +93,10 @@ send = "Send"
 
 [stream.vcam]
 no_manual_host = "No linked manual host and no single console found on the network"
-already_running = "A headless camera feed is already running"
+already_running = "The windowless camera is already running"
 no_address = "No address known for this console"
 no_exe_path = "Couldn't find Axolot's own .exe: {error}"
-spawn_failed = "Couldn't start the headless process: {error}"
+spawn_failed = "Couldn't start the windowless camera: {error}"
 
 [session]
 vsr_unavailable = "VSR unavailable"
