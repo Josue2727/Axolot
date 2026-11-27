@@ -54,7 +54,7 @@ oficial (ver [Aviso legal](#aviso-legal)).
 | **Versiones para redes** | Cada clip puede salir también en vertical 1080×1920 para TikTok, Reels y Shorts, en versión para YouTube y con subtítulos locales con whisper.cpp. Viene apagado. |
 | **Transmitir en directo** | «Transmitir en directo» desde el menú: Twitch, YouTube, Kick o TikTok por OBS, con el codificador de tu tarjeta gráfica. |
 | **Discord** | Rich Presence con el juego que estás jugando. |
-| **Temas e idiomas** | Cinco temas de color, y español latino o inglés; los dos se cambian al momento. Cualquiera puede agregar un idioma. |
+| **Temas e idiomas** | Cinco temas de color, seis fondos de Inicio, y español latino o inglés; todo se cambia al momento. El menú de la capturadora también sigue el tema. Cualquiera puede agregar un idioma. |
 | **Estabilidad** | Los arreglos recientes del stream de chiaki-ng, y algunos propios. |
 
 Todo lo de chiaki-rust sigue ahí:
@@ -180,6 +180,8 @@ un hub ni a los puertos del frente.
 En **Ajustes → Extras → Apariencia**:
 - **Tema de color:** *Vice* (atardecer, el de por defecto), *Azulejo* (el azul original),
   *Xochimilco* (jade), *Neón* (violeta) y *Grafito* (naranja). Se cambian al momento.
+- **Fondo de Inicio:** las ondas suaves, seis escenas (atardecer, Xochimilco de noche, ciudad
+  neón, olas, pantano, azulejos) o ninguno.
 - **Idioma:** automático (sigue al de Windows), English o Español (Latinoamérica).
 
 Las traducciones son archivos de texto en

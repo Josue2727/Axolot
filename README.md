@@ -54,7 +54,7 @@ an official app (see [Disclaimer](#disclaimer)).
 | **Versions for social media** | Each clip can also get a vertical 1080×1920 version for TikTok, Reels and Shorts, a YouTube version, and local subtitles with whisper.cpp. Off by default. |
 | **Live streaming** | «Go live» from the menu: Twitch, YouTube, Kick or TikTok through OBS, using your GPU encoder. |
 | **Discord** | Rich Presence with the game you are playing. |
-| **Themes and languages** | Five color themes, and English or Latin American Spanish, both switchable live. Anyone can add a language. |
+| **Themes and languages** | Five color themes and six Home backgrounds, and English or Latin American Spanish, all switchable live. The capture-card menu follows the theme too. Anyone can add a language. |
 | **Stability** | The latest stream fixes from chiaki-ng, plus a few of our own. |
 
 Everything from chiaki-rust is still there: console discovery and registration, LAN and internet
@@ -176,6 +176,8 @@ or a front-panel port.
 
 - **Color theme:** *Vice* (sunset, the default), *Azulejo* (the original blue), *Xochimilco*
   (jade), *Neón* (violet) and *Grafito* (orange). They change instantly.
+- **Home background:** the soft swoosh, six scenes (sunset, Xochimilco at night, neon city,
+  waves, swamp, tiles) or none.
 - **Language:** automatic (follows Windows), English or Español (Latinoamérica).
 
 Translations are plain text files in
