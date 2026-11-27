@@ -461,7 +461,7 @@ mod tests {
 
     #[test]
     fn plan_ida_y_vuelta() {
-        let t = "# comentario\n1\tAV1_x.mp4\t1:54:10\t1:54:40.5\tLa poli\n\n2\tP:\\o\\AV1_y.mp4\t05:00\t05:30\tOtro\n";
+        let t = "# comentario\n1\tAV1_x.mp4\t1:54:10\t1:54:40.5\tLa poli\n\n2\tD:\\o\\AV1_y.mp4\t05:00\t05:30\tOtro\n";
         let p = leer_plan(t, Path::new(r"D:\g")).unwrap();
         assert_eq!(p.len(), 2);
         assert_eq!(p[0].video, PathBuf::from(r"D:\g\AV1_x.mp4"));
