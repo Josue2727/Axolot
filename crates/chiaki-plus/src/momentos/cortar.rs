@@ -68,21 +68,21 @@ pub fn leer_plan(texto: &str, carpeta: &Path) -> Result<Vec<Corte>, String> {
             continue;
         }
         let c: Vec<&str> = l.split('\t').map(str::trim).collect();
-        let error = |q: &str| format!("plan, línea {}: {q}", i + 1);
+        let error = |q: &str| format!("plan, line {}: {q}", i + 1);
         if c.len() < 5 {
-            return Err(error("hacen falta 5 columnas separadas por tabuladores"));
+            return Err(error("5 tab-separated columns are required"));
         }
-        let n = c[0].parse().map_err(|_| error("número"))?;
+        let n = c[0].parse().map_err(|_| error("number"))?;
         let video = PathBuf::from(c[1]);
         let video = if video.parent().is_some_and(|p| !p.as_os_str().is_empty()) {
             video
         } else {
             carpeta.join(video)
         };
-        let inicio = leer_hms(c[2]).ok_or_else(|| error("inicio"))?;
-        let fin = leer_hms(c[3]).ok_or_else(|| error("fin"))?;
+        let inicio = leer_hms(c[2]).ok_or_else(|| error("start"))?;
+        let fin = leer_hms(c[3]).ok_or_else(|| error("end"))?;
         if fin <= inicio {
-            return Err(error("el fin va antes del inicio"));
+            return Err(error("the end is before the start"));
         }
         v.push(Corte {
             n,
@@ -264,7 +264,7 @@ pub fn subtitulos_de(
     }
     let Some(w) = crate::subtitulos::disponible() else {
         std::fs::write(&srt, "").map_err(|e| e.to_string())?;
-        reg.decir("whisper no está instalado: clip sin subtítulos");
+        reg.decir("whisper is not installed: clip without subtitles");
         return Ok(srt);
     };
     let mut todas: Vec<Linea> = Vec::new();
@@ -318,7 +318,7 @@ pub fn ejecutar(
         let lineas = revision::leer_srt(&std::fs::read_to_string(&srt).unwrap_or_default());
         if solo_subtitulos {
             reg.decir(&format!(
-                "{}: {} líneas en {}",
+                "{}: {} lines in {}",
                 c.base(),
                 lineas.len(),
                 srt.display()
@@ -336,7 +336,7 @@ pub fn ejecutar(
             &o.salida,
         ) {
             Ok(()) => reg.decir(&format!(
-                "{} ({:.0} s) listo en {}",
+                "{} ({:.0} s) ready in {}",
                 c.base(),
                 c.duracion(),
                 o.salida.display()
@@ -399,7 +399,7 @@ fn cortar_uno(
         error = String::from_utf8_lossy(&o.stderr)
             .lines()
             .rfind(|l| !l.trim().is_empty())
-            .unwrap_or("ffmpeg falló")
+            .unwrap_or("ffmpeg failed")
             .to_owned();
     }
     if !hecho {
@@ -431,7 +431,7 @@ fn copiar(de: &Path, a: &Path) -> Result<(), String> {
     let n = std::fs::copy(de, a).map_err(|e| format!("{}: {e}", a.display()))?;
     let esperado = std::fs::metadata(de).map(|m| m.len()).unwrap_or(0);
     if n != esperado {
-        return Err(format!("copia incompleta de {}", a.display()));
+        return Err(format!("incomplete copy of {}", a.display()));
     }
     Ok(())
 }

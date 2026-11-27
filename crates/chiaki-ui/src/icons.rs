@@ -95,7 +95,8 @@ pub static ICONS: &[(&str, &str)] = &[
 pub mod image_paths {
     pub const BG_SWOOSH: &str = "images/bg-swoosh.png";
     pub const PS5: &str = "images/ps5.png";
-    pub const LOGO: &str = "images/logo.png";
+    // Extra: marca de la barra lateral (la cabeza sola; el logo con baldosa se perdía a 36 px).
+    pub const CABEZA: &str = "images/cabeza.png";
     // Extra: fondos de Inicio (ver `crate::fondos`).
     pub const FONDO_ATARDECER: &str = "images/fondos/atardecer.png";
     pub const FONDO_XOCHIMILCO: &str = "images/fondos/xochimilco.png";
@@ -107,13 +108,13 @@ pub mod image_paths {
 
 static IMAGE_BG_SWOOSH: &[u8] = include_bytes!("../assets/bg-swoosh.png");
 static IMAGE_PS5: &[u8] = include_bytes!("../assets/ps5.png");
-static IMAGE_LOGO: &[u8] = include_bytes!("../assets/logo.png");
+static IMAGE_CABEZA: &[u8] = include_bytes!("../assets/cabeza.png");
 
 /// Alle Raster-Bilder: Pfad → PNG-Bytes.
 pub static IMAGES: &[(&str, &[u8])] = &[
     (image_paths::BG_SWOOSH, IMAGE_BG_SWOOSH),
     (image_paths::PS5, IMAGE_PS5),
-    (image_paths::LOGO, IMAGE_LOGO),
+    (image_paths::CABEZA, IMAGE_CABEZA),
     (image_paths::FONDO_ATARDECER, include_bytes!("../assets/fondos/atardecer.png")),
     (image_paths::FONDO_XOCHIMILCO, include_bytes!("../assets/fondos/xochimilco.png")),
     (image_paths::FONDO_NEON, include_bytes!("../assets/fondos/neon.png")),

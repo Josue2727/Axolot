@@ -63,11 +63,11 @@ fn main() -> ExitCode {
         };
         return match chiaki_plus::resumen::crear(&video, &marcas, audio) {
             Ok(r) => {
-                tracing::info!("plus: resumen listo {}", r.display());
+                tracing::info!("plus: summary ready {}", r.display());
                 ExitCode::SUCCESS
             }
             Err(e) => {
-                tracing::warn!("plus: resumen falló: {e}");
+                tracing::warn!("plus: summary failed: {e}");
                 ExitCode::FAILURE
             }
         };
@@ -83,7 +83,7 @@ fn main() -> ExitCode {
         return match chiaki_plus::comprimir::ejecutar(&video, calidad, tras) {
             Ok((antes, despues)) => {
                 tracing::info!(
-                    "plus: partida comprimida (calidad {calidad}): {:.0} MB → {:.0} MB ({})",
+                    "plus: session recording compressed (quality {calidad}): {:.0} MB → {:.0} MB ({})",
                     antes as f64 / 1e6,
                     despues as f64 / 1e6,
                     video.display()
@@ -91,7 +91,7 @@ fn main() -> ExitCode {
                 ExitCode::SUCCESS
             }
             Err(e) => {
-                tracing::warn!("plus: no comprimí la partida {}: {e}", video.display());
+                tracing::warn!("plus: could not compress session recording {}: {e}", video.display());
                 ExitCode::FAILURE
             }
         };
@@ -155,7 +155,7 @@ fn real_main(args: Args) -> ExitCode {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("axolot --virtualcam: {e}");
-                tracing::error!("Headless-Virtualcam fehlgeschlagen: {e}");
+                tracing::error!("Headless virtualcam failed: {e}");
                 ExitCode::from(1)
             }
         };
@@ -189,7 +189,7 @@ fn capturadora(argv: &[String]) -> ExitCode {
         .map(|s| s.plus_rendimiento())
         .unwrap_or(true);
     if rendimiento {
-        tracing::info!("plus: rendimiento: {}", chiaki_plus::rendimiento::aplicar());
+        tracing::info!("plus: performance: {}", chiaki_plus::rendimiento::aplicar());
     }
     let op = chiaki_captura::app::Opciones {
         prueba: tiene("--prueba"),
@@ -200,11 +200,11 @@ fn capturadora(argv: &[String]) -> ExitCode {
     };
     match chiaki_captura::app::correr(op) {
         Ok(informe) => {
-            tracing::info!("capturadora: {}", informe.resumen());
+            tracing::info!("capture card: {}", informe.resumen());
             ExitCode::SUCCESS
         }
         Err(e) => {
-            tracing::error!("capturadora: {e}");
+            tracing::error!("capture card: {e}");
             mensaje(&chiaki_i18n::t!("startup.capture_failed", error = e), false);
             ExitCode::from(1)
         }

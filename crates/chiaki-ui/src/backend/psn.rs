@@ -188,11 +188,11 @@ impl PsnHandle {
                     None => true,
                 };
                 if !needs_refresh {
-                    tracing::info!("PSN-Token noch gültig bis {expiry} — kein Refresh nötig");
+                    tracing::info!("PSN token valid until {expiry} — no refresh needed");
                     this.list_devices(settings, events, true);
                     return;
                 }
-                tracing::info!("PSN-Token läuft ab ({expiry}) — Refresh …");
+                tracing::info!("PSN token expires ({expiry}) — refreshing …");
                 match psn_auth::refresh_psn_token(&refresh) {
                     Ok(token) => {
                         let expiry_text = crate::psn_login::format_unix_utc(token.expires_at_unix);
@@ -202,16 +202,16 @@ impl PsnHandle {
                             s.set_psn_auth_token_expiry(expiry_text);
                         });
                         if let Err(err) = save {
-                            tracing::error!("PSN-Token konnte nicht gespeichert werden: {err}");
+                            tracing::error!("Could not save PSN token: {err}");
                             return;
                         }
-                        tracing::info!("PSN-Token aktualisiert");
+                        tracing::info!("PSN token refreshed");
                         this.list_devices(settings, events, true);
                     }
                     Err(err) => {
                         // C++: UnauthorizedError → psnCredsExpired (erneute
                         // Anmeldung nötig); sonst nur Log + kein Update.
-                        tracing::error!("PSN-Token-Refresh fehlgeschlagen: {err}");
+                        tracing::error!("PSN token refresh failed: {err}");
                         events.send(UiEvent::Toast(
                             crate::components::ToastData::new(
                                 crate::components::ToastKind::Warn,
@@ -223,7 +223,7 @@ impl PsnHandle {
                 }
             });
         if let Err(err) = spawned {
-            tracing::error!("PSN-Refresh-Thread konnte nicht gestartet werden: {err}");
+            tracing::error!("Could not start PSN refresh thread: {err}");
         }
     }
 
@@ -312,7 +312,7 @@ impl PsnHandle {
             });
         if let Err(err) = spawned {
             self.updating.store(false, Ordering::Relaxed);
-            tracing::error!("PSN-Devices-Thread konnte nicht gestartet werden: {err}");
+            tracing::error!("Could not start PSN devices thread: {err}");
         }
     }
 }

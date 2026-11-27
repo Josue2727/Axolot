@@ -554,7 +554,7 @@ impl StreamUiState {
     /// FAKE-Mode (env `CHIAKI_UI_FAKE_STREAM`): StreamView ohne Konsole —
     /// synthetisches NV12-Testpattern + Fake-Telemetrie (siehe fake.rs).
     fn start_fake(&mut self) {
-        tracing::info!("Stream FAKE-Mode aktiv (CHIAKI_UI_FAKE_STREAM) — keine echte Verbindung");
+        tracing::info!("Stream FAKE mode active (CHIAKI_UI_FAKE_STREAM) — no real connection");
         let presenter = VideoPresenter::new(fake::WIDTH, fake::HEIGHT);
         let telemetry = StreamTelemetry::new();
         let stop = Arc::new(AtomicBool::new(false));
@@ -596,13 +596,13 @@ impl StreamUiState {
                 match GpuSink::new(GPUI_WINDOW_TITLE, (fake::WIDTH, fake::HEIGHT), config) {
                     Ok(sink) => {
                         let h = sink.handle();
-                        tracing::info!("FAKE-Stream: GPU-Sink aktiv (Upload-Pfad, {}x{})", fake::WIDTH, fake::HEIGHT);
+                        tracing::info!("FAKE-Stream: GPU sink active (upload path, {}x{})", fake::WIDTH, fake::HEIGHT);
                         gpu_handle = Some(h);
                         self.gpu = gpu_handle.clone();
                         self.gpu_sink = Some(sink);
                     }
                     Err(err) => {
-                        tracing::error!("FAKE-Stream: GPU-Sink-Start fehlgeschlagen ({err}) — Presenter-Pfad")
+                        tracing::error!("FAKE-Stream: GPU sink start failed ({err}) — using presenter path")
                     }
                 }
             }
@@ -631,7 +631,7 @@ impl StreamUiState {
                 }) {
                     Ok(feed) => Some(feed),
                     Err(err) => {
-                        tracing::error!("FAKE-Stream: Virtuelle Kamera nicht verfügbar: {err}");
+                        tracing::error!("FAKE-Stream: virtual camera unavailable: {err}");
                         None
                     }
                 }
@@ -783,7 +783,7 @@ impl StreamUiState {
                         ZoomMode::Stretch => SinkZoom::Stretch,
                     });
                     gpu.set_zoom_factor(self.zoom_factor);
-                    tracing::info!("StreamView: GPU-Videopfad übernommen (transparenter Video-Bereich)");
+                    tracing::info!("StreamView: GPU video path took over (transparent video area)");
                 }
             }
         }
@@ -802,7 +802,7 @@ impl StreamUiState {
                 if ready {
                     self.advance_to(Stage::Login);
                 } else if self.wake_sent && self.started_at.elapsed() >= Duration::from_secs(15) {
-                    tracing::info!("Wakeup bestätigt sich nicht — Verbindung wird trotzdem versucht");
+                    tracing::info!("Wakeup not confirmed — trying to connect anyway");
                     self.advance_to(Stage::Login);
                 }
             }
@@ -947,7 +947,7 @@ impl StreamUiState {
                         .detach();
                     }
                     Err(err) => {
-                        tracing::error!("PSN-Regist konnte nicht gespeichert werden: {err}");
+                        tracing::error!("Could not save PSN regist: {err}");
                     }
                 }
             }
@@ -1465,7 +1465,7 @@ impl StreamUiState {
                             self.wifi_warned = true;
                             self.pending_wifi_warn = true;
                             tracing::warn!(
-                                "WLAN/Netzwerk-Drops: {pct:.1} % Frame-Verlust im 5-s-Fenster (> {threshold:.0} %)"
+                                "Wi-Fi/network drops: {pct:.1} % frame loss in the 5 s window (> {threshold:.0} %)"
                             );
                         }
                     }
@@ -1703,7 +1703,7 @@ impl StreamUiState {
 fn visible_decoder(name: String) -> String {
     match name.as_str() {
         "Software" => t!("stream.hud.decoder_software").to_owned(),
-        "kein Decoder" => t!("stream.hud.decoder_none").to_owned(),
+        "no decoder" => t!("stream.hud.decoder_none").to_owned(),
         _ => name,
     }
 }
@@ -1896,11 +1896,11 @@ fn send_wakeup(request: &ConnectRequest) {
     let spawned = std::thread::Builder::new()
         .name("chiaki-ui-wakeup".into())
         .spawn(move || match chiaki_core::discovery::wakeup(None, &host, credential, ps5) {
-            Ok(()) => tracing::info!("Wakeup an {host} gesendet"),
-            Err(err) => tracing::warn!("Wakeup an {host} fehlgeschlagen: {err:?}"),
+            Ok(()) => tracing::info!("Wakeup sent to {host}"),
+            Err(err) => tracing::warn!("Wakeup to {host} failed: {err:?}"),
         });
     if let Err(err) = spawned {
-        tracing::error!("Wakeup-Thread konnte nicht gestartet werden: {err}");
+        tracing::error!("Could not start wakeup thread: {err}");
     }
 }
 

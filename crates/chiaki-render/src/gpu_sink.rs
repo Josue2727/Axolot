@@ -416,7 +416,7 @@ impl GpuSinkHandle {
                 windows::Win32::Foundation::LPARAM(0),
             );
             if let Err(err) = ok {
-                tracing::warn!("GPU-Sink: PostMessageW fehlgeschlagen: {err}");
+                tracing::warn!("GPU-Sink: PostMessageW failed: {err}");
             }
         }
     }
@@ -474,7 +474,7 @@ impl GpuSink {
         for _ in 0..500 {
             if *shared.device_ptr.lock().unwrap() != 0 {
                 tracing::info!(
-                    "GPU-Sink: bereit (video {}x{}, overlay {:?})",
+                    "GPU-Sink: ready (video {}x{}, overlay {:?})",
                     width,
                     height,
                     overlay_title
@@ -486,7 +486,7 @@ impl GpuSink {
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
-        Err(SysError::Message("GPU-Sink: Device-Setup-Timeout/-Fehler".into()))
+        Err(SysError::Message("GPU-Sink: device setup timed out or failed".into()))
     }
 
     /// Klonbares Handle für den Media-Thread.
@@ -574,7 +574,7 @@ fn render_thread_entry(overlay_title: &str, width: u32, height: u32, shared: Arc
             render_thread(hwnd, overlay_title, width, height, shared);
         }
         Err(err) => {
-            tracing::error!("GPU-Sink: Fenster-Erzeugung fehlgeschlagen: {err}");
+            tracing::error!("GPU-Sink: window creation failed: {err}");
             shared.lost.store(true, Ordering::Relaxed);
         }
     }
@@ -605,7 +605,7 @@ fn render_thread(
             Some(state)
         }
         Err(err) => {
-            tracing::error!("GPU-Sink: Setup fehlgeschlagen: {err} — Fallback auf CPU-Pfad");
+            tracing::error!("GPU-Sink: setup failed: {err} — falling back to the CPU path");
             shared.lost.store(true, Ordering::Relaxed);
             return;
         }
@@ -676,10 +676,10 @@ fn render_thread(
                     }
                 }
                 Err(err) => {
-                    tracing::error!("GPU-Sink: Resize/Geometrie-Fehler: {err}");
+                    tracing::error!("GPU-Sink: resize/geometry error: {err}");
                     if let Some(reason) = sys::device_removed_reason(&state.d3d.device) {
                         tracing::error!(
-                            "GPU-Sink: Device removed ({reason}) — Fallback auf CPU-Pfad"
+                            "GPU-Sink: device removed ({reason}) — falling back to the CPU path"
                         );
                         shared.lost.store(true, Ordering::Relaxed);
                         break 'loop_;
@@ -752,7 +752,7 @@ fn render_thread(
         };
         if quiere_hdr != state.d3d.hdr10 {
             if let Err(err) = sys::set_hdr10(&mut state.d3d, quiere_hdr) {
-                tracing::warn!("GPU-Sink: no se pudo cambiar la swapchain a HDR10={quiere_hdr}: {err}");
+                tracing::warn!("GPU-Sink: could not switch the swapchain to HDR10={quiere_hdr}: {err}");
                 if quiere_hdr && pq {
                     state.hdr10_fallo = true;
                 } else if quiere_hdr {
@@ -876,10 +876,10 @@ fn render_thread(
                     last_present = Some(now);
                 }
                 Err(err) => {
-                    tracing::error!("GPU-Sink: Draw/Present fehlgeschlagen: {err}");
+                    tracing::error!("GPU-Sink: draw/present failed: {err}");
                     if let Some(reason) = sys::device_removed_reason(&state.d3d.device) {
                         tracing::error!(
-                            "GPU-Sink: Device removed ({reason}) — Fallback auf CPU-Pfad"
+                            "GPU-Sink: device removed ({reason}) — falling back to the CPU path"
                         );
                         shared.lost.store(true, Ordering::Relaxed);
                         break 'loop_;
@@ -889,7 +889,7 @@ fn render_thread(
         }
     }
 
-    tracing::info!("GPU-Sink: Render-Thread beendet");
+    tracing::info!("GPU-Sink: render thread stopped");
 }
 
 /// CPU-NV12: Textur-Größe prüfen (Session-Auflösungswechsel → neu bauen),
@@ -904,7 +904,7 @@ fn handle_cpu_frame(shared: &Arc<SinkShared>, state: &mut RenderState, frame: NV
         match recreate_nv12(state, w, h, false) {
             Ok(()) => {}
             Err(err) => {
-                tracing::error!("GPU-Sink: NV12-Textur-Rebuild fehlgeschlagen: {err}");
+                tracing::error!("GPU-Sink: NV12 texture rebuild failed: {err}");
                 return false;
             }
         }
@@ -921,7 +921,7 @@ fn handle_cpu_frame(shared: &Arc<SinkShared>, state: &mut RenderState, frame: NV
             true
         }
         Err(err) => {
-            tracing::error!("GPU-Sink: NV12-Upload fehlgeschlagen: {err}");
+            tracing::error!("GPU-Sink: NV12 upload failed: {err}");
             false
         }
     }
@@ -952,7 +952,7 @@ fn handle_d3d11_frame(
     let p010 = desc.Format == windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_P010;
     if texture_size_of(&state.nv12.texture) != Some((w, h)) || rtx::es_p010(&state.nv12.texture) != p010 {
         if let Err(err) = recreate_nv12(state, w, h, p010) {
-            tracing::error!("GPU-Sink: NV12-Textur-Rebuild fehlgeschlagen: {err}");
+            tracing::error!("GPU-Sink: NV12 texture rebuild failed: {err}");
             std::mem::forget(src); // Leihe — kein Release.
             return false;
         }

@@ -1,0 +1,7 @@
+# Axolot : français. Doit contenir toutes les clés de locales/en.
+# Français : vouvoiement, « manette », « carte de capture », « Lecture à distance » (terme de Sony).
+# Laissez les {marqueurs} tels quels. Voir docs/TRANSLATING.md.
+
+[language]
+name = "Français"
+auto = "Automatique (langue de Windows)"

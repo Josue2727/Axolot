@@ -72,7 +72,6 @@ no_amd = "AMD smoothness needs an AMD Radeon graphics card (AMF from the Adrenal
 sin_amf = "AMD smoothness is not available: update the AMD Adrenalin driver"
 fallo = "AMD smoothness stopped working and was turned off (details in the log)"
 
-# Short notices at the bottom of the screen.
 [capture.rtx]
 apagada = "Off"
 activa = "On"
@@ -86,6 +85,7 @@ hdr_encendido = "NVIDIA RTX Video HDR on: on a screen with Windows HDR on, the p
 hdr_apagado_aviso = "NVIDIA RTX Video HDR off (F8)"
 no_nvidia_aviso = "RTX Video needs an NVIDIA GeForce RTX graphics card (driver 530 or newer)"
 
+# Short notices at the bottom of the screen.
 [capture.aviso]
 ayuda = "Tab or Select + RB: menu · F9 clip · F12 screenshot · F11 full screen · F7/F8 NVIDIA RTX Video · + − volume · Ctrl+Q quit"
 clips_prueba = "Clips are off in test mode"

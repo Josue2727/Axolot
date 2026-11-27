@@ -1,0 +1,22 @@
+# Axolot: PSN-Anmeldung und Remote-Verbindungen über PSN.
+# Deutsch: duzen, „Controller“, „Konsole“, „Capture-Karte“. Lass die {Platzhalter} unverändert.
+
+[psn]
+device_ready = "Bereit"
+device_remote_play_off = "Remote Play aus"
+main_ps4 = "Primäre PS4"
+expired_title = "PSN-Anmeldung abgelaufen"
+expired_body = "Das Token konnte nicht erneuert werden ({error}). Melde dich in den Einstellungen neu an."
+not_signed_in_title = "Nicht bei PSN angemeldet"
+not_signed_in_body = "Verbinde zuerst dein PSN-Konto in den Einstellungen."
+devices_failed = "PSN-Geräteliste konnte nicht geladen werden"
+error_not_signed_in = "Nicht bei PSN angemeldet: Verbinde dich unter Einstellungen → PSN & Netzwerk."
+error_account_id = "PSN-Konto-ID fehlt oder ist ungültig: Melde dich in den Einstellungen erneut bei PSN an."
+error_holepunch = "PSN-Verbindung (Holepunch) konnte nicht gestartet werden: {error}"
+login_window_title = "PSN-Anmeldung"
+login_failed = "PSN-Anmeldung fehlgeschlagen"
+save_failed = "Einstellungen konnten nicht gespeichert werden: {error}"
+connected_title = "PSN verbunden"
+connected_body = "Angemeldet: PSN-Remote-Play ist aktiv."
+partial_title = "PSN teilweise verbunden"
+partial_body = "Tokens gespeichert, aber die Konto-ID konnte nicht abgerufen werden: {error}"

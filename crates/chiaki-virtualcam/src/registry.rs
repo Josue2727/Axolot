@@ -23,7 +23,7 @@ const RUN_VALUE_NAME: &str = "Chiaki Virtual Camera";
 /// Kommandozeile des Autostart-Eintrags (eigene exe + Headless-Flag).
 fn autostart_command() -> Result<String, String> {
     let exe = std::env::current_exe()
-        .map_err(|err| format!("eigenes exe-Pfad nicht ermittelbar: {err}"))?;
+        .map_err(|err| format!("cannot determine our own exe path: {err}"))?;
     Ok(format!("\"{}\" --virtualcam", exe.display()))
 }
 
@@ -33,16 +33,16 @@ pub fn set_autostart(enable: bool) -> Result<(), String> {
     let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
     let key = hkcu
         .open_subkey_with_flags(RUN_KEY_PATH, winreg::enums::KEY_SET_VALUE)
-        .map_err(|err| format!("Autostart-Key nicht beschreibbar: {err}"))?;
+        .map_err(|err| format!("cannot write the autostart key: {err}"))?;
     if enable {
         let command = autostart_command()?;
         key.set_value(RUN_VALUE_NAME, &command)
-            .map_err(|err| format!("Autostart-Eintrag fehlgeschlagen: {err}"))?;
-        tracing::info!("Autostart gesetzt: {RUN_VALUE_NAME} = {command}");
+            .map_err(|err| format!("autostart entry failed: {err}"))?;
+        tracing::info!("Autostart set: {RUN_VALUE_NAME} = {command}");
     } else {
         // Fehlender Wert ist beim Deaktivieren kein Fehler (Idempotenz).
         let _ = key.delete_value(RUN_VALUE_NAME);
-        tracing::info!("Autostart entfernt: {RUN_VALUE_NAME}");
+        tracing::info!("Autostart removed: {RUN_VALUE_NAME}");
     }
     Ok(())
 }
@@ -57,7 +57,7 @@ pub fn autostart_active() -> bool {
 
 /// Eigenes exe-Verzeichnis (für Doku-/Anzeigezwecke im Headless-Runner).
 pub fn own_exe() -> Result<PathBuf, String> {
-    std::env::current_exe().map_err(|err| format!("eigenes exe-Pfad nicht ermittelbar: {err}"))
+    std::env::current_exe().map_err(|err| format!("cannot determine our own exe path: {err}"))
 }
 
 #[cfg(test)]

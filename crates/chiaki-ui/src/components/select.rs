@@ -137,6 +137,7 @@ impl RenderOnce for Select {
                 // Trigger
                 div()
                     .id("trigger")
+                    .debug_selector(|| "select-trigger".into())
                     .flex()
                     .items_center()
                     .justify_between()
@@ -210,8 +211,10 @@ impl RenderOnce for Select {
                             let option_id = ElementId::Name(
                                 format!("opt-{i}-{}", opt.value).into(),
                             );
+                            let selector = format!("select-opt-{}", opt.value);
                             div()
                                 .id(option_id)
+                                .debug_selector(move || selector)
                                 .flex()
                                 .items_center()
                                 .justify_between()
@@ -251,5 +254,78 @@ impl RenderOnce for Select {
                     ),
                 ).with_priority(1)))
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{Context, Entity, Modifiers, Render, TestAppContext, VisualTestContext};
+
+    struct Host {
+        open: bool,
+        valor: String,
+        elegidos: Vec<String>,
+    }
+
+    impl Render for Host {
+        fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let al_elegir = cx.entity();
+            let al_abrir = cx.entity();
+            div().size_full().p_4().child(
+                Select::new("prueba")
+                    .options(vec![SelectOption::new("a", "Uno"), SelectOption::new("b", "Dos")])
+                    .selected(self.valor.clone())
+                    .open(self.open)
+                    .on_select(move |v, _w, cx| {
+                        al_elegir.update(cx, |h, cx| {
+                            h.valor = v.to_string();
+                            h.elegidos.push(v.to_string());
+                            cx.notify();
+                        });
+                    })
+                    .on_open_change(move |abierto, _w, cx| {
+                        al_abrir.update(cx, |h, cx| {
+                            h.open = abierto;
+                            cx.notify();
+                        });
+                    }),
+            )
+        }
+    }
+
+    fn clic(vcx: &mut VisualTestContext, selector: &'static str) {
+        let b = vcx
+            .debug_bounds(selector)
+            .unwrap_or_else(|| panic!("no se dibujó «{selector}»"));
+        vcx.simulate_click(b.center(), Modifiers::default());
+        vcx.run_until_parked();
+    }
+
+    fn abierto(vcx: &mut VisualTestContext, host: &Entity<Host>) -> bool {
+        vcx.update(|_, cx| host.read(cx).open)
+    }
+
+    #[gpui::test]
+    fn elegir_una_opcion_cierra_la_lista(cx: &mut TestAppContext) {
+        let (host, vcx) = cx.add_window_view(|_, _| Host {
+            open: false,
+            valor: "a".into(),
+            elegidos: Vec::new(),
+        });
+        vcx.run_until_parked();
+
+        clic(vcx, "select-trigger");
+        assert!(abierto(vcx, &host), "el clic en el selector abre la lista");
+        clic(vcx, "select-opt-b");
+        assert!(!abierto(vcx, &host), "elegir otra opción cierra la lista");
+        assert_eq!(vcx.update(|_, cx| host.read(cx).valor.clone()), "b");
+
+        // La que ya estaba elegida también la cierra.
+        clic(vcx, "select-trigger");
+        assert!(abierto(vcx, &host));
+        clic(vcx, "select-opt-b");
+        assert!(!abierto(vcx, &host), "elegir la opción que ya estaba cierra la lista");
+        assert_eq!(vcx.update(|_, cx| host.read(cx).elegidos.clone()), ["b", "b"]);
     }
 }

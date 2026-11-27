@@ -32,13 +32,13 @@ pub fn pack_nv12_strided(
     ) -> Result<&[u8], String> {
         let start = stride
             .checked_mul(row_index)
-            .ok_or_else(|| "pack_nv12: Stride-Overflow".to_string())?;
+            .ok_or_else(|| "pack_nv12: stride overflow".to_string())?;
         let end = start
             .checked_add(width)
-            .ok_or_else(|| "pack_nv12: Row-Ende-Overflow".to_string())?;
+            .ok_or_else(|| "pack_nv12: row end overflow".to_string())?;
         buf.get(start..end).ok_or_else(|| {
             format!(
-                "pack_nv12: Row {row_index} liegt außerhalb der Plane (stride {stride}, len {})",
+                "pack_nv12: row {row_index} lies outside the plane (stride {stride}, len {})",
                 buf.len()
             )
         })
@@ -81,9 +81,9 @@ pub fn downscale_nv12(
     let (y_len_s, y_len_d) = (sw * sh, dw * dh);
     let src_y = src
         .get(..y_len_s)
-        .ok_or_else(|| format!("downscale_nv12: Luma-Plane zu kurz ({} < {y_len_s})", src.len()))?;
+        .ok_or_else(|| format!("downscale_nv12: luma plane too short ({} < {y_len_s})", src.len()))?;
     let src_uv = src.get(y_len_s..).ok_or_else(|| {
-        format!("downscale_nv12: UV-Plane fehlt (len {}, Y braucht {y_len_s})", src.len())
+        format!("downscale_nv12: UV plane missing (len {}, Y needs {y_len_s})", src.len())
     })?;
 
     downscale_plane_stride(src_y, sw, sh, 1, &mut dst[..y_len_d], dw, dh);

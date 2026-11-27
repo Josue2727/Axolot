@@ -1,0 +1,113 @@
+# Axolot：ストリーミング画面（接続、HUD、ストリーミングパネル、ダイアログ）とセッションのメッセージ。
+# 日本語：です・ます調、「本体」「コントローラー」「キャプチャーボード」。{プレースホルダー}はそのまま。
+
+[stream]
+no_video = "映像信号がありません"
+waiting_frames = "セッションからのフレームを待っています…"
+connecting_to = "{name}に接続中"
+fake_mode = "FAKEモード（CHIAKI_UI_FAKE_STREAM）：実際の本体はありません"
+station_failed = "失敗"
+console_fallback = "本体"
+console_registered = "本体を登録しました"
+ended = "ストリーミングが終了しました"
+wifi_drops_title = "Wi-Fi／ネットワークの途切れ"
+wifi_drops_body = "ネットワーク上で多くのフレームが失われているため、映像がカクつくことがあります。（しきい値：設定 → オーディオと遅延）"
+capture_hint = "キャプチャーボードではSelect + LBでスクリーンショットを撮ります。ここではPS5のSelect + Y（クリエイト）を使ってください"
+
+[stream.station]
+wake = "起動"
+login = "ログイン"
+calibrate = "接続を調整"
+streaming = "ストリーミング"
+
+[stream.status]
+wake_fake = "起動パケットを送信中（FAKE）…"
+wake_standby = "本体はレストモードです：起動信号を送信し、応答を待っています…"
+wake_ready = "本体に接続できます"
+login_pin = "本体がログインPINを求めています"
+login_request = "セッションを要求しています（Session Request + Ctrl）…"
+calibrate = "Senkusha：本体とのRTT/MTUを調整しています…"
+streaming = "ストリーミング中"
+
+[stream.error]
+not_registered = "本体{mac}は登録されていません"
+not_visible = "本体が見つかりません：表示されるまで待つか、アドレスを確認してください"
+manual_not_found = "手動ホスト{id}が見つかりません"
+manual_no_registration = "手動ホストの登録情報が保存されていません"
+direct_needs_registration = "{host}に直接接続するには、先に登録が必要です（自動登録は今後対応予定）"
+
+[stream.zoom]
+fit = "オリジナル"
+zoom = "ズーム"
+stretch = "引き伸ばし"
+
+[stream.hud]
+bitrate = "ビットレート"
+rtt = "RTT"
+loss = "ロス"
+frame_time = "フレーム時間"
+fps = "FPS"
+audio = "オーディオ"
+decoder = "デコーダー"
+haptics = "ハプティック"
+decoder_software = "ソフトウェア"
+decoder_none = "デコーダーなし"
+haptics_dualsense = "DualSenseハプティック"
+haptics_rumble = "振動で代替"
+off = "オフ"
+live = "ストリーミング"
+live_fake = "ストリーミング（FAKE）"
+
+[stream.panel]
+title = "ストリーミングパネル"
+save_clip = "クリップを保存（F9）"
+record = "プレイを録画：{state}"
+recording = "録画中"
+yes = "オン"
+no = "オフ"
+live = "ライブ配信：{state}"
+press_again_stop = "もう一度押すと停止"
+press_again_start = "もう一度押すと開始"
+streamer = "ストリーマーモード：{state}"
+mute_mic = "マイクをミュート"
+unmute_mic = "マイクをオン"
+scaling = "スケーリング：{mode}"
+rest_mode = "レストモード（本体）"
+disconnect = "切断…"
+hint = "HまたはSelect+RB = パネル · F9 クリップ · F11 · Esc"
+options = "オプション（H）"
+
+[stream.dialog]
+end_title = "ストリーミングを終了しますか？"
+end_body = "本体との接続を切断します。"
+disconnect = "切断"
+rest_mode = "レストモード"
+pin_title = "ログインPINを入力"
+pin_body = "本体に表示されている8桁のPINを入力してください（数字を入力するだけで自動的に送信されます）。"
+pin_incorrect = "PINが正しくありません：もう一度入力してください（Esc = キャンセル）"
+pin_cancel_hint = "Esc = キャンセル"
+keyboard_title = "本体のキーボード"
+keyboard_body = "テキストを入力して本体に送信します。"
+keyboard_placeholder = "テキスト…"
+send = "送信"
+
+[stream.vcam]
+no_manual_host = "リンクされた手動ホストがなく、ネットワーク上で本体を1台に特定できません"
+already_running = "ウィンドウなしカメラはすでに実行中です"
+no_address = "この本体のアドレスがわかりません"
+no_exe_path = "Axolot自身の.exeが見つかりませんでした：{error}"
+spawn_failed = "ウィンドウなしカメラを開始できませんでした：{error}"
+
+[session]
+vsr_unavailable = "VSRを使用できません"
+vsr_no_sdk = "VFX SDKが見つかりません（設定 → ビデオ）。アップスケーリングなしでセッションを続けます。"
+vsr_no_driver = "NVIDIAドライバーがありません（nvcuda.dll）：VSRにはGeForce RTXグラフィックカードが必要です。アップスケーリングなしでセッションを続けます。"
+vcam_unavailable = "仮想カメラを使用できません"
+hdr_unavailable = "HDR は使えません"
+hdr_needs_gpu = "本体の HDR には GPU での映像出力が必要です（設定 → ビデオ → 映像出力）。セッションは SDR で続きます。"
+regist_started = "{host}に登録しています（対象：{target}、ブロードキャスト：{broadcast}）"
+regist_canceled = "登録をキャンセルしました"
+regist_failed = "登録に失敗しました：PINを確認してください（詳細はログファイルにあります）"
+regist_done_line = "本体を登録しました：{name}"
+save_failed = "設定を保存できませんでした：{error}"
+regist_start_failed = "登録を開始できませんでした：{error}"

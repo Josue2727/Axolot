@@ -68,7 +68,7 @@ pub(crate) fn vigilar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
         bajas
     };
     for b in bajas {
-        tracing::info!("mandos: batería baja en «{}»", b.nombre);
+        tracing::info!("controllers: low battery on '{}'", b.nombre);
         shell.push_toast(
             ToastData::new(ToastKind::Warn, t!("settings.extras.battery_low_title"))
                 .message(t!(

@@ -52,22 +52,22 @@ fn main() {
                     let base = view.Value as *const u32;
                     let (write_idx, read_idx, state, cx, cy) = (*base, *base.add(1), *base.add(2), *base.add(7), *base.add(8));
                     println!(
-                        "Queue sichtbar: write={write_idx} read={read_idx} state={state} (READY=2) {}x{}",
+                        "Queue visible: write={write_idx} read={read_idx} state={state} (READY=2) {}x{}",
                         cx, cy
                     );
                     let _ = windows::Win32::System::Memory::UnmapViewOfFile(view);
                 } else {
-                    println!("Queue-Mapping offen, aber MapViewOfFile fehlgeschlagen");
+                    println!("queue mapping open, but MapViewOfFile failed");
                 }
                 let _ = windows::Win32::Foundation::CloseHandle(handle);
             }
-            Err(err) => println!("Queue NICHT sichtbar (OpenFileMappingW): {err}"),
+            Err(err) => println!("queue NOT visible (OpenFileMappingW): {err}"),
         }
 
         let filter: IBaseFilter =
             CoCreateInstance(&OBS_VIRTUAL_CAM, None, CLSCTX_INPROC_SERVER)
-                .expect("OBS-VC-Filter instanziierbar (registriert?)");
-        println!("Filter instanziert.");
+                .expect("OBS VC filter can be instantiated (is it registered?)");
+        println!("Filter instantiated.");
 
         let pins: IEnumPins = filter.EnumPins().expect("EnumPins");
         let mut slot = [None::<IPin>; 1];
@@ -102,11 +102,11 @@ fn main() {
                 })
                 .is_some();
             let cat_name = if cat_ok {
-                if cat == PIN_CATEGORY_CAPTURE { "CAPTURE" } else { "andere" }
+                if cat == PIN_CATEGORY_CAPTURE { "CAPTURE" } else { "other" }
             } else {
-                "keine"
+                "none"
             };
-            println!("Pin #{index}: „{name}“ dir-output={dir_output} kategorie={cat_name}");
+            println!("Pin #{index}: '{name}' dir-output={dir_output} category={cat_name}");
 
             // Media-Types (IAMStreamConfig — genau der ffmpeg-Pfad).
             match pin.cast::<IAMStreamConfig>() {
@@ -114,7 +114,7 @@ fn main() {
                     let (mut count, mut size) = (0i32, 0i32);
                     match config.GetNumberOfCapabilities(&mut count, &mut size) {
                         Ok(()) => {
-                            println!("  Formate (GetNumberOfCapabilities): {count}");
+                            println!("  Formats (GetNumberOfCapabilities): {count}");
                             let mut caps = vec![0u8; size.max(0) as usize];
                             for i in 0..count {
                                 let mut mt_ptr: *mut windows::Win32::Media::MediaFoundation::AM_MEDIA_TYPE =
@@ -149,7 +149,7 @@ fn main() {
                                 }
                             }
                         }
-                        Err(err) => println!("  GetNumberOfCapabilities fehlgeschlagen: {err}"),
+                        Err(err) => println!("  GetNumberOfCapabilities failed: {err}"),
                     }
                     // GetFormat — der Default-Format-Pfad von ffmpeg.
                     match config.GetFormat() {
@@ -157,15 +157,15 @@ fn main() {
                             println!("  GetFormat: OK");
                             windows::Win32::System::Com::CoTaskMemFree(Some(mt.cast()));
                         }
-                        Err(err) => println!("  GetFormat fehlgeschlagen: {err}"),
+                        Err(err) => println!("  GetFormat failed: {err}"),
                     }
                 }
-                Err(_) => println!("  Pin unterstützt KEIN IAMStreamConfig!"),
+                Err(_) => println!("  Pin does NOT support IAMStreamConfig!"),
             }
             index += 1;
         }
         if index == 0 {
-            println!("KEINE Pins am Filter!");
+            println!("NO pins on the filter!");
         }
     }
 }

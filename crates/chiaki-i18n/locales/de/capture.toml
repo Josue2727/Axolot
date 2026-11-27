@@ -1,0 +1,201 @@
+# Capture-Ansicht (axolot --capturadora): Schnellmenü, Hinweise und Statistiken.
+# Deutsch: duzen, „Controller“, „Konsole“, „Capture-Karte“, Strg. Lass die {Platzhalter} unverändert.
+
+[capture.menu]
+titulo = "Schnellmenü"
+titulo_clip = "Clip speichern"
+privado = "Nur du siehst das"
+pie = "↑↓ wählen · ←→ anpassen · A / Enter auswählen · B / Esc schließen\nSelect + RB oder Tab: Menü · Select + LB oder F12: Screenshot"
+pie_clip = "↑↓ wählen · A / Enter / F9 speichern · B / Esc abbrechen\nOBS hält die letzten 5 Min. im Arbeitsspeicher, nicht auf der Festplatte"
+si = "An"
+no = "Aus"
+clip = "Clip speichern…"
+clip_rango = "15 s bis 5 Min."
+obs_apagado = "OBS aus"
+captura = "Screenshot"
+grabar = "Gameplay aufnehmen"
+grabando = "Nimmt auf"
+directo = "Live gehen"
+directo_parar = "Zum Stoppen erneut drücken"
+directo_empezar = "Zum Starten erneut drücken"
+grabaciones = "Aufnahmen öffnen"
+streamer = "Streamer-Modus"
+mando = "PC-Controller → PS5"
+mando_apagado = "In Einstellungen aus"
+mando_esperando = "Drück eine Taste"
+mando_conectando = "Verbinde…"
+mando_conectado = "Verbunden"
+mando_pausado = "Getrennt"
+colores = "Farben"
+nitidez = "AMD-Schärfung (CAS)"
+fluidez = "AMD-Zwischenbilder (Interpolation)"
+rtx_vsr = "NVIDIA RTX Video (Hochskalierung)"
+rtx_hdr = "NVIDIA RTX Video HDR"
+volumen = "Lautstärke"
+volumen_valor = "{n} %"
+silenciado = "Stumm"
+estadisticas = "Statistiken (nur du)"
+completa = "Vollbild"
+salir = "Beenden"
+
+# F9: wie viele Sekunden gespeichert werden.
+[capture.clip]
+s15 = "Letzte 15 Sekunden"
+s30 = "Letzte 30 Sekunden"
+s60 = "Letzte Minute"
+s120 = "Letzte 2 Minuten"
+s300 = "Letzte 5 Minuten"
+otro = "Clip"
+
+# Stufen von AMD FidelityFX CAS (F5).
+[capture.nitidez]
+apagada = "Aus"
+suave = "Schwach"
+media = "Mittel"
+fuerte = "Stark"
+aviso = "AMD-Schärfung (CAS): {nivel} · F5 zum Ändern"
+
+[capture.colores]
+bt709_limitado = "BT.709 begrenzt"
+bt601_limitado = "BT.601 begrenzt"
+bt709_completo = "BT.709 voll"
+bt601_completo = "BT.601 voll"
+aviso = "Farben: {nombre} (F2 zum Ändern)"
+
+[capture.fluidez]
+apagada = "Aus"
+activa = "An"
+ritmo = "{de} → {a} fps"
+no_disponible = "Nur AMD"
+encendida = "AMD-Zwischenbilder an (AMD FRC). Kostet etwa 8 ms Verzögerung bei 60 fps (17 ms bei 30): ideal zum Zuschauen oder entspannten Spielen, für kompetitive Partien ausschalten. F6 zum Ausschalten"
+apagada_aviso = "AMD-Zwischenbilder aus (F6)"
+no_amd = "AMD-Zwischenbilder brauchen eine AMD-Radeon-Grafikkarte (AMF aus dem Adrenalin-Treiber)"
+sin_amf = "AMD-Zwischenbilder sind nicht verfügbar: Aktualisiere den AMD-Adrenalin-Treiber"
+fallo = "AMD-Zwischenbilder funktionierten nicht mehr und wurden ausgeschaltet (Details im Log)"
+
+[capture.rtx]
+apagada = "Aus"
+activa = "An"
+sin_ampliar = "An (Fenster nicht größer)"
+monitor_sdr = "Bildschirm ohne HDR"
+no_nvidia = "Nur NVIDIA RTX"
+fallo_corto = "Fehler (siehe Log)"
+vsr_encendida = "NVIDIA RTX Video Super Resolution an: Das Bild der Capture-Karte wird per KI auf die Fenstergröße hochskaliert. Die Qualität wählst du in der NVIDIA App → System → Video. F7 zum Ausschalten"
+vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution aus (F7)"
+hdr_encendido = "NVIDIA RTX Video HDR an: Auf einem Bildschirm mit eingeschaltetem Windows-HDR wird das Bild in HDR umgewandelt. F8 zum Ausschalten"
+hdr_apagado_aviso = "NVIDIA RTX Video HDR aus (F8)"
+no_nvidia_aviso = "RTX Video braucht eine NVIDIA-GeForce-RTX-Grafikkarte (Treiber 530 oder neuer)"
+
+# Kurze Hinweise unten auf dem Bildschirm.
+[capture.aviso]
+ayuda = "Tab oder Select + RB: Menü · F9 Clip · F12 Screenshot · F11 Vollbild · F7/F8 NVIDIA RTX Video · + − Lautstärke · Strg+Q Beenden"
+clips_prueba = "Clips sind im Testmodus aus"
+grabacion_prueba = "Aufnahmen sind im Testmodus aus"
+directo_prueba = "Livestreams sind im Testmodus aus"
+directo_parando = "Livestream wird beendet…"
+directo_empezando = "Livestream mit OBS wird gestartet…"
+directo_confirmar_parar = "Erneut drücken, um den Livestream zu beenden"
+directo_confirmar_empezar = "Erneut drücken, um live zu gehen: Zuschauer sehen, was hier auf dem Bildschirm ist, ohne Menü und Hinweise"
+grabaciones = "{carpeta} wird geöffnet: Hier liegen Gameplay und Clips; TikTok und YouTube in den Ordnern daneben"
+grabaciones_error = "{carpeta} konnte nicht geöffnet werden"
+streamer_activado = "Streamer-Modus: Wenn das Signal abbricht, zeigen Discord und die Aufnahme „Gleich zurück“. Nur du siehst Menü und Hinweise"
+streamer_desactivado = "Streamer-Modus aus"
+mando_prueba = "Der Controller wird im Testmodus nicht verwendet"
+mando_activar = "Schalte es in Axolot ein: Einstellungen → Extras → Controller (Xbox / 8BitDo) → „PC-Controller mit der Capture-Karte“"
+audio_silenciado = "Ton stumm (M)"
+audio_activado = "Ton an (M)"
+sin_imagen = "Kein PS5-Bild für einen Screenshot da"
+volumen = "Lautstärke {n} %"
+estadisticas_visibles = "Statistiken oben rechts (F4): Nur du siehst sie"
+estadisticas_ocultas = "Statistiken ausgeblendet (F4)"
+limpio_activado = "Clean-Modus: keine Hinweise auf dem Bildschirm (F3 zum Ausschalten)"
+limpio_desactivado = "Hinweise auf dem Bildschirm an (F3)"
+captura_copiada = "Screenshot in Bilder\\PS5 gespeichert und kopiert: Füg ihn mit Strg+V in Discord ein"
+captura_guardada = "Screenshot gespeichert: {archivo}"
+captura_error = "Screenshot fehlgeschlagen: {error}"
+grabacion_pausa = "Kein Bild von der PS5: Aufnahme pausiert (sie läuft von selbst weiter)"
+grabacion_sigue = "Das Bild ist zurück: Es wird wieder aufgenommen"
+
+# Discord-Status beim Spielen über die Capture-Karte („PS5 · Capture-Karte“).
+[capture.discord]
+modo = "Capture-Karte"
+
+# Was Zuschauer (Discord, Aufnahme) im Streamer-Modus sehen, wenn kein Bild da ist.
+[capture.espera]
+texto = "Gleich zurück\nDas Spiel geht gleich weiter"
+
+# Status der Capture-Karte und des HDMI-Signals.
+[capture.senal]
+buscando = "Suche die Capture-Karte…"
+sin_capturadora = "Capture-Karte nicht gefunden\nSteck sie in einen USB-3.0-Port am Mainboard (hinten, blau oder rot)"
+abriendo = "„{nombre}“ wird geöffnet…"
+error = "Fehler der Capture-Karte: {error}\nNeuer Versuch…"
+sin_senal = "Kein Signal von der PS5\nSchalte sie mit der PS-Taste am Controller ein und prüf das HDMI-Kabel"
+hdcp = "Alles schwarz? Auf der PS5: Einstellungen → System → HDMI → „HDCP aktivieren“ ausschalten"
+
+# Statistiken (F4), oben rechts.
+[capture.stats]
+pantalla = "{fps} fps auf dem Bildschirm · {ms} ms Verzögerung"
+capturadora = "{fps} fps von der Capture-Karte"
+grabando = "Aufnahme läuft"
+grabando_tiempo = "Aufnahme {tiempo}"
+sin_grabar = "Keine Aufnahme"
+grabacion_desconocida = "Aufnahme: …"
+mando = "Controller → PS5: {estado}"
+mando_apagado = "aus"
+mando_esperando = "Taste drücken"
+mando_conectando = "verbinde…"
+mando_conectado = "verbunden"
+mando_pausado = "getrennt"
+
+# Videomodus der Capture-Karte.
+[capture.modo]
+describir = "{ancho}x{alto} bei {fps} fps {formato}"
+mjpg = "Komprimiertes Bild (MJPG): Steck die Capture-Karte für weniger Verzögerung in einen USB-3-Port am Mainboard"
+lento = "Die Capture-Karte schafft kein 1080p60: Steck sie in einen USB-3-Port am Mainboard (hinten, blau oder rot)"
+
+# Screenshot-Fehler (stehen nach „Screenshot fehlgeschlagen:“).
+[capture.foto]
+sin_imagen = "kein Bild für einen Screenshot da"
+sin_carpeta = "Ordner „Bilder“ nicht gefunden"
+crear_carpeta = "{carpeta} konnte nicht erstellt werden: {error}"
+guardar_png = "PNG konnte nicht gespeichert werden: {error}"
+
+# Fehler der Capture-Karte (stehen nach „Fehler der Capture-Karte:“).
+[capture.video]
+sin_modos = "die Capture-Karte bietet keinen YUY2-/NV12-/MJPG-Modus"
+no_responde = "die Capture-Karte reagiert nicht mehr"
+cerro = "die Capture-Karte hat das Video geschlossen"
+
+# Bericht über Capture-Karten (Diagnose).
+[capture.diagnostico]
+ninguna = "keine Videoquelle angeschlossen"
+capturadora = "Capture-Karte: {nombre}"
+no_capturadora = "{nombre} (sieht nicht nach einer Capture-Karte aus)"
+modos = "Modi: {lista}"
+se_usa = "verwendet: {modo}"
+no_abre = "konnte nicht geöffnet werden: {error}"
+audio = "Audio: {nombre}"
+sin_audio = "Audio: Audioeingang nicht gefunden"
+
+# PC-Controller → PS5 über Remote Play (ohne Video).
+[capture.mando]
+conectando = "Verbinde den Controller mit der PS5…"
+conectado = "Controller mit der PS5 verbunden: Du kannst jetzt spielen"
+desconectado = "Controller von der PS5 getrennt (Menü → PC-Controller zum erneuten Verbinden)"
+sin_consola = "Um diesen Controller mit der Capture-Karte zu nutzen, registriere zuerst deine PS5 in Axolot"
+pide_pin = "Die PS5 fragt nach der Anmelde-PIN: Speichere sie in Axolot (Konsoleneinstellungen) und drück eine Taste"
+no_encuentro = "PS5 im Netzwerk nicht gefunden: Prüf, ob sie mit dem Router verbunden ist"
+encendiendo = "PS5 wird eingeschaltet…"
+clave_no_valida = "PS5 konnte nicht eingeschaltet werden: ungültiger Registrierungsschlüssel"
+no_enciende = "PS5 konnte nicht eingeschaltet werden ({error})"
+encendido_tarde = "Die PS5 ist nicht fertig hochgefahren: Drück eine Taste, um es erneut zu versuchen"
+no_prepara = "Remote Play für den Controller konnte nicht eingerichtet werden ({error})"
+no_conecta = "Controller konnte nicht mit der PS5 verbunden werden ({error})"
+en_uso = "Auf der PS5 ist Remote Play bereits auf einem anderen Gerät offen: Schließ es und drück eine Taste"
+rechazado = "Die PS5 hat den Controller abgelehnt: Schalte Remote Play auf der PS5 ein (Einstellungen → System → Remote Play)"
+cerro = "Die PS5 hat die Controller-Verbindung geschlossen (ausgeschaltet, Ruhemodus oder der Controller wurde auf der PS5 gewechselt): Drück eine Taste, um ihn neu zu verbinden"
+desconecto = "Die PS5 hat den Controller getrennt: Drück eine Taste, um ihn neu zu verbinden"
+login = "Die PS5 hat den Controller nicht akzeptiert ({detalle}). Stell sicher, dass kein anderes Remote Play offen ist (Handy, PS-WRAP) und die PS5 nicht gerade einen Benutzer auswählt. Drück eine Taste, um es erneut zu versuchen"
+corte = "Die Controller-Verbindung ist abgebrochen ({razon}). Drück eine Taste, um ihn neu zu verbinden"
+corte_detalle = "Die Controller-Verbindung ist abgebrochen ({razon}): {detalle}. Drück eine Taste, um ihn neu zu verbinden"

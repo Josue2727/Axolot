@@ -192,7 +192,7 @@ fn limpiar_abandonados(carpeta: &Path) {
             .and_then(|t| ahora.duration_since(t).ok())
             .is_some_and(|d| d >= TEMPORAL_ABANDONADO);
         if es_temporal(&p) && viejo && std::fs::remove_file(&p).is_ok() {
-            tracing::info!("plus: borro un temporal abandonado {}", p.display());
+            tracing::info!("plus: deleting abandoned temp file {}", p.display());
         }
     }
 }
@@ -213,24 +213,24 @@ fn copiar_fechas(de: &Path, a: &Path) -> std::io::Result<()> {
 
 /// Comprime la partida y reemplaza el original. Devuelve (bytes antes, bytes después).
 pub fn comprimir(video: &Path, calidad: u32) -> Result<(u64, u64), String> {
-    let ff = ffmpeg().ok_or("no encuentro ffmpeg")?;
+    let ff = ffmpeg().ok_or("ffmpeg not found")?;
     if let Some(c) = video.parent() {
         limpiar_abandonados(c);
     }
     if !esperar_libre(video, ESPERA_ARCHIVO) {
         return Err(format!(
-            "{} sigue abierta (¿OBS sigue grabando?): la dejo como está",
+            "{} is still open (is OBS still recording?): leaving it as is",
             video.display()
         ));
     }
     let original = info(&ff, video);
     if original.contains(MARCA) {
-        return Err("ya estaba comprimida".into());
+        return Err("already compressed".into());
     }
-    let dur = duracion_de(&original).ok_or("no sé cuánto dura la grabación")?;
+    let dur = duracion_de(&original).ok_or("unknown recording duration")?;
     if let Some(kbps) = bitrate_de(&original).filter(|k| *k < YA_LIGERA_KBPS) {
         return Err(format!(
-            "ya ocupa poco ({kbps} kb/s, casi sin movimiento): la dejo como está"
+            "already small ({kbps} kb/s, almost no motion): leaving it as is"
         ));
     }
     let antes = std::fs::metadata(video).map_err(|e| e.to_string())?.len();
@@ -257,28 +257,28 @@ pub fn comprimir(video: &Path, calidad: u32) -> Result<(u64, u64), String> {
                 .lines()
                 .rev()
                 .find(|l| !l.contains("onnxruntime") && !l.starts_with("core "))
-                .unwrap_or("sin detalle");
-            return fallo(format!("ffmpeg falló: {e}"));
+                .unwrap_or("no details");
+            return fallo(format!("ffmpeg failed: {e}"));
         }
-        Err(e) => return fallo(format!("no pude ejecutar ffmpeg: {e}")),
+        Err(e) => return fallo(format!("could not run ffmpeg: {e}")),
     }
 
     let despues = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
     let dur_copia = duracion_de(&info(&ff, &tmp)).unwrap_or(0.0);
     if (dur_copia - dur).abs() > TOLERANCIA_S {
         return fallo(format!(
-            "la copia dura {dur_copia:.1} s y el original {dur:.1} s: dejo el original"
+            "the copy lasts {dur_copia:.1} s and the original {dur:.1} s: keeping the original"
         ));
     }
     if despues == 0 || despues >= antes {
-        return fallo("la copia no ocupa menos: dejo el original".into());
+        return fallo("the copy is not smaller: keeping the original".into());
     }
     if let Err(e) = copiar_fechas(video, &tmp) {
-        tracing::warn!("plus: no pude copiar las fechas de la grabación: {e}");
+        tracing::warn!("plus: could not copy the recording's timestamps: {e}");
     }
     // Renombrar encima reemplaza el original de una vez.
     if let Err(e) = std::fs::rename(&tmp, video) {
-        return fallo(format!("no pude reemplazar el original: {e}"));
+        return fallo(format!("could not replace the original: {e}"));
     }
     Ok((antes, despues))
 }
@@ -405,6 +405,6 @@ mod tests {
             t.elapsed().as_secs_f64()
         );
         let otra = comprimir(&p, POR_DEFECTO).unwrap_err();
-        assert!(otra.contains("ya estaba"), "{otra}");
+        assert!(otra.contains("already compressed"), "{otra}");
     }
 }

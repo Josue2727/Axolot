@@ -1,0 +1,113 @@
+# Axolot：串流画面（连接、HUD、串流面板、对话框）和会话消息。
+# 简体中文：「手柄」「主机」「采集卡」「片段」「遥控游玩」。保留 {占位符} 原样。
+
+[stream]
+no_video = "无视频信号"
+waiting_frames = "正在等待会话的视频帧…"
+connecting_to = "正在连接到 {name}"
+fake_mode = "模拟模式（CHIAKI_UI_FAKE_STREAM）：没有真实主机"
+station_failed = "失败"
+console_fallback = "主机"
+console_registered = "主机已注册"
+ended = "串流已结束"
+wifi_drops_title = "Wi-Fi/网络丢包"
+wifi_drops_body = "网络上丢失了大量帧，串流可能会卡顿。（阈值：设置 → 音频与延迟）"
+capture_hint = "Select + LB 是采集卡模式下的截图键。在这里请用 PS5 的 Select + Y（「创建」按钮）"
+
+[stream.station]
+wake = "唤醒"
+login = "登录"
+calibrate = "校准连接"
+streaming = "串流中"
+
+[stream.status]
+wake_fake = "正在发送唤醒数据包（模拟）…"
+wake_standby = "主机处于待机模式：已发送唤醒信号，正在等待响应…"
+wake_ready = "主机可以连接"
+login_pin = "主机要求输入登录 PIN 码"
+login_request = "正在请求会话（Session Request + Ctrl）…"
+calibrate = "Senkusha：正在与主机校准 RTT/MTU…"
+streaming = "串流进行中"
+
+[stream.error]
+not_registered = "主机 {mac} 未注册"
+not_visible = "看不到主机：请等待它出现，或检查地址"
+manual_not_found = "未找到手动主机 {id}"
+manual_no_registration = "手动主机没有保存的注册信息"
+direct_needs_registration = "直接连接 {host} 需要先注册（自动注册以后推出）"
+
+[stream.zoom]
+fit = "原始比例"
+zoom = "缩放"
+stretch = "拉伸"
+
+[stream.hud]
+bitrate = "码率"
+rtt = "RTT"
+loss = "丢包"
+frame_time = "帧时间"
+fps = "FPS"
+audio = "音频"
+decoder = "解码器"
+haptics = "触觉"
+decoder_software = "软件"
+decoder_none = "无解码器"
+haptics_dualsense = "DualSense 触觉反馈"
+haptics_rumble = "改用震动"
+off = "关"
+live = "串流"
+live_fake = "串流（模拟）"
+
+[stream.panel]
+title = "串流面板"
+save_clip = "保存片段（F9）"
+record = "录制对局：{state}"
+recording = "录制中"
+yes = "是"
+no = "否"
+live = "直播：{state}"
+press_again_stop = "再按一次停止"
+press_again_start = "再按一次开始"
+streamer = "主播模式：{state}"
+mute_mic = "麦克风静音"
+unmute_mic = "开启麦克风"
+scaling = "缩放：{mode}"
+rest_mode = "待机模式（主机）"
+disconnect = "断开连接…"
+hint = "H 或 Select+RB = 面板 · F9 片段 · F11 · Esc"
+options = "选项（H）"
+
+[stream.dialog]
+end_title = "结束串流？"
+end_body = "将关闭与主机的连接。"
+disconnect = "断开连接"
+rest_mode = "待机模式"
+pin_title = "输入登录 PIN 码"
+pin_body = "输入主机上显示的 8 位 PIN 码（直接输入数字即可，会自动发送）。"
+pin_incorrect = "PIN 码错误：请重新输入（Esc = 取消）"
+pin_cancel_hint = "Esc = 取消"
+keyboard_title = "主机键盘"
+keyboard_body = "输入一些文字并发送到主机。"
+keyboard_placeholder = "文字…"
+send = "发送"
+
+[stream.vcam]
+no_manual_host = "没有关联的手动主机，网络上也没有找到唯一的主机"
+already_running = "无窗口摄像头已在运行"
+no_address = "不知道这台主机的地址"
+no_exe_path = "找不到 Axolot 自身的 .exe：{error}"
+spawn_failed = "无法启动无窗口摄像头：{error}"
+
+[session]
+vsr_unavailable = "VSR 不可用"
+vsr_no_sdk = "未找到 VFX SDK（设置 → 视频）。本次会话不进行放大。"
+vsr_no_driver = "没有 NVIDIA 驱动（nvcuda.dll）：VSR 需要 GeForce RTX 显卡。本次会话不进行放大。"
+vcam_unavailable = "虚拟摄像头不可用"
+hdr_unavailable = "HDR 不可用"
+hdr_needs_gpu = "主机的 HDR 需要通过 GPU 输出视频（设置 → 视频 → 视频输出）。本次会话以 SDR 继续。"
+regist_started = "正在向 {host} 注册（目标 {target}，广播：{broadcast}）"
+regist_canceled = "注册已取消"
+regist_failed = "注册失败：请检查 PIN 码（详情见日志文件）"
+regist_done_line = "主机已注册：{name}"
+save_failed = "无法保存设置：{error}"
+regist_start_failed = "无法开始注册：{error}"

@@ -28,7 +28,7 @@ pub fn leer_trama(r: &mut impl Read) -> io::Result<(u32, Json)> {
     if n > 1 << 20 {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "trama de Discord demasiado grande",
+            "Discord frame too large",
         ));
     }
     let mut cuerpo = vec![0u8; n];
@@ -88,7 +88,7 @@ pub struct Cliente {
 fn abrir_tubo() -> io::Result<File> {
     let serein = crate::proceso::pids("serein.exe");
     let mut primera: Option<File> = None;
-    let mut ultimo = io::Error::new(io::ErrorKind::NotFound, "Discord no está abierto");
+    let mut ultimo = io::Error::new(io::ErrorKind::NotFound, "Discord is not running");
     for i in 0..10 {
         match OpenOptions::new()
             .read(true)
@@ -126,7 +126,7 @@ impl Cliente {
         let (op, j) = leer_trama(&mut tubo)?;
         if op == OP_CLOSE || j.get("evt").and_then(Json::as_str) == Some("ERROR") {
             return Err(io::Error::other(format!(
-                "Discord rechazó la conexión: {j}"
+                "Discord rejected the connection: {j}"
             )));
         }
         Ok(Cliente { tubo, nonce: 0 })

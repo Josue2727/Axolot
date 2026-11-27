@@ -266,11 +266,11 @@ fn summary_line(name: &str, s: &SampleSummary) -> String {
 
 fn build_report(results: &[PhaseResult], benches: &[ConvBench]) -> String {
     let mut report = String::new();
-    report.push_str("# Spike S1 — „Video in GPUI“ — Messergebnisse\n\n");
+    report.push_str("# Spike S1 — 'Video in GPUI' — measurements\n\n");
     report.push_str(
-        "Automatisch erzeugt vom Spike-Binary (`cargo run -p chiaki-render --bin spike-s1 --release`).\n\
-         Pfad: gpui 0.2.2 (crates.io, DirectX-11-Backend) — `RenderImage`-Pro-Frame-Upload + `drop_image`.\n\
-         Overhead-Kriterium: **NV12→BGRA + Upload < 2 ms @ 1080p60**.\n\n",
+        "Generated automatically by the spike binary (`cargo run -p chiaki-render --bin spike-s1 --release`).\n\
+         Path: gpui 0.2.2 (crates.io, DirectX 11 backend) — per-frame `RenderImage` upload + `drop_image`.\n\
+         Overhead criterion: **NV12→BGRA + Upload < 2 ms @ 1080p60**.\n\n",
     );
 
     for phase in results {
@@ -309,50 +309,50 @@ fn build_report(results: &[PhaseResult], benches: &[ConvBench]) -> String {
         );
         let _ = writeln!(
             report,
-            "- GPUI-Render-Loop: **{:.1} fps** gesamt ({} Frames), je Sekunde: [{}]",
+            "- GPUI render loop: **{:.1} fps** total ({} frames), per second: [{}]",
             phase.render_frames_total as f64 / phase.wall_secs.max(0.001),
             phase.render_frames_total,
             fps_line
         );
         let _ = writeln!(
             report,
-            "- Frames generiert (Producer 60 fps): {} — davon verworfen (Queue überrollt): {} — konvertiert+dargestellt: {} (Konvertierungsfehler: {})",
+            "- Frames generated (producer 60 fps): {} — dropped (queue overrun): {} — converted+presented: {} (conversion errors: {})",
             s.frames_generated, s.frames_dropped, s.frames_presented, s.conversion_errors
         );
         let _ = writeln!(
             report,
-            "- Prozess-CPU-Last: **{:.2} Kerne** ({:.1} s CPU / {:.1} s Wandzeit)",
+            "- Process CPU load: **{:.2} cores** ({:.1} s CPU / {:.1} s wall time)",
             cpu_cores, phase.cpu_seconds, phase.wall_secs
         );
         let _ = writeln!(
             report,
-            "- Testpattern-Generierung (Producer-Thread): mean {:.0} µs, max {} µs\n",
+            "- Test pattern generation (producer thread): mean {:.0} µs, max {} µs\n",
             phase.gen_summary.mean_us, phase.gen_summary.max_us
         );
-        report.push_str("| Messpunkt | mean µs | p50 µs | p95 µs | p99 µs | max µs |\n");
+        report.push_str("| Measurement | mean µs | p50 µs | p95 µs | p99 µs | max µs |\n");
         report.push_str("|---|---|---|---|---|---|\n");
-        report.push_str(&summary_line("Zielbuffer-Allokation (8,3 MB)", &s.alloc_us));
+        report.push_str(&summary_line("Target buffer allocation (8.3 MB)", &s.alloc_us));
         report.push_str(&summary_line("NV12→BGRA (CPU)", &s.conversion_us));
         report.push_str(&summary_line("BGRA→RenderImage (Wrap)", &s.wrap_us));
-        report.push_str(&summary_line("paint_image (Atlas-Upload+Draw-Insert)", &s.paint_us));
-        report.push_str(&summary_line("drop_image (Atlas-Freigabe)", &s.drop_image_us));
+        report.push_str(&summary_line("paint_image (atlas upload + draw insert)", &s.paint_us));
+        report.push_str(&summary_line("drop_image (atlas release)", &s.drop_image_us));
         let _ = writeln!(
             report,
-            "\n- **Overhead pro Frame (Conv+Alloc+Wrap+Paint): mean {:.2} ms, p95 {:.2} ms, p99 {:.2} ms** → Kriterium < 2 ms @ 1080p60: {}\n",
+            "\n- **Overhead per frame (Conv+Alloc+Wrap+Paint): mean {:.2} ms, p95 {:.2} ms, p99 {:.2} ms** → criterion < 2 ms @ 1080p60: {}\n",
             overhead_mean_ms,
             overhead_p95_ms,
             overhead_p99_ms,
             if phase.spec.width <= 1920 {
-                if overhead_p95_ms < 2.0 { "ERFÜLLT" } else { "NICHT ERFÜLLT" }
+                if overhead_p95_ms < 2.0 { "MET" } else { "NOT MET" }
             } else {
-                "(Kriterium gilt für 1080p60)"
+                "(criterion applies to 1080p60)"
             }
         );
     }
 
     if !benches.is_empty() {
-        report.push_str("## Mikro-Benchmark NV12→BGRA-Konvertierung (reine Schleife, ohne Fenster)\n\n");
-        report.push_str("| Auflösung | Variante | mean µs | p50 µs | p95 µs | p99 µs | max µs | Durchsatz Mpx/s |\n");
+        report.push_str("## Micro-benchmark: NV12→BGRA conversion (plain loop, no window)\n\n");
+        report.push_str("| Resolution | Variant | mean µs | p50 µs | p95 µs | p99 µs | max µs | Throughput Mpx/s |\n");
         report.push_str("|---|---|---|---|---|---|---|---|\n");
         for bench in benches {
             let mp = |s: &SampleSummary| (bench.width as f64 * bench.height as f64 / 1e6) / (s.mean_us / 1e6);
@@ -365,7 +365,7 @@ fn build_report(results: &[PhaseResult], benches: &[ConvBench]) -> String {
             );
             let _ = writeln!(
                 report,
-                "| {}x{} | parallel ({} Threads) | {} | {} | {} | {} | {} | {:.0} |",
+                "| {}x{} | parallel ({} threads) | {} | {} | {} | {} | {} | {:.0} |",
                 bench.width, bench.height, bench.workers,
                 bench.parallel.mean_us as u64, bench.parallel.p50_us, bench.parallel.p95_us,
                 bench.parallel.p99_us, bench.parallel.max_us, mp(&bench.parallel)
@@ -393,7 +393,7 @@ fn parse_args() -> (Vec<PhaseSpec>, Option<std::path::PathBuf>) {
                 out = iter.next().map(std::path::PathBuf::from);
             }
             other => {
-                eprintln!("Unbekanntes Argument: {other} (verstanden: --seconds N, --1080p-only, --4k-only, --out PATH)");
+                eprintln!("Unknown argument: {other} (accepted: --seconds N, --1080p-only, --4k-only, --out PATH)");
             }
         }
     }
@@ -492,7 +492,7 @@ fn main() {
         std::path::PathBuf::from("F:\\projekte\\chiaki-rs\\spike-s1-results.md")
     });
     println!(
-        "Spike S1: {:?} (je Phase: {} s) → {}",
+        "Spike S1: {:?} ({} s per phase) → {}",
         specs.iter().map(|s| format!("{}x{}", s.width, s.height)).collect::<Vec<_>>(),
         specs.first().map(|s| s.seconds).unwrap_or(30),
         out_path.display()
@@ -628,14 +628,14 @@ fn main() {
     let benches = bench_conversion();
     let results = results_main.lock().unwrap().clone();
     if results.is_empty() {
-        eprintln!("Spike S1: keine Ergebnisse gesammelt!");
+        eprintln!("Spike S1: no results collected!");
         return;
     }
     let report = build_report(&results, &benches);
     println!("\n{report}");
     if let Err(err) = std::fs::write(&out_path, &report) {
-        eprintln!("Konnte {} nicht schreiben: {err}", out_path.display());
+        eprintln!("Could not write {}: {err}", out_path.display());
         std::process::exit(1);
     }
-    println!("Bericht geschrieben nach {}", out_path.display());
+    println!("Report written to {}", out_path.display());
 }

@@ -122,10 +122,10 @@ impl Mando {
                 .map_or(0.0, |s| s.stick_deadzone().clamp(0, 90) as f32 / 100.0),
         };
         if !config.mandos {
-            tracing::info!("plus: mando del PC → PS5 desactivado en Ajustes (el menú sí va)");
+            tracing::info!("plus: PC controller → PS5 disabled in Settings (the menu still works)");
         }
         if config.teclado {
-            tracing::info!("plus: teclado del PC → PS5 activado");
+            tracing::info!("plus: PC keyboard → PS5 enabled");
         }
         let con_teclado = config.teclado;
         if let Some(s) = &ajustes {
@@ -408,7 +408,7 @@ fn abrir(c: &Consola, parar: &AtomicBool, avisar: &dyn Fn(&str, bool)) -> Result
         std::thread::sleep(Duration::from_secs(3));
     }
     tracing::info!(
-        "plus: mando del PC → PS5 en {} (Remote Play como DualSense, 360p sin mostrar)",
+        "plus: PC controller → PS5 at {} (Remote Play as a DualSense, hidden 360p stream)",
         host.host_addr
     );
     let info = ConnectInfo {
@@ -515,9 +515,9 @@ fn bit_de_cruceta(t: TeclaMenu) -> Option<u32> {
 fn hilo(config: Config, c: Canales) {
     let avisar = |texto: &str, error: bool| {
         if error {
-            tracing::warn!("plus: mando: {texto}");
+            tracing::warn!("plus: controller: {texto}");
         } else {
-            tracing::info!("plus: mando: {texto}");
+            tracing::info!("plus: controller: {texto}");
         }
         let _ = c.avisos.send(AvisoMando {
             texto: texto.to_owned(),
@@ -527,7 +527,7 @@ fn hilo(config: Config, c: Canales) {
     let gp = match GamepadManager::new() {
         Ok(g) => g,
         Err(e) => {
-            tracing::warn!("plus: mando: no se pueden leer los mandos del PC: {e}");
+            tracing::warn!("plus: controller: cannot read the PC controllers: {e}");
             return;
         }
     };
@@ -545,7 +545,7 @@ fn hilo(config: Config, c: Canales) {
     while !c.parar.load(Ordering::Relaxed) {
         for ev in gp.poll() {
             if let GamepadEvent::Connected { info, .. } = ev {
-                tracing::info!("plus: mando del PC detectado: {}", info.name);
+                tracing::info!("plus: PC controller detected: {}", info.name);
             }
         }
         let mut estado = combinado(&gp, config.zona_muerta);
@@ -688,7 +688,7 @@ fn hilo(config: Config, c: Canales) {
                     a.ultimo_envio = Instant::now();
                 }
                 if let Some(l) = diag.anotar(&estado, enviar, Entrada::leer(), Instant::now()) {
-                    tracing::info!("plus: mando (diagnóstico) {l}");
+                    tracing::info!("plus: controller (diagnostics) {l}");
                 }
                 let (l, r) = a.vibracion;
                 let toca = a.vibrado.is_none_or(|t| t.elapsed() >= RENOVAR_VIBRACION);

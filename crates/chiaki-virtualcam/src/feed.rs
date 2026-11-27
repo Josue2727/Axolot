@@ -97,7 +97,7 @@ impl CamFeed {
             .build()
             .map_err(|err| format!("Could not open virtual camera: {err}"))?;
         tracing::info!(
-            "Virtuelle Kamera aktiv: „{}“ ({}x{} @ {}, Quelle {}x{})",
+            "Virtual camera active: '{}' ({}x{} @ {}, source {}x{})",
             camera.device(),
             w,
             h,
@@ -147,7 +147,7 @@ impl CamFeed {
         if let Err(err) = result {
             self.errors += 1;
             if self.errors == 1 {
-                tracing::warn!("Kamera-Feed verwirft Frame: {err}");
+                tracing::warn!("Camera feed dropped a frame: {err}");
             }
         }
     }
@@ -160,7 +160,7 @@ impl CamFeed {
         let expected = w as usize * h as usize * 3 / 2;
         if packed.len() != expected {
             self.reject(format!(
-                "gepackter Frame hat {} Bytes, erwartet {} für {w}x{h}",
+                "packed frame has {} bytes, expected {} for {w}x{h}",
                 packed.len(),
                 expected
             ));
@@ -168,7 +168,7 @@ impl CamFeed {
         }
         if (w, h) != (self.width, self.height) {
             self.reject(format!(
-                "gepackter Frame {w}x{h} passt nicht zum Kamera-Format {}x{}",
+                "packed frame {w}x{h} does not match the camera format {}x{}",
                 self.width, self.height
             ));
             return;
@@ -180,7 +180,7 @@ impl CamFeed {
     fn reject(&mut self, reason: String) {
         self.errors += 1;
         if self.errors == 1 {
-            tracing::warn!("Kamera-Feed verwirft Frame: {reason}");
+            tracing::warn!("Camera feed dropped a frame: {reason}");
         }
     }
 
@@ -197,7 +197,7 @@ impl CamFeed {
             // Quelle kleiner als die Kamera — Upscale kann der Feed nicht
             // (z. B. VSR zur Laufzeit ausgefallen, Kamera läuft im VSR-Format).
             return Err(format!(
-                "Quelle {w}x{h} kleiner als Kamera {}x{} — Upscale nicht möglich",
+                "source {w}x{h} is smaller than the camera {}x{} — cannot upscale",
                 self.width, self.height
             ));
         }
@@ -220,7 +220,7 @@ impl CamFeed {
             Err(err) => {
                 *errors += 1;
                 if *errors == 1 {
-                    tracing::warn!("Kamera-Feed: Senden fehlgeschlagen: {err}");
+                    tracing::warn!("Camera feed: send failed: {err}");
                 }
             }
         }
@@ -234,7 +234,7 @@ impl CamFeed {
             Err(err) => {
                 self.errors += 1;
                 if self.errors == 1 {
-                    tracing::warn!("Kamera-Feed: Senden fehlgeschlagen: {err}");
+                    tracing::warn!("Camera feed: send failed: {err}");
                 }
             }
         }

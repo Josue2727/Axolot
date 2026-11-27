@@ -110,13 +110,13 @@ pub const PID_DS4_V2: u16 = 0x09cc;
 /// Fehler-Typ für die native HID-Erweiterung.
 #[derive(Debug, thiserror::Error)]
 pub enum NativeError {
-    #[error("hidapi-Fehler: {0}")]
+    #[error("hidapi error: {0}")]
     Hid(#[from] hidapi::HidError),
-    #[error("Kein Sony-Controller gefunden")]
+    #[error("No Sony controller found")]
     DeviceNotFound,
-    #[error("Aktion für diesen Gerätetyp nicht unterstützt: {0}")]
+    #[error("Action not supported for this device type: {0}")]
     Unsupported(&'static str),
-    #[error("Haptics-Audio-Fehler: {0}")]
+    #[error("Haptics audio error: {0}")]
     Audio(String),
 }
 
@@ -671,7 +671,7 @@ impl DualSenseDevice {
             .ok_or(NativeError::DeviceNotFound)?;
         let dev = hid_info.open_device(api)?;
         tracing::info!(
-            "Sony-Controller geöffnet: {:?} ({:04x}:{:04x}, {})",
+            "Sony controller opened: {:?} ({:04x}:{:04x}, {})",
             info.kind,
             info.vendor_id,
             info.product_id,
@@ -695,7 +695,7 @@ impl DualSenseDevice {
         if let Ok(n) = self.dev.get_feature_report(&mut buf) {
             if n >= 46 {
                 self.firmware_version = (buf[45] as u16) << 8 | buf[44] as u16;
-                tracing::debug!("Firmware-Version: {:04x}", self.firmware_version);
+                tracing::debug!("Firmware version: {:04x}", self.firmware_version);
             }
         }
     }
@@ -727,7 +727,7 @@ impl DualSenseDevice {
     /// HIDAPI_DriverPS5_SendJoystickEffect).
     pub fn send_effects(&self, effects: &Ds5EffectsState) -> Result<(), NativeError> {
         if self.info.kind == SonyKind::DualShock4 {
-            return Err(NativeError::Unsupported("DS4 kennt keine DS5-Effects"));
+            return Err(NativeError::Unsupported("DS4 has no DS5 effects"));
         }
         let mut report;
         match self.transport() {
@@ -755,7 +755,7 @@ impl DualSenseDevice {
         // el tamaño del reporte del DualSense (64) y devuelve 64: no es un error, y llenaba el log
         // (cientos de líneas por minuto con vibración y luces).
         if n < report.len() {
-            tracing::warn!("Output-Report unvollständig geschrieben: {n}/{}", report.len());
+            tracing::warn!("Output report only partially written: {n}/{}", report.len());
         }
         Ok(())
     }
@@ -821,7 +821,7 @@ impl DualSenseDevice {
     /// DS4-Output-Report 0x05, Layout wie hid-sony.c).
     pub fn set_ds4_rumble(&self, left: u8, right: u8) -> Result<(), NativeError> {
         if self.info.kind != SonyKind::DualShock4 {
-            return Err(NativeError::Unsupported("set_ds4_rumble nur am DS4"));
+            return Err(NativeError::Unsupported("set_ds4_rumble only works on a DS4"));
         }
         let mut report;
         match self.transport() {
@@ -857,7 +857,7 @@ impl DualSenseDevice {
     /// DS4-LED (Output-Report 0x05, Bytes 6-8).
     pub fn set_ds4_led(&self, color: [u8; 3]) -> Result<(), NativeError> {
         if self.info.kind != SonyKind::DualShock4 {
-            return Err(NativeError::Unsupported("set_ds4_led nur am DS4"));
+            return Err(NativeError::Unsupported("set_ds4_led only works on a DS4"));
         }
         let mut report = vec![0u8; 11];
         report[0] = 0x05;
@@ -1073,10 +1073,10 @@ impl DualSenseManager {
         // frenaría la lectura del mando mientras se juega.
         let mut api = self.api.lock().expect("hidapi poisoned");
         if devices.is_empty() {
-            let mut listado = self.listado.lock().expect("ds listado poisoned");
+            let mut listado = self.listado.lock().expect("ds listing poisoned");
             if listado.is_none_or(|t| t.elapsed() >= RELISTAR) {
                 if let Err(e) = api.refresh_devices() {
-                    tracing::debug!("hidapi: no se pudo volver a listar: {e}");
+                    tracing::debug!("hidapi: could not re-enumerate devices: {e}");
                 }
                 *listado = Some(std::time::Instant::now());
             }
@@ -1106,7 +1106,7 @@ impl DualSenseManager {
                     });
                     open_paths.push(info.path.clone());
                 }
-                Err(e) => tracing::warn!("Konnte {:?} nicht öffnen: {}", info.kind, e),
+                Err(e) => tracing::warn!("Could not open {:?}: {}", info.kind, e),
             }
         }
     }
@@ -1125,7 +1125,7 @@ impl DualSenseManager {
                 Ok(None) => continue,
                 Err(e) => {
                     tracing::warn!(
-                        "Sony-Controller {:?} Fehler beim Lesen: {} — entferne Gerät",
+                        "Sony controller {:?} read error: {} — removing device",
                         managed.dev.info.kind,
                         e
                     );
@@ -1186,9 +1186,9 @@ impl DualSenseManager {
                     }
                     std::thread::sleep(interval);
                 }
-                tracing::debug!("DualSense-Lese-Thread beendet");
+                tracing::debug!("DualSense read thread stopped");
             })
-            .expect("DualSense-Thread konnte nicht gestartet werden")
+            .expect("failed to start the DualSense thread")
     }
 
     pub fn stop_read_thread(&self) {
@@ -1210,7 +1210,7 @@ impl DualSenseManager {
             };
             if selected {
                 if let Err(e) = f(&m.dev) {
-                    tracing::warn!("Natives Gerät {:?}: {}", m.device_id, e);
+                    tracing::warn!("Native device {:?}: {}", m.device_id, e);
                     last_err = Some(e);
                 }
             }
@@ -1274,7 +1274,7 @@ impl DualSenseManager {
         self.with_device(
             device,
             |dev| match dev.info.kind {
-                SonyKind::DualShock4 => Err(NativeError::Unsupported("DS4: keine Player-LEDs")),
+                SonyKind::DualShock4 => Err(NativeError::Unsupported("DS4: no player LEDs")),
                 _ => dev.set_player_lights(player_index),
             },
             |dev| dev.info.kind != SonyKind::DualShock4,
@@ -1439,7 +1439,7 @@ pub mod haptics {
                     waveOutOpen(Some(&mut hwo), WAVE_MAPPER, format, 0, 0, CALLBACK_NULL)
                 };
                 if res != 0 {
-                    return Err(format!("waveOutOpen fehlgeschlagen (MMRESULT={res})"));
+                    return Err(format!("waveOutOpen failed (MMRESULT={res})"));
                 }
             }
             Ok(SendHandle(hwo))
@@ -1450,7 +1450,7 @@ pub mod haptics {
                 waveOutPrepareHeader(hwo, header, std::mem::size_of::<WAVEHDR>() as u32)
             };
             if res != 0 {
-                return Err(format!("waveOutPrepareHeader fehlgeschlagen ({res})"));
+                return Err(format!("waveOutPrepareHeader failed ({res})"));
             }
             Ok(())
         }
@@ -1458,7 +1458,7 @@ pub mod haptics {
         pub fn write(hwo: HWAVEOUT, header: &mut WAVEHDR) -> Result<(), String> {
             let res = unsafe { waveOutWrite(hwo, header, std::mem::size_of::<WAVEHDR>() as u32) };
             if res != 0 {
-                return Err(format!("waveOutWrite fehlgeschlagen ({res})"));
+                return Err(format!("waveOutWrite failed ({res})"));
             }
             Ok(())
         }
@@ -1478,7 +1478,7 @@ pub mod haptics {
         pub fn close(hwo: HWAVEOUT) -> Result<(), String> {
             let res = unsafe { waveOutClose(hwo) };
             if res != 0 {
-                return Err(format!("waveOutClose fehlgeschlagen ({res})"));
+                return Err(format!("waveOutClose failed ({res})"));
             }
             Ok(())
         }
@@ -1530,7 +1530,7 @@ pub mod haptics {
             }
             let (device_id, device_name) =
                 found.ok_or(NativeError::Audio(format!(
-                    "Kein Audiodevice mit '{DUALSENSE_AUDIO_DEVICE_NEEDLE}' gefunden"
+                    "No audio device matching '{DUALSENSE_AUDIO_DEVICE_NEEDLE}' found"
                 )))?;
 
             let format = WAVEFORMATEX {
@@ -1555,7 +1555,7 @@ pub mod haptics {
                 })
                 .map_err(|e| NativeError::Audio(e.to_string()))?;
 
-            tracing::info!("Haptics-Ausgabe geöffnet: {device_name}");
+            tracing::info!("Haptics output opened: {device_name}");
             Ok(HapticsPlayer {
                 tx,
                 device_name,
@@ -1672,7 +1672,7 @@ pub mod haptics {
                 std::thread::sleep(std::time::Duration::from_millis(1));
             }
             if !ffi::is_done(header) {
-                tracing::warn!("Haptics: Ausgabe hinkt nach, Frame verworfen");
+                tracing::warn!("Haptics: output is lagging, frame dropped");
                 continue;
             }
             let len = chunk.len().min(storage.len());

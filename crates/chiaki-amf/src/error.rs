@@ -60,46 +60,46 @@ pub fn nombre_resultado(codigo: i32) -> &'static str {
     usize::try_from(codigo)
         .ok()
         .and_then(|i| sys::NOMBRES_RESULTADO.get(i).copied())
-        .unwrap_or("AMF_RESULT desconocido")
+        .unwrap_or("unknown AMF_RESULT")
 }
 
 /// Explicación en español de un `AMF_RESULT`.
 pub fn descripcion_resultado(codigo: i32) -> &'static str {
     match nombre_resultado(codigo) {
-        "AMF_OK" => "correcto",
-        "AMF_FAIL" => "fallo genérico",
-        "AMF_UNEXPECTED" => "error inesperado",
-        "AMF_ACCESS_DENIED" => "acceso denegado",
-        "AMF_INVALID_ARG" => "argumento inválido",
-        "AMF_OUT_OF_RANGE" => "valor fuera de rango",
-        "AMF_OUT_OF_MEMORY" => "sin memoria",
-        "AMF_INVALID_POINTER" => "puntero inválido",
-        "AMF_NO_INTERFACE" => "la interfaz pedida no existe",
-        "AMF_NOT_IMPLEMENTED" => "no implementado",
-        "AMF_NOT_SUPPORTED" => "no soportado por esta GPU o este driver",
-        "AMF_NOT_FOUND" => "no encontrado (componente o propiedad inexistente)",
-        "AMF_ALREADY_INITIALIZED" => "ya estaba inicializado",
-        "AMF_NOT_INITIALIZED" => "no inicializado",
-        "AMF_INVALID_FORMAT" => "formato de datos inválido",
-        "AMF_WRONG_STATE" => "estado incorrecto para esta operación",
-        "AMF_FILE_NOT_OPEN" => "no se pudo abrir el archivo",
-        "AMF_NO_DEVICE" => "no hay dispositivo",
-        "AMF_DIRECTX_FAILED" => "falló DirectX",
-        "AMF_OPENCL_FAILED" => "falló OpenCL",
-        "AMF_EOF" => "fin de los datos",
-        "AMF_REPEAT" => "repetir: aún no hay salida o hay que reenviar la entrada",
-        "AMF_INPUT_FULL" => "la cola de entrada está llena; hay que sacar salida primero",
-        "AMF_RESOLUTION_CHANGED" => "cambió la resolución; hay que reinicializar",
-        "AMF_RESOLUTION_UPDATED" => "resolución actualizada",
-        "AMF_INVALID_DATA_TYPE" => "tipo de dato inválido",
-        "AMF_INVALID_RESOLUTION" => "resolución inválida",
-        "AMF_CODEC_NOT_SUPPORTED" => "códec no soportado",
-        "AMF_SURFACE_FORMAT_NOT_SUPPORTED" => "formato de superficie no soportado",
-        "AMF_SURFACE_MUST_BE_SHARED" => "la superficie debe ser compartida",
-        "AMF_NEED_MORE_INPUT" => "hace falta más entrada para producir salida",
-        "AMF_VULKAN_FAILED" => "falló Vulkan",
-        "AMF_RESULT desconocido" => "código desconocido",
-        _ => "error del runtime AMF",
+        "AMF_OK" => "success",
+        "AMF_FAIL" => "generic failure",
+        "AMF_UNEXPECTED" => "unexpected error",
+        "AMF_ACCESS_DENIED" => "access denied",
+        "AMF_INVALID_ARG" => "invalid argument",
+        "AMF_OUT_OF_RANGE" => "value out of range",
+        "AMF_OUT_OF_MEMORY" => "out of memory",
+        "AMF_INVALID_POINTER" => "invalid pointer",
+        "AMF_NO_INTERFACE" => "requested interface does not exist",
+        "AMF_NOT_IMPLEMENTED" => "not implemented",
+        "AMF_NOT_SUPPORTED" => "not supported by this GPU or driver",
+        "AMF_NOT_FOUND" => "not found (no such component or property)",
+        "AMF_ALREADY_INITIALIZED" => "already initialized",
+        "AMF_NOT_INITIALIZED" => "not initialized",
+        "AMF_INVALID_FORMAT" => "invalid data format",
+        "AMF_WRONG_STATE" => "wrong state for this operation",
+        "AMF_FILE_NOT_OPEN" => "could not open the file",
+        "AMF_NO_DEVICE" => "no device",
+        "AMF_DIRECTX_FAILED" => "DirectX failed",
+        "AMF_OPENCL_FAILED" => "OpenCL failed",
+        "AMF_EOF" => "end of data",
+        "AMF_REPEAT" => "repeat: no output yet, or the input must be resubmitted",
+        "AMF_INPUT_FULL" => "input queue is full; drain output first",
+        "AMF_RESOLUTION_CHANGED" => "resolution changed; reinitialize",
+        "AMF_RESOLUTION_UPDATED" => "resolution updated",
+        "AMF_INVALID_DATA_TYPE" => "invalid data type",
+        "AMF_INVALID_RESOLUTION" => "invalid resolution",
+        "AMF_CODEC_NOT_SUPPORTED" => "codec not supported",
+        "AMF_SURFACE_FORMAT_NOT_SUPPORTED" => "surface format not supported",
+        "AMF_SURFACE_MUST_BE_SHARED" => "surface must be shared",
+        "AMF_NEED_MORE_INPUT" => "more input needed to produce output",
+        "AMF_VULKAN_FAILED" => "Vulkan failed",
+        "unknown AMF_RESULT" => "unknown code",
+        _ => "AMF runtime error",
     }
 }
 
@@ -109,29 +109,29 @@ impl fmt::Display for Error {
             Error::RuntimeNoDisponible(detalle) => {
                 write!(
                     f,
-                    "no se pudo cargar el runtime AMD AMF (amfrt64.dll): {detalle}"
+                    "could not load the AMD AMF runtime (amfrt64.dll): {detalle}"
                 )
             }
             Error::SimboloFaltante(nombre) => {
-                write!(f, "el runtime AMF no exporta la función {nombre}")
+                write!(f, "the AMF runtime does not export {nombre}")
             }
             Error::NoEsAmd { fabricante } => write!(
                 f,
-                "el dispositivo D3D11 no es de AMD (fabricante 0x{fabricante:04X}); AMF solo \
-                 funciona en GPU Radeon"
+                "the D3D11 device is not AMD (vendor 0x{fabricante:04X}); AMF only \
+                 works on Radeon GPUs"
             ),
-            Error::PunteroInvalido(que) => write!(f, "puntero inválido: se esperaba {que}"),
-            Error::TexturaIncompatible(detalle) => write!(f, "textura incompatible: {detalle}"),
-            Error::Parametro(detalle) => write!(f, "parámetro inválido: {detalle}"),
+            Error::PunteroInvalido(que) => write!(f, "invalid pointer: expected {que}"),
+            Error::TexturaIncompatible(detalle) => write!(f, "incompatible texture: {detalle}"),
+            Error::Parametro(detalle) => write!(f, "invalid parameter: {detalle}"),
             Error::Amf { llamada, codigo } => write!(
                 f,
-                "AMF {llamada} falló con {} ({codigo}): {}",
+                "AMF {llamada} failed with {} ({codigo}): {}",
                 nombre_resultado(*codigo),
                 descripcion_resultado(*codigo)
             ),
             Error::Propiedad { nombre, codigo } => write!(
                 f,
-                "AMF rechazó la propiedad {nombre} con {} ({codigo}): {}",
+                "AMF rejected property {nombre} with {} ({codigo}): {}",
                 nombre_resultado(*codigo),
                 descripcion_resultado(*codigo)
             ),
@@ -159,11 +159,11 @@ mod pruebas {
         assert_eq!(nombre_resultado(0), "AMF_OK");
         assert_eq!(nombre_resultado(25), "AMF_INPUT_FULL");
         assert_eq!(nombre_resultado(44), "AMF_NEED_MORE_INPUT");
-        assert_eq!(nombre_resultado(-1), "AMF_RESULT desconocido");
-        assert_eq!(nombre_resultado(1000), "AMF_RESULT desconocido");
+        assert_eq!(nombre_resultado(-1), "unknown AMF_RESULT");
+        assert_eq!(nombre_resultado(1000), "unknown AMF_RESULT");
         assert_eq!(
             descripcion_resultado(10),
-            "no soportado por esta GPU o este driver"
+            "not supported by this GPU or driver"
         );
         // Los códigos que maneja este crate tienen texto propio, no el genérico.
         for codigo in [
@@ -181,7 +181,7 @@ mod pruebas {
         ] {
             assert_ne!(
                 descripcion_resultado(codigo),
-                "error del runtime AMF",
+                "AMF runtime error",
                 "{codigo}"
             );
         }
@@ -194,7 +194,7 @@ mod pruebas {
         let texto = e.to_string();
         assert!(texto.contains("Init"), "{texto}");
         assert!(texto.contains("AMF_NOT_SUPPORTED (10)"), "{texto}");
-        assert!(texto.contains("no soportado"), "{texto}");
+        assert!(texto.contains("not supported"), "{texto}");
         assert_eq!(Error::NoEsAmd { fabricante: 0x10DE }.codigo(), None);
         assert!(Error::NoEsAmd { fabricante: 0x10DE }
             .to_string()

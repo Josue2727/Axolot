@@ -20,6 +20,8 @@ members = [
     "crates/chiaki-nvidia",
     # Extra: Xbox Remote Play (base: Greenlight, MIT).
     "crates/chiaki-xbox",
+    # Extra: instalador de Windows (por usuario, sin administrador).
+    "crates/axolot-setup",
 ]
 
 [workspace.package]

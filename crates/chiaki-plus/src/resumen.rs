@@ -197,10 +197,10 @@ pub fn ruta_capitulos(resumen: &Path) -> PathBuf {
 
 /// Crea el resumen (a prioridad baja, sin ventana).
 pub fn crear(video: &Path, marcas: &[Duration], a: Audio) -> Result<PathBuf, String> {
-    let ff = vertical::ffmpeg().ok_or("no encontré ffmpeg")?;
+    let ff = vertical::ffmpeg().ok_or("ffmpeg not found")?;
     let t = tramos(marcas, None);
     if t.is_empty() {
-        return Err("no hay momentos".into());
+        return Err("no moments".into());
     }
     let salida = ruta_resumen(video);
     let pistas = vertical::pistas_de_audio(&ff, video);
@@ -234,7 +234,7 @@ pub fn crear(video: &Path, marcas: &[Duration], a: Audio) -> Result<PathBuf, Str
         error = String::from_utf8_lossy(&o.stderr)
             .lines()
             .rfind(|l| !l.trim().is_empty())
-            .unwrap_or("ffmpeg falló")
+            .unwrap_or("ffmpeg failed")
             .to_owned();
     }
     let _ = std::fs::remove_file(&salida);

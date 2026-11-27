@@ -52,7 +52,7 @@ fn fallback_app_data() -> PathBuf {
             let vieja = base.join("Chiaki-Rs");
             if !nueva.exists() && vieja.is_dir() {
                 if let Err(e) = copiar_carpeta(&vieja, &nueva) {
-                    tracing::warn!("no pude copiar {} a {}: {e}", vieja.display(), nueva.display());
+                    tracing::warn!("could not copy {} to {}: {e}", vieja.display(), nueva.display());
                 }
             }
             nueva

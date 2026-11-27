@@ -171,7 +171,7 @@ pub fn ventana_al_dia_en_vivo(e: &Escena) {
         Ok(vieja)
     });
     if let Ok(true) = r {
-        tracing::info!("plus: captura «{}» puesta al día a {}", e.fuente, e.ventana);
+        tracing::info!("plus: capture source '{}' updated to {}", e.fuente, e.ventana);
     }
 }
 
@@ -185,7 +185,7 @@ pub fn instalar_escena(
     if tiene_escena(j, e) {
         return Ok(false);
     }
-    let falta = |n: &str| format!("falta «{n}» en la colección de OBS");
+    let falta = |n: &str| format!("'{n}' is missing from the OBS scene collection");
     let juego = fuente(j, PLANTILLA_JUEGO).ok_or_else(|| falta(PLANTILLA_JUEGO))?;
     let texto = fuente(j, PLANTILLA_TEXTO).ok_or_else(|| falta(PLANTILLA_TEXTO))?;
     let escena = fuente(j, PLANTILLA_ESCENA).ok_or_else(|| falta(PLANTILLA_ESCENA))?;
@@ -234,7 +234,7 @@ pub fn instalar_escena(
     }
     let fuentes = j["sources"]
         .as_array_mut()
-        .ok_or("colección sin «sources»")?;
+        .ok_or("collection without 'sources'")?;
     fuentes.push(nueva_fuente);
     fuentes.push(nuevo_texto);
     fuentes.push(nueva_escena);
@@ -268,7 +268,7 @@ pub fn escena_instalada(e: &Escena) -> bool {
 /// colección en `OBS-chiaki-<fecha>` junto a ella.
 pub fn instalar(e: &Escena) -> Result<Option<PathBuf>, String> {
     if corriendo() {
-        return Err("OBS está abierto: no se puede tocar la colección".into());
+        return Err("OBS is running: can't modify the scene collection".into());
     }
     let ruta = ruta_coleccion();
     let texto =
@@ -479,7 +479,7 @@ pub fn con_bufer(t: &str, segundos: u32, mb: u32) -> String {
 pub fn asegurar_bufer(segundos: u32, mb: u32) -> Result<bool, String> {
     if corriendo() {
         return Err(
-            "OBS está abierto: el búfer se amplía la próxima vez que lo abra chiaki".into(),
+            "OBS is running: the buffer will be enlarged the next time chiaki opens it".into(),
         );
     }
     let ruta = ruta_perfil();
@@ -741,7 +741,7 @@ pub fn reanudar_si_en_pausa(perfil: Option<&Perfil>) -> bool {
     let pausa = match ws {
         Ok(p) => p,
         Err(e) if e.codigo.is_some() => {
-            tracing::warn!("plus: no pude reanudar la grabación: {e}");
+            tracing::warn!("plus: could not resume the recording: {e}");
             true
         }
         Err(_) => {
@@ -752,13 +752,13 @@ pub fn reanudar_si_en_pausa(perfil: Option<&Perfil>) -> bool {
                 Some(a) => {
                     pulsar(a);
                 }
-                None => tracing::warn!("plus: OBS no tiene atajo para reanudar la grabación"),
+                None => tracing::warn!("plus: OBS has no shortcut to resume the recording"),
             }
             true
         }
     };
     if pausa {
-        tracing::warn!("plus: la grabación de OBS estaba en pausa: la reanudo");
+        tracing::warn!("plus: OBS recording was paused: resuming it");
     }
     pausa
 }
@@ -807,8 +807,8 @@ fn anotar_via(fallo: Option<&obs_ws::Fallo>) {
     let v = if fallo.is_none() { 1 } else { 2 };
     if VIA.swap(v, Ordering::Relaxed) != v {
         match fallo {
-            None => tracing::info!("plus: OBS por obs-websocket (órdenes confirmadas)"),
-            Some(e) => tracing::info!("plus: OBS por atajos de teclado ({e})"),
+            None => tracing::info!("plus: OBS via obs-websocket (confirmed commands)"),
+            Some(e) => tracing::info!("plus: OBS via keyboard shortcuts ({e})"),
         }
     }
 }
@@ -943,10 +943,10 @@ pub fn ordenar(a: Accion, perfil: Option<&Perfil>) -> Via {
             }
         }
         if intento == 0 {
-            tracing::warn!("plus: OBS no anotó el atajo ({a:?}): lo repito");
+            tracing::warn!("plus: OBS did not log the shortcut ({a:?}): retrying");
         }
     }
-    tracing::warn!("plus: OBS no respondió al atajo ({a:?})");
+    tracing::warn!("plus: OBS did not respond to the shortcut ({a:?})");
     Via::SinConfirmar
 }
 
@@ -994,9 +994,9 @@ pub fn abrir(e: &Escena, grabar: bool, bufer: bool) -> Result<(), String> {
     // Con OBS cerrado se puede encender obs-websocket: las órdenes siguientes ya no dependen
     // de atajos de teclado.
     match obs_ws::encender() {
-        Ok(true) => tracing::info!("plus: obs-websocket encendido en OBS (solo 127.0.0.1)"),
+        Ok(true) => tracing::info!("plus: obs-websocket enabled in OBS (127.0.0.1 only)"),
         Ok(false) => {}
-        Err(err) => tracing::warn!("plus: no pude encender obs-websocket: {err}"),
+        Err(err) => tracing::warn!("plus: could not enable obs-websocket: {err}"),
     }
     obs_ws::soltar();
     args.extend([
@@ -1021,7 +1021,7 @@ fn ruta_nuestro() -> PathBuf {
 
 fn recordar_nuestro(pid: u32) {
     if let Err(e) = std::fs::write(ruta_nuestro(), pid.to_string()) {
-        tracing::warn!("plus: no pude apuntar el OBS abierto: {e}");
+        tracing::warn!("plus: could not save the PID of the OBS we opened: {e}");
     }
 }
 
@@ -1131,7 +1131,7 @@ pub fn pulsar(a: Atajo) -> bool {
     let inicio = Instant::now();
     let mut libre = !teclas_bloqueadas();
     if !libre {
-        tracing::info!("plus: ventana de administrador delante: espero para pulsar el atajo");
+        tracing::info!("plus: admin window in the foreground: waiting to press the shortcut");
         while !libre && inicio.elapsed() < ESPERA_FOCO {
             std::thread::sleep(Duration::from_millis(100));
             libre = !teclas_bloqueadas();

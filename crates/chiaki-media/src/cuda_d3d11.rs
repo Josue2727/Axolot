@@ -51,19 +51,19 @@ struct SdkApi {
 fn load_sdk_api() -> Result<SdkApi, String> {
     unsafe {
         let lib: Library = Library::new("NVCVImage.dll")
-            .map_err(|e| format!("NVCVImage.dll nicht ladbar: {e}"))?;
+            .map_err(|e| format!("cannot load NVCVImage.dll: {e}"))?;
         let sym = |name: &'static str| -> Result<*mut c_void, String> {
             lib.get::<*mut c_void>(format!("{name}\0").as_bytes())
                 .map(|f| *f)
-                .map_err(|e| format!("NVCVImage.dll: {name} fehlt ({e})"))
+                .map_err(|e| format!("NVCVImage.dll: {name} missing ({e})"))
         };
         // nvcuda für Kontext-Push/Pop (Treiber-DLL im System32).
         let cuda: Library = Library::new("nvcuda.dll")
-            .map_err(|e| format!("nvcuda.dll nicht ladbar: {e}"))?;
+            .map_err(|e| format!("cannot load nvcuda.dll: {e}"))?;
         let csym = |name: &'static str| -> Result<*mut c_void, String> {
             cuda.get::<*mut c_void>(format!("{name}\0").as_bytes())
                 .map(|f| *f)
-                .map_err(|e| format!("nvcuda.dll: {name} fehlt ({e})"))
+                .map_err(|e| format!("nvcuda.dll: {name} missing ({e})"))
         };
         Ok(SdkApi {
             init_from_d3d11: std::mem::transmute::<*mut c_void, unsafe extern "system" fn(*mut NvCVImage, *mut c_void) -> c_int>(
@@ -116,13 +116,13 @@ impl CudaD3d11Interop {
         d3d11_texture: *mut c_void,
     ) -> Result<Self, String> {
         if cuda_ctx.is_null() || d3d11_texture.is_null() {
-            return Err("Interop: cuda_ctx oder Textur ist null".into());
+            return Err("Interop: cuda_ctx or texture is null".into());
         }
         let api = load_sdk_api()?;
         unsafe {
             let rc = (api.ctx_push_current)(cuda_ctx);
             if rc != 0 {
-                return Err(format!("Interop: cuCtxPushCurrent fehlgeschlagen (rc={rc})"));
+                return Err(format!("Interop: cuCtxPushCurrent failed (rc={rc})"));
             }
             let mut image = Box::new(NvCVImage::zeroed());
             let st = (api.init_from_d3d11)(&mut *image, d3d11_texture);
@@ -130,11 +130,11 @@ impl CudaD3d11Interop {
             let _ = (api.ctx_pop_current)(&mut old);
             if st != NVCV_SUCCESS {
                 return Err(format!(
-                    "Interop: NvCVImage_InitFromD3D11Texture fehlgeschlagen (status {st})"
+                    "Interop: NvCVImage_InitFromD3D11Texture failed (status {st})"
                 ));
             }
             tracing::info!(
-                "CUDA-D3D11-Interop: BGRA-Textur registriert (SDK-Pfad) — Interop-View {}x{} (pitch {})",
+                "CUDA-D3D11 interop: BGRA texture registered (SDK path) — interop view {}x{} (pitch {})",
                 image.width,
                 image.height,
                 image.pitch
@@ -158,7 +158,7 @@ impl CudaD3d11Interop {
     pub unsafe fn write_from(&mut self, src: *const NvCVImage) -> Result<(), String> {
         let rc = (self.api.ctx_push_current)(self.cuda_ctx);
         if rc != 0 {
-            return Err(format!("Interop: cuCtxPushCurrent fehlgeschlagen (rc={rc})"));
+            return Err(format!("Interop: cuCtxPushCurrent failed (rc={rc})"));
         }
         let result = self.write_from_locked(src);
         let mut old: *mut c_void = ptr::null_mut();
@@ -169,7 +169,7 @@ impl CudaD3d11Interop {
     unsafe fn write_from_locked(&mut self, src: *const NvCVImage) -> Result<(), String> {
         let st = (self.api.map_resource)(&mut *self.image, self.cuda_stream);
         if st != NVCV_SUCCESS {
-            return Err(format!("Interop: MapResource fehlgeschlagen (status {st})"));
+            return Err(format!("Interop: MapResource failed (status {st})"));
         }
         // tmp = NULL (NVIDIA-Sample-Konvention für GPU→GPU-Transfers; ein
     // leerer, nicht allozierter tmp-Image crasht stattdessen im SDK).
@@ -182,12 +182,12 @@ impl CudaD3d11Interop {
         );
         if st != NVCV_SUCCESS {
             let _ = (self.api.unmap_resource)(&mut *self.image, self.cuda_stream);
-            return Err(format!("Interop: Transfer fehlgeschlagen (status {st})"));
+            return Err(format!("Interop: Transfer failed (status {st})"));
         }
         let _ = (self.api.stream_synchronize)(self.cuda_stream);
         let st = (self.api.unmap_resource)(&mut *self.image, self.cuda_stream);
         if st != NVCV_SUCCESS {
-            return Err(format!("Interop: UnmapResource fehlgeschlagen (status {st})"));
+            return Err(format!("Interop: UnmapResource failed (status {st})"));
         }
         Ok(())
     }
@@ -203,7 +203,7 @@ impl Drop for CudaD3d11Interop {
                 let mut old: *mut c_void = ptr::null_mut();
                 let _ = (self.api.ctx_pop_current)(&mut old);
             } else {
-                tracing::warn!("CUDA-D3D11-Interop: Drop ohne Kontext (rc={rc})");
+                tracing::warn!("CUDA-D3D11 interop: drop without a context (rc={rc})");
             }
         }
     }

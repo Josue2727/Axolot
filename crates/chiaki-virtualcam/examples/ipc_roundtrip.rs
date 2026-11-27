@@ -12,24 +12,24 @@ fn main() {
         .nth(1)
         .map(std::path::PathBuf::from)
         .unwrap_or_else(ipc::default_pid_path);
-    println!("warte auf Headless-Instanz ...");
+    println!("waiting for the headless instance ...");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while !is_running() {
-        assert!(std::time::Instant::now() < deadline, "Instanz kam nicht hoch");
+        assert!(std::time::Instant::now() < deadline, "instance did not come up");
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    println!("läuft: true, PID-Datei: {:?}", ipc::running_pid(&pid_path));
-    assert!(ipc::running_pid(&pid_path).is_some(), "PID-Datei muss stehen");
+    println!("running: true, PID file: {:?}", ipc::running_pid(&pid_path));
+    assert!(ipc::running_pid(&pid_path).is_some(), "PID file must exist");
 
-    assert!(request_stop(), "request_stop muss den Event finden");
-    println!("Stop-Signal gesendet, warte auf Ende ...");
+    assert!(request_stop(), "request_stop must find the event");
+    println!("stop signal sent, waiting for exit ...");
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
     while is_running() {
-        assert!(std::time::Instant::now() < deadline, "Instanz blieb hängen");
+        assert!(std::time::Instant::now() < deadline, "instance hung");
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
     println!(
-        "Instanz beendet, PID-Datei entfernt: {:?}",
+        "instance stopped, PID file removed: {:?}",
         ipc::running_pid(&pid_path).is_none()
     );
     println!("IPC-Roundtrip OK");

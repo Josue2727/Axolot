@@ -48,8 +48,8 @@ pub(crate) fn registrar_entorno() {
     }
     let ver = |v: &str| std::env::var(v).unwrap_or_else(|_| "-".into());
     tracing::info!(
-        "steam: abierto desde Steam (SteamGameId={}, SteamAppId={}, mandos ocultos para SDL={}, \
-         mando virtual permitido={})",
+        "steam: launched from Steam (SteamGameId={}, SteamAppId={}, controllers hidden from SDL={}, \
+         virtual controller allowed={})",
         ver("SteamGameId"),
         ver("SteamAppId"),
         ver("SDL_GAMECONTROLLER_IGNORE_DEVICES"),

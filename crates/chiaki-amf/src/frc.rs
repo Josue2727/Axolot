@@ -73,7 +73,7 @@ impl Frc {
     pub fn nuevo(amf: &Amf, formato: Formato, tamano: (u32, u32)) -> Result<Frc, Error> {
         let (w, h) = tamano;
         if w == 0 || h == 0 || w > 16384 || h > 16384 {
-            return Err(Error::Parametro("tamaño de cuadro"));
+            return Err(Error::Parametro("frame size"));
         }
         let contexto = Arc::clone(amf.contexto());
         let componente = contexto.componente(sys::AMF_FRC)?;

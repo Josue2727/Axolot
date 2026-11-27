@@ -197,7 +197,7 @@ fn capturar(cam: &Camara, c: &Compartido) -> windows::core::Result<()> {
     c.poner_estado(EstadoVideo::Abriendo(cam.nombre.clone()));
     let lector = abrir_lector(cam)?;
     let mut modo = configurar(&lector)?;
-    crate::registrar(&format!("captura: {} en {}", cam.nombre, modo.describir()));
+    crate::registrar(&format!("capture: {} at {}", cam.nombre, modo.describir()));
     c.poner_estado(EstadoVideo::Capturando {
         nombre: cam.nombre.clone(),
         modo,
@@ -272,7 +272,7 @@ pub fn hilo(c: Arc<Compartido>, preferida: Option<String>) {
                     if let Err(e) = capturar(&cam, &c) {
                         let msg = e.message();
                         if msg != ultimo_error {
-                            crate::registrar(&format!("captura: error: {msg}"));
+                            crate::registrar(&format!("capture: error: {msg}"));
                             ultimo_error = msg.clone();
                         }
                         *bloquear(&c.audio_id) = None;

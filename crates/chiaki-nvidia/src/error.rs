@@ -38,10 +38,10 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::NoEsNvidia { fabricante } => {
-                write!(f, "la GPU no es NVIDIA (fabricante 0x{fabricante:04X})")
+                write!(f, "the GPU is not NVIDIA (vendor 0x{fabricante:04X})")
             }
-            Error::SinExtension(cual) => write!(f, "el driver no tiene {cual}"),
-            Error::Formato(s) => write!(f, "formato no admitido: {s}"),
+            Error::SinExtension(cual) => write!(f, "the driver does not support {cual}"),
+            Error::Formato(s) => write!(f, "unsupported format: {s}"),
             Error::D3d { paso, hr } => write!(f, "{paso}: HRESULT 0x{:08X}", *hr as u32),
         }
     }
@@ -57,7 +57,7 @@ mod pruebas {
     fn mensajes() {
         assert_eq!(
             Error::NoEsNvidia { fabricante: 0x1002 }.to_string(),
-            "la GPU no es NVIDIA (fabricante 0x1002)"
+            "the GPU is not NVIDIA (vendor 0x1002)"
         );
         assert_eq!(
             Error::D3d {

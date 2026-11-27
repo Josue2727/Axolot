@@ -1,0 +1,113 @@
+# Axolot: die Stream-Ansicht (Verbinden, HUD, Stream-Panel, Dialoge) und Sitzungsmeldungen.
+# Deutsch: duzen, „Controller“, „Konsole“, „Capture-Karte“. Lass die {Platzhalter} unverändert.
+
+[stream]
+no_video = "Kein Videosignal"
+waiting_frames = "Warte auf Frames der Sitzung…"
+connecting_to = "Verbinde mit {name}"
+fake_mode = "FAKE-Modus (CHIAKI_UI_FAKE_STREAM): keine echte Konsole"
+station_failed = "fehlgeschlagen"
+console_fallback = "Konsole"
+console_registered = "Konsole registriert"
+ended = "Stream beendet"
+wifi_drops_title = "WLAN-/Netzwerkaussetzer"
+wifi_drops_body = "Im Netzwerk gehen viele Frames verloren, daher kann der Stream ruckeln. (Schwelle: Einstellungen → Audio & Latenz)"
+capture_hint = "Mit der Capture-Karte macht Select + LB Screenshots. Hier nimmst du stattdessen Select + Y (Create-Taste der PS5)"
+
+[stream.station]
+wake = "Aufwecken"
+login = "Anmelden"
+calibrate = "Verbindung kalibrieren"
+streaming = "Streamen"
+
+[stream.status]
+wake_fake = "Sende Weckpaket (Fake)…"
+wake_standby = "Die Konsole ist im Ruhemodus: Weckpaket gesendet, warte auf Antwort…"
+wake_ready = "Die Konsole ist erreichbar"
+login_pin = "Die Konsole fragt nach der Anmelde-PIN"
+login_request = "Fordere die Sitzung an (Session Request + Ctrl)…"
+calibrate = "Senkusha: kalibriere RTT/MTU mit der Konsole…"
+streaming = "Stream läuft"
+
+[stream.error]
+not_registered = "Konsole {mac} ist nicht registriert"
+not_visible = "Konsole nicht sichtbar: Warte, bis sie erscheint, oder prüf die Adresse"
+manual_not_found = "Manueller Host {id} nicht gefunden"
+manual_no_registration = "Für den manuellen Host ist keine Registrierung gespeichert"
+direct_needs_registration = "Für eine direkte Verbindung mit {host} ist zuerst eine Registrierung nötig (automatische Registrierung kommt später)"
+
+[stream.zoom]
+fit = "Original"
+zoom = "Zoom"
+stretch = "Strecken"
+
+[stream.hud]
+bitrate = "BITRATE"
+rtt = "RTT"
+loss = "VERLUST"
+frame_time = "FRAMEZEIT"
+fps = "FPS"
+audio = "AUDIO"
+decoder = "DECODER"
+haptics = "HAPTIK"
+decoder_software = "Software"
+decoder_none = "Kein Decoder"
+haptics_dualsense = "DualSense-Haptik"
+haptics_rumble = "Vibration (Ersatz)"
+off = "aus"
+live = "Stream"
+live_fake = "Stream (FAKE)"
+
+[stream.panel]
+title = "Stream-Panel"
+save_clip = "Clip speichern (F9)"
+record = "Partie aufnehmen: {state}"
+recording = "läuft"
+yes = "ja"
+no = "nein"
+live = "Live gehen: {state}"
+press_again_stop = "zum Stoppen erneut drücken"
+press_again_start = "zum Starten erneut drücken"
+streamer = "Streamer-Modus: {state}"
+mute_mic = "Mikrofon stummschalten"
+unmute_mic = "Mikrofon einschalten"
+scaling = "Skalierung: {mode}"
+rest_mode = "Ruhemodus (Konsole)"
+disconnect = "Trennen…"
+hint = "H oder Select+RB = Panel · F9 Clip · F11 · Esc"
+options = "Optionen (H)"
+
+[stream.dialog]
+end_title = "Stream beenden?"
+end_body = "Die Verbindung zur Konsole wird getrennt."
+disconnect = "Trennen"
+rest_mode = "Ruhemodus"
+pin_title = "Anmelde-PIN eingeben"
+pin_body = "Gib die 8-stellige PIN ein, die auf der Konsole angezeigt wird (tippe nur die Ziffern; sie wird automatisch gesendet)."
+pin_incorrect = "Falsche PIN: Gib sie erneut ein (Esc = Abbrechen)"
+pin_cancel_hint = "Esc = Abbrechen"
+keyboard_title = "Konsolentastatur"
+keyboard_body = "Tippe einen Text und sende ihn an die Konsole."
+keyboard_placeholder = "Text…"
+send = "Senden"
+
+[stream.vcam]
+no_manual_host = "Kein verknüpfter manueller Host und keine eindeutige Konsole im Netzwerk gefunden"
+already_running = "Die fensterlose Kamera läuft bereits"
+no_address = "Für diese Konsole ist keine Adresse bekannt"
+no_exe_path = "Axolots eigene .exe wurde nicht gefunden: {error}"
+spawn_failed = "Fensterlose Kamera konnte nicht gestartet werden: {error}"
+
+[session]
+vsr_unavailable = "VSR nicht verfügbar"
+vsr_no_sdk = "VFX SDK nicht gefunden (Einstellungen → Video). Die Sitzung läuft ohne Hochskalierung."
+vsr_no_driver = "Kein NVIDIA-Treiber (nvcuda.dll): VSR braucht eine GeForce-RTX-Grafikkarte. Die Sitzung läuft ohne Hochskalierung."
+vcam_unavailable = "Virtuelle Kamera nicht verfügbar"
+hdr_unavailable = "HDR nicht verfügbar"
+hdr_needs_gpu = "Das HDR der Konsole braucht die Videoausgabe über die GPU (Einstellungen → Video → Videoausgabe). Die Sitzung läuft in SDR."
+regist_started = "Registrierung bei {host} (Ziel {target}, Broadcast: {broadcast})"
+regist_canceled = "Registrierung abgebrochen"
+regist_failed = "Registrierung fehlgeschlagen: Prüf die PIN (Details in der Logdatei)"
+regist_done_line = "Konsole registriert: {name}"
+save_failed = "Einstellungen konnten nicht gespeichert werden: {error}"
+regist_start_failed = "Registrierung konnte nicht gestartet werden: {error}"

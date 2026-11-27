@@ -2,8 +2,8 @@
 
 > Leer en español: [TRADUCIR.md](TRADUCIR.md).
 
-Axolot's interface comes in English and Latin American Spanish, and adding a new language only
-takes a folder of text files. You don't need to know Rust.
+Axolot's interface comes in English, Latin American Spanish, German, French, Japanese, Brazilian
+Portuguese and Simplified Chinese, and adding a new language only takes a folder of text files. You don't need to know Rust.
 
 ## How the translations are stored
 
@@ -23,7 +23,8 @@ the same time without stepping on each other:
 | `stream.toml` | Stream view, HUD, menu and connection messages |
 | `psn.toml` | PSN sign-in |
 | `extras.toml` | Recording, clips, OBS, Discord and the Extras settings |
-| `capture.toml` | Capture card viewer (being added) |
+| `capture.toml` | Capture card viewer |
+| `setup.toml` | The Windows installer and uninstaller |
 
 Each file has tables (`[home]`, `[settings.video]`…) and lines like this:
 
@@ -84,8 +85,10 @@ display language and picks the closest match (Windows in `es-MX` uses `es-419`).
 
 - Show texts with `chiaki_i18n::t!("table.key")`, which returns a `&'static str`. For texts with
   values, use `t!("table.key", n = 3, name = x)`, which returns a `String`.
-- Add every new key to `locales/en/` and `locales/es-419/`. The tests require both to have the same
-  keys and placeholders.
+- Add every new key to `locales/en/` and to every complete translation (`COMPLETOS` in
+  `crates/chiaki-i18n/src/lib.rs`: `es-419`, `de`, `fr`, `ja`, `pt-BR`, `zh-CN`). The tests require
+  them all to have the same keys and placeholders as English.
+- Log and error messages are English only.
 - The language can change while the app is open, so never keep a translated text in a `const` or
   `static`. Ask for it with `t!` when you paint.
-- Don't translate log messages (`tracing::*`), settings keys, ids or file names.
+- Don't translate log or error messages (`tracing::*`, `Err(...)`), settings keys, ids or file names.

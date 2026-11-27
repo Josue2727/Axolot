@@ -32,9 +32,9 @@ use crate::components::ToastData;
 /// Fehler beim Backend-Aufbau.
 #[derive(Debug, thiserror::Error)]
 pub enum BackendError {
-    #[error("Settings-Fehler: {0}")]
+    #[error("Settings error: {0}")]
     Settings(#[from] chiaki_settings::settings::Error),
-    #[error("Discovery-Fehler: {0}")]
+    #[error("Discovery error: {0}")]
     Discovery(#[from] DiscoveryError),
 }
 
@@ -68,12 +68,12 @@ impl Backend {
             match DiscoveryHandle::start(sender.clone()) {
                 Ok(handle) => handle,
                 Err(err) => {
-                    tracing::error!("{err} — Discovery deaktiviert");
+                    tracing::error!("{err} — discovery disabled");
                     DiscoveryHandle::disabled()
                 }
             }
         } else {
-            tracing::info!("Discovery deaktiviert (settings/auto_discovery aus)");
+            tracing::info!("Discovery disabled (settings/auto_discovery off)");
             DiscoveryHandle::disabled()
         };
 
@@ -149,7 +149,7 @@ impl Backend {
         self.sessions.wait_stopped(timeout);
         self.controllers.stop();
         self.discovery.stop();
-        tracing::info!("Backend heruntergefahren (Session-Teardown abgewartet)");
+        tracing::info!("Backend shut down (waited for session teardown)");
     }
 }
 

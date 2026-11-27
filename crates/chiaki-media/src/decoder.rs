@@ -950,10 +950,10 @@ impl Decoder {
         color.pq = crate::colorimetria::es_pq(frame.color_trc); // Extra: HDR10
         if crate::colorimetria::anotar(color) {
             tracing::info!(
-                "plus: video {} rango {}{} (colorspace {}, range {}, trc {})",
+                "plus: video {}, {} range{} (colorspace {}, range {}, trc {})",
                 color.matriz.nombre(),
-                if color.completo { "completo" } else { "TV" },
-                if color.pq { " HDR10 (PQ)" } else { "" },
+                if color.completo { "full" } else { "TV" },
+                if color.pq { ", HDR10 (PQ)" } else { "" },
                 frame.colorspace,
                 frame.color_range,
                 frame.color_trc

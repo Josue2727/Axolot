@@ -292,7 +292,7 @@ fn agregar_a_steam(
             );
         }
         Err(err) => {
-            tracing::error!("Steam-Shortcut fehlgeschlagen: {err}");
+            tracing::error!("Steam shortcut failed: {err}");
             shell.push_toast(
                 crate::components::ToastData::new(
                     crate::components::ToastKind::Danger,

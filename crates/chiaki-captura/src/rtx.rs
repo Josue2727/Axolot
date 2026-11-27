@@ -106,7 +106,7 @@ impl RtxVisor {
 
     /// La swapchain no pudo pasar a HDR10: seguir sin HDR hasta reabrir el visor.
     pub fn sin_hdr(&mut self) {
-        tracing::warn!("captura: RTX Video HDR apagado: la ventana no admite HDR10");
+        tracing::warn!("capture: RTX Video HDR off: the window does not support HDR10");
         self.sin_hdr = true;
         if self.activo.as_ref().is_some_and(|a| a.cfg.hdr) {
             self.activo = None;
@@ -135,12 +135,12 @@ impl RtxVisor {
             // SAFETY: dispositivo vivo del visor, en su hilo.
             match unsafe { nv::soporte(disp.as_raw()) } {
                 Ok(s) if s.superresolucion || s.hdr => {
-                    tracing::info!("captura: RTX Video disponible: {s:?}");
+                    tracing::info!("capture: RTX Video available: {s:?}");
                     Some(s)
                 }
                 Ok(_) => None,
                 Err(e) => {
-                    tracing::info!("captura: RTX Video no disponible: {e}");
+                    tracing::info!("capture: RTX Video unavailable: {e}");
                     None
                 }
             }
@@ -192,7 +192,7 @@ impl RtxVisor {
                 match crear(disp, cfg) {
                     Ok(a) => {
                         tracing::info!(
-                            "captura: RTX Video {}×{} → {}×{} (superresolución: {}, HDR: {})",
+                            "capture: RTX Video {}×{} → {}×{} (super resolution: {}, HDR: {})",
                             cfg.entrada.0,
                             cfg.entrada.1,
                             cfg.salida.0,
@@ -219,7 +219,7 @@ impl RtxVisor {
     }
 
     fn fallar(&mut self, motivo: String) -> Option<(ID3D11ShaderResourceView, (u32, u32), bool)> {
-        tracing::warn!("captura: RTX Video apagado: {motivo}");
+        tracing::warn!("capture: RTX Video off: {motivo}");
         self.estado = Estado::Fallo;
         self.activo = None;
         self.pendiente = None;
@@ -259,14 +259,14 @@ fn crear(disp: &ID3D11Device, cfg: Config) -> Result<Activo, String> {
     let rtx = unsafe { RtxVideo::nuevo(disp.as_raw(), cfg) }.map_err(|e| e.to_string())?;
     let salida = rtx.textura_salida();
     // SAFETY: la salida vive lo que `rtx`, que vive en el mismo `Activo` que la vista.
-    let tex = unsafe { ID3D11Texture2D::from_raw_borrowed(&salida) }.ok_or("salida nula")?;
+    let tex = unsafe { ID3D11Texture2D::from_raw_borrowed(&salida) }.ok_or("null output")?;
     let mut srv = None;
     // SAFETY: textura con D3D11_BIND_SHADER_RESOURCE del mismo dispositivo.
     unsafe { disp.CreateShaderResourceView(tex, None, Some(&mut srv)) }
-        .map_err(|e| format!("SRV de la salida: {e}"))?;
+        .map_err(|e| format!("output SRV: {e}"))?;
     Ok(Activo {
         rtx,
-        srv: srv.ok_or("SRV nula")?,
+        srv: srv.ok_or("null SRV")?,
         cfg,
     })
 }

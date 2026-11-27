@@ -83,7 +83,7 @@ fn calcular() -> Resumen {
         (None, None)
     };
     tracing::info!(
-        "GPU en uso: {} (driver {}); RTX Video: {:?}, la superresolución actúa: {:?}; otras: {:?}",
+        "GPU in use: {} (driver {}); RTX Video: {:?}, super resolution takes effect: {:?}; others: {:?}",
         gpu.nombre,
         gpu.driver(),
         rtx,
@@ -107,7 +107,9 @@ fn probar(a: &IDXGIAdapter) -> (Option<Soporte>, Option<bool>) {
     let actua = if s.is_some_and(|s| s.superresolucion) {
         // SAFETY: lo mismo.
         unsafe { rtx::superresolucion_actua(d.as_raw()) }
-            .inspect_err(|e| tracing::info!("RTX Video: no se pudo comprobar si actúa: {e}"))
+            .inspect_err(|e| {
+                tracing::info!("RTX Video: could not check whether it takes effect: {e}")
+            })
             .ok()
     } else {
         None
