@@ -299,3 +299,85 @@ fn hdr_da_pq_en_10_bits() {
     // Algo de imagen (no negro) y valores de PQ plausibles.
     assert!(max > 300, "salida casi negra: {max}");
 }
+
+/// BGRA con la misma placa de zonas (lo que usa el visor de capturadora: RGB ya convertido).
+fn bgra_detalle(dev: &ID3D11Device, w: u32, h: u32) -> ID3D11Texture2D {
+    let mut datos = vec![255u8; (w * h * 4) as usize];
+    let (cx, cy) = (w as f32 / 2.0, h as f32 / 2.0);
+    for y in 0..h {
+        for x in 0..w {
+            let (dx, dy) = (x as f32 - cx, y as f32 - cy);
+            let v = (128.0 + 90.0 * ((dx * dx + dy * dy) * 0.0009).sin()) as u8;
+            let i = ((y * w + x) * 4) as usize;
+            datos[i..i + 3].copy_from_slice(&[v, v, v]);
+        }
+    }
+    let desc = D3D11_TEXTURE2D_DESC {
+        Width: w,
+        Height: h,
+        MipLevels: 1,
+        ArraySize: 1,
+        Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+        SampleDesc: DXGI_SAMPLE_DESC {
+            Count: 1,
+            Quality: 0,
+        },
+        Usage: D3D11_USAGE_DEFAULT,
+        // Como las imágenes RGB del visor: dibujables y legibles.
+        BindFlags: (D3D11_BIND_SHADER_RESOURCE.0 | D3D11_BIND_RENDER_TARGET.0) as u32,
+        ..Default::default()
+    };
+    let ini = D3D11_SUBRESOURCE_DATA {
+        pSysMem: datos.as_ptr().cast(),
+        SysMemPitch: w * 4,
+        SysMemSlicePitch: 0,
+    };
+    let mut t = None;
+    // SAFETY: los datos viven durante la llamada y tienen w×h×4 bytes.
+    unsafe {
+        dev.CreateTexture2D(&desc, Some(&ini), Some(&mut t))
+            .unwrap()
+    };
+    t.unwrap()
+}
+
+/// El visor de capturadora entrega RGB: la superresolución también tiene que actuar ahí.
+#[test]
+#[ignore = "necesita una GeForce RTX con driver 530+"]
+fn superresolucion_con_entrada_rgb() {
+    let Some((dev, ctx)) = nvidia() else { return };
+    let entrada = bgra_detalle(&dev, 1920, 1080);
+    let mut salidas = Vec::new();
+    for vsr in [false, true] {
+        let cfg = Config {
+            entrada: (1920, 1080),
+            salida: (3840, 2160),
+            formato: Formato::Bgra,
+            color: Color::Bt709Limitado,
+            superresolucion: vsr,
+            hdr: false,
+        };
+        let mut r = unsafe { RtxVideo::nuevo(dev.as_raw(), cfg) }.expect("RtxVideo BGRA");
+        for _ in 0..3 {
+            unsafe { r.procesar(entrada.as_raw(), 0) }.expect("procesar");
+        }
+        let (w, h, px) = leer(&dev, &ctx, r.textura_salida());
+        let d = detalle(w, h, &px);
+        eprintln!(
+            "BGRA 1080p → 4K {}: detalle {d:.2}",
+            if vsr { "con VSR" } else { "sin VSR" }
+        );
+        salidas.push(px);
+    }
+    let dif: f64 = salidas[0]
+        .iter()
+        .zip(&salidas[1])
+        .map(|(a, b)| f64::from(a.abs_diff(*b)))
+        .sum::<f64>()
+        / salidas[0].len() as f64;
+    eprintln!("diferencia media con y sin VSR (entrada RGB): {dif:.3} niveles");
+    assert!(
+        dif > 0.05,
+        "con entrada RGB la superresolución no cambió nada"
+    );
+}

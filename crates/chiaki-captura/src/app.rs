@@ -24,8 +24,8 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_ADD, VK_BACK, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F1, VK_F2, VK_F3,
-    VK_F4, VK_F5, VK_F6, VK_F9, VK_F11, VK_F12, VK_LEFT, VK_M, VK_OEM_MINUS, VK_OEM_PLUS, VK_Q,
-    VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP, VK_W,
+    VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_F11, VK_F12, VK_LEFT, VK_M, VK_OEM_MINUS,
+    VK_OEM_PLUS, VK_Q, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP, VK_W,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW,
@@ -166,6 +166,8 @@ fn accion_de_tecla(vk: VIRTUAL_KEY, ctrl: bool, alt: bool, completa: bool) -> Op
         VK_F4 => Accion::Estadisticas,
         VK_F5 => Accion::Nitidez,
         VK_F6 => Accion::Fluidez,
+        VK_F7 => Accion::RtxVsr,
+        VK_F8 => Accion::RtxHdr,
         VK_OEM_PLUS | VK_ADD => Accion::VolumenMas,
         VK_OEM_MINUS | VK_SUBTRACT => Accion::VolumenMenos,
         VK_F11 => Accion::PantallaCompleta,
@@ -315,6 +317,10 @@ struct Config {
     nitidez: u8,
     /// Fluidez AMD (F6): imágenes intermedias con AMF FRC. Apagada de entrada: suma retraso.
     fluidez: bool,
+    /// Extra: NVIDIA RTX Video Super Resolution (F7). Apagada de entrada.
+    rtx_vsr: bool,
+    /// Extra: NVIDIA RTX Video HDR (F8). Apagado de entrada.
+    rtx_hdr: bool,
     /// Modo limpio (F3): sin avisos temporales, para grabar o compartir en Discord.
     limpio: bool,
     /// Veces abierto: la ayuda de teclas solo sale las primeras.
@@ -373,6 +379,8 @@ fn cargar_config() -> Config {
             .map_or(NITIDEZ_INICIAL, |n| n.min(NITIDEZ.len() as u64 - 1) as u8),
         limpio: j.get("limpio").and_then(Json::as_bool).unwrap_or(false),
         fluidez: j.get("fluidez").and_then(Json::as_bool).unwrap_or(false),
+        rtx_vsr: j.get("rtx_vsr").and_then(Json::as_bool).unwrap_or(false),
+        rtx_hdr: j.get("rtx_hdr").and_then(Json::as_bool).unwrap_or(false),
         aperturas: j.get("aperturas").and_then(Json::as_u64).unwrap_or(0),
     }
 }
@@ -387,6 +395,8 @@ fn guardar_config(c: &Config) {
         "nitidez": c.nitidez,
         "limpio": c.limpio,
         "fluidez": c.fluidez,
+        "rtx_vsr": c.rtx_vsr,
+        "rtx_hdr": c.rtx_hdr,
         "aperturas": c.aperturas,
     });
     let _ = std::fs::write(super::ruta_config(), j.to_string());
@@ -722,6 +732,28 @@ fn texto_fluidez(activa: bool, f: Option<&Fluidez>, no: Option<&str>) -> String 
     }
 }
 
+/// Extra: textos de las filas que dependen de la GPU (fluidez AMD, RTX Video).
+fn textos_gpu(
+    cfg: &Config,
+    fluidez: Option<&Fluidez>,
+    fluidez_no: Option<&str>,
+    pantalla: &Pantalla,
+) -> TextosGpu {
+    let r = pantalla.gpu.rtx.borrow();
+    TextosGpu {
+        fluidez: texto_fluidez(cfg.fluidez, fluidez, fluidez_no),
+        rtx_vsr: r.texto_vsr(),
+        rtx_hdr: r.texto_hdr(pantalla.monitor_hdr()),
+    }
+}
+
+/// Extra: textos de las filas que dependen de la GPU (fluidez AMD, RTX Video).
+struct TextosGpu {
+    fluidez: String,
+    rtx_vsr: String,
+    rtx_hdr: String,
+}
+
 /// Lo que muestra el menú rápido.
 fn datos_menu(
     grabar: Option<&Grabacion>,
@@ -730,7 +762,7 @@ fn datos_menu(
     cfg: &Config,
     completa: bool,
     confirmar_directo: bool,
-    fluidez: String,
+    gpu: TextosGpu,
 ) -> menu::Datos {
     let (m, r) = COLORES[cfg.color];
     menu::Datos {
@@ -745,7 +777,10 @@ fn datos_menu(
         mando: mando.map_or(EstadoMando::Apagado, Mando::estado),
         colores: formato::nombre_color(m, r).to_string(),
         nitidez: chiaki_i18n::t(NITIDEZ[usize::from(cfg.nitidez)].0).to_owned(),
-        fluidez,
+        fluidez: gpu.fluidez,
+        rtx_vsr: gpu.rtx_vsr,
+        rtx_hdr: gpu.rtx_hdr,
+        nvidia: chiaki_nvidia::resumen::resumen().es_nvidia(),
         silencio: cfg.silencio,
         volumen: cfg.volumen,
         estadisticas: cfg.estadisticas,
@@ -845,6 +880,12 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let hwnd = crear_ventana().map_err(error)?;
     let mut pantalla = Pantalla::nueva(hwnd).map_err(error)?;
     pantalla.gpu.nitidez = NITIDEZ[usize::from(cfg.nitidez)].1;
+    // Extra: RTX Video (NVIDIA) como quedó la última vez.
+    {
+        let mut r = pantalla.gpu.rtx.borrow_mut();
+        r.vsr = cfg.rtx_vsr;
+        r.hdr = cfg.rtx_hdr;
+    }
     // Fluidez AMD (F6): se carga AMF si estaba encendida; FRC se crea con el primer fotograma.
     let mut fluidez_no: Option<String> = None;
     let mut fluidez = if cfg.fluidez {
@@ -1018,7 +1059,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 &cfg,
                 completa,
                 confirmando,
-                texto_fluidez(cfg.fluidez, fluidez.as_ref(), fluidez_no.as_deref()),
+                textos_gpu(&cfg, fluidez.as_ref(), fluidez_no.as_deref(), &pantalla),
             ),
         );
         let mut teclas_menu: Vec<TeclaMenu> =
@@ -1224,6 +1265,34 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         toast = Some(t!("capture.fluidez.apagada_aviso").to_owned());
                     }
                     guardar_config(&cfg);
+                }
+                Accion::RtxVsr | Accion::RtxHdr => {
+                    // Extra: RTX Video (NVIDIA).
+                    let vsr = accion == Accion::RtxVsr;
+                    let activa = if vsr {
+                        cfg.rtx_vsr = !cfg.rtx_vsr;
+                        cfg.rtx_vsr
+                    } else {
+                        cfg.rtx_hdr = !cfg.rtx_hdr;
+                        cfg.rtx_hdr
+                    };
+                    {
+                        let mut r = pantalla.gpu.rtx.borrow_mut();
+                        r.vsr = cfg.rtx_vsr;
+                        r.hdr = cfg.rtx_hdr;
+                    }
+                    guardar_config(&cfg);
+                    let es_nvidia = chiaki_nvidia::resumen::resumen().es_nvidia();
+                    toast = Some(
+                        match (activa, vsr) {
+                            (true, _) if !es_nvidia => t!("capture.rtx.no_nvidia_aviso"),
+                            (true, true) => t!("capture.rtx.vsr_encendida"),
+                            (false, true) => t!("capture.rtx.vsr_apagada_aviso"),
+                            (true, false) => t!("capture.rtx.hdr_encendido"),
+                            (false, false) => t!("capture.rtx.hdr_apagado_aviso"),
+                        }
+                        .to_owned(),
+                    );
                 }
                 Accion::Sonido => {
                     cfg.silencio = !cfg.silencio;
@@ -1532,10 +1601,11 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                                     &cfg,
                                     completa,
                                     confirmando,
-                                    texto_fluidez(
-                                        cfg.fluidez,
+                                    textos_gpu(
+                                        &cfg,
                                         fluidez.as_ref(),
                                         fluidez_no.as_deref(),
+                                        &pantalla,
                                     ),
                                 ),
                             ),
