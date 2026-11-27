@@ -1,0 +1,12 @@
+# Axolot：六角恐龙吉祥物及其颜色（设置 › Extras › 外观，以及欢迎界面）。
+
+[mascot]
+color = "六角恐龙颜色"
+color_desc = "AXOLOT 旁边、主页和欢迎界面中的吉祥物。“跟随主题”会随主题改变颜色"
+by_theme = "跟随主题"
+pink = "粉色"
+blue = "蓝色"
+jade = "翡翠绿"
+lavender = "薰衣草紫"
+golden = "金色"
+white = "白色"

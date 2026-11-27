@@ -3,18 +3,25 @@
 //! `chiaki-xbox` abre la sesión con la consola y recibe su H.264 y su Opus por WebRTC. Acá se
 //! los pasa a los mismos [`SessionCallbacks`] que usa la sesión de PlayStation, así el
 //! decodificador, la ventana de GPU (Fluidez, VideoSR, HUD), el audio y las grabaciones
-//! funcionan igual. El mando llega en la fase 3.
+//! funcionan igual. El mando de la app se traduce al de Xbox ([`mando_de`]) y la vibración de
+//! la consola vuelve como `SessionEvent::Rumble`.
 
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use chiaki_core::audio::AudioHeader;
+use chiaki_core::controller::{
+    ControllerState, BUTTON_BOX, BUTTON_CROSS, BUTTON_DPAD_DOWN, BUTTON_DPAD_LEFT,
+    BUTTON_DPAD_RIGHT, BUTTON_DPAD_UP, BUTTON_L1, BUTTON_L3, BUTTON_MOON, BUTTON_OPTIONS,
+    BUTTON_PS, BUTTON_PYRAMID, BUTTON_R1, BUTTON_R3, BUTTON_SHARE, BUTTON_TOUCHPAD,
+};
 use chiaki_core::session::{QuitReason, SessionCallbacks, SessionEvent, VideoFrame};
 use chiaki_i18n::t;
 use chiaki_settings::app_paths;
+use chiaki_xbox::mando::boton;
 use chiaki_xbox::stream::{Etapa, Fin, Opciones, Receptor};
-use chiaki_xbox::{cuenta, guardado, CuentaGuardada, Error, TokenStream};
+use chiaki_xbox::{cuenta, guardado, CuentaGuardada, Error, Mando, TokenStream};
 
 use super::sessions::{ConnectRequest, MediaSettings, SessionShared};
 
@@ -121,6 +128,12 @@ pub(crate) fn arrancar(
     shared
         .xbox_etapa
         .store(codigo(Etapa::Sesion), Ordering::Relaxed);
+    // `ActiveSession::request_idr` (menú o decodificador) pide el cuadro clave por acá.
+    *shared.xbox_clave.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(Arc::clone(&opciones.cuadro_clave));
+    // `ActiveSession::send_controller_state` deja acá el mando (ya traducido).
+    *shared.xbox_mando.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(Arc::clone(&opciones.mando));
     let hilo = std::thread::Builder::new()
         .name("xbox-stream".into())
         .spawn(move || {
@@ -158,6 +171,46 @@ pub(crate) fn arrancar(
         parar.store(true, Ordering::Relaxed);
         let _ = hilo.join();
     }))
+}
+
+/// Botones de la app (PlayStation) y de la Xbox, por posición: ✕ = A, ○ = B, □ = X, △ = Y.
+/// Create y el clic del panel táctil son Vista; Options es Menú y PS, el botón Xbox.
+const BOTONES: [(u32, u16); 16] = [
+    (BUTTON_CROSS, boton::A),
+    (BUTTON_MOON, boton::B),
+    (BUTTON_BOX, boton::X),
+    (BUTTON_PYRAMID, boton::Y),
+    (BUTTON_DPAD_UP, boton::ARRIBA),
+    (BUTTON_DPAD_DOWN, boton::ABAJO),
+    (BUTTON_DPAD_LEFT, boton::IZQUIERDA),
+    (BUTTON_DPAD_RIGHT, boton::DERECHA),
+    (BUTTON_L1, boton::LB),
+    (BUTTON_R1, boton::RB),
+    (BUTTON_L3, boton::L3),
+    (BUTTON_R3, boton::R3),
+    (BUTTON_OPTIONS, boton::MENU),
+    (BUTTON_SHARE, boton::VIEW),
+    (BUTTON_TOUCHPAD, boton::VIEW),
+    (BUTTON_PS, boton::NEXUS),
+];
+
+/// Del estado del mando de la app al de la Xbox. En la app arriba es negativo y los gatillos
+/// van de 0 a 255; la Xbox quiere arriba positivo y gatillos de 0 a 65535.
+pub fn mando_de(s: &ControllerState) -> Mando {
+    let botones = BOTONES
+        .iter()
+        .filter(|(ps, _)| s.buttons & ps != 0)
+        .fold(0, |b, (_, xbox)| b | xbox);
+    let gatillo = |v: u8| u16::from(v) * 257;
+    Mando {
+        botones,
+        izq_x: s.left_x,
+        izq_y: s.left_y.saturating_neg(),
+        der_x: s.right_x,
+        der_y: s.right_y.saturating_neg(),
+        gatillo_izq: gatillo(s.l2_state),
+        gatillo_der: gatillo(s.r2_state),
+    }
 }
 
 /// Explicación para el aviso al cortarse el stream.
@@ -209,11 +262,44 @@ impl Receptor for Puente {
             self.callbacks.event(SessionEvent::Connected);
         }
     }
+
+    fn vibrar(&mut self, izquierdo: u8, derecho: u8) {
+        // El mismo camino que la vibración de la PS5 (intensidad de Ajustes incluida).
+        self.callbacks.event(SessionEvent::Rumble {
+            unknown: 0,
+            left: izquierdo,
+            right: derecho,
+        });
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn traduce_el_mando() {
+        let s = ControllerState {
+            buttons: BUTTON_CROSS | BUTTON_PYRAMID | BUTTON_PS | BUTTON_TOUCHPAD | BUTTON_DPAD_LEFT,
+            l2_state: 255,
+            r2_state: 1,
+            left_x: -100,
+            left_y: -32768,
+            right_x: 32767,
+            right_y: 200,
+            ..ControllerState::default()
+        };
+        let m = mando_de(&s);
+        assert_eq!(
+            m.botones,
+            boton::A | boton::Y | boton::NEXUS | boton::VIEW | boton::IZQUIERDA
+        );
+        assert_eq!((m.gatillo_izq, m.gatillo_der), (65535, 257));
+        // Arriba en la app es negativo; en la Xbox, positivo.
+        assert_eq!((m.izq_x, m.izq_y), (-100, 32767));
+        assert_eq!((m.der_x, m.der_y), (32767, -200));
+        assert_eq!(mando_de(&ControllerState::default()), Mando::default());
+    }
 
     #[test]
     fn etapas_ida_y_vuelta() {

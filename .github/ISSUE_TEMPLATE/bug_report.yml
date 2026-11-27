@@ -5,19 +5,23 @@ body:
   - type: markdown
     attributes:
       value: |
+        > **Please write in English or Spanish**, so everyone can follow the issue. A translator is fine.
+        > **Escribe en inglés o en español**, para que todos entiendan el issue. Puedes usar un traductor.
+
         **EN:** Thanks for the report! Axolot is a hobby project, so answers can take a few days.
         Please search [existing issues](../issues?q=is%3Aissue) first.
-        **Never paste your PSN tokens, registration key, PIN or OBS stream key.**
+        **Never paste your PSN or Microsoft/Xbox tokens, registration key, PIN or OBS stream key.**
 
         **ES:** ¡Gracias por avisar! Axolot es un proyecto de hobby, así que la respuesta puede
         tardar unos días. Busca primero en los [issues que ya existen](../issues?q=is%3Aissue).
-        **Nunca pegues tus tokens de PSN, la clave de registro, el PIN ni la clave de transmisión de OBS.**
+        **Nunca pegues tus tokens de PSN o de Microsoft/Xbox, la clave de registro, el PIN ni la clave de transmisión de OBS.**
   - type: dropdown
     id: area
     attributes:
       label: Where? / ¿Dónde?
       options:
         - Remote Play
+        - Xbox Remote Play (testing / en pruebas)
         - Capture-card viewer / Visor de capturadora
         - Clips, recording, OBS / Clips, grabación, OBS
         - Controller / Control
@@ -78,6 +82,8 @@ body:
       label: Checks / Revisiones
       options:
         - label: I searched the existing issues / Busqué en los issues que ya existen
+          required: true
+        - label: I wrote this issue in English or Spanish / Escribí este issue en inglés o en español
           required: true
         - label: I removed tokens, keys, PINs and other private data / Quité tokens, claves, PIN y otros datos privados
           required: true

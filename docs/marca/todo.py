@@ -1,13 +1,14 @@
-"""Regenera toda la marca de Axolot con PhotoCraft.
+"""Regenera las imágenes de marca que todavía son raster: el logo con sus íconos y los fondos.
 
   logo.py     → docs/marca/axolot-1024.png, assets/logo.png, assets/logo.ico, docs/marca/axolot.ico
-  mascota.py  → docs/marca/mascota-1024.png, assets/ps5.png
-  cabeza.py   → docs/marca/cabeza-1024.png, assets/cabeza.png (marca de la barra lateral)
-  banner.py   → docs/marca/banner-1280x640.png, docs/marca/banner-es-1280x640.png
-  ia.py       → docs/marca/ia-en-1280x320.png, docs/marca/ia-es-1280x320.png
   fondos.py   → assets/fondos/{atardecer,xochimilco,neon,olas,pantano,baldosa}.png, assets/bg-swoosh.png
+  steam.py    → assets/steam/*.png (se corre aparte, después: usa el atardecer y el logo)
 
-Los proyectos .pcraft quedan en ../axolot-marca (o en $AXOLOT_MARCA).
+El resto de la marca es SVG y se dibuja con resvg desde Rust: el ajolote de la app
+(crates/chiaki-ui/assets/mascota/ajolote.svg), banner.svg e ia.svg. Sus PNG (banner, aviso de IA,
+mascota-1024.png y cabeza-1024.png) salen de `cargo run -p chiaki-ui --example marca`.
+
+Los proyectos editables de estos scripts quedan en ../axolot-marca (o en $AXOLOT_MARCA).
 Uso: python -I docs/marca/todo.py
 """
 import os
@@ -16,17 +17,9 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import banner
-import cabeza
 import fondos
-import ia
 import logo
-import mascota
 
 if __name__ == "__main__":
     logo.main()
-    mascota.main()
-    cabeza.main()
-    banner.main()
-    ia.main()
     fondos.main(list(fondos.ESCENAS) + ["swoosh"])

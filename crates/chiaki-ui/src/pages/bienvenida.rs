@@ -1,8 +1,8 @@
 //! Extra: bienvenida del primer arranque. Antes de usar Axolot por primera vez pide, paso a paso,
-//! el idioma, el estilo (tema y fondo de Inicio) y cómo se juega (qué hacer al abrir, el mando
-//! del PC con la capturadora y despertar la consola). Cada elección se aplica y se guarda al
-//! momento; «Saltar» deja lo que haya. Se marca hecha con `plus/bienvenida_hecha` y se puede
-//! repetir desde Ajustes › Extras › Apariencia.
+//! el idioma, el estilo (tema, color del ajolote y fondo de Inicio) y cómo se juega (qué hacer
+//! al abrir, el mando del PC con la capturadora y despertar la consola). Cada elección se aplica
+//! y se guarda al momento; «Saltar» deja lo que haya. Se marca hecha con `plus/bienvenida_hecha`
+//! y se puede repetir desde Ajustes › Extras › Apariencia.
 //!
 //! Teclado: ← → (o ↑ ↓) cambian la elección principal del paso, Enter sigue y Esc vuelve atrás.
 
@@ -102,6 +102,16 @@ fn elegir_tema(shell: &mut AppShell, id: &str, cx: &mut Context<AppShell>) {
     theme::usar(id);
     let id = id.to_owned();
     guardar(shell, cx, |s| s.set_plus_tema(id));
+}
+
+fn elegir_ajolote(shell: &mut AppShell, id: &str, cx: &mut Context<AppShell>) {
+    crate::mascota::usar(id);
+    let guardado = if id == crate::mascota::SEGUN_TEMA {
+        String::new()
+    } else {
+        id.to_owned()
+    };
+    guardar(shell, cx, |s| s.set_plus_ajolote(guardado));
 }
 
 fn elegir_fondo(shell: &mut AppShell, id: &str, cx: &mut Context<AppShell>) {
@@ -264,8 +274,22 @@ fn muestra(p: &theme::Paleta) -> gpui::Div {
 }
 
 fn paso_estilo(cx: &mut Context<AppShell>) -> gpui::AnyElement {
+    use crate::mascota::{self, Pose};
     let tema = theme::actual().id;
     let fondo = crate::fondos::actual().id;
+    let tema_hex = chiaki_settings::temas::buscar(tema);
+    let ajolote = mascota::elegido_id();
+    // Extra: «Según el tema» y cada color, cada uno con su ajolote.
+    let mut colores = vec![(
+        mascota::SEGUN_TEMA,
+        t!("mascot.by_theme"),
+        mascota::buscar(tema_hex.ajolote),
+    )];
+    colores.extend(
+        mascota::PELAJES
+            .iter()
+            .map(|p| (p.id, chiaki_i18n::t(p.nombre), p)),
+    );
     div()
         .flex()
         .flex_col()
@@ -284,10 +308,42 @@ fn paso_estilo(cx: &mut Context<AppShell>) -> gpui::AnyElement {
                             .flex()
                             .items_center()
                             .gap_3()
+                            // Extra: el ajolote de ese tema.
+                            .child(mascota::imagen_de(
+                                Pose::Cabeza,
+                                chiaki_settings::temas::buscar(id),
+                                40.0,
+                                26.0,
+                            ))
                             .child(muestra(p))
                             .child(texto(chiaki_i18n::t(p.nombre))),
                         cx,
                         move |shell, cx| elegir_tema(shell, id, cx),
+                    )
+                })),
+        )
+        .child(
+            texto(t!("mascot.color"))
+                .text_size(px(theme::SIZE_HEADLINE))
+                .font_weight(FontWeight(theme::WEIGHT_HEADLINE)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_2()
+                .children(colores.into_iter().map(|(id, nombre, pelaje)| {
+                    opcion(
+                        SharedString::from(format!("bienvenida-ajolote-{id}")),
+                        id == ajolote,
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(mascota::imagen_con(Pose::Cabeza, tema_hex, pelaje, 40.0, 26.0))
+                            .child(texto(nombre)),
+                        cx,
+                        move |shell, cx| elegir_ajolote(shell, id, cx),
                     )
                 })),
         )
@@ -556,12 +612,8 @@ pub fn capa(shell: &mut AppShell, paso: u8, cx: &mut Context<AppShell>) -> gpui:
                         .flex()
                         .items_center()
                         .gap_4()
-                        .child(
-                            gpui::img(icons::image_paths::PS5)
-                                .w(px(88.0))
-                                .h(px(88.0))
-                                .flex_shrink_0(),
-                        )
+                        // Extra: el ajolote con los colores del tema (cambia al elegir otro).
+                        .child(crate::mascota::imagen(crate::mascota::Pose::Cuerpo, 88.0, 88.0))
                         .child(
                             div()
                                 .flex()

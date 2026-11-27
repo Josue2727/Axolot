@@ -63,5 +63,16 @@ Derivados para la mascota y los fondos. No hace falta llevarlos al tema.
 - **Branquias**: `MAGENTA` → `ROSA` → `NARANJA`, de la base a la punta.
 - **Cielo**: `NARANJA` → `CIELO_4` → `CIELO_3` → `CIELO_2` → `CIELO_1` → `NOCHE_PROFUNDA`, del horizonte hacia arriba.
 
+## Fuentes SVG
+
+- [`ajolote.svg`](../../crates/chiaki-ui/assets/mascota/ajolote.svg): el ajolote de la app. Pinta
+  con clases de color (`f-piel-alta`, `s-contorno`…) que la app cambia según el tema y el color
+  elegido en Ajustes; abierto tal cual se ve con Vice y el ajolote rosa.
+- [`banner.svg`](banner.svg) e [`ia.svg`](ia.svg): banner del README y aviso de IA. El texto de
+  cada idioma va en un `<switch>` y el ajolote se enlaza desde el archivo de arriba.
+- Tipografía: [Rubik](https://fonts.google.com/specimen/Rubik) (SIL Open Font License) para el
+  nombre y los textos de las imágenes.
+- Los PNG salen de `cargo run -p chiaki-ui --example marca`.
+
 Inspiración: la paleta y el ambiente de la costa de Florida al atardecer. No usa logotipos,
 tipografías ni personajes de ningún juego.

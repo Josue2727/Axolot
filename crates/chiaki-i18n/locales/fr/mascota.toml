@@ -1,0 +1,12 @@
+# Axolot : la mascotte axolotl et sa couleur (Réglages › Extras › Apparence et la bienvenue).
+
+[mascot]
+color = "Couleur de l’axolotl"
+color_desc = "La mascotte à côté d’AXOLOT, sur l’Accueil et dans la bienvenue. « Selon le thème » la change avec chaque thème"
+by_theme = "Selon le thème"
+pink = "Rose"
+blue = "Bleu"
+jade = "Jade"
+lavender = "Lavande"
+golden = "Doré"
+white = "Blanc"

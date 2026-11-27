@@ -35,9 +35,7 @@ use crate::backend::sessions::{
 use crate::backend::{Backend, HostId};
 use crate::components::ToastData;
 use chiaki_i18n::t;
-use chiaki_core::controller::{
-    ControllerState, BUTTON_CROSS, BUTTON_DPAD_DOWN, BUTTON_DPAD_UP, BUTTON_MOON,
-};
+use chiaki_core::controller::ControllerState;
 use chiaki_core::discovery::DiscoveryHostState;
 use chiaki_input::gamepad::apply_deadzone;
 use chiaki_input::{combine_states, Key as InKey, KeyboardMapper};
@@ -158,12 +156,6 @@ pub fn shutdown(backend: &Backend, cx: &mut App) {
 }
 
 /// Esc im Stream (ohne offenen Dialog): Trennen-Bestätigung statt hartem
-/// Extra: filas del panel del stream (clip, grabar, streamer, micro, escala, reposo,
-/// desconectar), en el orden de `hud::panel`.
-pub const PANEL_FILAS: usize = 8;
-/// Extra: tiempo para confirmar «Transmitir en directo».
-const CONFIRMAR_DIRECTO: Duration = Duration::from_secs(5);
-
 /// Rausnavigieren (Spec §2.4: „Abbrechen immer möglich", C++-Confirm-Pfad).
 pub(crate) fn maybe_open_disconnect_dialog(
     shell: &mut AppShell,
@@ -289,16 +281,6 @@ pub struct StreamSnapshot {
     pub keyboard_open: bool,
     pub keyboard_text: String,
     pub panel_open: bool,
-    /// Extra: fila del panel elegida con el mando.
-    pub panel_sel: usize,
-    /// Extra: ¿OBS graba? (fila «Grabar» del panel).
-    pub grabando: Option<bool>,
-    /// Extra: directo en marcha (fila «Transmitir en directo» del panel).
-    pub directo: Option<String>,
-    /// Extra: se pulsó «Transmitir en directo» y falta confirmarlo.
-    pub confirmar_directo: bool,
-    /// Extra: modo streamer (fila del panel).
-    pub streamer: bool,
     pub hud_open: bool,
     pub zoom: ZoomMode,
     pub zoom_factor: f32,
@@ -398,13 +380,11 @@ pub struct StreamUiState {
     wifi_warned: bool,
     wifi_window: Option<(Instant, u64, u64)>,
     pending_wifi_warn: bool,
-    // Extra: panel con el mando (Select + RB, cruceta, A, B).
-    pub panel_sel: usize,
+    // Extra: menú rápido (H, ⚙ o Select + RB; ver `menu.rs`) y su manejo con el control.
+    pub menu: super::menu::MenuStream,
     panel_previo: u32,
     panel_tragados: u32,
-    pedir_desconexion: bool,
-    /// Extra: «Transmitir en directo» pulsado una vez (falta confirmar).
-    confirmar_directo: Option<Instant>,
+    pub(super) pedir_desconexion: bool,
 
     // Stats-Buchhaltung.
     stats: HudStats,
@@ -483,11 +463,10 @@ impl StreamUiState {
             wifi_warned: false,
             wifi_window: None,
             pending_wifi_warn: false,
-            panel_sel: 0,
+            menu: super::menu::MenuStream::default(),
             panel_previo: 0,
             panel_tragados: 0,
             pedir_desconexion: false,
-            confirmar_directo: None,
             stats: HudStats::default(),
             last_stats_at: Instant::now(),
             last_video_bytes: 0,
@@ -548,6 +527,9 @@ impl StreamUiState {
             state.zoom = ZoomMode::Zoom;
             state.zoom_factor = zoom_factor as f32;
         }
+        // Extra: el media-thread abre el micrófono al conectar si está
+        // settings/start_mic_unmuted; el menú tiene que mostrarlo igual.
+        state.mic_unmuted = settings.start_mic_unmuted();
         drop(settings);
 
         state
@@ -699,6 +681,8 @@ impl StreamUiState {
 
     /// 1×/Frame: Flow, Stats, Controller-Loop, Fenster-Modus.
     pub(crate) fn tick(&mut self, window: &mut Window) {
+        // Extra: menú rápido (pantalla completa pedida desde el menú y la actual).
+        self.menu.tick(window);
         // Fenster-Modus (einmalig): settings/window_type == Fullscreen.
         if !self.fullscreen_done {
             self.fullscreen_done = true;
@@ -1096,6 +1080,14 @@ impl StreamUiState {
             }
             return false; // TextField soll tippen — nicht als Gamepad werten
         }
+        // Extra: con el menú rápido abierto, flechas, Tab, Enter, Espacio, Inicio, Fin y Esc
+        // son suyos (no llegan a la consola ni abren el diálogo de desconectar).
+        if self.panel_open && self.stage == Stage::Streaming {
+            if let Some(tecla) = super::menu::tecla_de_teclado(key, mods.shift) {
+                super::menu::tecla(self, tecla);
+                return true;
+            }
+        }
         // Stream-Shortcuts.
         match key {
             "f11" => {
@@ -1109,6 +1101,11 @@ impl StreamUiState {
             // Extra: F6 enciende o apaga la fluidez AMD, como en el visor de la capturadora.
             "f6" if self.stage == Stage::Streaming => {
                 self.alternar_fluidez();
+                return true;
+            }
+            // Extra: F7/F8 encienden o apagan RTX Video (superresolución / HDR), como en el visor.
+            "f7" | "f8" if self.stage == Stage::Streaming => {
+                super::menu::alternar_rtx(self, key == "f7");
                 return true;
             }
             // F9: guardar los últimos 30 s (búfer de OBS) + versión TikTok.
@@ -1171,16 +1168,9 @@ impl StreamUiState {
             let nuevo = mando.buttons & !self.panel_previo;
             self.panel_previo = mando.buttons;
             self.panel_tragados = mando.buttons;
-            if nuevo & BUTTON_DPAD_UP != 0 {
-                self.panel_sel = (self.panel_sel + PANEL_FILAS - 1) % PANEL_FILAS;
-            }
-            if nuevo & BUTTON_DPAD_DOWN != 0 {
-                self.panel_sel = (self.panel_sel + 1) % PANEL_FILAS;
-            }
-            if nuevo & BUTTON_MOON != 0 {
-                self.panel_open = false;
-            } else if nuevo & BUTTON_CROSS != 0 {
-                self.activar_panel(self.panel_sel);
+            // Extra: el menú rápido con el control (cruceta, ✕ usar, ○ cerrar).
+            for tecla in super::menu::teclas_de_mando(nuevo) {
+                super::menu::tecla(self, tecla);
             }
             let neutro = ControllerState::default();
             if self.last_controller != Some(neutro) {
@@ -1206,6 +1196,11 @@ impl StreamUiState {
             chiaki_input::sin_toques(&mut mando);
         }
         states.push(mando);
+        // Extra: botón PS / clic del panel táctil pedidos desde el menú rápido (pulso corto).
+        let pulso = self.menu.pulso_en(Instant::now());
+        if pulso != 0 {
+            states.push(ControllerState { buttons: pulso, ..ControllerState::default() });
+        }
         if !typing && !self.keys.is_empty() {
             states.push(self.mapper().apply_keyboard_state(&self.keys));
         }
@@ -1243,44 +1238,15 @@ impl StreamUiState {
 
     pub fn toggle_panel(&mut self) {
         self.panel_open = !self.panel_open;
-    }
-
-    /// Extra: ejecuta una fila del panel (mando o ratón). Orden en [`PANEL_FILAS`].
-    pub fn activar_panel(&mut self, i: usize) {
-        self.panel_sel = i;
-        match i {
-            0 => {
-                crate::plus::guardar_clip();
-                self.panel_open = false;
-            }
-            1 => crate::plus::alternar_grabacion(),
-            // Directo: pide pulsarlo otra vez (no se empieza ni se corta sin querer).
-            2 => {
-                if self.confirmar_directo.is_some_and(|t| t.elapsed() < CONFIRMAR_DIRECTO) {
-                    self.confirmar_directo = None;
-                    crate::plus::alternar_directo();
-                } else {
-                    self.confirmar_directo = Some(Instant::now());
-                }
-            }
-            3 => {
-                let mut s = self
-                    .backend
-                    .settings()
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner());
-                crate::plus::alternar_streamer(&mut s);
-            }
-            4 => self.toggle_mic(),
-            5 => self.cycle_zoom(),
-            6 => self.goto_bed(),
-            _ => self.pedir_desconexion = true,
+        // Extra: al cerrar, el menú rápido olvida lo que esperaba confirmación (reposo, directo).
+        if !self.panel_open {
+            self.menu.al_cerrar();
         }
     }
 
-    /// Extra: F6 enciende o apaga la fluidez AMD (vale desde el siguiente fotograma) y lo guarda
-    /// para los siguientes streams.
-    fn alternar_fluidez(&mut self) {
+    /// Extra: F6 (y el menú rápido) enciende o apaga la fluidez AMD (vale desde el siguiente
+    /// fotograma) y lo guarda para los siguientes streams.
+    pub(super) fn alternar_fluidez(&mut self) {
         let activa = {
             let mut s = self
                 .backend
@@ -1689,7 +1655,7 @@ impl StreamUiState {
             ),
             None => (false, 0),
         };
-        let (vsr_badge_wanted, overlay, doubleclick_fullscreen, hide_cursor, streamer) = {
+        let (vsr_badge_wanted, overlay, doubleclick_fullscreen, hide_cursor) = {
             let settings = self
                 .backend
                 .settings()
@@ -1700,7 +1666,6 @@ impl StreamUiState {
                 super::hud::OverlayConfig::from_settings(&settings),
                 settings.fullscreen_double_click_enabled(),
                 settings.hide_cursor(),
-                settings.streamer_mode(),
             )
         };
         StreamSnapshot {
@@ -1716,13 +1681,6 @@ impl StreamUiState {
             keyboard_open: self.keyboard.is_some(),
             keyboard_text: self.keyboard.as_ref().map(|k| k.text.clone()).unwrap_or_default(),
             panel_open: self.panel_open,
-            panel_sel: self.panel_sel,
-            grabando: crate::plus::grabando(),
-            directo: crate::plus::directo(),
-            confirmar_directo: self
-                .confirmar_directo
-                .is_some_and(|t| t.elapsed() < CONFIRMAR_DIRECTO),
-            streamer,
             hud_open: self.hud_open,
             zoom: self.zoom,
             zoom_factor: self.zoom_factor,

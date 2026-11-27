@@ -5,10 +5,16 @@
 Thanks for wanting to help! Axolot is a hobby project kept by one person, so answers and
 reviews can take a few days. Please be patient.
 
+## Language
+
+Please write issues, questions, discussions and pull requests **in English or Spanish**, so
+everyone (users and collaborators) can follow them. A translator is fine. The app itself stays
+in seven languages.
+
 ## Ways to help
 
-- **Report a bug** with the bug form in Issues. Never paste PSN tokens, the registration key,
-  your PIN or your OBS stream key.
+- **Report a bug** with the bug form in Issues. Never paste PSN or Microsoft/Xbox tokens, the
+  registration key, your PIN or your OBS stream key.
 - **Translate** Axolot into your language, or fix a text: see
   [docs/TRANSLATING.md](docs/TRANSLATING.md). No coding needed.
 - **Suggest an idea** with the idea form, or ask in Discussions.
@@ -53,10 +59,16 @@ You may use AI tools, but you must understand and test what you send.
 ¡Gracias por querer ayudar! Axolot es un proyecto de hobby que mantiene una sola persona, así
 que las respuestas y revisiones pueden tardar unos días. Ten paciencia, por favor.
 
+## Idioma
+
+Escribe los issues, preguntas, discusiones y pull requests **en inglés o en español**, para
+que todos (usuarios y colaboradores) los entiendan. Puedes usar un traductor. La app sigue en
+siete idiomas.
+
 ## Formas de ayudar
 
-- **Reporta un error** con el formulario de errores en Issues. Nunca pegues tokens de PSN, la
-  clave de registro, tu PIN ni la clave de transmisión de OBS.
+- **Reporta un error** con el formulario de errores en Issues. Nunca pegues tokens de PSN o de
+  Microsoft/Xbox, la clave de registro, tu PIN ni la clave de transmisión de OBS.
 - **Traduce** Axolot a tu idioma o corrige un texto: mira [docs/TRADUCIR.md](docs/TRADUCIR.md).
   No hace falta programar.
 - **Propón una idea** con el formulario de ideas, o pregunta en Discussions.
