@@ -264,6 +264,8 @@ are welcome and will be read, but answers can take a while. Bug reports with the
 - **AMD**: FidelityFX CAS (MIT, notice kept in the shaders) and the AMF runtime from the
   Adrenalin driver (headers MIT).
 - **NVIDIA**: RTX Video Super Resolution, from chiaki-rust.
+- [**PEPE5918**](https://github.com/PEPE5918): lent their NVIDIA setup to test and improve
+  picture quality on NVIDIA GPUs.
 - [OBS Studio](https://obsproject.com/) and obs-websocket, [FFmpeg](https://ffmpeg.org/),
   [SDL](https://libsdl.org/), [Opus](https://opus-codec.org/) and
   [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (not bundled).
