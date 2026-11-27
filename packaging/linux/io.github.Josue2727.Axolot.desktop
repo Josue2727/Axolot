@@ -1,0 +1,18 @@
+[Desktop Entry]
+# BORRADOR SIN PROBAR (port a Linux). El ID de la app (io.github.Josue2727.Axolot) es provisional.
+Type=Application
+Name=Axolot
+GenericName=Remote Play
+GenericName[es]=Remote Play
+Comment=Play your PS5 or PS4 over Remote Play
+Comment[es]=Juega tu PS5 o PS4 por Remote Play
+Comment[pt_BR]=Jogue seu PS5 ou PS4 pelo Remote Play
+Comment[fr]=Jouez à votre PS5 ou PS4 en Remote Play
+Comment[de]=Spiele deine PS5 oder PS4 per Remote Play
+Comment[ja]=PS5 や PS4 をリモートプレイで遊ぶ
+Comment[zh_CN]=通过远程游玩畅玩你的 PS5 或 PS4
+Exec=axolot
+Icon=io.github.Josue2727.Axolot
+Terminal=false
+Categories=Game;
+Keywords=PlayStation;PS5;PS4;Remote Play;Chiaki;

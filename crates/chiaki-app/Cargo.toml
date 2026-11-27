@@ -41,3 +41,21 @@ windows.workspace = true
 
 [build-dependencies]
 winresource = "0.1"
+
+# BORRADOR SIN PROBAR (port a Linux): paquete .deb con cargo-deb (`cargo deb -p chiaki-app`).
+# FFmpeg 7.1 va aparte en /usr/lib/axolot (Debian 13 trae 7.1, pero Ubuntu 24.04 trae 6.1): antes
+# hay que construirlo en packaging/linux/ffmpeg (como en el PKGBUILD). El resto sale de la distro.
+[package.metadata.deb]
+name = "axolot"
+maintainer = "Josue2727"
+extended-description = "Remote Play for PS5 and PS4, written in Rust."
+section = "games"
+priority = "optional"
+depends = "$auto, libopus0, libsdl3-0"
+recommends = "v4l2loopback-dkms, obs-studio"
+assets = [
+    ["target/release/axolot", "usr/bin/", "755"],
+    ["../../packaging/linux/io.github.Josue2727.Axolot.desktop", "usr/share/applications/", "644"],
+    ["../chiaki-ui/assets/logo.png", "usr/share/icons/hicolor/512x512/apps/io.github.Josue2727.Axolot.png", "644"],
+    ["../../packaging/linux/ffmpeg/lib/axolot/*", "usr/lib/axolot/", "644"],
+]
