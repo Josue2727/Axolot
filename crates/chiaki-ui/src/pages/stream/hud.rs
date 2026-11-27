@@ -1,8 +1,9 @@
 //! HUD + Einblend-Panel (ui-v2-spec §2.4 „Stream (HUD)"): ausblendbare
 //! Stats-Badges (Bitrate, RTT, Loss, Frame-Time, FPS, Audio-Puffer,
 //! Decoder-Backend, Haptics), der NVIDIA-VSR-Badge oben rechts, die
-//! optionale Debug-Zeile (`settings/overlay_debug`) und das Einblend-Panel
-//! (Taste H bzw. Options-Klick) mit Trennen/Ruhemodus/Mikrofon/Zoom.
+//! optionale Debug-Zeile (`settings/overlay_debug`) und der Options-Knopf.
+//! Extra: das Einblend-Panel (Taste H bzw. Options-Klick) ist jetzt das
+//! Schnellmenü in `menu.rs`.
 //!
 //! Badge-Filterung (modular konfigurierbar): der Master
 //! `settings/show_stream_stats` blendet die komplette Badge-Reihe aus, je
@@ -18,7 +19,7 @@ use gpui::{div, px, App, ClickEvent, IntoElement, ParentElement as _, Styled, Wi
 
 use chiaki_settings::settings::Settings;
 
-use crate::components::{Button, ButtonVariant, GlassPanel, IconButton, StatusBadge, StatusKind};
+use crate::components::{IconButton, StatusBadge, StatusKind};
 use crate::theme;
 use chiaki_i18n::t;
 
@@ -133,7 +134,8 @@ impl OverlayConfig {
 }
 
 /// Eine Stat-Badge (Caption-Label + Wert, dunkler Pill-Hintergrund).
-fn stat_badge(label: &str, value: String) -> gpui::AnyElement {
+/// Extra: auch im Kopf des Schnellmenüs (`menu.rs`).
+pub(super) fn stat_badge(label: &str, value: String) -> gpui::AnyElement {
     div()
         .flex()
         .items_center()
@@ -166,7 +168,7 @@ fn stat_badge(label: &str, value: String) -> gpui::AnyElement {
 }
 
 /// Format-Helfer: F32 mit einer Nachkommastelle.
-fn f1(v: f32) -> String {
+pub(super) fn f1(v: f32) -> String {
     format!("{v:.1}")
 }
 
@@ -315,144 +317,6 @@ pub fn live_badge(snap: &StreamSnapshot) -> gpui::AnyElement {
         )
         .into_any_element()
 }
-
-/// Das Einblend-Panel (Glas-Layer): Trennen (Confirm), Ruhemodus, Mikrofon,
-/// Zoom, Vollbild — plus die Stats als Kompaktblock.
-pub fn panel(
-    snap: &StreamSnapshot,
-    handlers: PanelHandlers,
-) -> gpui::AnyElement {
-    let mic_label = if snap.mic_unmuted { t!("stream.panel.mute_mic") } else { t!("stream.panel.unmute_mic") };
-    // Extra: la fila elegida con el mando (Select + RB, cruceta, A) va resaltada.
-    let elegida = |i: usize| snap.panel_sel == i;
-    let etiqueta = |i: usize, t: String| if elegida(i) { format!("› {t}") } else { t };
-    let variante = |i: usize| {
-        if elegida(i) {
-            ButtonVariant::Primary
-        } else {
-            ButtonVariant::Ghost
-        }
-    };
-    let grabar = match snap.grabando {
-        Some(true) => t!("stream.panel.recording"),
-        Some(false) => t!("stream.panel.no"),
-        None => "…",
-    };
-    let streamer = if snap.streamer { t!("stream.panel.yes") } else { t!("stream.panel.no") };
-    let directo = match (snap.confirmar_directo, &snap.directo) {
-        (true, Some(_)) => t!("stream.panel.press_again_stop").to_owned(),
-        (true, None) => t!("stream.panel.press_again_start").to_owned(),
-        (false, Some(t)) => t.to_lowercase(),
-        (false, None) => t!("stream.panel.no").to_owned(),
-    };
-
-    div()
-        .absolute()
-        .top_4()
-        .right_4()
-        .w(px(320.0))
-        .child(
-            GlassPanel::new()
-                .child(
-                    div()
-                        .text_size(px(theme::SIZE_HEADLINE))
-                        .font_weight(gpui::FontWeight(theme::WEIGHT_HEADLINE))
-                        .text_color(theme::text_primary())
-                        .child(t!("stream.panel.title")),
-                )
-                .children(stats_row(snap))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_2()
-                        .child(
-                            Button::new("panel-clip", etiqueta(0, t!("stream.panel.save_clip").into()))
-                                .variant(variante(0))
-                                .full_width()
-                                .on_click(handlers.clip),
-                        )
-                        .child(
-                            Button::new(
-                                "panel-grabar",
-                                etiqueta(1, t!("stream.panel.record", state = grabar)),
-                            )
-                            .variant(variante(1))
-                            .full_width()
-                            .on_click(handlers.grabar),
-                        )
-                        .child(
-                            Button::new(
-                                "panel-directo",
-                                etiqueta(2, t!("stream.panel.live", state = directo)),
-                            )
-                            .variant(variante(2))
-                            .full_width()
-                            .on_click(handlers.directo),
-                        )
-                        .child(
-                            Button::new(
-                                "panel-streamer",
-                                etiqueta(3, t!("stream.panel.streamer", state = streamer)),
-                            )
-                            .variant(variante(3))
-                            .full_width()
-                            .on_click(handlers.streamer),
-                        )
-                        .child(
-                            Button::new("panel-mic", etiqueta(4, mic_label.into()))
-                                .variant(variante(4))
-                                .full_width()
-                                .on_click(handlers.mic),
-                        )
-                        .child(
-                            Button::new(
-                                "panel-zoom",
-                                etiqueta(5, t!("stream.panel.scaling", mode = snap.zoom.label())),
-                            )
-                            .variant(variante(5))
-                            .full_width()
-                            .on_click(handlers.zoom),
-                        )
-                        .child(
-                            Button::new("panel-gotobed", etiqueta(6, t!("stream.panel.rest_mode").into()))
-                                .variant(variante(6))
-                                .full_width()
-                                .on_click(handlers.goto_bed),
-                        )
-                        .child(
-                            Button::new("panel-disconnect", etiqueta(7, t!("stream.panel.disconnect").into()))
-                                .variant(ButtonVariant::Danger)
-                                .full_width()
-                                .on_click(handlers.disconnect),
-                        ),
-                )
-                .child(
-                    div()
-                        .text_size(px(theme::SIZE_CAPTION))
-                        .text_color(theme::text_disabled())
-                        // Kurz genug für eine Zeile in der 320-px-Panel-
-                        // Breite (sonst hängt ein Solo-„?“ in Zeile 2).
-                        .child(t!("stream.panel.hint")),
-                ),
-        )
-        .into_any_element()
-}
-
-/// Callback-Bündel für das Panel (aus `cx.listener(...)`-Closures der Seite).
-pub struct PanelHandlers {
-    pub clip: Manejador,
-    pub grabar: Manejador,
-    pub directo: Manejador,
-    pub streamer: Manejador,
-    pub disconnect: Manejador,
-    pub goto_bed: Manejador,
-    pub mic: Manejador,
-    pub zoom: Manejador,
-}
-
-/// Un clic de botón del panel.
-pub type Manejador = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
 /// Options-IconButton (Panel-Toggle) für die Topbar.
 pub fn options_button(
