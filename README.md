@@ -180,6 +180,10 @@ or a front-panel port.
 - A 30 fps game? With a Radeon, **F6** during the stream (or **Settings → Video → AMD
   smoothness**) adds in-between frames so it looks like 60. It adds about 17 ms of delay: turn it
   off for competitive matches.
+- During the stream, **H** (or Select + RB on a controller, or the ⚙ button) opens the quick menu:
+  PS button, touchpad, microphone, scaling, fullscreen, stats, picture refresh, the AMD or NVIDIA
+  picture boosts (**F7**/**F8** toggle RTX Video), clips and rest mode. Use the arrows, Enter and
+  Esc, or the D-pad, ✕ and ○.
 
 **Capture-card viewer keys**
 
