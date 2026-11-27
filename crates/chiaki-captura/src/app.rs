@@ -19,7 +19,8 @@ use windows::Win32::System::Threading::{
     ABOVE_NORMAL_PRIORITY_CLASS, GetCurrentProcess, SetPriorityClass,
 };
 use windows::Win32::UI::HiDpi::{
-    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForMonitor, MDT_EFFECTIVE_DPI,
+    SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_ADD, VK_BACK, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F1, VK_F2, VK_F3,
@@ -31,11 +32,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DestroyWindow, DispatchMessageW, GWL_STYLE, HTCLIENT, HWND_TOP, IDC_ARROW, IDI_APPLICATION,
     LoadCursorW, LoadIconW, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
     PeekMessageW, PostQuitMessage, QS_ALLINPUT, RegisterClassExW, SIZE_MINIMIZED, SW_SHOW,
-    SWP_FRAMECHANGED, SWP_NOOWNERZORDER, SetCursor, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    TranslateMessage, WM_CLOSE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
-    WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WM_QUIT, WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE,
-    WM_SYSKEYDOWN, WM_SYSKEYUP, WNDCLASSEXW, WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW, WS_POPUP,
-    WS_VISIBLE,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetCursor,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, WM_CLOSE, WM_DESTROY,
+    WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONUP, WM_MOUSEMOVE,
+    WM_PAINT, WM_QUIT, WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    WNDCLASSEXW, WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
 };
 use windows::core::{PCWSTR, w};
 
@@ -220,6 +221,21 @@ extern "system" fn proc_ventana(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 }
                 LRESULT(0)
             }
+            // Extra: al pasar a un monitor con otra escala (p. ej. del 4K al 150 % a uno 1080p al
+            // 100 %), el tamaño que propone Windows, para que la ventana mida lo mismo a la vista.
+            WM_DPICHANGED => {
+                let r = &*(lp.0 as *const RECT);
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    r.left,
+                    r.top,
+                    r.right - r.left,
+                    r.bottom - r.top,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+                LRESULT(0)
+            }
             WM_KEYDOWN | WM_SYSKEYDOWN => {
                 let vk = VIRTUAL_KEY(wp.0 as u16);
                 let alt = (lp.0 >> 29) & 1 == 1;
@@ -391,11 +407,15 @@ fn crear_ventana() -> windows::core::Result<HWND> {
             ..Default::default()
         };
         RegisterClassExW(&clase);
+        // Extra: 1280×720 «a la vista», no en píxeles: a 150 % son 1920×1080 (1:1 con una
+        // capturadora 1080p) y sin pasarse del área de trabajo del monitor principal.
+        let (ancho, alto) =
+            monitor_principal().map_or((1280, 720), |(dpi, trabajo)| tamano_ventana(dpi, trabajo));
         let mut r = RECT {
             left: 0,
             top: 0,
-            right: 1280,
-            bottom: 720,
+            right: ancho,
+            bottom: alto,
         };
         AdjustWindowRectEx(&mut r, WS_OVERLAPPEDWINDOW, false, WS_EX_APPWINDOW)?;
         let titulo: Vec<u16> = TITULO.encode_utf16().chain([0]).collect();
@@ -414,6 +434,54 @@ fn crear_ventana() -> windows::core::Result<HWND> {
             None,
         )
     }
+}
+
+/// Extra: tamaño de la ventana para un monitor con `dpi` (96 = 100 %) y un área de trabajo de
+/// `trabajo` píxeles: 1280×720 a la vista, sin pasar del 90 % del área (manteniendo 16:9).
+fn tamano_ventana(dpi: u32, trabajo: (i32, i32)) -> (i32, i32) {
+    let escala = dpi.max(96) as f32 / 96.0;
+    let (mut w, mut h) = (1280.0 * escala, 720.0 * escala);
+    let (tw, th) = (trabajo.0 as f32 * 0.9, trabajo.1 as f32 * 0.9);
+    if tw > 0.0 && th > 0.0 {
+        let f = (tw / w).min(th / h).min(1.0);
+        w *= f;
+        h *= f;
+    }
+    (w.round() as i32, h.round() as i32)
+}
+
+/// Extra: DPI efectivo y área de trabajo (ancho, alto) de un monitor.
+fn datos_monitor(mon: windows::Win32::Graphics::Gdi::HMONITOR) -> Option<(u32, (i32, i32))> {
+    let (mut x, mut y) = (0u32, 0u32);
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: monitor válido; salidas propias del tamaño indicado.
+    unsafe {
+        GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut x, &mut y).ok()?;
+        if !GetMonitorInfoW(mon, &mut info).as_bool() {
+            return None;
+        }
+    }
+    let t = info.rcWork;
+    Some((x, (t.right - t.left, t.bottom - t.top)))
+}
+
+fn monitor_principal() -> Option<(u32, (i32, i32))> {
+    // SAFETY: consulta sin efectos.
+    let mon = unsafe {
+        windows::Win32::Graphics::Gdi::MonitorFromPoint(
+            windows::Win32::Foundation::POINT { x: 0, y: 0 },
+            windows::Win32::Graphics::Gdi::MONITOR_DEFAULTTOPRIMARY,
+        )
+    };
+    datos_monitor(mon)
+}
+
+fn monitor_de(hwnd: HWND) -> Option<(u32, (i32, i32))> {
+    // SAFETY: ventana propia.
+    datos_monitor(unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) })
 }
 
 /// Pasa la ventana a pantalla completa sin bordes (cubre el monitor: Windows la presenta en
@@ -450,11 +518,16 @@ fn pantalla_completa(hwnd: HWND, si: bool, guardada: &mut Option<RECT>) {
                 GWL_STYLE,
                 (WS_OVERLAPPEDWINDOW | WS_VISIBLE).0 as isize,
             );
-            let r = guardada.unwrap_or(RECT {
-                left: 100,
-                top: 100,
-                right: 1380,
-                bottom: 820,
+            // Extra: sin tamaño guardado, el inicial con la escala de este monitor.
+            let r = guardada.unwrap_or_else(|| {
+                let (w, h) = monitor_de(hwnd)
+                    .map_or((1280, 720), |(dpi, trabajo)| tamano_ventana(dpi, trabajo));
+                RECT {
+                    left: 100,
+                    top: 100,
+                    right: 100 + w,
+                    bottom: 100 + h,
+                }
             });
             let _ = SetWindowPos(
                 hwnd,
@@ -1548,6 +1621,18 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ventana_inicial_segun_la_escala() {
+        // 100 % en 1080p: 1280×720.
+        assert_eq!(tamano_ventana(96, (1920, 1040)), (1280, 720));
+        // 4K al 150 %: 1920×1080 píxeles (1:1 con una capturadora 1080p).
+        assert_eq!(tamano_ventana(144, (3840, 2088)), (1920, 1080));
+        // Pantalla chica: no pasa del 90 % y sigue en 16:9.
+        assert_eq!(tamano_ventana(96, (1366, 728)), (1165, 655));
+        // Sin datos del monitor: como antes.
+        assert_eq!(tamano_ventana(0, (0, 0)), (1280, 720));
+    }
 
     #[test]
     fn estadisticas_legibles() {
