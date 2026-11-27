@@ -281,6 +281,32 @@ impl Sesion {
         leer_respuesta_sdp(&cuerpo)
     }
 
+    /// Renegocia para mandar el micrófono, como Greenlight al agregar la pista con `addTrack`:
+    /// la oferta nueva va a `/sdp` con `isMediaStreamsChatRenegotiation` y la respuesta llega
+    /// por el mismo `GET /sdp`, que mientras tanto puede repetir la anterior (`anterior`).
+    pub fn renegociar_chat(&self, oferta: &str, anterior: &str, plazo: Duration) -> Result<String> {
+        let cuerpo = json!({
+            "messageType": "offer",
+            "sdp": oferta,
+            "configuration": { "isMediaStreamsChatRenegotiation": true },
+        });
+        self.post("/sdp", &cuerpo, "chat SDP offer")?;
+        let fin = Instant::now() + plazo;
+        loop {
+            let r = self.get("/sdp", "chat SDP answer")?;
+            if r.codigo != 204 && !r.cuerpo.trim().is_empty() {
+                let respuesta = leer_respuesta_sdp(&r.cuerpo)?;
+                if respuesta != anterior {
+                    return Ok(respuesta);
+                }
+            }
+            if Instant::now() > fin {
+                return Err(Error::Espera(Esperando::RespuestaSdp));
+            }
+            std::thread::sleep(SONDEO);
+        }
+    }
+
     /// Manda los candidatos propios y devuelve los de la consola (con los IPv4 de Teredo).
     pub fn negociar_ice(&self, propios: &[CandidatoIce], plazo: Duration) -> Result<Vec<String>> {
         let cuerpo = json!({ "messageType": "iceCandidate", "candidate": propios });
