@@ -113,17 +113,17 @@ pub(super) fn inicio(shell: &AppShell) -> Section {
     ));
     sec.push(toggle_row_with(
         "plus-inicio-ultima",
-        t!("settings.extras.home_last_session"),
-        Some(t!("settings.extras.home_last_session_desc")),
-        "ultima última sesion sesión last session volver a jugar play again inicio home historial",
+        t!("personalizar.recientes_barra"),
+        Some(t!("personalizar.recientes_barra_desc")),
+        "recientes recent ultima última sesion sesión last session barra sidebar inicio home historial",
         true,
         v.ultima,
         |on, s| s.set_plus_inicio_ultima(on),
     ));
     sec.push(toggle_row_with(
         "plus-inicio-clips",
-        t!("settings.extras.home_clips"),
-        Some(t!("settings.extras.home_clips_desc")),
+        t!("personalizar.clips_inicio"),
+        Some(t!("personalizar.clips_inicio_desc")),
         "clips carpeta folder inicio home acceso shortcut grabaciones recordings",
         true,
         v.clips_inicio,
