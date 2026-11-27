@@ -329,6 +329,8 @@ pub struct Decoder {
     /// sws-Kontext für den Software-Fallback (YUV420P → NV12).
     sws: Option<NonNull<sys::SwsContext>>,
     sws_size: (u32, u32),
+    /// Extra: formato de origen del contexto sws (YUV420P o 10 bits).
+    sws_fmt: c_int,
     /// Zielbuffer der NV12-Konvertierung (Lifetime-Vertrag wie Frame-Pool).
     nv12_buf: Vec<u8>,
     timing: SyntheticTiming,
@@ -371,15 +373,11 @@ impl Decoder {
             (api.av_get_pix_fmt)(name.as_ptr() as *const std::os::raw::c_char)
         };
 
+        // Extra: HDR (HEVC Main10, PQ) sí. Con D3D11VA directo a la GPU la textura llega en
+        // P010 (el renderizador la dibuja en HDR10 o con tone mapping); por CPU se pasa a NV12
+        // de 8 bits con los valores aún en PQ, y la colorimetría lo anota (`pq`).
         if codec.is_hdr() {
-            // Der DecodedFrame-Vertrag ist NV12 (8 bit). HDR (H265 + P010LE/
-            // YUV420P10LE) bräuchte einen 10-bit-Pfad — bewusst abgelehnt statt
-            // farbfalsch zu liefern (offener Punkt, siehe Crate-Doku).
-            tracing::error!(
-                "Decoder: codec {} requires HDR (P010) support which is not implemented",
-                codec
-            );
-            return Err(ChiakiError::Unknown);
+            tracing::info!("Decoder: {} (HDR10, 10 bits)", codec);
         }
 
         // C: chiaki_codec_av_codec_id — H265/HDR → AV_CODEC_ID_H265, sonst H264.
@@ -516,6 +514,7 @@ impl Decoder {
                 packet,
                 sws: None,
                 sws_size: (0, 0),
+                sws_fmt: sys::AV_PIX_FMT_NONE, // Extra
                 nv12_buf: Vec::new(),
                 timing: SyntheticTiming::new(max_fps),
                 frames_lost_total: 0,
@@ -947,14 +946,17 @@ impl Decoder {
         };
 
         // Extra: colorimetría del stream para el renderizador GPU (BT.709 en HD).
-        let color = crate::colorimetria::desde_ffmpeg(frame.colorspace, frame.color_range, height);
+        let mut color = crate::colorimetria::desde_ffmpeg(frame.colorspace, frame.color_range, height);
+        color.pq = crate::colorimetria::es_pq(frame.color_trc); // Extra: HDR10
         if crate::colorimetria::anotar(color) {
             tracing::info!(
-                "plus: video {} rango {} (colorspace {}, range {})",
+                "plus: video {} rango {}{} (colorspace {}, range {}, trc {})",
                 color.matriz.nombre(),
                 if color.completo { "completo" } else { "TV" },
+                if color.pq { " HDR10 (PQ)" } else { "" },
                 frame.colorspace,
-                frame.color_range
+                frame.color_range,
+                frame.color_trc
             );
         }
 
@@ -1017,14 +1019,17 @@ impl Decoder {
                     aligned,
                 ))
             }
-            sys::AV_PIX_FMT_YUV420P => {
+            // Extra: también 4:2:0 de 10 bits (HEVC Main10, el HDR de la PS5) → NV12 de 8 bits.
+            fmt if fmt == sys::AV_PIX_FMT_YUV420P
+                || matches!(ffmpeg::pix_fmt_name(api, fmt).as_str(), "yuv420p10le" | "p010le") =>
+            {
                 // Software-Pfad: nach NV12 konvertieren (Renderer-Vertrag).
                 let (w, h) = (width, height);
-                if self.sws_size != (w, h) {
+                if self.sws_size != (w, h) || self.sws_fmt != fmt {
                     let ctx = (api.sws_get_context)(
                         w as c_int,
                         h as c_int,
-                        sys::AV_PIX_FMT_YUV420P,
+                        fmt,
                         w as c_int,
                         h as c_int,
                         sys::AV_PIX_FMT_NV12,
@@ -1042,6 +1047,7 @@ impl Decoder {
                     }
                     self.sws = Some(NonNull::new_unchecked(ctx));
                     self.sws_size = (w, h);
+                    self.sws_fmt = fmt; // Extra
                 }
                 self.nv12_buf.resize(
                     (w as usize) * (h as usize) + (w as usize) * (h as usize).div_ceil(2),
@@ -1277,13 +1283,12 @@ mod tests {
         tracing::info!("auto selected backend: {:?}", d.used_hw_backend());
     }
 
+    // Extra: HDR (HEVC Main10) se abre; los cuadros de 10 bits pasan a NV12 (ver
+    // `tests/hdr10.rs`).
     #[test]
-    fn hdr_is_rejected_by_nv12_contract() {
+    fn hdr_se_abre() {
         setup();
-        assert!(matches!(
-            Decoder::new(Codec::H265Hdr, HwBackend::None, 60),
-            Err(chiaki_core::ChiakiError::Unknown)
-        ));
+        assert!(Decoder::new(Codec::H265Hdr, HwBackend::None, 60).is_ok());
     }
 
     #[test]

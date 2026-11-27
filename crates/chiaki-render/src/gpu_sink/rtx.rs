@@ -25,7 +25,9 @@ use windows::Win32::Graphics::Direct3D11::{
     ID3D11Device, ID3D11DeviceContext, ID3D11ShaderResourceView, ID3D11Texture2D,
     D3D11_BIND_DECODER, D3D11_BIND_SHADER_RESOURCE, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
 };
-use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_NV12, DXGI_SAMPLE_DESC};
+use windows::Win32::Graphics::Dxgi::Common::{
+    DXGI_FORMAT_NV12, DXGI_FORMAT_P010, DXGI_SAMPLE_DESC,
+};
 
 use super::sys::{DrawSource, Nv12Texture, ZoomMode};
 
@@ -183,9 +185,9 @@ impl RtxSink {
         Some((DrawSource::Rgba(&a.srv), a.cfg.salida))
     }
 
-    /// ¿Lo que hay que dibujar es HDR10 (la swapchain tiene que estar en HDR10)?
+    /// ¿Lo que hay que dibujar es HDR10 (RTX Video HDR, o un video que ya es HDR10)?
     pub fn salida_hdr(&self) -> bool {
-        self.vigente && self.activo.as_ref().is_some_and(|a| a.cfg.hdr)
+        self.vigente && self.activo.as_ref().is_some_and(|a| a.cfg.salida_hdr())
     }
 
     /// La swapchain no pudo pasar a HDR10: seguir sin HDR (y no dibujar este fotograma HDR).
@@ -239,25 +241,34 @@ impl RtxSink {
                 }
             }
         };
+        let c = chiaki_media::colorimetria::actual();
+        // HDR10 de la PS5 (P010, PQ): ya es HDR, solo la superresolución. En NV12 de 8 bits (la
+        // ruta por CPU) no: el procesador no lo toma, se dibuja tal cual.
+        let p010 = es_p010(&fuente.texture);
+        if c.pq && !p010 {
+            self.estado = EstadoRtx::SinCambios;
+            self.pendiente = None;
+            return;
+        }
         let vsr = pedido.vsr && soporte.superresolucion;
-        let hdr = pedido.hdr && soporte.hdr && !self.sin_hdr;
+        let hdr = pedido.hdr && soporte.hdr && !self.sin_hdr && !c.pq;
         let amplia = objetivo(video, ventana, zoom);
         if amplia.is_none() && !hdr {
             self.estado = EstadoRtx::SinCambios;
             self.pendiente = None;
             return;
         }
-        let c = chiaki_media::colorimetria::actual();
-        let color = match (c.matriz, c.completo) {
-            (chiaki_media::colorimetria::Matriz::Bt601, false) => Color::Bt601Limitado,
-            (chiaki_media::colorimetria::Matriz::Bt601, true) => Color::Bt601Completo,
-            (_, false) => Color::Bt709Limitado,
-            (_, true) => Color::Bt709Completo,
+        let color = match (c.pq, c.matriz, c.completo) {
+            (true, ..) => Color::Bt2020Pq,
+            (false, chiaki_media::colorimetria::Matriz::Bt601, false) => Color::Bt601Limitado,
+            (false, chiaki_media::colorimetria::Matriz::Bt601, true) => Color::Bt601Completo,
+            (false, _, false) => Color::Bt709Limitado,
+            (false, _, true) => Color::Bt709Completo,
         };
         let cfg = Config {
             entrada: video,
             salida: amplia.unwrap_or(video),
-            formato: Formato::Nv12,
+            formato: if p010 { Formato::P010 } else { Formato::Nv12 },
             color,
             superresolucion: vsr,
             hdr,
@@ -310,7 +321,7 @@ impl RtxSink {
         let Some(a) = self.activo.as_mut() else {
             return;
         };
-        // SAFETY: las dos son NV12 del mismo tamaño y dispositivo; contexto inmediato del hilo
+        // SAFETY: las dos son NV12 (o P010) del mismo tamaño y dispositivo; contexto inmediato del hilo
         // de render (FFmpeg solo decodifica en él, con la protección multihilo del dispositivo).
         unsafe { context.CopyResource(&a.copia, &fuente.texture) };
         // SAFETY: `copia` es NV12 del tamaño de la configuración, del mismo dispositivo.
@@ -339,6 +350,14 @@ impl RtxSink {
     }
 }
 
+/// ¿La textura es P010 (HEVC Main10)?
+pub fn es_p010(t: &ID3D11Texture2D) -> bool {
+    let mut d = D3D11_TEXTURE2D_DESC::default();
+    // SAFETY: textura viva.
+    unsafe { t.GetDesc(&mut d) };
+    d.Format == DXGI_FORMAT_P010
+}
+
 fn crear(device: &ID3D11Device, cfg: Config) -> Result<Activo, String> {
     // SAFETY: dispositivo NVIDIA vivo del sink.
     let rtx = unsafe { RtxVideo::nuevo(device.as_raw(), cfg) }.map_err(|e| e.to_string())?;
@@ -347,7 +366,11 @@ fn crear(device: &ID3D11Device, cfg: Config) -> Result<Activo, String> {
         Height: cfg.entrada.1,
         MipLevels: 1,
         ArraySize: 1,
-        Format: DXGI_FORMAT_NV12,
+        Format: if cfg.formato == Formato::P010 {
+            DXGI_FORMAT_P010
+        } else {
+            DXGI_FORMAT_NV12
+        },
         SampleDesc: DXGI_SAMPLE_DESC {
             Count: 1,
             Quality: 0,

@@ -40,10 +40,10 @@ use windows::Win32::Graphics::Direct3D11::{
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
     DXGI_COLOR_SPACE_TYPE, DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P601,
-    DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P709, DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601,
-    DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709, DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM,
-    DXGI_FORMAT_NV12, DXGI_FORMAT_P010, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_YUY2,
-    DXGI_RATIONAL, DXGI_SAMPLE_DESC,
+    DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P709, DXGI_COLOR_SPACE_YCBCR_STUDIO_G2084_LEFT_P2020,
+    DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601, DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709,
+    DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_NV12, DXGI_FORMAT_P010,
+    DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_YUY2, DXGI_RATIONAL, DXGI_SAMPLE_DESC,
 };
 
 use crate::adaptador::{self, NVIDIA};
@@ -124,6 +124,9 @@ pub enum Color {
     Bt601Limitado,
     /// BT.601, 0–255.
     Bt601Completo,
+    /// HDR10: BT.2020, PQ (SMPTE 2084), rango de TV (P010 de un stream HEVC Main10, como el HDR
+    /// de la PS5). La salida es HDR10 sin TrueHDR (ya es HDR).
+    Bt2020Pq,
 }
 
 fn espacio_entrada(formato: Formato, color: Color) -> DXGI_COLOR_SPACE_TYPE {
@@ -135,6 +138,7 @@ fn espacio_entrada(formato: Formato, color: Color) -> DXGI_COLOR_SPACE_TYPE {
         Color::Bt709Completo => DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P709,
         Color::Bt601Limitado => DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P601,
         Color::Bt601Completo => DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P601,
+        Color::Bt2020Pq => DXGI_COLOR_SPACE_YCBCR_STUDIO_G2084_LEFT_P2020,
     }
 }
 
@@ -156,9 +160,15 @@ pub struct Config {
 }
 
 impl Config {
-    /// ¿La salida es HDR10 (`R10G10B10A2`, PQ) o SDR (`B8G8R8A8`)?
+    /// ¿La salida es HDR10 (`R10G10B10A2`, PQ) o SDR (`B8G8R8A8`)? HDR10 con RTX Video HDR o
+    /// con una entrada que ya es HDR ([`Color::Bt2020Pq`]).
     pub fn salida_hdr(&self) -> bool {
-        self.hdr
+        self.hdr || self.color == Color::Bt2020Pq
+    }
+
+    /// ¿Hay que pedir la extensión TrueHDR (SDR → HDR)? No si la entrada ya es HDR.
+    fn true_hdr(&self) -> bool {
+        self.hdr && self.color != Color::Bt2020Pq
     }
 }
 
@@ -291,13 +301,13 @@ impl RtxVideo {
         let vctx1: ID3D11VideoContext1 = ctx.cast().map_err(Error::d3d("ID3D11VideoContext1"))?;
         let (en, vp) = crear_procesador(&vdev, cfg.entrada, cfg.salida)?;
 
-        let formato_salida = if cfg.hdr {
+        let formato_salida = if cfg.salida_hdr() {
             DXGI_FORMAT_R10G10B10A2_UNORM
         } else {
             DXGI_FORMAT_B8G8R8A8_UNORM
         };
         let espacio_in = espacio_entrada(cfg.formato, cfg.color);
-        let espacio_out = if cfg.hdr {
+        let espacio_out = if cfg.salida_hdr() {
             DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020
         } else {
             DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
@@ -314,12 +324,16 @@ impl RtxVideo {
                 return Err(Error::Formato(format!(
                     "{:?} → {}",
                     cfg.formato,
-                    if cfg.hdr { "R10G10B10A2" } else { "BGRA8" }
+                    if cfg.salida_hdr() {
+                        "R10G10B10A2"
+                    } else {
+                        "BGRA8"
+                    }
                 )));
             }
             // Con RTX Video HDR el procesador no anuncia la conversión a PQ (la hace la
             // extensión, no el procesador): Chromium y mpv tampoco la exigen.
-            if cfg.hdr {
+            if cfg.true_hdr() {
             } else if let Ok(en1) = en.cast::<ID3D11VideoProcessorEnumerator1>() {
                 let ok = en1
                     .CheckVideoProcessorFormatConversion(
@@ -397,7 +411,7 @@ impl RtxVideo {
             entradas: Vec::new(),
             vsr_activa: false,
         };
-        if cfg.hdr {
+        if cfg.true_hdr() {
             r.extension(&GUID_TRUE_HDR, TRUE_HDR, true, "RTX Video HDR")?;
         }
         let amplia = ow > w || oh > h;

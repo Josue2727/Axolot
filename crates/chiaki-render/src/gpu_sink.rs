@@ -545,6 +545,10 @@ struct RenderState {
     rtx: rtx::RtxSink,
     /// Extra: si el monitor de la ventana está en HDR.
     vigia: chiaki_nvidia::hdr::Vigia,
+    /// Extra: lo último que dijo `vigia` (se consulta con cada fotograma nuevo).
+    monitor_hdr: bool,
+    /// Extra: la swapchain no pudo pasar a HDR10 con un video HDR10: tone mapping a SDR.
+    hdr10_fallo: bool,
     /// Superresolución AMD (primero: se suelta antes que el dispositivo).
     sr: amd_sr::SuperResolucion,
     d3d: D3d11,
@@ -711,7 +715,8 @@ fn render_thread(
 
         // Superresolución AMD del fotograma NV12 nuevo (si está pedida y amplía).
         if nv12_nuevo {
-            if shared.amd_sr.load(Ordering::Relaxed) {
+            // Extra: no con HDR10 (PQ): AMD VideoSR es para SDR.
+            if shared.amd_sr.load(Ordering::Relaxed) && !chiaki_media::colorimetria::actual().pq {
                 let zoom: sys::ZoomMode = (*shared.zoom.lock().unwrap()).into();
                 let video = texture_size_of(&state.nv12.texture).unwrap_or((0, 0));
                 let ventana = (state.d3d.width, state.d3d.height);
@@ -724,6 +729,7 @@ fn render_thread(
             // Extra: RTX Video (NVIDIA) del fotograma NV12 nuevo: superresolución si amplía y
             // HDR10 si el monitor de la ventana está en HDR.
             let monitor_hdr = state.vigia.consultar(hwnd.0 as isize).is_some_and(|m| m.hdr);
+            state.monitor_hdr = monitor_hdr;
             let pedido = rtx::Pedido {
                 vsr: shared.rtx_vsr.load(Ordering::Relaxed),
                 hdr: shared.rtx_hdr.load(Ordering::Relaxed) && monitor_hdr,
@@ -735,14 +741,28 @@ fn render_thread(
             shared.rtx_estado.store(state.rtx.estado() as u8, Ordering::Relaxed);
         }
 
-        // Extra: la swapchain en HDR10 solo mientras se dibuje la salida HDR de RTX Video.
-        let quiere_hdr = state.rtx.salida_hdr();
+        // Extra: la swapchain en HDR10 mientras se dibuje HDR10: la salida HDR de RTX Video, o el
+        // HDR de la PS5 (PQ) en un monitor con HDR. En un monitor SDR, el HDR de la PS5 va con
+        // tone mapping.
+        let pq = state.active_source == ActiveSource::Nv12 && chiaki_media::colorimetria::actual().pq;
+        let quiere_hdr = if pq {
+            state.monitor_hdr && !state.hdr10_fallo
+        } else {
+            state.rtx.salida_hdr()
+        };
         if quiere_hdr != state.d3d.hdr10 {
             if let Err(err) = sys::set_hdr10(&mut state.d3d, quiere_hdr) {
                 tracing::warn!("GPU-Sink: no se pudo cambiar la swapchain a HDR10={quiere_hdr}: {err}");
-                if quiere_hdr {
+                if quiere_hdr && pq {
+                    state.hdr10_fallo = true;
+                } else if quiere_hdr {
                     state.rtx.sin_hdr();
                 }
+            } else if pq {
+                tracing::info!(
+                    "GPU-Sink: video HDR10 de la consola {}",
+                    if quiere_hdr { "en HDR10" } else { "con tone mapping a SDR" }
+                );
             }
         }
 
@@ -879,9 +899,9 @@ fn handle_cpu_frame(shared: &Arc<SinkShared>, state: &mut RenderState, frame: NV
     let (y, uv) = (frame.y_plane(), frame.uv_plane());
     let (ys, uvs) = (frame.y_stride, frame.uv_stride);
     let started = Instant::now();
-    let rebuild = texture_size_of(&state.nv12.texture) != Some((w, h));
+    let rebuild = texture_size_of(&state.nv12.texture) != Some((w, h)) || rtx::es_p010(&state.nv12.texture);
     if rebuild {
-        match recreate_nv12(state, w, h) {
+        match recreate_nv12(state, w, h, false) {
             Ok(()) => {}
             Err(err) => {
                 tracing::error!("GPU-Sink: NV12-Textur-Rebuild fehlgeschlagen: {err}");
@@ -928,8 +948,10 @@ fn handle_d3d11_frame(
         Some((w, h)) if w >= 2 && h >= 2 => (w.min(desc.Width) & !1, h.min(desc.Height) & !1),
         _ => (desc.Width, desc.Height),
     };
-    if texture_size_of(&state.nv12.texture) != Some((w, h)) {
-        if let Err(err) = recreate_nv12(state, w, h) {
+    // Extra: HDR (HEVC Main10) llega en P010: la textura propia en el mismo formato.
+    let p010 = desc.Format == windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_P010;
+    if texture_size_of(&state.nv12.texture) != Some((w, h)) || rtx::es_p010(&state.nv12.texture) != p010 {
+        if let Err(err) = recreate_nv12(state, w, h, p010) {
             tracing::error!("GPU-Sink: NV12-Textur-Rebuild fehlgeschlagen: {err}");
             std::mem::forget(src); // Leihe — kein Release.
             return false;
@@ -963,24 +985,38 @@ fn active_texture_size(state: &RenderState) -> Option<(u32, u32)> {
 /// Qué dibujar y con qué tamaño: la salida de la superresolución AMD si el último fotograma
 /// pasó por ella; si no, la textura de la fuente activa.
 fn current_source(state: &RenderState) -> (DrawSource<'_>, (u32, u32)) {
+    let pq = chiaki_media::colorimetria::actual().pq; // Extra: HDR10 de la consola
     if state.active_source == ActiveSource::Nv12 {
-        // Extra: la salida de RTX Video, si el último fotograma pasó por ella.
-        if let Some(rtx) = state.rtx.fuente() {
-            return rtx;
+        // Extra: la salida de RTX Video, si el último fotograma pasó por ella; si es HDR10 y la
+        // swapchain no, con tone mapping.
+        if let Some((fuente, tam)) = state.rtx.fuente() {
+            return match fuente {
+                DrawSource::Rgba(srv) if state.rtx.salida_hdr() && !state.d3d.hdr10 => (DrawSource::RgbaPq(srv), tam),
+                otra => (otra, tam),
+            };
         }
-        if let Some(sr) = state.sr.fuente() {
+        if let (Some(sr), false) = (state.sr.fuente(), pq) {
             return sr;
         }
     }
     let source = match state.active_source {
+        // Extra: HDR10 (PQ) en P010 o, por CPU, en NV12.
+        ActiveSource::Nv12 if pq => {
+            DrawSource::YuvPq(&state.nv12.srv_y, &state.nv12.srv_uv, rtx::es_p010(&state.nv12.texture))
+        }
         ActiveSource::Nv12 => DrawSource::Nv12(&state.nv12.srv_y, &state.nv12.srv_uv),
         ActiveSource::Rgba => DrawSource::Rgba(&state.rgba.srv),
     };
     (source, active_texture_size(state).unwrap_or((1280, 720)))
 }
 
-fn recreate_nv12(state: &mut RenderState, w: u32, h: u32) -> SysResult<()> {
-    let nv12 = sys::create_nv12_texture(&state.d3d.device, w, h)?;
+fn recreate_nv12(state: &mut RenderState, w: u32, h: u32, p010: bool) -> SysResult<()> {
+    // Extra: P010 para el HDR de la consola (HEVC Main10).
+    let nv12 = if p010 {
+        sys::create_p010_texture(&state.d3d.device, w, h)?
+    } else {
+        sys::create_nv12_texture(&state.d3d.device, w, h)?
+    };
     state.nv12 = nv12;
     Ok(())
 }
@@ -1030,6 +1066,8 @@ fn build_state(hwnd: HWND, video_w: u32, video_h: u32) -> SysResult<RenderState>
     Ok(RenderState {
         rtx: rtx::RtxSink::new(),                 // Extra
         vigia: chiaki_nvidia::hdr::Vigia::new(), // Extra
+        monitor_hdr: false,                      // Extra
+        hdr10_fallo: false,                      // Extra
         sr: amd_sr::SuperResolucion::new(),
         d3d,
         shaders,

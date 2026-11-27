@@ -48,6 +48,25 @@ encenderla.
 
 No suma ningún cuadro de retraso: cada cuadro se procesa al llegar.
 
+## HDR de la PS5 en Remote Play
+
+Con **Ajustes → Stream → Códec → H265 HDR**, la PS5 manda HDR10 de verdad (HEVC de 10 bits, PQ,
+BT.2020). Antes Axolot no abría ese códec. Ahora:
+
+- La GPU lo decodifica en 10 bits (D3D11VA, P010) y Axolot lo dibuja **tal cual en HDR10** si la
+  ventana está en una pantalla con el HDR de Windows encendido.
+- En una pantalla **sin HDR**, hace *tone mapping* a SDR: el blanco de referencia de HDR (203
+  nits) queda como el blanco de la pantalla, lo oscuro y lo medio no cambian, y solo se
+  comprimen las luces altas. No se ve lavado.
+- Con RTX Video, la **superresolución también actúa sobre el HDR** (sin «RTX Video HDR», que es
+  para SDR). Maxine (el SDK de VFX) es solo SDR, así que con H265 HDR no se usa.
+- Si la salida de video está en «CPU», Axolot le pide SDR a la consola y lo avisa: el HDR
+  necesita el video por la GPU.
+- La cámara virtual sigue en 8 bits: con HDR, OBS o Discord lo ven más apagado.
+
+Los juegos que no son HDR llegan en SDR aunque el códec sea H265 HDR; Axolot se da cuenta en cada
+cuadro.
+
 ## Dos tarjetas gráficas (integrada + dedicada)
 
 Axolot ahora elige **a propósito la tarjeta de alto rendimiento** para Remote Play y para el

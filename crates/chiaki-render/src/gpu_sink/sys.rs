@@ -535,6 +535,44 @@ pub fn create_nv12_texture(device: &ID3D11Device, width: u32, height: u32) -> Sy
     Ok(Nv12Texture { texture, srv_y, srv_uv })
 }
 
+/// Extra: textura P010 (HEVC Main10, el HDR de la PS5) con las vistas de luma (R16) y croma
+/// (R16G16), como la NV12 pero de 10 bits (arriba de cada palabra de 16).
+pub fn create_p010_texture(device: &ID3D11Device, width: u32, height: u32) -> SysResult<Nv12Texture> {
+    use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_P010, DXGI_FORMAT_R16G16_UNORM, DXGI_FORMAT_R16_UNORM};
+    let desc = D3D11_TEXTURE2D_DESC {
+        Width: width,
+        Height: height,
+        MipLevels: 1,
+        ArraySize: 1,
+        Format: DXGI_FORMAT_P010,
+        SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+        Usage: D3D11_USAGE_DEFAULT,
+        BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
+        CPUAccessFlags: 0,
+        MiscFlags: 0,
+    };
+    let texture = unsafe {
+        let mut tex: Option<ID3D11Texture2D> = None;
+        device.CreateTexture2D(&desc, None, Some(&mut tex))?;
+        tex.ok_or_else(|| SysError::Message("CreateTexture2D(P010): null".into()))?
+    };
+    let srv_for = |fmt: DXGI_FORMAT| -> SysResult<ID3D11ShaderResourceView> {
+        let srv_desc = D3D11_SHADER_RESOURCE_VIEW_DESC {
+            Format: fmt,
+            ViewDimension: windows::Win32::Graphics::Direct3D::D3D_SRV_DIMENSION_TEXTURE2D,
+            Anonymous: D3D11_SHADER_RESOURCE_VIEW_DESC_0 {
+                Texture2D: windows::Win32::Graphics::Direct3D11::D3D11_TEX2D_SRV { MostDetailedMip: 0, MipLevels: 1 },
+            },
+        };
+        let mut srv: Option<ID3D11ShaderResourceView> = None;
+        unsafe { device.CreateShaderResourceView(&texture, Some(&srv_desc), Some(&mut srv))? };
+        srv.ok_or_else(|| SysError::Message("CreateShaderResourceView(P010): null".into()))
+    };
+    let srv_y = srv_for(DXGI_FORMAT_R16_UNORM)?;
+    let srv_uv = srv_for(DXGI_FORMAT_R16G16_UNORM)?;
+    Ok(Nv12Texture { texture, srv_y, srv_uv })
+}
+
 /// RGBA8-Shader-Input-Textur (DXGI_FORMAT_R8G8B8A8_UNORM) — Ziel des CUDA-
 /// Interops: der VSR-Output ist NVCV_RGBA (R,G,B,A-Bytes) und der SDK-Transfer
 /// verlangt formatgleiche Images (RGBA→BGRA-Swizzle wird nicht bedient,
@@ -929,6 +967,147 @@ float4 main(VSOut i) : SV_Target {
 }
 "#;
 
+/// Extra: HDR10 (PQ, BT.2020): YUV de 10 bits → R'G'B' PQ, PQ → nits, y PQ → SDR para un monitor
+/// sin HDR (BT.2408: el blanco de referencia de 203 nits es el blanco SDR; sobre la luminancia,
+/// lineal hasta 0,75 del blanco y de ahí Reinhard extendido hasta el pico del contenido, con la
+/// misma pendiente en la rodilla; BT.2020 → BT.709; sRGB).
+const HDR_HLSL: &str = r#"
+cbuffer Hdr : register(b2) {
+    float4 hrango; // yoff, yescala, cescala, coff (10 bits dentro de 16)
+    float4 hmat;   // cr_v, cg_u, cg_v, cb_u (BT.2020)
+    float4 tono;   // blanco SDR (nits), pico del contenido (nits), -, -
+};
+
+float3 yuv_pq(float y, float2 c) {
+    float yy = (y - hrango.x) * hrango.y;
+    float2 uv = (c - hrango.w) * hrango.z;
+    return saturate(float3(yy + hmat.x * uv.y,
+                           yy - hmat.y * uv.x - hmat.z * uv.y,
+                           yy + hmat.w * uv.x));
+}
+
+float3 pq_a_nits(float3 e) {
+    const float m1 = 0.1593017578125;
+    const float m2 = 78.84375;
+    const float c1 = 0.8359375;
+    const float c2 = 18.8515625;
+    const float c3 = 18.6875;
+    float3 p = pow(max(e, 0.0), 1.0 / m2);
+    return 10000.0 * pow(max(p - c1, 0.0) / (c2 - c3 * p), 1.0 / m1);
+}
+
+float3 a_srgb(float3 l) {
+    float3 bajo = 12.92 * l;
+    float3 alto = 1.055 * pow(max(l, 0.0), 1.0 / 2.4) - 0.055;
+    return float3(l.r <= 0.0031308 ? bajo.r : alto.r,
+                  l.g <= 0.0031308 ? bajo.g : alto.g,
+                  l.b <= 0.0031308 ? bajo.b : alto.b);
+}
+
+// Lineal hasta la rodilla; arriba, Reinhard extendido que llega a 1 en `w` (el pico).
+float curva_tono(float x, float w) {
+    const float k = 0.75;
+    if (x <= k) {
+        return x;
+    }
+    float u = (x - k) / (1.0 - k);
+    float u_max = max((w - k) / (1.0 - k), 1e-3);
+    return k + (1.0 - k) * u * (1.0 + u / (u_max * u_max)) / (1.0 + u);
+}
+
+float3 pq_a_sdr(float3 e) {
+    float3 n = pq_a_nits(e);
+    float3 l = float3(dot(float3( 1.6605, -0.5876, -0.0728), n),
+                      dot(float3(-0.1246,  1.1329, -0.0083), n),
+                      dot(float3(-0.0182, -0.1006,  1.1187), n));
+    l = max(l, 0.0) / tono.x;
+    float lum = dot(l, float3(0.2126, 0.7152, 0.0722));
+    float w = max(tono.y / tono.x, 1.0);
+    float lm = curva_tono(lum, w);
+    if (lum > 0.0) {
+        l *= lm / lum;
+    }
+    return a_srgb(saturate(l));
+}
+
+float2 croma_uv_hdr(Texture2D luma, float2 uv) {
+    uint w, h;
+    luma.GetDimensions(w, h);
+    return uv + float2(0.5 / float(w), 0.0);
+}
+
+struct VSOut {
+    float4 pos : SV_POSITION;
+    float2 uv  : TEXCOORD0;
+};
+"#;
+
+/// Extra: P010 → PQ tal cual (swapchain HDR10).
+const PS_P010_PQ_SRC: &str = r#"
+Texture2D    yTex    : register(t0);
+Texture2D    uvTex   : register(t1);
+SamplerState linSamp : register(s0);
+float4 main(VSOut i) : SV_Target {
+    float y = yTex.Sample(linSamp, i.uv).r;
+    float2 c = uvTex.Sample(linSamp, croma_uv_hdr(yTex, i.uv)).rg;
+    return float4(yuv_pq(y, c), 1.0);
+}
+"#;
+
+/// Extra: P010 → SDR con tone mapping (monitor sin HDR).
+const PS_P010_SDR_SRC: &str = r#"
+Texture2D    yTex    : register(t0);
+Texture2D    uvTex   : register(t1);
+SamplerState linSamp : register(s0);
+float4 main(VSOut i) : SV_Target {
+    float y = yTex.Sample(linSamp, i.uv).r;
+    float2 c = uvTex.Sample(linSamp, croma_uv_hdr(yTex, i.uv)).rg;
+    return float4(pq_a_sdr(yuv_pq(y, c)), 1.0);
+}
+"#;
+
+/// Extra: RGB PQ/BT.2020 (salida HDR10 de RTX Video) → SDR con tone mapping.
+const PS_PQ_SDR_SRC: &str = r#"
+Texture2D    rgbaTex : register(t0);
+SamplerState linSamp : register(s0);
+float4 main(VSOut i) : SV_Target {
+    return float4(pq_a_sdr(rgbaTex.Sample(linSamp, i.uv).rgb), 1.0);
+}
+"#;
+
+/// Extra: constantes del cbuffer `Hdr` (48 bytes): YUV de rango de TV (P010 o NV12), matriz
+/// BT.2020, blanco SDR de 203 nits (BT.2408) y 1000 nits de pico del contenido.
+pub fn constantes_hdr(diez_bits: bool) -> [f32; 12] {
+    // P010: los 10 bits van arriba de la palabra de 16 (R16_UNORM → código·64/65535); NV12:
+    // código/255.
+    let n = |c10: f32| {
+        if diez_bits {
+            c10 * 64.0 / 65535.0
+        } else {
+            (c10 / 4.0) / 255.0
+        }
+    };
+    let (y0, y1) = (n(64.0), n(940.0));
+    let c_medio = n(512.0);
+    let c_media_escala = n(448.0);
+    let (kr, kb) = (0.2627f32, 0.0593f32);
+    let kg = 1.0 - kr - kb;
+    [
+        y0,
+        1.0 / (y1 - y0),
+        0.5 / c_media_escala,
+        c_medio,
+        2.0 * (1.0 - kr),
+        2.0 * kb * (1.0 - kb) / kg,
+        2.0 * kr * (1.0 - kr) / kg,
+        2.0 * (1.0 - kb),
+        203.0,
+        1000.0,
+        0.0,
+        0.0,
+    ]
+}
+
 pub struct Shaders {
     pub vs: ID3D11VertexShader,
     pub ps_nv12: ID3D11PixelShader,
@@ -941,6 +1120,11 @@ pub struct Shaders {
     pub color_cb: ID3D11Buffer,
     /// Extra: RGBA con brillo, contraste y gamma (ver [`PS_RGBA_AJUSTE_SRC`]).
     pub ps_rgba_ajuste: ID3D11PixelShader,
+    /// Extra: HDR10 (ver [`HDR_HLSL`]) y sus constantes.
+    pub ps_p010_pq: ID3D11PixelShader,
+    pub ps_p010_sdr: ID3D11PixelShader,
+    pub ps_pq_sdr: ID3D11PixelShader,
+    pub hdr_cb: ID3D11Buffer,
 }
 
 pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
@@ -994,6 +1178,20 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
             None::<&ID3D11ClassLinkage>,
             Some(&mut ps_nv12),
         )?;
+        // Extra: shaders HDR10 (el HDR de la PS5 y la salida HDR de RTX Video).
+        let crear_ps = |src: &str| -> SysResult<ID3D11PixelShader> {
+            let blob = compile(&format!("{HDR_HLSL}{src}"), "ps_5_0")?;
+            let mut ps: Option<ID3D11PixelShader> = None;
+            device.CreatePixelShader(
+                std::slice::from_raw_parts(blob.GetBufferPointer() as *const u8, blob.GetBufferSize()),
+                None::<&ID3D11ClassLinkage>,
+                Some(&mut ps),
+            )?;
+            ps.ok_or_else(|| SysError::Message("CreatePixelShader(hdr): null".into()))
+        };
+        let ps_p010_pq = crear_ps(PS_P010_PQ_SRC)?;
+        let ps_p010_sdr = crear_ps(PS_P010_SDR_SRC)?;
+        let ps_pq_sdr = crear_ps(PS_PQ_SDR_SRC)?;
         // Extra: RGBA con los ajustes de Ajustes (brillo, contraste, gamma).
         let ajuste_blob = compile(&format!("{COLOR_HLSL}{PS_RGBA_AJUSTE_SRC}"), "ps_5_0")?;
         let mut ps_rgba_ajuste: Option<ID3D11PixelShader> = None;
@@ -1034,6 +1232,9 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
         };
         let mut nitidez_cb: Option<ID3D11Buffer> = None;
         device.CreateBuffer(&cb_desc, None, Some(&mut nitidez_cb))?;
+        // Extra: constantes HDR (48 bytes).
+        let mut hdr_cb: Option<ID3D11Buffer> = None;
+        device.CreateBuffer(&D3D11_BUFFER_DESC { ByteWidth: 48, ..cb_desc }, None, Some(&mut hdr_cb))?;
         let mut color_cb: Option<ID3D11Buffer> = None;
         device.CreateBuffer(
             &D3D11_BUFFER_DESC {
@@ -1074,6 +1275,10 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
                 .ok_or_else(|| SysError::Message("CreateBuffer(color): null".into()))?,
             ps_rgba_ajuste: ps_rgba_ajuste
                 .ok_or_else(|| SysError::Message("CreatePixelShader(rgba ajuste): null".into()))?,
+            ps_p010_pq,
+            ps_p010_sdr,
+            ps_pq_sdr,
+            hdr_cb: hdr_cb.ok_or_else(|| SysError::Message("CreateBuffer(hdr): null".into()))?,
         })
     }
 }
@@ -1083,6 +1288,12 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
 pub enum DrawSource<'a> {
     Nv12(&'a ID3D11ShaderResourceView, &'a ID3D11ShaderResourceView),
     Rgba(&'a ID3D11ShaderResourceView),
+    /// Extra: YUV HDR10 (PQ, BT.2020) en P010 (`true`, D3D11VA) o en NV12 de 8 bits (`false`, la
+    /// ruta por CPU): tal cual en una swapchain HDR10, con tone mapping en SDR.
+    YuvPq(&'a ID3D11ShaderResourceView, &'a ID3D11ShaderResourceView, bool),
+    /// Extra: RGB PQ/BT.2020 (salida HDR10 de RTX Video): tal cual en HDR10, con tone mapping en
+    /// SDR.
+    RgbaPq(&'a ID3D11ShaderResourceView),
 }
 
 /// Skalierungsmodus (C: window_type — identisch zur gpui-VideoSurface).
@@ -1199,15 +1410,31 @@ pub fn draw_and_present(
                 // Extra: en SDR con los ajustes; en HDR10 (PQ) tal cual.
                 DrawSource::Rgba(..) if !d3d.hdr10 => &shaders.ps_rgba_ajuste,
                 DrawSource::Rgba(..) => &shaders.ps_bgra,
+                // Extra: HDR10 tal cual en una swapchain HDR10; si no, a SDR.
+                DrawSource::YuvPq(..) if d3d.hdr10 => &shaders.ps_p010_pq,
+                DrawSource::YuvPq(..) => &shaders.ps_p010_sdr,
+                DrawSource::RgbaPq(..) if d3d.hdr10 => &shaders.ps_bgra,
+                DrawSource::RgbaPq(..) => &shaders.ps_pq_sdr,
             };
+            let hdr = match source {
+                DrawSource::YuvPq(_, _, diez) => Some(diez),
+                DrawSource::RgbaPq(..) => Some(true),
+                _ => None,
+            };
+            if let Some(diez) = hdr {
+                let k = constantes_hdr(diez);
+                d3d.context
+                    .UpdateSubresource(&shaders.hdr_cb, 0, None, k.as_ptr().cast(), 0, 0);
+                d3d.context.PSSetConstantBuffers(2, Some(&[Some(shaders.hdr_cb.clone())]));
+            }
             d3d.context.PSSetShader(Some(ps), None);
             d3d.context.PSSetSamplers(0, Some(&[Some(shaders.sampler.clone())]));
             match source {
-                DrawSource::Nv12(srv_y, srv_uv) => {
+                DrawSource::Nv12(srv_y, srv_uv) | DrawSource::YuvPq(srv_y, srv_uv, _) => {
                     d3d.context
                         .PSSetShaderResources(0, Some(&[Some(srv_y.clone()), Some(srv_uv.clone())]));
                 }
-                DrawSource::Rgba(srv) => {
+                DrawSource::Rgba(srv) | DrawSource::RgbaPq(srv) => {
                     d3d.context
                         .PSSetShaderResources(0, Some(&[Some(srv.clone()), None]));
                 }
