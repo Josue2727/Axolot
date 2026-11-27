@@ -272,6 +272,13 @@ struct Vibrar {
     ms: u32,
 }
 
+/// `SDL_GUID`: 16 bytes que SDL pasa por valor.
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct Guid {
+    data: [u8; 16],
+}
+
 /// Funciones de SDL3 que usamos (ABI C; `bool` de C99 = `bool` de Rust).
 struct Api {
     set_hint: unsafe extern "C" fn(*const c_char, *const c_char) -> bool,
@@ -294,6 +301,10 @@ struct Api {
     eventos_mando: unsafe extern "C" fn(bool),
     eventos_joystick: unsafe extern "C" fn(bool),
     sacar_evento: unsafe extern "C" fn(*mut c_void) -> bool,
+    // Extra: para reconocer el mando virtual de Steam Input (ver `crate::steam`).
+    guid_de_id: unsafe extern "C" fn(u32) -> Guid,
+    info_guid: unsafe extern "C" fn(Guid, *mut u16, *mut u16, *mut u16, *mut u16),
+    handle_steam: unsafe extern "C" fn(*mut c_void) -> u64,
     // Al final: se descarga después de soltar todo lo anterior.
     _dll: libloading::Library,
 }
@@ -331,6 +342,9 @@ impl Api {
             eventos_mando: f!("SDL_SetGamepadEventsEnabled"),
             eventos_joystick: f!("SDL_SetJoystickEventsEnabled"),
             sacar_evento: f!("SDL_PollEvent"),
+            guid_de_id: f!("SDL_GetGamepadGUIDForID"),
+            info_guid: f!("SDL_GetJoystickGUIDInfo"),
+            handle_steam: f!("SDL_GetGamepadSteamHandle"),
             _dll: dll,
         })
     }
@@ -341,6 +355,19 @@ impl Api {
         }
         // SAFETY: SDL devuelve cadenas UTF-8 terminadas en 0 que viven mientras haga falta.
         unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned()
+    }
+
+    /// ¿Es el mando virtual de Steam Input? Cuando Steam ya escribió su lista de mandos, SDL
+    /// devuelve el fabricante del mando real, así que se mira el GUID crudo y el handle.
+    fn virtual_de_steam(&self, id: u32, gp: *mut c_void) -> bool {
+        let (mut vid, mut pid, mut version, mut crc) = (0u16, 0u16, 0u16, 0u16);
+        // SAFETY: `id` recién listado por SDL, `gp` abierto, y punteros a variables locales.
+        let handle = unsafe {
+            let guid = (self.guid_de_id)(id);
+            (self.info_guid)(guid, &mut vid, &mut pid, &mut version, &mut crc);
+            (self.handle_steam)(gp)
+        };
+        crate::steam::es_virtual(vid, pid) || handle != 0
     }
 
     fn pista(&self, nombre: &str, valor: &str) {
@@ -361,6 +388,13 @@ impl Api {
         // Los mandos de Sony los maneja dualsense.rs por HID: que SDL no les mande informes.
         self.pista("SDL_JOYSTICK_HIDAPI_PS4", "0");
         self.pista("SDL_JOYSTICK_HIDAPI_PS5", "0");
+        // Extra: abierto desde Steam con Steam Input, los mandos llegan como el mando virtual
+        // de Steam, que SDL descarta si no se le permite (Steam suele avisarlo con la misma
+        // variable; así no dependemos de ello).
+        crate::steam::registrar_entorno();
+        if crate::steam::bajo_steam() {
+            self.pista("SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD", "1");
+        }
         // SAFETY: llamadas sin argumentos peligrosos, en el hilo que usará SDL.
         unsafe {
             if !(self.init)(SDL_INIT_GAMEPAD) {
@@ -577,11 +611,32 @@ fn bucle(
                 );
                 info.name = nombre_visible(vid, pid, nombre);
                 info.guid = format!("sdl3-{vid:04x}{pid:04x}");
-                if info.is_ps() {
+                let virtual_steam = api.virtual_de_steam(id, gp);
+                if info.is_ps() && !virtual_steam {
                     // SAFETY: lo cerramos enseguida; dualsense.rs se encarga de él.
                     unsafe { (api.cerrar)(gp) };
                     ignorados.insert(id);
                     continue;
+                }
+                if info.is_ps() {
+                    // Extra: Steam Input se quedó con el DualSense y dualsense.rs no lo ve. Se
+                    // usa el mando virtual como uno genérico (con los atajos de Select).
+                    crate::steam::marcar_dualsense_por_steam_input();
+                    tracing::warn!(
+                        "mandos: «{}» llega por Steam Input: sin vibración HD, gatillos \
+                         adaptativos, giroscopio ni panel táctil. Se puede apagar en Steam → \
+                         Axolot → Propiedades → Control",
+                        info.name
+                    );
+                    let generico = GamepadDeviceInfo::from_vid_pid(None, None);
+                    info = GamepadDeviceInfo {
+                        name: info.name,
+                        guid: info.guid,
+                        ..generico
+                    };
+                }
+                if virtual_steam {
+                    info.name = format!("{} (Steam Input)", info.name);
                 }
                 tracing::info!("mandos: SDL3 abre «{}» ({vid:04x}:{pid:04x})", info.name);
                 let estado = enderezado_de(api.leer_crudo(gp));

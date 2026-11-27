@@ -186,6 +186,8 @@ ps5_buttons = "Botones de PS5 en controles Xbox / 8BitDo"
 ps5_buttons_desc = "Select = panel táctil (tocar o mantener) · Select + Start = botón PS · Select + Y = Crear. Los controles de Sony no cambian"
 remote_controller = "Control de la PC con la capturadora"
 remote_controller_desc = "Con la capturadora, los botones del control de la computadora llegan a la PS5 por Remote Play sin video (la imagen sigue por HDMI). Se conecta al presionar un botón y enciende la PS5 si está en reposo"
+remote_keyboard = "Teclado con la capturadora"
+remote_keyboard_desc = "Juega con el teclado en el visor de capturadora, con las mismas teclas que en Remote Play. Las teclas que uses para la PS5 dejan de servir como atajos del visor (por ejemplo, = y - del volumen); Tab y F1–F12 siguen siendo del visor"
 capture_opening = "Abriendo la capturadora…"
 capture_open_failed = "No se pudo abrir la capturadora"
 

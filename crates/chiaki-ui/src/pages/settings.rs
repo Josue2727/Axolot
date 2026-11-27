@@ -619,6 +619,7 @@ fn set_bool(s: &mut chiaki_settings::settings::Settings, id: &str, value: bool) 
         "plus-resumen" => s.set_plus_resumen(value),
         "plus-momentos" => s.set_plus_momentos_auto(value),
         "plus-mando-remoto" => s.set_plus_mando_remoto(value),
+        "plus-teclado-remoto" => s.set_plus_teclado_remoto(value),
         "plus-atajos-mando" => {
             s.set_plus_atajos_mando(value);
             crate::plus::aplicar_nitidez(s);

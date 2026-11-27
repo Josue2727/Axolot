@@ -108,10 +108,24 @@ recording options stay hidden behind a «Download OBS» button.
 - **Xbox, 8BitDo and most generic pads** work through SDL. Axolot maps them to a DualSense
   layout, and Select combos give you the PS button, Create and the touchpad.
 - An optional **stick fix** straightens worn, crooked sticks.
-- **Keyboard and mouse** work in Remote Play as well.
+- **Keyboard and mouse** work in Remote Play as well, and the keyboard can also play with the
+  capture card (Settings → Extras → Controller (Xbox / 8BitDo) → **Keyboard with the capture card**). The keys
+  are the same in both places.
 
 With a capture card, your PC controller can also drive the console: open the quick menu →
 **PC controller → PS5**.
+
+### Steam and Steam Input
+
+Settings → System → Steam adds **Axolot** and **Axolot · Capture card** to your Steam library,
+with their own artwork. Restart Steam to see them.
+
+- **DualSense:** turn Steam Input off for Axolot (Steam → Axolot → Properties → Controller →
+  Disable Steam Input). With it on, Steam keeps the controller and you lose HD rumble, adaptive
+  triggers, gyro and the touchpad. Axolot still works and tells you in Settings.
+- **Xbox and 8BitDo:** they work with Steam Input on or off. Steam keeps the Guide button, so
+  use **Select + Start** for the PS button.
+- If you move the Axolot folder, press the button again: it updates the shortcut.
 
 ## Capture cards: what to buy
 

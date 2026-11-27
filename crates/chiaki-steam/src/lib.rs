@@ -959,6 +959,7 @@ pub fn find_steam_dir(explicit: Option<&Path>) -> PathBuf {
 }
 
 /// `atoll`-Semantik: führende Dezimalziffern parsen, sonst 0.
+#[cfg(test)]
 fn atoll(s: &str) -> u64 {
     let t = s.trim_start();
     let digits = t.chars().take_while(|c| c.is_ascii_digit()).count();
@@ -968,7 +969,134 @@ fn atoll(s: &str) -> u64 {
 /// `getMostRecentUser`: loginusers.vdf lesen und die SteamID des zuletzt
 /// aktiven Users finden; daraus die userdata-Account-ID machen
 /// (steamid64 − 76561197960265728).
+///
+/// Extra (Axolot): chiaki-ng solo buscaba `MostRecent "1"` y fallaba con las cuentas de
+/// inicio automático, que no lo tienen (chiaki-ng#813). Ahora el orden es: la cuenta con la
+/// sesión abierta (registro `ActiveProcess\ActiveUser`), `MostRecent`, la cuenta de
+/// `AutoLoginUser` (registro), la de `Timestamp` más reciente y, si no, la única carpeta de
+/// `userdata`. Si hay carpetas en `userdata`, solo vale una cuenta que tenga la suya.
 pub fn most_recent_user(steam_dir: &Path) -> Result<String, SteamError> {
+    let path = steam_dir.join("config").join("loginusers.vdf");
+    let loginusers = match fs::read(&path) {
+        Ok(content) => Some(content),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(SteamError::Io { path, source: e }),
+    };
+    let carpetas: Vec<String> = fs::read_dir(steam_dir.join("userdata"))
+        .map(|it| {
+            it.filter_map(|e| e.ok())
+                .filter(|e| e.path().is_dir())
+                .filter_map(|e| e.file_name().into_string().ok())
+                .filter(|n| n != "0" && n.parse::<u32>().is_ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    let registro = registro_de_sesion();
+    elegir_usuario(
+        loginusers.as_deref(),
+        registro.activo,
+        registro.autologin.as_deref(),
+        &carpetas,
+    )
+    .ok_or(SteamError::NoSteamUser { path })
+}
+
+/// Lo que Steam guarda en el registro sobre la sesión.
+#[derive(Debug, Default)]
+struct RegistroSteam {
+    /// Cuenta con la sesión abierta ahora (id de `userdata`); 0 = nadie.
+    activo: Option<u32>,
+    /// Nombre de la cuenta de inicio automático (`AccountName`).
+    autologin: Option<String>,
+}
+
+#[cfg(windows)]
+fn registro_de_sesion() -> RegistroSteam {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let activo = hkcu
+        .open_subkey("Software\\Valve\\Steam\\ActiveProcess")
+        .ok()
+        .and_then(|k| k.get_value::<u32, _>("ActiveUser").ok())
+        .filter(|&id| id != 0);
+    let autologin = hkcu
+        .open_subkey("Software\\Valve\\Steam")
+        .ok()
+        .and_then(|k| k.get_value::<String, _>("AutoLoginUser").ok())
+        .filter(|s| !s.is_empty());
+    RegistroSteam { activo, autologin }
+}
+
+#[cfg(not(windows))]
+fn registro_de_sesion() -> RegistroSteam {
+    RegistroSteam::default()
+}
+
+/// SteamID64 de la primera cuenta individual: el id de `userdata` es la diferencia.
+const STEAMID64_BASE: u64 = 76561197960265728;
+
+/// Elige la cuenta (id de `userdata`) con los datos ya leídos; ver [`most_recent_user`].
+fn elegir_usuario(
+    loginusers: Option<&[u8]>,
+    activo: Option<u32>,
+    autologin: Option<&str>,
+    carpetas: &[String],
+) -> Option<String> {
+    let vale = |id: &str| carpetas.is_empty() || carpetas.iter().any(|c| c == id);
+    if let Some(id) = activo.map(|a| a.to_string()) {
+        if carpetas.contains(&id) {
+            return Some(id);
+        }
+    }
+
+    let attr = |o: &VdfObject, k: &str| -> Option<String> {
+        o.attribs
+            .iter()
+            .find(|(clave, _)| clave.eq_ignore_ascii_case(k))
+            .map(|(_, v)| v.clone())
+    };
+    let usuarios = loginusers.and_then(|b| parse_vdf(b).ok());
+    let cuentas: Vec<(String, &VdfObject)> = usuarios
+        .iter()
+        .flat_map(|u| u.childs.iter())
+        .filter_map(|(steamid, o)| {
+            let id = steamid.trim().parse::<u64>().ok()?.checked_sub(STEAMID64_BASE)?;
+            Some((id.to_string(), o))
+        })
+        .filter(|(id, _)| vale(id))
+        .collect();
+
+    if let Some((id, _)) = cuentas
+        .iter()
+        .find(|(_, o)| attr(o, "MostRecent").as_deref() == Some("1"))
+    {
+        return Some(id.clone());
+    }
+    if let Some(nombre) = autologin {
+        if let Some((id, _)) = cuentas.iter().find(|(_, o)| {
+            attr(o, "AccountName").is_some_and(|n| n.eq_ignore_ascii_case(nombre))
+        }) {
+            return Some(id.clone());
+        }
+    }
+    if let Some((id, _)) = cuentas.iter().max_by_key(|(_, o)| {
+        attr(o, "Timestamp")
+            .and_then(|t| t.trim().parse::<u64>().ok())
+            .unwrap_or(0)
+    }) {
+        return Some(id.clone());
+    }
+    match carpetas {
+        [unica] => Some(unica.clone()),
+        _ => None,
+    }
+}
+
+/// Lectura original de chiaki-ng (solo `MostRecent`); se queda para comparar en las pruebas.
+#[cfg(test)]
+fn most_recent_user_chiaki_ng(steam_dir: &Path) -> Result<String, SteamError> {
     let path = steam_dir.join("config").join("loginusers.vdf");
     let content = match fs::read(&path) {
         Ok(content) => content,
@@ -1260,8 +1388,13 @@ impl SteamShortcuts {
         let mut action = SteamShortcutAction::Added;
         let mut found = false;
         for existing in shortcuts.iter_mut() {
-            // qmlbackend.cpp: gleiche Exe UND gleiche Launch-Options → ersetzen
-            if existing.exe().unwrap_or("") == exe_quoted
+            // qmlbackend.cpp: gleiche Exe UND gleiche Launch-Options → ersetzen.
+            // Extra: también con el mismo nombre y opciones, para que mover la carpeta de
+            // Axolot actualice el acceso en vez de dejar uno roto al lado.
+            let mismo_nombre = existing
+                .app_name()
+                .is_some_and(|n| n.eq_ignore_ascii_case(&shortcut.app_name));
+            if (existing.exe().unwrap_or("") == exe_quoted || mismo_nombre)
                 && existing.launch_options().unwrap_or("") == shortcut.launch_options
             {
                 info!("Updating Steam entry");
@@ -1888,6 +2021,63 @@ mod tests {
         let uid = most_recent_user(dir.path()).unwrap();
         // 76561198000000000 - 76561197960265728 = 39734272
         assert_eq!(uid, "39734272");
+    }
+
+    #[test]
+    fn test_most_recent_user_igual_que_chiaki_ng() {
+        let dir = fake_steam("loginusers-ng");
+        assert_eq!(
+            most_recent_user(dir.path()).unwrap(),
+            most_recent_user_chiaki_ng(dir.path()).unwrap()
+        );
+    }
+
+    /// Dos cuentas sin `MostRecent` (inicio automático, chiaki-ng#813).
+    const DOS_CUENTAS: &str = "\"users\"\n{\n\t\"76561198000000000\"\n\t{\n\t\t\
+        \"AccountName\"\t\t\"alice\"\n\t\t\"AutoLogin\"\t\t\"0\"\n\t\t\
+        \"timestamp\"\t\t\"200\"\n\t}\n\t\"76561198011111111\"\n\t{\n\t\t\
+        \"AccountName\"\t\t\"Bob\"\n\t\t\"AutoLogin\"\t\t\"1\"\n\t\t\
+        \"timestamp\"\t\t\"100\"\n\t}\n}\n";
+    const ALICE: &str = "39734272";
+    const BOB: &str = "50845383";
+
+    #[test]
+    fn elige_usuario_sin_most_recent() {
+        let vdf = DOS_CUENTAS.as_bytes();
+        let carpetas = [ALICE.to_owned(), BOB.to_owned()];
+        // Inicio automático (nombre sin distinguir mayúsculas).
+        assert_eq!(elegir_usuario(Some(vdf), None, Some("bob"), &carpetas).as_deref(), Some(BOB));
+        // Sin él: la más reciente.
+        assert_eq!(elegir_usuario(Some(vdf), None, None, &carpetas).as_deref(), Some(ALICE));
+        // La sesión abierta manda, si tiene carpeta.
+        assert_eq!(
+            elegir_usuario(Some(vdf), Some(50845383), Some("alice"), &carpetas).as_deref(),
+            Some(BOB)
+        );
+        assert_eq!(
+            elegir_usuario(Some(vdf), Some(7), None, &carpetas).as_deref(),
+            Some(ALICE)
+        );
+        // Una cuenta sin carpeta en userdata no vale.
+        assert_eq!(
+            elegir_usuario(Some(vdf), None, Some("bob"), &[ALICE.to_owned()]).as_deref(),
+            Some(ALICE)
+        );
+        // Sin loginusers.vdf: la única carpeta.
+        assert_eq!(elegir_usuario(None, None, None, &[BOB.to_owned()]).as_deref(), Some(BOB));
+        assert_eq!(elegir_usuario(None, None, None, &carpetas), None);
+        assert_eq!(elegir_usuario(None, None, None, &[]), None);
+    }
+
+    /// Con el Steam instalado en esta PC (solo lee; no muestra el id).
+    #[test]
+    #[ignore = "necesita Steam instalado"]
+    fn usuario_de_este_steam() {
+        let steam = find_steam_dir(None);
+        let id = most_recent_user(&steam).expect("sin cuenta de Steam");
+        assert!(steam.join("userdata").join(&id).is_dir(), "la cuenta elegida no tiene carpeta");
+        println!("cuenta elegida con carpeta en userdata (con MostRecent: {})",
+            most_recent_user_chiaki_ng(&steam).is_ok());
     }
 
     #[test]
