@@ -7,10 +7,10 @@ ok = "Aceptar"
 select = "Elegir"
 
 [common.status]
-ready = "lista"
-standby = "en reposo"
-offline = "sin conexión"
-unregistered = "sin registrar"
+ready = "Lista"
+standby = "En reposo"
+offline = "Sin conexión"
+unregistered = "Sin registrar"
 
 [nav]
 home = "Inicio"
@@ -24,3 +24,9 @@ azulejo = "Azulejo (azul)"
 xochimilco = "Xochimilco (jade)"
 neon = "Neón (violeta)"
 grafito = "Grafito (naranja)"
+
+[app]
+tagline = "Cliente de PS Remote Play"
+play_anywhere = "Juega donde sea"
+connection_ended = "Se terminó la conexión"
+pin_required = "Se necesita el PIN"
