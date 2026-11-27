@@ -2,8 +2,8 @@
 //!
 //! Fase 1: iniciar sesión con la cuenta Microsoft ([`cuenta`]), ver las consolas ([`api`]) y
 //! guardar la cuenta cifrada con DPAPI ([`guardado`]). Fase 2: abrir una sesión con la consola
-//! ([`sesion`]) y recibir su video y audio por WebRTC ([`stream`], con str0m). El control llega
-//! en la fase 3.
+//! ([`sesion`]) y recibir su video y audio por WebRTC ([`stream`], con str0m). Fase 3: el mando
+//! por el canal `input`, con vibración ([`mando`]).
 //!
 //! Es la API no oficial que usa la web de Xbox. El flujo sale de Greenlight, xal-node y
 //! xbox-xcloud-player (MIT, ver `LICENSE-greenlight`). Microsoft la puede cambiar sin aviso.
@@ -14,12 +14,14 @@ pub mod api;
 pub mod cuenta;
 pub mod guardado;
 mod http;
+pub mod mando;
 pub mod sesion;
 pub mod stream;
 
 pub use api::{Consola, Encendido, consolas};
 pub use cuenta::{CodigoDispositivo, Sondeo, TokenStream, TokenUsuario};
 pub use guardado::CuentaGuardada;
+pub use mando::Mando;
 pub use sesion::Sesion;
 pub use stream::{Receptor, Resumen, transmitir};
 

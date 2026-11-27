@@ -155,7 +155,7 @@ pub enum Fabricante {
 pub struct Datos {
     /// Hay una sesión con la consola (no en el modo de prueba).
     pub sesion: bool,
-    /// Es una Xbox: todavía sin control, micrófono ni reposo (Remote Play de Xbox en pruebas).
+    /// Es una Xbox: todavía sin micrófono ni reposo (Remote Play de Xbox en pruebas).
     pub xbox: bool,
     pub mic: bool,
     pub zoom: ZoomMode,
@@ -348,15 +348,20 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             sin_consola()
         }
     };
-    // Botones de la consola: con una Xbox llegan con el control (fase 3).
-    let botones = || if d.xbox { no_en_xbox() } else { consola() };
+    // Con una Xbox, el pulso de PS es el botón Xbox y el del panel táctil, el botón Vista
+    // (`backend::xbox::mando_de`).
+    let (boton_ps, panel) = if d.xbox {
+        (t!("stream.menu.xbox_button"), t!("stream.menu.view_button"))
+    } else {
+        (t!("stream.menu.ps_button"), t!("stream.menu.touchpad"))
+    };
     let mut v = vec![
         fila(
             Accion::BotonPs,
             Grupo::Consola,
             paths::CONSOLE,
-            t!("stream.menu.ps_button"),
-            botones(),
+            boton_ps,
+            consola(),
             "",
             false,
         ),
@@ -364,8 +369,8 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             Accion::PanelTactil,
             Grupo::Consola,
             paths::POINTER,
-            t!("stream.menu.touchpad"),
-            botones(),
+            panel,
+            consola(),
             "",
             false,
         ),
@@ -1355,21 +1360,27 @@ mod tests {
             ..datos()
         };
         let f = filas(&d);
-        for a in [
-            Accion::BotonPs,
-            Accion::PanelTactil,
-            Accion::Microfono,
-            Accion::Reposo,
-        ] {
+        for a in [Accion::Microfono, Accion::Reposo] {
             let x = fila(&f, a);
             assert_eq!(x.estado, EstadoFila::NoDisponible, "{a:?}");
             assert_eq!(x.valor, t!("stream.menu.not_on_xbox"), "{a:?}");
         }
-        // Pedir un cuadro completo y desconectar sí funcionan con la Xbox.
+        // Los botones (con nombres de Xbox), pedir un cuadro completo y desconectar sí.
         assert_eq!(
-            fila(&f, Accion::RefrescarImagen).estado,
-            EstadoFila::Comando
+            fila(&f, Accion::BotonPs).texto,
+            t!("stream.menu.xbox_button")
         );
+        assert_eq!(
+            fila(&f, Accion::PanelTactil).texto,
+            t!("stream.menu.view_button")
+        );
+        for a in [
+            Accion::BotonPs,
+            Accion::PanelTactil,
+            Accion::RefrescarImagen,
+        ] {
+            assert_eq!(fila(&f, a).estado, EstadoFila::Comando, "{a:?}");
+        }
         assert_ne!(
             fila(&f, Accion::Desconectar).estado,
             EstadoFila::NoDisponible

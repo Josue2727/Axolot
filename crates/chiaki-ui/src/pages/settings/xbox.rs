@@ -2,7 +2,7 @@
 //!
 //! Fase 1: iniciar sesión con la cuenta Microsoft (código de dispositivo en microsoft.com/link)
 //! y ver las consolas. Fase 2: «Jugar» abre la ventana de stream con la consola (video y
-//! audio; el mando llega en la fase 3). Todo lo de red está en `chiaki-xbox` y
+//! audio). Fase 3: el mando, con vibración. Todo lo de red está en `chiaki-xbox` y
 //! `backend::xbox`; aquí solo los botones y los avisos. Los pedidos corren en el ejecutor de
 //! fondo de gpui.
 
