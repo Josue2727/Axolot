@@ -59,7 +59,7 @@ fn prioridad_alta_del_hilo() {
         // SAFETY: pseudo-handle del hilo actual; solo cambia su prioridad.
         let r = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) };
         if let Err(e) = r {
-            tracing::warn!("Takion: no se pudo subir la prioridad del hilo: {e}");
+            tracing::warn!("Takion: could not raise thread priority: {e}");
         }
     }
 }

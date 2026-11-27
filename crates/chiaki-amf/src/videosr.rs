@@ -76,15 +76,15 @@ impl VideoSr {
         nitidez: f32,
     ) -> Result<VideoSr, Error> {
         let (wi, hi) = (
-            dimension(entrada.0, "ancho de entrada")?,
-            dimension(entrada.1, "alto de entrada")?,
+            dimension(entrada.0, "input width")?,
+            dimension(entrada.1, "input height")?,
         );
         let (wo, ho) = (
-            dimension(salida.0, "ancho de salida")?,
-            dimension(salida.1, "alto de salida")?,
+            dimension(salida.0, "output width")?,
+            dimension(salida.1, "output height")?,
         );
         if !nitidez.is_finite() {
-            return Err(Error::Parametro("nitidez no es un número finito"));
+            return Err(Error::Parametro("sharpness is not a finite number"));
         }
         let nitidez = nitidez.clamp(0.0, 2.0);
 

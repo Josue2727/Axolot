@@ -127,7 +127,7 @@ static OPUS: OnceLock<OpusLib> = OnceLock::new();
 
 #[derive(Debug, Error)]
 pub(crate) enum OpusLoadError {
-    #[error("opus DLL not found (tried names {names} in: {tried}) — bitte opus.dll/libopus-0.dll neben die exe legen oder CHIAKI_OPUS_DIR setzen")]
+    #[error("opus DLL not found (tried names {names} in: {tried}) — put opus.dll/libopus-0.dll next to the exe or set CHIAKI_OPUS_DIR")]
     NotFound { names: String, tried: String },
     #[error("symbol lookup failed: {0}")]
     Symbol(#[source] libloading::Error),

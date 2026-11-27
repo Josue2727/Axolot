@@ -38,7 +38,7 @@ impl ControllerHandle {
                 Some(m)
             }
             Err(err) => {
-                tracing::warn!("GamepadManager nicht verfügbar: {err}");
+                tracing::warn!("GamepadManager unavailable: {err}");
                 None
             }
         };
@@ -53,7 +53,7 @@ impl ControllerHandle {
                 Some(m)
             }
             Err(err) => {
-                tracing::warn!("DualSenseManager nicht verfügbar: {err}");
+                tracing::warn!("DualSenseManager unavailable: {err}");
                 None
             }
         };

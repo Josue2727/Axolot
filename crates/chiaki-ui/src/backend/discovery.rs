@@ -41,13 +41,13 @@ mod tests {
 /// Fehler der Discovery-Aufsetzung.
 #[derive(Debug, thiserror::Error)]
 pub enum DiscoveryError {
-    #[error("DiscoveryService konnte nicht gestartet werden: {0}")]
+    #[error("Could not start DiscoveryService: {0}")]
     Start(#[from] chiaki_core::error::ChiakiError),
     /// Wakeup-Paket konnte nicht gesendet werden (Port von
     /// `DiscoveryManager::SendWakeup` → Exception). Bewusst ohne
     /// `#[from]`: [`DiscoveryError::Start`] bezieht denselben
     /// ChiakiError, zwei `#[from]`-Quellen desselben Typs sind unzulässig.
-    #[error("Wakeup fehlgeschlagen: {0}")]
+    #[error("Wakeup failed: {0}")]
     Wake(chiaki_core::error::ChiakiError),
 }
 
@@ -121,7 +121,7 @@ impl DiscoveryHandle {
         )?;
 
         tracing::info!(
-            "Discovery Service gestartet (Broadcast 255.255.255.255 + {} Interface-Broadcasts, {ping_ms} ms Ping)",
+            "Discovery service started (broadcast 255.255.255.255 + {} interface broadcasts, {ping_ms} ms ping)",
             lan_broadcast_addrs().len()
         );
         Ok(Self {
@@ -161,7 +161,7 @@ impl DiscoveryHandle {
     pub fn stop(&self) {
         if let Some(service) = self.service.lock().unwrap_or_else(|e| e.into_inner()).take() {
             service.fini();
-            tracing::info!("Discovery Service gestoppt");
+            tracing::info!("Discovery service stopped");
         }
     }
 }
@@ -247,7 +247,7 @@ fn lan_broadcast_addrs() -> Vec<SocketAddr> {
                         let sock = SocketAddr::new(IpAddr::V4(broadcast), 0);
                         if !out.contains(&sock) {
                             tracing::info!(
-                                "DiscoveryManager: Interface-Broadcast {broadcast} ({ip_str})"
+                                "DiscoveryManager: interface broadcast {broadcast} ({ip_str})"
                             );
                             out.push(sock);
                         }

@@ -467,7 +467,7 @@ impl LectorVideo {
 /// Analiza la grabación entera. `progreso(segundo)` se llama cada ~10 min de partida.
 pub fn analizar(ff: &Path, video: &Path, progreso: &mut dyn FnMut(f64)) -> Result<Senales, String> {
     let info = super::info(ff, video);
-    let duracion = crate::comprimir::duracion_de(&info).ok_or("no pude leer la duración")?;
+    let duracion = crate::comprimir::duracion_de(&info).ok_or("could not read the duration")?;
     let pistas = info
         .lines()
         .filter(|l| l.trim_start().starts_with("Stream #") && l.contains(": Audio:"))
@@ -488,7 +488,7 @@ pub fn analizar(ff: &Path, video: &Path, progreso: &mut dyn FnMut(f64)) -> Resul
                     negro,
                 });
             }
-            Ok(_) => ultimo = "ffmpeg no devolvió audio".into(),
+            Ok(_) => ultimo = "ffmpeg returned no audio".into(),
             Err(e) => ultimo = e,
         }
     }
@@ -519,8 +519,8 @@ fn una_pasada(
         .stderr(Stdio::piped())
         .creation_flags_sin_ventana()
         .spawn()
-        .map_err(|e| format!("no pude ejecutar ffmpeg: {e}"))?;
-    let stderr = hijo.stderr.take().ok_or("sin stderr")?;
+        .map_err(|e| format!("could not run ffmpeg: {e}"))?;
+    let stderr = hijo.stderr.take().ok_or("no stderr")?;
     let lector = std::thread::spawn(move || {
         let mut v = LectorVideo::default();
         let mut errores = Vec::new();
@@ -535,7 +535,7 @@ fn una_pasada(
     let canales = pistas_a_leer(pistas).len();
     let mut medidor = Medidor::nuevo(canales.max(1));
     if canales > 0 {
-        let mut salida = BufReader::with_capacity(1 << 20, hijo.stdout.take().ok_or("sin stdout")?);
+        let mut salida = BufReader::with_capacity(1 << 20, hijo.stdout.take().ok_or("no stdout")?);
         let marco = canales * 4;
         let mut buf = vec![0u8; marco * BLOQUE * 10];
         let mut m = vec![0f32; canales];
@@ -544,7 +544,7 @@ fn una_pasada(
         loop {
             let n = salida
                 .read(&mut buf[resto..])
-                .map_err(|e| format!("tubería de audio: {e}"))?;
+                .map_err(|e| format!("audio pipe: {e}"))?;
             if n == 0 {
                 break;
             }
@@ -567,17 +567,17 @@ fn una_pasada(
         }
     } else {
         let _ = std::io::copy(
-            &mut hijo.stdout.take().ok_or("sin stdout")?,
+            &mut hijo.stdout.take().ok_or("no stdout")?,
             &mut std::io::sink(),
         );
     }
     let estado = hijo.wait().map_err(|e| e.to_string())?;
-    let (v, errores) = lector.join().map_err(|_| "falló el lector de stderr")?;
+    let (v, errores) = lector.join().map_err(|_| "stderr reader failed")?;
     if !estado.success() {
         return Err(errores
             .last()
             .cloned()
-            .unwrap_or_else(|| format!("ffmpeg terminó con {estado}")));
+            .unwrap_or_else(|| format!("ffmpeg exited with {estado}")));
     }
     let (niveles, eco) = medidor.terminar();
     let mut s = niveles.into_iter();

@@ -953,7 +953,7 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
             ps_nv12_cas: ps_nv12_cas
                 .ok_or_else(|| SysError::Message("CreatePixelShader(nv12 cas): null".into()))?,
             nitidez_cb: nitidez_cb
-                .ok_or_else(|| SysError::Message("CreateBuffer(nitidez): null".into()))?,
+                .ok_or_else(|| SysError::Message("CreateBuffer(sharpness): null".into()))?,
             color_cb: color_cb
                 .ok_or_else(|| SysError::Message("CreateBuffer(color): null".into()))?,
         })

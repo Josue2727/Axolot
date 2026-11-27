@@ -284,7 +284,7 @@ pub fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
         *i += 1;
         args.get(*i)
             .cloned()
-            .ok_or_else(|| format!("falta el valor de {}", args[*i - 1]))
+            .ok_or_else(|| format!("missing value for {}", args[*i - 1]))
     };
     while i < args.len() {
         match args[i].as_str() {
@@ -307,7 +307,7 @@ pub fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
                     .clamp(1, 2)
             }
             "-h" | "--help" | "--ayuda" => return Err(AYUDA.into()),
-            x if x.starts_with("--") => return Err(format!("opción desconocida {x}\n\n{AYUDA}")),
+            x if x.starts_with("--") => return Err(format!("unknown option {x}\n\n{AYUDA}")),
             x => o.rutas.push(x.into()),
         }
         i += 1;
@@ -357,17 +357,17 @@ pub fn medir_todas(
             let tx2 = tx.clone();
             let nombre2 = nombre.clone();
             let mut progreso = move |s: f64| {
-                let _ = tx2.send((n, format!("{nombre2}: {} medido", hms(s)), None));
+                let _ = tx2.send((n, format!("{nombre2}: {} measured", hms(s)), None));
             };
             let r = senales::cargar_o_analizar(&ff, &v, &carpeta, forzar, &mut progreso);
             let msg = match &r {
-                Ok((s, true)) => format!("{nombre}: señales en caché ({})", hms(s.duracion)),
+                Ok((s, true)) => format!("{nombre}: cached signals ({})", hms(s.duracion)),
                 Ok((s, false)) => format!(
-                    "{nombre}: {} medidas en {:.0} s",
+                    "{nombre}: {} measured in {:.0} s",
                     hms(s.duracion),
                     t.elapsed().as_secs_f64()
                 ),
-                Err(e) => format!("{nombre}: no se pudo analizar: {e}"),
+                Err(e) => format!("{nombre}: could not analyze: {e}"),
             };
             let _ = tx.send((n, msg, Some(r.map(|(s, _)| s))));
         }));
@@ -387,7 +387,7 @@ pub fn medir_todas(
         .iter()
         .cloned()
         .zip(res)
-        .map(|(v, r)| (v, r.unwrap_or_else(|| Err("sin resultado".into()))))
+        .map(|(v, r)| (v, r.unwrap_or_else(|| Err("no result".into()))))
         .collect()
 }
 
@@ -441,11 +441,11 @@ pub fn clips_hechos(salida: &Path, video: &Path) -> usize {
 /// Punto de entrada de `axolot --momentos …` (lo que va detrás de `--momentos`).
 pub fn ejecutar(args: &[String]) -> Result<(), String> {
     let o = leer_opciones(args)?;
-    let ff = crate::vertical::ffmpeg().ok_or("no encontré ffmpeg (viene con ShareX)")?;
+    let ff = crate::vertical::ffmpeg().ok_or("ffmpeg not found (it comes with ShareX)")?;
     let mut reg = Registro::nuevo(&o.trabajo);
     reg.decir(&format!("axolot --momentos {}", args.join(" ")));
     if let Some(pid) = o.tras {
-        reg.decir("esperando a que termine el resumen de la partida…");
+        reg.decir("waiting for the session summary to finish…");
         crate::comprimir::esperar_proceso(pid, crate::comprimir::ESPERA_RESUMEN);
     }
     match o.accion {
@@ -459,9 +459,9 @@ pub fn ejecutar(args: &[String]) -> Result<(), String> {
         Accion::Senales | Accion::Analizar | Accion::Auto => {
             let videos = partidas(&o.rutas);
             if videos.is_empty() {
-                return Err("no hay partidas en esas rutas".into());
+                return Err("no recordings in those paths".into());
             }
-            reg.decir(&format!("{} partidas", videos.len()));
+            reg.decir(&format!("{} recordings", videos.len()));
             let medidas = medir_todas(&ff, &videos, &o, &mut reg);
             let mut partidas_ok = Vec::new();
             let mut fallidas = Vec::new();
@@ -487,7 +487,7 @@ pub fn ejecutar(args: &[String]) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
             let mut cands = puntuacion::candidatos(&partidas_ok, o.candidatos);
             reg.decir(&format!(
-                "{} candidatos de {} partidas",
+                "{} candidates from {} recordings",
                 cands.len(),
                 partidas_ok.len()
             ));
@@ -496,7 +496,7 @@ pub fn ejecutar(args: &[String]) -> Result<(), String> {
             }
             revision::escribir_informe(&partidas_ok, &cands, &fallidas, &o)?;
             reg.decir(&format!(
-                "informe: {}",
+                "report: {}",
                 o.trabajo.join("candidatos.md").display()
             ));
             if o.accion == Accion::Auto {

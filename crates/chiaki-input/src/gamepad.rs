@@ -164,11 +164,11 @@ impl GamepadManager {
         // Extra: primero SDL3 (lo que usan PS-WRAP y chiaki-ng); gilrs solo si falta.
         let sdl = match crate::sdl::Sdl::iniciar() {
             Ok(sdl) => {
-                tracing::info!("mandos: SDL3 {} (como PS-WRAP y chiaki-ng)", sdl.version());
+                tracing::info!("controllers: SDL3 {} (like PS-WRAP and chiaki-ng)", sdl.version());
                 Some(Arc::new(sdl))
             }
             Err(motivo) => {
-                tracing::info!("mandos: gilrs ({motivo})");
+                tracing::info!("controllers: gilrs ({motivo})");
                 None
             }
         };
@@ -196,7 +196,7 @@ impl GamepadManager {
     /// Extra: aplica los atajos de botones PS (Select = panel, Select+Start = PS…) si están
     /// activos. Todos los mandos de gilrs son XInput en Windows (los de Sony van por HID).
     fn traducir(&self, device: &DeviceId, crudo: ControllerState) -> ControllerState {
-        let mut atajos = self.atajos.lock().expect("atajos poisoned");
+        let mut atajos = self.atajos.lock().expect("shortcuts poisoned");
         if !crate::atajos::activos() {
             atajos.remove(device);
             return crudo;
@@ -250,7 +250,7 @@ impl GamepadManager {
                         let device = DeviceId::Sdl(id);
                         self.states.lock().expect("states poisoned").remove(&device);
                         self.infos.lock().expect("infos poisoned").remove(&device);
-                        self.atajos.lock().expect("atajos poisoned").remove(&device);
+                        self.atajos.lock().expect("shortcuts poisoned").remove(&device);
                         events.push(GamepadEvent::Disconnected(device));
                     }
                     crate::sdl::Novedad::Estado { id, estado } => {
@@ -306,7 +306,7 @@ impl GamepadManager {
                         .lock()
                         .expect("infos poisoned")
                         .remove(&device);
-                    self.atajos.lock().expect("atajos poisoned").remove(&device);
+                    self.atajos.lock().expect("shortcuts poisoned").remove(&device);
                     events.push(GamepadEvent::Disconnected(device));
                 }
                 EventType::ButtonPressed(..)
@@ -359,7 +359,7 @@ impl GamepadManager {
         let pendientes: Vec<(DeviceId, ControllerState)> = self
             .atajos
             .lock()
-            .expect("atajos poisoned")
+            .expect("shortcuts poisoned")
             .iter_mut()
             .filter(|(_, a)| a.pendiente())
             .map(|(d, a)| (d.clone(), a.calcular(ahora)))
@@ -391,7 +391,7 @@ impl GamepadManager {
                 continue;
             };
             if let Err(err) = self.apply_rumble(gilrs, &cmd) {
-                tracing::warn!("Rumble fehlgeschlagen für {:?}: {}", cmd.device, err);
+                tracing::warn!("Rumble failed for {:?}: {}", cmd.device, err);
             }
         }
 
@@ -400,7 +400,7 @@ impl GamepadManager {
 
     fn apply_rumble(&self, gilrs: &mut Gilrs, cmd: &RumbleCmd) -> Result<(), InputError> {
         let DeviceId::Gilrs(id) = cmd.device else {
-            return Err(InputError::Other("Rumble: kein gilrs-Gerät".into()));
+            return Err(InputError::Other("Rumble: no gilrs device".into()));
         };
         // DeviceId speichert den gilrs-Index als u32 (GamepadId-Feld ist
         // crate-privat) — GamepadId über die Gamepad-Liste zurückholen.
@@ -519,9 +519,9 @@ impl GamepadManager {
                     }
                     std::thread::sleep(interval);
                 }
-                tracing::debug!("Gamepad-Poll-Thread beendet");
+                tracing::debug!("Gamepad poll thread stopped");
             })
-            .expect("Poll-Thread konnte nicht gestartet werden")
+            .expect("failed to start the poll thread")
     }
 
     /// Beendet den Poll-Thread (JoinHandle aus spawn_poll_thread joinen).

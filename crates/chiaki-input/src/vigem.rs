@@ -234,7 +234,7 @@ impl VirtualDs4 {
     /// XInput-User-Index des virtuellen Pads (für UI-Anzeige).
     pub fn user_index(&mut self) -> Result<u32, InputError> {
         // DualShock4Wired hat kein get_user_index — nur XBox360.
-        Err(InputError::Other("DS4-Target: kein XInput-User-Index".into()))
+        Err(InputError::Other("DS4 target: no XInput user index".into()))
     }
 }
 

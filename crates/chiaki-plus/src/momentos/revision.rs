@@ -235,7 +235,7 @@ pub fn audio_tramo(
         .output()
         .map_err(|e| format!("ffmpeg: {e}"))?;
     if !o.status.success() {
-        return Err("no se pudo extraer el audio".into());
+        return Err("could not extract the audio".into());
     }
     Ok(o.stdout
         .as_chunks::<2>()
@@ -342,7 +342,7 @@ fn whisper_wav(w: &Whisper, wav: &Path, base: &Path) -> Result<Vec<Linea>, Strin
     let texto = std::fs::read_to_string(&srt).unwrap_or_default();
     let _ = std::fs::remove_file(&srt);
     if !ok {
-        return Err("whisper no pudo transcribir".into());
+        return Err("whisper could not transcribe".into());
     }
     Ok(leer_srt(&subtitulos::limpiar_srt(&texto)))
 }
@@ -413,16 +413,16 @@ pub fn transcribir_por_trozos(
             .collect::<Vec<_>>()
             .join(" ");
         let motivo = if p.is_some_and(|p| p >= ES_EL_JUEGO) {
-            Some("es el juego")
+            Some("game audio")
         } else if trozo_ajeno(&r) {
-            Some("inglés o alucinación")
+            Some("English or hallucination")
         } else {
             None
         };
         informe.push_str(&format!(
-            "{a:6.1}–{z:6.1}  parecido al juego {}  {}  {texto}\n",
+            "{a:6.1}–{z:6.1}  game similarity {}  {}  {texto}\n",
             p.map_or("—".into(), |p| format!("{p:.2}")),
-            motivo.unwrap_or("SE QUEDA"),
+            motivo.unwrap_or("KEPT"),
         ));
         if motivo.is_some() {
             continue;
@@ -508,7 +508,7 @@ pub fn hoja(
         Err(String::from_utf8_lossy(&o.stderr)
             .lines()
             .rfind(|l| !l.trim().is_empty())
-            .unwrap_or("ffmpeg falló")
+            .unwrap_or("ffmpeg failed")
             .to_owned())
     }
 }
@@ -540,7 +540,7 @@ pub fn revisar(
 ) -> Result<(), String> {
     let w = subtitulos::disponible();
     if w.is_none() {
-        reg.decir("whisper no está instalado: sigo sin transcripción");
+        reg.decir("whisper is not installed: continuing without transcription");
     }
     let total = cands.len();
     for (k, c) in cands.iter_mut().enumerate() {
@@ -609,12 +609,12 @@ pub fn revisar(
                 400,
                 &ruta_hoja,
             ) {
-                reg.decir(&format!("  hoja: {e}"));
+                reg.decir(&format!("  contact sheet: {e}"));
             }
         }
         c.hoja = ruta_hoja.is_file().then_some(ruta_hoja);
         reg.decir(&format!(
-            "candidato {}/{total}: {} {} → {} puntos {}",
+            "candidate {}/{total}: {} {} → {} points {}",
             k + 1,
             p.nombre(),
             hms(c.pico),

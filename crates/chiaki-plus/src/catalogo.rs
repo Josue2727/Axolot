@@ -204,7 +204,7 @@ fn bajar() -> Result<Json, String> {
     .map_err(|e| e.to_string())?;
     let j: Json = serde_json::from_str(&texto).map_err(|e| e.to_string())?;
     if !j.is_array() {
-        return Err("respuesta inesperada de Discord".into());
+        return Err("unexpected response from Discord".into());
     }
     Ok(compactar(&j))
 }
@@ -222,10 +222,10 @@ pub fn cargar() -> Catalogo {
             Ok(j) => {
                 let _ = std::fs::write(&p, j.to_string());
                 let c = Catalogo::desde_json(&j);
-                tracing::info!("plus: catálogo de juegos de Discord: {} nombres", c.len());
+                tracing::info!("plus: Discord game catalog: {} names", c.len());
                 return c;
             }
-            Err(e) => tracing::warn!("plus: no se pudo bajar la lista de juegos de Discord: {e}"),
+            Err(e) => tracing::warn!("plus: could not download Discord's game list: {e}"),
         }
     }
     std::fs::read_to_string(&p)

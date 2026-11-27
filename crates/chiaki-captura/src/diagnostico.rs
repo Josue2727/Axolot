@@ -111,8 +111,8 @@ impl Diagnostico {
         let linea = hubo.then(|| {
             let [lx, ly, rx, ry] = self.max.map(pct);
             format!(
-                "{:.0} s: izq X {lx}% Y {ly}% · der X {rx}% Y {ry}% · L2 {} R2 {} · botones {:#x} \
-                 · {} cambios, {} envíos · ratón {} px, teclado/ratón {} veces",
+                "{:.0} s: left X {lx}% Y {ly}% · right X {rx}% Y {ry}% · L2 {} R2 {} · buttons {:#x} \
+                 · {} changes, {} sends · mouse {} px, keyboard/mouse {} times",
                 pasado.as_secs_f32(),
                 self.gatillos.0,
                 self.gatillos.1,
@@ -165,10 +165,10 @@ mod tests {
         let l = d
             .anotar(&estado(0, 0, 0, 0), true, quieta, t0 + PERIODO)
             .expect("hubo movimiento");
-        assert!(l.contains("izq X 0% Y 100%"), "{l}");
-        assert!(l.contains("der X 14% Y 1%"), "{l}");
-        assert!(l.contains("2 cambios, 2 envíos"), "{l}");
-        assert!(l.contains("ratón 0 px, teclado/ratón 0 veces"), "{l}");
+        assert!(l.contains("left X 0% Y 100%"), "{l}");
+        assert!(l.contains("right X 14% Y 1%"), "{l}");
+        assert!(l.contains("2 changes, 2 sends"), "{l}");
+        assert!(l.contains("mouse 0 px, keyboard/mouse 0 times"), "{l}");
     }
 
     #[test]
@@ -193,7 +193,7 @@ mod tests {
         let l = d
             .anotar(&quieto, false, movido, t0 + PERIODO)
             .expect("el ratón cuenta como actividad");
-        assert!(l.contains("ratón 70 px, teclado/ratón 1 veces"), "{l}");
+        assert!(l.contains("mouse 70 px, keyboard/mouse 1 times"), "{l}");
         // El periodo siguiente mide desde la última lectura.
         assert_eq!(d.anotar(&quieto, false, movido, t0 + PERIODO * 2), None);
     }

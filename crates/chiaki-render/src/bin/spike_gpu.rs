@@ -266,7 +266,7 @@ impl Render for OverlayView {
                     .bg(gpui::rgb(0x1d2029))
                     .text_size(px(14.0))
                     .text_color(gpui::white())
-                    .child("opakes HUD-Panel"),
+                    .child("opaque HUD panel"),
             )
     }
 }
@@ -310,7 +310,7 @@ fn pace_60fps(next: &mut Instant) {
 }
 
 fn phase_cpu_upload(seconds: u64, shared: &Arc<OverlayShared>) -> PhaseOutcome {
-    *shared.phase.lock().unwrap() = "cpu-upload (1080p Testpattern)".into();
+    *shared.phase.lock().unwrap() = "cpu-upload (1080p test pattern)".into();
     let sink = match GpuSink::new(OVERLAY_TITLE, (1920, 1080), chiaki_render::gpu_sink::GpuSinkConfig::default()) {
         Ok(s) => s,
         Err(err) => {
@@ -320,7 +320,7 @@ fn phase_cpu_upload(seconds: u64, shared: &Arc<OverlayShared>) -> PhaseOutcome {
                 cpu_seconds: 0.0,
                 presented: 0,
                 fed: 0,
-                notes: format!("SINK-FEHLER: {err}"),
+                notes: format!("SINK ERROR: {err}"),
             }
         }
     };
@@ -383,20 +383,20 @@ fn decode_loop(
     mut on_frame: impl FnMut(&mut Decoder, &DecodedFrame) -> bool,
 ) -> (u64, u64, u64, String, Option<Decoder>) {
     let Some(path) = find_stream_file() else {
-        return (0, 0, 0, "stream.h265 nicht gefunden (live-test/)".into(), None);
+        return (0, 0, 0, "stream.h265 not found (live-test/)".into(), None);
     };
     let data = match std::fs::read(&path) {
         Ok(d) => d,
-        Err(err) => return (0, 0, 0, format!("Lesefehler {path:?}: {err}"), None),
+        Err(err) => return (0, 0, 0, format!("read error {path:?}: {err}"), None),
     };
     let aus = split_access_units(&data);
     if aus.is_empty() {
-        return (0, 0, 0, "keine Access Units erkannt".into(), None);
+        return (0, 0, 0, "no access units found".into(), None);
     }
     eprintln!("[decode-loop] Decoder::new start");
     let mut decoder = match Decoder::new_opts(chiaki_core::Codec::H265, backend, 60, opts) {
         Ok(d) => d,
-        Err(err) => return (0, 0, 0, format!("Decoder-Init fehlgeschlagen: {err:?}"), None),
+        Err(err) => return (0, 0, 0, format!("decoder init failed: {err:?}"), None),
     };
     eprintln!("[decode-loop] Decoder ready");
     if backend != HwBackend::Cuda && decoder.used_hw_backend().is_none() {
@@ -404,7 +404,7 @@ fn decode_loop(
             0,
             0,
             0,
-            format!("{backend:?} nicht verfügbar (Software-Fallback) — Phase ohne GPU-Pfad"),
+            format!("{backend:?} unavailable (software fallback) — phase without GPU path"),
             None,
         );
     }
@@ -436,7 +436,7 @@ fn decode_loop(
                 Ok(None) => {}
                 Err(err) => {
                     if note.is_empty() {
-                        note = format!("Decode-Fehler: {err:?}");
+                        note = format!("decode error: {err:?}");
                     }
                 }
             }
@@ -459,7 +459,7 @@ fn phase_d3d11va(seconds: u64, shared: &Arc<OverlayShared>) -> PhaseOutcome {
             cpu_seconds: 0.0,
             presented: 0,
             fed: 0,
-            notes: "SINK-FEHLER".into(),
+            notes: "SINK ERROR".into(),
         };
     };
     eprintln!("[phase2] sink ready");
@@ -487,7 +487,7 @@ fn phase_d3d11va(seconds: u64, shared: &Arc<OverlayShared>) -> PhaseOutcome {
                 true
             }
             other => {
-                tracing::warn!("d3d11va-Phase: unerwartetes Frame-Memory {other:?}");
+                tracing::warn!("d3d11va phase: unexpected frame memory {other:?}");
                 false
             }
         },
@@ -551,7 +551,7 @@ fn phase_cuda_vsr(seconds: u64, shared: &Arc<OverlayShared>) -> PhaseOutcome {
                 let mut up = VsrUpscaler::new(sdk.clone());
                 if !up.init(frame, ctx, stream, 200, None) {
                     setup_error = Some(format!(
-                        "VSR-Init fehlgeschlagen: {:?}",
+                        "VSR init failed: {:?}",
                         up.last_error().unwrap_or("?")
                     ));
                     return false;
@@ -576,17 +576,17 @@ fn phase_cuda_vsr(seconds: u64, shared: &Arc<OverlayShared>) -> PhaseOutcome {
                                 handle = Some(h);
                                 sink = Some(s);
                                 tracing::info!(
-                                    "CUDA-VSR-Phase: Sink {}x{} + Interop bereit",
+                                    "CUDA VSR phase: sink {}x{} + interop ready",
                                     out_w,
                                     out_h
                                 );
                             }
                             Err(err) => {
-                                setup_error = Some(format!("Interop-Init fehlgeschlagen: {err}"));
+                                setup_error = Some(format!("interop init failed: {err}"));
                             }
                         }
                     }
-                    Err(err) => setup_error = Some(format!("Sink-Fehler: {err}")),
+                    Err(err) => setup_error = Some(format!("sink error: {err}")),
                 }
                 return false;
             }
@@ -623,7 +623,7 @@ fn phase_cuda_vsr(seconds: u64, shared: &Arc<OverlayShared>) -> PhaseOutcome {
                         h.submit_rgba_ready();
                         return true;
                     } else {
-                        tracing::warn!("Interop-Schreibvorgang: {:?}", result.err());
+                        tracing::warn!("interop write: {:?}", result.err());
                     }
                 }
             }
@@ -679,7 +679,7 @@ fn main() {
         )
         .try_init();
 
-    println!("Spike GPU: {seconds} s je Phase (cpu-upload, d3d11va, cuda-vsr)");
+    println!("Spike GPU: {seconds} s per phase (cpu-upload, d3d11va, cuda-vsr)");
 
     let shared = Arc::new(OverlayShared {
         phase: Mutex::new("Start…".into()),
@@ -700,18 +700,18 @@ fn main() {
         eprintln!("[driver] all phases done");
 
         let mut report = String::new();
-        let _ = writeln!(report, "# Spike GPU — GPU-residenter Videopfad (Variante b)\n");
+        let _ = writeln!(report, "# Spike GPU — GPU-resident video path (variant b)\n");
         let _ = writeln!(
             report,
-            "Automatisch erzeugt vom Spike-Binary (`cargo run -p chiaki-render --bin spike-gpu --release -- {seconds}`)."
+            "Generated automatically by the spike binary (`cargo run -p chiaki-render --bin spike-gpu --release -- {seconds}`)."
         );
         let _ = writeln!(
             report,
-            "Overlay: gpui-Fenster (DirectComposition, PREMULTIPLIED) ÜBER dem D3D11-Video-Sink-Fenster;\nungepixelte Bereiche transparent (HUD sichtbar, Video scheint durch).\n"
+            "Overlay: gpui window (DirectComposition, PREMULTIPLIED) ABOVE the D3D11 video sink window;\nunpainted areas are transparent (HUD visible, video shows through).\n"
         );
         let _ = writeln!(
             report,
-            "| Phase | Wandzeit s | presented | fed | FPS (presented/Wand) | Prozess-CPU Kerne | Notizen |"
+            "| Phase | Wall time s | presented | fed | FPS (presented/wall) | Process CPU cores | Notes |"
         );
         let _ = writeln!(report, "|---|---|---|---|---|---|---|");
         for o in &outcomes {
@@ -735,9 +735,9 @@ fn main() {
             .unwrap_or_else(|_| PathBuf::from("."))
             .join("spike-gpu-results.md");
         let _ = std::fs::write(&path, &report);
-        println!("Ergebnisse → {}", path.display());
+        println!("Results → {}", path.display());
         println!("{report}");
-        *shared_driver.phase.lock().unwrap() = "FERTIG — Fenster schließen zum Beenden".into();
+        *shared_driver.phase.lock().unwrap() = "DONE — close the window to exit".into();
     });
 
     let shared_view = Arc::clone(&shared);
@@ -758,6 +758,6 @@ fn main() {
                 })
             },
         )
-        .expect("Overlay-Fenster konnte nicht geöffnet werden");
+        .expect("could not open the overlay window");
     });
 }

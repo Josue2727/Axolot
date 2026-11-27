@@ -95,8 +95,8 @@ fn calentar(listo: Arc<AtomicBool>, tam: (u32, u32)) {
                     .map_err(|e| e.to_string())
             });
             match r {
-                Ok(()) => tracing::info!("captura: fluidez AMD preparada en {:.1?}", t0.elapsed()),
-                Err(e) => tracing::warn!("captura: no pude preparar la fluidez AMD: {e}"),
+                Ok(()) => tracing::info!("capture: AMD frame interpolation prepared in {:.1?}", t0.elapsed()),
+                Err(e) => tracing::warn!("capture: could not prepare AMD frame interpolation: {e}"),
             }
             listo.store(true, Ordering::Release);
         });
@@ -111,7 +111,7 @@ impl Fluidez {
     pub fn nueva(gpu: &Gpu) -> Result<Fluidez, String> {
         // SAFETY: el dispositivo vive lo que el visor y se usa desde este hilo.
         let amf = unsafe { chiaki_amf::Amf::cargar(gpu.dispositivo().as_raw()) }.map_err(|e| {
-            tracing::info!("captura: fluidez AMD no disponible: {e}");
+            tracing::info!("capture: AMD frame interpolation unavailable: {e}");
             match e {
                 chiaki_amf::Error::NoEsAmd { .. } => chiaki_i18n::t!("capture.fluidez.no_amd"),
                 _ => chiaki_i18n::t!("capture.fluidez.sin_amf"),
@@ -166,7 +166,7 @@ impl Fluidez {
             match chiaki_amf::Frc::nuevo(&self.amf, chiaki_amf::Formato::Bgra, tam) {
                 Ok(frc) => {
                     tracing::info!(
-                        "captura: fluidez AMD lista para {}×{} en {:.0?}",
+                        "capture: AMD frame interpolation ready for {}×{} in {:.0?}",
                         tam.0,
                         tam.1,
                         t0.elapsed()
@@ -174,7 +174,7 @@ impl Fluidez {
                     self.frc = Some((frc, tam));
                 }
                 Err(e) => {
-                    tracing::warn!("captura: FRC no arrancó: {e}");
+                    tracing::warn!("capture: FRC did not start: {e}");
                     self.detalle = Some(format!("Frc::nuevo: {e}"));
                     self.fallo = Some(chiaki_i18n::t!("capture.fluidez.fallo").to_owned());
                     return true;
@@ -189,7 +189,7 @@ impl Fluidez {
         }
         // SAFETY: textura BGRA del mismo dispositivo, del tamaño de FRC; mismo hilo.
         if let Err(e) = unsafe { frc.enviar(tex.as_raw()) } {
-            tracing::warn!("captura: FRC rechazó el fotograma: {e}");
+            tracing::warn!("capture: FRC rejected the frame: {e}");
             self.detalle = Some(format!("Frc::enviar: {e}"));
             self.fallo = Some(chiaki_i18n::t!("capture.fluidez.fallo").to_owned());
             return true;
@@ -207,7 +207,7 @@ impl Fluidez {
                 }
             }
             Ok(None) => {}
-            Err(e) => tracing::debug!("captura: sin intermedia: {e}"),
+            Err(e) => tracing::debug!("capture: no intermediate frame: {e}"),
         }
         true
     }

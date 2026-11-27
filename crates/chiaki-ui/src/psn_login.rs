@@ -377,11 +377,11 @@ pub fn start_psn_login_for_settings(
             Err(ChiakiError::Canceled) => {
                 // Fenster vom User geschlossen — kein Toast (bewusst still,
                 // wie das C++ bei Abbruch).
-                tracing::info!("psn_login: abgebrochen (Fenster geschlossen)");
+                tracing::info!("psn_login: canceled (window closed)");
                 return;
             }
             Err(err) => {
-                tracing::error!("psn_login: Login fehlgeschlagen: {err}");
+                tracing::error!("psn_login: login failed: {err}");
                 events.send(UiEvent::Toast(
                     ToastData::new(ToastKind::Danger, chiaki_i18n::t!("psn.login_failed"))
                         .message(err.to_string()),
@@ -403,7 +403,7 @@ pub fn start_psn_login_for_settings(
                 s.set_psn_auth_token_expiry(expiry_text.clone());
             });
         if let Err(err) = save {
-            tracing::error!("psn_login: Tokens konnten nicht gespeichert werden: {err}");
+            tracing::error!("psn_login: could not save tokens: {err}");
             events.send(UiEvent::Toast(
                 ToastData::new(ToastKind::Danger, chiaki_i18n::t!("psn.login_failed"))
                     .message(chiaki_i18n::t!("psn.save_failed", error = err)),
@@ -422,16 +422,16 @@ pub fn start_psn_login_for_settings(
                     .unwrap_or_else(|e| e.into_inner())
                     .update(|s| s.set_psn_account_id(b64));
                 if let Err(err) = save {
-                    tracing::error!("psn_login: Account-ID konnte nicht gespeichert werden: {err}");
+                    tracing::error!("psn_login: could not save account ID: {err}");
                 }
-                tracing::info!("psn_login: PSN-Anmeldung erfolgreich (Account-ID gespeichert)");
+                tracing::info!("psn_login: PSN sign-in succeeded (account ID saved)");
                 events.send(UiEvent::Toast(
                     ToastData::new(ToastKind::Success, chiaki_i18n::t!("psn.connected_title"))
                         .message(chiaki_i18n::t!("psn.connected_body")),
                 ));
             }
             Err(err) => {
-                tracing::error!("psn_login: Account-ID konnte nicht geholt werden: {err}");
+                tracing::error!("psn_login: could not fetch account ID: {err}");
                 events.send(UiEvent::Toast(
                     ToastData::new(ToastKind::Warn, chiaki_i18n::t!("psn.partial_title"))
                         .message(chiaki_i18n::t!("psn.partial_body", error = err)),

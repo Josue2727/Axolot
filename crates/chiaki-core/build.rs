@@ -58,9 +58,9 @@ fn build_golden_fec_c() {
     let jer_src = jer.join("src");
     if !gf_src.is_dir() || !jer_src.is_dir() {
         println!(
-            "cargo:warning=chiaki-core: C-Referenz nicht gefunden unter {} - \
-             jerasure/gf-complete werden nicht gebaut, tests/fec_golden.rs \
-             laeuft ohne die FFI-Vergleiche (cfg fec_golden_c fehlt)",
+            "cargo:warning=chiaki-core: C reference not found at {} - \
+             jerasure/gf-complete are not built, tests/fec_golden.rs \
+             runs without the FFI comparisons (cfg fec_golden_c missing)",
             c_ref.display()
         );
         return;

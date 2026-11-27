@@ -95,7 +95,7 @@ fn iniciar_sesion(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
         let _ = this.update(cx, |shell, cx| {
             match resultado {
                 Ok(Some(gamertag)) => {
-                    tracing::info!("xbox: sesión iniciada");
+                    tracing::info!("xbox: signed in");
                     shell.push_toast(
                         ToastData::new(ToastKind::Success, t!("settings.extras.section_xbox"))
                             .message(t!("settings.extras.xbox_login_ok", gamertag = gamertag)),
@@ -153,7 +153,7 @@ async fn flujo_de_inicio(
             Ok(Sondeo::Esperar) => {}
             Ok(Sondeo::MasLento) => intervalo += Duration::from_secs(5),
             // Un corte de red momentáneo no cancela: se vuelve a preguntar.
-            Err(Error::Red(e)) => tracing::warn!("xbox: sondeo sin red: {e}"),
+            Err(Error::Red(e)) => tracing::warn!("xbox: network error while polling: {e}"),
             Err(e) => break Err(e),
         }
     };
@@ -229,7 +229,7 @@ fn consolas_de_la_cuenta() -> Result<Vec<Consola>, Error> {
         },
     )?;
     let stream = cuenta::token_stream_de(&token)?;
-    tracing::info!("xbox: región de Remote Play {}", stream.region);
+    tracing::info!("xbox: Remote Play region {}", stream.region);
     chiaki_xbox::consolas(&stream)
 }
 
@@ -253,7 +253,7 @@ fn cerrar_sesion(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     match guardado::borrar(&ruta()) {
         Ok(()) => {
             recordar(None);
-            tracing::info!("xbox: sesión cerrada");
+            tracing::info!("xbox: signed out");
             shell.push_toast(
                 ToastData::new(ToastKind::Success, t!("settings.extras.section_xbox"))
                     .message(t!("settings.extras.xbox_logout_done")),

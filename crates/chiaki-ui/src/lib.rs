@@ -58,14 +58,14 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
     let backend = backend::Backend::start(Arc::clone(&settings))?;
 
     tracing::info!(
-        "chiaki-ui startet (base: {}, profil: {})",
+        "chiaki-ui starting (base: {}, profile: {})",
         chiaki_settings::app_paths::base_path().display(),
         profile.as_deref().unwrap_or(""),
     );
 
     // Extras: núcleos P, sin EcoQoS, temporizador 1 ms (lo que hacía el vigía de PS-WRAP).
     if settings.lock().map(|s| s.plus_rendimiento()).unwrap_or(true) {
-        tracing::info!("plus: rendimiento: {}", chiaki_plus::rendimiento::aplicar());
+        tracing::info!("plus: performance: {}", chiaki_plus::rendimiento::aplicar());
     }
 
     Application::new().with_assets(icons::IconAssets).run(move |cx: &mut gpui::App| {
@@ -131,7 +131,7 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
                 shell.clone()
             },
         )
-        .expect("Hauptfenster konnte nicht geöffnet werden");
+        .expect("failed to open main window");
 
         // Fenster-/Taskbar-Icon (ui-v3-Logo) — gpui 0.2.2 hat kein
         // window-icon-API, klassisch über WM_SETICON auf das HWND.
@@ -196,7 +196,7 @@ fn set_window_icon() {
         }
     })();
     if let Err(err) = result {
-        tracing::debug!("Fenster-Icon nicht gesetzt: {err}");
+        tracing::debug!("Window icon not set: {err}");
     }
 }
 
@@ -255,11 +255,11 @@ fn install_panic_hook() {
         } else if let Some(s) = payload.downcast_ref::<String>() {
             s.clone()
         } else {
-            "<nicht-String-Panic-Payload>".to_string()
+            "<non-string panic payload>".to_string()
         };
         let thread = std::thread::current();
         let report = format!(
-            "PANIC in Thread '{}' an {location}: {message}\n{}",
+            "PANIC in thread '{}' at {location}: {message}\n{}",
             thread.name().unwrap_or("<unnamed>"),
             std::backtrace::Backtrace::force_capture(),
         );

@@ -609,7 +609,7 @@ fn start_regist(shell: &mut AppShell, cx: &mut Context<AppShell>) {
         pin,
         console_pin,
     };
-    tracing::info!("Registrierungs-Wizard: starte Regist gegen {host}");
+    tracing::info!("Registration wizard: starting regist with {host}");
     shell.regist_wizard.regist = Some(shell.backend.sessions().regist_host(request));
     shell.regist_wizard.step = 2;
     cx.notify();

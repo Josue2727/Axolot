@@ -207,7 +207,7 @@ fn cargar_runtime() -> Result<Runtime, Error> {
 #[cfg(not(windows))]
 fn cargar_runtime() -> Result<Runtime, Error> {
     Err(Error::RuntimeNoDisponible(
-        "este crate solo implementa AMF sobre D3D11 en Windows".into(),
+        "this crate only implements AMF over D3D11 on Windows".into(),
     ))
 }
 
@@ -328,28 +328,28 @@ impl Contexto {
     ) -> Result<Objeto, Error> {
         // SAFETY: lo garantiza quien llama.
         let info = unsafe { d3d::info_textura(textura) }
-            .ok_or(Error::PunteroInvalido("un ID3D11Texture2D"))?;
+            .ok_or(Error::PunteroInvalido("an ID3D11Texture2D"))?;
         let d = info.desc;
         if info.dispositivo != self.dispositivo.raw() {
             return Err(Error::TexturaIncompatible(
-                "la textura es de otro ID3D11Device".into(),
+                "the texture belongs to another ID3D11Device".into(),
             ));
         }
         if d.formato != formato.dxgi() {
             return Err(Error::TexturaIncompatible(format!(
-                "formato DXGI {} y se esperaba {} ({formato:?})",
+                "DXGI format {}, expected {} ({formato:?})",
                 d.formato,
                 formato.dxgi()
             )));
         }
         if (d.ancho, d.alto) != tamano {
             return Err(Error::TexturaIncompatible(format!(
-                "mide {}×{} y se esperaba {}×{}",
+                "size is {}×{}, expected {}×{}",
                 d.ancho, d.alto, tamano.0, tamano.1
             )));
         }
         if d.muestras != 1 {
-            return Err(Error::TexturaIncompatible("es multimuestreo (MSAA)".into()));
+            return Err(Error::TexturaIncompatible("it is multisampled (MSAA)".into()));
         }
         let mut p = ptr::null_mut();
         // SAFETY: contexto válido, textura validada como ID3D11Texture2D de este dispositivo.
@@ -395,10 +395,10 @@ impl Amf {
     pub unsafe fn cargar(device: *mut c_void) -> Result<Amf, Error> {
         // SAFETY: lo garantiza quien llama.
         let dispositivo = unsafe { d3d::dispositivo_d3d11(device) }
-            .ok_or(Error::PunteroInvalido("un ID3D11Device"))?;
+            .ok_or(Error::PunteroInvalido("an ID3D11Device"))?;
         // SAFETY: `dispositivo` es un ID3D11Device válido.
         let fabricante = unsafe { d3d::fabricante(dispositivo.raw()) }
-            .ok_or(Error::PunteroInvalido("un ID3D11Device con adaptador DXGI"))?;
+            .ok_or(Error::PunteroInvalido("an ID3D11Device with a DXGI adapter"))?;
         if fabricante != FABRICANTE_AMD {
             return Err(Error::NoEsAmd { fabricante });
         }

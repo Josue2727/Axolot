@@ -56,7 +56,7 @@ pub fn start(
         move || run(presenter, telemetry, stop, connected, pin_requested, gpu, cam),
     );
     if let Err(err) = spawned {
-        tracing::error!("Fake-Stream-Thread konnte nicht gestartet werden: {err}");
+        tracing::error!("Could not start fake stream thread: {err}");
     }
 }
 
@@ -92,7 +92,7 @@ fn run(
             pin_sent = true;
             if let Some(pin) = &pin_requested {
                 pin.store(true, Ordering::Relaxed);
-                tracing::info!("Fake-Stream: LoginPinRequest (pin-Mode)");
+                tracing::info!("Fake-Stream: LoginPinRequest (pin mode)");
             }
         }
 
@@ -144,13 +144,13 @@ fn run(
         frame_index += 1;
         std::thread::sleep(frame_period);
     }
-    tracing::info!("Fake-Stream-Thread beendet");
+    tracing::info!("Fake stream thread ended");
 }
 
 /// Erzeugt einen NV12-Frame: animierter Diagonal-Luma-Gradient, ein
 /// querlaufender Weißbalken und neutrale → farbige Chroma-Streifen.
 fn test_pattern(t: f32, frame_index: u64) -> NV12Frame {
-    let mut frame = NV12Frame::new(WIDTH, HEIGHT).expect("720p ist ein gültiges NV12-Format");
+    let mut frame = NV12Frame::new(WIDTH, HEIGHT).expect("720p is a valid NV12 format");
     let (w, h) = (WIDTH as usize, HEIGHT as usize);
     let (y_len, uv_len) = (w * h, w * h / 2);
 

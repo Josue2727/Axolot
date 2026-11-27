@@ -193,8 +193,8 @@ impl Desvio {
     /// «palanca izquierda arriba: 12° hacia la derecha · …» con lo que se tuerce de verdad;
     /// `None` si no hay bastantes lecturas o va recta. Vacía lo anotado.
     fn resumen(&mut self) -> Option<String> {
-        const PALANCA: [&str; 2] = ["izquierda", "derecha"];
-        const DIR: [&str; 4] = ["arriba", "abajo", "a la izquierda", "a la derecha"];
+        const PALANCA: [&str; 2] = ["left", "right"];
+        const DIR: [&str; 4] = ["up", "down", "left", "right"];
         let mut partes = Vec::new();
         for p in 0..2 {
             for d in 0..4 {
@@ -206,13 +206,13 @@ impl Desvio {
                     continue;
                 }
                 let hacia = match (d < 2, g > 0.0) {
-                    (true, true) => "hacia la derecha",
-                    (true, false) => "hacia la izquierda",
-                    (false, true) => "hacia abajo",
-                    (false, false) => "hacia arriba",
+                    (true, true) => "to the right",
+                    (true, false) => "to the left",
+                    (false, true) => "down",
+                    (false, false) => "up",
                 };
                 partes.push(format!(
-                    "palanca {} {}: {:.0}° {hacia}",
+                    "{} stick {}: {:.0}° {hacia}",
                     PALANCA[p],
                     DIR[d],
                     g.abs()
@@ -321,11 +321,11 @@ impl Api {
     /// `ruta` debe ser una SDL3 de verdad: los tipos de arriba son los de su ABI.
     unsafe fn cargar(ruta: &Path) -> Result<Self, String> {
         let dll = libloading::Library::new(ruta)
-            .map_err(|e| format!("no pude cargar {}: {e}", ruta.display()))?;
+            .map_err(|e| format!("could not load {}: {e}", ruta.display()))?;
         macro_rules! f {
             ($nombre:literal) => {
                 *dll.get(concat!($nombre, "\0").as_bytes())
-                    .map_err(|e| format!("{} sin {}: {e}", ruta.display(), $nombre))?
+                    .map_err(|e| format!("{} lacks {}: {e}", ruta.display(), $nombre))?
             };
         }
         Ok(Self {
@@ -411,7 +411,7 @@ impl Api {
         // SAFETY: llamadas sin argumentos peligrosos, en el hilo que usará SDL.
         unsafe {
             if !(self.init)(SDL_INIT_GAMEPAD) {
-                return Err(format!("SDL_Init falló: {}", Self::texto((self.error)())));
+                return Err(format!("SDL_Init failed: {}", Self::texto((self.error)())));
             }
             // Sin cola de eventos: leemos el estado nosotros (SDL_UpdateGamepads).
             (self.eventos_mando)(false);
@@ -474,9 +474,9 @@ impl Sdl {
         if std::env::var("CHIAKI_MANDOS").is_ok_and(|v| v.eq_ignore_ascii_case("gilrs")) {
             return Err("CHIAKI_MANDOS=gilrs".into());
         }
-        let ruta = Self::ruta_dll().ok_or("no sé dónde está axolot.exe")?;
+        let ruta = Self::ruta_dll().ok_or("cannot locate axolot.exe")?;
         if !ruta.is_file() {
-            return Err(format!("no hay {}", ruta.display()));
+            return Err(format!("{} not found", ruta.display()));
         }
         Self::iniciar_con(ruta)
     }
@@ -520,7 +520,7 @@ impl Sdl {
             }
             Err(_) => {
                 vivo.store(false, Ordering::Relaxed);
-                return Err("SDL3 no arrancó a tiempo".into());
+                return Err("SDL3 did not start in time".into());
             }
         };
         Ok(Self {
@@ -611,7 +611,7 @@ fn bucle(
                 let gp = unsafe { (api.abrir)(id) };
                 if gp.is_null() {
                     tracing::warn!(
-                        "mandos: SDL no pudo abrir el mando {id}: {}",
+                        "controllers: SDL could not open controller {id}: {}",
                         Api::texto(unsafe { (api.error)() })
                     );
                     ignorados.insert(id);
@@ -643,9 +643,9 @@ fn bucle(
                     // usa el mando virtual como uno genérico (con los atajos de Select).
                     crate::steam::marcar_dualsense_por_steam_input();
                     tracing::warn!(
-                        "mandos: «{}» llega por Steam Input: sin vibración HD, gatillos \
-                         adaptativos, giroscopio ni panel táctil. Se puede apagar en Steam → \
-                         Axolot → Propiedades → Control",
+                        "controllers: '{}' comes through Steam Input: no HD rumble, adaptive \
+                         triggers, gyro or touchpad. It can be turned off in Steam → \
+                         Axolot → Properties → Controller",
                         info.name
                     );
                     let generico = GamepadDeviceInfo::from_vid_pid(None, None);
@@ -658,7 +658,7 @@ fn bucle(
                 if virtual_steam {
                     info.name = format!("{} (Steam Input)", info.name);
                 }
-                tracing::info!("mandos: SDL3 abre «{}» ({vid:04x}:{pid:04x})", info.name);
+                tracing::info!("controllers: SDL3 opens '{}' ({vid:04x}:{pid:04x})", info.name);
                 let estado = enderezado_de(api.leer_crudo(gp));
                 abiertos.insert(
                     id,
@@ -702,12 +702,12 @@ fn bucle(
                 if let Some(r) = a.desvio.resumen() {
                     let g = enderezado();
                     tracing::info!(
-                        "mandos: «{}» al empujar recto se tuerce: {r} ({})",
+                        "controllers: '{}' drifts when pushed straight: {r} ({})",
                         a.nombre,
                         if g > 0 {
-                            format!("chiaki lo endereza hasta {g}°")
+                            format!("chiaki straightens it up to {g}°")
                         } else {
-                            "enderezar está apagado en Ajustes".to_owned()
+                            "straightening is off in Settings".to_owned()
                         }
                     );
                 }
@@ -842,7 +842,7 @@ mod tests {
             d.anotar(&s);
         }
         let r = d.resumen().unwrap();
-        assert_eq!(r, "palanca izquierda arriba: 14° hacia la derecha", "{r}");
+        assert_eq!(r, "left stick up: 14° to the right", "{r}");
         // Tras resumir se vacía; pocas lecturas no cuentan.
         assert_eq!(d.resumen(), None);
         d.anotar(&s);

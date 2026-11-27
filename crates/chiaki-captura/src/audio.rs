@@ -140,7 +140,7 @@ fn pasar(
             let tope = fotogramas_en(COLA_MAX_MS, tasa);
             stats.tasa = tasa;
             let canales = (*fmt).nChannels;
-            *bloquear(&c.audio_estado) = format!("audio: {tasa} Hz, {canales} canales");
+            *bloquear(&c.audio_estado) = format!("audio: {tasa} Hz, {canales} channels");
             cap.Start()?;
             let mut revision = Instant::now();
             loop {
@@ -224,7 +224,7 @@ pub fn hilo(c: Arc<Compartido>) {
             while !c.parado() {
                 let id = bloquear(&c.audio_id).clone();
                 let Some(id) = id else {
-                    *bloquear(&c.audio_estado) = "audio: sin entrada de la capturadora".into();
+                    *bloquear(&c.audio_estado) = "audio: no input from the capture card".into();
                     std::thread::sleep(Duration::from_millis(300));
                     continue;
                 };
@@ -232,7 +232,7 @@ pub fn hilo(c: Arc<Compartido>) {
                     Ok(p) => {
                         if p.descartados > 0 {
                             crate::registrar(&format!(
-                                "captura: audio {} ms descartados para no acumular retraso ({} s pasados)",
+                                "capture: audio: dropped {} ms to avoid building up delay ({} s elapsed)",
                                 p.descartados * 1000 / u64::from(p.tasa.max(1)),
                                 p.copiados / u64::from(p.tasa.max(1))
                             ));
@@ -241,7 +241,7 @@ pub fn hilo(c: Arc<Compartido>) {
                     Err(e) => {
                         let msg = e.message();
                         if msg != ultimo_error {
-                            crate::registrar(&format!("captura: audio: {msg}"));
+                            crate::registrar(&format!("capture: audio: {msg}"));
                             ultimo_error = msg.clone();
                         }
                         *bloquear(&c.audio_estado) = format!("audio: {msg}");

@@ -41,7 +41,7 @@ impl Teclado {
             let (Some(tecla), Some(destino)) =
                 (Key::from_qt_name(&nombre), ButtonOrAxis::from_ext(boton))
             else {
-                tracing::warn!("captura: teclado: ignoro «{nombre}» (botón {boton})");
+                tracing::warn!("capture: keyboard: ignoring '{nombre}' (button {boton})");
                 continue;
             };
             t.mapa.set_mapping(tecla, destino);

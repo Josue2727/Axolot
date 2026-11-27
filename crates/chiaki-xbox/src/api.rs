@@ -79,7 +79,7 @@ pub fn consolas(token: &TokenStream) -> Result<Vec<Consola>> {
         ("X-MS-Device-Info", INFO_DISPOSITIVO),
         ("Authorization", autorizacion.as_str()),
     ];
-    let r = http::get(&url, &cabeceras, "lista de consolas")?;
+    let r = http::get(&url, &cabeceras, "console list")?;
     match r.codigo {
         200..=299 => leer_consolas(&r.cuerpo),
         401 | 403 => Err(Error::Vencido),

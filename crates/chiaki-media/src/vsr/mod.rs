@@ -484,7 +484,7 @@ impl VsrUpscaler {
         let Some(sdk_bin_dir) = self.resolve_sdk_dir() else {
             // Bewusst nur info (kein Fehler): ohne SDK ist VSR einfach aus.
             tracing::info!(
-                "VSR: VFX SDK not found (settings/nv_vsr_sdk_path oder \
+                "VSR: VFX SDK not found (settings/nv_vsr_sdk_path or \
                  <app>/vfx_sdk/sdk/VideoFX/bin), upscaler disabled"
             );
             return false;
@@ -976,7 +976,7 @@ impl VsrUpscaler {
     /// `process_frame_gpu` stabil (VSR-Run wird hier synchronisiert).
     pub fn download_output_nv12_cpu(&mut self, buf: &mut Vec<u8>) -> Result<(u32, u32, usize), String> {
         if !self.active {
-            return Err("VSR ist inaktiv".into());
+            return Err("VSR is inactive".into());
         }
         let api = self.api.expect("active implies api");
         let dst_rgba: *mut NvCVImage = self.dst_rgba.as_deref_mut().expect("alloced");
@@ -1002,7 +1002,7 @@ impl VsrUpscaler {
         if st_convert != NVCV_SUCCESS {
             unsafe { self.pop_ctx() };
             return Err(format!(
-                "VSR-Kamera: convert-out (RGBA->NV12) fehlgeschlagen (status {} ({}))",
+                "VSR camera: convert-out (RGBA->NV12) failed (status {} ({}))",
                 st_convert,
                 sys::status_name(st_convert)
             ));
@@ -1038,7 +1038,7 @@ impl VsrUpscaler {
         unsafe { self.pop_ctx() };
         if st_download != NVCV_SUCCESS {
             return Err(format!(
-                "VSR-Kamera: Download (NV12 GPU->CPU) fehlgeschlagen (status {} ({}))",
+                "VSR camera: download (NV12 GPU->CPU) failed (status {} ({}))",
                 st_download,
                 sys::status_name(st_download)
             ));
