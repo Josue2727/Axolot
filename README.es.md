@@ -187,6 +187,10 @@ un hub ni a los puertos del frente.
 - ¿Un juego a 30 fps? Con una Radeon, **F6** durante el stream (o **Ajustes → Video → Fluidez
   AMD**) agrega imágenes intermedias para que se vea como a 60. Suma unos 17 ms de retraso:
   apágala en partidas competitivas.
+- Durante el stream, **H** (o Select + RB en el control, o el botón ⚙) abre el menú rápido:
+  botón PS, panel táctil, micrófono, escala, pantalla completa, estadísticas, refrescar la imagen,
+  las mejoras de imagen de AMD o NVIDIA (**F7**/**F8** para RTX Video), clips y reposo. Se maneja
+  con las flechas, Enter y Esc, o con la cruceta, ✕ y ○.
 
 **Teclas del visor de capturadora**
 
