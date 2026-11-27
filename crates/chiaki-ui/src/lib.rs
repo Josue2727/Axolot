@@ -52,6 +52,10 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
     let settings = Arc::new(Mutex::new(
         chiaki_settings::settings::Settings::open(profile.as_deref())?,
     ));
+    // Extra: ajustes recomendados de GPU (RTX Video con una NVIDIA) la primera vez.
+    if let Ok(mut s) = settings.lock() {
+        plus::ajustes_gpu_recomendados(&mut s);
+    }
 
     let backend = backend::Backend::start(Arc::clone(&settings))?;
 

@@ -1801,6 +1801,9 @@ fn estado_rtx(r: &chiaki_nvidia::resumen::Resumen) -> String {
     match &r.gpu {
         None => t!("settings.video.rtx_status_no_nvidia", gpu = "—"),
         Some(g) if !g.es_nvidia() => t!("settings.video.rtx_status_no_nvidia", gpu = g.nombre),
+        Some(_) if r.rtx_vsr() && r.vsr_actua == Some(false) => {
+            t!("settings.video.rtx_status_nvidia_app").to_owned()
+        }
         Some(_) if r.rtx_vsr() && r.rtx_hdr() => t!("settings.video.rtx_status_ready").to_owned(),
         Some(g) if r.rtx_vsr() => t!("settings.video.rtx_status_no_hdr", driver = g.driver()),
         Some(g) => t!("settings.video.rtx_status_old_driver", driver = g.driver()),

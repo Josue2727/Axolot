@@ -2,8 +2,10 @@
 
 **English** · [Español](NVIDIA.es.md)
 
-Everything here uses only the NVIDIA driver: no SDK, no extra DLLs, nothing to download. It is
-all **off by default**. Without an NVIDIA card (or with an old driver) it turns itself off and
+Everything here uses only the NVIDIA driver: no SDK, no extra DLLs, nothing to download.
+**Axolot sets it up by itself:** the first time it opens on a PC whose GPU has RTX Video, it turns
+on super resolution and HDR (in Remote Play and in the viewer). After that, whatever you choose in
+Settings or with F7/F8 stays. Without an NVIDIA card (or with an old driver) it stays off and
 Settings says why.
 
 ## What Axolot uses
@@ -22,9 +24,10 @@ Video Effects SDK. Maxine is still there as a backup.
 for HDR. HDR also needs **Windows HDR** turned on for that screen.
 
 **NVIDIA App settings.** The driver decides the quality and can be turned off there:
-**NVIDIA App → System → Video → RTX Video Enhancement**. Turn on *Super Resolution* (quality
-Auto or 1–4) and *High Dynamic Range*. Axolot can't read these settings; if the picture doesn't
-change, look there first.
+**NVIDIA App → System → Video → RTX Video Enhancement** (*Super Resolution*, quality Auto or 1–4,
+and *High Dynamic Range*). NVIDIA doesn't let apps read or change these settings. Axolot checks
+when it opens whether super resolution really changes the picture, and if it's off in the NVIDIA
+App, **Settings → Video** says so and where to turn it on.
 
 **When it acts**
 - Super resolution only when the window is bigger than the video, for example 1080p on a 1440p

@@ -317,9 +317,10 @@ struct Config {
     nitidez: u8,
     /// Fluidez AMD (F6): imágenes intermedias con AMF FRC. Apagada de entrada: suma retraso.
     fluidez: bool,
-    /// Extra: NVIDIA RTX Video Super Resolution (F7). Apagada de entrada.
+    /// Extra: NVIDIA RTX Video Super Resolution (F7). De entrada, encendida si la GPU la tiene.
     rtx_vsr: bool,
-    /// Extra: NVIDIA RTX Video HDR (F8). Apagado de entrada.
+    /// Extra: NVIDIA RTX Video HDR (F8). De entrada, encendido si la GPU lo tiene (solo actúa en
+    /// un monitor con el HDR de Windows).
     rtx_hdr: bool,
     /// Modo limpio (F3): sin avisos temporales, para grabar o compartir en Discord.
     limpio: bool,
@@ -379,8 +380,15 @@ fn cargar_config() -> Config {
             .map_or(NITIDEZ_INICIAL, |n| n.min(NITIDEZ.len() as u64 - 1) as u8),
         limpio: j.get("limpio").and_then(Json::as_bool).unwrap_or(false),
         fluidez: j.get("fluidez").and_then(Json::as_bool).unwrap_or(false),
-        rtx_vsr: j.get("rtx_vsr").and_then(Json::as_bool).unwrap_or(false),
-        rtx_hdr: j.get("rtx_hdr").and_then(Json::as_bool).unwrap_or(false),
+        // Extra: sin valor guardado, encendidas si la GPU en uso tiene RTX Video.
+        rtx_vsr: j
+            .get("rtx_vsr")
+            .and_then(Json::as_bool)
+            .unwrap_or_else(|| chiaki_nvidia::resumen::resumen().rtx_vsr()),
+        rtx_hdr: j
+            .get("rtx_hdr")
+            .and_then(Json::as_bool)
+            .unwrap_or_else(|| chiaki_nvidia::resumen::resumen().rtx_hdr()),
         aperturas: j.get("aperturas").and_then(Json::as_u64).unwrap_or(0),
     }
 }

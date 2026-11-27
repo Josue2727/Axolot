@@ -74,6 +74,7 @@ rtx_vsr_desc = "Cuando la ventana es más grande que el stream (p. ej. 1080p en 
 rtx_hdr = "NVIDIA RTX Video HDR"
 rtx_hdr_desc = "Convierte el stream SDR en HDR en una pantalla con el HDR de Windows encendido. El brillo y el contraste se ajustan en la NVIDIA App → Sistema → Video. Necesita una GeForce RTX (driver 545 o más nuevo); se aplica desde el siguiente stream"
 rtx_status_ready = "Estado: RTX Video listo (superresolución y HDR). Si la imagen no cambia, revisa que esté encendido en la NVIDIA App → Sistema → Video."
+rtx_status_nvidia_app = "Estado: el driver tiene RTX Video, pero la superresolución no cambia la imagen: está apagada en la NVIDIA App. Enciéndela en NVIDIA App → Sistema → Video → RTX Video Enhancement → Super Resolution."
 rtx_status_no_hdr = "Estado: superresolución lista; RTX Video HDR necesita el driver 545 o más nuevo (tienes el {driver})."
 rtx_status_old_driver = "Estado: el driver {driver} de NVIDIA no tiene RTX Video. Instala el 530 o más nuevo (545+ para HDR)."
 rtx_status_no_nvidia = "Estado: Axolot usa {gpu}, que no es NVIDIA, así que RTX Video no está disponible."
