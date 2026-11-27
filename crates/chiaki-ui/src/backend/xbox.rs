@@ -5,7 +5,8 @@
 //! decodificador, la ventana de GPU (Fluidez, VideoSR, HUD), el audio y las grabaciones
 //! funcionan igual. El mando de la app se traduce al de Xbox ([`mando_de`]) y la vibración de
 //! la consola vuelve como `SessionEvent::Rumble`. «Reposo» en el menú del stream corta el stream
-//! y apaga la consola por internet ([`Reposo`]); Inicio la enciende con [`encender`].
+//! y apaga la consola por internet ([`Reposo`]); Inicio la enciende con [`encender`]. El
+//! micrófono usa la captura de la PS5 (Opus) y el stream lo manda por WebRTC.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -211,6 +212,9 @@ pub(crate) fn arrancar(
         pedido: AtomicBool::new(false),
     });
     *shared.xbox_reposo.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(&reposo));
+    // `ActiveSession::send_mic_data` (la captura del micrófono, la misma que con PlayStation).
+    *shared.xbox_mic.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(Arc::clone(&opciones.microfono));
     let hilo = std::thread::Builder::new()
         .name("xbox-stream".into())
         .spawn(move || {
