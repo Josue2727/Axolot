@@ -497,6 +497,16 @@ pub fn decode_dualsense(data: &[u8]) -> Option<DualSenseInput> {
     })
 }
 
+/// Extra: byte de batería del DualSense (estado, byte 52 del payload; ver `crate::bateria`).
+pub fn dualsense_battery_byte(data: &[u8]) -> Option<u8> {
+    let base = match data.first() {
+        Some(0x01) => 1,
+        Some(0x31) => 2,
+        _ => return None,
+    };
+    data.get(base + 52).copied()
+}
+
 /// Parst einen DS4-Input-Report (USB 0x01 ab Offset 1, BT 0x11 ab Offset 3).
 pub fn decode_ds4(data: &[u8]) -> Option<Ds4Input> {
     let base = match data.first() {
@@ -876,6 +886,8 @@ struct ManagedDevice {
     dev: DualSenseDevice,
     device_id: DeviceId,
     core: DeviceCore,
+    /// Extra: último byte de batería anotado (se anota solo cuando cambia).
+    battery: Option<u8>,
 }
 
 /// State-Anteil eines nativen Geräts — getrennt vom HID-Handle, damit die
@@ -1062,6 +1074,7 @@ impl DualSenseManager {
                         dev,
                         device_id,
                         core: DeviceCore::new(info.kind),
+                        battery: None,
                     });
                     open_paths.push(info.path.clone());
                 }
@@ -1092,6 +1105,20 @@ impl DualSenseManager {
                     continue;
                 }
             };
+            // Extra: batería (solo cambia el registro si cambió el byte).
+            let nombre = match managed.dev.info.kind {
+                SonyKind::DualSense => Some("DualSense"),
+                SonyKind::DualSenseEdge => Some("DualSense Edge"),
+                SonyKind::DualShock4 => None,
+            };
+            let byte = dualsense_battery_byte(&report).filter(|b| managed.battery != Some(*b));
+            if let (Some(nombre), Some(b)) = (nombre, byte) {
+                managed.battery = Some(b);
+                crate::bateria::anotar(
+                    &format!("{:?}", managed.device_id),
+                    crate::bateria::de_dualsense(nombre, b),
+                );
+            }
             if managed.core.apply_report(&report) {
                 events.push(GamepadEvent::StateUpdated {
                     device: managed.device_id.clone(),
@@ -1101,6 +1128,7 @@ impl DualSenseManager {
         }
         for idx in dead.into_iter().rev() {
             let removed = devices.remove(idx);
+            crate::bateria::quitar(&format!("{:?}", removed.device_id));
             events.push(GamepadEvent::Disconnected(removed.device_id));
         }
         events

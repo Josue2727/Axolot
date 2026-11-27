@@ -67,7 +67,7 @@ pub fn caducadas(texto: &str, dias: u32, ahora: SystemTime) -> Vec<PathBuf> {
 }
 
 /// Manda a la Papelera (con aviso de Windows si algo no cabe y se fuera a borrar del todo).
-fn a_la_papelera(rutas: &[PathBuf]) -> Result<(), String> {
+pub(crate) fn a_la_papelera(rutas: &[PathBuf]) -> Result<(), String> {
     use windows::core::PCWSTR;
     use windows::Win32::UI::Shell::{
         SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,

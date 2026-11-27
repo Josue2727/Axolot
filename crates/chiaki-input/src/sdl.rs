@@ -33,6 +33,8 @@ use crate::gamepad::GamepadDeviceInfo;
 pub const INTERVALO: Duration = Duration::from_millis(4);
 /// Cada cuánto se buscan mandos nuevos.
 const BUSQUEDA: Duration = Duration::from_millis(500);
+/// Extra: cada cuánto se pregunta la batería de cada mando.
+const BATERIA_CADA: Duration = Duration::from_secs(30);
 
 const SDL_INIT_GAMEPAD: u32 = 0x0000_2000;
 
@@ -297,6 +299,8 @@ struct Api {
     eje: unsafe extern "C" fn(*mut c_void, c_int) -> i16,
     boton: unsafe extern "C" fn(*mut c_void, c_int) -> bool,
     vibrar: unsafe extern "C" fn(*mut c_void, u16, u16, u32) -> bool,
+    // Extra: batería (SDL 3.2+; si la DLL no la tiene, sin batería).
+    bateria: Option<unsafe extern "C" fn(*mut c_void, *mut c_int) -> c_int>,
     actualizar: unsafe extern "C" fn(),
     eventos_mando: unsafe extern "C" fn(bool),
     eventos_joystick: unsafe extern "C" fn(bool),
@@ -338,6 +342,12 @@ impl Api {
             eje: f!("SDL_GetGamepadAxis"),
             boton: f!("SDL_GetGamepadButton"),
             vibrar: f!("SDL_RumbleGamepad"),
+            bateria: dll
+                .get::<unsafe extern "C" fn(*mut c_void, *mut c_int) -> c_int>(
+                    b"SDL_GetGamepadPowerInfo\0",
+                )
+                .ok()
+                .map(|f| *f),
             actualizar: f!("SDL_UpdateGamepads"),
             eventos_mando: f!("SDL_SetGamepadEventsEnabled"),
             eventos_joystick: f!("SDL_SetJoystickEventsEnabled"),
@@ -559,6 +569,13 @@ struct Abierto {
     nombre: String,
     desvio: Desvio,
     resumido: Instant,
+    /// Extra: cuándo se preguntó la batería por última vez (`None` = todavía no).
+    bateria: Option<Instant>,
+}
+
+/// Extra: clave del mando de SDL en `crate::bateria`.
+fn clave_bateria(id: u32) -> String {
+    format!("sdl3-{id}")
 }
 
 fn bucle(
@@ -648,6 +665,7 @@ fn bucle(
                         nombre: info.name.clone(),
                         desvio: Desvio::default(),
                         resumido: Instant::now(),
+                        bateria: None,
                     },
                 );
                 let _ = tx.send(Novedad::Conectado { id, info, estado });
@@ -658,8 +676,21 @@ fn bucle(
             // SAFETY: `a.gp` sigue abierto.
             if !unsafe { (api.conectado)(a.gp) } {
                 unsafe { (api.cerrar)(a.gp) };
+                crate::bateria::quitar(&clave_bateria(id));
                 let _ = tx.send(Novedad::Desconectado(id));
                 return false;
+            }
+            if let Some(f) = api.bateria {
+                if a.bateria.is_none_or(|t| t.elapsed() >= BATERIA_CADA) {
+                    a.bateria = Some(Instant::now());
+                    let mut porcentaje: c_int = -1;
+                    // SAFETY: mando abierto; SDL escribe un int.
+                    let estado = unsafe { f(a.gp, &mut porcentaje) };
+                    match crate::bateria::de_sdl(&a.nombre, estado, porcentaje) {
+                        Some(b) => crate::bateria::anotar(&clave_bateria(id), b),
+                        None => crate::bateria::quitar(&clave_bateria(id)),
+                    }
+                }
             }
             let crudo = api.leer_crudo(a.gp);
             a.desvio.anotar(&crudo);
@@ -695,9 +726,10 @@ fn bucle(
 
         std::thread::sleep(INTERVALO);
     }
-    for a in abiertos.into_values() {
+    for (id, a) in abiertos {
         // SAFETY: se cierra cada mando una sola vez.
         unsafe { (api.cerrar)(a.gp) };
+        crate::bateria::quitar(&clave_bateria(id));
     }
 }
 

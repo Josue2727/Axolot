@@ -608,6 +608,7 @@ cbuffer Color : register(b1) {
     float4 rango;  // yoff, yescala, cescala, coff
     float4 mat;    // cr_v, cg_u, cg_v, cb_u
     float4 extra;  // viveza, tramado, kr, kb
+    float4 ajuste; // Extra: brillo, contraste, gamma, -
 };
 
 float3 a_rgb(float y, float2 c, float2 pos) {
@@ -621,6 +622,11 @@ float3 a_rgb(float y, float2 c, float2 pos) {
         float l = dot(rgb, float3(extra.z, 1.0 - extra.z - extra.w, extra.w));
         float s = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
         rgb = saturate(lerp(l.xxx, rgb, 1.0 + extra.x * (1.0 - s)));
+    }
+    // Extra: brillo y contraste alrededor del gris medio, y gamma (1 = sin cambio).
+    rgb = saturate((rgb - 0.5) * ajuste.y + 0.5 + ajuste.x);
+    if (abs(ajuste.z - 1.0) > 0.001 && ajuste.z > 0.0) {
+        rgb = pow(rgb, 1.0 / ajuste.z);
     }
     if (extra.y > 0.0) {
         float n = frac(52.9829189 * frac(dot(pos, float2(0.06711056, 0.00583715))));
@@ -752,13 +758,41 @@ pub fn viveza() -> f32 {
     f32::from_bits(VIVEZA.load(std::sync::atomic::Ordering::Relaxed))
 }
 
-/// Constantes del cbuffer `Color` (48 bytes) para la colorimetría actual.
-pub fn constantes_color() -> [f32; 12] {
+/// Extra: brillo (−0,5…0,5), contraste (0,5…1,5) y gamma (0,5…2), en bits de `f32`.
+static BRILLO: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static CONTRASTE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
+static GAMMA: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
+
+/// Extra: brillo, contraste y gamma del video (0, 1, 1 = fiel al stream). Vale en caliente.
+pub fn set_ajuste(brillo: f32, contraste: f32, gamma: f32) {
+    let acotar = |v: f32, min: f32, max: f32, si_no: f32| {
+        if v.is_finite() { v.clamp(min, max) } else { si_no }
+    };
+    let o = std::sync::atomic::Ordering::Relaxed;
+    BRILLO.store(acotar(brillo, -0.5, 0.5, 0.0).to_bits(), o);
+    CONTRASTE.store(acotar(contraste, 0.5, 1.5, 1.0).to_bits(), o);
+    GAMMA.store(acotar(gamma, 0.5, 2.0, 1.0).to_bits(), o);
+}
+
+/// (brillo, contraste, gamma) en uso.
+pub fn ajuste() -> (f32, f32, f32) {
+    let o = std::sync::atomic::Ordering::Relaxed;
+    (
+        f32::from_bits(BRILLO.load(o)),
+        f32::from_bits(CONTRASTE.load(o)),
+        f32::from_bits(GAMMA.load(o)),
+    )
+}
+
+/// Constantes del cbuffer `Color` (64 bytes) para la colorimetría actual.
+pub fn constantes_color() -> [f32; 16] {
     let c = chiaki_media::colorimetria::actual();
     let (r, m) = chiaki_media::colorimetria::coeficientes(c);
     let (kr, kb) = c.matriz.kr_kb();
+    let (brillo, contraste, gamma) = ajuste();
     [
         r[0], r[1], r[2], r[3], m[0], m[1], m[2], m[3], viveza(), 1.0, kr, kb,
+        brillo, contraste, gamma, 0.0,
     ]
 }
 
@@ -887,7 +921,7 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
         let mut color_cb: Option<ID3D11Buffer> = None;
         device.CreateBuffer(
             &D3D11_BUFFER_DESC {
-                ByteWidth: 48,
+                ByteWidth: 64,
                 ..cb_desc
             },
             None,

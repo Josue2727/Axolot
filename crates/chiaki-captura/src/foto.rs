@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 
 use windows::Win32::Foundation::{GENERIC_WRITE, GlobalFree, HANDLE, HGLOBAL, HWND};
 use windows::Win32::Graphics::Imaging::{
-    CLSID_WICImagingFactory, GUID_ContainerFormatPng, GUID_WICPixelFormat24bppBGR,
-    IWICImagingFactory, WICBitmapEncoderNoCache,
+    CLSID_WICImagingFactory, GUID_ContainerFormatJpeg, GUID_ContainerFormatPng,
+    GUID_WICPixelFormat24bppBGR, IWICImagingFactory, WICBitmapEncoderNoCache,
 };
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
@@ -24,6 +24,7 @@ use windows::core::{HSTRING, w};
 use chiaki_i18n::t;
 
 use super::formato::{self, Sub};
+use super::opciones::Formato;
 
 /// Formato de portapapeles «mapa de bits independiente del dispositivo» (`CF_DIB`).
 const CF_DIB: u32 = 8;
@@ -107,7 +108,15 @@ pub fn a_bgr(c: &Copia, mat: &[[f32; 4]; 3]) -> Option<Bgr> {
 
 /// Nombre del archivo para una hora local dada: `PS5 2026-11-23 18-50-12.png`.
 pub fn nombre(anio: u16, mes: u16, dia: u16, h: u16, m: u16, s: u16) -> String {
-    format!("PS5 {anio:04}-{mes:02}-{dia:02} {h:02}-{m:02}-{s:02}.png")
+    nombre_con(anio, mes, dia, h, m, s, Formato::Png)
+}
+
+/// Extra: igual que [`nombre`], con la extensión del formato elegido.
+pub fn nombre_con(anio: u16, mes: u16, dia: u16, h: u16, m: u16, s: u16, f: Formato) -> String {
+    format!(
+        "PS5 {anio:04}-{mes:02}-{dia:02} {h:02}-{m:02}-{s:02}.{}",
+        f.extension()
+    )
 }
 
 /// Ruta libre en la carpeta: si ya existe (dos capturas en el mismo segundo), « (2)», « (3)»…
@@ -116,9 +125,9 @@ pub fn ruta_libre(carpeta: &Path, nombre: &str) -> PathBuf {
     if !r.exists() {
         return r;
     }
-    let base = nombre.trim_end_matches(".png");
+    let (base, ext) = nombre.rsplit_once('.').unwrap_or((nombre, "png"));
     (2..)
-        .map(|n| carpeta.join(format!("{base} ({n}).png")))
+        .map(|n| carpeta.join(format!("{base} ({n}).{ext}")))
         .find(|r| !r.exists())
         .unwrap_or(r)
 }
@@ -137,6 +146,15 @@ pub fn carpeta() -> Option<PathBuf> {
 
 /// Guarda la imagen en PNG con WIC (el codificador de Windows; sin dependencias nuevas).
 pub fn guardar_png(ruta: &Path, img: &Bgr) -> windows::core::Result<()> {
+    guardar(ruta, img, Formato::Png)
+}
+
+/// Extra: guarda en PNG o JPG (calidad por defecto de WIC) según el formato elegido.
+pub fn guardar(ruta: &Path, img: &Bgr, formato: Formato) -> windows::core::Result<()> {
+    let contenedor = match formato {
+        Formato::Png => GUID_ContainerFormatPng,
+        Formato::Jpg => GUID_ContainerFormatJpeg,
+    };
     // SAFETY: objetos COM creados aquí; WritePixels lee `alto` filas de `paso` bytes del búfer,
     // que mide exactamente eso.
     unsafe {
@@ -145,7 +163,7 @@ pub fn guardar_png(ruta: &Path, img: &Bgr) -> windows::core::Result<()> {
             CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?;
         let s = f.CreateStream()?;
         s.InitializeFromFilename(&HSTRING::from(ruta.as_os_str()), GENERIC_WRITE.0)?;
-        let e = f.CreateEncoder(&GUID_ContainerFormatPng, std::ptr::null())?;
+        let e = f.CreateEncoder(&contenedor, std::ptr::null())?;
         e.Initialize(&s, WICBitmapEncoderNoCache)?;
         let mut cuadro = None;
         let mut opciones = None;
@@ -234,7 +252,12 @@ pub fn copiar(ventana: isize, img: &Bgr, png: &[u8]) -> windows::core::Result<()
 }
 
 /// Todo el proceso (en un hilo aparte): convertir, guardar y copiar.
-pub fn hacer(c: Copia, mat: [[f32; 4]; 3], ventana: isize) -> Result<Hecha, String> {
+pub fn hacer(
+    c: Copia,
+    mat: [[f32; 4]; 3],
+    ventana: isize,
+    formato: Formato,
+) -> Result<Hecha, String> {
     let img = a_bgr(&c, &mat).ok_or(t!("capture.foto.sin_imagen"))?;
     let carpeta = carpeta().ok_or(t!("capture.foto.sin_carpeta"))?;
     std::fs::create_dir_all(&carpeta).map_err(|e| {
@@ -248,10 +271,19 @@ pub fn hacer(c: Copia, mat: [[f32; 4]; 3], ventana: isize) -> Result<Hecha, Stri
     let t = unsafe { GetLocalTime() };
     let ruta = ruta_libre(
         &carpeta,
-        &nombre(t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond),
+        &nombre_con(
+            t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, formato,
+        ),
     );
-    guardar_png(&ruta, &img).map_err(|e| t!("capture.foto.guardar_png", error = e.message()))?;
-    let copiada = match std::fs::read(&ruta) {
+    guardar(&ruta, &img, formato)
+        .map_err(|e| t!("capture.foto.guardar_png", error = e.message()))?;
+    // Al portapapeles va siempre en PNG (Discord y Chrome lo prefieren): con JPG se arma una
+    // copia PNG temporal.
+    let png = match formato {
+        Formato::Png => std::fs::read(&ruta),
+        Formato::Jpg => png_temporal(&img),
+    };
+    let copiada = match png {
         Ok(png) => match copiar(ventana, &img, &png) {
             Ok(()) => true,
             Err(e) => {
@@ -263,6 +295,15 @@ pub fn hacer(c: Copia, mat: [[f32; 4]; 3], ventana: isize) -> Result<Hecha, Stri
     };
     tracing::info!("captura: imagen guardada en {}", ruta.display());
     Ok(Hecha { ruta, copiada })
+}
+
+/// Los bytes PNG de la imagen (pasando por un archivo temporal que se borra enseguida).
+fn png_temporal(img: &Bgr) -> std::io::Result<Vec<u8>> {
+    let ruta = std::env::temp_dir().join(format!("axolot-captura-{}.png", std::process::id()));
+    guardar_png(&ruta, img).map_err(std::io::Error::other)?;
+    let bytes = std::fs::read(&ruta);
+    let _ = std::fs::remove_file(&ruta);
+    bytes
 }
 
 #[cfg(test)]

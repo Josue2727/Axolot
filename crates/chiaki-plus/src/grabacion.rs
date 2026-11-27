@@ -223,6 +223,26 @@ impl Estado {
             self.avisar(t!("plus.recording.obs_missing_no_recording"), true);
             return;
         }
+        // Extra: clips de Axolot con más de N días a la Papelera.
+        let dias_clips = crate::clips::Opciones::leer().retencion_dias;
+        if c.clips && dias_clips > 0 {
+            let tx = self.avisar.clone();
+            std::thread::spawn(move || match crate::clips::limpiar_viejos(dias_clips) {
+                Ok((0, _)) => {}
+                Ok((n, b)) => {
+                    let _ = tx.send(Aviso {
+                        texto: t!(
+                            "plus.recording.clips_retention_moved",
+                            n = n,
+                            days = dias_clips,
+                            gb = format!("{:.1}", b as f64 / 1e9)
+                        ),
+                        error: false,
+                    });
+                }
+                Err(e) => tracing::warn!("plus: clips viejos: {e}"),
+            });
+        }
         if c.retencion_dias > 0 {
             let (tx, dias) = (self.avisar.clone(), c.retencion_dias);
             std::thread::spawn(move || match crate::retencion::aplicar(dias) {
@@ -857,7 +877,15 @@ impl Estado {
         let nuevo = ultimo_clip_del_log(&log_actual()).filter(|p| Some(p) != previo.as_ref());
         if let Some(p) = nuevo {
             self.clip = None;
-            let nombre = p
+            // Extra: sonido, carpeta y nombre con el juego (Ajustes → Extras → Grabación).
+            let opciones = crate::clips::Opciones::leer();
+            if let Some(s) = opciones.sonido {
+                s.sonar();
+            }
+            let destino = crate::clips::destino(&p, &opciones, crate::clips::juego().as_deref());
+            let nombre = destino
+                .as_deref()
+                .unwrap_or(&p)
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
@@ -883,6 +911,7 @@ impl Estado {
                 std::thread::spawn(move || {
                     // OBS termina de cerrar el archivo justo después de anunciarlo.
                     std::thread::sleep(Duration::from_secs(2));
+                    let p = colocar_clip(p, destino.as_deref());
                     if let Some(s) = recortar {
                         match recorte::ultimos(&p, s) {
                             Ok(()) => tracing::info!(
@@ -952,6 +981,12 @@ impl Estado {
                     t!("plus.recording.clip_saved", duration = dur, name = nombre),
                     false,
                 );
+                // Extra: aunque no haya nada más que hacerle, se mueve o renombra (y se apunta
+                // para borrarlo por antigüedad).
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(2));
+                    colocar_clip(p, destino.as_deref());
+                });
             }
         } else if desde.elapsed() >= ESPERA_CLIP {
             self.clip = None;
@@ -1287,10 +1322,22 @@ pub fn abrir_carpeta(carpeta: &std::path::Path) -> std::io::Result<()> {
 }
 
 /// `Clip AV1_x.mp4` → `Clip AV1_x (reacción).mp4` (reintenta mientras OBS lo suelta).
+/// Extra: mueve/renombra el clip si hace falta y lo apunta como clip de Axolot.
+fn colocar_clip(p: PathBuf, destino: Option<&std::path::Path>) -> PathBuf {
+    let p = match destino {
+        Some(d) => crate::clips::colocar(&p, d),
+        None => p,
+    };
+    crate::clips::apuntar(&p);
+    p
+}
+
 fn renombrar_reaccion(p: &std::path::Path) -> PathBuf {
     let nuevo = nombre_reaccion(p);
     for _ in 0..5 {
         if std::fs::rename(p, &nuevo).is_ok() {
+            // Extra: sigue siendo un clip de Axolot (para borrarlo por antigüedad).
+            crate::clips::apuntar(&nuevo);
             return nuevo;
         }
         std::thread::sleep(Duration::from_secs(1));

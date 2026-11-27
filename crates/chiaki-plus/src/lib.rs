@@ -13,6 +13,8 @@
 pub mod calidad;
 pub mod carpetas;
 pub mod catalogo;
+// Extra: sonido, carpeta, nombre y antigüedad de los clips.
+pub mod clips;
 pub mod comprimir;
 pub mod consola;
 pub mod discord;

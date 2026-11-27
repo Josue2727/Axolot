@@ -1,0 +1,449 @@
+//! Extra: las opciones nuevas de Ajustes → Extras, todas con su interruptor:
+//!
+//! - Inicio: al abrir Axolot, despertar la consola, última sesión y acceso a Clips.
+//! - Imagen: brillo, contraste y gamma (Remote Play y visor de capturadora).
+//! - Visor de capturadora: siempre encima, escalado entero y formato de F12.
+//! - Controles: batería y vibración de los mandos que no son DualSense.
+//! - Grabación: sonido, carpeta, nombre y antigüedad de los clips.
+
+use chiaki_i18n::t;
+use chiaki_plus::clips::Sonido;
+use chiaki_settings::settings::Settings;
+use gpui::{AsyncApp, Context, PathPromptOptions, WeakEntity};
+
+use super::{action_row, info_row, select_row, slider_row, toggle_row_with, Section};
+use crate::app::AppShell;
+use crate::components::{SelectOption, ToastData, ToastKind};
+
+/// Lo que hace falta de los ajustes para dibujar las filas.
+struct Valores {
+    al_abrir: String,
+    despertar: bool,
+    ultima: bool,
+    clips_inicio: bool,
+    brillo: f64,
+    contraste: f64,
+    gamma: f64,
+    encima: bool,
+    entero: bool,
+    formato: String,
+    bateria: bool,
+    vibracion: bool,
+    fuerza: i64,
+    clip_sonido: bool,
+    clip_sonido_tipo: String,
+    carpeta: String,
+    clip_nombre: bool,
+    retencion: i64,
+}
+
+fn valores(shell: &AppShell) -> Valores {
+    let s = shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    Valores {
+        al_abrir: s.plus_al_abrir(),
+        despertar: s.plus_despertar_al_abrir(),
+        ultima: s.plus_inicio_ultima(),
+        clips_inicio: s.plus_inicio_clips(),
+        brillo: s.plus_brillo().clamp(-0.5, 0.5),
+        contraste: s.plus_contraste().clamp(0.5, 1.5),
+        gamma: s.plus_gamma().clamp(0.5, 2.0),
+        encima: s.plus_visor_encima(),
+        entero: s.plus_visor_entero(),
+        formato: s.plus_captura_formato(),
+        bateria: s.plus_bateria(),
+        vibracion: s.plus_vibracion_otros(),
+        fuerza: s.plus_vibracion_fuerza().clamp(0, 200),
+        clip_sonido: s.plus_clip_sonido(),
+        clip_sonido_tipo: s.plus_clip_sonido_tipo(),
+        carpeta: s.plus_clips_carpeta(),
+        clip_nombre: s.plus_clip_nombre(),
+        retencion: s.plus_clips_retencion().clamp(0, 365),
+    }
+}
+
+/// Redondea al paso del deslizador (evita 0.30000000000000004 en el INI).
+fn paso(v: f64, paso: f64) -> f64 {
+    (v / paso).round() * paso
+}
+
+/// «Como llega» en el valor neutro, si no el número con dos decimales.
+fn texto_ajuste(v: f64, neutro: f64) -> String {
+    if (v - neutro).abs() < 0.001 {
+        t!("settings.extras.image_as_is").to_owned()
+    } else {
+        format!("{v:.2}")
+    }
+}
+
+/// Sección «Inicio».
+pub(super) fn inicio(shell: &AppShell) -> Section {
+    let v = valores(shell);
+    let mut sec = Section::new(t!("settings.extras.section_home"));
+    sec.push(select_row(
+        "plus-al-abrir",
+        t!("settings.extras.open_on_start"),
+        Some(t!("settings.extras.open_on_start_desc")),
+        "inicio abrir arrancar al abrir start open launch capturadora capture ultima última last consola console conectar connect",
+        true,
+        vec![
+            SelectOption::new("inicio", t!("settings.extras.open_home")),
+            SelectOption::new("capturadora", t!("settings.extras.open_capture")),
+            SelectOption::new("ultima", t!("settings.extras.open_last")),
+        ],
+        match v.al_abrir.as_str() {
+            "capturadora" | "ultima" => v.al_abrir.clone(),
+            _ => "inicio".to_owned(),
+        },
+        |valor, s| s.set_plus_al_abrir(valor.to_owned()),
+    ));
+    sec.push(toggle_row_with(
+        "plus-despertar-al-abrir",
+        t!("settings.extras.wake_on_start"),
+        Some(t!("settings.extras.wake_on_start_desc")),
+        "despertar encender reposo wake rest mode standby al abrir start consola console ps5",
+        true,
+        v.despertar,
+        |on, s| s.set_plus_despertar_al_abrir(on),
+    ));
+    sec.push(toggle_row_with(
+        "plus-inicio-ultima",
+        t!("settings.extras.home_last_session"),
+        Some(t!("settings.extras.home_last_session_desc")),
+        "ultima última sesion sesión last session volver a jugar play again inicio home historial",
+        true,
+        v.ultima,
+        |on, s| s.set_plus_inicio_ultima(on),
+    ));
+    sec.push(toggle_row_with(
+        "plus-inicio-clips",
+        t!("settings.extras.home_clips"),
+        Some(t!("settings.extras.home_clips_desc")),
+        "clips carpeta folder inicio home acceso shortcut grabaciones recordings",
+        true,
+        v.clips_inicio,
+        |on, s| s.set_plus_inicio_clips(on),
+    ));
+    sec
+}
+
+/// Brillo, contraste y gamma, al final de la sección «Imagen».
+pub(super) fn imagen(shell: &AppShell, sec: &mut Section) {
+    let v = valores(shell);
+    let etiquetas =
+        "imagen image brillo brightness contraste contrast gamma color video capturadora capture";
+    sec.push(slider_row(
+        "plus-brillo",
+        t!("settings.extras.brightness"),
+        Some(t!("settings.extras.brightness_desc")),
+        etiquetas,
+        true,
+        v.brillo,
+        -0.5,
+        0.5,
+        0.05,
+        texto_ajuste(v.brillo, 0.0),
+        |x, s| {
+            s.set_plus_brillo(paso(x, 0.05));
+            crate::plus::aplicar_nitidez(s);
+        },
+    ));
+    sec.push(slider_row(
+        "plus-contraste",
+        t!("settings.extras.contrast"),
+        Some(t!("settings.extras.contrast_desc")),
+        etiquetas,
+        true,
+        v.contraste,
+        0.5,
+        1.5,
+        0.05,
+        texto_ajuste(v.contraste, 1.0),
+        |x, s| {
+            s.set_plus_contraste(paso(x, 0.05));
+            crate::plus::aplicar_nitidez(s);
+        },
+    ));
+    sec.push(slider_row(
+        "plus-gamma",
+        t!("settings.extras.gamma"),
+        Some(t!("settings.extras.gamma_desc")),
+        etiquetas,
+        true,
+        v.gamma,
+        0.5,
+        2.0,
+        0.05,
+        texto_ajuste(v.gamma, 1.0),
+        |x, s| {
+            s.set_plus_gamma(paso(x, 0.05));
+            crate::plus::aplicar_nitidez(s);
+        },
+    ));
+    let tocado = v.brillo.abs() > 0.001
+        || (v.contraste - 1.0).abs() > 0.001
+        || (v.gamma - 1.0).abs() > 0.001;
+    sec.push(action_row(
+        "plus-imagen-restablecer",
+        t!("settings.extras.image_reset"),
+        Some(t!("settings.extras.image_reset_desc")),
+        etiquetas,
+        tocado,
+        t!("settings.extras.image_reset_button"),
+        false,
+        |shell, cx| {
+            guardar(shell, cx, |s| {
+                s.set_plus_brillo(0.0);
+                s.set_plus_contraste(1.0);
+                s.set_plus_gamma(1.0);
+                crate::plus::aplicar_nitidez(s);
+            });
+        },
+    ));
+}
+
+/// Sección «Visor de capturadora».
+pub(super) fn visor(shell: &AppShell) -> Section {
+    let v = valores(shell);
+    let mut sec = Section::new(t!("settings.extras.section_viewer"));
+    sec.push(toggle_row_with(
+        "plus-visor-encima",
+        t!("settings.extras.viewer_on_top"),
+        Some(t!("settings.extras.viewer_on_top_desc")),
+        "visor capturadora capture viewer ventana window encima on top siempre always topmost",
+        true,
+        v.encima,
+        |on, s| s.set_plus_visor_encima(on),
+    ));
+    sec.push(toggle_row_with(
+        "plus-visor-entero",
+        t!("settings.extras.viewer_integer"),
+        Some(t!("settings.extras.viewer_integer_desc")),
+        "visor capturadora capture viewer escalado entero integer scaling pixel nitido nítido sharp",
+        true,
+        v.entero,
+        |on, s| s.set_plus_visor_entero(on),
+    ));
+    sec.push(select_row(
+        "plus-captura-formato",
+        t!("settings.extras.screenshot_format"),
+        Some(t!("settings.extras.screenshot_format_desc")),
+        "captura screenshot f12 foto imagen png jpg jpeg formato format",
+        true,
+        vec![
+            SelectOption::new("png", t!("settings.extras.format_png")),
+            SelectOption::new("jpg", t!("settings.extras.format_jpg")),
+        ],
+        if v.formato.trim().eq_ignore_ascii_case("jpg") {
+            "jpg"
+        } else {
+            "png"
+        },
+        |valor, s| s.set_plus_captura_formato(valor.to_owned()),
+    ));
+    sec
+}
+
+/// Batería y vibración, al final de la sección «Mando».
+pub(super) fn mando(shell: &AppShell, sec: &mut Section) {
+    let v = valores(shell);
+    sec.push(toggle_row_with(
+        "plus-bateria",
+        t!("settings.extras.battery"),
+        Some(t!("settings.extras.battery_desc")),
+        "bateria batería battery carga charge mando control controller dualsense xbox 8bitdo",
+        true,
+        v.bateria,
+        |on, s| s.set_plus_bateria(on),
+    ));
+    if v.bateria {
+        let texto = match crate::bateria::lista() {
+            Some(l) => t!("settings.extras.battery_list", list = l),
+            None => t!("settings.extras.battery_none").to_owned(),
+        };
+        sec.push(info_row(
+            &texto,
+            "bateria batería battery mando control controller",
+        ));
+    }
+    sec.push(toggle_row_with(
+        "plus-vibracion-otros",
+        t!("settings.extras.other_rumble"),
+        Some(t!("settings.extras.other_rumble_desc")),
+        "vibracion vibración rumble xbox 8bitdo mando control controller motor",
+        true,
+        v.vibracion,
+        |on, s| {
+            s.set_plus_vibracion_otros(on);
+            crate::plus::aplicar_nitidez(s);
+        },
+    ));
+    sec.push(slider_row(
+        "plus-vibracion-fuerza",
+        t!("settings.extras.other_rumble_strength"),
+        Some(t!("settings.extras.other_rumble_strength_desc")),
+        "vibracion vibración rumble fuerza strength intensidad intensity xbox 8bitdo",
+        v.vibracion,
+        v.fuerza as f64,
+        10.0,
+        200.0,
+        10.0,
+        t!("settings.extras.percent_value", n = v.fuerza),
+        |x, s| {
+            s.set_plus_vibracion_fuerza(paso(x, 10.0) as i64);
+            crate::plus::aplicar_nitidez(s);
+        },
+    ));
+}
+
+/// Sonido, carpeta, nombre y antigüedad de los clips, al final de «Grabación».
+pub(super) fn clips(shell: &AppShell, sec: &mut Section) {
+    let v = valores(shell);
+    sec.push(toggle_row_with(
+        "plus-clip-sonido",
+        t!("settings.extras.clip_sound"),
+        Some(t!("settings.extras.clip_sound_desc")),
+        "clip sonido sound aviso alerta medal guardar save",
+        true,
+        v.clip_sonido,
+        |on, s| s.set_plus_clip_sonido(on),
+    ));
+    let elegido = Sonido::de(&v.clip_sonido_tipo);
+    sec.push(select_row(
+        "plus-clip-sonido-tipo",
+        t!("settings.extras.clip_sound_kind"),
+        Some(t!("settings.extras.clip_sound_kind_desc")),
+        "clip sonido sound destello burbuja cristal flash bubble crystal",
+        v.clip_sonido,
+        Sonido::TODOS
+            .into_iter()
+            .map(|s| SelectOption::new(s.id(), chiaki_i18n::t(s.clave_nombre())))
+            .collect(),
+        elegido.id(),
+        |valor, s| {
+            s.set_plus_clip_sonido_tipo(valor.to_owned());
+            // Al elegirlo, que suene: así se compara sin buscar el botón.
+            Sonido::de(valor).sonar();
+        },
+    ));
+    sec.push(action_row(
+        "plus-clip-sonido-probar",
+        t!("settings.extras.clip_sound_test"),
+        Some(t!("settings.extras.clip_sound_test_desc")),
+        "clip sonido sound probar escuchar test play",
+        v.clip_sonido,
+        t!("settings.extras.clip_sound_test_button"),
+        false,
+        |shell, _cx| {
+            let tipo = shell
+                .backend
+                .settings()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .plus_clip_sonido_tipo();
+            Sonido::de(&tipo).sonar();
+        },
+    ));
+
+    let propia = !v.carpeta.trim().is_empty();
+    let subtitulo = if propia {
+        v.carpeta.trim().to_owned()
+    } else {
+        match chiaki_plus::obs::perfil().and_then(|p| p.carpeta) {
+            Some(c) => t!("settings.extras.clips_folder_obs", folder = c.display()),
+            None => t!("settings.extras.clips_folder_obs_unknown").to_owned(),
+        }
+    };
+    let etiquetas = "clips carpeta folder directorio directory guardar save obs grabaciones";
+    sec.push(action_row(
+        "plus-clips-carpeta",
+        t!("settings.extras.clips_folder"),
+        Some(&subtitulo),
+        etiquetas,
+        true,
+        t!("settings.extras.clips_folder_button"),
+        false,
+        elegir_carpeta,
+    ));
+    sec.push(action_row(
+        "plus-clips-carpeta-obs",
+        t!("settings.extras.clips_folder_reset"),
+        Some(t!("settings.extras.clips_folder_reset_desc")),
+        etiquetas,
+        propia,
+        t!("settings.extras.clips_folder_reset_button"),
+        false,
+        |shell, cx| guardar(shell, cx, |s| s.set_plus_clips_carpeta(String::new())),
+    ));
+    sec.push(toggle_row_with(
+        "plus-clip-nombre",
+        t!("settings.extras.clip_name"),
+        Some(t!("settings.extras.clip_name_desc")),
+        "clip nombre name juego game fecha date renombrar rename",
+        true,
+        v.clip_nombre,
+        |on, s| s.set_plus_clip_nombre(on),
+    ));
+    sec.push(slider_row(
+        "plus-clips-retencion",
+        t!("settings.extras.clips_retention"),
+        Some(t!("settings.extras.clips_retention_desc")),
+        "clips borrar viejos antiguos delete old papelera recycle bin dias días days espacio disco",
+        true,
+        v.retencion as f64,
+        0.0,
+        90.0,
+        1.0,
+        if v.retencion == 0 {
+            t!("settings.extras.retention_never").to_owned()
+        } else {
+            t!("settings.extras.retention_days", n = v.retencion)
+        },
+        |x, s| s.set_plus_clips_retencion(x.round() as i64),
+    ));
+}
+
+/// Guarda en los ajustes desde un botón y vuelve a dibujar.
+fn guardar(shell: &mut AppShell, cx: &mut Context<AppShell>, f: impl FnOnce(&mut Settings)) {
+    let r = shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .update(f);
+    if let Err(e) = r {
+        tracing::warn!("ajustes: no se pudo guardar: {e}");
+    }
+    cx.notify();
+}
+
+/// Abre el selector de carpetas de Windows y guarda la elegida.
+fn elegir_carpeta(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    let rx = cx.prompt_for_paths(PathPromptOptions {
+        files: false,
+        directories: true,
+        multiple: false,
+        prompt: Some(t!("settings.extras.clips_folder_prompt").into()),
+    });
+    cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
+        let Ok(Ok(Some(mut rutas))) = rx.await else {
+            return;
+        };
+        let Some(carpeta) = rutas.pop() else {
+            return;
+        };
+        let _ = this.update(cx, |shell, cx| {
+            let texto = carpeta.display().to_string();
+            guardar(shell, cx, |s| s.set_plus_clips_carpeta(texto.clone()));
+            shell.push_toast(
+                ToastData::new(ToastKind::Success, t!("settings.extras.clips_folder"))
+                    .message(t!("settings.extras.clips_folder_set", folder = texto)),
+                cx,
+            );
+        });
+    })
+    .detach();
+}

@@ -33,6 +33,8 @@ mod system;
 mod video;
 // Extra: Xbox Remote Play (en pruebas), dentro de Extras.
 mod xbox;
+// Extra: opciones nuevas (Inicio, imagen, visor, mandos y clips).
+mod opciones;
 
 use gpui::{
     div, px, App, Context, ElementId, FocusHandle, Global, IntoElement, InteractiveElement as _,

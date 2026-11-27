@@ -14,6 +14,7 @@ pub mod foto;
 pub mod interpolar;
 pub mod mando;
 pub mod menu;
+pub mod opciones;
 pub mod pantalla;
 // Extra: teclado → PS5 en el visor.
 pub mod teclado;

@@ -43,6 +43,22 @@ pub fn haptics_rumble(buf: &[u8], mul: u32, div: u32) -> Option<(u16, u16)> {
     Some((escala(tl), escala(tr)))
 }
 
+/// Extra: fuerza de la vibración de los mandos que no son DualSense (Xbox, 8BitDo…), en %
+/// (0 = apagada, 100 = normal, hasta 200).
+static FUERZA_OTROS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(100);
+
+/// Extra: enciende/apaga la vibración de los mandos que no son DualSense y su fuerza en %.
+pub fn set_vibracion_otros(activa: bool, fuerza: u8) {
+    let f = if activa { fuerza.min(200) } else { 0 };
+    FUERZA_OTROS.store(f, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Extra: aplica la fuerza elegida a un valor de vibración (0–255).
+pub fn escalar_otros(v: u8) -> u8 {
+    let f = u32::from(FUERZA_OTROS.load(std::sync::atomic::Ordering::Relaxed));
+    (u32::from(v) * f / 100).min(255) as u8
+}
+
 /// 16-bit-Stärken → 8-bit-Rumble-Skala von chiaki-input (`set_rumble`).
 pub fn rumble_u8((left, right): (u16, u16)) -> (u8, u8) {
     ((left >> 8) as u8, (right >> 8) as u8)
@@ -68,6 +84,19 @@ mod tests {
         assert_eq!(haptics_rumble(&buf, 1, 5), Some((4_000, 2_000)));
         assert_eq!(haptics_rumble(&buf, 5, 1), Some((u16::MAX, 50_000)));
         assert_eq!(rumble_u8((20_000, 10_000)), (78, 39));
+    }
+
+    #[test]
+    fn fuerza_de_otros_mandos() {
+        set_vibracion_otros(true, 50);
+        assert_eq!(escalar_otros(200), 100);
+        set_vibracion_otros(true, 200);
+        assert_eq!(escalar_otros(200), 255);
+        assert_eq!(escalar_otros(0), 0);
+        set_vibracion_otros(false, 100);
+        assert_eq!(escalar_otros(255), 0);
+        set_vibracion_otros(true, 100);
+        assert_eq!(escalar_otros(77), 77);
     }
 
     #[test]
