@@ -266,9 +266,9 @@ pub(crate) fn sections(
         ),
         "calidad partida completa comprimir espacio disco ligera",
         config.grabar_siempre,
-        chiaki_plus::comprimir::OPCIONES
-            .iter()
-            .map(|(c, t)| SelectOption::new(c.to_string(), *t))
+        chiaki_plus::comprimir::opciones()
+            .into_iter()
+            .map(|(c, t)| SelectOption::new(c.to_string(), t))
             .collect(),
         config.partida_calidad.to_string(),
         |v, s| {
@@ -340,7 +340,7 @@ pub(crate) fn sections(
         "discord juego gta vi fijo",
         discord,
         juego,
-        chiaki_plus::presencia::PISTA_JUEGO,
+        chiaki_plus::presencia::pista_juego(),
         cx.global_mut::<super::SettingsUiState>()
             .plus_juego_focus
             .clone(),

@@ -119,7 +119,11 @@ pub fn aviso_espacio(libre: u64, mbps: f64) -> Option<String> {
     let gb = libre as f64 / GB;
     let minutos = (libre as f64 * 8.0 / (mbps * 1_000_000.0) / 60.0).floor();
     (gb < 40.0).then(|| {
-        format!("Queda poco espacio para grabar: {gb:.0} GB (unos {minutos:.0} min de partida)")
+        chiaki_i18n::t!(
+            "plus.markers.low_disk",
+            gb = format!("{gb:.0}"),
+            min = format!("{minutos:.0}")
+        )
     })
 }
 

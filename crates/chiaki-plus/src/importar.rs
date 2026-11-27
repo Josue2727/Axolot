@@ -146,7 +146,7 @@ pub fn importar(settings: &mut Settings) -> Result<Informe, String> {
     let mut inf = Informe::default();
     let hosts = cu
         .open(format!(r"{RAIZ}\registered_hosts"))
-        .map_err(|_| "no encontré la configuración de PS-WRAP en el registro".to_string())?;
+        .map_err(|_| chiaki_i18n::t!("plus.import.not_found").to_string())?;
     let total = match hosts.get_u32("size") {
         Ok(n) => n,
         Err(_) => hosts
@@ -165,7 +165,7 @@ pub fn importar(settings: &mut Settings) -> Result<Informe, String> {
             settings.add_registered_host(h);
         } else {
             inf.avisos
-                .push(format!("consola {n} incompleta: no se importó"));
+                .push(chiaki_i18n::t!("plus.import.console_incomplete", n = n));
         }
     }
     if let Ok(k) = cu.open(format!(r"{RAIZ}\settings")) {
