@@ -1143,6 +1143,17 @@ impl StreamUiState {
         // Overlays: getippte Zeichen nicht als Gamepad-Input missbrauchen.
         let typing = self.keyboard.is_some() || self.pin.visible;
         let mut states: Vec<ControllerState> = Vec::new();
+        // Extra (chiaki-ng #894): sin «Touchpad touch» solo llega el clic del touchpad.
+        let toques = self
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .touchpad_touch_enabled();
+        let mut mando = mando;
+        if !toques {
+            chiaki_input::sin_toques(&mut mando);
+        }
         states.push(mando);
         if !typing && !self.keys.is_empty() {
             states.push(self.mapper().apply_keyboard_state(&self.keys));

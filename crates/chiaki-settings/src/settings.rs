@@ -982,6 +982,8 @@ impl Settings {
     acc_bool!(overlay_debug, set_overlay_debug, "settings/overlay_debug", false);
     acc_bool!(streamer_mode, set_streamer_mode, "settings/streamer_mode", false);
     acc_bool!(buttons_by_position, set_buttons_by_position, "settings/buttons_by_pos", false);
+    // chiaki-ng #894 / PR #896 (misma clave): sin el dedo, solo el clic del touchpad.
+    acc_bool!(touchpad_touch_enabled, set_touchpad_touch_enabled, "settings/touchpad_touch_enabled", true);
     acc_bool!(allow_joystick_background_events, set_allow_joystick_background_events, "settings/allow_joystick_background_events", true);
     acc_bool!(start_mic_unmuted, set_start_mic_unmuted, "settings/start_mic_unmuted", false);
     acc_bool!(automatic_connect, set_automatic_connect, "settings/automatic_connect", false);

@@ -26,6 +26,7 @@ pub(crate) fn sections(
     let keymap = s.controller_mapping();
     let background_events = s.allow_joystick_background_events();
     let buttons_by_pos = s.buttons_by_position();
+    let touchpad_touch = s.touchpad_touch_enabled();
     let dpad_touch = s.dpad_touch_enabled();
     let dpad_increment = s.dpad_touch_increment();
     let dpad_combos = [
@@ -141,6 +142,19 @@ pub(crate) fn sections(
         true,
         buttons_by_pos,
     ), "Position-based button mapping not implemented in the input backend"));
+    // chiaki-ng #894: hay juegos (GTA 6) que abren el mapa con solo apoyar el dedo.
+    controller.push(toggle_row(
+        "controls-touchpad-touch",
+        "Touchpad touch",
+        Some(
+            "Send the finger position on the DualSense / DualShock 4 touchpad. Turn it off \
+             if a game opens a menu or the map when you just rest a thumb on it — the \
+             touchpad click is always sent",
+        ),
+        "touchpad touch finger map click gta",
+        true,
+        touchpad_touch,
+    ));
     // Stick-Deadzone: wird live im Stream-Input-Loop auf den kombinierten
     // Controller-State angewendet (Rescale oberhalb der Zone; 0 = aus).
     controller.push(slider_row(

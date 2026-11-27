@@ -301,7 +301,11 @@ impl<T> ReorderQueue<T> {
         let (was_set, user) = {
             let entry_idx = self.idx(seq_num);
             let entry = &mut self.queue[entry_idx];
-            (entry.set, entry.user.take())
+            let was_set = entry.set;
+            // chiaki-ng 727917c0: el hueco queda libre; si no, un reenvío que
+            // llega a ese número se tomaba por duplicado y se tiraba.
+            entry.set = false;
+            (was_set, entry.user.take())
         };
         if !was_set {
             return;
@@ -382,6 +386,47 @@ mod tests {
             self.count[v] += 1;
             self.seq_num[v] = seq_num;
         }
+    }
+
+    #[test]
+    fn test_reorder_queue_drop() {
+        // chiaki-ng test/reorderqueue.c (test_reorder_queue_drop, 727917c0).
+        let record = Arc::new(Mutex::new(DropRecord::default()));
+        let mut queue = ReorderQueue::new(2, 42, SeqNumSize::Num16).unwrap();
+        let record_cb = Arc::clone(&record);
+        queue.set_drop_cb(Some(Box::new(move |seq_num, elem: u64| {
+            record_cb.lock().unwrap().drop_cb(seq_num, elem)
+        })));
+
+        queue.push(42, 0);
+        queue.push(43, 1);
+        queue.push(44, 2);
+        assert_eq!(queue.count(), 3);
+
+        // drop the head, it must not be peeked or pulled afterwards
+        queue.drop_at(0);
+        assert!(!record.lock().unwrap().failed);
+        assert_eq!(record.lock().unwrap().count[0], 1);
+        assert_eq!(record.lock().unwrap().seq_num[0], 42);
+        assert!(queue.peek(0).is_none());
+        assert!(queue.pull().is_none());
+
+        // dropping it again does nothing
+        queue.drop_at(0);
+        assert_eq!(record.lock().unwrap().count[0], 1);
+
+        // drop the tail, count shrinks to the last set element
+        queue.drop_at(2);
+        assert_eq!(record.lock().unwrap().count[2], 1);
+        assert_eq!(queue.count(), 2);
+
+        // a packet pushed into the dropped head slot is pulled, then the remaining one
+        queue.push(42, 3);
+        assert!(!record.lock().unwrap().failed);
+        assert_eq!(record.lock().unwrap().count[3], 0);
+        assert_eq!(queue.pull(), Some((42, 3)));
+        assert_eq!(queue.pull(), Some((43, 1)));
+        assert_eq!(queue.count(), 0);
     }
 
     #[test]
@@ -555,11 +600,12 @@ mod tests {
         assert!(queue.peek(0).is_none());
         assert_eq!(*dropped.lock().unwrap(), vec![(100, 11)]);
 
-        // drop_at am letzten Index reduziert count (Lücken bei 101 bleiben,
-        // sind aber nicht mehr Teil der Zählung, da 102 das Fenster-Ende war)
+        // drop_at am letzten Index reduziert count bis zum letzten gesetzten
+        // Element: 101 fehlt und 100 wurde gedroppt (chiaki-ng 727917c0: el
+        // hueco queda libre), also bleibt nichts.
         queue.drop_at(2);
         assert_eq!(*dropped.lock().unwrap(), vec![(100, 11), (102, 12)]);
-        assert_eq!(queue.count(), 1);
+        assert_eq!(queue.count(), 0);
 
         // pull liefert weiterhin nichts, da der Kopf (100) gelöscht wurde
         assert!(queue.pull().is_none());

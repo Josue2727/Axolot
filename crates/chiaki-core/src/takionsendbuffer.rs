@@ -25,8 +25,11 @@ pub const TAKION_DATA_RESEND_TIMEOUT_MS: u64 = 200;
 pub const TAKION_DATA_RESEND_WAKEUP_TIMEOUT_MS: u64 = TAKION_DATA_RESEND_TIMEOUT_MS / 2;
 /// TAKION_DATA_RESEND_TRIES_MAX
 pub const TAKION_DATA_RESEND_TRIES_MAX: u64 = 25;
-/// TAKION_SEND_BUFFER_SIZE (Slots; wird direkt übergeben, kein Exponent)
-pub const TAKION_SEND_BUFFER_SIZE: usize = 16;
+/// CHIAKI_TAKION_SEND_BUFFER_SIZE (Slots; wird direkt übergeben, kein Exponent).
+/// chiaki-ng 3e1a24dd: 1024 en vez de 16, para guardar todo lo que cabe en la
+/// ventana de la consola; con 16, una ráfaga durante pérdidas salía una sola vez
+/// y sin poder reenviarse.
+pub const TAKION_SEND_BUFFER_SIZE: usize = 1024;
 
 /// Port von `ChiakiTakionSendBufferPacket`.
 #[derive(Clone)]
@@ -328,6 +331,6 @@ mod tests {
         assert_eq!(TAKION_DATA_RESEND_TIMEOUT_MS, 200);
         assert_eq!(TAKION_DATA_RESEND_WAKEUP_TIMEOUT_MS, 100);
         assert_eq!(TAKION_DATA_RESEND_TRIES_MAX, 25);
-        assert_eq!(TAKION_SEND_BUFFER_SIZE, 16);
+        assert_eq!(TAKION_SEND_BUFFER_SIZE, 1024);
     }
 }

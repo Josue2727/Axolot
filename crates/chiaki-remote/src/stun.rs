@@ -140,18 +140,27 @@ pub fn parse_binding_response(resp: &[u8], binding_req: &[u8]) -> ChiakiResult<(
     let received = resp.len();
     let mut response_pos = STUN_HEADER_SIZE;
     // Check we can read 4 bytes of attribute data
-    while response_pos < received - 3 {
+    // (chiaki-ng 473364ad: sin restas que puedan dar la vuelta)
+    while response_pos + 4 <= received {
         let attr_type = u16::from_be_bytes([resp[response_pos], resp[response_pos + 1]]);
         let attr_length =
             u16::from_be_bytes([resp[response_pos + 2], resp[response_pos + 3]]) as usize;
         // check that the whole advertised message has been received
-        if response_pos > received - (2 + 2 + attr_length) {
+        if attr_length > received - response_pos - (2 + 2) {
             tracing::error!("remote/stun.h: Received STUN response with invalid data");
             return Err(ChiakiError::InvalidData);
         }
         if attr_type != STUN_ATTRIB_MAPPED_ADDRESS && attr_type != STUN_ATTRIB_XOR_MAPPED_ADDRESS {
-            response_pos += 2 + 2 + attr_length;
+            // attribute values are padded to a multiple of 4 bytes (chiaki-ng a7831ec0)
+            response_pos += 2 + 2 + ((attr_length + 3) & !3);
             continue;
+        }
+        if attr_length < 8 {
+            tracing::error!(
+                "remote/stun.h: Received STUN mapped address with invalid length {}",
+                attr_length
+            );
+            return Err(ChiakiError::InvalidData);
         }
 
         let xored = attr_type == STUN_ATTRIB_XOR_MAPPED_ADDRESS;
@@ -744,6 +753,27 @@ mod tests {
             parse_binding_response(&resp, &test_request()).expect("parse");
         assert_eq!(got_addr, "203.0.113.5");
         assert_eq!(got_port, 54321);
+    }
+
+    #[test]
+    fn skips_padded_attributes_and_rejects_truncated_ones() {
+        // chiaki-ng a7831ec0/473364ad: los atributos van rellenos a múltiplos de 4.
+        let base = build_test_binding_response_ipv4(&test_txid(), [198, 51, 100, 7], 4242, true);
+        let mut resp = base[..STUN_HEADER_SIZE].to_vec();
+        // Atributo desconocido (SOFTWARE, 0x8022) de 5 bytes + 3 de relleno.
+        resp.extend_from_slice(&[0x80, 0x22, 0x00, 0x05, b'a', b'b', b'c', b'd', b'e', 0, 0, 0]);
+        resp.extend_from_slice(&base[STUN_HEADER_SIZE..]);
+        let len = (resp.len() - STUN_HEADER_SIZE) as u16;
+        resp[2..4].copy_from_slice(&len.to_be_bytes());
+        let (addr, port) = parse_binding_response(&resp, &test_request()).expect("parse");
+        assert_eq!((addr.as_str(), port), ("198.51.100.7", 4242));
+
+        // Un atributo que dice ser más largo que lo recibido: error, sin pánico.
+        let mut corto = base[..STUN_HEADER_SIZE].to_vec();
+        corto.extend_from_slice(&[0x80, 0x22, 0x00, 0x40, 1, 2, 3, 4]);
+        let len = (corto.len() - STUN_HEADER_SIZE) as u16;
+        corto[2..4].copy_from_slice(&len.to_be_bytes());
+        assert!(parse_binding_response(&corto, &test_request()).is_err());
     }
 
     #[test]

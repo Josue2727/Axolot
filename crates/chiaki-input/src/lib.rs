@@ -61,10 +61,28 @@ pub fn combine_states(states: &[ControllerState]) -> ControllerState {
     out
 }
 
+/// Extra (chiaki-ng #894): quita los dedos del touchpad y deja el clic. Hay juegos
+/// que reaccionan con solo apoyar el dedo (en GTA 6 se abre el mapa).
+pub fn sin_toques(state: &mut ControllerState) {
+    for t in &mut state.touches {
+        t.id = -1;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chiaki_core::controller::{BUTTON_CROSS, BUTTON_PS};
+    use chiaki_core::controller::{BUTTON_CROSS, BUTTON_PS, BUTTON_TOUCHPAD};
+
+    #[test]
+    fn sin_toques_deja_el_clic() {
+        let mut s = ControllerState::default();
+        s.buttons = BUTTON_TOUCHPAD;
+        assert!(s.start_touch(100, 200) >= 0);
+        sin_toques(&mut s);
+        assert!(s.touches.iter().all(|t| t.id == -1));
+        assert_eq!(s.buttons, BUTTON_TOUCHPAD);
+    }
 
     #[test]
     fn combine_states_or_semantics() {

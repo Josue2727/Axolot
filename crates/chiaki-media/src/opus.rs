@@ -9,10 +9,10 @@
 //!
 //! Der C-Client nutzt den Encoder ausschließlich fürs Mikrofon
 //! (streamsession.cpp: 48 kHz, 2ch, `MICROPHONE_SAMPLES` = 480 Samples = 10 ms,
-//! `OPUS_APPLICATION_RESTRICTED_LOWDELAY`, 40-Byte-Ausgabepuffer) und setzt
-//! keine CTLs — dieses Verhalten bildet `OpusAudioEncoder` 1:1 ab. Bitsatz-/
-//! Signal-CTLs sind an der sicheren Hülle verfügbar, werden aber wie im C nicht
-//! von selbst gesetzt.
+//! `OPUS_APPLICATION_RESTRICTED_LOWDELAY`, 40-Byte-Ausgabepuffer). Seit
+//! chiaki-ng 15098e46 fija tasa constante (40 bytes por frame), sin VBR, señal
+//! «music» y sin inversión de fase: con la tasa variable de fábrica los frames
+//! de un micro bajito salían más chicos que 40 bytes y se descartaban.
 //!
 //! Concealment (Low-Latency-Verlustpfad): `audioreceiver.c` ruft bei Lücken im
 //! Jitter-Buffer `frame_cb(NULL, 0)` — chiaki_opus_decoder_frame mappt das auf
@@ -62,6 +62,8 @@ pub const OPUS_BITRATE_MAX: c_int = -1;
 pub const OPUS_SET_BITRATE_REQUEST: c_int = 4002;
 pub const OPUS_GET_BITRATE_REQUEST: c_int = 4003;
 pub const OPUS_SET_SIGNAL_REQUEST: c_int = 4024;
+pub const OPUS_SET_VBR_REQUEST: c_int = 4006;
+pub const OPUS_SET_PHASE_INVERSION_DISABLED_REQUEST: c_int = 4046;
 pub const OPUS_SIGNAL_VOICE: c_int = 3001;
 pub const OPUS_SIGNAL_MUSIC: c_int = 3002;
 
@@ -503,6 +505,20 @@ impl Encoder {
         )
     }
 
+    /// C: `opus_encoder_ctl(st, OPUS_SET_VBR, vbr)`.
+    pub fn set_vbr(&mut self, vbr: bool) -> ChiakiResult<()> {
+        self.ctl(OPUS_SET_VBR_REQUEST, c_int::from(vbr), "OPUS_SET_VBR")
+    }
+
+    /// C: `opus_encoder_ctl(st, OPUS_SET_PHASE_INVERSION_DISABLED, disabled)`.
+    pub fn set_phase_inversion_disabled(&mut self, disabled: bool) -> ChiakiResult<()> {
+        self.ctl(
+            OPUS_SET_PHASE_INVERSION_DISABLED_REQUEST,
+            c_int::from(disabled),
+            "OPUS_SET_PHASE_INVERSION_DISABLED",
+        )
+    }
+
     fn ctl(&mut self, request: c_int, value: c_int, name: &str) -> ChiakiResult<()> {
         let lib = init()?;
         let r = unsafe { (lib.api().opus_encoder_ctl)(self.ptr.as_ptr(), request, value) };
@@ -520,6 +536,15 @@ impl Drop for Encoder {
             unsafe { (lib.api().opus_encoder_destroy)(self.ptr.as_ptr()) };
         }
     }
+}
+
+/// Tasa constante con la que cada frame del micro ocupa justo 40 bytes
+/// (48 kHz y 480 muestras → 32 kbit/s).
+fn mic_bitrate(rate: u32, frame_size: u32) -> i32 {
+    if frame_size == 0 {
+        return 32_000;
+    }
+    (40 * 8 * u64::from(rate) / u64::from(frame_size)) as i32
 }
 
 /// libopus unterstützt nur 8/12/16/24/48 kHz — nächstliegende unterstützen.
@@ -662,7 +687,7 @@ impl OpusAudioEncoder {
         self.encoder = None;
         self.frame_buf.clear();
 
-        let encoder = Encoder::new(
+        let mut encoder = Encoder::new(
             header.rate,
             header.channels,
             Application::RestrictedLowdelay,
@@ -670,6 +695,17 @@ impl OpusAudioEncoder {
         .inspect_err(|_e| {
             tracing::error!("ChiakiOpusEncoder failed to initialize opus encoder");
         })?;
+
+        // chiaki-ng 15098e46: el emisor solo manda frames de 40 bytes; tasa
+        // constante que llena uno justo.
+        let configurado = encoder
+            .set_bitrate(mic_bitrate(header.rate, header.frame_size))
+            .and_then(|()| encoder.set_vbr(false))
+            .and_then(|()| encoder.set_signal(Signal::Music))
+            .and_then(|()| encoder.set_phase_inversion_disabled(true));
+        if configurado.is_err() {
+            tracing::warn!("ChiakiOpusEncoder failed to configure opus encoder");
+        }
 
         tracing::info!("ChiakiOpusEncoder initialized");
 
@@ -893,5 +929,12 @@ mod tests {
             Decoder::new(48_000, 5),
             Err(chiaki_core::ChiakiError::InvalidData)
         ));
+    }
+
+    #[test]
+    fn mic_bitrate_fills_40_bytes() {
+        assert_eq!(mic_bitrate(48_000, 480), 32_000);
+        assert_eq!(mic_bitrate(48_000, 960), 16_000);
+        assert_eq!(mic_bitrate(48_000, 0), 32_000);
     }
 }
