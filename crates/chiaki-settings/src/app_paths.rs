@@ -37,16 +37,52 @@ fn exe_dir() -> Option<PathBuf> {
     std::env::current_exe().ok()?.parent().map(|p| p.to_path_buf())
 }
 
-/// Fallback: `%APPDATA%/Chiaki-Rs` (Windows). Entspricht dem
-/// `QStandardPaths::AppDataLocation` der C++-App; der Name bewusst
-/// abweichend zur C++-Installation, damit sich die beiden nicht in die
-/// Quere kommen. Fehlt `APPDATA`, wird das Arbeitsverzeichnis benutzt
-/// (wie im C++ `QDir::currentPath()`).
+/// Fallback: `%APPDATA%/Axolot` (Windows). Entspricht dem
+/// `QStandardPaths::AppDataLocation` der C++-App. Fehlt `APPDATA`, wird
+/// das Arbeitsverzeichnis benutzt (wie im C++ `QDir::currentPath()`).
+///
+/// Axolot: antes era `%APPDATA%/Chiaki-Rs` (la de chiaki-rust). Si solo existe
+/// esa, se copia la primera vez (sin tocar la original, que puede seguir usando
+/// chiaki-rust) para no perder consolas registradas ni ajustes.
 fn fallback_app_data() -> PathBuf {
     match std::env::var("APPDATA") {
-        Ok(dir) if !dir.is_empty() => PathBuf::from(dir).join("Chiaki-Rs"),
+        Ok(dir) if !dir.is_empty() => {
+            let base = PathBuf::from(dir);
+            let nueva = base.join("Axolot");
+            let vieja = base.join("Chiaki-Rs");
+            if !nueva.exists() && vieja.is_dir() {
+                if let Err(e) = copiar_carpeta(&vieja, &nueva) {
+                    tracing::warn!("no pude copiar {} a {}: {e}", vieja.display(), nueva.display());
+                }
+            }
+            nueva
+        }
         _ => std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")),
     }
+}
+
+/// Copia una carpeta entera (a una carpeta temporal y luego la renombra, para que un corte a
+/// medias no deje una copia incompleta que parezca buena).
+fn copiar_carpeta(desde: &Path, hasta: &Path) -> std::io::Result<()> {
+    fn copiar(desde: &Path, hasta: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(hasta)?;
+        for e in std::fs::read_dir(desde)? {
+            let e = e?;
+            let destino = hasta.join(e.file_name());
+            if e.file_type()?.is_dir() {
+                copiar(&e.path(), &destino)?;
+            } else {
+                std::fs::copy(e.path(), destino)?;
+            }
+        }
+        Ok(())
+    }
+    let mut temporal = hasta.as_os_str().to_owned();
+    temporal.push(".copiando");
+    let temporal = PathBuf::from(temporal);
+    let _ = std::fs::remove_dir_all(&temporal);
+    copiar(desde, &temporal)?;
+    std::fs::rename(&temporal, hasta)
 }
 
 /// Portabler Daten-Basispfad; `data/` neben der exe wenn beschreibbar,
@@ -182,5 +218,26 @@ mod tests {
     #[test]
     fn base_path_is_absolute() {
         assert!(base_path().is_absolute(), "base_path = {:?}", base_path());
+    }
+
+    #[test]
+    fn copia_la_carpeta_vieja_entera() {
+        let raiz = std::env::temp_dir().join(format!("axolot-copia-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&raiz);
+        let vieja = raiz.join("Chiaki-Rs");
+        std::fs::create_dir_all(vieja.join("log")).unwrap();
+        std::fs::write(vieja.join("settings.ini"), "[a]
+b=1
+").unwrap();
+        std::fs::write(vieja.join("log").join("x.log"), "hola").unwrap();
+        let nueva = raiz.join("Axolot");
+        copiar_carpeta(&vieja, &nueva).unwrap();
+        assert_eq!(std::fs::read_to_string(nueva.join("settings.ini")).unwrap(), "[a]
+b=1
+");
+        assert_eq!(std::fs::read_to_string(nueva.join("log").join("x.log")).unwrap(), "hola");
+        assert!(vieja.join("settings.ini").exists(), "la original no se toca");
+        assert!(!raiz.join("Axolot.copiando").exists());
+        let _ = std::fs::remove_dir_all(&raiz);
     }
 }
