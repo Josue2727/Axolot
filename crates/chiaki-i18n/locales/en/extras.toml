@@ -182,7 +182,7 @@ tearing_desc = "With vsync off, each frame is shown as soon as it arrives (lower
 performance = "Performance priority"
 performance_desc = "Processor P-cores, no EcoQoS and a 1 ms timer (when Axolot opens)"
 straighten = "Straighten crooked sticks"
-straighten_desc = "If pushing straight makes the controller read a bit sideways (your character drifts or the camera turns by itself), Axolot straightens it near up, down, left and right. Diagonals and fine aiming don't change. How much it drifts is written to the log"
+straighten_desc_off = "Off by default: the sticks reach the PS5 exactly as you move them. Turn it on only if pushing straight makes your controller read a bit sideways (the character drifts or the camera turns by itself): Axolot then snaps the stick to up, down, left or right when it's close, at the cost of some precision when moving. How much it drifts is written to the log"
 ps5_buttons = "PS5 buttons on Xbox / 8BitDo controllers"
 ps5_buttons_desc = "Select = touchpad (tap or hold) · Select + Start = PS button · Select + Y = Create. Sony controllers don't change"
 remote_controller = "PC controller with the capture card"

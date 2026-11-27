@@ -417,7 +417,7 @@ pub(crate) fn sections(
     mando.push(toggle_row(
         "plus-enderezar",
         t!("settings.extras.straighten"),
-        Some(t!("settings.extras.straighten_desc")),
+        Some(t!("settings.extras.straighten_desc_off")),
         "mando control controller palanca stick joystick torcido desvio desvío derecha recto enderezar straighten drift calibrar calibrate 8bitdo",
         true,
         enderezar,

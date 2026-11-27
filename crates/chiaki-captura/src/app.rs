@@ -1099,6 +1099,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         if confirmar_directo.is_some_and(|t| t.elapsed() < CONFIRMAR_DIRECTO) {
                             confirmar_directo = None;
                             g.alternar_directo();
+                            if desde_menu {
+                                menu_rapido.cerrar();
+                            }
                             toast = Some(
                                 if en_marcha {
                                     t!("capture.aviso.directo_parando")
@@ -1282,6 +1285,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     // SAFETY: ventana propia.
                     let _ = unsafe { DestroyWindow(hwnd) };
                 }
+            }
+            // Elegido en el menú (clic, Enter o ✕): se cierra para seguir jugando.
+            if desde_menu && menu_rapido.abierto && menu::cierra_al_elegir(accion) {
+                menu_rapido.cerrar();
             }
             if let Some(t) = toast.filter(|_| !cfg.limpio || desde_menu) {
                 let ms = if t.chars().count() > 70 { 5000 } else { 2500 };
