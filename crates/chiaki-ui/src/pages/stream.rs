@@ -6,7 +6,9 @@
 //! Modulstruktur (Task „Modulstruktur frei, dokumentieren"):
 //! * [`state`]  — gpui-Global: Flow, Input-Loop, Stats, Aktionen.
 //! * [`connecting`] — Connecting-Sequence-Overlay (4 Stationen + Abbrechen).
-//! * [`hud`]    — Stats-Badges, VSR-Badge, Einblend-Panel.
+//! * [`hud`]    — Stats-Badges, VSR-Badge, Options-Knopf.
+//! * [`menu`]   — Extra: Schnellmenü (H / ⚙ / Select + RB), ersetzt das
+//!   Einblend-Panel.
 //! * [`dialogs`] — PIN-/Tastatur-Overlay + Trennen-Confirm.
 //! * [`fake`]   — FAKE-Mode (`CHIAKI_UI_FAKE_STREAM=1[|pin]`): NV12-
 //!   Testpattern + Fake-Telemetrie ohne Konsole.
@@ -20,6 +22,7 @@ pub(crate) mod connecting;
 pub(crate) mod dialogs;
 pub(crate) mod fake;
 pub(crate) mod hud;
+pub(crate) mod menu;
 pub mod state;
 
 pub use state::shutdown;
@@ -120,44 +123,9 @@ pub fn page(
             cx.global_mut::<StreamUiState>().toggle_panel();
         }
     });
-    let on_disconnect = cx.listener(|shell, _ev, _window, cx| {
-        dialogs::push_disconnect_confirm(shell, cx);
-    });
-    let on_goto_bed = cx.listener(|_shell, _ev, _window, cx| {
-        if cx.has_global::<StreamUiState>() {
-            cx.global_mut::<StreamUiState>().goto_bed();
-        }
-    });
-    let on_mic = cx.listener(|_shell, _ev, _window, cx| {
-        if cx.has_global::<StreamUiState>() {
-            cx.global_mut::<StreamUiState>().toggle_mic();
-        }
-    });
-    let on_zoom = cx.listener(|_shell, _ev, _window, cx| {
-        if cx.has_global::<StreamUiState>() {
-            cx.global_mut::<StreamUiState>().cycle_zoom();
-        }
-    });
-    // Extra: clip, grabar, directo y modo streamer (mismas filas que con el mando).
-    let on_clip = cx.listener(|_shell, _ev, _window, cx| {
-        if cx.has_global::<StreamUiState>() {
-            cx.global_mut::<StreamUiState>().activar_panel(0);
-        }
-    });
-    let on_grabar = cx.listener(|_shell, _ev, _window, cx| {
-        if cx.has_global::<StreamUiState>() {
-            cx.global_mut::<StreamUiState>().activar_panel(1);
-        }
-    });
-    let on_directo = cx.listener(|_shell, _ev, _window, cx| {
-        if cx.has_global::<StreamUiState>() {
-            cx.global_mut::<StreamUiState>().activar_panel(2);
-        }
-    });
-    let on_streamer = cx.listener(|_shell, _ev, _window, cx| {
-        if cx.has_global::<StreamUiState>() {
-            cx.global_mut::<StreamUiState>().activar_panel(3);
-        }
+    // Extra: el menú rápido (sus filas y el botón de cerrar manejan sus propios clics).
+    let menu_vista = (snap.panel_open && snap.stage == Stage::Streaming).then(|| {
+        menu::vista(cx.global::<StreamUiState>(), f32::from(window.viewport_size().height))
     });
     // settings/fullscreen_doubleclick: Doppelklick-Toggle nur wenn der
     // Schalter an ist (F11 wirkt unabhängig davon).
@@ -185,6 +153,13 @@ pub fn page(
             return;
         }
         let key: &str = &ev.keystroke.key;
+        // Extra: con el menú rápido abierto, una tecla sostenida solo repite el movimiento
+        // (Enter sostenido no alterna sin parar ni confirma el reposo él solo).
+        let shift = ev.keystroke.modifiers.shift;
+        if ev.is_held && menu::tragar_repeticion(cx.global::<StreamUiState>(), key, shift) {
+            cx.stop_propagation();
+            return;
+        }
         let consumed =
             cx.global_mut::<StreamUiState>().on_key_down(key, ev.keystroke.modifiers, window);
         let pending = cx.global::<StreamUiState>().refocus_pending;
@@ -305,23 +280,8 @@ pub fn page(
                 .into_any_element(),
         );
 
-        if snap.panel_open {
-            streaming_overlays.push(
-                hud::panel(
-                    &snap,
-                    hud::PanelHandlers {
-                        clip: Box::new(on_clip),
-                        grabar: Box::new(on_grabar),
-                        directo: Box::new(on_directo),
-                        streamer: Box::new(on_streamer),
-                        disconnect: Box::new(on_disconnect),
-                        goto_bed: Box::new(on_goto_bed),
-                        mic: Box::new(on_mic),
-                        zoom: Box::new(on_zoom),
-                    },
-                )
-                .into_any_element(),
-            );
+        if let Some(vista) = menu_vista {
+            streaming_overlays.push(menu::view(vista, &snap));
         }
     }
 
