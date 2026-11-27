@@ -11,6 +11,7 @@ pub mod events;
 pub mod psn;
 pub mod sessions;
 pub mod vcam;
+pub mod xbox; // Extra: Xbox Remote Play (en pruebas)
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

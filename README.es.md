@@ -70,10 +70,10 @@ Ver [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), en inglés.
 
 ### En desarrollo
 
-- **Xbox Remote Play**, basado en [Greenlight](https://github.com/unknownskl/greenlight). Ya
-  puedes iniciar sesión con tu cuenta Microsoft y ver tus consolas en Ajustes → Extras (en
-  pruebas). Después llegan el video y el control, con las mismas mejoras de imagen, clips y
-  soporte de Steam que la PS5.
+- **Xbox Remote Play**, basado en [Greenlight](https://github.com/unknownskl/greenlight) (en
+  pruebas). En Ajustes → Extras inicias sesión con tu cuenta Microsoft, ves tus consolas y con
+  **Jugar** abres el stream de tu Xbox en la misma red: video y audio, con las mismas mejoras
+  de imagen, el HUD y las grabaciones que la PS5. El control llega en la próxima fase.
 
 ## Hecho para GTA VI
 

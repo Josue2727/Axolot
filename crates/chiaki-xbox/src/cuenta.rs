@@ -4,7 +4,9 @@
 //!    [`sondear`]); su contraseña nunca pasa por Axolot;
 //! 2. token de usuario de Xbox Live con el token de Microsoft ([`token_xbl`]);
 //! 3. XSTS para `http://gssv.xboxlive.com/` ([`xsts`]);
-//! 4. token de streaming `xhome` con la región de la cuenta ([`token_stream`]).
+//! 4. token de streaming `xhome` con la región de la cuenta ([`token_stream`]);
+//! 5. al abrir una sesión, el token de transferencia que pide la consola
+//!    ([`token_transferencia`], `login.live.com` como xal-node `getMsalToken`).
 //!
 //! Microsoft entrega un refresh token nuevo cada vez: hay que guardar siempre el último
 //! ([`crate::guardado`]).
@@ -24,6 +26,9 @@ const URL_CODIGO: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.
 const URL_TOKEN: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
 const URL_USUARIO: &str = "https://user.auth.xboxlive.com/user/authenticate";
 const URL_XSTS: &str = "https://xsts.auth.xboxlive.com/xsts/authorize";
+const URL_LIVE: &str = "https://login.live.com/oauth20_token.srf";
+const ALCANCE_TRANSFERENCIA: &str =
+    "service::http://Passport.NET/purpose::PURPOSE_XBOX_CLOUD_CONSOLE_TRANSFER_TOKEN";
 const URL_STREAM_XHOME: &str = "https://xhome.gssv-play-prod.xboxlive.com/v2/login/user";
 
 /// Para el gamertag (`DisplayClaims.xui[0].gtg`).
@@ -257,12 +262,7 @@ pub fn token_stream(gssv: &Xsts) -> Result<TokenStream> {
         ("Cache-Control", "no-store, must-revalidate, no-cache"),
         ("x-gssv-client", "XboxComBrowser"),
     ];
-    let r = http::post_json(
-        URL_STREAM_XHOME,
-        &cabeceras,
-        &cuerpo,
-        "Remote Play token",
-    )?;
+    let r = http::post_json(URL_STREAM_XHOME, &cabeceras, &cuerpo, "Remote Play token")?;
     if !r.ok() {
         return Err(r.error());
     }
@@ -283,6 +283,32 @@ pub fn gamertag_de(usuario: &TokenUsuario) -> Result<String> {
     live.gamertag()
         .map(str::to_owned)
         .ok_or_else(|| Error::Formato("XSTS without gamertag".into()))
+}
+
+/// Paso 5: token de transferencia (`lpt`) para [`crate::Sesion::conectar`]. Usa el refresh token
+/// recién refrescado; el que devuelve `login.live.com` no hace falta guardarlo.
+pub fn token_transferencia(refresh_token: &str) -> Result<String> {
+    let cuerpo = format!(
+        "client_id={CLIENT_ID}&scope={}&grant_type=refresh_token&refresh_token={}",
+        codificar(ALCANCE_TRANSFERENCIA),
+        codificar(refresh_token)
+    );
+    let r = http::post_form(URL_LIVE, &cuerpo, "transfer token")?;
+    if !r.ok() {
+        return match error_oauth(&r).as_deref() {
+            Some("invalid_grant" | "interaction_required") => Err(Error::Vencido),
+            _ => Err(r.error()),
+        };
+    }
+    #[derive(Deserialize)]
+    struct Transferencia {
+        access_token: String,
+    }
+    let t: Transferencia = r.json()?;
+    if t.access_token.is_empty() {
+        return Err(Error::Formato("transfer token is empty".into()));
+    }
+    Ok(t.access_token)
 }
 
 fn error_oauth(r: &Respuesta) -> Option<String> {

@@ -112,3 +112,11 @@ regist_failed = "Échec de l'enregistrement : vérifiez le code PIN (détails d
 regist_done_line = "Console enregistrée : {name}"
 save_failed = "Impossible d'enregistrer les paramètres : {error}"
 regist_start_failed = "Impossible de lancer l'enregistrement : {error}"
+
+# Extra: Xbox Remote Play (en pruebas)
+[stream.xbox]
+closed_by_console = "La Xbox a fermé la session"
+no_data = "La Xbox n'envoie plus d'image. Vérifiez le réseau et réessayez"
+err_session = "La Xbox n'a pas pu ouvrir la session : {motivo}"
+err_timeout = "La Xbox a mis trop de temps à répondre. Vérifiez qu'elle est allumée ou en veille, puis réessayez"
+err_connection = "Impossible de se connecter à la Xbox : {error}"
