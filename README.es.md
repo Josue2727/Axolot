@@ -22,7 +22,7 @@ Es un proyecto de hobby, hecho para disfrutar más nuestros juegos. No es un pro
 oficial (ver [Aviso legal](#aviso-legal)).
 
 <p align="center">
-  <a href="docs/media/showcase.mp4"><img src="docs/media/showcase.gif" alt="Axolot en 30 segundos: inicio, visor de capturadora, menú rápido y clips" width="85%"></a>
+  <a href="docs/media/showcase-es.mp4"><img src="docs/media/showcase-es.gif" alt="Axolot en menos de un minuto: inicio, visor de capturadora, menú rápido y clips" width="85%"></a>
   <br><sub>Haz clic para ver el video completo.</sub>
 </p>
 
