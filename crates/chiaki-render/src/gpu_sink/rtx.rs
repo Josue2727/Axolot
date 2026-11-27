@@ -190,7 +190,7 @@ impl RtxSink {
 
     /// La swapchain no pudo pasar a HDR10: seguir sin HDR (y no dibujar este fotograma HDR).
     pub fn sin_hdr(&mut self) {
-        tracing::warn!("GPU-Sink: RTX Video HDR apagado: la ventana no admite HDR10");
+        tracing::warn!("GPU-Sink: RTX Video HDR off: the window does not support HDR10");
         self.sin_hdr = true;
         self.vigente = false;
         if self.activo.as_ref().is_some_and(|a| a.cfg.hdr) {
@@ -227,14 +227,14 @@ impl RtxSink {
                 match unsafe { nv::soporte(device.as_raw()) } {
                     Ok(s) if s.superresolucion || s.hdr => {
                         tracing::info!(
-                            "GPU-Sink: RTX Video disponible (superresolución: {}, HDR: {})",
+                            "GPU-Sink: RTX Video available (super resolution: {}, HDR: {})",
                             s.superresolucion,
                             s.hdr
                         );
                         self.soporte = Some(s);
                         s
                     }
-                    Ok(_) => return self.fallar("el driver no tiene RTX Video".into()),
+                    Ok(_) => return self.fallar("the driver does not support RTX Video".into()),
                     Err(e) => return self.fallar(e.to_string()),
                 }
             }
@@ -290,7 +290,7 @@ impl RtxSink {
                 match crear(device, cfg) {
                     Ok(a) => {
                         tracing::info!(
-                            "GPU-Sink: RTX Video {}×{} → {}×{} (superresolución: {}, HDR: {}, {:.1} ms)",
+                            "GPU-Sink: RTX Video {}×{} → {}×{} (super resolution: {}, HDR: {}, {:.1} ms)",
                             cfg.entrada.0,
                             cfg.entrada.1,
                             cfg.salida.0,
@@ -331,7 +331,7 @@ impl RtxSink {
     }
 
     fn fallar(&mut self, motivo: String) {
-        tracing::warn!("GPU-Sink: RTX Video apagado hasta la próxima sesión: {motivo}");
+        tracing::warn!("GPU-Sink: RTX Video off until the next session: {motivo}");
         self.estado = EstadoRtx::NoDisponible;
         self.vigente = false;
         self.activo = None;
@@ -360,19 +360,19 @@ fn crear(device: &ID3D11Device, cfg: Config) -> Result<Activo, String> {
     let mut copia = None;
     // SAFETY: descripción válida en la pila.
     unsafe { device.CreateTexture2D(&desc, None, Some(&mut copia)) }
-        .map_err(|e| format!("textura NV12: {e}"))?;
-    let copia = copia.ok_or("textura NV12 nula")?;
+        .map_err(|e| format!("NV12 texture: {e}"))?;
+    let copia = copia.ok_or("null NV12 texture")?;
     let salida = rtx.textura_salida();
     // SAFETY: la salida vive lo que `rtx`, que vive en el mismo `Activo` que la vista.
-    let tex = unsafe { ID3D11Texture2D::from_raw_borrowed(&salida) }.ok_or("salida nula")?;
+    let tex = unsafe { ID3D11Texture2D::from_raw_borrowed(&salida) }.ok_or("null output")?;
     let mut srv = None;
     // SAFETY: textura con D3D11_BIND_SHADER_RESOURCE del mismo dispositivo.
     unsafe { device.CreateShaderResourceView(tex, None, Some(&mut srv)) }
-        .map_err(|e| format!("SRV de la salida: {e}"))?;
+        .map_err(|e| format!("output SRV: {e}"))?;
     Ok(Activo {
         rtx,
         copia,
-        srv: srv.ok_or("SRV nula")?,
+        srv: srv.ok_or("null SRV")?,
         cfg,
     })
 }

@@ -312,7 +312,7 @@ impl Gpu {
             // una dedicada, la predeterminada puede ser la integrada); luego como antes.
             let elegido = chiaki_nvidia::adaptador::adaptador_preferido();
             if let Some((_, info)) = &elegido {
-                tracing::info!("captura: GPU {} (driver {})", info.nombre, info.driver());
+                tracing::info!("capture: GPU {} (driver {})", info.nombre, info.driver());
             }
             let adaptador = elegido.map(|(raw, _)| IDXGIAdapter::from_raw(raw));
             'fuera: for tipo in [
@@ -999,7 +999,7 @@ impl Pantalla {
             if admite & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT.0 as u32 == 0 {
                 return Err(windows::core::Error::new(
                     windows::Win32::Foundation::E_INVALIDARG,
-                    "la salida no admite ese espacio de color",
+                    "the output does not support that color space",
                 ));
             }
             self.rtv = None;
@@ -1011,7 +1011,7 @@ impl Pantalla {
             c3.SetColorSpace1(espacio)?;
         }
         self.hdr10 = si;
-        tracing::info!("captura: swapchain en {}", if si { "HDR10" } else { "SDR" });
+        tracing::info!("capture: swapchain in {}", if si { "HDR10" } else { "SDR" });
         self.crear_objetivos()
     }
 
@@ -1044,7 +1044,7 @@ impl Pantalla {
         if quiere != self.hdr10
             && let Err(e) = self.poner_hdr10(quiere)
         {
-            tracing::warn!("captura: no se pudo pasar la swapchain a HDR10={quiere}: {e}");
+            tracing::warn!("capture: could not switch the swapchain to HDR10={quiere}: {e}");
             if quiere {
                 self.gpu.rtx.borrow_mut().sin_hdr();
             }

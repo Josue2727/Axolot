@@ -44,12 +44,12 @@ pub fn ajustes_gpu_recomendados(s: &mut chiaki_settings::Settings) {
         s.set_nv_rtx_hdr_enabled(r.rtx_hdr());
     }
     tracing::info!(
-        "plus: ajustes de GPU recomendados: RTX Video superresolución {}, HDR {}",
+        "plus: recommended GPU settings: RTX Video super resolution {}, HDR {}",
         s.nv_rtx_vsr_enabled(),
         s.nv_rtx_hdr_enabled()
     );
     if let Err(e) = s.save() {
-        tracing::warn!("plus: no se pudieron guardar los ajustes de GPU: {e}");
+        tracing::warn!("plus: could not save the GPU settings: {e}");
     }
 }
 

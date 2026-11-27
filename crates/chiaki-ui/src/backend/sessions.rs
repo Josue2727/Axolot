@@ -585,7 +585,7 @@ fn apply_custom_resolution(settings: &Settings, profile: &mut chiaki_settings::s
     let height = pedido.1.clamp(360, 1080) as u32 & !1;
     if pedido.0 > 1920 || pedido.1 > 1080 {
         tracing::warn!(
-            "Resolución personalizada {}x{}: la PS5 transmite hasta 1920x1080, se pide {width}x{height}",
+            "Custom resolution {}x{}: the PS5 streams at most 1920x1080, requesting {width}x{height}",
             pedido.0,
             pedido.1
         );

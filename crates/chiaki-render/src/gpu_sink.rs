@@ -739,7 +739,7 @@ fn render_thread(
         let quiere_hdr = state.rtx.salida_hdr();
         if quiere_hdr != state.d3d.hdr10 {
             if let Err(err) = sys::set_hdr10(&mut state.d3d, quiere_hdr) {
-                tracing::warn!("GPU-Sink: no se pudo cambiar la swapchain a HDR10={quiere_hdr}: {err}");
+                tracing::warn!("GPU-Sink: could not switch the swapchain to HDR10={quiere_hdr}: {err}");
                 if quiere_hdr {
                     state.rtx.sin_hdr();
                 }
@@ -930,7 +930,7 @@ fn handle_d3d11_frame(
     };
     if texture_size_of(&state.nv12.texture) != Some((w, h)) {
         if let Err(err) = recreate_nv12(state, w, h) {
-            tracing::error!("GPU-Sink: NV12-Textur-Rebuild fehlgeschlagen: {err}");
+            tracing::error!("GPU-Sink: NV12 texture rebuild failed: {err}");
             std::mem::forget(src); // Leihe — kein Release.
             return false;
         }

@@ -181,7 +181,7 @@ fn dispositivo(device: *mut c_void) -> Result<ID3D11Device, Error> {
     unsafe { ID3D11Device::from_raw_borrowed(&device) }
         .cloned()
         .ok_or(Error::D3d {
-            paso: "ID3D11Device nulo",
+            paso: "null ID3D11Device",
             hr: 0,
         })
 }
@@ -332,7 +332,7 @@ impl RtxVideo {
                     .unwrap_or(false);
                 if !ok {
                     return Err(Error::Formato(format!(
-                        "conversión {:?}/{} → {}",
+                        "conversion {:?}/{} → {}",
                         cfg.formato, espacio_in.0, espacio_out.0
                     )));
                 }
@@ -472,7 +472,7 @@ impl RtxVideo {
     pub unsafe fn procesar(&mut self, entrada: *mut c_void, indice: u32) -> Result<(), Error> {
         // SAFETY: lo garantiza quien llama; se toma prestada.
         let tex = unsafe { ID3D11Texture2D::from_raw_borrowed(&entrada) }.ok_or(Error::D3d {
-            paso: "textura de entrada nula",
+            paso: "null input texture",
             hr: 0,
         })?;
         let vista = match self
@@ -617,9 +617,9 @@ pub unsafe fn superresolucion_actua(device: *mut c_void) -> Result<bool, Error> 
             d.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
             let mut s = None;
             dev.CreateTexture2D(&d, None, Some(&mut s))
-                .map_err(Error::d3d("CreateTexture2D (lectura)"))?;
+                .map_err(Error::d3d("CreateTexture2D (readback)"))?;
             let s = s.ok_or(Error::D3d {
-                paso: "CreateTexture2D (lectura)",
+                paso: "CreateTexture2D (readback)",
                 hr: 0,
             })?;
             ctx.CopyResource(&s, &r.salida);
@@ -643,7 +643,7 @@ pub unsafe fn superresolucion_actua(device: *mut c_void) -> Result<bool, Error> 
         .map(|(a, b)| u64::from(a.abs_diff(*b)))
         .sum();
     let media = dif as f64 / salidas[0].len().max(1) as f64;
-    tracing::info!("RTX Video: diferencia con y sin superresolución {media:.2} niveles");
+    tracing::info!("RTX Video: difference with and without super resolution {media:.2} levels");
     Ok(media > 0.3)
 }
 

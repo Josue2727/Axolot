@@ -190,7 +190,9 @@ impl GamepadManager {
                     Ok(Err(e)) => return Err(InputError::Gilrs(e)),
                     Err(_) => {
                         tracing::warn!(
-                            "mandos: gilrs tampoco arrancó a tiempo: Axolot sigue sin mandos                              (desconecta y vuelve a conectar el mando, o cierra Steam, y reinicia)"
+                            "controllers: gilrs did not start in time either: Axolot continues \
+                             without controllers (unplug and replug the controller, or close \
+                             Steam, and restart)"
                         );
                         None
                     }
