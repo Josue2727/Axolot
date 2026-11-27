@@ -3,6 +3,7 @@
 //! übernommen, gespeichert als Qt-KeySequence-Name via
 //! `chiaki_input::keyboard::Key::to_qt_name()`), Dpad-Touchpad, Haptics.
 
+use chiaki_i18n::t;
 use chiaki_input::keyboard::Key;
 
 use crate::app::AppShell;
@@ -40,30 +41,30 @@ pub(crate) fn sections(
     let deadzone = s.stick_deadzone();
     drop(s);
 
-    let mut keyboard_section = Section::new("Keyboard");
+    let mut keyboard_section = Section::new(t!("settings.controls.section_keyboard"));
     keyboard_section.push(toggle_row(
         "controls-keyboard-enabled",
-        "Keyboard as controller",
+        t!("settings.controls.keyboard_enabled"),
         None,
-        "keyboard keys input",
+        "keyboard keys input teclado teclas control",
         true,
         keyboard,
     ));
     keyboard_section.push(inactive(toggle_row(
         "controls-mouse-touch",
-        "Enable mouse touchpad",
-        Some("The mouse acts as the console touchpad"),
-        "mouse touchpad pointer",
+        t!("settings.controls.mouse_touch"),
+        Some(t!("settings.controls.mouse_touch_desc")),
+        "mouse touchpad pointer raton ratón panel tactil táctil",
         true,
         mouse_touch,
-    ), "Mouse-as-touchpad not ported in the Rust client"));
+    ), t!("settings.controls.mouse_touch_reason")));
     keyboard_section.push(action_row(
         "controls-reset-keys",
-        "Reset all keys",
-        Some("Restore the default keyboard mapping"),
-        "keyboard reset default",
+        t!("settings.controls.reset_keys"),
+        Some(t!("settings.controls.reset_keys_desc")),
+        "keyboard reset default teclado restablecer teclas",
         true,
-        "Reset",
+        t!("settings.controls.reset"),
         true,
         |shell, cx| {
             let settings = shell.backend.settings().clone();
@@ -76,25 +77,25 @@ pub(crate) fn sections(
             } else {
                 crate::components::ToastKind::Danger
             };
-            shell.push_toast(crate::components::ToastData::new(kind, "Keymap reset"), cx);
+            shell.push_toast(crate::components::ToastData::new(kind, t!("settings.controls.keymap_reset")), cx);
         },
     ));
 
     // Key Mapping: eine Row pro Button (Label + aktuell gedrückte Taste).
     // Klick öffnet das Capture-Overlay (nächster Tastendruck wird übernommen).
-    let mut keymap_section = Section::new("Key Mapping");
+    let mut keymap_section = Section::new(t!("settings.controls.section_keymap"));
     for (button, key) in &keymap {
         keymap_section.push(key_capture_row(*button, key));
     }
 
-    let mut controller = Section::new("Controller");
+    let mut controller = Section::new(t!("settings.controls.section_controller"));
     controller.push(inactive(action_row(
         "controls-change-mapping",
-        "Change controller mapping",
-        Some("Press buttons on the controller to capture its layout"),
-        "controller mapping sdl",
+        t!("settings.controls.change_mapping"),
+        Some(t!("settings.controls.change_mapping_desc")),
+        "controller mapping sdl control asignacion asignación botones",
         true,
-        "Start",
+        t!("settings.controls.start"),
         false,
         |_shell, cx| {
             // TODO(konsolen-agent): `beginControllerMapping`-Flow gegen
@@ -103,55 +104,51 @@ pub(crate) fn sections(
             super::push_toast(
                 cx,
                 crate::components::ToastKind::Info,
-                "Controller mapping",
-                "Will be wired up with the controller agent (backend flow still missing).",
+                t!("settings.controls.mapping_toast"),
+                t!("settings.controls.mapping_toast_msg"),
             );
         },
-    ), "Capture flow follows with the controller agent"));
+    ), t!("settings.controls.mapping_reason")));
     controller.push(inactive(action_row(
         "controls-reset-mapping",
-        "Reset controller mapping",
-        Some("Restore the default SDL mapping for the next selected controller"),
-        "controller mapping reset default",
+        t!("settings.controls.reset_mapping"),
+        Some(t!("settings.controls.reset_mapping_desc")),
+        "controller mapping reset default control restablecer asignacion asignación",
         true,
-        "Reset",
+        t!("settings.controls.reset"),
         false,
         |_shell, cx| {
             // TODO(konsolen-agent): wie oben — SDL-Mapping-Reset im Backend.
             super::push_toast(
                 cx,
                 crate::components::ToastKind::Info,
-                "Controller mapping",
-                "Will be wired up with the controller agent (backend flow still missing).",
+                t!("settings.controls.mapping_toast"),
+                t!("settings.controls.mapping_toast_msg"),
             );
         },
-    ), "Capture flow follows with the controller agent"));
+    ), t!("settings.controls.mapping_reason")));
     controller.push(inactive(toggle_row(
         "controls-background-events",
-        "Background controller events",
-        Some("Process controller input while the window is in background"),
-        "background controller input",
+        t!("settings.controls.background_events"),
+        Some(t!("settings.controls.background_events_desc")),
+        "background controller input segundo plano control",
         true,
         background_events,
-    ), "SDL hint is not set in the Rust input backend"));
+    ), t!("settings.controls.background_events_reason")));
     controller.push(inactive(toggle_row(
         "controls-buttons-by-pos",
-        "Buttons by position",
-        Some("Use buttons by physical position instead of by label (Nintendo-style)"),
-        "nintendo layout abxy",
+        t!("settings.controls.buttons_by_pos"),
+        Some(t!("settings.controls.buttons_by_pos_desc")),
+        "nintendo layout abxy botones posicion posición",
         true,
         buttons_by_pos,
-    ), "Position-based button mapping not implemented in the input backend"));
+    ), t!("settings.controls.buttons_by_pos_reason")));
     // chiaki-ng #894: hay juegos (GTA 6) que abren el mapa con solo apoyar el dedo.
     controller.push(toggle_row(
         "controls-touchpad-touch",
-        "Touchpad touch",
-        Some(
-            "Send the finger position on the DualSense / DualShock 4 touchpad. Turn it off \
-             if a game opens a menu or the map when you just rest a thumb on it — the \
-             touchpad click is always sent",
-        ),
-        "touchpad touch finger map click gta",
+        t!("settings.controls.touchpad_touch"),
+        Some(t!("settings.controls.touchpad_touch_desc")),
+        "touchpad touch finger map click gta panel tactil táctil dedo mapa clic",
         true,
         touchpad_touch,
     ));
@@ -159,43 +156,40 @@ pub(crate) fn sections(
     // Controller-State angewendet (Rescale oberhalb der Zone; 0 = aus).
     controller.push(slider_row(
         "controls-stick-deadzone",
-        "Stick deadzone",
-        Some(
-            "Analog stick deadzone in percent — inputs below are ignored, \
-             above they are rescaled (0 = off)",
-        ),
-        "deadzone stick axis analog drift",
+        t!("settings.controls.deadzone"),
+        Some(t!("settings.controls.deadzone_desc")),
+        "deadzone stick axis analog drift zona muerta palanca",
         true,
         deadzone as f64,
         0.0,
         50.0,
         1.0,
-        format!("{deadzone} % (0 = off)"),
+        t!("settings.controls.deadzone_value", n = deadzone),
         |v, s| s.set_stick_deadzone(v.round() as i64),
     ));
 
-    let mut dpad = Section::new("Dpad Touchpad Emulation");
+    let mut dpad = Section::new(t!("settings.controls.section_dpad"));
     dpad.push(inactive(toggle_row(
         "controls-dpad-touch-enabled",
-        "Dpad touchpad emulation",
-        Some("The dpad moves the touchpad cursor while the combo is held"),
-        "dpad touch cursor",
+        t!("settings.controls.dpad_touch"),
+        Some(t!("settings.controls.dpad_touch_desc")),
+        "dpad touch cursor cruceta panel tactil táctil",
         true,
         dpad_touch,
-    ), "Dpad touchpad emulation not ported"));
+    ), t!("settings.controls.dpad_reason")));
     dpad.push(inactive(slider_row(
         "controls-dpad-touch-increment",
-        "Dpad touch increment",
+        t!("settings.controls.dpad_increment"),
         None,
-        "dpad speed mm",
+        "dpad speed mm cruceta velocidad paso",
         dpad_touch,
         dpad_increment as f64,
         1.0,
         1079.0,
         1.0,
-        format!("{:.2} mm (default 0.30 mm)", dpad_increment as f64 / 100.0),
+        t!("settings.controls.dpad_increment_value", mm = format!("{:.2}", dpad_increment as f64 / 100.0)),
         |v, s| s.set_dpad_touch_increment(v.round().clamp(1.0, u16::MAX as f64) as u16),
-    ), "Dpad touchpad emulation not ported"));
+    ), t!("settings.controls.dpad_reason")));
     for (index, value) in dpad_combos.iter().enumerate() {
         let id: &'static str = match index {
             0 => "controls-dpad-touch-combo-1",
@@ -205,8 +199,8 @@ pub(crate) fn sections(
         };
         dpad.push(inactive(combo_select(
             id,
-            &format!("Dpad touch combo {}", index + 1),
-            "dpad combo controller button",
+            &t!("settings.controls.dpad_combo", n = index + 1),
+            "dpad combo controller button cruceta combinacion combinación control boton botón",
             dpad_touch,
             *value,
             move |v, s| match index {
@@ -215,23 +209,23 @@ pub(crate) fn sections(
                 2 => s.set_dpad_touch_shortcut3(v),
                 _ => s.set_dpad_touch_shortcut4(v),
             },
-        ), "Dpad touchpad emulation not ported"));
+        ), t!("settings.controls.dpad_reason")));
     }
 
-    let mut haptics = Section::new("Haptics");
+    let mut haptics = Section::new(t!("settings.controls.section_haptics"));
     haptics.push(select_row(
         "controls-rumble-intensity",
-        "Rumble haptics intensity",
+        t!("settings.controls.rumble"),
         None,
-        "rumble vibration force feedback",
+        "rumble vibration force feedback vibracion vibración",
         true,
         opts(&[
-            ("Off", "Off"),
-            ("Very weak", "Very Weak"),
-            ("Weak", "Weak"),
-            ("Normal", "Normal"),
-            ("Strong", "Strong"),
-            ("Very Strong", "Very Strong"),
+            ("Off", t!("settings.controls.rumble_off")),
+            ("Very weak", t!("settings.controls.rumble_very_weak")),
+            ("Weak", t!("settings.controls.rumble_weak")),
+            ("Normal", t!("settings.controls.rumble_normal")),
+            ("Strong", t!("settings.controls.rumble_strong")),
+            ("Very Strong", t!("settings.controls.rumble_very_strong")),
         ]),
         rumble,
         |v, s| {
@@ -247,22 +241,19 @@ pub(crate) fn sections(
     ));
     haptics.push(slider_row(
         "controls-haptic-override",
-        "True haptics intensity",
-        Some("PS5 DualSense adaptive haptics scale"),
-        "dualsense haptics adaptive",
+        t!("settings.controls.haptic"),
+        Some(t!("settings.controls.haptic_desc")),
+        "dualsense haptics adaptive vibracion vibración haptica háptica",
         true,
         haptic,
         0.0,
         2.0,
         0.1,
-        format!(
-            "{}",
-            if (haptic - 1.0).abs() < 0.011 {
-                "console setting".to_string()
-            } else {
-                format!("{} % console setting", (haptic * 100.0).round() as i64)
-            }
-        ),
+        if (haptic - 1.0).abs() < 0.011 {
+            t!("settings.controls.haptic_console").to_string()
+        } else {
+            t!("settings.controls.haptic_percent", n = (haptic * 100.0).round() as i64)
+        },
         |v, s| s.set_haptic_override((v * 10.0).round() / 10.0),
     ));
 
@@ -274,25 +265,25 @@ fn key_capture_row(button: u32, key: &str) -> SRow {
     use gpui::{div, px, IntoElement as _, ParentElement as _, Styled as _};
     use crate::components::Button;
 
-    let button_name = chiaki_settings::settings::controller_button_name(button);
+    let button_name = button_label(button);
     let key_display = Key::from_qt_name(key)
         .map(|k| k.to_qt_name())
         .unwrap_or_else(|| key.to_string());
 
     let control = Button::new(
         gpui::ElementId::Name(format!("key-capture-{button:08x}").into()),
-        format!("{key_display} \u{2014} record"),
+        t!("settings.controls.key_record", key = key_display),
     )
     .on_click(move |_: &gpui::ClickEvent, window, cx| {
         super::start_key_capture(cx, window, button);
     })
     .into_any_element();
 
-    let label = label_col(button_name, Some(&format!("Key: {key_display}")));
+    let label = label_col(button_name, Some(&t!("settings.controls.key_label", key = key_display)));
     custom_row(
         &format!("{button_name} key {key_display}"),
         None,
-        "key mapping capture",
+        "key mapping capture tecla asignar",
         true,
         div()
             .flex()
@@ -303,6 +294,44 @@ fn key_capture_row(button: u32, key: &str) -> SRow {
             .child(control)
             .into_any_element(),
     )
+}
+
+/// Nombre visible de un botón del control, traducido. Sigue la misma correspondencia que
+/// `chiaki_settings::settings::controller_button_name` (que da el nombre interno del INI,
+/// incluidas las direcciones de las palancas tal como las asigna el C++).
+pub(crate) fn button_label(button: u32) -> &'static str {
+    use chiaki_settings::settings::buttons::*;
+    match button {
+        CROSS => t!("settings.controls.button.cross"),
+        MOON => t!("settings.controls.button.moon"),
+        BOX => t!("settings.controls.button.box"),
+        PYRAMID => t!("settings.controls.button.pyramid"),
+        DPAD_LEFT => t!("settings.controls.button.dpad_left"),
+        DPAD_RIGHT => t!("settings.controls.button.dpad_right"),
+        DPAD_UP => t!("settings.controls.button.dpad_up"),
+        DPAD_DOWN => t!("settings.controls.button.dpad_down"),
+        OPTIONS => t!("settings.controls.button.options"),
+        SHARE => t!("settings.controls.button.share"),
+        TOUCHPAD => t!("settings.controls.button.touchpad"),
+        EXT_ANALOG_STICK_LEFT_X_UP => t!("settings.controls.button.left_stick_right"),
+        EXT_ANALOG_STICK_LEFT_Y_UP => t!("settings.controls.button.left_stick_up"),
+        EXT_ANALOG_STICK_RIGHT_X_UP => t!("settings.controls.button.right_stick_right"),
+        EXT_ANALOG_STICK_RIGHT_Y_UP => t!("settings.controls.button.right_stick_up"),
+        EXT_ANALOG_STICK_LEFT_X_DOWN => t!("settings.controls.button.left_stick_left"),
+        EXT_ANALOG_STICK_LEFT_Y_DOWN => t!("settings.controls.button.left_stick_down"),
+        EXT_ANALOG_STICK_RIGHT_X_DOWN => t!("settings.controls.button.right_stick_left"),
+        EXT_ANALOG_STICK_RIGHT_Y_DOWN => t!("settings.controls.button.right_stick_down"),
+        EXT_ANALOG_STICK_LEFT_X => t!("settings.controls.button.left_stick_x"),
+        EXT_ANALOG_STICK_LEFT_Y => t!("settings.controls.button.left_stick_y"),
+        EXT_ANALOG_STICK_RIGHT_X => t!("settings.controls.button.right_stick_x"),
+        EXT_ANALOG_STICK_RIGHT_Y => t!("settings.controls.button.right_stick_y"),
+        EXT_MISC1 => t!("settings.controls.button.mic"),
+        // L1, R1, L2, R2, L3, R3, PS: iguales en todos los idiomas.
+        _ => match chiaki_settings::settings::controller_button_name(button) {
+            "Unknown" => t!("settings.controls.button.unknown"),
+            name => name,
+        },
+    }
 }
 
 /// gpui-Keystroke-Key → neutrales [`Key`]-Enum (für die Keymap).

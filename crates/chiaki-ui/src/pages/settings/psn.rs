@@ -4,6 +4,8 @@
 //! Settings, das Ergebnis kommt als Toast-UiEvent zurück), Token-Verwaltung
 //! (Sign-out löscht alle vier PSN-Werte), Hole-Punching-Einstellungen.
 
+use chiaki_i18n::t;
+
 use crate::app::AppShell;
 use crate::theme;
 
@@ -22,7 +24,7 @@ pub(crate) fn sections(
     let expiry = s.psn_auth_token_expiry();
     // Extra: en modo streamer no se enseña el ID de cuenta.
     let account = if s.streamer_mode() && !s.psn_account_id().is_empty() {
-        "oculto (modo streamer)".to_owned()
+        t!("settings.psn.account_hidden").to_owned()
     } else {
         s.psn_account_id()
     };
@@ -37,21 +39,20 @@ pub(crate) fn sections(
         && !expiry.is_empty()
         && !account.is_empty();
 
-    let mut account_section = Section::new("PSN Account");
+    let mut account_section = Section::new(t!("settings.psn.section_account"));
     account_section.push(info_row_status(connected, expiry, account));
     if connected {
         account_section.push(info_row(
-            "PSN remote play streams over the internet and wakes the console from rest mode via \
-             PSN. Hole punching settings below affect this connection type.",
-            "psn remote internet wake",
+            t!("settings.psn.remote_info"),
+            "psn remote internet wake remoto encender",
         ));
         account_section.push(action_row(
             "psn-refresh-devices",
-            "Refresh PSN consoles",
-            Some("Loads the consoles of your PSN account into the Consoles page"),
-            "psn devices refresh remote",
+            t!("settings.psn.refresh_consoles"),
+            Some(t!("settings.psn.refresh_consoles_desc")),
+            "psn devices refresh remote actualizar consolas",
             true,
-            "Refresh",
+            t!("settings.psn.refresh"),
             false,
             |shell, cx| {
                 // C++ updatePsnHosts: Geräteliste in einem Thread laden;
@@ -63,7 +64,7 @@ pub(crate) fn sections(
                 shell.push_toast(
                     crate::components::ToastData::new(
                         crate::components::ToastKind::Info,
-                        "Loading PSN consoles…",
+                        t!("settings.psn.loading_consoles"),
                     ),
                     cx,
                 );
@@ -71,11 +72,11 @@ pub(crate) fn sections(
         ));
         account_section.push(action_row(
             "psn-clear-token",
-            "Clear PSN token",
-            Some("Signs out; PSN remote play will no longer work until you log in again"),
-            "psn logout token clear",
+            t!("settings.psn.clear_token"),
+            Some(t!("settings.psn.clear_token_desc")),
+            "psn logout token clear cerrar sesion sesión borrar",
             true,
-            "Sign out",
+            t!("settings.psn.sign_out"),
             true,
             |shell, cx| {
                 // Sign-out: alle vier PSN-Werte löschen (wie das C++ im
@@ -93,9 +94,9 @@ pub(crate) fn sections(
                 shell.push_toast(
                     crate::components::ToastData::new(
                         crate::components::ToastKind::Info,
-                        "PSN signed out",
+                        t!("settings.psn.signed_out"),
                     )
-                    .message("PSN token cleared."),
+                    .message(t!("settings.psn.token_cleared")),
                     cx,
                 );
             },
@@ -103,11 +104,11 @@ pub(crate) fn sections(
     } else {
         account_section.push(action_row(
             "psn-login",
-            "Log in to PSN",
-            Some("Opens the PlayStation login in a browser window"),
-            "psn login account sign",
+            t!("settings.psn.login"),
+            Some(t!("settings.psn.login_desc")),
+            "psn login account sign iniciar sesion sesión cuenta",
             true,
-            "Log in\u{2026}",
+            t!("settings.psn.login_button"),
             false,
             |shell, _cx| {
                 // wry/WebView2-Login-Flow (psn_login.rs); Tokens + Account-ID
@@ -121,39 +122,39 @@ pub(crate) fn sections(
         ));
     }
 
-    let mut holepunch = Section::new("Hole Punching (Remote Play)");
+    let mut holepunch = Section::new(t!("settings.psn.section_holepunch"));
     holepunch.push(toggle_row(
         "psn-port-guessing",
-        "Hole punching port guessing",
-        Some("Force STUN port guessing \u{2014} helps with strict routers"),
-        "stun nat port guessing",
+        t!("settings.psn.port_guessing"),
+        Some(t!("settings.psn.port_guessing_desc")),
+        "stun nat port guessing puertos adivinar router",
         true,
         port_guessing,
     ));
     holepunch.push(slider_row(
         "psn-port-guess-count",
-        "Port guess count",
+        t!("settings.psn.guess_count"),
         None,
-        "port guesses nat",
+        "port guesses nat puertos intentos",
         port_guessing,
         guess_count as f64,
         0.0,
         75.0,
         1.0,
-        format!("{guess_count} guesses (default 75)"),
+        t!("settings.psn.guess_count_value", n = guess_count),
         |v, s| s.set_port_guess_count(v.round() as i64),
     ));
     holepunch.push(slider_row(
         "psn-port-guess-sockets",
-        "Port guess socket count",
+        t!("settings.psn.socket_count"),
         None,
-        "sockets nat firewall",
+        "sockets nat firewall puertos",
         port_guessing,
         socket_count as f64,
         0.0,
         500.0,
         1.0,
-        format!("{socket_count} sockets (default 250)"),
+        t!("settings.psn.socket_count_value", n = socket_count),
         |v, s| s.set_port_guess_socket_count(v.round() as i64),
     ));
 
@@ -172,16 +173,16 @@ fn info_row_status(connected: bool, expiry: String, account: String) -> super::S
         .text_size(px(theme::SIZE_BODY))
         .text_color(theme::text_primary())
         .child(if connected {
-            "PSN account connected".to_string()
+            t!("settings.psn.connected").to_string()
         } else {
-            "No PSN account connected".to_string()
+            t!("settings.psn.not_connected").to_string()
         });
     let detail = if connected {
         let expiry_display = if expiry.is_empty() { "\u{2013}".to_string() } else { expiry };
         let account_display = if account.is_empty() { "\u{2013}".to_string() } else { account };
-        format!("Token expires: {expiry_display} \u{00B7} Account ID: {account_display}")
+        t!("settings.psn.token_detail", expiry = expiry_display, account = account_display)
     } else {
-        "Log in to enable PSN remote play and remote wake-up.".to_string()
+        t!("settings.psn.login_hint").to_string()
     };
     let detail = div()
         .text_size(px(theme::SIZE_CAPTION))
@@ -189,9 +190,9 @@ fn info_row_status(connected: bool, expiry: String, account: String) -> super::S
         .child(detail);
 
     super::custom_row(
-        "psn account status connected expiry",
+        &format!("{} {}", t!("settings.psn.connected"), t!("settings.psn.not_connected")),
         None,
-        "psn account status token expiry",
+        "psn account status token expiry connected cuenta estado conectada vence",
         true,
         div()
             .flex()

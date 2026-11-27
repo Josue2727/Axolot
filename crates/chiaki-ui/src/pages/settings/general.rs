@@ -2,6 +2,8 @@
 //! Trennen/Anhalten, Streamer-Mode, Auto-Connect/Discovery, Stream-Menü +
 //! Controller-Kombos, Diagnostics (Log-Ordner).
 
+use chiaki_i18n::t;
+
 use crate::app::AppShell;
 
 use super::{action_row, combo_select, inactive, opts, select_row, toggle_row, Section};
@@ -38,20 +40,21 @@ pub(crate) fn sections(
     let log_dir = chiaki_settings::app_paths::log_dir();
     drop(s);
 
-    let mut behaviour = Section::new("Behaviour");
+    let mut behaviour = Section::new(t!("settings.general.section_behaviour"));
     // disconnect_action: wirkt im Stream-Quit (sauberes Ende → "sleep" fährt
     // die Konsole automatisch in den Ruhemodus, "nothing" tut nichts, "ask"
     // öffnet den Trennen-Dialog per Esc) und im Trennen-Knopf des Dialogs.
     behaviour.push(select_row(
         "general-disconnect-action",
-        "Action on disconnect",
-        Some(
-            "What to do with the console when the stream is disconnected \
-             (Sleep = automatic standby on clean disconnect)",
-        ),
-        "quit sleep ask close",
+        t!("settings.general.disconnect_action"),
+        Some(t!("settings.general.disconnect_action_desc")),
+        "quit sleep ask close desconectar salir reposo preguntar cerrar",
         true,
-        opts(&[("nothing", "Do Nothing"), ("sleep", "Enter Sleep Mode"), ("ask", "Ask")]),
+        opts(&[
+            ("nothing", t!("settings.general.action_nothing")),
+            ("sleep", t!("settings.general.action_sleep")),
+            ("ask", t!("settings.general.action_ask")),
+        ]),
         disconnect,
         |v, s| {
             s.set_disconnect_action(match v {
@@ -63,11 +66,14 @@ pub(crate) fn sections(
     ));
     behaviour.push(inactive(select_row(
         "general-suspend-action",
-        "Action on suspend",
-        Some("Console behaviour when the PC suspends during a stream"),
-        "sleep pc suspend",
+        t!("settings.general.suspend_action"),
+        Some(t!("settings.general.suspend_action_desc")),
+        "sleep pc suspend suspender reposo computadora",
         true,
-        opts(&[("nothing", "Do Nothing"), ("sleep", "Enter Sleep Mode")]),
+        opts(&[
+            ("nothing", t!("settings.general.action_nothing")),
+            ("sleep", t!("settings.general.action_sleep")),
+        ]),
         suspend,
         |v, s| {
             s.set_suspend_action(match v {
@@ -75,18 +81,18 @@ pub(crate) fn sections(
                 _ => chiaki_settings::settings::SuspendAction::Nothing,
             });
         },
-    ), "Suspend hook for the stream session not implemented"));
+    ), t!("settings.general.suspend_action_reason")));
     behaviour.push(select_row(
         "general-audio-video",
-        "Audio / Video",
-        Some("Disable parts of the stream (background audio, etc.)"),
-        "mute sound picture",
+        t!("settings.general.audio_video"),
+        Some(t!("settings.general.audio_video_desc")),
+        "mute sound picture silenciar sonido imagen apagar",
         true,
         opts(&[
-            ("0", "Audio and Video Enabled"),
-            ("1", "Audio Disabled"),
-            ("2", "Video Disabled"),
-            ("3", "Audio and Video Disabled"),
+            ("0", t!("settings.general.audio_video_0")),
+            ("1", t!("settings.general.audio_video_1")),
+            ("2", t!("settings.general.audio_video_2")),
+            ("3", t!("settings.general.audio_video_3")),
         ]),
         &audio_video,
         |v, s| {
@@ -95,9 +101,9 @@ pub(crate) fn sections(
     ));
     behaviour.push(toggle_row(
         "general-streamer-mode",
-        "Streamer mode",
-        Some("Hides sensitive info (MAC addresses, console names, PINs)"),
-        "privacy hide twitch",
+        t!("settings.general.streamer_mode"),
+        Some(t!("settings.general.streamer_mode_desc")),
+        "privacy hide twitch privacidad ocultar streamer",
         true,
         streamer_mode,
     ));
@@ -111,38 +117,38 @@ pub(crate) fn sections(
     // nächsten App-Start wirksam).
     behaviour.push(toggle_row(
         "general-auto-discovery",
-        "Auto discovery",
-        Some("Discover consoles on the local network while the app is running — takes effect after app restart"),
-        "discovery broadcast network",
+        t!("settings.general.auto_discovery"),
+        Some(t!("settings.general.auto_discovery_desc")),
+        "discovery broadcast network buscar busqueda búsqueda red local",
         true,
         auto_discovery,
     ));
     behaviour.push(inactive(toggle_row(
         "general-remote-play-ask",
-        "Ask before starting Remote Play",
-        Some("Ask for confirmation before a PSN remote play session is started"),
-        "remote play confirm psn",
+        t!("settings.general.remote_play_ask"),
+        Some(t!("settings.general.remote_play_ask_desc")),
+        "remote play confirm psn confirmar preguntar",
         true,
         remote_play_ask,
-    ), "Remote play start does not ask for confirmation"));
+    ), t!("settings.general.remote_play_ask_reason")));
     behaviour.push(inactive(toggle_row(
         "general-add-steam-shortcut-ask",
-        "Offer adding a Steam shortcut",
-        Some("Offer to add the app to the Steam library after setup"),
-        "steam shortcut library",
+        t!("settings.general.steam_shortcut_ask"),
+        Some(t!("settings.general.steam_shortcut_ask_desc")),
+        "steam shortcut library acceso directo biblioteca",
         true,
         add_steam_ask,
-    ), "Steam shortcut flow is not wired up yet"));
+    ), t!("settings.general.steam_shortcut_ask_reason")));
 
-    let mut menu = Section::new("Stream Menu");
+    let mut menu = Section::new(t!("settings.general.section_stream_menu"));
     menu.push(inactive(toggle_row(
         "general-stream-menu-enabled",
-        "Stream menu shortcut enabled",
-        Some("Open the in-stream menu with a controller button combo"),
-        "overlay menu combo",
+        t!("settings.general.stream_menu_enabled"),
+        Some(t!("settings.general.stream_menu_enabled_desc")),
+        "overlay menu combo menú atajo combinacion combinación",
         true,
         stream_menu,
-    ), "In-stream menu not ported — the HUD works via keyboard/HUD button"));
+    ), t!("settings.general.stream_menu_enabled_reason")));
     for (combo, value) in menu_combos.iter().enumerate() {
         let id: &'static str = match combo {
             0 => "general-stream-menu-combo-1",
@@ -152,8 +158,8 @@ pub(crate) fn sections(
         };
         menu.push(inactive(combo_select(
             id,
-            &format!("Stream menu combo {}", combo + 1),
-            "controller button",
+            &t!("settings.general.stream_menu_combo", n = combo + 1),
+            "controller button control boton botón combinacion",
             stream_menu,
             *value,
             move |index, s| match combo {
@@ -162,17 +168,17 @@ pub(crate) fn sections(
                 2 => s.set_stream_menu_shortcut3(index),
                 _ => s.set_stream_menu_shortcut4(index),
             },
-        ), "In-stream menu not ported"));
+        ), t!("settings.general.stream_menu_combo_reason")));
     }
 
-    let mut diagnostics = Section::new("Diagnostics");
+    let mut diagnostics = Section::new(t!("settings.general.section_diagnostics"));
     diagnostics.push(action_row(
         "general-open-log-dir",
-        "Log directory",
+        t!("settings.general.log_dir"),
         Some(&log_dir.display().to_string()),
-        "logs folder files",
+        "logs folder files registros carpeta archivos",
         true,
-        "Open",
+        t!("settings.general.open"),
         false,
         move |_shell, _cx| {
             let _ = std::process::Command::new("explorer").arg(&log_dir).spawn();
