@@ -79,6 +79,33 @@ pub(crate) fn sections(
             s.set_plus_tema(v.to_string());
         },
     ));
+    // Extra: color del ajolote (la mascota en SVG, crate::mascota).
+    let mut ajolotes = vec![SelectOption::new(
+        crate::mascota::SEGUN_TEMA,
+        t!("mascot.by_theme"),
+    )];
+    ajolotes.extend(
+        crate::mascota::PELAJES
+            .iter()
+            .map(|p| SelectOption::new(p.id, chiaki_i18n::t(p.nombre))),
+    );
+    apariencia.push(select_row(
+        "plus-ajolote",
+        t!("mascot.color"),
+        Some(t!("mascot.color_desc")),
+        "ajolote axolotl mascota mascot color colour rosa azul jade lavanda dorado blanco pink blue golden white",
+        true,
+        ajolotes,
+        crate::mascota::elegido_id(),
+        |v, s| {
+            crate::mascota::usar(v);
+            s.set_plus_ajolote(if v == crate::mascota::SEGUN_TEMA {
+                String::new()
+            } else {
+                v.to_owned()
+            });
+        },
+    ));
     apariencia.push(select_row(
         "plus-fondo",
         t!("settings.extras.background"),

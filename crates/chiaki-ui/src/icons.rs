@@ -55,6 +55,11 @@ pub mod paths {
     pub const EYE_OFF: &str = "icons/eye-off.svg";
     pub const MOON: &str = "icons/moon.svg";
     pub const LOG_OUT: &str = "icons/log-out.svg";
+    // Extra: consolas genéricas (sin logos), ver `crate::consola`.
+    pub const CONSOLA_VERTICAL: &str = "icons/consola-vertical.svg";
+    pub const CONSOLA_PLANA: &str = "icons/consola-plana.svg";
+    pub const CONSOLA_CAJA: &str = "icons/consola-caja.svg";
+    pub const CONSOLA_TORRE: &str = "icons/consola-torre.svg";
 }
 
 const ICON_HOME: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>"##;
@@ -79,6 +84,12 @@ const ICON_CLOCK: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 
 const ICON_LIGHTBULB: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>"##;
 const ICON_CHEVRON_RIGHT: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>"##;
 const ICON_MORE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>"##;
+// Extra: consolas genéricas. Vertical con alas (PS5), plana en capas (PS4), caja con rejilla
+// (Xbox One) y torre (Xbox Series).
+const ICON_CONSOLA_VERTICAL: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4a2 2 0 0 1 2 2v14H8V5a2 2 0 0 1 2-2z"/><path d="M8 6.5C6 7.5 5.5 10 5.5 13s.8 5 2.5 6"/><path d="M16 6.5c2 1 2.5 3.5 2.5 6.5s-.8 5-2.5 6"/><path d="M7 22h10"/></svg>"##;
+const ICON_CONSOLA_PLANA: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14l3 4H2z"/><path d="M2 11h20l-1.5 6h-17z"/><path d="M8 9h8"/></svg>"##;
+const ICON_CONSOLA_CAJA: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14l3 4H2z"/><rect x="2" y="10" width="20" height="9" rx="1.5"/><path d="M5 13h7"/><path d="M5 16h7"/><path d="M18 14.5h.01"/></svg>"##;
+const ICON_CONSOLA_TORRE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6l3-3h8l-3 3"/><rect x="7" y="6" width="8" height="16" rx="1"/><path d="M15 6l3-3v16l-3 3"/><path d="M9.5 9h.01"/></svg>"##;
 const ICON_FOLDER: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>"##;
 
 // Extra: íconos del menú rápido del stream (Lucide, ISC, mismo trazo que los de arriba).
@@ -141,14 +152,16 @@ pub static ICONS: &[(&str, &str)] = &[
     (paths::EYE_OFF, ICON_EYE_OFF),
     (paths::MOON, ICON_MOON),
     (paths::LOG_OUT, ICON_LOG_OUT),
+    (paths::CONSOLA_VERTICAL, ICON_CONSOLA_VERTICAL),
+    (paths::CONSOLA_PLANA, ICON_CONSOLA_PLANA),
+    (paths::CONSOLA_CAJA, ICON_CONSOLA_CAJA),
+    (paths::CONSOLA_TORRE, ICON_CONSOLA_TORRE),
 ];
 
 /// Eingebettete Raster-Bilder (Prototyp-Assets): Pfad → PNG-Bytes.
 pub mod image_paths {
     pub const BG_SWOOSH: &str = "images/bg-swoosh.png";
-    pub const PS5: &str = "images/ps5.png";
-    // Extra: marca de la barra lateral (la cabeza sola; el logo con baldosa se perdía a 36 px).
-    pub const CABEZA: &str = "images/cabeza.png";
+    // Extra: el ajolote (antes ps5.png y cabeza.png) ahora es SVG según el tema: `crate::mascota`.
     // Extra: fondos de Inicio (ver `crate::fondos`).
     pub const FONDO_ATARDECER: &str = "images/fondos/atardecer.png";
     pub const FONDO_XOCHIMILCO: &str = "images/fondos/xochimilco.png";
@@ -159,14 +172,10 @@ pub mod image_paths {
 }
 
 static IMAGE_BG_SWOOSH: &[u8] = include_bytes!("../assets/bg-swoosh.png");
-static IMAGE_PS5: &[u8] = include_bytes!("../assets/ps5.png");
-static IMAGE_CABEZA: &[u8] = include_bytes!("../assets/cabeza.png");
 
 /// Alle Raster-Bilder: Pfad → PNG-Bytes.
 pub static IMAGES: &[(&str, &[u8])] = &[
     (image_paths::BG_SWOOSH, IMAGE_BG_SWOOSH),
-    (image_paths::PS5, IMAGE_PS5),
-    (image_paths::CABEZA, IMAGE_CABEZA),
     (image_paths::FONDO_ATARDECER, include_bytes!("../assets/fondos/atardecer.png")),
     (image_paths::FONDO_XOCHIMILCO, include_bytes!("../assets/fondos/xochimilco.png")),
     (image_paths::FONDO_NEON, include_bytes!("../assets/fondos/neon.png")),
@@ -176,6 +185,7 @@ pub static IMAGES: &[(&str, &[u8])] = &[
 ];
 
 /// gpui-`AssetSource`, die nur die eingebetteten Icons kennt.
+/// Extra: también arma los SVG de varios colores según el tema (`mascota/…` y `consolas/…`).
 pub struct IconAssets;
 
 impl gpui::AssetSource for IconAssets {
@@ -185,6 +195,9 @@ impl gpui::AssetSource for IconAssets {
         }
         if let Some((_, bytes)) = IMAGES.iter().find(|(p, _)| *p == path) {
             return Ok(Some(Cow::Borrowed(*bytes)));
+        }
+        if let Some(svg) = crate::mascota::cargar(path).or_else(|| crate::consola::cargar(path)) {
+            return Ok(Some(Cow::Owned(svg)));
         }
         Ok(None)
     }
@@ -234,6 +247,12 @@ mod tests {
         let home = assets.load(paths::HOME).unwrap().expect("home.svg muss existieren");
         assert!(home.starts_with(b"<svg"));
         assert!(assets.load("icons/gibt-es-nicht.svg").unwrap().is_none());
+        // Extra: los SVG según el tema también salen de aquí.
+        let ajolote = assets.load("mascota/cabeza/vice/rosa/64x40.svg").unwrap().expect("ajolote");
+        assert!(ajolote.starts_with(b"<svg"));
+        let consola = assets.load("consolas/ps4/grafito/78x112.svg").unwrap().expect("consola");
+        assert!(consola.starts_with(b"<svg"));
+        assert!(assets.load("mascota/cabeza/vice/rosa/64x40.png").unwrap().is_none());
         let listed = assets.list("icons/").unwrap();
         assert_eq!(listed.len(), ICONS.len());
     }

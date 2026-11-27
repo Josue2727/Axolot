@@ -21,10 +21,16 @@ pub mod backend;
 // Extra: aviso de batería baja de los mandos.
 mod bateria;
 pub mod components;
+// Extra: tipo de consola (PS5, PS4, Xbox) con íconos genéricos.
+pub mod consola;
 pub mod fondos;
 pub mod icons;
+// Extra: el ajolote en SVG con los colores del tema.
+pub mod mascota;
 pub mod motion;
 pub mod pages;
+// Extra: plantillas SVG de varios colores (ajolote y consolas).
+mod plantilla_svg;
 pub mod plus;
 pub mod psn_login;
 pub mod theme;

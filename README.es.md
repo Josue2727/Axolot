@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/marca/banner-es-1280x640.png" alt="Axolot: Remote Play de PS5 y visor de capturadora para Windows, hecho en Rust" width="100%">
+  <img src="docs/marca/banner-es-1280x640.png" alt="Axolot: Remote Play de PS5 y PS4, con visor de capturadora. Windows, código abierto, hecho en Rust" width="100%">
 </p>
 
 <p align="center">
@@ -308,13 +308,12 @@ Axolot es un proyecto no oficial, hecho **solo para disfrutar** más nuestros ju
 ## Hecho con IA
 
 <p align="center">
-  <img src="docs/marca/ia-es-1280x320.png" alt="Hecho con ayuda de IA: código, arte y textos con Claude Code y PhotoCraft, dirigido y probado por una persona" width="100%">
+  <img src="docs/marca/ia-es-1280x320.png" alt="Hecho con ayuda de IA: código y textos escritos con Claude Code (Anthropic), dirigido por una persona y probado en hardware real" width="100%">
 </p>
 
-Casi todo el código nuevo de Axolot, el arte y esta documentación se hicieron **con ayuda de
-IA**: [Claude Code](https://claude.com/claude-code) (Anthropic) para el código y los textos, y
-PhotoCraft para las imágenes. Una persona decidió qué hacer, lo probó en hardware real y responde
-por ello. Cada cambio está en el historial de git.
+Casi todo el código nuevo de Axolot y esta documentación se hicieron **con ayuda de IA**, con
+[Claude Code](https://claude.com/claude-code) (Anthropic). Una persona decidió qué hacer, lo
+probó en hardware real y responde por ello. Cada cambio está en el historial de git.
 
 ## Historial de estrellas
 
