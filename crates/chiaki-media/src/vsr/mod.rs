@@ -127,11 +127,16 @@ pub fn sdk_dir_resolvable(sdk_bin_dir: Option<&Path>) -> bool {
 
 /// NVIDIA-Treiber mit CUDA-Runtime vorhanden (`nvcuda.dll` ladbar)? Billiger
 /// Verfügbarkeits-Check ohne SDK-/Device-Init — VSR läuft zwingend über CUDA.
+///
+/// Extra: se mira una vez por proceso. Ajustes › Video lo pregunta en cada cuadro, y sin
+/// NVIDIA buscar la DLL por todo el PATH cuesta ~1,5 ms cada vez; el driver no aparece sin
+/// reiniciar la app.
 pub fn cuda_available() -> bool {
+    static CUDA: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     // Kurzzeitiges Laden ist unproblematisch (FreeLibrary beim Drop); nur die
     // SDK-DLLs werden bewusst geleakt (siehe `load_library`).
     // SAFETY: Dateiname ist ein konstantes String-Literal.
-    unsafe { libloading::Library::new("nvcuda.dll").is_ok() }
+    *CUDA.get_or_init(|| unsafe { libloading::Library::new("nvcuda.dll").is_ok() })
 }
 
 /// CPU-Output-Frame: **kontiguierlicher** NV12-Buffer mit exakt
