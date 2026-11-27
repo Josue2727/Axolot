@@ -67,6 +67,13 @@ Todo lo de chiaki-rust sigue ahí:
 
 Ver [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), en inglés.
 
+### En desarrollo
+
+- **Xbox Remote Play**, basado en [Greenlight](https://github.com/unknownskl/greenlight). Ya
+  puedes iniciar sesión con tu cuenta Microsoft y ver tus consolas en Ajustes → Extras (en
+  pruebas). Después llegan el video y el control, con las mismas mejoras de imagen, clips y
+  soporte de Steam que la PS5.
+
 ## Hecho para GTA VI
 
 Axolot nació para jugar, recortar y compartir partidas de **Grand Theft Auto VI** desde una PS5:
