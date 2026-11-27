@@ -338,6 +338,13 @@ impl AppShell {
                 UiEvent::Toast(toast) => {
                     self.push_toast(toast, cx);
                 }
+                UiEvent::PsnNavegador { abrir } => {
+                    // Solo lo envía la versión de Linux (en Windows el login es una WebView).
+                    #[cfg(not(windows))]
+                    crate::psn_login::abrir_dialogo_navegador(self, abrir, cx);
+                    #[cfg(windows)]
+                    let _ = abrir;
+                }
             }
         }
     }
