@@ -19,6 +19,7 @@ use windows::Win32::Foundation::{
 };
 use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
 use windows::Win32::Graphics::Direct3D::{
+    D3D_DRIVER_TYPE_UNKNOWN, // Extra: adaptador elegido
     D3D_DRIVER_TYPE_HARDWARE, D3D_FEATURE_LEVEL, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1,
     D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob, ID3DInclude,
 };
@@ -315,14 +316,25 @@ fn flags_swapchain(tearing: bool) -> u32 {
 /// SyncInterval 0 — wie der C++-Client „vsync aus" und wie gpui presentet).
 pub fn create_device_and_swapchain(hwnd: HWND, width: u32, height: u32) -> SysResult<D3d11> {
     unsafe {
-        let factory: IDXGIFactory2 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0))?;
+        // Extra: la GPU de alto rendimiento a propósito (PC con gráficos integrados y dedicada:
+        // decodificar, dibujar y RTX Video/AMF en la misma). Sin GPU de verdad, la
+        // predeterminada como antes. La swapchain se crea con la fábrica de ese adaptador.
+        let elegido = chiaki_nvidia::adaptador::adaptador_preferido();
+        let adaptador = elegido.as_ref().map(|(raw, _)| IDXGIAdapter::from_raw(*raw));
+        if let Some((_, info)) = &elegido {
+            tracing::info!("GPU-Sink: GPU {} (driver {})", info.nombre, info.driver());
+        }
+        let factory: IDXGIFactory2 = match &adaptador {
+            Some(a) => a.GetParent()?,
+            None => CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0))?,
+        };
         let mut device: Option<ID3D11Device> = None;
         let mut context: Option<ID3D11DeviceContext> = None;
         let levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0];
         let mut feature_level = D3D_FEATURE_LEVEL(0);
         D3D11CreateDevice(
-            None::<&IDXGIAdapter>,
-            D3D_DRIVER_TYPE_HARDWARE,
+            adaptador.as_ref(),
+            if adaptador.is_some() { D3D_DRIVER_TYPE_UNKNOWN } else { D3D_DRIVER_TYPE_HARDWARE },
             HMODULE::default(),
             D3D11_CREATE_DEVICE_BGRA_SUPPORT,
             Some(&levels),
