@@ -193,7 +193,7 @@ fn decodificar_png(bytes: &[u8]) -> usize {
     let mut lector = d.read_info().expect("PNG válido");
     let mut buf = vec![0; lector.output_buffer_size()];
     let info = lector.next_frame(&mut buf).expect("cuadro PNG");
-    for px in buf[..info.buffer_size()].chunks_exact_mut(4) {
+    for px in buf[..info.buffer_size()].as_chunks_mut::<4>().0 {
         px.swap(0, 2);
     }
     info.buffer_size()
