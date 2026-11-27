@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
-//! Grabación continua con OBS mientras hay stream, búfer de clips (F9 = últimos 30 s) y
+//! Grabación de la partida con OBS (opcional), clips de la duración elegida (el búfer de OBS
+//! guarda los últimos [`BUFER_SEGUNDOS`] en RAM y el clip se recorta, ver [`crate::recorte`]) y
 //! versión vertical automática. Todo en un hilo propio: la interfaz solo manda órdenes y
 //! recoge avisos para sus toasts.
 
@@ -11,6 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::marcas::{self, Origen};
 use crate::obs::{self, Accion, Escena, Perfil, Via, ESCENA_CHIAKI};
+use crate::recorte;
 use crate::vertical::{self, Audio, Destino, Encuadre};
 
 /// Qué hacer en esta sesión (se lee de los ajustes al conectar).
@@ -47,7 +49,8 @@ pub fn idioma_de(s: &str) -> &'static str {
 impl Default for Config {
     fn default() -> Self {
         Config {
-            grabar_siempre: true,
+            // Solo clips: las partidas completas llenaban el disco (300 GB en un mes).
+            grabar_siempre: false,
             clips: true,
             vertical: true,
             encuadre: Encuadre::POR_DEFECTO,
@@ -71,7 +74,8 @@ pub struct Aviso {
 enum Orden {
     Inicio(Config),
     Fin,
-    Clip(Origen),
+    /// Clip de los últimos `u32` segundos.
+    Clip(Origen, u32),
     /// Menú rápido: empezar o parar la grabación de la partida.
     AlternarGrabacion,
     /// Cierre de la app: parar ya lo nuestro y avisar al terminar.
@@ -83,6 +87,14 @@ const GRACIA: Duration = Duration::from_secs(8);
 const ESPERA_CLIP: Duration = Duration::from_secs(15);
 /// Tasa aproximada del perfil «Grabacion AV1» (para estimar minutos de disco).
 const MBPS_GRABACION: f64 = 28.0;
+/// Lo que guarda el búfer de repetición de OBS (en RAM, no en disco): el clip más largo.
+pub const BUFER_SEGUNDOS: u32 = 300;
+/// Memoria del búfer: 5 min a ~28 Mbps son ~1 GB; el resto es margen para escenas movidas.
+const BUFER_MB: u32 = 2048;
+/// Clips de F9 en el stream y automáticos (reacciones): como antes.
+pub const CLIP_POR_DEFECTO: u32 = 30;
+/// Lo que ofrece el visor de la capturadora al pulsar F9.
+pub const DURACIONES: [u32; 5] = [15, 30, 60, 120, 300];
 
 pub struct Grabacion {
     tx: Sender<Orden>,
@@ -120,8 +132,9 @@ struct Estado {
     bufer_mio: bool,
     parar_en: Option<Instant>,
     grabando: Arc<AtomicU8>,
-    /// Clip pedido: momento, último clip conocido antes de pedirlo y quién lo pidió.
-    clip: Option<(Instant, Option<PathBuf>, Origen)>,
+    /// Clip pedido: momento, último clip conocido antes de pedirlo, quién lo pidió y cuántos
+    /// segundos quiere.
+    clip: Option<(Instant, Option<PathBuf>, Origen, u32)>,
     /// El atajo del clip salió con una ventana de administrador delante (UIPI).
     clip_bloqueado: bool,
     /// Desde cuándo graba (si la grabación la empezamos nosotros).
@@ -173,6 +186,9 @@ impl Estado {
         }
         self.perfil = obs::perfil();
         if !obs::corriendo() {
+            if c.clips {
+                self.preparar_bufer();
+            }
             if !obs::escena_instalada(&self.escena) {
                 match obs::instalar(&self.escena) {
                     Ok(r) => tracing::info!(
@@ -189,18 +205,14 @@ impl Estado {
                     self.grabacion_mia = c.grabar_siempre;
                     self.empezo_grabacion();
                     self.bufer_mio = c.clips;
-                    let s = self
-                        .perfil
-                        .as_ref()
-                        .and_then(|p| p.segundos_bufer)
-                        .unwrap_or(30);
+                    let s = recorte::duracion(self.segundos_bufer());
                     self.avisar(
                         match (c.grabar_siempre, c.clips) {
                             (true, true) => {
-                                format!("Grabando la partida · F9 guarda los últimos {s} s")
+                                format!("Grabando la partida · F9 guarda un clip (hasta {s})")
                             }
                             (true, false) => "Grabando la partida".to_owned(),
-                            _ => format!("Clips listos: F9 guarda los últimos {s} s"),
+                            _ => format!("Clips listos: F9 guarda un clip (hasta {s})"),
                         },
                         false,
                     );
@@ -255,6 +267,29 @@ impl Estado {
         }
     }
 
+    /// Lo que guarda el búfer de OBS según su perfil.
+    fn segundos_bufer(&self) -> u32 {
+        self.perfil
+            .as_ref()
+            .and_then(|p| p.segundos_bufer)
+            .unwrap_or(CLIP_POR_DEFECTO)
+    }
+
+    /// Con OBS cerrado: que el búfer guarde hasta [`BUFER_SEGUNDOS`] (OBS lo lee al abrir).
+    fn preparar_bufer(&mut self) {
+        match obs::asegurar_bufer(BUFER_SEGUNDOS, BUFER_MB) {
+            Ok(true) => {
+                tracing::info!(
+                    "plus: búfer de clips de OBS a {} ({BUFER_MB} MB de RAM como mucho)",
+                    recorte::duracion(BUFER_SEGUNDOS)
+                );
+                self.perfil = obs::perfil();
+            }
+            Ok(false) => {}
+            Err(e) => tracing::warn!("plus: no pude ampliar el búfer de OBS: {e}"),
+        }
+    }
+
     /// Grabación de una sesión anterior que sigue en marcha: las marcas cuentan desde que
     /// se creó su archivo.
     fn retomar_grabacion(&mut self) {
@@ -300,13 +335,7 @@ impl Estado {
         let Some(carpeta) = self.perfil.as_ref().and_then(|p| p.carpeta.clone()) else {
             return;
         };
-        let antes = Duration::from_secs(
-            self.perfil
-                .as_ref()
-                .and_then(|p| p.segundos_bufer)
-                .unwrap_or(30)
-                .into(),
-        ) / 2;
+        let antes = Duration::from_secs(CLIP_POR_DEFECTO.into()) / 2;
         let desde = desde - Duration::from_secs(10);
         match marcas::grabacion_de(&carpeta, desde) {
             Some(video) => {
@@ -462,6 +491,9 @@ impl Estado {
             self.perfil = obs::perfil();
         }
         if !obs::corriendo() {
+            if self.config.clips {
+                self.preparar_bufer();
+            }
             match obs::abrir(&self.escena, true, self.config.clips) {
                 Ok(()) => {
                     self.obs_mio = true;
@@ -500,7 +532,7 @@ impl Estado {
         }
     }
 
-    fn pedir_clip(&mut self, origen: Origen) {
+    fn pedir_clip(&mut self, origen: Origen, segundos: u32) {
         if !obs::corriendo() {
             self.avisar("Clips: OBS no está abierto", true);
             return;
@@ -522,22 +554,29 @@ impl Estado {
             }
             v => self.clip_bloqueado = v == Via::Bloqueada,
         }
-        self.clip = Some((Instant::now(), previo, origen));
+        self.clip = Some((Instant::now(), previo, origen, segundos));
         if let Some(d) = self.grabando_desde {
             let t = SystemTime::now().duration_since(d).unwrap_or_default();
             self.marcas.push((t, origen));
         }
+        let bufer = self.segundos_bufer();
         self.avisar(
             match origen {
-                Origen::Manual => "Guardando clip…",
-                Origen::Reaccion => "¡Momento! Guardando clip automático…",
+                Origen::Manual if segundos > bufer => format!(
+                    "Guardando clip ({}: OBS ya estaba abierto con ese búfer; \
+                     la próxima vez llega a {})",
+                    recorte::duracion(bufer),
+                    recorte::duracion(BUFER_SEGUNDOS)
+                ),
+                Origen::Manual => format!("Guardando los últimos {}…", recorte::duracion(segundos)),
+                Origen::Reaccion => "¡Momento! Guardando clip automático…".to_owned(),
             },
             false,
         );
     }
 
     fn revisar_clip(&mut self) {
-        let Some((desde, previo, origen)) = self.clip.clone() else {
+        let Some((desde, previo, origen, segundos)) = self.clip.clone() else {
             return;
         };
         let nuevo = ultimo_clip_del_log(&log_actual()).filter(|p| Some(p) != previo.as_ref());
@@ -548,12 +587,17 @@ impl Estado {
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
             let vertical = self.config.vertical;
-            if origen == Origen::Reaccion || vertical {
+            // El búfer guarda más de lo pedido: el clip se queda con sus últimos segundos.
+            let recortar = (segundos < self.segundos_bufer()).then_some(segundos);
+            let dur = recorte::duracion(segundos.min(self.segundos_bufer()));
+            if origen == Origen::Reaccion || vertical || recortar.is_some() {
                 self.avisar(
                     if vertical {
-                        format!("Clip guardado: {nombre} · preparando versiones TikTok y YouTube")
+                        format!(
+                            "Clip de {dur} guardado: {nombre} · preparando versiones TikTok y YouTube"
+                        )
                     } else {
-                        format!("Clip guardado: {nombre}")
+                        format!("Clip de {dur} guardado: {nombre}")
                     },
                     false,
                 );
@@ -562,6 +606,23 @@ impl Estado {
                 std::thread::spawn(move || {
                     // OBS termina de cerrar el archivo justo después de anunciarlo.
                     std::thread::sleep(Duration::from_secs(2));
+                    if let Some(s) = recortar {
+                        match recorte::ultimos(&p, s) {
+                            Ok(()) => tracing::info!(
+                                "plus: clip recortado a los últimos {}",
+                                recorte::duracion(s)
+                            ),
+                            Err(e) => {
+                                tracing::warn!("plus: {e}");
+                                let _ = tx.send(Aviso {
+                                    texto: "No pude recortar el clip: queda con todo el búfer \
+                                            (detalle en el log)"
+                                        .into(),
+                                    error: true,
+                                });
+                            }
+                        }
+                    }
                     // Los automáticos llevan «(reacción)» en el nombre, para revisarlos.
                     let p = if origen == Origen::Reaccion {
                         renombrar_reaccion(&p)
@@ -612,7 +673,7 @@ impl Estado {
                     let _ = tx.send(aviso_versiones(v.is_ok(), y.is_ok(), srt.is_some()));
                 });
             } else {
-                self.avisar(format!("Clip guardado: {nombre}"), false);
+                self.avisar(format!("Clip de {dur} guardado: {nombre}"), false);
             }
         } else if desde.elapsed() >= ESPERA_CLIP {
             self.clip = None;
@@ -671,7 +732,7 @@ impl Grabacion {
                                 e.parar_en = Some(Instant::now() + GRACIA);
                             }
                         }
-                        Ok(Orden::Clip(o)) => e.pedir_clip(o),
+                        Ok(Orden::Clip(o, s)) => e.pedir_clip(o, s),
                         Ok(Orden::AlternarGrabacion) => {
                             e.alternar_grabacion();
                             // Tras pulsar, el registro de OBS tarda: no pisar el estado nuevo.
@@ -723,9 +784,15 @@ impl Grabacion {
         let _ = self.tx.send(Orden::Fin);
     }
 
-    /// F9.
+    /// F9 en el stream: los últimos [`CLIP_POR_DEFECTO`] segundos.
     pub fn guardar_clip(&self) {
-        let _ = self.tx.send(Orden::Clip(Origen::Manual));
+        self.guardar_clip_de(CLIP_POR_DEFECTO);
+    }
+
+    /// F9 en el visor: los últimos `segundos` (hasta [`BUFER_SEGUNDOS`]).
+    pub fn guardar_clip_de(&self, segundos: u32) {
+        let s = segundos.clamp(1, BUFER_SEGUNDOS);
+        let _ = self.tx.send(Orden::Clip(Origen::Manual, s));
     }
 
     /// Menú rápido: empezar o parar la grabación.
@@ -757,7 +824,9 @@ impl Grabacion {
 
     /// Momento automático (reacción).
     pub fn guardar_momento(&self) {
-        let _ = self.tx.send(Orden::Clip(Origen::Reaccion));
+        let _ = self
+            .tx
+            .send(Orden::Clip(Origen::Reaccion, CLIP_POR_DEFECTO));
     }
 
     /// Al cerrar la app: detiene la grabación/búfer que abrimos y cierra OBS si lo abrimos
@@ -924,7 +993,10 @@ mod tests {
     #[test]
     fn configuracion_por_defecto() {
         let c = Config::default();
-        assert!(c.grabar_siempre && c.clips && c.vertical);
+        assert!(!c.grabar_siempre, "sin partidas completas: solo clips");
+        assert!(c.clips && c.vertical);
+        assert!(DURACIONES.iter().all(|&d| d <= BUFER_SEGUNDOS));
+        assert!(DURACIONES.contains(&CLIP_POR_DEFECTO));
         assert_eq!(c.audio, Audio::JuegoMicro);
         // TikTok a pantalla completa, sin bandas.
         assert_eq!(c.encuadre, Encuadre::Recorte);

@@ -298,15 +298,112 @@ pub fn perfil_de(t: &str) -> Perfil {
     }
 }
 
+fn ruta_perfil() -> PathBuf {
+    carpeta_obs()
+        .join(r"basic\profiles")
+        .join(PERFIL_DIR)
+        .join("basic.ini")
+}
+
 pub fn perfil() -> Option<Perfil> {
-    std::fs::read_to_string(
-        carpeta_obs()
-            .join(r"basic\profiles")
-            .join(PERFIL_DIR)
-            .join("basic.ini"),
-    )
-    .ok()
-    .map(|t| perfil_de(&t))
+    std::fs::read_to_string(ruta_perfil())
+        .ok()
+        .map(|t| perfil_de(&t))
+}
+
+/// `texto` con `clave=valor` en `[seccion]`: cambia la línea si ya está, si no la añade al
+/// final de la sección (o la sección al final). Respeta BOM, saltos de línea y el resto.
+pub fn fijar_ini(texto: &str, seccion: &str, clave: &str, valor: &str) -> String {
+    let (bom, cuerpo) = match texto.strip_prefix('\u{feff}') {
+        Some(r) => ("\u{feff}", r),
+        None => ("", texto),
+    };
+    let nl = if cuerpo.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut lineas: Vec<String> = cuerpo.lines().map(str::to_owned).collect();
+    let nueva = format!("{clave}={valor}");
+    let cabecera = format!("[{seccion}]");
+    match lineas.iter().position(|l| l.trim() == cabecera) {
+        Some(ini) => {
+            let fin = lineas[ini + 1..]
+                .iter()
+                .position(|l| l.trim().starts_with('['))
+                .map_or(lineas.len(), |i| ini + 1 + i);
+            let existente = (ini + 1..fin).find(|&i| {
+                lineas[i]
+                    .trim()
+                    .split_once('=')
+                    .is_some_and(|(k, _)| k == clave)
+            });
+            match existente {
+                Some(i) => lineas[i] = nueva,
+                None => {
+                    // Tras la última línea con algo de la sección (las vacías separan).
+                    let ultima = (ini..fin)
+                        .rev()
+                        .find(|&i| !lineas[i].trim().is_empty())
+                        .unwrap_or(ini);
+                    lineas.insert(ultima + 1, nueva);
+                }
+            }
+        }
+        None => {
+            if lineas.last().is_some_and(|l| !l.trim().is_empty()) {
+                lineas.push(String::new());
+            }
+            lineas.push(cabecera);
+            lineas.push(nueva);
+        }
+    }
+    let mut t = lineas.join(nl);
+    if cuerpo.is_empty() || cuerpo.ends_with('\n') {
+        t.push_str(nl);
+    }
+    format!("{bom}{t}")
+}
+
+/// Perfil con el búfer de repetición de al menos `segundos` y `mb` de memoria.
+pub fn con_bufer(t: &str, segundos: u32, mb: u32) -> String {
+    let avanzado = ini(t, "Output", "Mode").as_deref() == Some("Advanced");
+    let sal = if avanzado { "AdvOut" } else { "SimpleOutput" };
+    let actual = |t: &str, k: &str| -> u32 {
+        ini(t, sal, k)
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(0)
+    };
+    let mut t = t.to_owned();
+    if actual(&t, "RecRBTime") < segundos {
+        t = fijar_ini(&t, sal, "RecRBTime", &segundos.to_string());
+    }
+    if actual(&t, "RecRBSize") < mb {
+        t = fijar_ini(&t, sal, "RecRBSize", &mb.to_string());
+    }
+    t
+}
+
+/// Amplía el búfer de repetición del perfil (solo con OBS cerrado: al salir reescribe el
+/// perfil). La primera vez guarda `basic.ini.antes-de-chiaki`. `true` = cambiado.
+pub fn asegurar_bufer(segundos: u32, mb: u32) -> Result<bool, String> {
+    if corriendo() {
+        return Err(
+            "OBS está abierto: el búfer se amplía la próxima vez que lo abra chiaki".into(),
+        );
+    }
+    let ruta = ruta_perfil();
+    let previo = std::fs::read_to_string(&ruta).map_err(|e| format!("{}: {e}", ruta.display()))?;
+    let nuevo = con_bufer(&previo, segundos, mb);
+    if nuevo == previo {
+        return Ok(false);
+    }
+    let copia = ruta.with_extension("ini.antes-de-chiaki");
+    if !copia.exists() {
+        std::fs::write(&copia, &previo).map_err(|e| format!("{}: {e}", copia.display()))?;
+    }
+    std::fs::write(&ruta, nuevo).map_err(|e| format!("{}: {e}", ruta.display()))?;
+    Ok(true)
 }
 
 // ------------------------------------------------------------------ estado
@@ -930,6 +1027,44 @@ mod tests {
         assert_eq!(p.detener_bufer, None);
         assert_eq!(vk_de_obs("OBS_KEY_6"), Some(b'6' as u16));
         assert_eq!(vk_de_obs("OBS_KEY_NUMPLUS"), None);
+    }
+
+    #[test]
+    fn amplia_el_bufer_sin_tocar_lo_demas() {
+        let t = "\u{feff}[General]\r\nName=Grabacion AV1\r\n\r\n[Output]\r\nMode=Advanced\r\n\r\n\
+                 [AdvOut]\r\nRecRB=true\r\nRecRBTime=30\r\nRecRBSize=256\r\n\r\n[Hotkeys]\r\nX=1\r\n";
+        let n = con_bufer(t, 300, 2048);
+        assert!(n.starts_with('\u{feff}'), "BOM");
+        assert_eq!(perfil_de(&n).segundos_bufer, Some(300));
+        assert_eq!(ini(&n, "AdvOut", "RecRBSize").as_deref(), Some("2048"));
+        assert_eq!(
+            n.matches("RecRBTime").count(),
+            1,
+            "cambia la línea, no la repite"
+        );
+        assert_eq!(
+            n.replace("RecRBTime=300", "RecRBTime=30")
+                .replace("RecRBSize=2048", "RecRBSize=256"),
+            t,
+            "el resto, igual"
+        );
+        // Ya era más grande: no se toca.
+        assert_eq!(
+            con_bufer(&n.replace("=300", "=600"), 300, 2048),
+            n.replace("=300", "=600")
+        );
+        // Sin la clave: se añade al final de su sección, antes de la línea vacía.
+        let sin = "[Output]\nMode=Simple\n\n[SimpleOutput]\nRecRB=true\n\n[Video]\nA=1\n";
+        let n = con_bufer(sin, 300, 2048);
+        assert_eq!(
+            n,
+            "[Output]\nMode=Simple\n\n[SimpleOutput]\nRecRB=true\nRecRBTime=300\nRecRBSize=2048\n\n[Video]\nA=1\n"
+        );
+        // Sin la sección: va al final.
+        assert_eq!(
+            fijar_ini("[A]\nx=1\n", "B", "y", "2"),
+            "[A]\nx=1\n\n[B]\ny=2\n"
+        );
     }
 
     #[test]

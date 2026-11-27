@@ -41,8 +41,8 @@ pub(crate) fn sections(
         "plus-grabar-siempre",
         "Grabar siempre que juegue",
         Some(
-            "Al empezar el stream abre OBS (escena «06 PS5 chiaki») y graba la partida en \
-             AV1; al terminar la detiene y cierra OBS si lo abrió chiaki",
+            "Graba la partida entera en AV1 (unos 12 GB por hora). Apagado: solo clips. Al \
+             terminar la detiene y cierra OBS si lo abrió chiaki",
         ),
         "obs grabar grabacion record recording partida",
         true,
@@ -50,8 +50,8 @@ pub(crate) fn sections(
     ));
     grabacion.push(toggle_row(
         "plus-clips",
-        "Clips con F9 (últimos 30 s)",
-        Some("Mantiene el búfer de repetición de OBS; F9 en el stream guarda los últimos segundos"),
+        "Clips con F9",
+        Some("OBS guarda los últimos 5 min en RAM, no en disco. Con la capturadora, F9 pregunta cuántos segundos (15 s a 5 min); en el stream guarda 30 s"),
         "clip f9 replay bufer buffer 30",
         true,
         config.clips,
