@@ -27,6 +27,10 @@ socket2 = "0.6"
 # D6-Prüfung: Byteidentität mit jerasure/GF(2^8) — siehe tests/fec_golden.rs
 reed-solomon-erasure = "6"
 
+[target.'cfg(unix)'.dependencies]
+# Linux: IP_MTU_DISCOVER (el bit DF) del socket de Takion. rust-lang/libc, MIT o Apache-2.0.
+libc = "0.2"
+
 [target.'cfg(windows)'.dependencies]
 windows.workspace = true
 
