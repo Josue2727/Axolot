@@ -290,8 +290,9 @@ fn key_capture_row(button: u32, key: &str) -> SRow {
             .items_center()
             .justify_between()
             .gap(px(theme::SP_4))
-            .child(label)
-            .child(control)
+            // Extra: igual que las demás filas, el control no se aprieta.
+            .child(label.flex_1())
+            .child(div().flex_shrink_0().child(control))
             .into_any_element(),
     )
 }
