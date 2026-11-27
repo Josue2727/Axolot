@@ -62,6 +62,13 @@ Everything from chiaki-rust is still there: console discovery and registration, 
 OBS virtual camera. See [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md) for those and for the
 architecture.
 
+### In development
+
+- **Xbox Remote Play**, based on [Greenlight](https://github.com/unknownskl/greenlight). Signing
+  in with your Microsoft account and seeing your consoles already works in Settings → Extras
+  (testing). Video and controls come next, with the same picture improvements, clips and Steam
+  support as the PS5.
+
 ## Made for GTA VI
 
 Axolot started as a way to play, clip and share **Grand Theft Auto VI** sessions from a PS5:
