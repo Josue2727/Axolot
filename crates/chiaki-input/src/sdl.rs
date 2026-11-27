@@ -79,9 +79,10 @@ pub fn gatillo(valor: i16) -> u8 {
 }
 
 /// Grados junto a cada dirección recta (arriba, abajo, izquierda, derecha) en los que la
-/// palanca se endereza: con el ajuste `plus/enderezar` (por defecto sí).
+/// palanca se endereza: con el ajuste `plus/enderezar` (por defecto no: las palancas van tal
+/// cual, como PS-WRAP y chiaki-ng).
 pub const RECTO_GRADOS: u8 = 15;
-static RECTO: AtomicU8 = AtomicU8::new(RECTO_GRADOS);
+static RECTO: AtomicU8 = AtomicU8::new(0);
 
 /// Enciende/apaga el enderezado de palancas (vale en caliente).
 pub fn set_enderezar(activo: bool) {
@@ -99,7 +100,9 @@ pub fn enderezado() -> u8 {
 /// cámara gira sola. Es continuo (sin saltos): los primeros `grados` junto a cada eje van al
 /// eje y el resto hasta la diagonal se reparte, así que las diagonales siguen exactas. Con
 /// poca inclinación (apuntar fino) no cambia nada; entra poco a poco entre el 20 % y el 40 %
-/// del recorrido.
+/// del recorrido. Ojo: dentro de esos grados no hay término medio (al caminar no se puede ir
+/// un poco de lado) y el rumbo cambia al empujar más, así que solo vale para palancas muy
+/// torcidas y va apagado por defecto.
 pub fn enderezar(x: i16, y: i16, grados: f32) -> (i16, i16) {
     const MAX: f32 = 32767.0;
     if grados <= 0.0 {
