@@ -20,12 +20,13 @@ use windows::Win32::Graphics::Direct3D::{
     D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob,
 };
 use windows::Win32::Graphics::Direct3D11::{
-    D3D11_BIND_CONSTANT_BUFFER, D3D11_BIND_SHADER_RESOURCE, D3D11_BUFFER_DESC,
-    D3D11_CPU_ACCESS_WRITE, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_WRITE_DISCARD,
-    D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
-    D3D11_USAGE_DYNAMIC, D3D11_VIEWPORT, D3D11CreateDevice, ID3D11Buffer, ID3D11Device,
-    ID3D11DeviceContext, ID3D11PixelShader, ID3D11RenderTargetView, ID3D11ShaderResourceView,
-    ID3D11Texture2D, ID3D11VertexShader,
+    D3D11_BIND_CONSTANT_BUFFER, D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE,
+    D3D11_BUFFER_DESC, D3D11_CPU_ACCESS_WRITE, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+    D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_MAP_WRITE_DISCARD, D3D11_MAPPED_SUBRESOURCE,
+    D3D11_SAMPLER_DESC, D3D11_SDK_VERSION, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_TEXTURE2D_DESC,
+    D3D11_USAGE_DEFAULT, D3D11_USAGE_DYNAMIC, D3D11_VIEWPORT, D3D11CreateDevice, ID3D11Buffer,
+    ID3D11Device, ID3D11DeviceContext, ID3D11PixelShader, ID3D11RenderTargetView,
+    ID3D11SamplerState, ID3D11ShaderResourceView, ID3D11Texture2D, ID3D11VertexShader,
 };
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
@@ -50,9 +51,10 @@ use super::Fotograma;
 use super::formato::{self, Sub};
 
 const SHADERS: &str = r"
-cbuffer C : register(b0) { float4 fr; float4 fg; float4 fb; float4 tam; };
+cbuffer C : register(b0) { float4 fr; float4 fg; float4 fb; float4 tam; float4 dst; };
 Texture2D<float4> t0 : register(t0);
 Texture2D<float4> t1 : register(t1);
+SamplerState lin : register(s0);
 struct V { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
 V vs(uint id : SV_VertexID) {
     V o;
@@ -79,9 +81,11 @@ float2 croma420(uint2 q) {
     float2 e = t1.Load(int3(clamp(i + int2(1, 1), 0, m), 0)).rg;
     return lerp(lerp(a, b, f.x), lerp(d, e, f.x), f.y);
 }
-float3 en(int2 p, bool nv12) {
+// modo: 0 = YUY2, 1 = NV12, 2 = RGB ya convertido (t0).
+float3 en(int2 p, uint modo) {
     uint2 q = uint2(clamp(p, int2(0, 0), int2(tam.xy) - 1));
-    if (nv12) {
+    if (modo == 2) return t0.Load(int3(q, 0)).rgb;
+    if (modo == 1) {
         float y = t0.Load(int3(q, 0)).r;
         return rgb(float3(y, croma420(q))).rgb;
     }
@@ -109,12 +113,12 @@ float3 en(int2 p, bool nv12) {
 // CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
 // USE OR OTHER DEALINGS IN THE SOFTWARE.
 // tam.z = 1 activa, tam.w = intensidad 0..1.
-float3 cas(int2 p, bool nv12) {
-    float3 e = en(p, nv12);
+float3 cas(int2 p, uint modo) {
+    float3 e = en(p, modo);
     if (tam.z < 0.5) return e;
-    float3 a = en(p + int2(-1, -1), nv12), b = en(p + int2(0, -1), nv12), c = en(p + int2(1, -1), nv12);
-    float3 d = en(p + int2(-1, 0), nv12), f = en(p + int2(1, 0), nv12);
-    float3 g = en(p + int2(-1, 1), nv12), h = en(p + int2(0, 1), nv12), i = en(p + int2(1, 1), nv12);
+    float3 a = en(p + int2(-1, -1), modo), b = en(p + int2(0, -1), modo), c = en(p + int2(1, -1), modo);
+    float3 d = en(p + int2(-1, 0), modo), f = en(p + int2(1, 0), modo);
+    float3 g = en(p + int2(-1, 1), modo), h = en(p + int2(0, 1), modo), i = en(p + int2(1, 1), modo);
     // Mínimo y máximo «suaves» (cruz + 3×3), como CAS.
     float3 mn = min(min(min(d, e), min(f, b)), h);
     mn += min(mn, min(min(a, c), min(g, i)));
@@ -124,8 +128,14 @@ float3 cas(int2 p, bool nv12) {
     float3 w = amp * (-1.0 / lerp(8.0, 5.0, saturate(tam.w)));
     return saturate(((b + d + f + h) * w + e) / (1.0 + 4.0 * w));
 }
-float4 ps_yuy2(V i) : SV_Target { return float4(cas(px(i.uv), false), 1); }
-float4 ps_nv12(V i) : SV_Target { return float4(cas(px(i.uv), true), 1); }
+float4 ps_yuy2(V i) : SV_Target { return float4(cas(px(i.uv), 0), 1); }
+float4 ps_nv12(V i) : SV_Target { return float4(cas(px(i.uv), 1), 1); }
+// RGB ya convertido (fluidez AMD o ventana de otro tamaño): a 1:1 con CAS; si se
+// amplía o reduce, bilineal en vez del píxel más cercano.
+float4 ps_rgb(V i) : SV_Target {
+    if (abs(dst.x - tam.x) < 0.5 && abs(dst.y - tam.y) < 0.5) return float4(cas(px(i.uv), 2), 1);
+    return float4(t0.SampleLevel(lin, i.uv, 0).rgb, 1);
+}
 ";
 
 fn compilar(entrada: PCSTR, perfil: PCSTR) -> Result<Vec<u8>> {
@@ -186,7 +196,19 @@ struct Texturas {
 struct Constantes {
     filas: [[f32; 4]; 3],
     tam: [f32; 4],
+    /// Tamaño de la imagen en pantalla (para saber si se escala).
+    dst: [f32; 4],
 }
+
+/// Textura BGRA del tamaño del video en la que se puede dibujar y leer.
+struct ObjetivoRgb {
+    tex: ID3D11Texture2D,
+    rtv: ID3D11RenderTargetView,
+    srv: ID3D11ShaderResourceView,
+}
+
+/// Rectángulo en pantalla: x, y, ancho, alto.
+type Caja = (f32, f32, f32, f32);
 
 /// Recursos de GPU independientes de la ventana (también los usan las pruebas).
 pub struct Gpu {
@@ -195,8 +217,17 @@ pub struct Gpu {
     vs: ID3D11VertexShader,
     ps_yuy2: ID3D11PixelShader,
     ps_nv12: ID3D11PixelShader,
+    ps_rgb: ID3D11PixelShader,
+    muestreo: ID3D11SamplerState,
     cb: ID3D11Buffer,
     tex: Option<Texturas>,
+    /// Imágenes RGB del tamaño del video, por turnos (la fluidez necesita la anterior viva).
+    rgb: Vec<ObjetivoRgb>,
+    siguiente: std::cell::Cell<usize>,
+    /// Copia propia de una imagen de fuera (la intermedia de AMF) para poder leerla.
+    copia: Option<ObjetivoRgb>,
+    /// Si hay, se muestra esta imagen RGB en vez del fotograma YUV subido.
+    pub fuente_rgb: Option<ID3D11ShaderResourceView>,
     /// Nitidez AMD FidelityFX CAS: `None` apagada, `Some(0..=1)` intensidad.
     pub nitidez: Option<f32>,
 }
@@ -241,6 +272,24 @@ impl Gpu {
                 None,
                 Some(&mut ps_nv12),
             )?;
+            let mut ps_rgb = None;
+            disp.CreatePixelShader(
+                &compilar(s!("ps_rgb"), s!("ps_5_0"))?,
+                None,
+                Some(&mut ps_rgb),
+            )?;
+            let mut muestreo = None;
+            disp.CreateSamplerState(
+                &D3D11_SAMPLER_DESC {
+                    Filter: D3D11_FILTER_MIN_MAG_MIP_LINEAR,
+                    AddressU: D3D11_TEXTURE_ADDRESS_CLAMP,
+                    AddressV: D3D11_TEXTURE_ADDRESS_CLAMP,
+                    AddressW: D3D11_TEXTURE_ADDRESS_CLAMP,
+                    MaxLOD: f32::MAX,
+                    ..Default::default()
+                },
+                Some(&mut muestreo),
+            )?;
             let mut cb = None;
             disp.CreateBuffer(
                 &D3D11_BUFFER_DESC {
@@ -259,8 +308,14 @@ impl Gpu {
                 vs: vs.ok_or_else(falta)?,
                 ps_yuy2: ps_yuy2.ok_or_else(falta)?,
                 ps_nv12: ps_nv12.ok_or_else(falta)?,
+                ps_rgb: ps_rgb.ok_or_else(falta)?,
+                muestreo: muestreo.ok_or_else(falta)?,
                 cb: cb.ok_or_else(falta)?,
                 tex: None,
+                rgb: Vec::new(),
+                siguiente: std::cell::Cell::new(0),
+                copia: None,
+                fuente_rgb: None,
                 nitidez: None,
             })
         }
@@ -272,6 +327,147 @@ impl Gpu {
 
     pub fn tam_video(&self) -> Option<(u32, u32)> {
         self.tex.as_ref().map(|t| (t.ancho, t.alto))
+    }
+
+    fn objetivo_rgb(&self, ancho: u32, alto: u32) -> Result<ObjetivoRgb> {
+        // SAFETY: descripción válida; textura de la GPU para dibujar y leer.
+        unsafe {
+            let mut tex = None;
+            self.disp.CreateTexture2D(
+                &D3D11_TEXTURE2D_DESC {
+                    Width: ancho,
+                    Height: alto,
+                    MipLevels: 1,
+                    ArraySize: 1,
+                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    SampleDesc: DXGI_SAMPLE_DESC {
+                        Count: 1,
+                        Quality: 0,
+                    },
+                    Usage: D3D11_USAGE_DEFAULT,
+                    BindFlags: (D3D11_BIND_RENDER_TARGET.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
+                    CPUAccessFlags: 0,
+                    MiscFlags: 0,
+                },
+                None,
+                Some(&mut tex),
+            )?;
+            let tex = tex.ok_or_else(windows::core::Error::empty)?;
+            let (mut rtv, mut srv) = (None, None);
+            self.disp
+                .CreateRenderTargetView(&tex, None, Some(&mut rtv))?;
+            self.disp
+                .CreateShaderResourceView(&tex, None, Some(&mut srv))?;
+            Ok(ObjetivoRgb {
+                tex,
+                rtv: rtv.ok_or_else(windows::core::Error::empty)?,
+                srv: srv.ok_or_else(windows::core::Error::empty)?,
+            })
+        }
+    }
+
+    /// Convierte el fotograma subido a RGB (sin nitidez) en la siguiente imagen del turno y la
+    /// devuelve. Es la entrada de la fluidez AMD y del escalado suave.
+    pub fn a_rgb(
+        &self,
+        matriz: [[f32; 4]; 3],
+    ) -> Option<(ID3D11Texture2D, ID3D11ShaderResourceView)> {
+        let t = self.tex.as_ref()?;
+        let i = self.siguiente.get();
+        let o = self.rgb.get(i)?;
+        self.siguiente.set((i + 1) % self.rgb.len());
+        let (w, h) = (t.ancho as f32, t.alto as f32);
+        self.pasada(
+            &o.rtv,
+            (0.0, 0.0, w, h),
+            &self.yuv_ps(),
+            &self.vistas_yuv(),
+            None,
+            matriz,
+        );
+        Some((o.tex.clone(), o.srv.clone()))
+    }
+
+    /// Copia una imagen BGRA de fuera (misma medida que el video) a una textura propia legible.
+    pub fn copiar_a_vista(&self, tex: &ID3D11Texture2D) -> Option<ID3D11ShaderResourceView> {
+        let o = self.copia.as_ref()?;
+        let mut d = D3D11_TEXTURE2D_DESC::default();
+        let mut m = D3D11_TEXTURE2D_DESC::default();
+        // SAFETY: texturas del mismo dispositivo; se comprueba que encajan antes de copiar.
+        unsafe {
+            tex.GetDesc(&mut d);
+            o.tex.GetDesc(&mut m);
+            if (d.Width, d.Height, d.Format) != (m.Width, m.Height, m.Format) {
+                return None;
+            }
+            self.ctx.CopyResource(&o.tex, tex);
+        }
+        Some(o.srv.clone())
+    }
+
+    fn yuv_ps(&self) -> ID3D11PixelShader {
+        match &self.tex {
+            Some(t) if t.sub == Sub::Nv12 => self.ps_nv12.clone(),
+            _ => self.ps_yuy2.clone(),
+        }
+    }
+
+    fn vistas_yuv(&self) -> Vec<Option<ID3D11ShaderResourceView>> {
+        self.tex
+            .as_ref()
+            .map(|t| t.planos.iter().map(|p| Some(p.vista.clone())).collect())
+            .unwrap_or_default()
+    }
+
+    /// Una pasada de dibujo a `caja` dentro de `rtv`.
+    fn pasada(
+        &self,
+        rtv: &ID3D11RenderTargetView,
+        caja: Caja,
+        ps: &ID3D11PixelShader,
+        vistas: &[Option<ID3D11ShaderResourceView>],
+        nitidez: Option<f32>,
+        matriz: [[f32; 4]; 3],
+    ) {
+        let Some(t) = &self.tex else { return };
+        let (x, y, w, h) = caja;
+        let c = Constantes {
+            filas: matriz,
+            tam: [
+                t.ancho as f32,
+                t.alto as f32,
+                if nitidez.is_some() { 1.0 } else { 0.0 },
+                nitidez.unwrap_or(0.0),
+            ],
+            dst: [w, h, 0.0, 0.0],
+        };
+        // SAFETY: recursos propios del mismo dispositivo.
+        unsafe {
+            self.ctx
+                .UpdateSubresource(&self.cb, 0, None, (&c as *const Constantes).cast(), 0, 0);
+            self.ctx
+                .OMSetRenderTargets(Some(&[Some(rtv.clone())]), None);
+            self.ctx.RSSetViewports(Some(&[D3D11_VIEWPORT {
+                TopLeftX: x,
+                TopLeftY: y,
+                Width: w,
+                Height: h,
+                MinDepth: 0.0,
+                MaxDepth: 1.0,
+            }]));
+            self.ctx
+                .IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            self.ctx.VSSetShader(&self.vs, None);
+            self.ctx.PSSetShader(ps, None);
+            self.ctx.PSSetShaderResources(0, Some(vistas));
+            self.ctx
+                .PSSetSamplers(0, Some(&[Some(self.muestreo.clone())]));
+            self.ctx
+                .PSSetConstantBuffers(0, Some(&[Some(self.cb.clone())]));
+            self.ctx.Draw(3, 0);
+            // Suelta las vistas: la misma textura puede ser el destino de la próxima pasada.
+            self.ctx.PSSetShaderResources(0, Some(&[None, None]));
+        }
     }
 
     fn plano(&self, formato: DXGI_FORMAT, ancho: u32, alto: u32, fila: usize) -> Result<Plano> {
@@ -334,6 +530,11 @@ impl Gpu {
                 alto: h,
                 planos,
             });
+            self.fuente_rgb = None;
+            self.rgb = (0..3)
+                .map(|_| self.objetivo_rgb(w, h))
+                .collect::<Result<_>>()?;
+            self.copia = Some(self.objetivo_rgb(w, h)?);
         }
         let Some(t) = &self.tex else { return Ok(()) };
         let mut desde = 0usize;
@@ -369,47 +570,28 @@ impl Gpu {
         destino: (u32, u32),
         matriz: [[f32; 4]; 3],
     ) {
-        // SAFETY: recursos propios del mismo dispositivo.
-        unsafe {
-            self.ctx.ClearRenderTargetView(rtv, &[0.0, 0.0, 0.0, 1.0]);
-            let Some(t) = &self.tex else { return };
-            let (x, y, w, h) = formato::encajar((t.ancho, t.alto), destino);
-            let c = Constantes {
-                filas: matriz,
-                tam: [
-                    t.ancho as f32,
-                    t.alto as f32,
-                    if self.nitidez.is_some() { 1.0 } else { 0.0 },
-                    self.nitidez.unwrap_or(0.0),
-                ],
-            };
-            self.ctx
-                .UpdateSubresource(&self.cb, 0, None, (&c as *const Constantes).cast(), 0, 0);
-            self.ctx
-                .OMSetRenderTargets(Some(&[Some(rtv.clone())]), None);
-            self.ctx.RSSetViewports(Some(&[D3D11_VIEWPORT {
-                TopLeftX: x,
-                TopLeftY: y,
-                Width: w,
-                Height: h,
-                MinDepth: 0.0,
-                MaxDepth: 1.0,
-            }]));
-            self.ctx
-                .IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            self.ctx.VSSetShader(&self.vs, None);
-            let ps = if t.sub == Sub::Nv12 {
-                &self.ps_nv12
-            } else {
-                &self.ps_yuy2
-            };
-            self.ctx.PSSetShader(ps, None);
-            let vistas: Vec<Option<ID3D11ShaderResourceView>> =
-                t.planos.iter().map(|p| Some(p.vista.clone())).collect();
-            self.ctx.PSSetShaderResources(0, Some(&vistas));
-            self.ctx
-                .PSSetConstantBuffers(0, Some(&[Some(self.cb.clone())]));
-            self.ctx.Draw(3, 0);
+        // SAFETY: destino del mismo dispositivo.
+        unsafe { self.ctx.ClearRenderTargetView(rtv, &[0.0, 0.0, 0.0, 1.0]) };
+        let Some(t) = &self.tex else { return };
+        let caja = formato::encajar((t.ancho, t.alto), destino);
+        let escala = (caja.2 - t.ancho as f32).abs() > 0.5 || (caja.3 - t.alto as f32).abs() > 0.5;
+        // RGB: lo que ponga la fluidez o, si la ventana no mide lo mismo que el video, el
+        // fotograma convertido para escalarlo suave.
+        let rgb = match (&self.fuente_rgb, escala) {
+            (Some(v), _) => Some(v.clone()),
+            (None, true) => self.a_rgb(matriz).map(|(_, v)| v),
+            (None, false) => None,
+        };
+        match rgb {
+            Some(v) => self.pasada(rtv, caja, &self.ps_rgb, &[Some(v)], self.nitidez, matriz),
+            None => self.pasada(
+                rtv,
+                caja,
+                &self.yuv_ps(),
+                &self.vistas_yuv(),
+                self.nitidez,
+                matriz,
+            ),
         }
     }
 }
@@ -902,5 +1084,56 @@ mod tests {
             }
             gpu.ctx.Unmap(&copia, 0);
         }
+    }
+
+    /// Fotograma YUY2 8×4: mitad izquierda gris oscuro, mitad derecha gris claro.
+    fn mitades() -> Fotograma {
+        let mut datos = Vec::new();
+        for _ in 0..4 {
+            for par in 0..4 {
+                let y = if par < 2 { 100 } else { 160 };
+                datos.extend_from_slice(&[y, 128, y, 128]);
+            }
+        }
+        Fotograma {
+            datos,
+            sub: Sub::Yuy2,
+            ancho: 8,
+            alto: 4,
+            ..Fotograma::vacio()
+        }
+    }
+
+    /// Pasar por la imagen RGB (lo que hace la fluidez) da lo mismo que dibujar directo.
+    #[test]
+    fn por_rgb_da_lo_mismo_que_directo() {
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        gpu.subir(&mitades()).unwrap();
+        gpu.nitidez = Some(0.5);
+        let directo = dibujar_y_leer(&gpu, 8, 4);
+        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        let (_, vista) = gpu.a_rgb(mat).expect("imagen RGB");
+        gpu.fuente_rgb = Some(vista);
+        let por_rgb = dibujar_y_leer(&gpu, 8, 4);
+        for (a, b) in directo.iter().zip(&por_rgb) {
+            for c in 0..3 {
+                assert!((a[c] - b[c]).abs() <= 1.5 / 255.0, "{a:?} vs {b:?}");
+            }
+        }
+    }
+
+    /// En una ventana más grande que el video se escala suave (bilineal), no por bloques.
+    #[test]
+    fn escala_suave_al_ampliar() {
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        gpu.subir(&mitades()).unwrap();
+        let grande = dibujar_y_leer(&gpu, 16, 8);
+        let mut niveles: Vec<u8> = grande
+            .iter()
+            .map(|p| (p[1] * 255.0).round() as u8)
+            .collect();
+        niveles.sort_unstable();
+        niveles.dedup();
+        assert!(niveles.len() > 2, "solo {niveles:?}: se escaló por bloques");
     }
 }
