@@ -1,6 +1,9 @@
 //! La cuenta Xbox guardada en la carpeta `data`, cifrada con DPAPI: solo tu usuario de Windows
 //! en esta PC la puede leer. El refresh token da acceso a la cuenta Microsoft, por eso no va en
 //! `settings.ini` como los tokens de PSN.
+//!
+//! En Linux la cuenta va al llavero del escritorio (Secret Service, o el portal de secretos en
+//! Flatpak) y el archivo solo marca que está ahí.
 
 use std::fmt;
 use std::path::Path;
@@ -38,14 +41,14 @@ pub fn cargar(ruta: &Path) -> Result<CuentaGuardada> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(Error::SinCuenta),
         Err(e) => return Err(Error::Guardado(e.to_string())),
     };
-    let claro = dpapi::descifrar(&cifrado)?;
+    let claro = almacen::descifrar(&cifrado)?;
     serde_json::from_slice(&claro).map_err(|e| Error::Guardado(e.to_string()))
 }
 
 /// Cifra y guarda la cuenta (escribe a un temporal y lo renombra).
 pub fn guardar(ruta: &Path, cuenta: &CuentaGuardada) -> Result<()> {
     let claro = serde_json::to_vec(cuenta).map_err(|e| Error::Guardado(e.to_string()))?;
-    let cifrado = dpapi::cifrar(&claro)?;
+    let cifrado = almacen::cifrar(&claro)?;
     let temporal = ruta.with_extension("tmp");
     std::fs::write(&temporal, cifrado).map_err(|e| Error::Guardado(e.to_string()))?;
     std::fs::rename(&temporal, ruta).map_err(|e| Error::Guardado(e.to_string()))
@@ -54,11 +57,19 @@ pub fn guardar(ruta: &Path, cuenta: &CuentaGuardada) -> Result<()> {
 /// Borra la cuenta guardada (cerrar sesión). No es error si no había.
 pub fn borrar(ruta: &Path) -> Result<()> {
     match std::fs::remove_file(ruta) {
-        Ok(()) => Ok(()),
+        // En Linux también sale del llavero.
+        Ok(()) => almacen::olvidar(),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(Error::Guardado(e.to_string())),
     }
 }
+
+#[cfg(windows)]
+use dpapi as almacen;
+#[cfg(target_os = "linux")]
+use llavero as almacen;
+#[cfg(not(any(windows, target_os = "linux")))]
+use sin_almacen as almacen;
 
 #[cfg(windows)]
 mod dpapi {
@@ -129,18 +140,147 @@ mod dpapi {
         .map_err(|e| Error::Guardado(e.to_string()))?;
         Ok(tomar(salida))
     }
+
+    /// Con DPAPI todo está en el archivo.
+    pub fn olvidar() -> Result<()> {
+        Ok(())
+    }
 }
 
-#[cfg(not(windows))]
-mod dpapi {
+/// Linux: el JSON de la cuenta va al llavero con oo7 (como gpui): Secret Service por D-Bus, o
+/// el archivo cifrado del portal de secretos si la app corre en Flatpak. El archivo de `data`
+/// solo lleva [`llavero::MARCA`].
+#[cfg(target_os = "linux")]
+mod llavero {
+    use futures_lite::future::block_on;
+
+    use crate::{Error, Result};
+
+    /// Lo que queda en el archivo: la cuenta está en el llavero.
+    pub const MARCA: &[u8] = b"Axolot/xbox-cuenta/secret-service/1";
+    const ETIQUETA: &str = "Axolot: Xbox account";
+    /// Las pruebas usan otro tipo: nunca tocan la cuenta de verdad.
+    const TIPO: &str = if cfg!(test) {
+        "xbox-account-test"
+    } else {
+        "xbox-account"
+    };
+
+    fn atributos() -> Vec<(&'static str, &'static str)> {
+        vec![("application", "axolot"), ("type", TIPO)]
+    }
+
+    fn error(e: oo7::Error) -> Error {
+        Error::Guardado(format!("keyring: {e}"))
+    }
+
+    /// El llavero, desbloqueado (si está bloqueado, el escritorio pide la contraseña).
+    async fn abrir() -> Result<oo7::Keyring> {
+        let llavero = oo7::Keyring::new().await.map_err(error)?;
+        llavero.unlock().await.map_err(error)?;
+        Ok(llavero)
+    }
+
+    pub fn cifrar(claro: &[u8]) -> Result<Vec<u8>> {
+        block_on(async {
+            abrir()
+                .await?
+                .create_item(ETIQUETA, &atributos(), claro, true)
+                .await
+                .map_err(error)?;
+            Ok(MARCA.to_vec())
+        })
+    }
+
+    pub fn descifrar(guardado: &[u8]) -> Result<Vec<u8>> {
+        if guardado != MARCA {
+            return Err(Error::Guardado(
+                "the account file is not a keyring marker".into(),
+            ));
+        }
+        block_on(async {
+            let llavero = abrir().await?;
+            // Sin el secreto (llavero borrado o de otro usuario) hay que iniciar sesión otra vez.
+            let item = llavero
+                .search_items(&atributos())
+                .await
+                .map_err(error)?
+                .into_iter()
+                .next()
+                .ok_or(Error::SinCuenta)?;
+            item.unlock().await.map_err(error)?;
+            Ok(item.secret().await.map_err(error)?.as_bytes().to_vec())
+        })
+    }
+
+    pub fn olvidar() -> Result<()> {
+        block_on(async { abrir().await?.delete(&atributos()).await.map_err(error) })
+    }
+}
+
+/// Ni Windows ni Linux: todavía no hay dónde guardarla.
+#[cfg(not(any(windows, target_os = "linux")))]
+mod sin_almacen {
     use crate::{Error, Result};
 
     pub fn cifrar(_: &[u8]) -> Result<Vec<u8>> {
-        Err(Error::Guardado("only on Windows".into()))
+        Err(Error::Guardado(
+            "no secure storage on this system yet".into(),
+        ))
     }
 
     pub fn descifrar(_: &[u8]) -> Result<Vec<u8>> {
-        Err(Error::Guardado("only on Windows".into()))
+        Err(Error::Guardado(
+            "no secure storage on this system yet".into(),
+        ))
+    }
+
+    pub fn olvidar() -> Result<()> {
+        Ok(())
+    }
+}
+
+/// En Linux: lo que no necesita el llavero, y la vuelta completa con un Secret Service de
+/// verdad (`cargo test -- --ignored` en un escritorio con sesión; usa un tipo de prueba).
+#[cfg(all(test, target_os = "linux"))]
+mod pruebas_linux {
+    use super::*;
+
+    fn carpeta(nombre: &str) -> std::path::PathBuf {
+        let c = std::env::temp_dir().join(format!("axolot-xbox-{nombre}-{}", std::process::id()));
+        std::fs::create_dir_all(&c).unwrap();
+        c
+    }
+
+    #[test]
+    fn un_archivo_ajeno_no_va_al_llavero() {
+        let c = carpeta("ajeno");
+        let ruta = c.join(ARCHIVO);
+        std::fs::write(&ruta, b"no es la marca").unwrap();
+        assert!(matches!(cargar(&ruta), Err(Error::Guardado(_))));
+        std::fs::remove_dir_all(&c).unwrap();
+    }
+
+    #[test]
+    #[ignore = "needs a Secret Service on the session bus"]
+    fn guarda_en_el_llavero_y_lo_vuelve_a_leer() {
+        let c = carpeta("llavero");
+        let ruta = c.join(ARCHIVO);
+        let cuenta = CuentaGuardada {
+            refresh_token: "M.C5_prueba-que-no-sale-en-claro".into(),
+            gamertag: "Ajolote".into(),
+        };
+        guardar(&ruta, &cuenta).unwrap();
+        assert_eq!(std::fs::read(&ruta).unwrap(), llavero::MARCA);
+        let leida = cargar(&ruta).unwrap();
+        assert_eq!(leida.refresh_token, cuenta.refresh_token);
+        assert_eq!(leida.gamertag, "Ajolote");
+        borrar(&ruta).unwrap();
+        assert!(!hay_cuenta(&ruta));
+        // Sin el secreto en el llavero, hay que iniciar sesión otra vez.
+        std::fs::write(&ruta, llavero::MARCA).unwrap();
+        assert!(matches!(cargar(&ruta), Err(Error::SinCuenta)));
+        std::fs::remove_dir_all(&c).unwrap();
     }
 }
 

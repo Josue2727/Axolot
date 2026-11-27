@@ -12,18 +12,27 @@ thiserror.workspace = true
 tracing.workspace = true
 ureq.workspace = true
 
-# WebRTC sans-IO para el stream de la consola (fase 2). Cripto de Windows (CNG): sin OpenSSL
-# ni aws-lc (que necesitan CMake/NASM). `pii` tapa direcciones IP y credenciales ICE en el log
-# de str0m (con el log detallado de Ajustes).
-str0m = { version = "0.26", default-features = false, features = ["wincrypto", "pii"] }
-
 [dev-dependencies]
 # Para revisar en las pruebas que el log no lleva tokens ni direcciones.
 tracing-subscriber.workspace = true
 
-# La misma versión que chiaki-captura: DPAPI para guardar la cuenta cifrada.
+# WebRTC sans-IO para el stream de la consola (fase 2), con la cripto de cada sistema. `pii`
+# tapa direcciones IP y credenciales ICE en el log de str0m (con el log detallado de Ajustes).
+# Windows: CNG (str0m-wincrypto), sin OpenSSL ni aws-lc propios.
 [target.'cfg(windows)'.dependencies]
+str0m = { version = "0.26", default-features = false, features = ["wincrypto", "pii"] }
+# La misma versión que chiaki-captura: DPAPI para guardar la cuenta cifrada.
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Security_Cryptography",
 ] }
+
+# Linux (y lo que no sea Windows): aws-lc, el mismo que ya compila rustls para la app.
+[target.'cfg(not(windows))'.dependencies]
+str0m = { version = "0.26", default-features = false, features = ["aws-lc-rs", "pii"] }
+
+# Linux: la cuenta en el llavero del escritorio (Secret Service, o el portal de secretos en
+# Flatpak) con oo7 y las mismas features que gpui, así no se compila otra copia.
+[target.'cfg(target_os = "linux")'.dependencies]
+oo7 = { version = "0.5", default-features = false, features = ["async-std", "native_crypto"] }
+futures-lite = "2"
