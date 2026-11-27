@@ -17,6 +17,8 @@
 //! (gpui beendet die App mit dem letzten Fenster).
 
 pub mod app;
+// Extra: tiempos de arranque en el log.
+pub mod arranque;
 pub mod backend;
 // Extra: aviso de batería baja de los mandos.
 mod bateria;
@@ -56,18 +58,24 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
         profile.as_deref(),
     ));
     install_panic_hook();
+    arranque::fase("log setup");
+    arranque::log_listo();
 
     let settings = Arc::new(Mutex::new(
         chiaki_settings::settings::Settings::open(profile.as_deref())?,
     ));
+    arranque::fase("settings");
     // Extra: ajustes recomendados de GPU (RTX Video con una NVIDIA) la primera vez.
     if let Ok(mut s) = settings.lock() {
         plus::ajustes_gpu_recomendados(&mut s);
+        arranque::fase("GPU summary");
         // Extra: resolución, fps, códec y extras según este PC (solo lo que nunca se guardó).
         plus::ajustes_del_equipo(&mut s);
+        arranque::fase("stream settings for this PC");
     }
 
     let backend = backend::Backend::start(Arc::clone(&settings))?;
+    arranque::fase("backend (discovery, controllers, PSN)");
 
     tracing::info!(
         "chiaki-ui starting (base: {}, profile: {})",
@@ -79,8 +87,12 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
     if settings.lock().map(|s| s.plus_rendimiento()).unwrap_or(true) {
         tracing::info!("plus: performance: {}", chiaki_plus::rendimiento::aplicar());
     }
+    arranque::fase("process tuning");
 
-    Application::new().with_assets(icons::IconAssets).run(move |cx: &mut gpui::App| {
+    let app = Application::new().with_assets(icons::IconAssets);
+    arranque::fase("gpui setup (DirectX, DirectWrite)");
+    app.run(move |cx: &mut gpui::App| {
+        arranque::fase("gpui launch");
         let backend_for_quit = backend.clone();
         cx.on_app_quit(move |_cx| {
             let backend = backend_for_quit.clone();
@@ -93,6 +105,7 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
 
         // AppShell-Entity zuerst (Handle für die Event-Loop), dann Fenster.
         let shell: gpui::Entity<AppShell> = cx.new(|cx| AppShell::new(backend.clone(), cx));
+        arranque::fase("app state");
 
         let backend_for_close = backend.clone();
         let shell_for_close = shell.downgrade();
@@ -144,10 +157,12 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
             },
         )
         .expect("failed to open main window");
+        arranque::fase("first screen built and drawn");
 
         // Fenster-/Taskbar-Icon (ui-v3-Logo) — gpui 0.2.2 hat kein
         // window-icon-API, klassisch über WM_SETICON auf das HWND.
         set_window_icon();
+        arranque::fase("window icon");
 
         // Backend-Event-Loop: pollt die UiEventQueue und notifyt die Shell.
         spawn_backend_event_loop(shell.downgrade(), cx);
