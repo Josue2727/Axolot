@@ -139,7 +139,7 @@ impl RenderOnce for TextField {
                 .track_focus(&fh)
                 .cursor_pointer()
                 .on_click(move |_, window, _cx| {
-                    tracing::debug!("TextField {id_for_click} click → Fokus gesetzt");
+                    tracing::debug!("TextField {id_for_click} click → focus set");
                     fh.focus(window);
                     window.refresh();
                 })

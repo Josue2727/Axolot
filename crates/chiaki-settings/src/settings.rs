@@ -720,7 +720,7 @@ macro_rules! placebo_enum {
 /// Fehler-Typ der Crate.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("IO-Fehler bei Settings-Zugriff: {0}")]
+    #[error("I/O error accessing settings: {0}")]
     Io(#[from] std::io::Error),
 }
 

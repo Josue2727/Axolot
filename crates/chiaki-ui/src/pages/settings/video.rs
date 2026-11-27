@@ -551,7 +551,7 @@ pub(crate) fn sections(
         |v, s| {
             s.set_virtualcam_autostart(v);
             if let Err(err) = chiaki_virtualcam::set_autostart(v) {
-                tracing::warn!("Autostart der virtuellen Kamera: {err}");
+                tracing::warn!("Virtual camera autostart: {err}");
             }
         },
     ));

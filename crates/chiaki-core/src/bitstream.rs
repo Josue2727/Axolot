@@ -864,7 +864,7 @@ fn write_raw_bit(data: &mut [u8], window_start: usize, shift_lsb: u32, set: bool
     let mut window = u64::from_be_bytes(
         data[window_start..window_start + 8]
             .try_into()
-            .expect("Fenster hat exakt 8 Bytes (obvious invariant)"),
+            .expect("window is exactly 8 bytes (obvious invariant)"),
     );
     let mask = 1u64 << shift_lsb;
     if set {

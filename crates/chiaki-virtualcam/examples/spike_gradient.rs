@@ -42,10 +42,10 @@ fn main() {
         fps: args.fps,
         resolution: if args.downscale { CamResolution::P720 } else { CamResolution::Stream },
     })
-    .expect("Kamera muss offen sein (OBS Virtual Camera installiert?)");
+    .expect("camera must be open (is OBS Virtual Camera installed?)");
     let (w, h) = feed.dims();
     println!(
-        "Spike: schicke {}x{} @ {} fps in „OBS Virtual Camera“ ({} s) …",
+        "Spike: sending {}x{} @ {} fps to 'OBS Virtual Camera' ({} s) …",
         w, h, args.fps, args.secs
     );
 
@@ -84,7 +84,7 @@ fn main() {
         frame_index += 1;
     }
     println!(
-        "Spike fertig: {} Frames gesendet, {} Fehler → Kamera schließt (Mapping frei)",
+        "Spike done: {} frames sent, {} errors → camera closes (mapping released)",
         feed.frames_sent(),
         feed.errors()
     );

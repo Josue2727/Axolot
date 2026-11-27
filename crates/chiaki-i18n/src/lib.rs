@@ -95,7 +95,7 @@ fn cargar(id: &'static str, partes: &[(&str, &str)]) -> Result<Idioma, String> {
         aplanar("", &tabla, &mut nuevos);
         if let Some(k) = nuevos.keys().find(|k| textos.contains_key(*k)) {
             return Err(format!(
-                "locales/{id}/{archivo}: «{k}» ya está en otro archivo"
+                "locales/{id}/{archivo}: '{k}' is already defined in another file"
             ));
         }
         textos.extend(nuevos);
@@ -114,7 +114,7 @@ static IDIOMAS: LazyLock<Vec<Idioma>> = LazyLock::new(|| {
             Ok(i) => Some(i),
             Err(e) => {
                 // Un archivo roto no tumba la app: se queda en inglés.
-                eprintln!("traducciones: {e}");
+                eprintln!("translations: {e}");
                 None
             }
         })

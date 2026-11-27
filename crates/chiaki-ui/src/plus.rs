@@ -53,7 +53,7 @@ fn resolver(pedida: &str, settings: &chiaki_settings::Settings) -> Option<crate:
             host: pedida.to_owned(),
         }),
         None => {
-            tracing::warn!("plus: --conectar «{pedida}»: no hay consola registrada con ese nombre");
+            tracing::warn!("plus: --conectar '{pedida}': no registered console with that name");
             None
         }
     }
@@ -132,7 +132,7 @@ pub fn aplicar_nitidez(s: &chiaki_settings::Settings) {
         s.plus_vibracion_fuerza().clamp(0, 200) as u8,
     );
     tracing::info!(
-        "plus: nitidez del video {f:.2} · viveza {:.2} · sin espera de refresco: {}",
+        "plus: video sharpness {f:.2} · vibrance {:.2} · no vsync wait: {}",
         s.plus_viveza(),
         s.plus_tearing()
     );
@@ -165,7 +165,7 @@ fn resumir_calidad() {
     let Some(r) = chiaki_plus::calidad::resumir(c, desde.elapsed()) else {
         return;
     };
-    tracing::info!("plus: calidad: {} ({c:?})", r.texto());
+    tracing::info!("plus: quality: {} ({c:?})", r.texto());
     chiaki_plus::calidad::guardar(&r);
     let mut texto = r.texto();
     if let Some(consejo) = r.consejo() {
@@ -247,7 +247,7 @@ pub fn alternar_streamer(s: &mut chiaki_settings::Settings) -> bool {
     let v = !s.streamer_mode();
     s.set_streamer_mode(v);
     if let Err(e) = s.save() {
-        tracing::warn!("plus: no se pudo guardar el modo streamer: {e}");
+        tracing::warn!("plus: could not save streamer mode: {e}");
     }
     let mut t = ToastData::new(
         ToastKind::Success,

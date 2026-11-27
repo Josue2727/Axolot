@@ -149,10 +149,10 @@ impl Presencia {
                     let titulo = de_consola.as_ref().map(|j| j.titulo.clone());
                     if titulo != ultimo_juego || mostrado.is_none() {
                         tracing::info!(
-                            "plus: la consola dice: {}",
+                            "plus: console reports: {}",
                             titulo.as_deref().unwrap_or(match &fijo {
-                                Some(_) => "nada (muestro el juego fijo de Ajustes)",
-                                None => "en el menú",
+                                Some(_) => "nothing (showing the fixed game from Settings)",
+                                None => "in the menu",
                             })
                         );
                         ultimo_juego = titulo;
@@ -192,7 +192,7 @@ impl Presencia {
                             Ok(c) => cliente = Some((app.clone(), c)),
                             Err(e) => {
                                 if !aviso_dado {
-                                    tracing::info!("plus: Discord RPC no disponible: {e}");
+                                    tracing::info!("plus: Discord RPC unavailable: {e}");
                                     aviso_dado = true;
                                 }
                                 continue;
@@ -203,7 +203,7 @@ impl Presencia {
                         match c.poner(Some(&actividad)) {
                             Ok(()) => {
                                 tracing::info!(
-                                    "plus: Discord muestra «{}» ({}, app {app})",
+                                    "plus: Discord shows '{}' ({}, app {app})",
                                     actividad.texto_imagen.as_deref().unwrap_or_default(),
                                     actividad.estado
                                 );

@@ -88,13 +88,13 @@ impl InstanceGuard {
     pub fn acquire(pid_path: PathBuf) -> Result<Self, String> {
         let name = wide(INSTANCE_MUTEX);
         let handle = unsafe { CreateMutexW(None, true, PCWSTR(name.as_ptr())) }
-            .map_err(|e| format!("Instanz-Mutex nicht erstellbar: {e}"))?;
+            .map_err(|e| format!("cannot create the instance mutex: {e}"))?;
         if std::io::Error::last_os_error().raw_os_error() == Some(ERROR_ALREADY_EXISTS) {
             unsafe {
                 let _ = CloseHandle(handle);
             }
             return Err(
-                "Es läuft bereits eine Headless-Virtualcam-Instanz".to_string(),
+                "a headless virtual camera instance is already running".to_string(),
             );
         }
         if let Some(dir) = pid_path.parent() {
@@ -104,7 +104,7 @@ impl InstanceGuard {
             unsafe {
                 let _ = CloseHandle(handle);
             }
-            return Err(format!("PID-Datei nicht schreibbar ({}): {err}", pid_path.display()));
+            return Err(format!("cannot write the PID file ({}): {err}", pid_path.display()));
         }
         Ok(InstanceGuard { _mutex: handle, pid_path })
     }
@@ -130,7 +130,7 @@ impl StopEvent {
     pub fn create() -> Result<Self, String> {
         let name = wide(STOP_EVENT);
         let handle = unsafe { CreateEventW(None, false, false, PCWSTR(name.as_ptr())) }
-            .map_err(|e| format!("Stop-Event nicht erstellbar: {e}"))?;
+            .map_err(|e| format!("cannot create the stop event: {e}"))?;
         Ok(StopEvent { handle })
     }
 

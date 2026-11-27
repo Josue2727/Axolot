@@ -117,7 +117,7 @@ impl Reacciones {
                         Err(RecvTimeoutError::Timeout) => {}
                     }
                     if let Some(t) = avisos.try_iter().last() {
-                        tracing::info!("plus: reacción detectada en el micrófono");
+                        tracing::info!("plus: reaction detected on the microphone");
                         pendiente.get_or_insert(t + RETRASO);
                     }
                     if pendiente.is_some_and(|t| Instant::now() >= t) {
@@ -130,7 +130,7 @@ impl Reacciones {
             .map_err(|e| e.to_string())?;
         listo_rx
             .recv_timeout(Duration::from_secs(5))
-            .map_err(|_| "el micrófono no respondió".to_owned())??;
+            .map_err(|_| "the microphone did not respond".to_owned())??;
         Ok(Reacciones { parar: Some(parar) })
     }
 }
@@ -147,7 +147,7 @@ fn abrir_micro(margen_db: f32, avisar: Sender<Instant>) -> Result<cpal::Stream, 
     let host = cpal::default_host();
     let dev = host
         .default_input_device()
-        .ok_or("no hay micrófono predeterminado")?;
+        .ok_or("no default microphone")?;
     let cfg = dev.default_input_config().map_err(|e| e.to_string())?;
     let formato = cfg.sample_format();
     let cfg: cpal::StreamConfig = cfg.into();
@@ -156,7 +156,7 @@ fn abrir_micro(margen_db: f32, avisar: Sender<Instant>) -> Result<cpal::Stream, 
         cpal::SampleFormat::I16 => crear::<i16>(&dev, &cfg, margen_db, avisar),
         cpal::SampleFormat::I32 => crear::<i32>(&dev, &cfg, margen_db, avisar),
         cpal::SampleFormat::U16 => crear::<u16>(&dev, &cfg, margen_db, avisar),
-        f => return Err(format!("formato de micrófono no soportado: {f:?}")),
+        f => return Err(format!("unsupported microphone format: {f:?}")),
     }?;
     stream.play().map_err(|e| e.to_string())?;
     Ok(stream)
@@ -192,7 +192,7 @@ where
                 let _ = avisar.send(Instant::now());
             }
         },
-        |e| tracing::warn!("plus: micrófono: {e}"),
+        |e| tracing::warn!("plus: microphone: {e}"),
         None,
     )
     .map_err(|e| e.to_string())

@@ -240,7 +240,7 @@ impl Estado {
                         error: false,
                     });
                 }
-                Err(e) => tracing::warn!("plus: clips viejos: {e}"),
+                Err(e) => tracing::warn!("plus: old clips: {e}"),
             });
         }
         if c.retencion_dias > 0 {
@@ -258,7 +258,7 @@ impl Estado {
                         error: false,
                     });
                 }
-                Err(e) => tracing::warn!("plus: retención: {e}"),
+                Err(e) => tracing::warn!("plus: retention: {e}"),
             });
         }
         self.perfil = obs::perfil();
@@ -274,11 +274,11 @@ impl Estado {
             if !obs::escena_instalada(&self.escena) {
                 match obs::instalar(&self.escena) {
                     Ok(r) => tracing::info!(
-                        "plus: escena «{}» añadida a OBS (respaldo {:?})",
+                        "plus: scene '{}' added to OBS (backup {:?})",
                         self.escena.nombre,
                         r
                     ),
-                    Err(e) => tracing::warn!("plus: no se pudo añadir la escena a OBS: {e}"),
+                    Err(e) => tracing::warn!("plus: could not add the scene to OBS: {e}"),
                 }
             }
             match obs::abrir(&self.escena, c.grabar_siempre, c.clips) {
@@ -314,7 +314,7 @@ impl Estado {
             if s.grabando {
                 self.retomar_grabacion();
             }
-            tracing::info!("plus: retomo el OBS que abrió chiaki: {s:?}");
+            tracing::info!("plus: taking over the OBS that chiaki opened: {s:?}");
         }
         // La escena primero: la grabación empieza ya con la imagen de chiaki.
         obs::cambiar_escena(&self.escena);
@@ -362,13 +362,13 @@ impl Estado {
         match obs::asegurar_bufer(BUFER_SEGUNDOS, BUFER_MB) {
             Ok(true) => {
                 tracing::info!(
-                    "plus: búfer de clips de OBS a {} ({BUFER_MB} MB de RAM como mucho)",
+                    "plus: OBS replay buffer set to {} ({BUFER_MB} MB of RAM at most)",
                     recorte::duracion(BUFER_SEGUNDOS)
                 );
                 self.perfil = obs::perfil();
             }
             Ok(false) => {}
-            Err(e) => tracing::warn!("plus: no pude ampliar el búfer de OBS: {e}"),
+            Err(e) => tracing::warn!("plus: could not enlarge the OBS replay buffer: {e}"),
         }
     }
 
@@ -377,13 +377,13 @@ impl Estado {
         match obs::asegurar_directo_por_gpu() {
             Ok(Some(c)) => {
                 tracing::info!(
-                    "plus: el directo de OBS ahora va por la GPU ({c}, {} kbps) en vez de x264",
+                    "plus: OBS streaming now uses the GPU ({c}, {} kbps) instead of x264",
                     obs::KBPS_DIRECTO
                 );
                 self.perfil = obs::perfil();
             }
             Ok(None) => {}
-            Err(e) => tracing::warn!("plus: no pude poner el directo por GPU: {e}"),
+            Err(e) => tracing::warn!("plus: could not switch OBS streaming to the GPU: {e}"),
         }
     }
 
@@ -406,7 +406,7 @@ impl Estado {
             self.preparar_directo();
             if !obs::escena_instalada(&self.escena) {
                 if let Err(e) = obs::instalar(&self.escena) {
-                    tracing::warn!("plus: no se pudo añadir la escena a OBS: {e}");
+                    tracing::warn!("plus: could not add the scene to OBS: {e}");
                 }
             }
             match obs::abrir(&self.escena, false, self.config.clips) {
@@ -485,9 +485,9 @@ impl Estado {
         if self.directo_mio && obs::salidas().transmitiendo {
             let v = self.ordenar(Accion::DetenerDirecto);
             if !v.llego() {
-                tracing::warn!("plus: {}", v.explicar("parar el directo"));
+                tracing::warn!("plus: OBS did not stop the stream ({v:?})");
             } else {
-                tracing::info!("plus: directo terminado al cerrar");
+                tracing::info!("plus: stream stopped on exit");
             }
         }
         self.terminar_directo();
@@ -616,12 +616,12 @@ impl Estado {
                             false,
                         )
                     }
-                    Err(e) => tracing::warn!("plus: no se pudieron guardar las marcas: {e}"),
+                    Err(e) => tracing::warn!("plus: could not save the markers: {e}"),
                 }
                 // Con las marcas ya escritas: los momentos las usan.
                 self.despues_de_la_partida(&video, resumen);
             }
-            None => tracing::warn!("plus: no encontré la grabación para guardar las marcas"),
+            None => tracing::warn!("plus: recording not found to save the markers"),
         }
     }
 
@@ -642,7 +642,7 @@ impl Estado {
         let mut hijo = match crate::momentos::lanzar_aparte(video, tras, &salida) {
             Ok(h) => h,
             Err(e) => {
-                tracing::warn!("plus: no se pudo lanzar la búsqueda de momentos: {e}");
+                tracing::warn!("plus: could not launch the moment search: {e}");
                 self.avisar(t!("plus.recording.moments_launch_failed"), true);
                 return None;
             }
@@ -682,7 +682,7 @@ impl Estado {
         }
         match crate::comprimir::lanzar_aparte(video, calidad, tras) {
             Ok(_) => self.avisar(t!("plus.recording.compressing"), false),
-            Err(e) => tracing::warn!("plus: no se pudo lanzar la compresión: {e}"),
+            Err(e) => tracing::warn!("plus: could not launch the compression: {e}"),
         }
     }
 
@@ -698,7 +698,7 @@ impl Estado {
         let mut hijo = match crate::resumen::lanzar_aparte(&video, &tiempos, audio) {
             Ok(h) => h,
             Err(e) => {
-                tracing::warn!("plus: no se pudo lanzar el resumen: {e}");
+                tracing::warn!("plus: could not launch the summary: {e}");
                 self.avisar(t!("plus.recording.summary_failed"), true);
                 return None;
             }
@@ -730,29 +730,29 @@ impl Estado {
         if self.grabacion_mia && s.grabando {
             let v = self.ordenar(Accion::DetenerGrabacion);
             if !v.llego() {
-                tracing::warn!("plus: {}", v.explicar("parar la grabación"));
+                tracing::warn!("plus: OBS did not stop the recording ({v:?})");
             }
         }
         if self.bufer_mio && s.bufer {
             let v = self.ordenar(Accion::DetenerBufer);
             if !v.llego() {
-                tracing::warn!("plus: {}", v.explicar("apagar el búfer"));
+                tracing::warn!("plus: OBS did not stop the replay buffer ({v:?})");
             }
         }
         if self.obs_mio {
             std::thread::sleep(Duration::from_secs(2));
             let s = obs::salidas();
             if s.grabando || s.bufer || s.ajenas() {
-                tracing::info!("plus: OBS sigue abierto (tiene salidas activas): {s:?}");
+                tracing::info!("plus: OBS stays open (it has active outputs): {s:?}");
             } else {
                 obs::cerrar();
                 obs::olvidar_nuestro();
-                tracing::info!("plus: OBS cerrado");
+                tracing::info!("plus: OBS closed");
             }
         }
         if self.grabacion_mia {
             if let Some(c) = self.perfil.as_ref().and_then(|p| p.carpeta.clone()) {
-                tracing::info!("plus: grabación de la partida en {}", c.display());
+                tracing::info!("plus: session recording in {}", c.display());
             }
             if !self.obs_mio {
                 // OBS cierra el archivo justo después de parar.
@@ -915,7 +915,7 @@ impl Estado {
                     if let Some(s) = recortar {
                         match recorte::ultimos(&p, s) {
                             Ok(()) => tracing::info!(
-                                "plus: clip recortado a los últimos {}",
+                                "plus: clip trimmed to the last {}",
                                 recorte::duracion(s)
                             ),
                             Err(e) => {
@@ -942,7 +942,7 @@ impl Estado {
                         .and_then(|w| match crate::subtitulos::transcribir(&w, &p, idioma) {
                             Ok(s) => s,
                             Err(e) => {
-                                tracing::warn!("plus: subtítulos: {e}");
+                                tracing::warn!("plus: subtitles: {e}");
                                 None
                             }
                         });
@@ -961,13 +961,13 @@ impl Estado {
                     for (que, r) in &versiones {
                         match r {
                             Ok(s) => {
-                                tracing::info!("plus: {que} lista {}", s.display());
+                                tracing::info!("plus: {que} ready: {}", s.display());
                                 // El .srt también queda al lado (TikTok y YouTube lo aceptan).
                                 if let Some(t) = &srt {
                                     let _ = std::fs::copy(t, s.with_extension("srt"));
                                 }
                             }
-                            Err(e) => tracing::warn!("plus: {que} falló: {e}"),
+                            Err(e) => tracing::warn!("plus: {que} failed: {e}"),
                         }
                     }
                     if let Some(t) = &srt {
@@ -1198,11 +1198,11 @@ pub fn reacciones_de(
     let margen = s.plus_reacciones_margen().clamp(8.0, 40.0) as f32;
     match crate::reacciones::Reacciones::iniciar(margen, move || g.guardar_momento()) {
         Ok(r) => {
-            tracing::info!("plus: momentos automáticos activos (margen {margen:.0} dB)");
+            tracing::info!("plus: automatic moments on (margin {margen:.0} dB)");
             Some(r)
         }
         Err(e) => {
-            tracing::warn!("plus: momentos automáticos: {e}");
+            tracing::warn!("plus: automatic moments: {e}");
             None
         }
     }
@@ -1254,7 +1254,7 @@ fn capitulo(origen: Origen, t: Duration) {
         )
     });
     if let Err(e) = r {
-        tracing::debug!("plus: OBS no marcó el capítulo «{nombre}»: {e:?}");
+        tracing::debug!("plus: OBS did not mark chapter '{nombre}': {e:?}");
     }
 }
 
@@ -1342,7 +1342,7 @@ fn renombrar_reaccion(p: &std::path::Path) -> PathBuf {
         }
         std::thread::sleep(Duration::from_secs(1));
     }
-    tracing::warn!("plus: no se pudo renombrar {}", p.display());
+    tracing::warn!("plus: could not rename {}", p.display());
     p.to_path_buf()
 }
 

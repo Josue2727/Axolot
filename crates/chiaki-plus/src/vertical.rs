@@ -404,10 +404,10 @@ fn convertir_en(
     carpeta: &Path,
 ) -> Result<PathBuf, String> {
     let ff = ffmpeg().ok_or(
-        "no encontré ffmpeg (viene con ShareX; o instálalo con «winget install Gyan.FFmpeg»)",
+        "ffmpeg not found (it comes with ShareX, or install it with 'winget install Gyan.FFmpeg')",
     )?;
     if !entrada.is_file() {
-        return Err(format!("no existe {}", entrada.display()));
+        return Err(format!("{} does not exist", entrada.display()));
     }
     std::fs::create_dir_all(carpeta).map_err(|e| format!("{}: {e}", carpeta.display()))?;
     let salida = salida_de(entrada, carpeta, d.sufijo());
@@ -442,13 +442,13 @@ fn convertir_en(
                 ultimo_error = String::from_utf8_lossy(&o.stderr)
                     .lines()
                     .rfind(|l| !l.trim().is_empty())
-                    .unwrap_or("ffmpeg falló")
+                    .unwrap_or("ffmpeg failed")
                     .to_owned();
                 if !en_silencio && hardware {
-                    eprintln!("(el codificador de la Radeon falló; pruebo con libx264)");
+                    eprintln!("(the Radeon encoder failed; retrying with libx264)");
                 }
             }
-            Err(e) => return Err(format!("no pude ejecutar ffmpeg: {e}")),
+            Err(e) => return Err(format!("could not run ffmpeg: {e}")),
         }
     }
     let _ = std::fs::remove_file(&salida);

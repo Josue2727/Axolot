@@ -33,7 +33,7 @@ pub fn resolve_feed_addr(backend: &Backend) -> Result<String, String> {
     let discovered = backend.discovery().hosts();
     if registered.len() == 1 && discovered.len() == 1 {
         let addr = discovered[0].host_addr.clone();
-        tracing::info!("Headless-Start: manueller Host fehlt — Discovery-Fallback → {addr}");
+        tracing::info!("Headless start: no manual host — discovery fallback → {addr}");
         return Ok(addr);
     }
     Err(chiaki_i18n::t!("stream.vcam.no_manual_host").to_string())
@@ -61,7 +61,7 @@ fn spawn_detached(addr: &str) -> Result<u32, String> {
     let child = cmd
         .spawn()
         .map_err(|e| chiaki_i18n::t!("stream.vcam.spawn_failed", error = e))?;
-    tracing::info!("Headless-Feed gestartet (PID {}, Ziel {addr})", child.id());
+    tracing::info!("Headless feed started (PID {}, target {addr})", child.id());
     Ok(child.id())
 }
 

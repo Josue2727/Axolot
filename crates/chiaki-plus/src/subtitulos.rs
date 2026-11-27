@@ -79,7 +79,7 @@ pub fn limpiar_srt(srt: &str) -> String {
 /// Transcribe el micrófono del clip a un `.srt` en la carpeta temporal. `Ok(None)` si no
 /// se dijo nada.
 pub fn transcribir(w: &Whisper, video: &Path, idioma: &str) -> Result<Option<PathBuf>, String> {
-    let ff = vertical::ffmpeg().ok_or("no encontré ffmpeg")?;
+    let ff = vertical::ffmpeg().ok_or("ffmpeg not found")?;
     let pistas = vertical::pistas_de_audio(&ff, video);
     // OBS: 1 mezcla, 2 juego, 3 micrófono, 4 voces de Discord. Sin pistas separadas, la 1.
     let pista = if pistas >= 3 { 2 } else { 0 };
@@ -113,7 +113,7 @@ pub fn transcribir(w: &Whisper, video: &Path, idioma: &str) -> Result<Option<Pat
         .map_err(|e| format!("ffmpeg: {e}"))?
         .success();
     if !ok {
-        return Err("no se pudo extraer el audio del micrófono".into());
+        return Err("could not extract the microphone audio".into());
     }
     let mut c = Command::new(&w.cli);
     c.arg("-m")
@@ -137,7 +137,7 @@ pub fn transcribir(w: &Whisper, video: &Path, idioma: &str) -> Result<Option<Pat
     let srt = tmp.with_extension("srt");
     if !r.map_err(|e| format!("whisper: {e}"))?.success() || !srt.is_file() {
         let _ = std::fs::remove_file(&srt);
-        return Err("whisper no pudo transcribir el clip".into());
+        return Err("whisper could not transcribe the clip".into());
     }
     let limpio = limpiar_srt(&std::fs::read_to_string(&srt).unwrap_or_default());
     if limpio.is_empty() {

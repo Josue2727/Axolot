@@ -207,7 +207,7 @@ pub fn lib_init() -> ChiakiResult<()> {
                 // Probe-Socket wird direkt wieder geschlossen (Drop).
                 Ok(_probe) => Ok(()),
                 Err(e) => {
-                    tracing::error!("lib_init: Winsock-Init fehlgeschlagen: {e}");
+                    tracing::error!("lib_init: Winsock init failed: {e}");
                     Err(ChiakiError::Network)
                 }
             }

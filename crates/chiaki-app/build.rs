@@ -7,5 +7,5 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../crates/chiaki-ui/assets/logo.ico");
-    res.compile().expect("winresource: logo.ico einbetten");
+    res.compile().expect("winresource: embedding logo.ico");
 }

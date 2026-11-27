@@ -91,7 +91,7 @@ pub fn encender_en(j: &mut Json, clave_nueva: &mut dyn FnMut() -> String) -> boo
 /// reescribe). La primera vez guarda una copia `config.json.antes-de-chiaki`.
 pub fn encender() -> Result<bool, String> {
     if crate::obs::corriendo() {
-        return Err("OBS está abierto: obs-websocket se enciende la próxima vez".into());
+        return Err("OBS is running: obs-websocket will be enabled next time".into());
     }
     let ruta = ruta_config();
     let previo = std::fs::read_to_string(&ruta).ok();

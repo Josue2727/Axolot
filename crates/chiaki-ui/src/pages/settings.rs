@@ -203,7 +203,7 @@ pub(crate) fn commit_setting(
             .unwrap_or_else(|e| e.into_inner())
             .update(f);
         if let Err(err) = result {
-            tracing::warn!("Settings konnte nicht gespeichert werden: {err}");
+            tracing::warn!("Could not save settings: {err}");
         }
         cx.notify();
     });
@@ -220,7 +220,7 @@ pub(crate) fn commit_setting_and_state(
             f(s, cx.global_mut::<SettingsUiState>());
         });
         if let Err(err) = result {
-            tracing::warn!("Settings konnte nicht gespeichert werden: {err}");
+            tracing::warn!("Could not save settings: {err}");
         }
         cx.notify();
     });
@@ -639,7 +639,7 @@ fn set_bool(s: &mut chiaki_settings::settings::Settings, id: &str, value: bool) 
             s.set_plus_tearing(value);
             crate::plus::aplicar_nitidez(s);
         }
-        _ => tracing::warn!("toggle_row: unbekannte ID {id}"),
+        _ => tracing::warn!("toggle_row: unknown ID {id}"),
     }
 }
 
@@ -1093,7 +1093,7 @@ fn key_capture_overlay(
                         .unwrap_or_else(|e| e.into_inner())
                         .update(|s| s.set_controller_button_mapping(button, &qt_name));
                     if let Err(err) = result {
-                        tracing::warn!("Keymap konnte nicht gespeichert werden: {err}");
+                        tracing::warn!("Could not save keymap: {err}");
                     }
                 }
             }

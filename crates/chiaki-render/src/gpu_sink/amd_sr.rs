@@ -230,12 +230,12 @@ impl SuperResolucion {
                 self.pendiente = None;
                 // Soltar el anterior antes de crear el nuevo (VRAM).
                 self.escalado = None;
-                let amf = self.amf.as_ref().expect("cargado arriba");
+                let amf = self.amf.as_ref().expect("loaded above");
                 let t = Instant::now();
                 match crear(amf, device, video, salida) {
                     Ok(e) => {
                         tracing::info!(
-                            "GPU-Sink: superresolución AMD {}×{} → {}×{} ({:?}, {:.0} ms)",
+                            "GPU-Sink: AMD super resolution {}×{} → {}×{} ({:?}, {:.0} ms)",
                             video.0,
                             video.1,
                             salida.0,
@@ -265,7 +265,7 @@ impl SuperResolucion {
                 // SAFETY: `tex` vive hasta el final de este bloque y su textura es NV12 del mismo
                 // dispositivo, al menos del tamaño de salida.
                 let origen = unsafe { ID3D11Texture2D::from_raw_borrowed(&raw) }
-                    .ok_or_else(|| "VideoSR: textura de salida nula".to_owned())?;
+                    .ok_or_else(|| "VideoSR: null output texture".to_owned())?;
                 let caja = D3D11_BOX {
                     left: 0,
                     top: 0,
@@ -301,7 +301,7 @@ impl SuperResolucion {
     }
 
     fn fallar(&mut self, motivo: String) {
-        tracing::warn!("GPU-Sink: superresolución AMD apagada hasta la próxima sesión: {motivo}");
+        tracing::warn!("GPU-Sink: AMD super resolution off until the next session: {motivo}");
         self.estado = EstadoSr::NoDisponible;
         self.vigente = false;
         self.escalado = None;
@@ -319,7 +319,7 @@ fn crear(
     let vsr = VideoSr::nuevo(amf, Formato::Nv12, entrada, salida, NITIDEZ)
         .map_err(|e| format!("VideoSR {entrada:?} → {salida:?}: {e}"))?;
     let destino = sys::create_nv12_texture(device, salida.0, salida.1)
-        .map_err(|e| format!("textura NV12 {salida:?}: {e}"))?;
+        .map_err(|e| format!("NV12 texture {salida:?}: {e}"))?;
     Ok(Escalado {
         vsr,
         entrada,
@@ -354,10 +354,10 @@ fn calentar(device: &ID3D11Device) -> Arc<AtomicBool> {
             })();
             match r {
                 Ok(()) => tracing::info!(
-                    "GPU-Sink: VideoSR AMD preparado en {:.0} ms",
+                    "GPU-Sink: AMD VideoSR prepared in {:.0} ms",
                     t.elapsed().as_secs_f64() * 1000.0
                 ),
-                Err(e) => tracing::info!("GPU-Sink: VideoSR AMD no se pudo preparar: {e}"),
+                Err(e) => tracing::info!("GPU-Sink: could not prepare AMD VideoSR: {e}"),
             }
             bandera.store(true, Ordering::Release);
         });
@@ -407,8 +407,8 @@ pub(crate) fn dispositivo(
         )
         .map_err(|e| format!("D3D11CreateDevice: {e}"))?;
         Ok((
-            device.ok_or("D3D11CreateDevice: sin dispositivo")?,
-            context.ok_or("D3D11CreateDevice: sin contexto")?,
+            device.ok_or("D3D11CreateDevice: no device")?,
+            context.ok_or("D3D11CreateDevice: no context")?,
         ))
     }
 }

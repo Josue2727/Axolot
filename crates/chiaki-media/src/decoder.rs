@@ -950,9 +950,9 @@ impl Decoder {
         let color = crate::colorimetria::desde_ffmpeg(frame.colorspace, frame.color_range, height);
         if crate::colorimetria::anotar(color) {
             tracing::info!(
-                "plus: video {} rango {} (colorspace {}, range {})",
+                "plus: video {}, {} range (colorspace {}, range {})",
                 color.matriz.nombre(),
-                if color.completo { "completo" } else { "TV" },
+                if color.completo { "full" } else { "TV" },
                 frame.colorspace,
                 frame.color_range
             );

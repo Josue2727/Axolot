@@ -490,7 +490,7 @@ impl AudioOutput {
                         }
                     }
                 })
-                .expect("Audio-Drain-Thread starten");
+                .expect("start the audio drain thread");
         }
 
         tracing::info!(

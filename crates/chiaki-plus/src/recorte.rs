@@ -47,7 +47,7 @@ fn temporal(p: &Path) -> PathBuf {
 
 /// Deja en `video` solo sus últimos `segundos`.
 pub fn ultimos(video: &Path, segundos: u32) -> Result<(), String> {
-    let ff = crate::vertical::ffmpeg().ok_or("no encontré ffmpeg para recortar el clip")?;
+    let ff = crate::vertical::ffmpeg().ok_or("ffmpeg not found to trim the clip")?;
     let tmp = temporal(video);
     let salida = Command::new(&ff)
         .args(argumentos(video, &tmp, segundos))
@@ -56,14 +56,14 @@ pub fn ultimos(video: &Path, segundos: u32) -> Result<(), String> {
         .stderr(Stdio::piped())
         .creation_flags_sin_ventana()
         .output()
-        .map_err(|e| format!("no pude lanzar ffmpeg: {e}"))?;
+        .map_err(|e| format!("could not launch ffmpeg: {e}"))?;
     let hecho = tmp.metadata().is_ok_and(|m| m.len() > 0);
     if !salida.status.success() || !hecho {
         let _ = std::fs::remove_file(&tmp);
         let err = String::from_utf8_lossy(&salida.stderr);
         return Err(format!(
-            "ffmpeg no recortó el clip: {}",
-            err.lines().last().unwrap_or("sin detalle")
+            "ffmpeg did not trim the clip: {}",
+            err.lines().last().unwrap_or("no details")
         ));
     }
     // OBS acaba de soltar el archivo; por si algo lo tiene abierto un momento.
@@ -77,7 +77,7 @@ pub fn ultimos(video: &Path, segundos: u32) -> Result<(), String> {
     }
     let _ = std::fs::remove_file(&tmp);
     Err(format!(
-        "no pude reemplazar {}: {}",
+        "could not replace {}: {}",
         video.display(),
         ultimo.map(|e| e.to_string()).unwrap_or_default()
     ))

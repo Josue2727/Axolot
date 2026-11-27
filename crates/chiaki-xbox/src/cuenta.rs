@@ -186,7 +186,7 @@ impl fmt::Debug for TokenStream {
 /// Paso 1: pide un código de dispositivo.
 pub fn pedir_codigo() -> Result<CodigoDispositivo> {
     let cuerpo = format!("client_id={CLIENT_ID}&scope={}", codificar(ALCANCE));
-    let r = http::post_form(URL_CODIGO, &cuerpo, "código de dispositivo")?;
+    let r = http::post_form(URL_CODIGO, &cuerpo, "device code")?;
     if !r.ok() {
         return Err(r.error());
     }
@@ -200,7 +200,7 @@ pub fn sondear(codigo: &CodigoDispositivo) -> Result<Sondeo> {
         codificar("urn:ietf:params:oauth:grant-type:device_code"),
         codificar(&codigo.device_code)
     );
-    let r = http::post_form(URL_TOKEN, &cuerpo, "sondeo del código")?;
+    let r = http::post_form(URL_TOKEN, &cuerpo, "device code poll")?;
     leer_sondeo(&r)
 }
 
@@ -211,7 +211,7 @@ pub fn refrescar(refresh_token: &str) -> Result<TokenUsuario> {
         codificar(refresh_token),
         codificar(ALCANCE)
     );
-    let r = http::post_form(URL_TOKEN, &cuerpo, "refrescar la cuenta")?;
+    let r = http::post_form(URL_TOKEN, &cuerpo, "account refresh")?;
     if r.ok() {
         return leer_token(&r);
     }
@@ -232,7 +232,7 @@ pub fn token_xbl(access_token: &str) -> Result<Xsts> {
         "RelyingParty": "http://auth.xboxlive.com",
         "TokenType": "JWT",
     });
-    let r = http::post_json(URL_USUARIO, CABECERAS_XBL, &cuerpo, "token de Xbox Live")?;
+    let r = http::post_json(URL_USUARIO, CABECERAS_XBL, &cuerpo, "Xbox Live token")?;
     leer_xsts(&r)
 }
 
@@ -261,7 +261,7 @@ pub fn token_stream(gssv: &Xsts) -> Result<TokenStream> {
         URL_STREAM_XHOME,
         &cabeceras,
         &cuerpo,
-        "token de Remote Play",
+        "Remote Play token",
     )?;
     if !r.ok() {
         return Err(r.error());

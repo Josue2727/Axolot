@@ -94,10 +94,10 @@ pub(crate) fn a_la_papelera(rutas: &[PathBuf]) -> Result<(), String> {
     // SAFETY: estructura inicializada; `desde` vive durante la llamada.
     let r = unsafe { SHFileOperationW(&mut op) };
     if r != 0 {
-        return Err(format!("la Papelera respondió con el código {r}"));
+        return Err(format!("the Recycle Bin returned code {r}"));
     }
     if op.fAnyOperationsAborted.as_bool() {
-        return Err("se canceló".into());
+        return Err("canceled".into());
     }
     Ok(())
 }
@@ -142,7 +142,7 @@ pub fn aplicar(dias: u32) -> Result<(usize, u64), String> {
         .collect();
     let _ = std::fs::write(lista(), quedan);
     for v in &viejas {
-        tracing::info!("plus: retención: a la Papelera {}", v.display());
+        tracing::info!("plus: retention: moved to the Recycle Bin {}", v.display());
     }
     Ok((viejas.len(), bytes))
 }

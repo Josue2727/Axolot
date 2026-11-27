@@ -446,7 +446,7 @@ fn guardar(shell: &mut AppShell, cx: &mut Context<AppShell>, f: impl FnOnce(&mut
         .unwrap_or_else(|e| e.into_inner())
         .update(f);
     if let Err(e) = r {
-        tracing::warn!("ajustes: no se pudo guardar: {e}");
+        tracing::warn!("settings: could not save: {e}");
     }
     cx.notify();
 }
