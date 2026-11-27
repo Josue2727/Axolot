@@ -15,66 +15,8 @@ use gpui::Hsla;
 // Colores: temas que se eligen en Ajustes → Extras → Apariencia (Axolot)
 // ---------------------------------------------------------------------------
 
-/// Colores de un tema en hex `0xRRGGBB` (como en el diseño).
-struct Hex {
-    id: &'static str,
-    nombre: &'static str,
-    bg: u32,
-    sidebar: u32,
-    surface: u32,
-    surface2: u32,
-    accent: u32,
-    accent_soft: u32,
-    text_primary: u32,
-    text_secondary: u32,
-    text_disabled: u32,
-    success: u32,
-    warn: u32,
-    danger: u32,
-    info: u32,
-}
-
-/// Los temas. El primero es el de por defecto. Los acentos están elegidos para que el texto
-/// claro de los botones se lea (contraste ≥ 4,5:1, salvo Azulejo, que es el diseño original).
-const TEMAS: &[Hex] = &[
-    // Atardecer de Florida: noche índigo, rosa ajolote y naranja (la marca de Axolot).
-    Hex {
-        id: "vice", nombre: "theme.vice",
-        bg: 0x0D0A1F, sidebar: 0x08061A, surface: 0x161130, surface2: 0x211947,
-        accent: 0xCD1F6B, accent_soft: 0xFF8CC0,
-        text_primary: 0xF3EEFF, text_secondary: 0xB6A9D6, text_disabled: 0x6E6390,
-        success: 0x3DD68C, warn: 0xFF9F45, danger: 0xFF5C6C, info: 0x22D3EE,
-    },
-    // El diseño original de chiaki-rust (navy y azul).
-    Hex {
-        id: "azulejo", nombre: "theme.azulejo",
-        bg: 0x070A12, sidebar: 0x05070D, surface: 0x0D1120, surface2: 0x151B2E,
-        accent: 0x3D6BFF, accent_soft: 0x6E9BFF,
-        text_primary: 0xEAECF2, text_secondary: 0x98A1B3, text_disabled: 0x5A6272,
-        success: 0x3DD68C, warn: 0xF0B35A, danger: 0xFF6161, info: 0x7DA7FF,
-    },
-    Hex {
-        id: "xochimilco", nombre: "theme.xochimilco",
-        bg: 0x06110F, sidebar: 0x040C0A, surface: 0x0C1C19, surface2: 0x132925,
-        accent: 0x0C7C62, accent_soft: 0x5FE0BD,
-        text_primary: 0xE8F5F1, text_secondary: 0x9DB8B0, text_disabled: 0x577069,
-        success: 0x4ADE80, warn: 0xF0B35A, danger: 0xFF6B6B, info: 0x5EC8F2,
-    },
-    Hex {
-        id: "neon", nombre: "theme.neon",
-        bg: 0x0A0716, sidebar: 0x06040F, surface: 0x130E26, surface2: 0x1C1538,
-        accent: 0x723FFF, accent_soft: 0xB79BFF,
-        text_primary: 0xEEEAFE, text_secondary: 0xA9A1C8, text_disabled: 0x615A80,
-        success: 0x3DD68C, warn: 0xF0B35A, danger: 0xFF6161, info: 0x22D3EE,
-    },
-    Hex {
-        id: "grafito", nombre: "theme.grafito",
-        bg: 0x0B0B0D, sidebar: 0x070708, surface: 0x141417, surface2: 0x1D1D21,
-        accent: 0xBE3F0C, accent_soft: 0xFFB27A,
-        text_primary: 0xEDEDF0, text_secondary: 0xA1A1AA, text_disabled: 0x5F5F66,
-        success: 0x3DD68C, warn: 0xF5B544, danger: 0xFF6161, info: 0x7DA7FF,
-    },
-];
+// La tabla vive en chiaki-settings: la comparte el menú del visor de capturadora.
+use chiaki_settings::temas::TEMAS;
 
 /// Un tema ya convertido a [`Hsla`].
 #[derive(Clone, Copy, Debug, PartialEq)]

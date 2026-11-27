@@ -768,8 +768,14 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let temporizador = Temporizador::nuevo()
         .inspect_err(|e| tracing::warn!("captura: sin temporizador de alta resolución: {e}"))
         .ok();
-    // Menú y avisos en una capa que no sale en capturas (OBS, Discord).
-    let mut capa = match Capa::nueva(hwnd) {
+    // Menú y avisos en una capa que no sale en capturas (OBS, Discord), con los colores del
+    // tema de la app.
+    let tema = chiaki_settings::temas::buscar(
+        &chiaki_settings::Settings::open(None)
+            .map(|s| s.plus_tema())
+            .unwrap_or_default(),
+    );
+    let mut capa = match Capa::nueva(hwnd, tema) {
         Ok(k) => Some(k),
         Err(e) => {
             tracing::warn!("captura: sin capa privada ({e}); los avisos van en la imagen");

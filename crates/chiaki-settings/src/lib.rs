@@ -25,6 +25,8 @@ pub mod hosts;
 pub mod ini;
 pub mod psn;
 pub mod settings;
+// Extra (Axolot): colores de los temas, compartidos por la app y el visor.
+pub mod temas;
 
 pub use hosts::{
     CHIAKI_PSN_ACCOUNT_ID_SIZE, CHIAKI_SESSION_AUTH_SIZE, HiddenHost, HostMac, ManualHost, PsnHost,
