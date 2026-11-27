@@ -1,81 +1,268 @@
 <p align="center">
-  <img src="docs/marca/banner-1280x640.png" alt="Axolot — PS5 & PS4 Remote Play, written in Rust" width="100%">
+  <img src="docs/marca/banner-1280x640.png" alt="Axolot: PS5 Remote Play and capture-card viewer for Windows, written in Rust" width="100%">
 </p>
+
+<p align="center">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-FF4F9A">
+  <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-8B5CF6">
+  <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-stable-FF9F45">
+  <img alt="License AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-22D3EE">
+</p>
+
+<p align="center"><b>English</b> · <a href="README.es.md">Español (Latinoamérica)</a></p>
 
 # Axolot
 
-**Axolot** is a PS5/PS4 Remote Play client for **Windows x64**, written in Rust. It is a fork of
-[chiaki-rust](https://github.com/muentzee/chiaki-rust) (muentzee's from-scratch Rust port of
-[chiaki-ng](https://github.com/chiaki-ng/chiaki-ng)). On top of that, it adds a capture-card viewer,
-OBS clips, recording and live streaming, and Discord presence. It also ports chiaki-ng's latest
-stream-stability fixes.
+**Axolot** lets you play your PS5 or PS4 on a Windows PC, either over **Remote Play** or through
+a cheap **HDMI capture card**, then clip, record and stream it with **OBS**. It is
+[chiaki-rust](https://github.com/muentzee/chiaki-rust) with extras, and it is tuned for one game
+above all: **GTA VI** on PS5.
 
-> Leer en español: [más abajo](#en-español).
+It is a hobby project made for fun, to enjoy our games a little more. It is not a product and not
+an official app (see [Disclaimer](#disclaimer)).
 
-## What it adds
+<p align="center">
+  <a href="docs/media/showcase.mp4"><img src="docs/media/showcase.gif" alt="Axolot in under a minute: home screen, capture-card viewer, quick menu and clips" width="85%"></a>
+  <br><sub>Click to watch the full showcase video.</sub>
+</p>
+
+## Contents
+
+- [What Axolot adds](#what-axolot-adds)
+- [Made for GTA VI](#made-for-gta-vi)
+- [How it works with OBS](#how-it-works-with-obs)
+- [Controllers](#controllers)
+- [Capture cards: what to buy](#capture-cards-what-to-buy)
+- [Guides and tips](#guides-and-tips)
+- [Themes and languages](#themes-and-languages)
+- [Install and build](#install-and-build)
+- [Please be patient](#please-be-patient)
+- [Credits](#credits)
+- [Disclaimer](#disclaimer)
+- [Made with AI](#made-with-ai)
+- [Star history](#star-history)
+
+## What Axolot adds
 
 | | |
 |---|---|
-| **Capture-card viewer** | Plays a USB HDMI capture card in a low-latency window with AMD FidelityFX CAS sharpening and a quick menu (Tab or Select+RB). The menu covers screenshots, a private overlay and stats (F4). |
-| **Controller mode** | While you watch the capture card, an Xbox or 8BitDo pad on the PC drives the console through Remote Play with the video turned off. Select combos give you PS, Create and the touchpad, and an optional fix straightens crooked sticks. |
-| **Clips and recording** | Uses OBS (obs-websocket). F9 saves the last 30 s to 5 min, and you can record a full session. Each clip can also get a vertical 1080×1920 TikTok/Shorts version, a 1440p YouTube version, and local subtitles with whisper.cpp. |
-| **Live streaming** | «Go live» from the menu or the Remote Play panel. Twitch, YouTube, Kick, TikTok or your own server is set up in OBS, and the stream uses the GPU encoder that matches your recording one. |
+| **Capture-card viewer** | Shows a USB HDMI capture card in a low-latency window, with a quick menu (Tab, or Select + RB on a controller). The menu, notices and stats are only visible to you: they never show up in OBS or Discord. |
+| **AMD smoothness (F6)** | On AMD Radeon cards, AMD FRC adds in-between frames in the capture-card viewer, so 30 fps games look like 60 and 60 like 120. It costs half a frame of delay and is off by default. |
+| **Sharper, truer picture** | AMD FidelityFX CAS sharpening (F5), correct chroma placement in both viewers, and smooth scaling when the window is not the size of the video. NVIDIA RTX cards keep NVIDIA VSR in Remote Play. |
+| **Controller mode** | While you watch the capture card, the controller on your PC reaches the console through Remote Play with the video turned off. |
+| **Clips and recording** | F9 saves the last 15 s to 5 min, and you can record the whole session. Each clip and reaction also marks a chapter in the recording. Everything here is optional and needs OBS. |
+| **Versions for social media** | Each clip can also get a vertical 1080×1920 version for TikTok, Reels and Shorts, a YouTube version, and local subtitles with whisper.cpp. Off by default. |
+| **Live streaming** | «Go live» from the menu: Twitch, YouTube, Kick or TikTok through OBS, using your GPU encoder. |
 | **Discord** | Rich Presence with the game you are playing. |
-| **Stability** | chiaki-ng's Oct–Nov 2026 fixes: lost-IDR recovery, a 1024-packet resend buffer, steady mic bitrate, wakeup resend, PS5 adaptive-trigger effects, STUN parsing and the reorder-queue fix. It also fixes a phantom packet-loss spike every ~655 s, and adds a «touchpad touch» switch for games that react to resting a thumb on the touchpad. |
+| **Themes and languages** | Five color themes, and English or Latin American Spanish, both switchable live. Anyone can add a language. |
+| **Stability** | The latest stream fixes from chiaki-ng, plus a few of our own. |
 
-Everything from chiaki-rust is still here: discovery and registration, LAN and PSN (internet)
-remote play, DualSense haptics and adaptive triggers, microphone, NVIDIA VSR and the OBS virtual
-camera. See [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md) for those features and for the
+Everything from chiaki-rust is still there: console discovery and registration, LAN and internet
+(PSN) Remote Play, DualSense haptics and adaptive triggers, the microphone, NVIDIA VSR and the
+OBS virtual camera. See [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md) for those and for the
 architecture.
 
-## Requirements
+## Made for GTA VI
 
-- Windows 10/11 x64 and a DirectX 11 GPU.
-- A PS5 or PS4 and an account that can use Remote Play.
-- Optional: [OBS Studio](https://obsproject.com/) 30 or newer for clips, recording and streaming,
-  and a UVC capture card (1080p60) for the viewer.
+Axolot started as a way to play, clip and share **Grand Theft Auto VI** sessions from a PS5:
 
-## Build
+- **Discord** shows *Grand Theft Auto VI* while you play. You can change the game name in
+  Settings → Extras.
+- **F9** saves the chase you just survived, up to the last 5 minutes, and can make a vertical
+  version for TikTok right away.
+- **AMD smoothness** helps 30 fps modes look smoother on a high-refresh PC monitor.
+- The **capture-card viewer** gives the lowest delay when you are next to the console, and
+  **Remote Play** covers the rest of the house or another city.
+
+It works with any PS5 or PS4 game. GTA VI is simply what we test with first.
+
+## How it works with OBS
+
+OBS Studio is free and does the heavy lifting: recording, the clip buffer and streaming. Axolot
+only tells it what to do. **OBS is optional:** without it Axolot plays normally, and the
+recording options stay hidden behind a «Download OBS» button.
+
+1. **Scenes are ready for you.** The first time, Axolot adds a scene collection to your OBS
+   profile with a **Game Capture** of `axolot.exe`, including its audio. Since the menu and
+   notices live in a separate window that is excluded from capture, your recording and your
+   stream only show the game.
+2. **Remote control.** Axolot controls OBS through **obs-websocket**, which is built into
+   OBS 28 and newer. It turns it on for you and keeps the password in OBS's own settings.
+3. **Clips.** F9 saves OBS's replay buffer: the last 5 minutes are kept in memory, not on disk.
+   Axolot then cuts the length you picked.
+4. **Chapters.** Each clip and each automatic reaction adds a chapter marker to the recording,
+   with OBS 30.2+ and Hybrid MP4.
+5. **Your folders.** Recordings go where your OBS profile says. TikTok and YouTube versions go to
+   folders next to it.
+6. **Streaming.** The platform and stream key are set up in OBS; Axolot never sees your key.
+
+> We looked into writing a native OBS plugin. For now obs-websocket does everything a plugin
+> would, without breaking on every OBS update. If you have ideas, open an issue.
+
+## Controllers
+
+**You don't need a PlayStation controller.**
+
+- **DualSense and DualShock 4** work over USB or Bluetooth, with haptics and adaptive triggers
+  in Remote Play.
+- **Xbox, 8BitDo and most generic pads** work through SDL. Axolot maps them to a DualSense
+  layout, and Select combos give you the PS button, Create and the touchpad.
+- An optional **stick fix** straightens worn, crooked sticks.
+- **Keyboard and mouse** work in Remote Play as well.
+
+With a capture card, your PC controller can also drive the console: open the quick menu →
+**PC controller → PS5**.
+
+## Capture cards: what to buy
+
+You do not need an expensive card. For PS5 at 1080p60, a **USB 3.0 UVC capture card with a
+MacroSilicon MS2130 or MS2131 chip** is the sweet spot. That is what we use. They usually cost
+around **US$15–30** and have:
+
+- uncompressed 1080p60 (YUY2/NV12) over USB 3.0, which means low delay;
+- 4K HDR passthrough, so your TV or monitor can still get the full picture;
+- no drivers to install, because Windows sees them as a webcam.
+
+> ⚠️ **Avoid these by mistake:**
+> - **An HDMI splitter is not a capture card.** A splitter only copies the signal to two screens
+>   and cannot connect to your PC. Listings mix them up all the time. Look for «USB capture
+>   card» and «UVC».
+> - **Very cheap «USB 2.0» cards with an MS2109 chip** only send compressed video (MJPEG) and
+>   often top out at 1080p30, with more delay.
+> - You **don't** need a «HDCP stripper» splitter. The PS5 can turn HDCP off itself:
+>   **Settings → System → HDMI → Enable HDCP → off**. While HDCP is off, video apps like Netflix
+>   will not play on the PS5, so turn it back on for movies.
+
+Plug the card into a **USB 3 port at the back of the PC** (usually blue or red), not into a hub
+or a front-panel port.
+
+## Guides and tips
+
+**First steps**
+1. On the PS5: **Settings → System → Remote Play → Enable Remote Play**, then **Link device**
+   to get the PIN.
+2. In Axolot: **Consoles → Add**, then type the PIN.
+3. For waking the console from rest mode: **Settings → System → Power Saving → Features
+   Available in Rest Mode** → *Stay Connected to the Internet* and *Enable Turning On PS5 from
+   Network*.
+
+**Better Remote Play**
+- Use a **network cable** on the PS5, the PC or both. If you use Wi-Fi, use 5 GHz and stay
+  close to the router.
+- Start with **1080p, 60 fps, HEVC**. If the picture breaks up, lower the bitrate before the
+  resolution.
+- The «Sharpness (FSR-style)» option in Extras is almost free on the GPU.
+
+**Capture-card viewer keys**
+
+| Key | Action | Key | Action |
+|---|---|---|---|
+| Tab / Select + RB | Quick menu | F6 | AMD smoothness |
+| F1 | Help | F9 | Save a clip (choose length) |
+| F2 | Colors (BT.709/601) | F11 | Fullscreen |
+| F3 | Clean mode (no notices) | F12 / Select + LB | Screenshot, also copied for Discord |
+| F4 | Private stats | M, + / − | Mute, volume |
+| F5 | AMD CAS sharpness | Ctrl + Q | Quit |
+
+**Recording without filling your disk**
+- By default only clips are saved, and they live in memory until you press F9.
+- «Record every session» saves the whole session in AV1, about 12 GB per hour. Axolot can
+  re-compress it when you stop and delete old sessions after a set number of days.
+
+## Themes and languages
+
+**Settings → Extras → Appearance**:
+
+- **Color theme:** *Vice* (sunset, the default), *Azulejo* (the original blue), *Xochimilco*
+  (jade), *Neón* (violet) and *Grafito* (orange). They change instantly.
+- **Language:** automatic (follows Windows), English or Español (Latinoamérica).
+
+Translations are plain text files in
+[`crates/chiaki-i18n/locales`](crates/chiaki-i18n/locales). Want Axolot in your language? See
+[docs/TRANSLATING.md](docs/TRANSLATING.md). You don't need to know Rust.
+
+## Install and build
+
+**Install:** download `axolot-win64-portable-1.0.0.zip` from Releases, unzip it anywhere you can
+write (for example `%LOCALAPPDATA%\Axolot`) and run `axolot.exe`. Settings and data stay in the
+`data` folder next to it.
+
+Requirements:
+- Windows 10/11 x64 and a DirectX 11 GPU;
+- a PS5 or PS4 and a PSN account that can use Remote Play;
+- optionally, [OBS Studio](https://obsproject.com/) 30+ and a UVC capture card.
+
+**Build:**
 
 ```
 cargo build --release
 cargo test --workspace
 ```
 
-FFmpeg 7.1 (shared win64 build) and Opus are loaded at runtime from next to the exe. The `CHIAKI_FFMPEG_DIR` and `CHIAKI_OPUS_DIR` variables point the tests at them.
-`scripts/build-portable-zip.ps1` builds the portable layout.
+FFmpeg 7.1 (shared win64 build) and Opus are loaded at run time from next to the exe. The
+`CHIAKI_FFMPEG_DIR` and `CHIAKI_OPUS_DIR` variables point the tests at them.
+`scripts/build-portable-zip.ps1` builds the portable zip.
 
-## Credits and license
+## Please be patient
 
-Axolot is a modified version of chiaki-rust, changed by the Axolot contributors since
-November 2026. Everything after upstream commit `7b95e82` is ours, and the git history records
+Axolot is a **hobby**: one person, in their free time, with no schedule. Issues and pull requests
+are welcome and will be read, but answers can take a while. Bug reports with the log from
+`data\log` help a lot. Thank you for trying it!
+
+## Credits
+
+**Axolot is chiaki-rust with improvements.** All of the hard part was done by others:
+
+- [**chiaki-rust**](https://github.com/muentzee/chiaki-rust) by muentzee: the Rust port Axolot is
+  forked from (upstream commit `7b95e82`).
+- [**chiaki-ng**](https://github.com/chiaki-ng/chiaki-ng) and the original
+  [**Chiaki**](https://github.com/thestr4ng3r/chiaki) by Florian Märkl and contributors: the
+  Remote Play protocol work everything is built on.
+- [**Veyra-NRVideo**](https://github.com/Likely7/Veyra-NRVideo) by Likely7 (GPL-3.0): the ideas
+  behind several picture improvements. These are the AMD FRC smoothness with duplicate-frame
+  removal and half-frame pacing, the chroma placement fix and the use of AMD AMF. They were
+  reimplemented here, not copied.
+- **AMD**: FidelityFX CAS (MIT, notice kept in the shaders) and the AMF runtime from the
+  Adrenalin driver (headers MIT).
+- **NVIDIA**: RTX Video Super Resolution, from chiaki-rust.
+- [OBS Studio](https://obsproject.com/) and obs-websocket, [FFmpeg](https://ffmpeg.org/),
+  [SDL](https://libsdl.org/), [Opus](https://opus-codec.org/) and
+  [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (not bundled).
+
+**License:** GNU AGPL v3, like chiaki-rust and chiaki-ng (see [LICENSE](LICENSE)). Code ported
+from chiaki-ng keeps its `AGPL-3.0-only-OpenSSL` notice. Axolot is a modified version of
+chiaki-rust, changed by the Axolot contributors since November 2026; the git history records
 every change.
 
-It is licensed under the **GNU AGPL v3**, like chiaki-rust and chiaki-ng (see [LICENSE](LICENSE)).
-The code ported from chiaki-ng keeps its `AGPL-3.0-only-OpenSSL` notice. It owes everything to
-[chiaki-rust](https://github.com/muentzee/chiaki-rust),
-[chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) and the original
-[Chiaki](https://github.com/thestr4ng3r/chiaki).
+## Disclaimer
 
-The sharpening uses AMD FidelityFX CAS (MIT), with the notice kept in the shader sources.
-Subtitles use [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT), which is not
-bundled. The logo and mascot were drawn for this project with PhotoCraft; their sources are in
-[docs/marca](docs/marca).
+Axolot is an unofficial fan project made **just for fun**, to enjoy our games more.
 
-**Disclaimer:** this project is not affiliated with or endorsed by Sony Interactive
-Entertainment. PlayStation, PS4, PS5 and DualSense are trademarks of Sony Interactive
-Entertainment Inc. You need your own console and a legitimate account, and this client does not
-bypass any authentication.
+- It is **not affiliated with, endorsed by or sponsored by Sony Interactive Entertainment**.
+  PlayStation, PS4, PS5, DualShock and DualSense are trademarks of Sony Interactive
+  Entertainment Inc.
+- It is **not affiliated with Rockstar Games or Take-Two Interactive**. Grand Theft Auto and
+  GTA VI are their trademarks; we only mention the game we play.
+- AMD, Radeon, FidelityFX, NVIDIA, RTX, OBS and Discord are trademarks of their owners.
+- You need your own console and a legitimate account. Axolot does not bypass any
+  authentication, DRM or copy protection.
 
-## En español
+## Made with AI
 
-**Axolot** es un cliente de Remote Play para PS5/PS4 en Windows, escrito en Rust (fork de
-chiaki-rust). Sobre eso añade:
+<p align="center">
+  <img src="docs/marca/ia-en-1280x320.png" alt="Made with AI assistance: code, art and docs with Claude Code and PhotoCraft, directed and tested by a person" width="100%">
+</p>
 
-- **Visor de capturadora** de baja latencia, con nitidez CAS de AMD.
-- **Modo mando:** el mando del PC llega a la consola por Remote Play mientras ves la capturadora.
-- **Clips de OBS** con duración a elegir (F9) y **grabación** de la partida.
-- **Versiones para TikTok y YouTube** de cada clip, con subtítulos locales.
-- **Directo** a Twitch, YouTube, Kick o TikTok a través de OBS.
-- **Presencia en Discord.**
-- **Arreglos de estabilidad** recientes de chiaki-ng.
+Most of Axolot's new code, the artwork and these docs were written with **AI assistance**:
+[Claude Code](https://claude.com/claude-code) (Anthropic) for code and text, and PhotoCraft for
+the images. A person decided what to build, tested it on real hardware and is responsible for
+it. Every change is visible in the git history.
+
+## Star history
+
+<a href="https://star-history.com/#Josue2727/Axolot&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Josue2727/Axolot&type=Date&theme=dark">
+    <img alt="Star history chart for Axolot" src="https://api.star-history.com/svg?repos=Josue2727/Axolot&type=Date">
+  </picture>
+</a>

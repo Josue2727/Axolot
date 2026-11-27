@@ -1,0 +1,12 @@
+# Capture-card viewer (axolot --capturadora): quick menu, notices and statistics.
+
+[capture.fluidez]
+apagada = "Off"
+activa = "On"
+ritmo = "{de} → {a} fps"
+no_disponible = "AMD only"
+encendida = "AMD smoothness on: in-between frames with AMD FRC. Adds about 8 ms of delay at 60 fps (17 ms at 30): great for watching or relaxed play, turn it off for competitive matches. F6 to turn off"
+apagada_aviso = "AMD smoothness off (F6)"
+no_amd = "AMD smoothness needs an AMD Radeon graphics card (AMF from the Adrenalin driver)"
+sin_amf = "AMD smoothness is not available: update the AMD Adrenalin driver"
+fallo = "AMD smoothness stopped working and was turned off (details in the log)"

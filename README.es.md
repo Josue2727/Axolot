@@ -1,0 +1,270 @@
+<p align="center">
+  <img src="docs/marca/banner-es-1280x640.png" alt="Axolot: Remote Play de PS5 y visor de capturadora para Windows, hecho en Rust" width="100%">
+</p>
+
+<p align="center">
+  <img alt="Versión 1.0.0" src="https://img.shields.io/badge/versi%C3%B3n-1.0.0-FF4F9A">
+  <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-8B5CF6">
+  <img alt="Hecho en Rust" src="https://img.shields.io/badge/Rust-estable-FF9F45">
+  <img alt="Licencia AGPL-3.0" src="https://img.shields.io/badge/licencia-AGPL--3.0-22D3EE">
+</p>
+
+<p align="center"><a href="README.md">English</a> · <b>Español (Latinoamérica)</b></p>
+
+# Axolot
+
+**Axolot** te deja jugar tu PS5 o PS4 en una PC con Windows, por **Remote Play** o con una
+**capturadora HDMI** barata, y grabar, sacar clips y transmitir con **OBS**. Es
+[chiaki-rust](https://github.com/muentzee/chiaki-rust) con mejoras, pensado sobre todo para un
+juego: **GTA VI** en PS5.
+
+Es un proyecto de hobby, hecho para disfrutar más nuestros juegos. No es un producto ni una app
+oficial (ver [Aviso legal](#aviso-legal)).
+
+<p align="center">
+  <a href="docs/media/showcase-es.mp4"><img src="docs/media/showcase-es.gif" alt="Axolot en menos de un minuto: inicio, visor de capturadora, menú rápido y clips" width="85%"></a>
+  <br><sub>Haz clic para ver el video completo.</sub>
+</p>
+
+## Contenido
+
+- [Qué agrega Axolot](#qué-agrega-axolot)
+- [Hecho para GTA VI](#hecho-para-gta-vi)
+- [Cómo se adapta a OBS](#cómo-se-adapta-a-obs)
+- [Controles](#controles)
+- [Capturadoras: cuál comprar](#capturadoras-cuál-comprar)
+- [Guías y consejos](#guías-y-consejos)
+- [Temas e idiomas](#temas-e-idiomas)
+- [Instalar y compilar](#instalar-y-compilar)
+- [Paciencia, por favor](#paciencia-por-favor)
+- [Créditos](#créditos)
+- [Aviso legal](#aviso-legal)
+- [Hecho con IA](#hecho-con-ia)
+- [Historial de estrellas](#historial-de-estrellas)
+
+## Qué agrega Axolot
+
+| | |
+|---|---|
+| **Visor de capturadora** | Muestra una capturadora HDMI por USB en una ventana con muy poco retraso, con menú rápido (Tab, o Select + RB en el control). El menú, los avisos y las estadísticas solo los ves tú: nunca salen en OBS ni en Discord. |
+| **Fluidez AMD (F6)** | Con tarjetas AMD Radeon, AMD FRC agrega imágenes intermedias en el visor de capturadora: los juegos a 30 fps se ven como a 60, y los de 60 como a 120. Cuesta medio fotograma de retraso y viene apagada. |
+| **Imagen más nítida y fiel** | Nitidez AMD FidelityFX CAS (F5), color bien ubicado en los dos visores y escalado suave cuando la ventana no mide lo mismo que el video. Con NVIDIA RTX sigue NVIDIA VSR en Remote Play. |
+| **Modo control** | Mientras ves la capturadora, el control de tu PC llega a la consola por Remote Play con el video apagado. |
+| **Clips y grabación** | F9 guarda los últimos 15 s a 5 min, y puedes grabar la partida entera. Cada clip y cada reacción marcan un capítulo en la grabación. Todo esto es opcional y necesita OBS. |
+| **Versiones para redes** | Cada clip puede salir también en vertical 1080×1920 para TikTok, Reels y Shorts, en versión para YouTube y con subtítulos locales con whisper.cpp. Viene apagado. |
+| **Transmitir en directo** | «Transmitir en directo» desde el menú: Twitch, YouTube, Kick o TikTok por OBS, con el codificador de tu tarjeta gráfica. |
+| **Discord** | Rich Presence con el juego que estás jugando. |
+| **Temas e idiomas** | Cinco temas de color, y español latino o inglés; los dos se cambian al momento. Cualquiera puede agregar un idioma. |
+| **Estabilidad** | Los arreglos recientes del stream de chiaki-ng, y algunos propios. |
+
+Todo lo de chiaki-rust sigue ahí:
+- detectar y registrar consolas;
+- Remote Play en tu red o por internet (PSN);
+- vibración y gatillos adaptativos del DualSense;
+- micrófono;
+- NVIDIA VSR;
+- cámara virtual de OBS.
+
+Ver [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), en inglés.
+
+## Hecho para GTA VI
+
+Axolot nació para jugar, recortar y compartir partidas de **Grand Theft Auto VI** desde una PS5:
+
+- **Discord** muestra *Grand Theft Auto VI* mientras juegas. El nombre se cambia en Ajustes →
+  Extras.
+- **F9** guarda la persecución de la que acabas de salir vivo, hasta los últimos 5 minutos, y
+  puede hacer al momento la versión vertical para TikTok.
+- La **fluidez AMD** hace que los modos a 30 fps se vean más suaves en un monitor de PC de alta
+  frecuencia.
+- El **visor de capturadora** da el menor retraso cuando estás junto a la consola, y
+  **Remote Play** sirve para el resto de la casa o para otra ciudad.
+
+Funciona con cualquier juego de PS5 o PS4; GTA VI es simplemente el que probamos primero.
+
+## Cómo se adapta a OBS
+
+OBS Studio es gratis y hace el trabajo pesado: grabar, guardar los clips y transmitir. Axolot
+solo le dice qué hacer. **OBS es opcional:** sin él, Axolot se juega normal, y las opciones de
+grabar no aparecen; en su lugar sale un botón «Descargar OBS».
+
+1. **Escenas listas.** La primera vez, Axolot agrega a tu perfil de OBS una colección de escenas
+   con una **Captura de juego** de `axolot.exe`, con su audio. El menú y los avisos van en una
+   ventana aparte que no se captura, así que en la grabación y en el directo solo sale el juego.
+2. **Control remoto.** Axolot maneja OBS por **obs-websocket**, que viene incluido desde OBS 28.
+   Lo activa por ti y guarda la contraseña en la configuración del propio OBS.
+3. **Clips.** F9 guarda el búfer de repetición de OBS: los últimos 5 minutos se guardan en
+   memoria, no en disco. Luego Axolot recorta lo que elegiste.
+4. **Capítulos.** Cada clip y cada reacción automática agregan un capítulo a la grabación (con
+   OBS 30.2 o más nuevo y Hybrid MP4).
+5. **Tus carpetas.** Las grabaciones van donde diga tu perfil de OBS, y las versiones para
+   TikTok y YouTube, a carpetas al lado.
+6. **Directo.** La plataforma y la clave de transmisión se configuran en OBS; Axolot nunca ve tu
+   clave.
+
+> Revisamos hacer un plugin nativo de OBS. Por ahora obs-websocket hace todo lo que haría un
+> plugin, sin romperse con cada actualización de OBS. Si tienes ideas, abre un issue.
+
+## Controles
+
+**No necesitas un control de PlayStation.**
+- **DualSense y DualShock 4** funcionan por USB o Bluetooth, con vibración y gatillos
+  adaptativos en Remote Play.
+- **Xbox, 8BitDo y la mayoría de los genéricos** funcionan por SDL. Axolot los traduce al
+  esquema del DualSense, y con combinaciones de Select tienes el botón PS, Create y el touchpad.
+- Un **arreglo de sticks** opcional endereza los sticks gastados que se van de lado.
+- **Teclado y mouse** también funcionan en Remote Play.
+
+Con capturadora, el control de tu PC también puede manejar la consola: menú rápido →
+**Control de la PC → PS5**.
+
+## Capturadoras: cuál comprar
+
+No hace falta una capturadora cara. Para la PS5 a 1080p60, lo ideal es una **capturadora USB 3.0
+UVC con chip MacroSilicon MS2130 o MS2131**; es la que usamos. Suelen costar unos
+**15–30 USD** y tienen:
+- 1080p60 sin comprimir (YUY2/NV12) por USB 3.0, es decir, poco retraso;
+- paso de 4K HDR, para que tu tele o monitor siga recibiendo la imagen completa;
+- nada de drivers: Windows la ve como una webcam.
+
+> ⚠️ **No te confundas al comprar:**
+> - **Un splitter HDMI no es una capturadora.** El splitter solo copia la señal a dos pantallas y
+>   no se conecta a tu PC; en las tiendas se confunden todo el tiempo. Busca «capturadora USB» y
+>   «UVC».
+> - **Las «USB 2.0» muy baratas con chip MS2109** solo mandan video comprimido (MJPEG) y muchas
+>   no pasan de 1080p30, con más retraso.
+> - **No** necesitas un splitter «que quita el HDCP»: la PS5 lo apaga sola en **Configuración →
+>   Sistema → HDMI → Habilitar HDCP → desactivado**. Con el HDCP apagado, apps de video como
+>   Netflix no reproducen en la PS5; vuelve a encenderlo para ver películas.
+
+Conecta la capturadora a un **puerto USB 3 de atrás de la PC** (casi siempre azul o rojo), no a
+un hub ni a los puertos del frente.
+
+## Guías y consejos
+
+**Primeros pasos**
+1. En la PS5: **Configuración → Sistema → Juego remoto → Habilitar Juego remoto**, y luego
+   **Vincular dispositivo** para ver el PIN. (Los nombres pueden variar un poco según el idioma
+   de la consola.)
+2. En Axolot: **Consolas → Agregar**, y escribe el PIN.
+3. Para prenderla desde el modo de reposo: **Configuración → Sistema → Ahorro de energía → Funciones
+   disponibles en el modo de reposo** → *Permanecer conectado a internet* y *Habilitar el
+   encendido de la PS5 desde la red*.
+
+**Mejor Remote Play**
+- Usa **cable de red** en la PS5, en la PC o en las dos. Si es por Wi-Fi, que sea de 5 GHz y
+  cerca del router.
+- Empieza con **1080p, 60 fps, HEVC**. Si la imagen se rompe, baja primero la tasa de bits y
+  después la resolución.
+- La opción «Nitidez del video (estilo FSR)» de Extras casi no gasta tarjeta gráfica.
+
+**Teclas del visor de capturadora**
+
+| Tecla | Qué hace | Tecla | Qué hace |
+|---|---|---|---|
+| Tab / Select + RB | Menú rápido | F6 | Fluidez AMD |
+| F1 | Ayuda | F9 | Guardar clip (eliges cuánto) |
+| F2 | Colores (BT.709/601) | F11 | Pantalla completa |
+| F3 | Modo limpio (sin avisos) | F12 / Select + LB | Captura de pantalla, copiada para Discord |
+| F4 | Estadísticas privadas | M, + / − | Silenciar, volumen |
+| F5 | Nitidez AMD CAS | Ctrl + Q | Salir |
+
+**Grabar sin llenar el disco**
+- De entrada solo se guardan clips, que viven en memoria hasta que presionas F9.
+- «Grabar siempre que juegue» guarda la partida entera en AV1, unos 12 GB por hora. Axolot
+  puede recomprimirla al terminar y borrar las partidas viejas después de los días que elijas.
+
+## Temas e idiomas
+
+En **Ajustes → Extras → Apariencia**:
+- **Tema de color:** *Vice* (atardecer, el de por defecto), *Azulejo* (el azul original),
+  *Xochimilco* (jade), *Neón* (violeta) y *Grafito* (naranja). Se cambian al momento.
+- **Idioma:** automático (sigue al de Windows), English o Español (Latinoamérica).
+
+Las traducciones son archivos de texto en
+[`crates/chiaki-i18n/locales`](crates/chiaki-i18n/locales). ¿Quieres Axolot en tu idioma? Mira
+[docs/TRADUCIR.md](docs/TRADUCIR.md); no hace falta saber Rust.
+
+## Instalar y compilar
+
+**Instalar:** baja `axolot-win64-portable-1.0.0.zip` de Releases, descomprímelo donde puedas
+escribir (por ejemplo `%LOCALAPPDATA%\Axolot`) y abre `axolot.exe`. Los ajustes y datos quedan en
+la carpeta `data` de al lado.
+
+Necesitas:
+- Windows 10/11 x64 y una tarjeta gráfica con DirectX 11;
+- una PS5 o PS4 y una cuenta de PSN que pueda usar Remote Play;
+- opcional: [OBS Studio](https://obsproject.com/) 30 o más nuevo, y una capturadora UVC.
+
+**Compilar:**
+
+```
+cargo build --release
+cargo test --workspace
+```
+
+FFmpeg 7.1 (compilación shared win64) y Opus se cargan al ejecutar, desde junto al exe; las
+variables `CHIAKI_FFMPEG_DIR` y `CHIAKI_OPUS_DIR` se los indican a las pruebas.
+`scripts/build-portable-zip.ps1` arma el zip portable.
+
+## Paciencia, por favor
+
+Axolot es un **hobby**: una sola persona, en su tiempo libre, sin fechas. Los issues y pull
+requests son bienvenidos y se leen, pero las respuestas pueden tardar. Si reportas un error, el
+log de `data\log` ayuda muchísimo. ¡Gracias por probarlo!
+
+## Créditos
+
+**Axolot es chiaki-rust con mejoras.** Lo difícil lo hicieron otros:
+- [**chiaki-rust**](https://github.com/muentzee/chiaki-rust), de muentzee: el port a Rust del
+  que Axolot es fork (commit `7b95e82`).
+- [**chiaki-ng**](https://github.com/chiaki-ng/chiaki-ng) y el
+  [**Chiaki**](https://github.com/thestr4ng3r/chiaki) original, de Florian Märkl y colaboradores:
+  todo el trabajo del protocolo de Remote Play.
+- [**Veyra-NRVideo**](https://github.com/Likely7/Veyra-NRVideo), de Likely7 (GPL-3.0): de ahí
+  salieron las ideas de varias mejoras de imagen, que aquí se reescribieron, no se copiaron:
+  - la fluidez con AMD FRC, que quita imágenes repetidas y muestra a medio fotograma;
+  - el arreglo de la ubicación del color;
+  - el uso de AMD AMF.
+- **AMD**: FidelityFX CAS (MIT, con su aviso en los shaders) y el runtime AMF del driver
+  Adrenalin (cabeceras MIT).
+- **NVIDIA**: RTX Video Super Resolution, heredado de chiaki-rust.
+- [OBS Studio](https://obsproject.com/) y obs-websocket, [FFmpeg](https://ffmpeg.org/),
+  [SDL](https://libsdl.org/), [Opus](https://opus-codec.org/) y
+  [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (no se incluye).
+
+**Licencia:** GNU AGPL v3, igual que chiaki-rust y chiaki-ng (ver [LICENSE](LICENSE)). El código
+portado de chiaki-ng conserva su aviso `AGPL-3.0-only-OpenSSL`. Axolot es una versión modificada
+de chiaki-rust, cambiada por quienes colaboran en Axolot desde noviembre de 2026; el historial de
+git registra cada cambio.
+
+## Aviso legal
+
+Axolot es un proyecto no oficial, hecho **solo para disfrutar** más nuestros juegos.
+- **No tiene relación con Sony Interactive Entertainment**, que no lo respalda ni lo patrocina.
+  PlayStation, PS4, PS5, DualShock y DualSense son marcas de Sony Interactive Entertainment Inc.
+- **No tiene relación con Rockstar Games ni con Take-Two Interactive.** Grand Theft Auto y GTA VI
+  son marcas suyas; solo mencionamos el juego que jugamos.
+- AMD, Radeon, FidelityFX, NVIDIA, RTX, OBS y Discord son marcas de sus dueños.
+- Necesitas tu propia consola y una cuenta legítima. Axolot no se salta ninguna autenticación,
+  DRM ni protección anticopia.
+
+## Hecho con IA
+
+<p align="center">
+  <img src="docs/marca/ia-es-1280x320.png" alt="Hecho con ayuda de IA: código, arte y textos con Claude Code y PhotoCraft, dirigido y probado por una persona" width="100%">
+</p>
+
+Casi todo el código nuevo de Axolot, el arte y esta documentación se hicieron **con ayuda de
+IA**: [Claude Code](https://claude.com/claude-code) (Anthropic) para el código y los textos, y
+PhotoCraft para las imágenes. Una persona decidió qué hacer, lo probó en hardware real y responde
+por ello. Cada cambio está en el historial de git.
+
+## Historial de estrellas
+
+<a href="https://star-history.com/#Josue2727/Axolot&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Josue2727/Axolot&type=Date&theme=dark">
+    <img alt="Gráfica del historial de estrellas de Axolot" src="https://api.star-history.com/svg?repos=Josue2727/Axolot&type=Date">
+  </picture>
+</a>

@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
+//! Fluidez AMD: imágenes intermedias con AMF FRC entre los fotogramas de la capturadora (idea
+//! de Veyra-NRVideo). Por cada fotograma distinto que llega:
+//!
+//! 1. se convierte a RGB en la GPU ([`Gpu::a_rgb`]) y se envía a FRC;
+//! 2. se muestra ya la intermedia entre el anterior y este;
+//! 3. y este, medio intervalo después ([`Ritmo`]), con un temporizador de alta resolución.
+//!
+//! Las imágenes repetidas (juegos a 30 fps por una capturadora a 60) se quitan antes
+//! ([`fluidez::repetido`]). El retraso extra es medio fotograma más ~2 ms de GPU. Solo en GPUs
+//! AMD con el driver Adrenalin (amfrt64.dll); en las demás [`Fluidez::nueva`] lo explica.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Graphics::Direct3D11::ID3D11ShaderResourceView;
+use windows::Win32::System::Threading::{
+    CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CreateWaitableTimerExW, SetWaitableTimer,
+    TIMER_ALL_ACCESS,
+};
+use windows::core::Interface;
+
+use crate::Fotograma;
+use crate::fluidez::{Paso, Ritmo, muestra, repetido};
+use crate::pantalla::Gpu;
+
+/// Temporizador de espera de alta resolución (~0,5 ms), para mostrar el fotograma real a su
+/// hora aunque Windows tenga el reloj a 15,6 ms.
+pub struct Temporizador(pub HANDLE);
+
+impl Temporizador {
+    pub fn nuevo() -> windows::core::Result<Temporizador> {
+        // SAFETY: crea un temporizador propio sin nombre.
+        unsafe {
+            CreateWaitableTimerExW(
+                None,
+                None,
+                CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+                TIMER_ALL_ACCESS.0,
+            )
+            .map(Temporizador)
+        }
+    }
+
+    /// Se señala dentro de `d`.
+    pub fn armar(&self, d: Duration) {
+        // Negativo = relativo, en unidades de 100 ns.
+        let t = -((d.as_nanos() / 100).max(1) as i64);
+        // SAFETY: temporizador propio y vivo.
+        let _ = unsafe { SetWaitableTimer(self.0, &t, 0, None, None, false) };
+    }
+}
+
+impl Drop for Temporizador {
+    fn drop(&mut self) {
+        // SAFETY: handle propio.
+        let _ = unsafe { CloseHandle(self.0) };
+    }
+}
+
+pub struct Fluidez {
+    amf: chiaki_amf::Amf,
+    frc: Option<(chiaki_amf::Frc, (u32, u32))>,
+    ritmo: Ritmo,
+    previa: Vec<u8>,
+    actual: Vec<u8>,
+    /// Fotograma real que se muestra a su hora, tras la intermedia.
+    pendiente: Option<(Instant, ID3D11ShaderResourceView)>,
+    /// Intermedias mostradas (para las estadísticas).
+    pub intermedias: u64,
+    /// Lo que salió mal al crear o usar FRC (se apaga sola y se avisa una vez).
+    pub fallo: Option<String>,
+    /// El error técnico del fallo (para el log y las pruebas).
+    pub detalle: Option<String>,
+    /// La primera vez el driver tarda ~8 s en compilar los shaders de FRC: se hace en otro
+    /// hilo y, mientras, se ve el video normal (sin congelar la imagen).
+    preparado: Arc<AtomicBool>,
+}
+
+/// Crea un FRC de usar y tirar en otro dispositivo para que el driver deje los shaders en su
+/// caché; el de verdad tarda luego ~35 ms.
+fn calentar(listo: Arc<AtomicBool>, tam: (u32, u32)) {
+    let r = std::thread::Builder::new()
+        .name("fluidez-amd".into())
+        .spawn(move || {
+            let t0 = Instant::now();
+            let r = Gpu::nueva().map_err(|e| e.to_string()).and_then(|g| {
+                // SAFETY: dispositivo propio de este hilo, vivo durante la llamada.
+                let amf = unsafe { chiaki_amf::Amf::cargar(g.dispositivo().as_raw()) }
+                    .map_err(|e| e.to_string())?;
+                chiaki_amf::Frc::nuevo(&amf, chiaki_amf::Formato::Bgra, tam)
+                    .map(drop)
+                    .map_err(|e| e.to_string())
+            });
+            match r {
+                Ok(()) => tracing::info!("captura: fluidez AMD preparada en {:.1?}", t0.elapsed()),
+                Err(e) => tracing::warn!("captura: no pude preparar la fluidez AMD: {e}"),
+            }
+            listo.store(true, Ordering::Release);
+        });
+    if r.is_err() {
+        // Sin hilo: se prepara al usarla (puede congelar la imagen unos segundos la primera vez).
+    }
+}
+
+impl Fluidez {
+    /// Carga AMF sobre el dispositivo del visor. Falla con un texto para el usuario si la GPU no
+    /// es AMD o falta el driver.
+    pub fn nueva(gpu: &Gpu) -> Result<Fluidez, String> {
+        // SAFETY: el dispositivo vive lo que el visor y se usa desde este hilo.
+        let amf = unsafe { chiaki_amf::Amf::cargar(gpu.dispositivo().as_raw()) }.map_err(|e| {
+            tracing::info!("captura: fluidez AMD no disponible: {e}");
+            match e {
+                chiaki_amf::Error::NoEsAmd { .. } => chiaki_i18n::t!("capture.fluidez.no_amd"),
+                _ => chiaki_i18n::t!("capture.fluidez.sin_amf"),
+            }
+            .to_owned()
+        })?;
+        Ok(Fluidez {
+            amf,
+            frc: None,
+            ritmo: Ritmo::default(),
+            previa: Vec::new(),
+            actual: Vec::new(),
+            pendiente: None,
+            intermedias: 0,
+            fallo: None,
+            detalle: None,
+            preparado: {
+                let listo = Arc::new(AtomicBool::new(false));
+                calentar(listo.clone(), gpu.tam_video().unwrap_or((1920, 1080)));
+                listo
+            },
+        })
+    }
+
+    /// Fotograma nuevo, ya subido a la GPU. Deja en `gpu.fuente_rgb` lo que hay que mostrar
+    /// ahora y devuelve si hay que presentar (no, si era una imagen repetida).
+    pub fn llega(&mut self, gpu: &mut Gpu, f: &Fotograma, matriz: [[f32; 4]; 3]) -> bool {
+        let (w, h) = (f.ancho as usize, f.alto as usize);
+        muestra(&f.datos, f.sub, w, h, &mut self.actual);
+        if repetido(&self.previa, &self.actual) {
+            return false;
+        }
+        std::mem::swap(&mut self.previa, &mut self.actual);
+        let paso = self.ritmo.llega(f.llegada);
+        let Some((tex, real)) = gpu.a_rgb(matriz) else {
+            return true;
+        };
+        // Lo que se muestre ahora reemplaza al real que quedara pendiente.
+        self.pendiente = None;
+        gpu.fuente_rgb = Some(real.clone());
+        if self.fallo.is_some() {
+            return true;
+        }
+        let tam = (f.ancho, f.alto);
+        if self.frc.as_ref().is_none_or(|(_, t)| *t != tam) {
+            if !self.preparado.load(Ordering::Acquire) {
+                // Todavía compilando los shaders: el video sigue sin intermedias.
+                return true;
+            }
+            // La primera vez en cada versión del exe el driver compila los shaders (~7 s).
+            let t0 = Instant::now();
+            match chiaki_amf::Frc::nuevo(&self.amf, chiaki_amf::Formato::Bgra, tam) {
+                Ok(frc) => {
+                    tracing::info!(
+                        "captura: fluidez AMD lista para {}×{} en {:.0?}",
+                        tam.0,
+                        tam.1,
+                        t0.elapsed()
+                    );
+                    self.frc = Some((frc, tam));
+                }
+                Err(e) => {
+                    tracing::warn!("captura: FRC no arrancó: {e}");
+                    self.detalle = Some(format!("Frc::nuevo: {e}"));
+                    self.fallo = Some(chiaki_i18n::t!("capture.fluidez.fallo").to_owned());
+                    return true;
+                }
+            }
+        }
+        let Some((frc, _)) = self.frc.as_mut() else {
+            return true;
+        };
+        if paso == Paso::Reinicio {
+            frc.reiniciar();
+        }
+        // SAFETY: textura BGRA del mismo dispositivo, del tamaño de FRC; mismo hilo.
+        if let Err(e) = unsafe { frc.enviar(tex.as_raw()) } {
+            tracing::warn!("captura: FRC rechazó el fotograma: {e}");
+            self.detalle = Some(format!("Frc::enviar: {e}"));
+            self.fallo = Some(chiaki_i18n::t!("capture.fluidez.fallo").to_owned());
+            return true;
+        }
+        let Paso::Interpolar { mitad } = paso else {
+            return true;
+        };
+        match frc.intermedio() {
+            Ok(Some(t)) => {
+                // SAFETY: textura viva mientras `t`; se copia a una propia antes de soltarla.
+                if let Some(v) = unsafe { gpu.copiar_raw(t.as_raw()) } {
+                    gpu.fuente_rgb = Some(v);
+                    self.intermedias += 1;
+                    self.pendiente = Some((Instant::now() + mitad, real));
+                }
+            }
+            Ok(None) => {}
+            Err(e) => tracing::debug!("captura: sin intermedia: {e}"),
+        }
+        true
+    }
+
+    /// Cuándo hay que mostrar el fotograma real pendiente.
+    pub fn proximo(&self) -> Option<Instant> {
+        self.pendiente.as_ref().map(|(t, _)| *t)
+    }
+
+    /// Si ya toca, pone el fotograma real pendiente y devuelve `true` (hay que presentar).
+    pub fn toca(&mut self, gpu: &mut Gpu, ahora: Instant) -> bool {
+        match &self.pendiente {
+            Some((t, _)) if *t <= ahora => {
+                let (_, v) = self.pendiente.take().unwrap();
+                gpu.fuente_rgb = Some(v);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Fotogramas distintos por segundo que llegan (para el menú: «30 → 60»).
+    pub fn fps(&self) -> Option<f64> {
+        self.ritmo.fps()
+    }
+
+    /// Corte (sin señal, cambio de modo): lo siguiente no se interpola con lo anterior.
+    pub fn reiniciar(&mut self) {
+        self.ritmo.reiniciar();
+        self.previa.clear();
+        self.pendiente = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formato::{Matriz, Rango, Sub, yuv_a_rgb};
+
+    /// YUY2 1080p con una barra clara en `x` sobre fondo gris.
+    fn barra(x: usize, seq: u64, llegada: Instant) -> Fotograma {
+        let (w, h) = (1920usize, 1080usize);
+        let mut datos = vec![0u8; w * h * 2];
+        for (i, px) in datos.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let col = (i * 2) % w;
+            let y = if (x..x + 120).contains(&col) { 220 } else { 60 };
+            px.copy_from_slice(&[y, 128, y, 128]);
+        }
+        Fotograma {
+            datos,
+            sub: Sub::Yuy2,
+            ancho: w as u32,
+            alto: h as u32,
+            llegada,
+            secuencia: seq,
+            negro: false,
+        }
+    }
+
+    /// Camino completo en la GPU AMD: repetidas fuera, intermedia ya y el real a mitad de
+    /// intervalo. `cargo test -p chiaki-captura fluidez_en_la_gpu -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn fluidez_en_la_gpu() {
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        let mut fl = match Fluidez::nueva(&gpu) {
+            Ok(f) => f,
+            Err(e) => {
+                eprintln!("sin AMD en el adaptador por defecto: {e}");
+                return;
+            }
+        };
+        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        // Sin intermedias mientras el driver prepara FRC (en otro hilo).
+        let espera = Instant::now();
+        while !fl.preparado.load(Ordering::Acquire) {
+            assert!(espera.elapsed() < Duration::from_secs(30), "no se preparó");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        eprintln!("preparada en {:?}", espera.elapsed());
+        let t0 = Instant::now();
+        let mut tiempos = Vec::new();
+        let mut mitades = Vec::new();
+        for i in 0..12u64 {
+            let llegada = t0 + Duration::from_millis(i * 33);
+            let f = barra(200 + 40 * i as usize, i * 2, llegada);
+            gpu.subir(&f).unwrap();
+            let t = Instant::now();
+            assert!(fl.llega(&mut gpu, &f, mat), "fotograma {i} distinto");
+            tiempos.push(t.elapsed());
+            assert!(fl.fallo.is_none(), "{:?}", fl.detalle);
+            // El real se muestra medio intervalo (~16 ms a 30 fps) después de la intermedia.
+            if let Some(p) = fl.proximo() {
+                let falta = p.saturating_duration_since(Instant::now());
+                assert!(falta <= Duration::from_millis(17), "{falta:?}");
+                mitades.push(falta);
+            }
+            // La misma imagen otra vez (30 fps por una capturadora a 60): se quita.
+            let mut otra = barra(200 + 40 * i as usize, i * 2 + 1, llegada);
+            otra.llegada = llegada + Duration::from_millis(16);
+            gpu.subir(&otra).unwrap();
+            assert!(!fl.llega(&mut gpu, &otra, mat), "repetida {i}");
+        }
+        assert!(fl.intermedias >= 8, "intermedias: {}", fl.intermedias);
+        assert!(mitades.len() >= 8, "reales pendientes: {}", mitades.len());
+        let p = fl.proximo().expect("real pendiente");
+        assert!(!fl.toca(&mut gpu, p - Duration::from_millis(1)));
+        assert!(fl.toca(&mut gpu, p));
+        assert!(fl.proximo().is_none());
+        let fps = fl.fps().unwrap();
+        assert!((28.0..32.0).contains(&fps), "{fps}");
+        tiempos.sort();
+        eprintln!(
+            "llega (CPU, sin la primera): mediana {:?}, peor {:?}; intermedias {}",
+            tiempos[tiempos.len() / 2],
+            tiempos[tiempos.len() - 1],
+            fl.intermedias
+        );
+    }
+}

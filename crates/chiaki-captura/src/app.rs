@@ -23,8 +23,8 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_ADD, VK_BACK, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F1, VK_F2, VK_F3,
-    VK_F4, VK_F5, VK_F9, VK_F11, VK_F12, VK_LEFT, VK_M, VK_OEM_MINUS, VK_OEM_PLUS, VK_Q, VK_RETURN,
-    VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP, VK_W,
+    VK_F4, VK_F5, VK_F6, VK_F9, VK_F11, VK_F12, VK_LEFT, VK_M, VK_OEM_MINUS, VK_OEM_PLUS, VK_Q,
+    VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP, VK_W,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW,
@@ -40,6 +40,7 @@ use windows::core::{PCWSTR, w};
 
 use super::capa::{Capa, Contenido};
 use super::formato::{self, COLORES};
+use super::interpolar::{Fluidez, Temporizador};
 use super::mando::Mando;
 use super::menu::{self, Accion, EstadoMando, Menu, TeclaMenu};
 use super::pantalla::{Aviso, Pantalla};
@@ -159,6 +160,7 @@ fn accion_de_tecla(vk: VIRTUAL_KEY, ctrl: bool, alt: bool, completa: bool) -> Op
         VK_F12 => Accion::Captura,
         VK_F4 => Accion::Estadisticas,
         VK_F5 => Accion::Nitidez,
+        VK_F6 => Accion::Fluidez,
         VK_OEM_PLUS | VK_ADD => Accion::VolumenMas,
         VK_OEM_MINUS | VK_SUBTRACT => Accion::VolumenMenos,
         VK_F11 => Accion::PantallaCompleta,
@@ -281,6 +283,8 @@ struct Config {
     estadisticas: bool,
     /// Nivel de nitidez AMD CAS (índice de [`NITIDEZ`]).
     nitidez: u8,
+    /// Fluidez AMD (F6): imágenes intermedias con AMF FRC. Apagada de entrada: suma retraso.
+    fluidez: bool,
     /// Modo limpio (F3): sin avisos temporales, para grabar o compartir en Discord.
     limpio: bool,
     /// Veces abierto: la ayuda de teclas solo sale las primeras.
@@ -337,6 +341,7 @@ fn cargar_config() -> Config {
             .and_then(Json::as_u64)
             .map_or(NITIDEZ_INICIAL, |n| n.min(NITIDEZ.len() as u64 - 1) as u8),
         limpio: j.get("limpio").and_then(Json::as_bool).unwrap_or(false),
+        fluidez: j.get("fluidez").and_then(Json::as_bool).unwrap_or(false),
         aperturas: j.get("aperturas").and_then(Json::as_u64).unwrap_or(0),
     }
 }
@@ -350,6 +355,7 @@ fn guardar_config(c: &Config) {
         "estadisticas": c.estadisticas,
         "nitidez": c.nitidez,
         "limpio": c.limpio,
+        "fluidez": c.fluidez,
         "aperturas": c.aperturas,
     });
     let _ = std::fs::write(super::ruta_config(), j.to_string());
@@ -620,6 +626,22 @@ fn carpeta_grabaciones(grabar: Option<&Grabacion>) -> std::path::PathBuf {
     })
 }
 
+/// Valor de la fila «Fluidez AMD»: apagada, «30 → 60 fps», o por qué no está.
+fn texto_fluidez(activa: bool, f: Option<&Fluidez>, no: Option<&str>) -> String {
+    use chiaki_i18n::t;
+    match (activa, f, no) {
+        (_, _, Some(_)) => t!("capture.fluidez.no_disponible").to_owned(),
+        (true, Some(f), None) => match f.fps() {
+            Some(fps) => {
+                let de = fps.round() as u32;
+                t!("capture.fluidez.ritmo", de = de, a = de * 2)
+            }
+            None => t!("capture.fluidez.activa").to_owned(),
+        },
+        _ => t!("capture.fluidez.apagada").to_owned(),
+    }
+}
+
 /// Lo que muestra el menú rápido.
 fn datos_menu(
     grabar: Option<&Grabacion>,
@@ -628,6 +650,7 @@ fn datos_menu(
     cfg: &Config,
     completa: bool,
     confirmar_directo: bool,
+    fluidez: String,
 ) -> menu::Datos {
     let (m, r) = COLORES[cfg.color];
     menu::Datos {
@@ -642,6 +665,7 @@ fn datos_menu(
         mando: mando.map_or(EstadoMando::Apagado, Mando::estado),
         colores: formato::nombre_color(m, r).to_string(),
         nitidez: NITIDEZ[usize::from(cfg.nitidez)].0.to_owned(),
+        fluidez,
         silencio: cfg.silencio,
         volumen: cfg.volumen,
         estadisticas: cfg.estadisticas,
@@ -739,6 +763,19 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let hwnd = crear_ventana().map_err(error)?;
     let mut pantalla = Pantalla::nueva(hwnd).map_err(error)?;
     pantalla.gpu.nitidez = NITIDEZ[usize::from(cfg.nitidez)].1;
+    // Fluidez AMD (F6): se carga AMF si estaba encendida; FRC se crea con el primer fotograma.
+    let mut fluidez_no: Option<String> = None;
+    let mut fluidez = if cfg.fluidez {
+        Fluidez::nueva(&pantalla.gpu)
+            .map_err(|e| fluidez_no = Some(e))
+            .ok()
+    } else {
+        None
+    };
+    // Para mostrar el fotograma real a su hora tras la intermedia.
+    let temporizador = Temporizador::nuevo()
+        .inspect_err(|e| tracing::warn!("captura: sin temporizador de alta resolución: {e}"))
+        .ok();
     // Menú y avisos en una capa que no sale en capturas (OBS, Discord).
     let mut capa = match Capa::nueva(hwnd) {
         Ok(k) => Some(k),
@@ -850,12 +887,19 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         unsafe {
             // Con el menú abierto se mira el mando más a menudo.
             let espera = if menu_rapido.abierto { 16 } else { 50 };
-            MsgWaitForMultipleObjectsEx(
-                Some(&[c.nuevo.0]),
-                espera,
-                QS_ALLINPUT,
-                MWMO_INPUTAVAILABLE,
-            );
+            let mut esperas = vec![c.nuevo.0];
+            if let Some(k) = &temporizador {
+                esperas.push(k.0);
+            }
+            // Sin temporizador, al menos no dormirse más allá del fotograma pendiente.
+            let espera = match fluidez.as_ref().and_then(Fluidez::proximo) {
+                Some(t) if temporizador.is_none() => {
+                    let ms = t.saturating_duration_since(Instant::now()).as_millis() as u32;
+                    espera.min(ms.max(1))
+                }
+                _ => espera,
+            };
+            MsgWaitForMultipleObjectsEx(Some(&esperas), espera, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             let mut msg = MSG::default();
             while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
                 if msg.message == WM_QUIT {
@@ -881,6 +925,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 &cfg,
                 completa,
                 confirmando,
+                texto_fluidez(cfg.fluidez, fluidez.as_ref(), fluidez_no.as_deref()),
             ),
         );
         let mut teclas_menu: Vec<TeclaMenu> =
@@ -1055,6 +1100,29 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     guardar_config(&cfg);
                     toast = Some(format!("Nitidez AMD (CAS): {nombre} · F5 para cambiar"));
                 }
+                Accion::Fluidez => {
+                    cfg.fluidez = !cfg.fluidez;
+                    if cfg.fluidez {
+                        match Fluidez::nueva(&pantalla.gpu) {
+                            Ok(f) => {
+                                fluidez = Some(f);
+                                fluidez_no = None;
+                                toast =
+                                    Some(chiaki_i18n::t!("capture.fluidez.encendida").to_owned());
+                            }
+                            Err(e) => {
+                                cfg.fluidez = false;
+                                fluidez_no = Some(e.clone());
+                                toast = Some(e);
+                            }
+                        }
+                    } else {
+                        fluidez = None;
+                        pantalla.gpu.fuente_rgb = None;
+                        toast = Some(chiaki_i18n::t!("capture.fluidez.apagada_aviso").to_owned());
+                    }
+                    guardar_config(&cfg);
+                }
                 Accion::Sonido => {
                     cfg.silencio = !cfg.silencio;
                     c.silencio.store(cfg.silencio, Ordering::Relaxed);
@@ -1166,7 +1234,21 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             if f.secuencia != ultimo_seq {
                 ultimo_seq = f.secuencia;
                 pantalla.gpu.subir(&f).map_err(error)?;
-                llegada = Some(f.llegada);
+                // Con la fluidez, las imágenes repetidas no se vuelven a presentar.
+                let nuevo = match fluidez.as_mut() {
+                    Some(fl) => {
+                        let (m, r) = COLORES[cfg.color];
+                        let p = fl.llega(&mut pantalla.gpu, &f, formato::yuv_a_rgb(m, r));
+                        if let (Some(t), Some(k)) = (fl.proximo(), temporizador.as_ref()) {
+                            k.armar(t.saturating_duration_since(Instant::now()));
+                        }
+                        p
+                    }
+                    None => true,
+                };
+                if nuevo {
+                    llegada = Some(f.llegada);
+                }
                 ultimo_fotograma = Some(f.llegada);
                 negro_desde = if f.negro {
                     negro_desde.or(Some(ahora))
@@ -1175,8 +1257,30 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 };
             }
         }
+        // Fluidez: el fotograma real tras la intermedia, a su hora; si FRC falló, se apaga.
+        if let Some(fl) = fluidez.as_mut() {
+            if fl.toca(&mut pantalla.gpu, Instant::now()) {
+                repintar = true;
+            }
+            if let Some(e) = fl.fallo.take() {
+                fluidez = None;
+                pantalla.gpu.fuente_rgb = None;
+                fluidez_no = Some(e.clone());
+                temporal = Some((
+                    Aviso {
+                        texto: e,
+                        centrado: false,
+                    },
+                    ahora + Duration::from_secs(5),
+                ));
+                repintar = true;
+            }
+        }
         let estado = bloquear(&c.estado).clone();
         if estado != estado_previo {
+            if let Some(fl) = fluidez.as_mut() {
+                fl.reiniciar();
+            }
             if let EstadoVideo::Capturando { modo, nombre } = &estado {
                 desde_captura = ahora;
                 modo_txt = Some(format!("{nombre}, {}", modo.describir()));
@@ -1310,6 +1414,11 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                                     &cfg,
                                     completa,
                                     confirmando,
+                                    texto_fluidez(
+                                        cfg.fluidez,
+                                        fluidez.as_ref(),
+                                        fluidez_no.as_deref(),
+                                    ),
                                 ),
                             ),
                             menu_rapido.sel,

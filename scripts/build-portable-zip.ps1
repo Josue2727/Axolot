@@ -13,11 +13,11 @@
 #   Settings/Profilen/Logs bleibt beim Re-Run bestehen, wie im C++-Workflow).
 #
 # Aufruf:  powershell -ExecutionPolicy Bypass -File scripts/build-portable-zip.ps1
-#          [-Version 1.10.0] [-SmokeTest]
+#          [-Version 1.0.0] [-SmokeTest]
 
 param(
-    # Versions-Suffix für Ordner- und Zipname (C++-Referenz: 1.10.0).
-    [string]$Version = "1.10.0",
+    # Versions-Suffix für Ordner- und Zipname: Version des Workspace (Axolot 1.0.0).
+    [string]$Version = "1.0.0",
     # Workspace-Root (Default: eine Ebene über scripts/).
     [string]$WorkspaceRoot = (Split-Path -Parent $PSScriptRoot),
     # FFmpeg n7.1 Shared-Build (avutil-59/avcodec-61/swscale-8/swresample-5).

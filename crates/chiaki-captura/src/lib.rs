@@ -11,6 +11,7 @@ pub mod dispositivo;
 pub mod fluidez;
 pub mod formato;
 pub mod foto;
+pub mod interpolar;
 pub mod mando;
 pub mod menu;
 pub mod pantalla;
