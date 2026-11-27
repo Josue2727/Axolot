@@ -30,4 +30,21 @@ crates/*/CONTRACT-*.md
 *.mkv
 /whisper/
 settings.ini
+settings.ini.*
+placebo_render_params.ini
+/profiles/
+/cache/
+xbox-cuenta.bin
+clips-axolot.txt
+grabaciones-chiaki.txt
 .env
+.env.*
+!.env.example
+
+# Volcados de fallos y certificados o claves (firma de código, TLS)
+*.dmp
+*.mdmp
+*.pfx
+*.p12
+*.pem
+*.key
