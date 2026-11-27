@@ -25,6 +25,7 @@ pub enum Error {
     },
 }
 
+#[cfg(windows)]
 impl Error {
     pub(crate) fn d3d(paso: &'static str) -> impl FnOnce(windows::core::Error) -> Error {
         move |e| Error::D3d {

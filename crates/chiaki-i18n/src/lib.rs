@@ -176,6 +176,11 @@ pub fn del_sistema() -> Option<String> {
             return Some(String::from_utf16_lossy(&buf[..n as usize - 1]));
         }
     }
+    // Linux y otros Unix: LANGUAGE > LC_ALL > LC_MESSAGES > LANG (`es_MX.UTF-8` → `es-MX`).
+    #[cfg(not(windows))]
+    if let Some(l) = locale_posix(&["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]) {
+        return Some(l);
+    }
     std::env::var("LANG")
         .ok()
         .map(|l| l.split('.').next().unwrap_or("").to_owned())
@@ -194,7 +199,34 @@ pub fn formato_regional() -> Option<String> {
             return Some(String::from_utf16_lossy(&buf[..n as usize - 1]));
         }
     }
+    // Linux y otros Unix: el formato de fechas y números.
+    #[cfg(not(windows))]
+    if let Some(l) = locale_posix(&["LC_ALL", "LC_TIME", "LC_NUMERIC", "LANG"]) {
+        return Some(l);
+    }
     None
+}
+
+/// Primer valor útil de esas variables de entorno, en el formato de Windows: `es_MX.UTF-8@euro`
+/// → `es-MX`. `LANGUAGE` puede ser una lista (`es_MX:es`); se usa la primera. `C` y `POSIX` no
+/// cuentan.
+#[cfg(not(windows))]
+fn locale_posix(variables: &[&str]) -> Option<String> {
+    variables.iter().find_map(|v| {
+        let valor = std::env::var(v).ok()?;
+        let primero = valor.split(':').find(|s| !s.is_empty())?;
+        normalizar_posix(primero)
+    })
+}
+
+/// `es_MX.UTF-8@euro` → `es-MX`; `C`, `POSIX` y vacío → `None`.
+#[cfg(any(not(windows), test))]
+fn normalizar_posix(valor: &str) -> Option<String> {
+    let base = valor.split(['.', '@']).next().unwrap_or("").trim();
+    if base.is_empty() || base == "C" || base == "POSIX" {
+        return None;
+    }
+    Some(base.replace('_', "-"))
 }
 
 /// Extra: el idioma de «Automático». Primero el de la pantalla de Windows si hay traducción
@@ -250,6 +282,18 @@ macro_rules! t {
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn idioma_de_linux() {
+        assert_eq!(normalizar_posix("es_MX.UTF-8").as_deref(), Some("es-MX"));
+        assert_eq!(normalizar_posix("pt_BR@latin").as_deref(), Some("pt-BR"));
+        assert_eq!(normalizar_posix("ja").as_deref(), Some("ja"));
+        assert_eq!(normalizar_posix("C.UTF-8"), None);
+        assert_eq!(normalizar_posix("POSIX"), None);
+        assert_eq!(normalizar_posix(""), None);
+        // El idioma así normalizado encuentra su traducción.
+        assert_ne!(mejor("es-MX"), 0);
+    }
 
     fn marcadores(s: &str) -> BTreeSet<String> {
         let mut v = BTreeSet::new();

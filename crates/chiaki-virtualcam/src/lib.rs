@@ -31,8 +31,16 @@
 //! UI-frei (CONVENTIONS §7) und ohne eigene Filter-DLL/Registrierung.
 
 pub mod feed;
+// Linux: misma API con archivos (bloqueo + aviso) y v4l2loopback + XDG autostart.
+#[cfg_attr(not(windows), path = "linux/ipc.rs")]
 pub mod ipc;
+#[cfg_attr(not(windows), path = "linux/registry.rs")]
 pub mod registry;
+// Lo puro de la versión de Linux también se prueba en Windows.
+#[cfg(all(windows, test))]
+#[allow(dead_code)]
+#[path = "linux/registry.rs"]
+mod registry_linux;
 pub mod scaler;
 
 pub use feed::{CamFeed, CamFeedConfig, CamResolution};

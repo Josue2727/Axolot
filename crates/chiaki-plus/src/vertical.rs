@@ -74,20 +74,25 @@ impl Audio {
     }
 }
 
+#[cfg(windows)]
+const FFMPEG: &str = "ffmpeg.exe";
+#[cfg(not(windows))]
+const FFMPEG: &str = "ffmpeg";
+
 /// ffmpeg del PATH o el que traen ShareX / File Converter.
 pub fn ffmpeg() -> Option<PathBuf> {
     // Junto al exe primero (la versión portátil puede traerlo), luego el PATH y programas
     // conocidos que lo instalan.
     let junto = std::env::current_exe()
         .ok()
-        .and_then(|e| e.parent().map(|d| d.join("ffmpeg.exe")))
+        .and_then(|e| e.parent().map(|d| d.join(FFMPEG)))
         .filter(|f| f.is_file());
     if junto.is_some() {
         return junto;
     }
     let en_path = std::env::var_os("PATH").and_then(|p| {
         std::env::split_paths(&p)
-            .map(|d| d.join("ffmpeg.exe"))
+            .map(|d| d.join(FFMPEG))
             .find(|f| f.is_file())
     });
     en_path.or_else(|| {
@@ -361,6 +366,9 @@ pub(crate) trait SinVentana {
 
 impl SinVentana for Command {
     fn creation_flags_sin_ventana(&mut self) -> &mut Self {
+        #[cfg(not(windows))]
+        use crate::linux::CommandExt;
+        #[cfg(windows)]
         use std::os::windows::process::CommandExt;
         // CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS: sin consola y sin quitarle CPU al juego.
         self.creation_flags(0x0800_0000 | 0x0000_4000)

@@ -14,11 +14,11 @@ gilrs.workspace = true
 hidapi.workspace = true
 # Extra: carga SDL3.dll en tiempo de ejecución (mandos como PS-WRAP/chiaki-ng, ver sdl.rs).
 libloading = "0.8"
+
+[target.'cfg(windows)'.dependencies]
 # unstable_ds4: DS4Report/DualShock4Wired::update (offiziell "under
 # development", funktional — siehe vigem.rs-Doku)
 vigem-client = { workspace = true, features = ["unstable_ds4"] }
-
-[target.'cfg(windows)'.dependencies]
 # Features sind additiv zu den Workspace-Features (Win32_Media_Audio ist schon
 # vorhanden und wird für die Haptics-Ausgabe via waveOut genutzt) — hier sind
 # keine zusätzlichen Features nötig.

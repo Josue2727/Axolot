@@ -8,6 +8,7 @@
 //! dice (sin fallar: no es un error de Axolot). El driver la aplica a un solo video a la vez:
 //! con otro programa usando VSR (Axolot transmitiendo, un video en el navegador) estas pruebas
 //! no la reciben y las que exigen que actúe fallan.
+#![cfg(windows)]
 
 use core::ffi::c_void;
 

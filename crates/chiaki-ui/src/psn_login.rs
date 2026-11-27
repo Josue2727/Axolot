@@ -62,10 +62,13 @@
 // dieses Crates (CreateWindowExW/Nachrichtenpump).
 #![allow(unsafe_code)]
 
+#[cfg(windows)]
 use std::sync::mpsc;
+#[cfg(windows)]
 use std::time::Duration;
 
 use chiaki_core::error::{ChiakiError, ChiakiResult};
+#[cfg(windows)]
 use chiaki_remote::holepunch::HolepunchSession;
 use chiaki_remote::psn_auth;
 
@@ -103,8 +106,18 @@ pub fn start_psn_login(on_complete: impl FnOnce(ChiakiResult<PsnLoginResult>) + 
     }
 }
 
+/// Linux: todavía sin ventana de inicio de sesión. wry necesita ahí webkit2gtk y un hilo de GTK
+/// (en Flatpak, el runtime de GNOME); la otra opción es abrir el navegador del sistema y pegar
+/// la URL de redirección. Falta decidir cuál.
+#[cfg(not(windows))]
+fn run_login_flow() -> ChiakiResult<PsnLoginResult> {
+    tracing::warn!("psn_login: the PSN login window is not available on this platform yet");
+    Err(ChiakiError::Unknown)
+}
+
 /// Der Ablauf auf dem Login-Thread: Fenster + WebView, auf den Redirect-
 /// Code warten, Token tauschen.
+#[cfg(windows)]
 fn run_login_flow() -> ChiakiResult<PsnLoginResult> {
     // QmlBackend::psnLoginUrl(): LOGIN_URL + "duid=" + duid + "&"
     let duid = HolepunchSession::generate_client_device_uid()?;
@@ -177,11 +190,13 @@ fn run_login_flow() -> ChiakiResult<PsnLoginResult> {
 
 /// Das Host-Fenster als wry-`HasWindowHandle` (Copy: HWND ist Copy — so
 /// kann der Navigation-Handler eine Kopie behalten).
+#[cfg(windows)]
 #[derive(Clone, Copy)]
 struct LoginWindow {
     hwnd: windows::Win32::Foundation::HWND,
 }
 
+#[cfg(windows)]
 impl wry::raw_window_handle::HasWindowHandle for LoginWindow {
     fn window_handle(
         &self,
@@ -200,6 +215,7 @@ impl wry::raw_window_handle::HasWindowHandle for LoginWindow {
 
 /// Top-Level-Fenster der vordefinierten Klasse "STATIC" (Größe wie ein
 /// Login-Popup, C++ `layout_type=popup`).
+#[cfg(windows)]
 fn create_login_window() -> ChiakiResult<LoginWindow> {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, SetForegroundWindow, SW_SHOW, ShowWindow, WINDOW_EX_STYLE,
@@ -233,6 +249,7 @@ fn create_login_window() -> ChiakiResult<LoginWindow> {
 
 /// Fenster zerstören (muss vom Thread des Fensters aus geschehen — passiert
 /// hier im Navigation-Handler/Flow auf dem Login-Thread).
+#[cfg(windows)]
 fn destroy_login_window(window: &LoginWindow) {
     use windows::Win32::UI::WindowsAndMessaging::DestroyWindow;
     unsafe {
@@ -243,6 +260,7 @@ fn destroy_login_window(window: &LoginWindow) {
 /// Nachrichtenschleife: arbeitet alle anstehenden Nachrichten ab
 /// (WebView2/WebView-Eingaben, WM_SIZE-Resize durch den wry-Subclass) und
 /// endet, wenn das Fenster zerstört wurde (Login fertig/abgebrochen).
+#[cfg(windows)]
 fn pump_until_window_closed(window: &LoginWindow) {
     use windows::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, IsWindow, MSG, PeekMessageW, PM_REMOVE, TranslateMessage,
@@ -261,6 +279,7 @@ fn pump_until_window_closed(window: &LoginWindow) {
 
 /// Kurzer, zeitlich begrenzter Nachrichten-Drain (z. B. nach dem
 /// WebView-Drop, damit der asynchrone WebView2-Close abgearbeitet wird).
+#[cfg(windows)]
 fn drain_messages_bounded(max: Duration) {
     use windows::Win32::UI::WindowsAndMessaging::{
         DispatchMessageW, MSG, PeekMessageW, PM_REMOVE, TranslateMessage,

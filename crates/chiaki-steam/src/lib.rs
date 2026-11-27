@@ -955,7 +955,36 @@ pub fn find_steam_dir(explicit: Option<&Path>) -> PathBuf {
         Ok(path) => return path,
         Err(e) => debug!("Steam registry lookup failed: {e}"),
     }
+    steam_dir_por_defecto()
+}
+
+#[cfg(windows)]
+fn steam_dir_por_defecto() -> PathBuf {
     PathBuf::from("C:/Program Files (x86)/Steam")
+}
+
+/// Linux: la carpeta de Steam del paquete de la distro (`~/.steam/steam` es un enlace a ella),
+/// la de `~/.local/share/Steam` o la del Flatpak de Steam. La primera que tenga `userdata`.
+#[cfg(not(windows))]
+fn steam_dir_por_defecto() -> PathBuf {
+    steam_dir_linux(std::env::var_os("HOME").map(PathBuf::from))
+}
+
+#[cfg(not(windows))]
+fn steam_dir_linux(home: Option<PathBuf>) -> PathBuf {
+    let Some(home) = home else {
+        return PathBuf::from(".steam/steam");
+    };
+    let candidatos = [
+        home.join(".steam/steam"),
+        home.join(".local/share/Steam"),
+        home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"),
+    ];
+    candidatos
+        .iter()
+        .find(|c| c.join("userdata").is_dir())
+        .unwrap_or(&candidatos[0])
+        .clone()
 }
 
 /// `atoll`-Semantik: führende Dezimalziffern parsen, sonst 0.

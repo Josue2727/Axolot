@@ -66,7 +66,87 @@ pub fn caducadas(texto: &str, dias: u32, ahora: SystemTime) -> Vec<PathBuf> {
     v
 }
 
+/// Linux: a la papelera del escritorio (especificación XDG Trash, `~/.local/share/Trash`), que
+/// GNOME, KDE y los demás muestran y dejan restaurar. Solo en el disco de la carpeta personal:
+/// en otro disco haría falta su `.Trash-<uid>` (pendiente) y la partida se queda donde está.
+#[cfg(not(windows))]
+pub(crate) fn a_la_papelera(rutas: &[PathBuf]) -> Result<(), String> {
+    use std::io::Write;
+    use std::os::unix::ffi::OsStrExt;
+    let papelera = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
+        .ok_or("no home folder for the trash")?
+        .join("Trash");
+    let (archivos, info) = (papelera.join("files"), papelera.join("info"));
+    std::fs::create_dir_all(&archivos)
+        .and_then(|()| std::fs::create_dir_all(&info))
+        .map_err(|e| format!("cannot create the trash: {e}"))?;
+    let (a, m, d, h, mi, s) = crate::linux::hora_local();
+    let fecha = format!("{a:04}-{m:02}-{d:02}T{h:02}:{mi:02}:{s:02}");
+    for r in rutas {
+        let r = std::path::absolute(r).map_err(|e| e.to_string())?;
+        let nombre = r.file_name().ok_or("path without a file name")?;
+        // Un nombre libre en la papelera, reservado creando su `.trashinfo` en exclusiva.
+        let mut reservado = None;
+        for n in 1..1000 {
+            let candidato = nombre_en_papelera(Path::new(nombre), n);
+            let ficha = info.join(format!("{}.trashinfo", candidato.display()));
+            if archivos.join(&candidato).exists() {
+                continue;
+            }
+            match std::fs::OpenOptions::new().write(true).create_new(true).open(&ficha) {
+                Ok(f) => {
+                    reservado = Some((candidato, ficha, f));
+                    break;
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(format!("cannot write to the trash: {e}")),
+            }
+        }
+        let (candidato, ficha, mut f) = reservado.ok_or("the trash is full of that name")?;
+        let ruta = escapar_url(r.as_os_str().as_bytes());
+        let movida = f
+            .write_all(format!("[Trash Info]\nPath={ruta}\nDeletionDate={fecha}\n").as_bytes())
+            .and_then(|()| std::fs::rename(&r, archivos.join(&candidato)));
+        if let Err(e) = movida {
+            let _ = std::fs::remove_file(&ficha);
+            return Err(format!("{}: {e}", r.display()));
+        }
+    }
+    Ok(())
+}
+
+/// `partida.mp4`, `partida.2.mp4`, `partida.3.mp4`… (como el gestor de archivos de GNOME).
+#[cfg(any(not(windows), test))]
+fn nombre_en_papelera(nombre: &Path, n: u32) -> PathBuf {
+    if n == 1 {
+        return nombre.to_path_buf();
+    }
+    let base = nombre.file_stem().unwrap_or(nombre.as_os_str()).to_string_lossy();
+    match nombre.extension() {
+        Some(ext) => PathBuf::from(format!("{base}.{n}.{}", ext.to_string_lossy())),
+        None => PathBuf::from(format!("{base}.{n}")),
+    }
+}
+
+/// Ruta escapada como URL (lo que pide `Path=` en el `.trashinfo`).
+#[cfg(any(not(windows), test))]
+fn escapar_url(bytes: &[u8]) -> String {
+    let mut s = String::with_capacity(bytes.len());
+    for &b in bytes {
+        if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) {
+            s.push(char::from(b));
+        } else {
+            s.push_str(&format!("%{b:02X}"));
+        }
+    }
+    s
+}
+
 /// Manda a la Papelera (con aviso de Windows si algo no cabe y se fuera a borrar del todo).
+#[cfg(windows)]
 pub(crate) fn a_la_papelera(rutas: &[PathBuf]) -> Result<(), String> {
     use windows::core::PCWSTR;
     use windows::Win32::UI::Shell::{
@@ -102,10 +182,12 @@ pub(crate) fn a_la_papelera(rutas: &[PathBuf]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(windows)]
 trait AnchoCompat {
     fn encode_wide_compat(&self) -> Vec<u16>;
 }
 
+#[cfg(windows)]
 impl AnchoCompat for std::ffi::OsStr {
     fn encode_wide_compat(&self) -> Vec<u16> {
         use std::os::windows::ffi::OsStrExt;
@@ -159,6 +241,14 @@ mod tests {
         std::fs::write(&f, b"prueba de chiaki").unwrap();
         a_la_papelera(std::slice::from_ref(&f)).unwrap();
         assert!(!f.exists());
+    }
+
+    #[test]
+    fn papelera_de_linux() {
+        assert_eq!(escapar_url("/home/j/Vídeos/AV1 x.mp4".as_bytes()), "/home/j/V%C3%ADdeos/AV1%20x.mp4");
+        assert_eq!(nombre_en_papelera(Path::new("AV1_x.mp4"), 1), PathBuf::from("AV1_x.mp4"));
+        assert_eq!(nombre_en_papelera(Path::new("AV1_x.mp4"), 2), PathBuf::from("AV1_x.2.mp4"));
+        assert_eq!(nombre_en_papelera(Path::new("sin"), 3), PathBuf::from("sin.3"));
     }
 
     #[test]

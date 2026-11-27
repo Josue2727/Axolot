@@ -29,12 +29,15 @@ pub mod rumble;
 pub mod sdl;
 // Extra: Axolot abierto desde Steam (Steam Input).
 pub mod steam;
+// ViGEm (mando virtual) es un driver de Windows; en Linux el equivalente sería uinput.
+#[cfg(windows)]
 pub mod vigem;
 
 pub use dualsense::haptics::HapticsPlayer;
 pub use dualsense::{DualSenseDevice, DualSenseManager, NativeError};
 pub use gamepad::{DeviceId, GamepadDeviceInfo, GamepadEvent, GamepadManager};
 pub use keyboard::{ButtonOrAxis, Key, KeyboardMapper};
+#[cfg(windows)]
 pub use vigem::{VirtualDs4, VirtualXbox360};
 
 use chiaki_core::controller::ControllerState;

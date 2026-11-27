@@ -33,6 +33,7 @@ pin_required = "需要 PIN 码"
 
 [startup]
 capture_failed = "无法打开采集卡：{error}"
+capture_unsupported = "采集卡查看器暂不支持 Linux。"
 settings_open_failed = "无法打开 settings.ini：{error}"
 settings_save_failed = "无法保存 settings.ini：{error}"
 pswrap_imported = "已从 PS-WRAP 导入：\n\n• 主机：{consoles}\n• 设置：{settings}\n• PSN 会话：{psn}"

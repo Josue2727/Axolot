@@ -1795,6 +1795,7 @@ struct MediaTimings {
     use super::{haptics_rumble_fallback, ActiveSession, FeedbackCmd, FeedbackSink, GpuPathKind, MediaCmd, MediaSettings, AudioStreamCmd};
     use chiaki_core::ChiakiResult;
     use chiaki_input::HapticsPlayer;
+    #[cfg(windows)]
     use windows::core::Interface as _;
 
     /// Dedizierter Audio-Thread (C++-Vorbild: `audio_sample_cb` dekodiert
@@ -2165,6 +2166,7 @@ struct MediaTimings {
                                                 Err(err) => {
                                                     // +1-Referenzen (Sink-
                                                     // AddRef) wieder freigeben.
+                                                    #[cfg(windows)]
                                                     unsafe {
                                                         drop(
                                                             windows::Win32::Graphics::Direct3D11::ID3D11Device::from_raw(

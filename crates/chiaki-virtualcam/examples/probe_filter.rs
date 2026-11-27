@@ -8,25 +8,40 @@
 //!
 //! Ausführen: cargo run -p chiaki-virtualcam --example probe_filter
 
+#[cfg(windows)]
 use windows::core::{GUID, Interface as _};
+#[cfg(windows)]
 use windows::Win32::Media::DirectShow::{
     IBaseFilter, IAMStreamConfig, IEnumPins, IPin, PIN_INFO, PINDIR_OUTPUT,
 };
+#[cfg(windows)]
 use windows::Win32::Media::KernelStreaming::IKsPropertySet;
+#[cfg(windows)]
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED,
 };
 
 // {A3FCE0F5-3493-419F-958A-ABA1250EC20B}
+#[cfg(windows)]
 const OBS_VIRTUAL_CAM: GUID = GUID::from_u128(0xa3fce0f5_3493_419f_958a_aba1250ec20b);
 // AMPROPSETID_Pin {CCA8CDEF-83C3-4A75-94A7-9EA4C8EA2B5B}, AMPROPERTY_PIN_CATEGORY
+#[cfg(windows)]
 const AMPROPSETID_PIN: GUID = GUID::from_u128(0xcca8cdef_83c3_4a75_94a7_9ea4c8ea2b5b);
+#[cfg(windows)]
 const AMPROPERTY_PIN_CATEGORY: u32 = 1;
 // PIN_CATEGORY_CAPTURE {FB6C4281-0353-11D1-905F-0000C0CC16BA}
+#[cfg(windows)]
 const PIN_CATEGORY_CAPTURE: GUID = GUID::from_u128(0xfb6c4281_0353_11d1_905f_0000c0cc16ba);
 // MEDIATYPE_Video {73646976-0000-0010-8000-00AA00389B71}
+#[cfg(windows)]
 const MEDIATYPE_VIDEO: GUID = GUID::from_u128(0x73646976_0000_0010_8000_00aa00389b71);
 
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("probe_filter: DirectShow only exists on Windows");
+}
+
+#[cfg(windows)]
 fn main() {
     unsafe {
         CoInitializeEx(None, COINIT_MULTITHREADED);

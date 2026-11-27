@@ -1363,6 +1363,12 @@ fn now_us32() -> u32 {
 // PushHapticsFrame aus streamsession.cpp
 // ---------------------------------------------------------------------------
 
+// Linux: misma API, todavía sin salida (ver el archivo).
+#[cfg(not(windows))]
+#[path = "linux/haptics.rs"]
+pub mod haptics;
+
+#[cfg(windows)]
 pub mod haptics {
 //! Haptics-PCM-Ausgabe über das 4-Kanal-Audiodevice des DualSense.
 //! Siehe Modul-Doku oben (Quelle: streamsession.cpp).

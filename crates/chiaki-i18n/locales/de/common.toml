@@ -33,6 +33,7 @@ pin_required = "PIN erforderlich"
 
 [startup]
 capture_failed = "Capture-Karte konnte nicht geöffnet werden: {error}"
+capture_unsupported = "Die Capture-Karten-Ansicht ist unter Linux noch nicht verfügbar."
 settings_open_failed = "settings.ini konnte nicht geöffnet werden: {error}"
 settings_save_failed = "settings.ini konnte nicht gespeichert werden: {error}"
 pswrap_imported = "Aus PS-WRAP importiert:\n\n• Konsolen: {consoles}\n• Einstellungen: {settings}\n• PSN-Sitzung: {psn}"

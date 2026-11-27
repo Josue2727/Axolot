@@ -12,6 +12,7 @@
 use chiaki_settings::hosts::RegisteredHost;
 use chiaki_settings::{IniStore, Settings, Value};
 
+#[cfg(windows)]
 const RAIZ: &str = r"Software\PS-WRAP\PS-WRAP";
 
 /// Ajustes de `settings/` que existen igual en chiaki-rust y conviene traer.
@@ -109,6 +110,7 @@ pub struct Informe {
     pub avisos: Vec<String>,
 }
 
+#[cfg(windows)]
 fn leer(clave: &windows_registry::Key) -> Vec<(String, ValorReg)> {
     use windows_registry::Type;
     let Ok(valores) = clave.values() else {
@@ -132,7 +134,20 @@ fn leer(clave: &windows_registry::Key) -> Vec<(String, ValorReg)> {
         .collect()
 }
 
+/// Linux: PS-WRAP solo existe en Windows, así que nunca hay nada que importar.
+#[cfg(not(windows))]
+pub fn hay_pswrap() -> bool {
+    false
+}
+
+/// Linux: ver [`hay_pswrap`].
+#[cfg(not(windows))]
+pub fn importar(_settings: &mut Settings) -> Result<Informe, String> {
+    Err(chiaki_i18n::t!("plus.import.not_found").to_string())
+}
+
 /// ¿Hay configuración de PS-WRAP en este usuario?
+#[cfg(windows)]
 pub fn hay_pswrap() -> bool {
     windows_registry::CURRENT_USER
         .open(format!(r"{RAIZ}\registered_hosts"))
@@ -141,6 +156,7 @@ pub fn hay_pswrap() -> bool {
 
 /// Copia consolas registradas y ajustes de PS-WRAP a `settings` (sin guardar: lo hace quien
 /// llama). No toca PS-WRAP.
+#[cfg(windows)]
 pub fn importar(settings: &mut Settings) -> Result<Informe, String> {
     let cu = windows_registry::CURRENT_USER;
     let mut inf = Informe::default();
@@ -253,7 +269,7 @@ mod tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(windows, test))]
 mod comprobacion_local {
     use super::*;
 

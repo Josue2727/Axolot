@@ -7,4 +7,6 @@ description = "Traducciones de Axolot: un archivo TOML por idioma en locales/ (e
 
 [dependencies]
 toml = "0.8"
+
+[target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = ["Win32_Globalization"] }

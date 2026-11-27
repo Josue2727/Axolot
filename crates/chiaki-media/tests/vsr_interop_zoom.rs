@@ -34,6 +34,7 @@
 //! ```text
 //! cargo test -p chiaki-media --test vsr_interop_zoom -- --ignored --nocapture
 //! ```
+#![cfg(windows)]
 
 use std::os::raw::{c_int, c_void};
 use std::path::PathBuf;

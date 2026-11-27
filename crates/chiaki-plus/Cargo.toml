@@ -17,10 +17,16 @@ chiaki-nvidia.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 rand.workspace = true
-windows = { workspace = true, features = ["Win32_System_Pipes"] }
-# Lectura del registro de PS-WRAP (QSettings en HKCU). Crate oficial de Microsoft.
-windows-registry = "0.6"
 # Control de OBS por obs-websocket 5 (tungstenite: MIT o Apache-2.0).
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 sha2.workspace = true
 base64.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Win32_System_Pipes"] }
+# Lectura del registro de PS-WRAP (QSettings en HKCU). Crate oficial de Microsoft.
+windows-registry = "0.6"
+
+# Linux: hora local, espacio libre, prioridad y señales (rust-lang/libc, MIT o Apache-2.0).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

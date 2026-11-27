@@ -2,6 +2,7 @@
 //! Cliente mínimo de Discord RPC por IPC (`\\.\pipe\discord-ipc-N`): lo sirven Discord,
 //! Vesktop con arRPC o Serein. Tramas: `op` (u32 LE) + longitud (u32 LE) + JSON.
 
+#[cfg(windows)]
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 
@@ -78,13 +79,40 @@ pub fn actividad_json(a: &Actividad) -> Json {
     j
 }
 
+/// La tubería con nombre en Windows; un socket Unix en Linux.
+#[cfg(windows)]
+type Tubo = File;
+#[cfg(not(windows))]
+type Tubo = std::os::unix::net::UnixStream;
+
 pub struct Cliente {
-    tubo: File,
+    tubo: Tubo,
     nonce: u64,
+}
+
+/// Linux: el socket `discord-ipc-N` en `XDG_RUNTIME_DIR` (o el temporal), también el de
+/// Discord en Flatpak o Snap. El primero que conteste.
+#[cfg(not(windows))]
+fn abrir_tubo() -> io::Result<Tubo> {
+    let base = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
+        .into_iter()
+        .find_map(std::env::var_os)
+        .map_or_else(|| std::path::PathBuf::from("/tmp"), std::path::PathBuf::from);
+    let mut ultimo = io::Error::new(io::ErrorKind::NotFound, "Discord is not running");
+    for sub in ["", "app/com.discordapp.Discord", "snap.discord"] {
+        for i in 0..10 {
+            match Tubo::connect(base.join(sub).join(format!("discord-ipc-{i}"))) {
+                Ok(t) => return Ok(t),
+                Err(e) => ultimo = e,
+            }
+        }
+    }
+    Err(ultimo)
 }
 
 /// Tubería `discord-ipc-N`: la que sirve Serein si está abierto; si no, la primera que haya
 /// (Discord o Vesktop con arRPC).
+#[cfg(windows)]
 fn abrir_tubo() -> io::Result<File> {
     let serein = crate::proceso::pids("serein.exe");
     let mut primera: Option<File> = None;
@@ -108,6 +136,7 @@ fn abrir_tubo() -> io::Result<File> {
 }
 
 /// Proceso que sirve la tubería.
+#[cfg(windows)]
 fn servidor(t: &File) -> Option<u32> {
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::HANDLE;

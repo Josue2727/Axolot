@@ -4,6 +4,8 @@
 //! wiederverwendbaren [`presenter::VideoPresenter`], der NV12-Frames als
 //! GPUI-`RenderImage`-Texturen pro Frame darstellt.
 
+// Linux: misma API, pero sin sink propio (el video va por `presenter`).
+#[cfg_attr(not(windows), path = "linux/gpu_sink.rs")]
 pub mod gpu_sink;
 pub mod nv12;
 pub mod presenter;

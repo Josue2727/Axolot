@@ -14,6 +14,19 @@
 use crate::scaler;
 use virtualcam::{BackendKind, Camera, PixelFormat};
 
+/// Backend del crate `virtualcam`: el filtro de OBS en Windows, v4l2loopback en Linux.
+#[cfg(windows)]
+const BACKEND: BackendKind = BackendKind::Obs;
+#[cfg(not(windows))]
+const BACKEND: BackendKind = BackendKind::V4l2;
+
+#[cfg(windows)]
+const SIN_CAMARA: &str = "OBS Virtual Camera is not installed — install OBS Studio (the Virtual \
+                          Camera is registered with OBS) or let OBS start its Virtual Camera once";
+#[cfg(not(windows))]
+const SIN_CAMARA: &str = "v4l2loopback is not loaded — install it (DKMS package) and run \
+                          `sudo modprobe v4l2loopback exclusive_caps=1 card_label=Axolot`";
+
 /// Zielauflösung der Kamera (settings/virtualcam_resolution).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CamResolution {
@@ -85,15 +98,11 @@ impl CamFeed {
             return Err("Camera FPS is 0".into());
         }
         if !crate::registry::obs_virtualcam_available() {
-            return Err(
-                "OBS Virtual Camera is not installed — install OBS Studio (the Virtual \
-                 Camera is registered with OBS) or let OBS start its Virtual Camera once"
-                    .into(),
-            );
+            return Err(SIN_CAMARA.into());
         }
         let camera = Camera::builder(w, h, f64::from(config.fps))
             .format(PixelFormat::NV12)
-            .backend(BackendKind::Obs)
+            .backend(BACKEND)
             .build()
             .map_err(|err| format!("Could not open virtual camera: {err}"))?;
         tracing::info!(

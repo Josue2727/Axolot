@@ -28,7 +28,10 @@ tracing-subscriber.workspace = true
 # siehe spike-s1-results.md). gpui re-exportiert das image-Crate nicht; die
 # image-Version in chiaki-render (0.25.x) muss typidentisch bleiben.
 gpui = "0.2.2"
+
+[target.'cfg(windows)'.dependencies]
 # PSN-Login-WebView (psn_login.rs — C++: QtWebEngine-Login-Dialog).
+# Extra: en Linux wry necesita webkit2gtk y un hilo de GTK; hasta decidirlo, el login es un stub.
 wry = "0.44"
 # Win32-Host-Fenster des PSN-Logins (Features im Workspace definiert).
 windows.workspace = true

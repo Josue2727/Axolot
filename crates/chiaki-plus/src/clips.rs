@@ -29,6 +29,7 @@ const BURBUJA: &[u8] = include_bytes!("../assets/sonidos/clip-burbuja.wav");
 const CRISTAL: &[u8] = include_bytes!("../assets/sonidos/clip-cristal.wav");
 
 /// El sonido propio que se mandó a sonar: tiene que seguir vivo mientras suena.
+#[cfg(windows)]
 static SONANDO: Mutex<Option<Vec<u8>>> = Mutex::new(None);
 
 impl Sonido {
@@ -76,7 +77,42 @@ impl Sonido {
         }
     }
 
+    /// Linux: lo suena con el reproductor de PipeWire, PulseAudio o ALSA que haya (`pw-play`,
+    /// `paplay` o `aplay`), sin esperar. Los incluidos se escriben una vez en la carpeta de
+    /// datos. Pendiente: sonarlo con cpal y no depender de esos programas (en Flatpak no están).
+    #[cfg(not(windows))]
+    pub fn sonar(self) {
+        let propio = archivo_propio();
+        let ruta = if self == Sonido::Propio && std::fs::read(&propio).is_ok_and(|d| es_wav(&d)) {
+            propio
+        } else {
+            if self == Sonido::Propio {
+                tracing::warn!("plus: custom clip sound is missing; playing Bubble");
+            }
+            let incluido = if self == Sonido::Propio { Sonido::Burbuja } else { self };
+            let ruta = crate::carpeta_datos().join(format!("sonido-{}.wav", incluido.id()));
+            if !ruta.is_file() && std::fs::write(&ruta, incluido.incluido()).is_err() {
+                tracing::warn!("plus: could not write the clip sound to {}", ruta.display());
+                return;
+            }
+            ruta
+        };
+        let sono = ["pw-play", "paplay", "aplay"].into_iter().any(|programa| {
+            std::process::Command::new(programa)
+                .arg(&ruta)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .is_ok()
+        });
+        if !sono {
+            tracing::warn!("plus: could not play the clip sound (no pw-play, paplay or aplay)");
+        }
+    }
+
     /// Lo suena sin esperar (por el dispositivo de sonido de Windows).
+    #[cfg(windows)]
     pub fn sonar(self) {
         use windows::core::PCWSTR;
         use windows::Win32::Foundation::HMODULE;
@@ -114,6 +150,7 @@ impl Sonido {
 }
 
 /// Corta el sonido que esté sonando en este proceso.
+#[cfg(windows)]
 fn callar() {
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::HMODULE;
@@ -235,6 +272,9 @@ fn preparar(origen: &Path, destino: &Path, ffmpeg: Option<&Path>) -> Result<(), 
 
 /// Pasa `origen` a WAV PCM de 16 bits con ffmpeg (los primeros [`SEGUNDOS_MAX`] segundos).
 fn convertir(ffmpeg: &Path, origen: &Path, destino: &Path) -> Result<(), ErrorSonido> {
+    #[cfg(not(windows))]
+    use crate::linux::CommandExt;
+    #[cfg(windows)]
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
     const SIN_VENTANA: u32 = 0x0800_0000;
@@ -344,6 +384,12 @@ pub fn nombre_con(juego: Option<&str>, f: (u16, u16, u16, u16, u16, u16), ext: &
     format!("{juego} {anio:04}-{mes:02}-{dia:02} {h:02}-{m:02}-{s:02}{ext}")
 }
 
+#[cfg(not(windows))]
+fn ahora_local() -> (u16, u16, u16, u16, u16, u16) {
+    crate::linux::hora_local()
+}
+
+#[cfg(windows)]
 fn ahora_local() -> (u16, u16, u16, u16, u16, u16) {
     // SAFETY: consulta de la hora local sin efectos.
     let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };

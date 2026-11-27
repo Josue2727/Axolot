@@ -95,7 +95,22 @@ pub fn ruta_marcas(video: &Path) -> PathBuf {
     video.with_file_name(format!("{base} marcas.txt"))
 }
 
+/// Bytes libres para un usuario normal en el sistema de archivos de esa carpeta (`statvfs`).
+#[cfg(not(windows))]
+#[allow(clippy::unnecessary_cast)] // los tipos de `statvfs` cambian según la arquitectura
+pub fn espacio_libre(carpeta: &Path) -> Option<u64> {
+    use std::os::unix::ffi::OsStrExt;
+    let ruta = std::ffi::CString::new(carpeta.as_os_str().as_bytes()).ok()?;
+    // SAFETY: ruta terminada en NUL y salida válida durante la llamada.
+    let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(ruta.as_ptr(), &mut s) } != 0 {
+        return None;
+    }
+    Some((s.f_bavail as u64).saturating_mul(s.f_frsize as u64))
+}
+
 /// Bytes libres en la unidad de esa carpeta.
+#[cfg(windows)]
 pub fn espacio_libre(carpeta: &Path) -> Option<u64> {
     use windows::core::HSTRING;
     use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;

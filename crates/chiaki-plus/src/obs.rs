@@ -55,6 +55,24 @@ const PLANTILLA_JUEGO: &str = "Juego - captura automatica";
 const PLANTILLA_TEXTO: &str = "Esperando juego";
 const PLANTILLA_ESCENA: &str = "01 Juego automatico";
 
+/// Linux: `~/.config/obs-studio`, o la del OBS de Flatpak si solo existe esa.
+#[cfg(not(windows))]
+pub fn carpeta_obs() -> PathBuf {
+    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let nativa = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| home.join(".config"))
+        .join("obs-studio");
+    let flatpak = home.join(".var/app/com.obsproject.Studio/config/obs-studio");
+    if !nativa.is_dir() && flatpak.is_dir() {
+        flatpak
+    } else {
+        nativa
+    }
+}
+
+#[cfg(windows)]
 pub fn carpeta_obs() -> PathBuf {
     std::env::var_os("APPDATA")
         .map(PathBuf::from)
@@ -62,8 +80,27 @@ pub fn carpeta_obs() -> PathBuf {
         .join("obs-studio")
 }
 
+/// Linux: el paquete de la distro y el Flatpak (sistema o usuario). Si Axolot corre en Flatpak,
+/// abrir el OBS de fuera pide `flatpak-spawn --host` (pendiente).
+#[cfg(not(windows))]
+fn candidatos() -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = [
+        "/usr/bin/obs",
+        "/usr/local/bin/obs",
+        "/var/lib/flatpak/exports/bin/com.obsproject.Studio",
+    ]
+    .into_iter()
+    .map(PathBuf::from)
+    .collect();
+    if let Some(h) = std::env::var_os("HOME") {
+        v.push(PathBuf::from(h).join(".local/share/flatpak/exports/bin/com.obsproject.Studio"));
+    }
+    v
+}
+
 /// Dónde puede estar `obs64.exe`: la carpeta que guarda el instalador oficial en el
 /// registro, Archivos de programa y la versión de Steam.
+#[cfg(windows)]
 fn candidatos() -> Vec<PathBuf> {
     const EXE: &str = r"bin\64bit\obs64.exe";
     let mut v = Vec::new();
@@ -105,7 +142,7 @@ pub fn corriendo() -> bool {
 }
 
 fn ruta_coleccion() -> PathBuf {
-    carpeta_obs().join(r"basic\scenes").join(COLECCION_ARCHIVO)
+    carpeta_obs().join("basic").join("scenes").join(COLECCION_ARCHIVO)
 }
 
 // ------------------------------------------------------------------ escena (JSON puro)
@@ -383,14 +420,26 @@ pub fn perfil_de(t: &str) -> Perfil {
         detener_directo: a("OBSBasic.StopStreaming"),
         carpeta: ini(t, sal, "RecFilePath")
             .or_else(|| ini(t, sal, "FilePath"))
-            .map(|p| PathBuf::from(p.replace('/', r"\"))),
+            .map(ruta_de_obs),
         segundos_bufer: ini(t, sal, "RecRBTime").and_then(|v| v.parse().ok()),
     }
 }
 
+/// OBS guarda las rutas con `/`; en Windows se pasan a `\`.
+#[cfg(windows)]
+fn ruta_de_obs(p: String) -> PathBuf {
+    PathBuf::from(p.replace('/', r"\"))
+}
+
+#[cfg(not(windows))]
+fn ruta_de_obs(p: String) -> PathBuf {
+    PathBuf::from(p)
+}
+
 fn ruta_perfil() -> PathBuf {
     carpeta_obs()
-        .join(r"basic\profiles")
+        .join("basic")
+        .join("profiles")
         .join(PERFIL_DIR)
         .join("basic.ini")
 }
@@ -1044,10 +1093,26 @@ pub fn aviso_admin() -> &'static str {
 }
 
 /// Espera máxima a que la ventana de administrador deje el primer plano.
+#[cfg(windows)]
 const ESPERA_FOCO: Duration = Duration::from_secs(8);
+
+/// Linux: ¿corre como root? (UID efectivo de `/proc/<pid>/status`.)
+#[cfg(not(windows))]
+pub fn elevado(pid: Option<u32>) -> Option<bool> {
+    let ruta = pid.map_or_else(|| "/proc/self/status".to_owned(), |p| format!("/proc/{p}/status"));
+    let estado = std::fs::read_to_string(ruta).ok()?;
+    // `Uid:  real  efectivo  guardado  sistema-de-archivos`
+    let efectivo = estado
+        .lines()
+        .find_map(|l| l.strip_prefix("Uid:"))?
+        .split_whitespace()
+        .nth(1)?;
+    Some(efectivo == "0")
+}
 
 /// ¿Ese proceso (o este, con `None`) corre como administrador? `None` si no se puede
 /// saber: desde un proceso normal a menudo no se puede leer el token de uno elevado.
+#[cfg(windows)]
 pub fn elevado(pid: Option<u32>) -> Option<bool> {
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::Security::{
@@ -1089,6 +1154,13 @@ pub fn elevado(pid: Option<u32>) -> Option<bool> {
 
 /// ¿Descartaría Windows ahora una tecla simulada? Pasa si la ventana activa es de un
 /// proceso elevado y este no lo es (UIPI); `SendInput` no avisa del fallo.
+/// Linux no tiene UIPI: nunca.
+#[cfg(not(windows))]
+pub fn teclas_bloqueadas() -> bool {
+    false
+}
+
+#[cfg(windows)]
 pub fn teclas_bloqueadas() -> bool {
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
     if elevado(None) == Some(true) {
@@ -1107,10 +1179,12 @@ pub fn teclas_bloqueadas() -> bool {
 }
 
 /// Espera máxima a que sueltes las teclas F (y Alt) antes de pulsar un atajo.
+#[cfg(windows)]
 const ESPERA_TECLAS: Duration = Duration::from_millis(1500);
 
 /// ¿Tienes pulsada ahora una tecla F1–F24 o Alt? OBS lee el estado real del teclado: con F9
 /// aún pulsada, nuestro Ctrl+Shift+F11 se convertía también en Ctrl+Shift+F9 (pausar).
+#[cfg(windows)]
 fn teclas_f_pulsadas() -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_F1, VK_F24, VK_MENU};
     // SAFETY: consulta sin efectos del estado del teclado.
@@ -1123,6 +1197,7 @@ fn teclas_f_pulsadas() -> bool {
 /// Antes espera a que sueltes las teclas F y Alt (hasta [`ESPERA_TECLAS`]).
 /// Con una ventana de administrador delante espera hasta [`ESPERA_FOCO`] a que se vaya;
 /// devuelve `false` si siguió ahí (la tecla se envía igual, pero Windows la descarta).
+#[cfg(windows)]
 pub fn pulsar(a: Atajo) -> bool {
     let soltar = Instant::now();
     while teclas_f_pulsadas() && soltar.elapsed() < ESPERA_TECLAS {
@@ -1178,7 +1253,33 @@ pub fn pulsar(a: Atajo) -> bool {
     libre
 }
 
+/// Linux: no hay forma general de pulsar un atajo global (Wayland no lo deja; en X11 haría
+/// falta XTest). OBS se maneja por obs-websocket, que Axolot enciende al abrirlo.
+#[cfg(not(windows))]
+pub fn pulsar(a: Atajo) -> bool {
+    tracing::warn!("plus: global shortcuts are not available on this platform ({a:?}); use obs-websocket");
+    true
+}
+
+/// Linux: SIGINT a OBS, que desde 2024 lo trata como cerrar la ventana («UI: Properly handle
+/// SIGINT on non-Windows platforms»); SIGTERM lo mata sin terminar la grabación. Pendiente de
+/// probar con cada versión; si no basta, parar la grabación por obs-websocket antes.
+#[cfg(not(windows))]
+pub fn cerrar() {
+    obs_ws::soltar();
+    for pid in proceso::pids("obs64.exe") {
+        let Ok(pid) = libc::pid_t::try_from(pid) else {
+            continue;
+        };
+        // SAFETY: solo envía una señal a ese proceso.
+        unsafe {
+            libc::kill(pid, libc::SIGINT);
+        }
+    }
+}
+
 /// Cierra OBS con WM_CLOSE a su ventana principal (aunque esté oculta en la bandeja).
+#[cfg(windows)]
 pub fn cerrar() {
     use windows::Win32::Foundation::{LPARAM, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_CLOSE};
@@ -1292,6 +1393,7 @@ mod tests {
         let p = perfil_de(t);
         assert_eq!(p.nombre, "Grabacion AV1");
         assert_eq!(p.segundos_bufer, Some(30));
+        #[cfg(windows)]
         assert_eq!(p.carpeta, Some(PathBuf::from(r"D:\Videos\OBS\Grabaciones")));
         assert_eq!(
             p.iniciar_grabacion,

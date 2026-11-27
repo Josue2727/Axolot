@@ -23,8 +23,13 @@
 
 pub mod adaptador;
 mod error;
+// HDR de cada monitor y RTX Video son de DXGI/D3D11: solo Windows. En Linux, `rtx` solo trae
+// el tipo que usa el resumen, y el resumen sale de `/sys/class/drm` (ver `linux/`).
+#[cfg(windows)]
 pub mod hdr;
+#[cfg_attr(not(windows), path = "linux/resumen.rs")]
 pub mod resumen;
+#[cfg_attr(not(windows), path = "linux/rtx.rs")]
 pub mod rtx;
 
 pub use error::Error;

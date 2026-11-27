@@ -4,15 +4,18 @@
 //! - preferencia (suave, por CPU sets) por los núcleos de rendimiento en CPUs híbridas,
 //! - temporizador del sistema a 1 ms mientras corre.
 
+#[cfg(windows)]
 use windows::Win32::System::SystemInformation::{
     GetSystemCpuSetInformation, SYSTEM_CPU_SET_INFORMATION,
 };
+#[cfg(windows)]
 use windows::Win32::System::Threading::{
     GetCurrentProcess, ProcessPowerThrottling, SetProcessDefaultCpuSets, SetProcessInformation,
     PROCESS_POWER_THROTTLING_STATE,
 };
 
 /// CPU set (id, clase de eficiencia) del sistema.
+#[cfg(windows)]
 fn cpu_sets() -> Vec<(u32, u8)> {
     // SAFETY: primero se pide el tamaño; luego se recorre el búfer según `Size` de cada
     // entrada, como indica la documentación.
@@ -65,7 +68,15 @@ pub fn nucleos_rendimiento(sets: &[(u32, u8)]) -> Vec<u32> {
     sets.iter().filter(|s| s.1 == max).map(|s| s.0).collect()
 }
 
+/// Linux: nada por ahora. EcoQoS y CPU sets son de Windows; el planificador de Linux (EEVDF, o
+/// BORE en CachyOS) ya reparte los núcleos P/E y los temporizadores no van a 15,6 ms.
+#[cfg(not(windows))]
+pub fn aplicar() -> String {
+    String::new()
+}
+
 /// Aplica los ajustes al proceso actual. Devuelve un resumen para el log.
+#[cfg(windows)]
 pub fn aplicar() -> String {
     let mut hecho = Vec::new();
     // SAFETY: llamadas sobre el pseudo-handle del propio proceso con estructuras completas.
@@ -113,6 +124,7 @@ mod tests {
         assert!(nucleos_rendimiento(&[]).is_empty());
     }
 
+    #[cfg(windows)]
     #[test]
     fn lee_los_cpu_sets_del_equipo() {
         assert!(!cpu_sets().is_empty());

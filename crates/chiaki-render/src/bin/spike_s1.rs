@@ -37,6 +37,11 @@ use std::{fmt::Write as _, thread};
 // Windows-FFI: Prozess-CPU-Zeit (GetProcessTimes) — nur für die Messung.
 // ---------------------------------------------------------------------------
 
+#[cfg(not(windows))]
+#[path = "linux/cpu.rs"]
+mod sys;
+
+#[cfg(windows)]
 mod sys {
     use windows::Win32::Foundation::FILETIME;
     use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};

@@ -15,7 +15,14 @@
 //! [`aplicar`] lo escribe en los ajustes: al abrir Axolot solo las claves que nunca se guardaron
 //! (no pisa lo que eligió el usuario) y con el botón «Ajustar para este PC», todas.
 
+// Linux: misma API leyendo /proc y /sys (ver el archivo).
+#[cfg_attr(not(windows), path = "linux/detectar.rs")]
 mod detectar;
+// Las funciones puras de la versión de Linux también se prueban en Windows.
+#[cfg(all(windows, test))]
+#[allow(dead_code)]
+#[path = "linux/detectar.rs"]
+mod detectar_linux;
 mod reglas;
 
 pub use detectar::{detectar, red_de};

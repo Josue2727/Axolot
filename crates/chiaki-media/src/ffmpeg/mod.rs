@@ -38,9 +38,19 @@ const EXPECTED_AVUTIL_MAJOR: u32 = 59;
 const EXPECTED_AVCODEC_MAJOR: u32 = 61;
 const EXPECTED_SWSCALE_MAJOR: u32 = 8;
 
+#[cfg(windows)]
 const DLL_AVUTIL: &str = "avutil-59.dll";
+#[cfg(windows)]
 const DLL_AVCODEC: &str = "avcodec-61.dll";
+#[cfg(windows)]
 const DLL_SWSCALE: &str = "swscale-8.dll";
+// Linux: los mismos majors (FFmpeg 7.1) por su soname.
+#[cfg(not(windows))]
+const DLL_AVUTIL: &str = "libavutil.so.59";
+#[cfg(not(windows))]
+const DLL_AVCODEC: &str = "libavcodec.so.61";
+#[cfg(not(windows))]
+const DLL_SWSCALE: &str = "libswscale.so.8";
 
 #[derive(Debug, Error)]
 pub(crate) enum LoadError {
@@ -162,6 +172,9 @@ fn candidate_dirs() -> Vec<PathBuf> {
         if let Some(parent) = exe.parent() {
             dirs.push(parent.to_path_buf());
             dirs.push(parent.join("ffmpeg").join("bin"));
+            // Linux: el FFmpeg 7.1 que traen los paquetes (`/usr/lib/axolot`, `/app/lib/axolot`).
+            #[cfg(not(windows))]
+            dirs.push(parent.join("..").join("lib").join("axolot"));
         }
     }
     if let Some(v) = std::env::var_os("CHIAKI_FFMPEG_DIR") {
@@ -177,18 +190,23 @@ fn load_from_dir(dir: &std::path::Path) -> Result<FfmpegLib, LoadError> {
     // werden relativ zum DLL-Ordner gesucht, nicht zum exe-Ordner — sonst lädt
     // avcodec-61.dll aus dem Referenz-Ordner nicht, wenn der exe-Ordner sie
     // nicht auch enthält.
+    #[cfg(windows)]
     const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 0x0000_0008;
 
     let try_load = |name: &str| -> Result<Library, LoadError> {
         unsafe {
             // SAFETY: Handle bleibt für die Prozess-Laufzeit offen (kein unload —
             // FFmpeg hält globale Zustände wie den Log-Callback).
-            libloading::os::windows::Library::load_with_flags(
+            #[cfg(windows)]
+            let lib = libloading::os::windows::Library::load_with_flags(
                 dir.join(name),
                 LOAD_WITH_ALTERED_SEARCH_PATH,
             )
-            .map(libloading::Library::from)
-            .map_err(|_| LoadError::NotFound {
+            .map(libloading::Library::from);
+            // Linux: avutil (ya cargada) resuelve la dependencia de avcodec por su soname.
+            #[cfg(not(windows))]
+            let lib = Library::new(dir.join(name));
+            lib.map_err(|_| LoadError::NotFound {
                 dll: name.into(),
                 tried: dir.display().to_string(),
             })
