@@ -791,6 +791,12 @@ impl StreamUiState {
                 }
             }
         }
+        // Extra: Xbox — toda la conexión corre en el hilo de chiaki-xbox; las estaciones siguen
+        // sus etapas y no hay wakeup de PlayStation.
+        if matches!(self.host_id, HostId::Xbox { .. }) {
+            self.tick_xbox(active.as_ref());
+            return;
+        }
         match self.stage {
             Stage::Wake => {
                 // Wakeup einmal senden, dann auf Ready warten (Timeout →
@@ -830,6 +836,27 @@ impl StreamUiState {
                 }
             }
             Stage::Calibrate | Stage::Streaming => {}
+        }
+    }
+
+    /// Extra: Xbox — arranca la sesión una vez y avanza las estaciones según la etapa:
+    /// Despertar (se pide la sesión), Iniciar sesión (la consola se prepara) y Calibrar
+    /// (WebRTC). «Transmitiendo» llega con `SessionEvent::Connected`, como en PlayStation.
+    fn tick_xbox(&mut self, active: Option<&crate::backend::sessions::ActiveSession>) {
+        use chiaki_xbox::stream::Etapa;
+        if !self.connect_started {
+            self.connect_started = true;
+            if let Some(request) = self.request.clone() {
+                self.backend.sessions().start_session(request);
+            }
+        }
+        let stage = match active.and_then(|a| crate::backend::xbox::etapa(a.xbox_etapa())) {
+            Some(Etapa::Consola) => Stage::Login,
+            Some(Etapa::Negociando | Etapa::Conectando) => Stage::Calibrate,
+            _ => return,
+        };
+        if stage.index() > self.stage.index() {
+            self.advance_to(stage);
         }
     }
 
@@ -1828,6 +1855,7 @@ fn host_label(backend: &Backend, host: &HostId) -> String {
             .map(|d| d.nickname)
             .unwrap_or_else(|| format!("PSN {duid}")),
         HostId::Address { host } => host.clone(),
+        HostId::Xbox { nombre, .. } => nombre.clone(), // Extra
     }
 }
 
@@ -1924,6 +1952,9 @@ pub fn resolve_request(backend: &Backend, host: &HostId) -> Result<(ConnectReque
             let request = crate::backend::psn::build_psn_connect_request(&settings, duid, ps5)?;
             Ok((request, false))
         }
+        // Extra: Xbox — la sesión la abre chiaki-xbox; «en espera» para que la estación
+        // «Despertar» siga activa hasta que avance la etapa (ver `tick_xbox`).
+        HostId::Xbox { id, nombre } => Ok((crate::backend::xbox::pedido(id, nombre), true)),
     }
 }
 

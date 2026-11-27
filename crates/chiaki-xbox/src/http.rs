@@ -90,6 +90,15 @@ pub(crate) fn get(url: &str, cabeceras: &[(&str, &str)], que: &str) -> Result<Re
     enviar(pedido, None, que)
 }
 
+/// DELETE con cabeceras extra.
+pub(crate) fn delete(url: &str, cabeceras: &[(&str, &str)], que: &str) -> Result<Respuesta> {
+    let mut pedido = agente().delete(url);
+    for (nombre, valor) in cabeceras {
+        pedido = pedido.set(nombre, valor);
+    }
+    enviar(pedido, None, que)
+}
+
 /// Codifica un valor para `application/x-www-form-urlencoded`.
 pub(crate) fn codificar(valor: &str) -> String {
     let mut salida = String::with_capacity(valor.len());

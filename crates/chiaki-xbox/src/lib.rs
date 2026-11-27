@@ -1,7 +1,9 @@
 //! Xbox Remote Play para Axolot.
 //!
 //! Fase 1: iniciar sesión con la cuenta Microsoft ([`cuenta`]), ver las consolas ([`api`]) y
-//! guardar la cuenta cifrada con DPAPI ([`guardado`]). El video y el control llegan después.
+//! guardar la cuenta cifrada con DPAPI ([`guardado`]). Fase 2: abrir una sesión con la consola
+//! ([`sesion`]) y recibir su video y audio por WebRTC ([`stream`], con str0m). El control llega
+//! en la fase 3.
 //!
 //! Es la API no oficial que usa la web de Xbox. El flujo sale de Greenlight, xal-node y
 //! xbox-xcloud-player (MIT, ver `LICENSE-greenlight`). Microsoft la puede cambiar sin aviso.
@@ -12,10 +14,14 @@ pub mod api;
 pub mod cuenta;
 pub mod guardado;
 mod http;
+pub mod sesion;
+pub mod stream;
 
 pub use api::{Consola, Encendido, consolas};
 pub use cuenta::{CodigoDispositivo, Sondeo, TokenStream, TokenUsuario};
 pub use guardado::CuentaGuardada;
+pub use sesion::Sesion;
+pub use stream::{Receptor, Resumen, transmitir};
 
 /// Lo que puede salir mal al hablar con Microsoft o al guardar la cuenta.
 #[derive(Debug, thiserror::Error)]
@@ -44,6 +50,18 @@ pub enum Error {
     /// No se pudo leer, cifrar o escribir la cuenta guardada.
     #[error("saved account: {0}")]
     Guardado(String),
+    /// La sesión con la consola falló (`Failed`), con el motivo del servidor.
+    #[error("the console session failed: {0}")]
+    Sesion(String),
+    /// La conexión WebRTC con la consola no se pudo armar o se cortó.
+    #[error("WebRTC: {0}")]
+    WebRtc(String),
+    /// Se acabó el tiempo esperando algo de la consola o del servidor.
+    #[error("timed out waiting for {0}")]
+    Espera(&'static str),
+    /// La persona cerró el stream antes de que terminara de conectar.
+    #[error("cancelled")]
+    Cancelado,
 }
 
 impl Error {

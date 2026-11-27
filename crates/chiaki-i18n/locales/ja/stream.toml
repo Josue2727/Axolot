@@ -112,3 +112,11 @@ regist_failed = "登録に失敗しました：PINを確認してください（
 regist_done_line = "本体を登録しました：{name}"
 save_failed = "設定を保存できませんでした：{error}"
 regist_start_failed = "登録を開始できませんでした：{error}"
+
+# Extra: Xbox Remote Play (en pruebas)
+[stream.xbox]
+closed_by_console = "Xboxがセッションを終了しました"
+no_data = "Xboxからの映像が届かなくなりました。ネットワークを確認して、もう一度お試しください"
+err_session = "Xboxでセッションを開けませんでした：{motivo}"
+err_timeout = "Xboxの応答に時間がかかりすぎました。電源が入っているかスリープ中であることを確認して、もう一度お試しください"
+err_connection = "Xboxに接続できませんでした：{error}"

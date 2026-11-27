@@ -1,0 +1,1119 @@
+//! Video y audio de la consola por WebRTC con str0m (sans-IO), como el reproductor de Greenlight
+//! (`packages/player`, MIT): audio `sendrecv`, video `recvonly` (H.264) y los canales `chat`,
+//! `control`, `input` y `message`.
+//!
+//! Al abrirse `message` se manda el saludo (`Handshake`); con el `HandshakeAck` van la
+//! autorización por `control`, los metadatos del cliente por `input` y la configuración de la
+//! pantalla por `message`. Después la consola manda el video.
+//!
+//! Por ahora solo en la misma red: el candidato propio es la IP de la placa de red que sale a
+//! internet (sin STUN/TURN).
+
+use std::net::{IpAddr, SocketAddr, UdpSocket};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use serde_json::json;
+use str0m::change::{SdpAnswer, SdpPendingOffer};
+use str0m::channel::{ChannelConfig, ChannelData, ChannelId};
+use str0m::format::{Codec, FormatParams};
+use str0m::media::{Direction, Frequency, KeyframeRequestKind, MediaKind, Mid};
+use str0m::net::{Protocol, Receive};
+use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
+
+use crate::cuenta::{self, TokenStream};
+use crate::sesion::{self, CandidatoIce, Sesion};
+use crate::{Error, Result};
+
+/// La consola puede tardar en despertar del modo de espera.
+const ESPERA_CONSOLA: Duration = Duration::from_secs(90);
+const ESPERA_NEGOCIACION: Duration = Duration::from_secs(30);
+const ESPERA_CONEXION: Duration = Duration::from_secs(20);
+/// Sin paquetes de la consola durante este tiempo, el stream se da por cortado.
+const SIN_DATOS: Duration = Duration::from_secs(10);
+const MANTENER: Duration = Duration::from_secs(30);
+/// Como mucho un pedido de cuadro clave cada medio segundo.
+const ENTRE_PEDIDOS: Duration = Duration::from_millis(500);
+
+/// Clave fija de `authorizationRequest` (Greenlight `channel/control.ts`).
+const CLAVE_CONTROL: &str = "4BDB3609-C1F1-4195-9B37-FEFF45DA8B8E";
+const ID_SALUDO: &str = "be0bfc6d-1e83-4c8a-90ed-fa8601c5a179";
+const ID_INSTALACION: &str = "c97d7ee0-73b2-4239-bf1d-9d805a338429";
+
+/// Lo que recibe la app. Se llama desde el hilo del stream: no tiene que bloquear.
+pub trait Receptor {
+    /// Un cuadro H.264 completo en Annex-B; `clave` si trae SPS o IDR.
+    fn video(&mut self, annexb: &[u8], clave: bool);
+    /// Un paquete Opus (48 kHz).
+    fn audio(&mut self, opus: &[u8]);
+    /// En qué paso va la conexión, para mostrarlo.
+    fn etapa(&mut self, etapa: Etapa);
+}
+
+/// Pasos de la conexión.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Etapa {
+    /// Pidiendo la sesión al servidor de Xbox.
+    Sesion,
+    /// Esperando a que la consola esté lista (la despierta si estaba en espera).
+    Consola,
+    /// Intercambiando SDP e ICE.
+    Negociando,
+    /// Conectando por WebRTC.
+    Conectando,
+    /// Llegó el primer cuadro de video.
+    Transmitiendo,
+}
+
+/// Cómo arrancar y cómo controlar el stream desde otro hilo.
+#[derive(Debug, Clone)]
+pub struct Opciones {
+    /// Idioma de la consola durante la sesión, como `es-MX` o `en-US`.
+    pub idioma: String,
+    /// Ponerlo en `true` corta el stream (y cierra la sesión).
+    pub parar: Arc<AtomicBool>,
+    /// Ponerlo en `true` pide un cuadro clave (por ejemplo, si el decodificador falló).
+    pub cuadro_clave: Arc<AtomicBool>,
+}
+
+impl Opciones {
+    pub fn nuevas(idioma: impl Into<String>) -> Self {
+        Opciones {
+            idioma: idioma.into(),
+            parar: Arc::new(AtomicBool::new(false)),
+            cuadro_clave: Arc::new(AtomicBool::new(false)),
+        }
+    }
+}
+
+/// Por qué terminó un stream que llegó a conectar.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Fin {
+    /// Se pidió parar ([`Opciones::parar`]).
+    #[default]
+    Pedido,
+    /// La consola cerró la sesión (`serverInitiatedDisconnect`).
+    Consola,
+    /// Dejaron de llegar paquetes.
+    SinDatos,
+}
+
+/// Lo que pasó en el stream.
+#[derive(Debug, Clone, Default)]
+pub struct Resumen {
+    pub cuadros: u64,
+    pub claves: u64,
+    pub audio: u64,
+    pub bytes: u64,
+    /// Desde que se pidió la sesión hasta que conectó el WebRTC.
+    pub conexion: Option<Duration>,
+    /// Lo que duró conectado.
+    pub duracion: Duration,
+    pub fin: Fin,
+}
+
+/// Abre una sesión con la consola `consola` (su `serverId`), conecta el WebRTC y entrega el
+/// video y el audio a `receptor` hasta que se pide parar, la consola corta o deja de mandar.
+/// Bloquea: correrlo en un hilo propio. `refresh_token` tiene que estar recién refrescado.
+pub fn transmitir(
+    token: &TokenStream,
+    refresh_token: &str,
+    consola: &str,
+    opciones: &Opciones,
+    receptor: &mut dyn Receptor,
+) -> Result<Resumen> {
+    let inicio = Instant::now();
+    let parar = || opciones.parar.load(Ordering::Relaxed);
+
+    receptor.etapa(Etapa::Sesion);
+    let mut abierta = Abierta::nueva(sesion::iniciar(token, consola, &opciones.idioma)?);
+    let sesion = abierta.sesion.clone();
+    tracing::info!("xbox: session started");
+
+    receptor.etapa(Etapa::Consola);
+    sesion.esperar_lista(
+        ESPERA_CONSOLA,
+        || cuenta::token_transferencia(refresh_token),
+        &parar,
+    )?;
+    tracing::info!("xbox: console ready after {:?}", inicio.elapsed());
+    if parar() {
+        return Err(Error::Cancelado);
+    }
+
+    receptor.etapa(Etapa::Negociando);
+    let mut par = Par::nuevo()?;
+    let respuesta = sesion.negociar_sdp(&par.oferta, ESPERA_NEGOCIACION)?;
+    tracing::info!("xbox: SDP answer {}", resumen_sdp(&respuesta));
+    par.aceptar(&respuesta)?;
+    let propios = [CandidatoIce::propio(par.local.to_sdp_string())];
+    let remotos = sesion.negociar_ice(&propios, ESPERA_NEGOCIACION)?;
+    tracing::info!("xbox: {} console ICE candidates", remotos.len());
+    par.remotos(&remotos)?;
+    abierta.mantener();
+
+    receptor.etapa(Etapa::Conectando);
+    par.bucle(inicio, opciones, receptor)
+}
+
+/// La sesión abierta: la mantiene viva cada 30 s y la cierra al soltarse, pase lo que pase.
+struct Abierta {
+    sesion: Sesion,
+    fin: Arc<AtomicBool>,
+    hilo: Option<JoinHandle<()>>,
+}
+
+impl Abierta {
+    fn nueva(sesion: Sesion) -> Self {
+        Abierta {
+            sesion,
+            fin: Arc::new(AtomicBool::new(false)),
+            hilo: None,
+        }
+    }
+
+    fn mantener(&mut self) {
+        let sesion = self.sesion.clone();
+        let fin = self.fin.clone();
+        self.hilo = std::thread::Builder::new()
+            .name("xbox-keepalive".into())
+            .spawn(move || {
+                let mut ultimo = Instant::now();
+                while !fin.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(250));
+                    if ultimo.elapsed() >= MANTENER {
+                        ultimo = Instant::now();
+                        if let Err(e) = sesion.mantener() {
+                            tracing::warn!("xbox: keepalive failed: {e}");
+                        }
+                    }
+                }
+            })
+            .ok();
+    }
+}
+
+impl Drop for Abierta {
+    fn drop(&mut self) {
+        self.fin.store(true, Ordering::Relaxed);
+        if let Some(hilo) = self.hilo.take() {
+            let _ = hilo.join();
+        }
+        match self.sesion.cerrar() {
+            Ok(()) => tracing::info!("xbox: session closed"),
+            Err(e) => tracing::warn!("xbox: closing the session failed: {e}"),
+        }
+    }
+}
+
+/// Los cuatro canales de datos que espera la consola.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Canal {
+    Chat,
+    Control,
+    Input,
+    Message,
+}
+
+impl Canal {
+    const TODOS: [(Canal, &'static str, &'static str); 4] = [
+        (Canal::Chat, "chat", "chatV1"),
+        (Canal::Control, "control", "controlV1"),
+        (Canal::Input, "input", "1.0"),
+        (Canal::Message, "message", "messageV1"),
+    ];
+
+    fn de(nombre: &str) -> Option<Canal> {
+        Canal::TODOS
+            .iter()
+            .find(|(_, n, _)| *n == nombre)
+            .map(|(c, _, _)| *c)
+    }
+}
+
+/// El extremo WebRTC: str0m más el socket UDP.
+struct Par {
+    rtc: Rtc,
+    pendiente: Option<SdpPendingOffer>,
+    oferta: String,
+    socket: UdpSocket,
+    direccion: SocketAddr,
+    local: Candidate,
+    audio: Mid,
+    video: Mid,
+}
+
+impl Par {
+    fn nuevo() -> Result<Self> {
+        let ip = ip_local()?;
+        let socket = UdpSocket::bind(SocketAddr::new(ip, 0)).map_err(red)?;
+        let direccion = socket.local_addr().map_err(red)?;
+        let local = Candidate::host(direccion, "udp").map_err(|e| Error::WebRtc(e.to_string()))?;
+
+        let mut config = RtcConfig::new().clear_codecs();
+        let codecs = config.codec_config();
+        codecs.add_config(
+            111.into(),
+            None,
+            Codec::Opus,
+            Frequency::FORTY_EIGHT_KHZ,
+            Some(2),
+            FormatParams {
+                min_p_time: Some(10),
+                use_inband_fec: Some(true),
+                stereo: Some(true),
+                ..Default::default()
+            },
+        );
+        // Orden de Greenlight: Main (4d), Constrained Baseline (42e), Baseline (420).
+        codecs.add_h264(102.into(), Some(103.into()), true, 0x4d_001f);
+        codecs.add_h264(108.into(), Some(109.into()), true, 0x42_e01f);
+        codecs.add_h264(127.into(), Some(121.into()), true, 0x42_001f);
+        let mut rtc = config.build(Instant::now());
+        rtc.add_local_candidate(local.clone());
+
+        let mut cambio = rtc.sdp_api();
+        let audio = cambio.add_media(MediaKind::Audio, Direction::SendRecv, None, None, None);
+        let video = cambio.add_media(MediaKind::Video, Direction::RecvOnly, None, None, None);
+        for (_, nombre, protocolo) in Canal::TODOS {
+            cambio.add_channel_with_config(ChannelConfig {
+                label: nombre.into(),
+                ordered: true,
+                protocol: protocolo.into(),
+                ..Default::default()
+            });
+        }
+        let (oferta, pendiente) = cambio
+            .apply()
+            .ok_or_else(|| Error::WebRtc("empty offer".into()))?;
+        let mut par = Par {
+            rtc,
+            pendiente: Some(pendiente),
+            oferta: oferta.to_sdp_string(),
+            socket,
+            direccion,
+            local,
+            audio,
+            video,
+        };
+        par.drenar(|_, _| {})?;
+        tracing::info!("xbox: local candidate on port {}", direccion.port());
+        Ok(par)
+    }
+
+    fn aceptar(&mut self, respuesta: &str) -> Result<()> {
+        let respuesta = SdpAnswer::from_sdp_string(respuesta)
+            .map_err(|e| Error::WebRtc(format!("bad SDP answer: {e}")))?;
+        let pendiente = self
+            .pendiente
+            .take()
+            .ok_or_else(|| Error::WebRtc("answer without offer".into()))?;
+        self.rtc
+            .sdp_api()
+            .accept_answer(pendiente, respuesta)
+            .map_err(|e| Error::WebRtc(format!("answer refused: {e}")))?;
+        self.drenar(|_, _| {}).map(drop)
+    }
+
+    fn remotos(&mut self, candidatos: &[String]) -> Result<()> {
+        let mut validos = 0;
+        for texto in candidatos {
+            match Candidate::from_sdp_string(texto) {
+                Ok(c) => {
+                    self.rtc.add_remote_candidate(c);
+                    self.drenar(|_, _| {})?;
+                    validos += 1;
+                }
+                Err(e) => tracing::debug!("xbox: candidate ignored ({e})"),
+            }
+        }
+        if validos == 0 {
+            return Err(Error::WebRtc(
+                "the console sent no usable ICE candidate".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Saca todo lo que tiene str0m hasta el próximo plazo (la regla de str0m: después de cada
+    /// cambio, vaciar `poll_output` hasta `Timeout`).
+    fn drenar(&mut self, mut evento: impl FnMut(&mut Rtc, Event)) -> Result<Instant> {
+        loop {
+            match self
+                .rtc
+                .poll_output()
+                .map_err(|e| Error::WebRtc(e.to_string()))?
+            {
+                Output::Timeout(t) => return Ok(t),
+                Output::Transmit(t) => {
+                    if let Err(e) = self.socket.send_to(&t.contents, t.destination) {
+                        tracing::debug!("xbox: send to {} failed: {e}", t.destination);
+                    }
+                }
+                Output::Event(e) => evento(&mut self.rtc, e),
+            }
+        }
+    }
+
+    fn bucle(
+        mut self,
+        inicio: Instant,
+        opciones: &Opciones,
+        receptor: &mut dyn Receptor,
+    ) -> Result<Resumen> {
+        let mut e = Estado::nuevo(self.audio, self.video);
+        let espera_desde = Instant::now();
+        let mut buf = vec![0u8; 2000];
+        let mut plazo = self.drenar(|rtc, ev| e.evento(rtc, ev, receptor))?;
+        loop {
+            if opciones.parar.load(Ordering::Relaxed) {
+                e.fin.get_or_insert(Fin::Pedido);
+            }
+            if let Some(fin) = e.fin {
+                e.resumen.fin = fin;
+                break;
+            }
+            match e.conectado {
+                None if espera_desde.elapsed() > ESPERA_CONEXION => {
+                    return Err(Error::Espera("the WebRTC connection"));
+                }
+                Some(_) if e.ultimo_dato.elapsed() > SIN_DATOS => {
+                    e.fin = Some(Fin::SinDatos);
+                    continue;
+                }
+                _ => {}
+            }
+            if opciones.cuadro_clave.swap(false, Ordering::Relaxed) {
+                e.pedir_clave(&mut self.rtc);
+                plazo = self.drenar(|rtc, ev| e.evento(rtc, ev, receptor))?;
+            }
+
+            let espera = plazo
+                .saturating_duration_since(Instant::now())
+                .clamp(Duration::from_millis(1), Duration::from_millis(50));
+            self.socket.set_read_timeout(Some(espera)).map_err(red)?;
+            let leido = match self.socket.recv_from(&mut buf) {
+                Ok(l) => Some(l),
+                // Windows avisa con ConnectionReset cuando un candidato no responde (ICMP).
+                Err(err)
+                    if matches!(
+                        err.kind(),
+                        std::io::ErrorKind::WouldBlock
+                            | std::io::ErrorKind::TimedOut
+                            | std::io::ErrorKind::ConnectionReset
+                    ) =>
+                {
+                    None
+                }
+                Err(err) => return Err(red(err)),
+            };
+            let ahora = Instant::now();
+            let entrada = match leido {
+                Some((n, origen)) => {
+                    let Ok(contenido) = buf[..n].try_into() else {
+                        continue;
+                    };
+                    e.ultimo_dato = ahora;
+                    Input::Receive(
+                        ahora,
+                        Receive {
+                            proto: Protocol::Udp,
+                            source: origen,
+                            destination: self.direccion,
+                            contents: contenido,
+                        },
+                    )
+                }
+                None => Input::Timeout(ahora),
+            };
+            self.rtc
+                .handle_input(entrada)
+                .map_err(|err| Error::WebRtc(err.to_string()))?;
+            plazo = self.drenar(|rtc, ev| e.evento(rtc, ev, receptor))?;
+            if e.conectado.is_some() && e.resumen.conexion.is_none() {
+                e.resumen.conexion = Some(inicio.elapsed());
+            }
+        }
+        if let Some(desde) = e.conectado {
+            e.resumen.duracion = desde.elapsed();
+        }
+        self.rtc.disconnect();
+        tracing::info!(
+            "xbox: stream ended ({:?}): {} frames ({} key), {} audio packets, {} MB",
+            e.resumen.fin,
+            e.resumen.cuadros,
+            e.resumen.claves,
+            e.resumen.audio,
+            e.resumen.bytes / 1_000_000
+        );
+        Ok(e.resumen)
+    }
+}
+
+/// Lo que va pasando en el bucle.
+struct Estado {
+    audio: Mid,
+    video: Mid,
+    canales: Vec<(ChannelId, Canal)>,
+    conectado: Option<Instant>,
+    ultimo_dato: Instant,
+    /// El saludo terminó: `control` e `input` reciben lo suyo apenas se abren.
+    saludado: bool,
+    control_listo: bool,
+    input_listo: bool,
+    ultimo_pedido: Option<Instant>,
+    transmitiendo: bool,
+    inicio: Instant,
+    fin: Option<Fin>,
+    resumen: Resumen,
+}
+
+impl Estado {
+    fn nuevo(audio: Mid, video: Mid) -> Self {
+        let ahora = Instant::now();
+        Estado {
+            audio,
+            video,
+            canales: Vec::new(),
+            conectado: None,
+            ultimo_dato: ahora,
+            saludado: false,
+            control_listo: false,
+            input_listo: false,
+            ultimo_pedido: None,
+            transmitiendo: false,
+            inicio: ahora,
+            fin: None,
+            resumen: Resumen::default(),
+        }
+    }
+
+    fn evento(&mut self, rtc: &mut Rtc, ev: Event, receptor: &mut dyn Receptor) {
+        match ev {
+            Event::Connected => {
+                tracing::info!("xbox: WebRTC connected");
+                self.conectado = Some(Instant::now());
+            }
+            Event::IceConnectionStateChange(estado) => {
+                tracing::info!("xbox: ICE {estado:?}");
+                if estado == IceConnectionState::Disconnected {
+                    tracing::warn!("xbox: ICE disconnected; waiting for packets");
+                }
+            }
+            Event::ChannelOpen(id, nombre) => {
+                let Some(canal) = Canal::de(&nombre) else {
+                    tracing::debug!("xbox: unknown channel {nombre}");
+                    return;
+                };
+                tracing::info!("xbox: channel {nombre} open");
+                self.canales.push((id, canal));
+                match canal {
+                    Canal::Message => {
+                        let saludo = json!({
+                            "type": "Handshake",
+                            "version": "messageV1",
+                            "id": ID_SALUDO,
+                            "cv": "0",
+                        });
+                        self.enviar(rtc, Canal::Message, saludo.to_string().as_bytes());
+                    }
+                    Canal::Control | Canal::Input if self.saludado => self.completar_saludo(rtc),
+                    _ => {}
+                }
+            }
+            Event::ChannelData(d) => self.dato(rtc, d),
+            Event::ChannelClose(id) => {
+                if let Some((_, canal)) = self.canales.iter().find(|(i, _)| *i == id) {
+                    tracing::info!("xbox: channel {canal:?} closed");
+                }
+            }
+            Event::MediaData(d) if d.mid == self.video => {
+                let clave = es_clave(&d.data);
+                self.resumen.cuadros += 1;
+                self.resumen.bytes += d.data.len() as u64;
+                if clave {
+                    self.resumen.claves += 1;
+                }
+                if !d.contiguous {
+                    self.pedir_clave(rtc);
+                }
+                if !self.transmitiendo {
+                    self.transmitiendo = true;
+                    tracing::info!(
+                        "xbox: first video frame ({} bytes, key: {clave})",
+                        d.data.len()
+                    );
+                    receptor.etapa(Etapa::Transmitiendo);
+                }
+                receptor.video(&d.data, clave);
+            }
+            Event::MediaData(d) if d.mid == self.audio => {
+                self.resumen.audio += 1;
+                receptor.audio(&d.data);
+            }
+            Event::MediaAdded(m) => tracing::debug!("xbox: media {:?} {:?}", m.kind, m.direction),
+            _ => {}
+        }
+    }
+
+    fn id(&self, canal: Canal) -> Option<ChannelId> {
+        self.canales
+            .iter()
+            .find(|(_, c)| *c == canal)
+            .map(|(id, _)| *id)
+    }
+
+    /// Todo se manda como binario, igual que el navegador (`TextEncoder`).
+    fn enviar(&self, rtc: &mut Rtc, canal: Canal, datos: &[u8]) -> bool {
+        let Some(mut ch) = self.id(canal).and_then(|id| rtc.channel(id)) else {
+            return false;
+        };
+        match ch.write(true, datos) {
+            Ok(_) => true,
+            Err(e) => {
+                tracing::warn!("xbox: write on {canal:?} failed: {e}");
+                false
+            }
+        }
+    }
+
+    fn dato(&mut self, rtc: &mut Rtc, d: ChannelData) {
+        let Some(canal) = self
+            .canales
+            .iter()
+            .find(|(i, _)| *i == d.id)
+            .map(|(_, c)| *c)
+        else {
+            return;
+        };
+        if canal != Canal::Message {
+            tracing::trace!("xbox: {} bytes on {canal:?}", d.data.len());
+            return;
+        }
+        let Ok(v) = serde_json::from_slice::<serde_json::Value>(&d.data) else {
+            tracing::debug!("xbox: message that is not JSON ({} bytes)", d.data.len());
+            return;
+        };
+        match v["type"].as_str().unwrap_or_default() {
+            "HandshakeAck" => {
+                tracing::info!("xbox: handshake done");
+                self.saludado = true;
+                self.completar_saludo(rtc);
+                self.configurar(rtc);
+            }
+            "TransactionStart" | "Message" => {
+                let destino = v["target"].as_str().unwrap_or_default();
+                let id = v["id"].as_str().unwrap_or_default();
+                tracing::info!("xbox: console message {destino}");
+                match destino {
+                    "/streaming/sessionLifetimeManagement/serverInitiatedDisconnect" => {
+                        self.transaccion(rtc, id, json!(""));
+                        self.fin = Some(Fin::Consola);
+                    }
+                    "/streaming/systemUi/messages/ShowMessageDialog" => {
+                        // Como aceptar el diálogo (Greenlight pregunta; acá todavía no hay UI).
+                        self.transaccion(rtc, id, json!({ "Result": 0 }));
+                    }
+                    _ => {}
+                }
+            }
+            otro => tracing::debug!("xbox: message type {otro}"),
+        }
+    }
+
+    /// `control`: autorización y mando 0; `input`: metadatos del cliente. Cada uno una vez.
+    fn completar_saludo(&mut self, rtc: &mut Rtc) {
+        if !self.control_listo {
+            let autorizacion =
+                json!({ "message": "authorizationRequest", "accessKey": CLAVE_CONTROL });
+            if self.enviar(rtc, Canal::Control, autorizacion.to_string().as_bytes()) {
+                self.control_listo = true;
+                for agregado in [true, false] {
+                    let mando = json!({ "message": "gamepadChanged", "gamepadIndex": 0, "wasAdded": agregado });
+                    self.enviar(rtc, Canal::Control, mando.to_string().as_bytes());
+                }
+            }
+        }
+        if !self.input_listo {
+            let ms = self.inicio.elapsed().as_secs_f64() * 1000.0;
+            self.input_listo = self.enviar(rtc, Canal::Input, &metadatos_cliente(0, ms));
+        }
+    }
+
+    /// Lo que manda `sendConfig` de Greenlight: interfaz del sistema, pantalla 1080p, sin táctil.
+    fn configurar(&mut self, rtc: &mut Rtc) {
+        let mensajes = [
+            (
+                "/streaming/systemUi/configuration",
+                json!({ "version": [0, 2, 0], "systemUis": [] }),
+            ),
+            (
+                "/streaming/properties/clientappinstallidchanged",
+                json!({ "clientAppInstallId": ID_INSTALACION }),
+            ),
+            (
+                "/streaming/characteristics/orientationchanged",
+                json!({ "orientation": 0 }),
+            ),
+            (
+                "/streaming/characteristics/touchinputenabledchanged",
+                json!({ "touchInputEnabled": false }),
+            ),
+            (
+                "/streaming/characteristics/clientdevicecapabilities",
+                json!({}),
+            ),
+            (
+                "/streaming/characteristics/dimensionschanged",
+                json!({
+                    "horizontal": 1920,
+                    "vertical": 1080,
+                    "preferredWidth": 1920,
+                    "preferredHeight": 1080,
+                    "safeAreaLeft": 0,
+                    "safeAreaTop": 0,
+                    "safeAreaRight": 1920,
+                    "safeAreaBottom": 1080,
+                    "supportsCustomResolution": true,
+                }),
+            ),
+        ];
+        for (destino, contenido) in mensajes {
+            let m = json!({
+                "type": "Message",
+                "content": contenido.to_string(),
+                "id": id_nuevo(),
+                "target": destino,
+                "cv": "",
+            });
+            self.enviar(rtc, Canal::Message, m.to_string().as_bytes());
+        }
+    }
+
+    fn transaccion(&mut self, rtc: &mut Rtc, id: &str, contenido: serde_json::Value) {
+        let m = json!({
+            "type": "TransactionComplete",
+            "content": contenido.to_string(),
+            "id": id,
+            "cv": "",
+        });
+        self.enviar(rtc, Canal::Message, m.to_string().as_bytes());
+    }
+
+    /// PLI por RTCP si se negoció, y además `videoKeyframeRequested` por `control`.
+    fn pedir_clave(&mut self, rtc: &mut Rtc) {
+        if self
+            .ultimo_pedido
+            .is_some_and(|t| t.elapsed() < ENTRE_PEDIDOS)
+        {
+            return;
+        }
+        self.ultimo_pedido = Some(Instant::now());
+        if let Some(mut w) = rtc.writer(self.video)
+            && w.is_request_keyframe_possible(KeyframeRequestKind::Pli)
+        {
+            let _ = w.request_keyframe(None, KeyframeRequestKind::Pli);
+        }
+        let pedido = json!({ "message": "videoKeyframeRequested", "ifrRequested": true });
+        self.enviar(rtc, Canal::Control, pedido.to_string().as_bytes());
+    }
+}
+
+/// Paquete `ClientMetadata` del canal `input` (Greenlight `input/packet.ts`): tipo 8,
+/// secuencia, tiempo en ms (f64) y la cantidad de toques (1).
+fn metadatos_cliente(secuencia: u32, ms: f64) -> [u8; 15] {
+    let mut p = [0u8; 15];
+    p[0..2].copy_from_slice(&8u16.to_le_bytes());
+    p[2..6].copy_from_slice(&secuencia.to_le_bytes());
+    p[6..14].copy_from_slice(&ms.to_le_bytes());
+    p[14] = 1;
+    p
+}
+
+/// Un cuadro Annex-B trae SPS (7) o IDR (5).
+pub fn es_clave(annexb: &[u8]) -> bool {
+    annexb
+        .windows(4)
+        .any(|w| w[0] == 0 && w[1] == 0 && w[2] == 1 && matches!(w[3] & 0x1f, 5 | 7))
+}
+
+/// La IP de la placa de red que sale a internet (conectar un socket UDP no manda nada).
+fn ip_local() -> Result<IpAddr> {
+    let s = UdpSocket::bind("0.0.0.0:0").map_err(red)?;
+    s.connect("8.8.8.8:53").map_err(red)?;
+    let ip = s.local_addr().map_err(red)?.ip();
+    if ip.is_unspecified() || ip.is_loopback() {
+        return Err(Error::Red("no local network address".into()));
+    }
+    Ok(ip)
+}
+
+fn red(e: std::io::Error) -> Error {
+    Error::Red(e.to_string())
+}
+
+/// Id de mensaje con forma de UUID v4 (no hace falta que sea criptográfico).
+fn id_nuevo() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let azar = || {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos(),
+        );
+        h.finish()
+    };
+    let mut b = [0u8; 16];
+    b[..8].copy_from_slice(&azar().to_le_bytes());
+    b[8..].copy_from_slice(&azar().to_le_bytes());
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &h[..8],
+        &h[8..12],
+        &h[12..16],
+        &h[16..20],
+        &h[20..]
+    )
+}
+
+/// Resumen corto de una respuesta SDP para el log (sin credenciales ni direcciones):
+/// `audio[opus/48000/2] video[H264/90000 4d0028] application ice-lite`.
+pub fn resumen_sdp(sdp: &str) -> String {
+    let mut partes: Vec<String> = Vec::new();
+    let mut codecs: Vec<String> = Vec::new();
+    let mut tipo = String::new();
+    let cerrar = |tipo: &mut String, codecs: &mut Vec<String>, partes: &mut Vec<String>| {
+        if !tipo.is_empty() {
+            if codecs.is_empty() {
+                partes.push(std::mem::take(tipo));
+            } else {
+                partes.push(format!("{}[{}]", std::mem::take(tipo), codecs.join(" ")));
+            }
+        }
+        codecs.clear();
+    };
+    let mut ice_lite = false;
+    for linea in sdp.lines().map(str::trim) {
+        if let Some(m) = linea.strip_prefix("m=") {
+            cerrar(&mut tipo, &mut codecs, &mut partes);
+            tipo = m.split_whitespace().next().unwrap_or_default().to_owned();
+        } else if let Some(r) = linea.strip_prefix("a=rtpmap:") {
+            let codec = r.split_whitespace().nth(1).unwrap_or_default();
+            if !codec.starts_with("rtx")
+                && !codec.starts_with("red")
+                && !codec.starts_with("ulpfec")
+            {
+                codecs.push(codec.to_owned());
+            }
+        } else if let Some(f) = linea.strip_prefix("a=fmtp:")
+            && let Some(p) = f
+                .split(';')
+                .find_map(|p| p.trim().strip_prefix("profile-level-id="))
+            && let Some(ultimo) = codecs.last_mut()
+        {
+            ultimo.push(' ');
+            ultimo.push_str(p);
+        } else if linea == "a=ice-lite" {
+            ice_lite = true;
+        }
+    }
+    cerrar(&mut tipo, &mut codecs, &mut partes);
+    if ice_lite {
+        partes.push("ice-lite".into());
+    }
+    partes.join(" ")
+}
+
+#[cfg(test)]
+mod pruebas {
+    use std::collections::VecDeque;
+
+    use str0m::change::SdpOffer;
+    use str0m::media::MediaTime;
+
+    use super::*;
+
+    fn drenar_falsa(rtc: &mut Rtc, socket: &UdpSocket, cola: &mut VecDeque<Event>) -> Instant {
+        loop {
+            match rtc.poll_output().unwrap() {
+                Output::Timeout(t) => return t,
+                Output::Transmit(t) => {
+                    let _ = socket.send_to(&t.contents, t.destination);
+                }
+                Output::Event(e) => cola.push_back(e),
+            }
+        }
+    }
+
+    /// Lo que vio la consola falsa del lado del cliente.
+    #[derive(Debug, Default)]
+    struct Visto {
+        saludo: bool,
+        autorizacion: bool,
+        metadatos: bool,
+        configuracion: bool,
+        enviados: u64,
+    }
+
+    /// Una «consola» con str0m: contesta el saludo y manda H.264 (un IDR cada 30 cuadros, que
+    /// se parte en varios paquetes RTP) hasta que el cliente deja de hablar.
+    fn consola_falsa(
+        mut rtc: Rtc,
+        socket: UdpSocket,
+        direccion: SocketAddr,
+        mut cola: VecDeque<Event>,
+    ) -> Visto {
+        let mut visto = Visto::default();
+        let inicio = Instant::now();
+        let mut video = None;
+        let mut conectada = false;
+        let mut canales: Vec<(ChannelId, String)> = Vec::new();
+        let mut proximo = Instant::now();
+        let mut ultimo_recibido = Instant::now();
+        let mut buf = vec![0u8; 2000];
+        let mut plazo = drenar_falsa(&mut rtc, &socket, &mut cola);
+        let idr: Vec<u8> = [
+            0, 0, 0, 1, 0x67, 0x4d, 0, 0x28, 0, 0, 0, 1, 0x68, 0xee, 0, 0, 0, 1, 0x65,
+        ]
+        .into_iter()
+        .chain((0..4000u32).map(|i| (i % 251) as u8 | 1))
+        .collect();
+        let p: Vec<u8> = [0, 0, 0, 1, 0x41]
+            .into_iter()
+            .chain((0..700u32).map(|i| (i % 253) as u8 | 1))
+            .collect();
+        while inicio.elapsed() < Duration::from_secs(20) {
+            while let Some(ev) = cola.pop_front() {
+                match ev {
+                    Event::MediaAdded(m) if m.kind == MediaKind::Video => video = Some(m.mid),
+                    Event::Connected => conectada = true,
+                    Event::ChannelOpen(id, nombre) => canales.push((id, nombre)),
+                    Event::ChannelData(d) => {
+                        let nombre = canales
+                            .iter()
+                            .find(|(i, _)| *i == d.id)
+                            .map(|(_, n)| n.as_str())
+                            .unwrap_or_default();
+                        match nombre {
+                            "message" => {
+                                let v: serde_json::Value = serde_json::from_slice(&d.data).unwrap();
+                                if v["type"] == "Handshake" {
+                                    visto.saludo = true;
+                                    let ack = br#"{"type":"HandshakeAck","id":"x","cv":"0"}"#;
+                                    rtc.channel(d.id).unwrap().write(false, ack).unwrap();
+                                    plazo = drenar_falsa(&mut rtc, &socket, &mut cola);
+                                } else if v["target"]
+                                    == "/streaming/characteristics/dimensionschanged"
+                                {
+                                    visto.configuracion = true;
+                                }
+                            }
+                            "control" => {
+                                let v: serde_json::Value = serde_json::from_slice(&d.data).unwrap();
+                                visto.autorizacion |= v["message"] == "authorizationRequest";
+                            }
+                            "input" => visto.metadatos |= d.data.len() == 15 && d.data[0] == 8,
+                            _ => {}
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if let (true, Some(mid)) = (conectada, video)
+                && Instant::now() >= proximo
+            {
+                proximo = Instant::now() + Duration::from_millis(16);
+                let datos = if visto.enviados % 30 == 0 {
+                    idr.clone()
+                } else {
+                    p.clone()
+                };
+                let w = rtc.writer(mid).unwrap();
+                let pt = w
+                    .payload_params()
+                    .find(|p| p.spec().codec == Codec::H264)
+                    .unwrap()
+                    .pt();
+                let t = MediaTime::new(visto.enviados * 1500, Frequency::NINETY_KHZ);
+                w.write(pt, Instant::now(), t, datos).unwrap();
+                visto.enviados += 1;
+                plazo = drenar_falsa(&mut rtc, &socket, &mut cola);
+            }
+            if visto.enviados > 0 && ultimo_recibido.elapsed() > Duration::from_secs(2) {
+                break;
+            }
+            let espera = plazo
+                .saturating_duration_since(Instant::now())
+                .clamp(Duration::from_millis(1), Duration::from_millis(5));
+            socket.set_read_timeout(Some(espera)).unwrap();
+            let entrada = match socket.recv_from(&mut buf) {
+                Ok((n, origen)) => {
+                    ultimo_recibido = Instant::now();
+                    Input::Receive(
+                        Instant::now(),
+                        Receive {
+                            proto: Protocol::Udp,
+                            source: origen,
+                            destination: direccion,
+                            contents: buf[..n].try_into().unwrap(),
+                        },
+                    )
+                }
+                Err(_) => Input::Timeout(Instant::now()),
+            };
+            rtc.handle_input(entrada).unwrap();
+            plazo = drenar_falsa(&mut rtc, &socket, &mut cola);
+        }
+        visto
+    }
+
+    struct Contador {
+        cuadros: Vec<(usize, bool)>,
+        etapas: Vec<Etapa>,
+        parar: Arc<AtomicBool>,
+    }
+
+    impl Receptor for Contador {
+        fn video(&mut self, annexb: &[u8], clave: bool) {
+            self.cuadros.push((annexb.len(), clave));
+            if self.cuadros.len() >= 45 {
+                self.parar.store(true, Ordering::Relaxed);
+            }
+        }
+        fn audio(&mut self, _: &[u8]) {}
+        fn etapa(&mut self, etapa: Etapa) {
+            self.etapas.push(etapa);
+        }
+    }
+
+    #[test]
+    fn conecta_con_una_consola_falsa() {
+        let mut par = Par::nuevo().expect("needs a network adapter");
+        let socket = UdpSocket::bind(SocketAddr::new(par.direccion.ip(), 0)).unwrap();
+        let direccion = socket.local_addr().unwrap();
+        let candidato = Candidate::host(direccion, "udp").unwrap();
+        let mut cola = VecDeque::new();
+        let mut rtc = RtcConfig::new().build(Instant::now());
+        rtc.add_local_candidate(candidato.clone());
+        drenar_falsa(&mut rtc, &socket, &mut cola);
+        let oferta = SdpOffer::from_sdp_string(&par.oferta).unwrap();
+        let respuesta = rtc.sdp_api().accept_offer(oferta).unwrap();
+        drenar_falsa(&mut rtc, &socket, &mut cola);
+        rtc.add_remote_candidate(par.local.clone());
+        drenar_falsa(&mut rtc, &socket, &mut cola);
+
+        par.aceptar(&respuesta.to_sdp_string()).unwrap();
+        par.remotos(&[candidato.to_sdp_string()]).unwrap();
+        let consola = std::thread::spawn(move || consola_falsa(rtc, socket, direccion, cola));
+
+        let opciones = Opciones::nuevas("es-MX");
+        let mut contador = Contador {
+            cuadros: Vec::new(),
+            etapas: Vec::new(),
+            parar: opciones.parar.clone(),
+        };
+        let resumen = par.bucle(Instant::now(), &opciones, &mut contador).unwrap();
+        let visto = consola.join().unwrap();
+
+        assert!(visto.saludo, "{visto:?}");
+        assert!(visto.autorizacion, "{visto:?}");
+        assert!(visto.metadatos, "{visto:?}");
+        assert!(visto.configuracion, "{visto:?}");
+        assert_eq!(contador.etapas, [Etapa::Transmitiendo]);
+        assert_eq!(resumen.fin, Fin::Pedido);
+        assert!(resumen.cuadros >= 45, "{resumen:?}");
+        assert!(resumen.claves >= 1, "{resumen:?}");
+        // Los cuadros llegan enteros: el IDR de 4019 bytes iba partido en varios paquetes.
+        let claves: Vec<_> = contador.cuadros.iter().filter(|(_, c)| *c).collect();
+        assert!(claves.iter().all(|(n, _)| *n >= 4019), "{claves:?}");
+        assert!(
+            contador
+                .cuadros
+                .iter()
+                .filter(|(_, c)| !c)
+                .all(|(n, _)| *n >= 705)
+        );
+    }
+
+    #[test]
+    fn la_oferta_trae_lo_que_pide_la_consola() {
+        let par = Par::nuevo().expect("needs a network adapter");
+        let o = &par.oferta;
+        assert!(o.contains("m=audio"), "{o}");
+        assert!(o.contains("m=video"), "{o}");
+        assert!(o.contains("m=application"), "{o}");
+        assert!(o.contains("a=recvonly"), "{o}");
+        assert!(o.contains("a=sendrecv"), "{o}");
+        assert!(o.contains("H264/90000"), "{o}");
+        assert!(o.contains("profile-level-id=4d001f"), "{o}");
+        assert!(o.contains("opus/48000/2"), "{o}");
+        assert!(o.contains("stereo=1"), "{o}");
+        // Main primero: es el que prefiere Greenlight.
+        let main = o.find("profile-level-id=4d001f").unwrap();
+        let base = o.find("profile-level-id=42001f").unwrap();
+        assert!(main < base);
+        // El candidato propio se puede leer de vuelta.
+        let c = CandidatoIce::propio(par.local.to_sdp_string());
+        assert!(Candidate::from_sdp_string(c.sdp().unwrap()).is_ok());
+    }
+
+    #[test]
+    fn acepta_los_candidatos_de_la_consola_con_teredo() {
+        for texto in [
+            "candidate:1 1 UDP 100 192.168.1.20 9002 typ host",
+            "candidate:10 1 UDP 1 192.168.1.8 9002 typ host",
+            "candidate:2 1 UDP 1 2001:0:338c:24f4:3c6b:3a63:3f57:fef7 9002 typ host",
+        ] {
+            assert!(Candidate::from_sdp_string(texto).is_ok(), "{texto}");
+        }
+    }
+
+    #[test]
+    fn reconoce_los_cuadros_clave() {
+        let idr = [
+            0, 0, 0, 1, 0x67, 1, 2, 0, 0, 0, 1, 0x68, 3, 0, 0, 1, 0x65, 9,
+        ];
+        let p = [0, 0, 0, 1, 0x41, 9, 9, 9];
+        assert!(es_clave(&idr));
+        assert!(!es_clave(&p));
+        assert!(!es_clave(&[]));
+    }
+
+    #[test]
+    fn metadatos_como_greenlight() {
+        let p = metadatos_cliente(0, 1234.5);
+        assert_eq!(p.len(), 15);
+        assert_eq!(u16::from_le_bytes([p[0], p[1]]), 8);
+        assert_eq!(&p[2..6], &[0, 0, 0, 0]);
+        assert_eq!(f64::from_le_bytes(p[6..14].try_into().unwrap()), 1234.5);
+        assert_eq!(p[14], 1);
+    }
+
+    #[test]
+    fn ids_con_forma_de_uuid() {
+        let a = id_nuevo();
+        let b = id_nuevo();
+        assert_ne!(a, b);
+        assert_eq!(a.len(), 36);
+        assert_eq!(&a[14..15], "4");
+        assert!(matches!(&a[19..20], "8" | "9" | "a" | "b"));
+    }
+
+    #[test]
+    fn resume_la_respuesta_sin_datos_privados() {
+        let sdp = "v=0\r\no=- 1 2 IN IP4 10.0.0.2\r\na=ice-lite\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=ice-pwd:secreto\r\na=rtpmap:111 opus/48000/2\r\nm=video 9 UDP/TLS/RTP/SAVPF 102 103\r\na=rtpmap:102 H264/90000\r\na=fmtp:102 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=4d0028\r\na=rtpmap:103 rtx/90000\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
+        let r = resumen_sdp(sdp);
+        assert_eq!(
+            r,
+            "audio[opus/48000/2] video[H264/90000 4d0028] application ice-lite"
+        );
+        assert!(!r.contains("secreto") && !r.contains("10.0.0.2"));
+    }
+}

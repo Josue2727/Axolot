@@ -112,3 +112,11 @@ regist_failed = "注册失败：请检查 PIN 码（详情见日志文件）"
 regist_done_line = "主机已注册：{name}"
 save_failed = "无法保存设置：{error}"
 regist_start_failed = "无法开始注册：{error}"
+
+# Extra: Xbox Remote Play (en pruebas)
+[stream.xbox]
+closed_by_console = "Xbox 结束了会话"
+no_data = "Xbox 不再发送画面。请检查网络后重试"
+err_session = "Xbox 无法打开会话：{motivo}"
+err_timeout = "Xbox 响应时间过长。请确认它已开机或处于睡眠状态，然后重试"
+err_connection = "无法连接到 Xbox：{error}"

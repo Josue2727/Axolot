@@ -28,6 +28,8 @@ pub enum HostId {
     Psn { duid: String },
     /// Nur-Adresse (unregistriert entdeckt / Direktverbindung).
     Address { host: String },
+    /// Extra: consola Xbox (Remote Play de Xbox, en pruebas): su `serverId` y su nombre.
+    Xbox { id: String, nombre: String },
 }
 
 impl HostId {
@@ -41,6 +43,7 @@ impl HostId {
             HostId::Manual { id } => format!("manual:{id}"),
             HostId::Psn { duid } => format!("psn:{duid}"),
             HostId::Address { host } => format!("address:{host}"),
+            HostId::Xbox { .. } => "xbox".to_string(), // Extra
         }
     }
 }

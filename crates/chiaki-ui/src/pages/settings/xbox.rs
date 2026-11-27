@@ -1,8 +1,10 @@
 //! Extra: Xbox Remote Play (en pruebas), en Ajustes → Extras.
 //!
 //! Fase 1: iniciar sesión con la cuenta Microsoft (código de dispositivo en microsoft.com/link)
-//! y ver las consolas. Jugar llega en la fase 2. Todo lo de red está en `chiaki-xbox`; aquí
-//! solo los botones y los avisos. Los pedidos corren en el ejecutor de fondo de gpui.
+//! y ver las consolas. Fase 2: «Jugar» abre la ventana de stream con la consola (video y
+//! audio; el mando llega en la fase 3). Todo lo de red está en `chiaki-xbox` y
+//! `backend::xbox`; aquí solo los botones y los avisos. Los pedidos corren en el ejecutor de
+//! fondo de gpui.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -10,12 +12,12 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use chiaki_i18n::t;
-use chiaki_settings::app_paths;
 use chiaki_xbox::{cuenta, guardado, Consola, CuentaGuardada, Encendido, Error, Sondeo, XErr};
 use gpui::{AsyncApp, Context, WeakEntity};
 
 use super::{action_row, info_row, Section};
-use crate::app::AppShell;
+use crate::app::{AppShell, Route};
+use crate::backend::events::HostId;
 use crate::components::{ToastData, ToastKind};
 
 /// Cada inicio de sesión nuevo sube el número: el anterior deja de sondear.
@@ -28,7 +30,7 @@ const ETIQUETAS: &str = "xbox remote play microsoft consola console series one g
                          iniciar sesion sign in cuenta account";
 
 fn ruta() -> PathBuf {
-    app_paths::base_path().join(guardado::ARCHIVO)
+    crate::backend::xbox::ruta_cuenta()
 }
 
 fn gamertag_guardado() -> Option<String> {
@@ -69,6 +71,16 @@ pub(super) fn section() -> Section {
         t!("settings.extras.xbox_consoles_button"),
         false,
         ver_consolas,
+    ));
+    xbox.push(action_row(
+        "xbox-play",
+        t!("settings.extras.xbox_play"),
+        Some(t!("settings.extras.xbox_play_desc")),
+        ETIQUETAS,
+        conectado,
+        t!("settings.extras.xbox_play_button"),
+        false,
+        jugar,
     ));
     xbox.push(action_row(
         "xbox-logout",
@@ -210,27 +222,52 @@ fn ver_consolas(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
 
 /// Refresca la cuenta (guardando el refresh token nuevo) y pide las consolas.
 fn consolas_de_la_cuenta() -> Result<Vec<Consola>, Error> {
-    let ruta = ruta();
-    let guardada = guardado::cargar(&ruta)?;
-    let token = match cuenta::refrescar(&guardada.refresh_token) {
-        Ok(t) => t,
+    let (stream, _) = match crate::backend::xbox::cuenta_lista() {
         Err(Error::Vencido) => {
-            let _ = guardado::borrar(&ruta);
             recordar(None);
             return Err(Error::Vencido);
         }
-        Err(e) => return Err(e),
+        otro => otro?,
     };
-    guardado::guardar(
-        &ruta,
-        &CuentaGuardada {
-            refresh_token: token.refresh_token.clone(),
-            gamertag: guardada.gamertag,
-        },
-    )?;
-    let stream = cuenta::token_stream_de(&token)?;
-    tracing::info!("xbox: Remote Play region {}", stream.region);
     chiaki_xbox::consolas(&stream)
+}
+
+/// Abre la ventana de stream con la primera consola encendida (o en espera) de la cuenta.
+fn jugar(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
+        let resultado = de_fondo(cx, consolas_de_la_cuenta).await;
+        let _ = this.update(cx, |shell, cx| {
+            match resultado.map(|lista| elegir(&lista).cloned()) {
+                Ok(Some(c)) => {
+                    tracing::info!("xbox: opening the stream ({})", c.modelo());
+                    shell.navigate(
+                        Route::Stream(HostId::Xbox {
+                            id: c.id,
+                            nombre: c.nombre,
+                        }),
+                        cx,
+                    );
+                }
+                Ok(None) => shell.push_toast(
+                    ToastData::new(ToastKind::Warn, t!("settings.extras.section_xbox"))
+                        .message(t!("settings.extras.xbox_no_console_on"))
+                        .timeout(Duration::from_secs(12)),
+                    cx,
+                ),
+                Err(e) => avisar_error(shell, cx, &e),
+            }
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
+/// Primero una encendida; si no, una en espera (la sesión la despierta).
+fn elegir(lista: &[Consola]) -> Option<&Consola> {
+    lista
+        .iter()
+        .find(|c| c.estado == Encendido::Encendida)
+        .or_else(|| lista.iter().find(|c| c.estado == Encendido::Reposo))
 }
 
 fn linea_de(c: &Consola) -> String {

@@ -112,3 +112,11 @@ regist_failed = "Registrierung fehlgeschlagen: Prüf die PIN (Details in der Log
 regist_done_line = "Konsole registriert: {name}"
 save_failed = "Einstellungen konnten nicht gespeichert werden: {error}"
 regist_start_failed = "Registrierung konnte nicht gestartet werden: {error}"
+
+# Extra: Xbox Remote Play (en pruebas)
+[stream.xbox]
+closed_by_console = "Die Xbox hat die Sitzung beendet"
+no_data = "Die Xbox sendet kein Bild mehr. Prüf das Netzwerk und versuch es noch einmal"
+err_session = "Die Xbox konnte die Sitzung nicht öffnen: {motivo}"
+err_timeout = "Die Xbox hat zu lange nicht geantwortet. Prüf, ob sie eingeschaltet oder im Ruhezustand ist, und versuch es noch einmal"
+err_connection = "Keine Verbindung zur Xbox: {error}"

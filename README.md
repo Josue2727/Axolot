@@ -65,10 +65,10 @@ architecture.
 
 ### In development
 
-- **Xbox Remote Play**, based on [Greenlight](https://github.com/unknownskl/greenlight). Signing
-  in with your Microsoft account and seeing your consoles already works in Settings → Extras
-  (testing). Video and controls come next, with the same picture improvements, clips and Steam
-  support as the PS5.
+- **Xbox Remote Play**, based on [Greenlight](https://github.com/unknownskl/greenlight)
+  (testing). In Settings → Extras you sign in with your Microsoft account, see your consoles and
+  press **Play** to stream your Xbox over the same network: video and audio, with the same
+  picture improvements, HUD and recordings as the PS5. Controls come in the next phase.
 
 ## Made for GTA VI
 

@@ -702,6 +702,12 @@ pub(crate) struct SessionShared {
     pub media_tx: Mutex<Option<Sender<MediaCmd>>>,
     /// Keyboard-Mapping (für den Input-Bridge des StreamViews).
     pub keyboard: Mutex<KeyboardMapper>,
+    /// Extra: Xbox Remote Play — corta el hilo del stream y cierra la sesión con la consola
+    /// (lo llama el hilo de cierre).
+    pub detener: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// Extra: etapa del stream de Xbox para las estaciones de la página (0 = no es Xbox; ver
+    /// `backend::xbox::etapa`).
+    pub xbox_etapa: std::sync::atomic::AtomicU8,
 }
 
 impl ActiveSession {
@@ -817,6 +823,11 @@ impl ActiveSession {
             Some(r) => r,
             None => Err(chiaki_core::ChiakiError::Uninitialized),
         }
+    }
+
+    /// Extra: etapa del stream de Xbox (0 si no es Xbox; ver `backend::xbox::etapa`).
+    pub fn xbox_etapa(&self) -> u8 {
+        self.shared.xbox_etapa.load(Ordering::Relaxed)
     }
 
     /// Video-Slot (nur für den Media-Thread; pub(crate) für mod media).
@@ -943,6 +954,10 @@ impl SessionManager {
         let mut connect_info = build_connect_info(&request, &settings)?; // Extra: mut (HDR → SDR)
         let keyboard = keyboard_mapper_from_settings(&settings);
         let mut media = MediaSettings::from_settings(&request, &settings);
+        // Extra: la Xbox manda H.264 1080p60 sin HDR, pida lo que pida el perfil de PS5.
+        if matches!(request.host_id, HostId::Xbox { .. }) {
+            super::xbox::ajustar(&mut connect_info, &mut media);
+        }
 
         // VSR-Verfügbarkeits-Gate (Rust-Erweiterung, kennt der C++-Client
         // nicht): Mit aktiviertem nv_vsr würde der GPU-Pfad unten zwingend
@@ -1121,6 +1136,8 @@ impl SessionManager {
             video_slot: VideoSlot::new(),
             media_tx: Mutex::new(Some(media_tx)),
             keyboard: Mutex::new(keyboard),
+            detener: Mutex::new(None),
+            xbox_etapa: std::sync::atomic::AtomicU8::new(0),
         });
 
         let callbacks = Arc::new(BridgeCallbacks {
@@ -1132,10 +1149,21 @@ impl SessionManager {
             audio_tx,
         });
 
+        // Extra: con una Xbox no hay sesión de PlayStation: el hilo de chiaki-xbox entrega el
+        // video y el audio a los mismos callbacks.
+        if let HostId::Xbox { id, .. } = &request.host_id {
+            let detener = super::xbox::arrancar(id.clone(), callbacks, Arc::clone(&shared))
+                .map_err(|err| {
+                    tracing::error!("Could not start the Xbox stream thread: {err}");
+                    chiaki_core::error::ChiakiError::Thread
+                })?;
+            *lock(shared.detener.lock()) = Some(detener);
+        } else {
         let mut session = Session::new(connect_info, callbacks)?;
         session.start()?;
 
         *lock(shared.session.lock()) = Some(session);
+        }
 
         // Dedizierter Audio-Thread (Opus → Ring; Endet, wenn der Kanal
         // mit dem Session-Teardown geschlossen wird).
@@ -1185,6 +1213,11 @@ impl SessionManager {
                     session.stop();
                     let _ = session.join();
                     session.fini();
+                }
+                // Extra: Xbox — corta el stream y cierra la sesión con la consola.
+                let detener = lock(shared_for_thread.detener.lock()).take();
+                if let Some(detener) = detener {
+                    detener();
                 }
                 // Media-Kanal schließen → Media-Thread räumt Audio/Haptics ab.
                 *lock(shared_for_thread.media_tx.lock()) = None;
