@@ -19,7 +19,7 @@ pub fn view(
         .enumerate()
         .map(|(i, station)| {
             let number = i + 1;
-            (number, *station, snap.stages[i])
+            (number, station_label(station), snap.stages[i])
         })
         .map(|(number, station, state)| station_row(number, station, state))
         .collect();
@@ -44,7 +44,7 @@ pub fn view(
                 .text_size(px(theme::SIZE_DISPLAY))
                 .font_weight(gpui::FontWeight(theme::WEIGHT_DISPLAY))
                 .text_color(theme::text_primary())
-                .child(format!("Connecting to {}", snap.host_label)),
+                .child(chiaki_i18n::t!("stream.connecting_to", name = snap.host_label)),
         )
         .child(
             div()
@@ -64,25 +64,39 @@ pub fn view(
             vec![div()
                 .text_size(px(theme::SIZE_CAPTION))
                 .text_color(theme::text_disabled())
-                .child("FAKE mode (CHIAKI_UI_FAKE_STREAM) — no real console".to_string())
+                .child(chiaki_i18n::t!("stream.fake_mode"))
                 .into_any_element()]
         } else {
             vec![]
         })
         .child(
-            Button::new("stream-cancel", "Cancel")
+            Button::new("stream-cancel", chiaki_i18n::t!("common.cancel"))
                 .variant(ButtonVariant::Danger)
                 .on_click(cancel),
         )
         .into_any_element()
 }
 
+/// Nombre visible de una estación (los de [`CONNECTING_STATIONS`] son ids fijos).
+fn station_label(id: &str) -> &'static str {
+    match id {
+        "Wake" => chiaki_i18n::t!("stream.station.wake"),
+        "Log in" => chiaki_i18n::t!("stream.station.login"),
+        "Calibrate connection" => chiaki_i18n::t!("stream.station.calibrate"),
+        _ => chiaki_i18n::t!("stream.station.streaming"),
+    }
+}
+
 fn station_row(index: usize, label: &str, state: StageState) -> gpui::AnyElement {
     let (dot_color, text_color, suffix) = match state {
-        StageState::Pending => (theme::text_disabled(), theme::text_disabled(), ""),
-        StageState::Active => (theme::accent(), theme::text_primary(), " …"),
-        StageState::Done => (theme::success(), theme::text_primary(), ""),
-        StageState::Failed => (theme::danger(), theme::danger(), " — failed"),
+        StageState::Pending => (theme::text_disabled(), theme::text_disabled(), String::new()),
+        StageState::Active => (theme::accent(), theme::text_primary(), " …".to_string()),
+        StageState::Done => (theme::success(), theme::text_primary(), String::new()),
+        StageState::Failed => (
+            theme::danger(),
+            theme::danger(),
+            format!(" — {}", chiaki_i18n::t!("stream.station_failed")),
+        ),
     };
     div()
         .flex()

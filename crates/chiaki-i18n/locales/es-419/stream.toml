@@ -1,0 +1,111 @@
+# Axolot: la vista del stream (conexión, HUD, panel del stream, diálogos) y mensajes de la sesión.
+# Español de Latinoamérica: tuteo, «control», «video», «computadora». Deja los {marcadores} como están.
+
+[stream]
+no_video = "Sin señal de video"
+waiting_frames = "Esperando cuadros de la sesión…"
+connecting_to = "Conectando con {name}"
+fake_mode = "Modo FAKE (CHIAKI_UI_FAKE_STREAM): sin consola real"
+station_failed = "falló"
+console_fallback = "Consola"
+console_registered = "Consola registrada"
+ended = "Terminó el stream"
+wifi_drops_title = "Cortes en el Wi-Fi o la red"
+wifi_drops_body = "Se están perdiendo muchos cuadros en la red y el stream puede trabarse. (Límite: Ajustes → Audio y latencia)"
+capture_hint = "Select + LB hace capturas con la capturadora. Aquí usa Select + Y (Crear) de la PS5"
+
+[stream.station]
+wake = "Encender"
+login = "Iniciar sesión"
+calibrate = "Calibrar la conexión"
+streaming = "Transmitiendo"
+
+[stream.status]
+wake_fake = "Enviando la señal para encender (prueba)…"
+wake_standby = "La consola está en reposo: se mandó la señal para encenderla, esperando respuesta…"
+wake_ready = "La consola responde"
+login_pin = "La consola pide el PIN de inicio de sesión"
+login_request = "Pidiendo la sesión a la consola (Session Request + Ctrl)…"
+calibrate = "Senkusha: calibrando RTT/MTU con la consola…"
+streaming = "Stream en marcha"
+
+[stream.error]
+not_registered = "La consola {mac} no está registrada"
+not_visible = "No se ve la consola: espera a que aparezca o revisa la dirección"
+manual_not_found = "No se encontró el host manual {id}"
+manual_no_registration = "El host manual no tiene un registro guardado"
+direct_needs_registration = "Para conectarte directo a {host} primero hay que registrarla (el registro automático llegará después)"
+
+[stream.zoom]
+fit = "Original"
+zoom = "Zoom"
+stretch = "Estirar"
+
+[stream.hud]
+bitrate = "BITRATE"
+rtt = "RTT"
+loss = "PÉRDIDA"
+frame_time = "TIEMPO DE CUADRO"
+fps = "FPS"
+audio = "AUDIO"
+decoder = "DECODIFICADOR"
+haptics = "HÁPTICA"
+decoder_software = "Software"
+decoder_none = "Sin decodificador"
+haptics_dualsense = "Háptica DualSense"
+haptics_rumble = "Vibración de respaldo"
+off = "apagada"
+live = "Stream"
+live_fake = "Stream (FAKE)"
+
+[stream.panel]
+title = "Panel del stream"
+save_clip = "Guardar clip (F9)"
+record = "Grabar la partida: {state}"
+recording = "grabando"
+yes = "sí"
+no = "no"
+live = "En vivo: {state}"
+press_again_stop = "presiona otra vez para parar"
+press_again_start = "presiona otra vez para empezar"
+streamer = "Modo streamer: {state}"
+mute_mic = "Silenciar micrófono"
+unmute_mic = "Activar micrófono"
+scaling = "Escalado: {mode}"
+rest_mode = "Modo reposo (consola)"
+disconnect = "Desconectar…"
+hint = "H o Select+RB = panel · F9 clip · F11 · Esc"
+options = "Opciones (H)"
+
+[stream.dialog]
+end_title = "¿Terminar el stream?"
+end_body = "Se cortará la conexión con la consola."
+disconnect = "Desconectar"
+rest_mode = "Modo reposo"
+pin_title = "Escribe el PIN de inicio de sesión"
+pin_body = "Escribe el PIN de 8 dígitos que aparece en la consola (solo teclea los números; se envía solo)."
+pin_incorrect = "PIN incorrecto: escríbelo otra vez (Esc = cancelar)"
+pin_cancel_hint = "Esc = cancelar"
+keyboard_title = "Teclado de la consola"
+keyboard_body = "Escribe un texto y mándalo a la consola."
+keyboard_placeholder = "Texto…"
+send = "Enviar"
+
+[stream.vcam]
+no_manual_host = "No hay un host manual vinculado ni una sola consola encontrada en la red"
+already_running = "Ya hay una cámara virtual sin ventana en marcha"
+no_address = "No se conoce la dirección de esta consola"
+no_exe_path = "No se pudo encontrar el .exe de Axolot: {error}"
+spawn_failed = "No se pudo iniciar el proceso sin ventana: {error}"
+
+[session]
+vsr_unavailable = "VSR no disponible"
+vsr_no_sdk = "No se encontró el SDK de VFX (Ajustes → Video). La sesión sigue sin escalado."
+vsr_no_driver = "No hay driver de NVIDIA (nvcuda.dll): VSR necesita una tarjeta GeForce RTX. La sesión sigue sin escalado."
+vcam_unavailable = "Cámara virtual no disponible"
+regist_started = "Registrando en {host} (destino {target}, broadcast: {broadcast})"
+regist_canceled = "Registro cancelado"
+regist_failed = "Falló el registro: revisa el PIN (detalles en el archivo de registro)"
+regist_done_line = "Consola registrada: {name}"
+save_failed = "No se pudieron guardar los ajustes: {error}"
+regist_start_failed = "No se pudo iniciar el registro: {error}"

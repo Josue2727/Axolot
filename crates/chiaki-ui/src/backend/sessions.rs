@@ -925,10 +925,10 @@ impl SessionManager {
                 );
                 media.nv_vsr = false;
                 self.events.send(UiEvent::Toast(
-                ToastData::new(ToastKind::Warn, "VSR unavailable").message(if cuda {
-                    "VFX SDK not found (Settings → Video). The session runs without upscaling."
+                ToastData::new(ToastKind::Warn, chiaki_i18n::t!("session.vsr_unavailable")).message(if cuda {
+                    chiaki_i18n::t!("session.vsr_no_sdk")
                 } else {
-                    "No NVIDIA driver (nvcuda.dll) — VSR needs a GeForce RTX GPU. The session runs without upscaling."
+                    chiaki_i18n::t!("session.vsr_no_driver")
                 }),
                 ));
             }
@@ -1024,7 +1024,7 @@ impl SessionManager {
                 Err(err) => {
                     tracing::error!("Virtuelle Kamera nicht verfügbar: {err}");
                     self.events.send(UiEvent::Toast(
-                        ToastData::new(ToastKind::Warn, "Virtual camera unavailable").message(err),
+                        ToastData::new(ToastKind::Warn, chiaki_i18n::t!("session.vcam_unavailable")).message(err),
                     ));
                     None
                 }
@@ -1451,11 +1451,11 @@ impl SessionManager {
             .spawn(move || {
                 handle.push_line(
                     &events,
-                    format!(
-                        "Registrierung bei {} gestartet (Target {}, Broadcast: {})",
-                        req.host,
-                        req.target.as_i32(),
-                        req.broadcast
+                    chiaki_i18n::t!(
+                        "session.regist_started",
+                        host = req.host,
+                        target = req.target.as_i32(),
+                        broadcast = req.broadcast
                     ),
                 );
 
@@ -1477,13 +1477,13 @@ impl SessionManager {
                 let cb: chiaki_core::regist::RegistCb = Arc::new(move |ev: RegistEvent| {
                     match ev {
                         RegistEvent::FinishedCanceled => {
-                            cb_handle.finish(&cb_events, Err("Registrierung abgebrochen".into()));
+                            cb_handle.finish(&cb_events, Err(chiaki_i18n::t!("session.regist_canceled").into()));
                         }
                         RegistEvent::FinishedFailed => {
                             cb_handle.finish(
                                 &cb_events,
                                 Err(
-                                    "Registrierung fehlgeschlagen — PIN prüfen (Details im Log)"
+                                    chiaki_i18n::t!("session.regist_failed")
                                         .into(),
                                 ),
                             );
@@ -1534,12 +1534,12 @@ impl SessionManager {
                                 Ok(()) => {
                                     cb_handle.push_line(
                                         &cb_events,
-                                        format!("Console registered: {nickname}"),
+                                        chiaki_i18n::t!("session.regist_done_line", name = nickname),
                                     );
                                     // Backend-getriebener Toast (sichtbar, auch
                                     // wenn der User den Wizard verlassen hat).
                                     cb_events.send(UiEvent::Toast(
-                                        ToastData::new(ToastKind::Success, "Console registered")
+                                        ToastData::new(ToastKind::Success, chiaki_i18n::t!("stream.console_registered"))
                                             .message(nickname.clone()),
                                     ));
                                     cb_handle.finish(&cb_events, Ok(nickname));
@@ -1547,7 +1547,7 @@ impl SessionManager {
                                 Err(err) => {
                                     cb_handle.finish(
                                         &cb_events,
-                                        Err(format!("Could not save settings: {err}")),
+                                        Err(chiaki_i18n::t!("session.save_failed", error = err)),
                                     );
                                 }
                             }
@@ -1567,7 +1567,7 @@ impl SessionManager {
                     Err(err) => {
                         handle.finish(
                             &events,
-                            Err(format!("Could not start registration: {err}")),
+                            Err(chiaki_i18n::t!("session.regist_start_failed", error = err)),
                         );
                     }
                 }
