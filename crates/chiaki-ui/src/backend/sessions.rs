@@ -707,6 +707,11 @@ pub(crate) struct SessionShared {
     /// Extra: estado del mando que el stream de Xbox manda a la consola (ver
     /// `send_controller_state`).
     pub xbox_mando: Mutex<Option<Arc<Mutex<chiaki_xbox::Mando>>>>,
+    /// Extra: «Reposo» con una Xbox — corta el stream y apaga la consola (ver `goto_bed`).
+    pub xbox_reposo: Mutex<Option<Arc<super::xbox::Reposo>>>,
+    /// Extra: micrófono para la Xbox — `send_mic_data` deja acá los paquetes Opus y el hilo
+    /// del stream los manda por WebRTC.
+    pub xbox_mic: Mutex<Option<Arc<chiaki_xbox::stream::Microfono>>>,
 }
 
 impl ActiveSession {
@@ -746,6 +751,10 @@ impl ActiveSession {
     pub fn goto_bed(&self) {
         if let Some(Some(err)) = self.with_session(|session| session.goto_bed().err()) {
             tracing::warn!("goto_bed failed: {err}");
+        }
+        // Extra: Xbox — el hilo del stream la apaga por internet al cerrar la sesión.
+        if let Some(reposo) = lock(self.shared.xbox_reposo.lock()).as_ref() {
+            reposo.pedir();
         }
     }
 
@@ -818,6 +827,10 @@ impl ActiveSession {
 
     /// Mic-Verbindung aus dem Media-Thread (C++-ToggleMute-Pfad).
     pub(crate) fn connect_microphone_internal(&self) -> ChiakiResult<()> {
+        // Extra: Xbox — no hay nada que conectar: el stream renegocia con el primer paquete.
+        if lock(self.shared.xbox_mic.lock()).is_some() {
+            return Ok(());
+        }
         match self.with_session(|session| session.connect_microphone()) {
             Some(r) => r,
             None => Err(chiaki_core::ChiakiError::Uninitialized),
@@ -826,6 +839,11 @@ impl ActiveSession {
 
     /// Opus-Mic-Frames an die Session (Media-Thread-Callback).
     pub(crate) fn send_mic_data(&self, packet: &[u8]) -> ChiakiResult<()> {
+        // Extra: Xbox — el hilo del stream lo manda por WebRTC.
+        if let Some(mic) = lock(self.shared.xbox_mic.lock()).as_ref() {
+            mic.enviar(packet);
+            return Ok(());
+        }
         match self.with_session(|session| session.send_mic_data(packet)) {
             Some(r) => r,
             None => Err(chiaki_core::ChiakiError::Uninitialized),
@@ -1147,6 +1165,8 @@ impl SessionManager {
             xbox_etapa: std::sync::atomic::AtomicU8::new(0),
             xbox_clave: Mutex::new(None),
             xbox_mando: Mutex::new(None),
+            xbox_reposo: Mutex::new(None),
+            xbox_mic: Mutex::new(None),
         });
 
         let callbacks = Arc::new(BridgeCallbacks {

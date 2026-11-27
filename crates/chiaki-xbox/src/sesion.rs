@@ -14,7 +14,7 @@ use serde_json::json;
 use crate::api::INFO_DISPOSITIVO;
 use crate::cuenta::TokenStream;
 use crate::http::{self, Respuesta};
-use crate::{Error, Result};
+use crate::{Error, Esperando, Result};
 
 /// Cada cuánto preguntar el estado y por la respuesta SDP/ICE (Greenlight: 1 s y 750 ms).
 const SONDEO: Duration = Duration::from_millis(750);
@@ -50,6 +50,20 @@ pub enum Estado {
     /// `Failed`, con el código y el mensaje del servidor.
     Fallo(String),
     Otro(String),
+}
+
+impl Estado {
+    /// El nombre del servidor, para el log (sin el motivo de `Failed`, que va en el error).
+    pub fn nombre(&self) -> &str {
+        match self {
+            Estado::Preparando => "Provisioning",
+            Estado::ListaParaConectar => "ReadyToConnect",
+            Estado::Lista => "Provisioned",
+            Estado::EnCola => "WaitingForResources",
+            Estado::Fallo(_) => "Failed",
+            Estado::Otro(s) => s,
+        }
+    }
 }
 
 /// Un candidato ICE como lo intercambia la API (`a=candidate:…` o `candidate:…`).
@@ -187,23 +201,47 @@ impl Sesion {
         mut token_transferencia: impl FnMut() -> Result<String>,
         parar: &dyn Fn() -> bool,
     ) -> Result<()> {
-        let fin = Instant::now() + plazo;
+        let inicio = Instant::now();
+        let fin = inicio + plazo;
         let mut conectada = false;
+        let mut anterior: Option<Estado> = None;
         loop {
-            match self.estado()? {
+            let estado = self.estado()?;
+            if anterior.as_ref() != Some(&estado) {
+                // Solo los cambios: el sondeo pregunta cada 750 ms.
+                tracing::info!(
+                    "xbox: console state {} after {} ms",
+                    estado.nombre(),
+                    inicio.elapsed().as_millis()
+                );
+                anterior = Some(estado.clone());
+            }
+            match estado {
                 Estado::Lista => return Ok(()),
                 Estado::ListaParaConectar if !conectada => {
-                    self.conectar(&token_transferencia()?)?;
+                    let t = Instant::now();
+                    let token = token_transferencia().inspect_err(|e| {
+                        tracing::warn!("xbox: the transfer token failed: {e}");
+                    })?;
+                    self.conectar(&token)?;
                     conectada = true;
+                    tracing::info!(
+                        "xbox: transfer token sent in {} ms",
+                        t.elapsed().as_millis()
+                    );
                 }
                 Estado::Fallo(motivo) => return Err(Error::Sesion(motivo)),
-                otro => tracing::debug!("xbox: session {otro:?}"),
+                _ => {}
             }
             if parar() {
                 return Err(Error::Cancelado);
             }
             if Instant::now() > fin {
-                return Err(Error::Espera("the console"));
+                tracing::warn!(
+                    "xbox: the console never got ready (last state {})",
+                    anterior.as_ref().map_or("none", Estado::nombre)
+                );
+                return Err(Error::Espera(Esperando::Consola));
             }
             std::thread::sleep(SONDEO);
         }
@@ -243,6 +281,32 @@ impl Sesion {
         leer_respuesta_sdp(&cuerpo)
     }
 
+    /// Renegocia para mandar el micrófono, como Greenlight al agregar la pista con `addTrack`:
+    /// la oferta nueva va a `/sdp` con `isMediaStreamsChatRenegotiation` y la respuesta llega
+    /// por el mismo `GET /sdp`, que mientras tanto puede repetir la anterior (`anterior`).
+    pub fn renegociar_chat(&self, oferta: &str, anterior: &str, plazo: Duration) -> Result<String> {
+        let cuerpo = json!({
+            "messageType": "offer",
+            "sdp": oferta,
+            "configuration": { "isMediaStreamsChatRenegotiation": true },
+        });
+        self.post("/sdp", &cuerpo, "chat SDP offer")?;
+        let fin = Instant::now() + plazo;
+        loop {
+            let r = self.get("/sdp", "chat SDP answer")?;
+            if r.codigo != 204 && !r.cuerpo.trim().is_empty() {
+                let respuesta = leer_respuesta_sdp(&r.cuerpo)?;
+                if respuesta != anterior {
+                    return Ok(respuesta);
+                }
+            }
+            if Instant::now() > fin {
+                return Err(Error::Espera(Esperando::RespuestaSdp));
+            }
+            std::thread::sleep(SONDEO);
+        }
+    }
+
     /// Manda los candidatos propios y devuelve los de la consola (con los IPv4 de Teredo).
     pub fn negociar_ice(&self, propios: &[CandidatoIce], plazo: Duration) -> Result<Vec<String>> {
         let cuerpo = json!({ "messageType": "iceCandidate", "candidate": propios });
@@ -261,9 +325,9 @@ impl Sesion {
             }
             if Instant::now() > fin {
                 return Err(Error::Espera(if ruta == "/sdp" {
-                    "the SDP answer"
+                    Esperando::RespuestaSdp
                 } else {
-                    "the console ICE"
+                    Esperando::CandidatosIce
                 }));
             }
             std::thread::sleep(SONDEO);

@@ -923,7 +923,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         .inspect_err(|e| tracing::warn!("capture: no high-resolution timer: {e}"))
         .ok();
     // Menú y avisos en una capa que no sale en capturas (OBS, Discord), con los colores del
-    // tema de la app.
+    // tema de la app (también si es de la comunidad: este proceso los lee por su cuenta; los
+    // que no valgan ya quedan en el registro).
+    let _ = chiaki_settings::temas::comunidad::cargar();
     let tema = chiaki_settings::temas::buscar(
         &chiaki_settings::Settings::open(None)
             .map(|s| s.plus_tema())

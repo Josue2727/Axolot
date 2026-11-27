@@ -12,7 +12,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use chiaki_i18n::t;
-use chiaki_xbox::{cuenta, guardado, Consola, CuentaGuardada, Encendido, Error, Sondeo, XErr};
+use chiaki_xbox::{cuenta, guardado, Consola, CuentaGuardada, Encendido, Error, Sondeo};
 use gpui::{AsyncApp, Context, WeakEntity};
 
 use super::{action_row, info_row, Section};
@@ -43,6 +43,12 @@ fn recordar(gamertag: Option<String>) {
     *GAMERTAG.lock().unwrap_or_else(|e| e.into_inner()) = Some(gamertag);
     // Inicio vuelve a pedir las consolas de la cuenta nueva (o deja de mostrarlas).
     crate::pages::inicio_xbox::olvidar();
+}
+
+/// La cuenta venció en otro pedido (ya se borró del disco): Ajustes e Inicio dejan de
+/// mostrarla.
+pub(crate) fn cuenta_vencida() {
+    recordar(None);
 }
 
 /// Hay una cuenta de Xbox guardada.
@@ -309,22 +315,11 @@ fn cerrar_sesion(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     cx.notify();
 }
 
-fn avisar_error(shell: &mut AppShell, cx: &mut Context<AppShell>, e: &Error) {
+pub(crate) fn avisar_error(shell: &mut AppShell, cx: &mut Context<AppShell>, e: &Error) {
     tracing::warn!("xbox: {e}");
-    let texto = match (e, e.xerr()) {
-        (_, Some(XErr::SinPerfil)) => t!("settings.extras.xbox_err_no_profile").to_owned(),
-        (_, Some(XErr::PaisNoDisponible)) => t!("settings.extras.xbox_err_country").to_owned(),
-        (_, Some(XErr::VerificarEdad)) => t!("settings.extras.xbox_err_age").to_owned(),
-        (_, Some(XErr::Infantil)) => t!("settings.extras.xbox_err_child").to_owned(),
-        (Error::Vencido, _) => t!("settings.extras.xbox_err_expired").to_owned(),
-        (Error::Rechazado, _) => t!("settings.extras.xbox_err_declined").to_owned(),
-        (Error::SinCuenta, _) => t!("settings.extras.xbox_err_expired").to_owned(),
-        (Error::Red(_), _) => t!("settings.extras.xbox_err_network", error = e),
-        _ => t!("settings.extras.xbox_err_other", error = e),
-    };
     shell.push_toast(
         ToastData::new(ToastKind::Danger, t!("settings.extras.section_xbox"))
-            .message(texto)
+            .message(crate::backend::xbox::texto_de_error(e))
             .timeout(Duration::from_secs(12)),
         cx,
     );
