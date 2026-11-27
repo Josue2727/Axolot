@@ -174,9 +174,28 @@ impl GamepadManager {
         };
         let gilrs = match sdl {
             Some(_) => None,
-            None => Some(Arc::new(Mutex::new(
-                Gilrs::new().map_err(|e| InputError::Gilrs(e.to_string()))?,
-            ))),
+            // Extra: gilrs también en otro hilo con tiempo límite. Si SDL3 se quedó colgado (visto
+            // con un DualSense Edge por USB que dejó de responder), Gilrs::new() se quedaba
+            // esperando lo mismo en el hilo principal y la app no abría nunca. Mejor sin mandos
+            // (se avisa en el log) que colgada.
+            None => {
+                let (tx, rx) = mpsc::channel();
+                let _ = std::thread::Builder::new()
+                    .name("chiaki-input-gilrs-init".into())
+                    .spawn(move || {
+                        let _ = tx.send(Gilrs::new().map_err(|e| e.to_string()));
+                    });
+                match rx.recv_timeout(Duration::from_secs(5)) {
+                    Ok(Ok(g)) => Some(Arc::new(Mutex::new(g))),
+                    Ok(Err(e)) => return Err(InputError::Gilrs(e)),
+                    Err(_) => {
+                        tracing::warn!(
+                            "mandos: gilrs tampoco arrancó a tiempo: Axolot sigue sin mandos                              (desconecta y vuelve a conectar el mando, o cierra Steam, y reinicia)"
+                        );
+                        None
+                    }
+                }
+            }
         };
         // Unbounded reicht: Rumble-Kommandos sind selten und klein.
         let (rumble_tx, rumble_rx) = mpsc::channel();
