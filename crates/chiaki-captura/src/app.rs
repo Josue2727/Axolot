@@ -729,9 +729,9 @@ fn aplicar_opciones(hwnd: HWND, pantalla: &mut Pantalla, o: &opciones::Opciones)
 /// Dónde quedan la partida y los clips: la carpeta del perfil de OBS o, sin ella, la de
 /// vídeos del usuario (lo que usa OBS de fábrica).
 fn carpeta_grabaciones(grabar: Option<&Grabacion>) -> std::path::PathBuf {
-    grabar.and_then(Grabacion::carpeta).unwrap_or_else(|| {
-        std::path::PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join("Videos")
-    })
+    grabar
+        .and_then(Grabacion::carpeta)
+        .unwrap_or_else(chiaki_plus::carpetas::videos_del_usuario)
 }
 
 /// Valor de la fila «Fluidez AMD»: apagada, «30 → 60 fps», o por qué no está.
