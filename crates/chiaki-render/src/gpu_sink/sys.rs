@@ -552,24 +552,36 @@ pub unsafe fn update_nv12(
             uv_stride * uv_rows
         )));
     }
-    let y_box = D3D11_BOX {
-        left: 0,
-        top: 0,
-        front: 0,
-        right: width,
-        bottom: height,
-        back: 1,
+    // Extra (arreglo): en D3D11 una textura NV12 es UN subrecurso con Y y UV; UpdateSubresource
+    // del subrecurso 0 lee las filas de Y y, a continuación, las de UV con el mismo paso. El
+    // «subrecurso 1» de antes no existe: en una RTX 5070 Ti no escribía el croma (imagen sin
+    // color) y leía de más del búfer (acceso inválido con un búfer justo).
+    let mut desc = D3D11_TEXTURE2D_DESC::default();
+    tex.GetDesc(&mut desc);
+    if (desc.Width, desc.Height) != (width, height) {
+        return Err(SysError::Message(format!(
+            "NV12 texture is {}x{}, frame is {width}x{height}",
+            desc.Width, desc.Height
+        )));
+    }
+    let pegados = y_stride == uv_stride
+        && std::ptr::eq(uv.as_ptr(), y.as_ptr().wrapping_add(y_stride * y_rows));
+    let junto: Vec<u8>;
+    let (datos, paso) = if pegados {
+        (y.as_ptr(), y_stride)
+    } else {
+        let paso = width as usize;
+        let mut v = Vec::with_capacity(paso * (y_rows + uv_rows));
+        for r in 0..y_rows {
+            v.extend_from_slice(&y[r * y_stride..r * y_stride + paso]);
+        }
+        for r in 0..uv_rows {
+            v.extend_from_slice(&uv[r * uv_stride..r * uv_stride + paso]);
+        }
+        junto = v;
+        (junto.as_ptr(), paso)
     };
-    context.UpdateSubresource(tex, 0, Some(&y_box), y.as_ptr().cast(), y_stride as u32, 0);
-    let uv_box = D3D11_BOX {
-        left: 0,
-        top: 0,
-        front: 0,
-        right: width,
-        bottom: uv_rows as u32,
-        back: 1,
-    };
-    context.UpdateSubresource(tex, 1, Some(&uv_box), uv.as_ptr().cast(), uv_stride as u32, 0);
+    context.UpdateSubresource(tex, 0, None, datos.cast(), paso as u32, 0);
     Ok(())
 }
 
@@ -587,10 +599,24 @@ pub unsafe fn copy_d3d11_nv12(
     array_index: u32,
     dst: &ID3D11Texture2D,
 ) {
-    // Planar-Formate zählen jede Plane als eigenen Subresource:
-    // subresource = arraySlice * planeCount + plane (planeCount = 2 für NV12).
-    context.CopySubresourceRegion(dst, 0, 0, 0, 0, src, array_index * 2, None);
-    context.CopySubresourceRegion(dst, 1, 0, 0, 0, src, array_index * 2 + 1, None);
+    // Extra (arreglo): en D3D11 el subrecurso `array_index` de un arreglo NV12 es el corte
+    // ENTERO (luma y croma); no hay un subrecurso por plano. La fórmula anterior
+    // (`array_index * 2` y `* 2 + 1`) copiaba otro corte, o nada cuando se salía del arreglo:
+    // con FFmpeg en una RTX 5070 Ti (cortes 16-19 de 20) el sink quedaba en negro. Ver
+    // `tests/d3d11va_copia.rs`. Se copia lo que cabe en el destino (mide lo mismo que la
+    // superficie del decodificador, que FFmpeg alinea: p. ej. 1080 → 1088 filas).
+    let (mut d, mut s) = (D3D11_TEXTURE2D_DESC::default(), D3D11_TEXTURE2D_DESC::default());
+    dst.GetDesc(&mut d);
+    src.GetDesc(&mut s);
+    let caja = D3D11_BOX {
+        left: 0,
+        top: 0,
+        front: 0,
+        right: d.Width.min(s.Width) & !1,
+        bottom: d.Height.min(s.Height) & !1,
+        back: 1,
+    };
+    context.CopySubresourceRegion(dst, 0, 0, 0, 0, src, array_index, Some(&caja));
 }
 
 // ---------------------------------------------------------------------------
