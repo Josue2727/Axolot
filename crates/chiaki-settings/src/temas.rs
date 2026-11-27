@@ -22,6 +22,9 @@ pub struct Tema {
     pub warn: u32,
     pub danger: u32,
     pub info: u32,
+    /// Color del ajolote de este tema (id de `chiaki_ui::mascota::PELAJES`), salvo que se elija
+    /// otro en `plus/ajolote`.
+    pub ajolote: &'static str,
 }
 
 /// Los temas. El primero es el de por defecto. Los acentos están elegidos para que el texto
@@ -35,6 +38,7 @@ pub const TEMAS: &[Tema] = &[
         accent: 0xCD1F6B, accent_soft: 0xFF8CC0,
         text_primary: 0xF3EEFF, text_secondary: 0xB6A9D6, text_disabled: 0x6E6390,
         success: 0x3DD68C, warn: 0xFF9F45, danger: 0xFF5C6C, info: 0x22D3EE,
+        ajolote: "rosa",
     },
     // El diseño original de chiaki-rust (navy y azul).
     Tema {
@@ -43,6 +47,7 @@ pub const TEMAS: &[Tema] = &[
         accent: 0x3D6BFF, accent_soft: 0x6E9BFF,
         text_primary: 0xEAECF2, text_secondary: 0x98A1B3, text_disabled: 0x5A6272,
         success: 0x3DD68C, warn: 0xF0B35A, danger: 0xFF6161, info: 0x7DA7FF,
+        ajolote: "azul",
     },
     Tema {
         id: "xochimilco", nombre: "theme.xochimilco",
@@ -50,6 +55,7 @@ pub const TEMAS: &[Tema] = &[
         accent: 0x0C7C62, accent_soft: 0x5FE0BD,
         text_primary: 0xE8F5F1, text_secondary: 0x9DB8B0, text_disabled: 0x577069,
         success: 0x4ADE80, warn: 0xF0B35A, danger: 0xFF6B6B, info: 0x5EC8F2,
+        ajolote: "jade",
     },
     Tema {
         id: "neon", nombre: "theme.neon",
@@ -57,6 +63,7 @@ pub const TEMAS: &[Tema] = &[
         accent: 0x723FFF, accent_soft: 0xB79BFF,
         text_primary: 0xEEEAFE, text_secondary: 0xA9A1C8, text_disabled: 0x615A80,
         success: 0x3DD68C, warn: 0xF0B35A, danger: 0xFF6161, info: 0x22D3EE,
+        ajolote: "lavanda",
     },
     Tema {
         id: "grafito", nombre: "theme.grafito",
@@ -64,6 +71,7 @@ pub const TEMAS: &[Tema] = &[
         accent: 0xBE3F0C, accent_soft: 0xFFB27A,
         text_primary: 0xEDEDF0, text_secondary: 0xA1A1AA, text_disabled: 0x5F5F66,
         success: 0x3DD68C, warn: 0xF5B544, danger: 0xFF6161, info: 0x7DA7FF,
+        ajolote: "dorado",
     },
 ];
 

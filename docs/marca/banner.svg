@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640">
+<!--
+  Banner de Axolot (1280 x 640): cabecera del README y vista previa social de GitHub.
+
+  Fuente editable. Los PNG salen del ejemplo «marca» de chiaki-ui (crates/chiaki-ui/examples/marca.rs):
+  banner-1280x640.png (inglés) y banner-es-1280x640.png (español). El texto de cada idioma va en
+  el <switch> de abajo (systemLanguage); el resto es igual en los dos.
+
+  - El ajolote es el mismo dibujo que la app: ../../crates/chiaki-ui/assets/mascota/ajolote.svg.
+  - Tipografía: Rubik (SIL Open Font License, https://fonts.google.com/specimen/Rubik).
+  - Colores: paleta «Vice» (paleta.md). Una sola luz: el sol bajo, a la izquierda del ajolote.
+  - En la orilla, ahuejotes (los sauces de las chinampas de Xochimilco) y tule delante.
+-->
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="486" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#07051A"/>
+      <stop offset="0.5" stop-color="#140E36"/>
+      <stop offset="0.85" stop-color="#2A1960"/>
+      <stop offset="1" stop-color="#3D1F72"/>
+    </linearGradient>
+    <radialGradient id="atardecer" cx="830" cy="486" r="640" gradientTransform="translate(830 486) scale(1.25 0.6) translate(-830 -486)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF7A7A"/>
+      <stop offset="0.16" stop-color="#E0478E" stop-opacity="0.9"/>
+      <stop offset="0.4" stop-color="#8A2E92" stop-opacity="0.55"/>
+      <stop offset="0.75" stop-color="#3D1F72" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#3D1F72" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sol" x1="0" y1="318" x2="0" y2="486" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFE7A8"/>
+      <stop offset="0.5" stop-color="#FFB25E"/>
+      <stop offset="1" stop-color="#FF7076"/>
+    </linearGradient>
+    <linearGradient id="agua" x1="0" y1="486" x2="0" y2="640" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#36195E"/>
+      <stop offset="0.3" stop-color="#1A0F3C"/>
+      <stop offset="1" stop-color="#0A0720"/>
+    </linearGradient>
+    <radialGradient id="agua-luz" cx="830" cy="492" r="420" gradientTransform="translate(830 492) scale(1 0.28) translate(-830 -492)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF7A8A" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FF7A8A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="brillo-agua" x1="600" y1="0" x2="1060" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF8CC0"/>
+      <stop offset="0.5" stop-color="#FFC27A"/>
+      <stop offset="1" stop-color="#FF8CC0"/>
+    </linearGradient>
+    <radialGradient id="vineta" cx="640" cy="330" r="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0.5" stop-color="#05030F" stop-opacity="0"/>
+      <stop offset="1" stop-color="#05030F" stop-opacity="0.6"/>
+    </radialGradient>
+    <clipPath id="sobre-horizonte"><rect width="1280" height="486"/></clipPath>
+    <filter id="grano" x="0" y="0" width="1280" height="640" filterUnits="userSpaceOnUse">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="11" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="486" fill="url(#cielo)"/>
+  <rect width="1280" height="486" fill="url(#atardecer)"/>
+  <g>
+    <circle cx="1214" cy="38" r="0.7" fill="#F3EEFF" opacity="0.46"/>
+    <circle cx="518" cy="51" r="0.8" fill="#FFE2C4" opacity="0.58"/>
+    <circle cx="27" cy="375" r="1.3" fill="#FFE2C4" opacity="0.3"/>
+    <circle cx="1035" cy="27" r="1.0" fill="#F3EEFF" opacity="0.74"/>
+    <circle cx="1012" cy="12" r="1.3" fill="#FFE2C4" opacity="0.63"/>
+    <circle cx="901" cy="55" r="0.8" fill="#F3EEFF" opacity="0.82"/>
+    <circle cx="580" cy="28" r="1.1" fill="#FFE2C4" opacity="0.64"/>
+    <circle cx="1264" cy="315" r="1.0" fill="#F3EEFF" opacity="0.31"/>
+    <circle cx="993" cy="34" r="0.9" fill="#FFE2C4" opacity="0.79"/>
+    <circle cx="325" cy="41" r="1.3" fill="#FFE2C4" opacity="0.58"/>
+    <circle cx="437" cy="14" r="0.9" fill="#F3EEFF" opacity="0.69"/>
+    <circle cx="585" cy="61" r="0.7" fill="#F3EEFF" opacity="0.62"/>
+    <circle cx="872" cy="10" r="0.7" fill="#F3EEFF" opacity="0.55"/>
+    <circle cx="52" cy="106" r="1.3" fill="#FFE2C4" opacity="0.52"/>
+    <circle cx="1117" cy="79" r="0.8" fill="#FFE2C4" opacity="0.34"/>
+    <circle cx="475" cy="60" r="1.3" fill="#F3EEFF" opacity="0.57"/>
+    <circle cx="561" cy="67" r="0.8" fill="#F3EEFF" opacity="0.57"/>
+    <circle cx="85" cy="45" r="1.0" fill="#F3EEFF" opacity="0.64"/>
+    <circle cx="112" cy="110" r="0.9" fill="#FFE2C4" opacity="0.32"/>
+    <circle cx="1213" cy="36" r="1.0" fill="#F3EEFF" opacity="0.81"/>
+    <circle cx="768" cy="44" r="0.8" fill="#F3EEFF" opacity="0.38"/>
+    <circle cx="1249" cy="114" r="0.9" fill="#F3EEFF" opacity="0.59"/>
+    <circle cx="886" cy="31" r="0.9" fill="#F3EEFF" opacity="0.46"/>
+    <circle cx="489" cy="77" r="0.8" fill="#F3EEFF" opacity="0.61"/>
+    <circle cx="933" cy="13" r="1.6" fill="#FFE2C4" opacity="0.69"/>
+    <circle cx="640" cy="85" r="1.0" fill="#F3EEFF" opacity="0.77"/>
+    <circle cx="292" cy="81" r="0.9" fill="#F3EEFF" opacity="0.65"/>
+    <circle cx="48" cy="34" r="1.1" fill="#FFE2C4" opacity="0.58"/>
+    <circle cx="723" cy="110" r="1.1" fill="#F3EEFF" opacity="0.73"/>
+    <circle cx="63" cy="33" r="0.7" fill="#F3EEFF" opacity="0.73"/>
+    <circle cx="814" cy="21" r="1.6" fill="#F3EEFF" opacity="0.35"/>
+    <circle cx="16" cy="192" r="1.1" fill="#F3EEFF" opacity="0.27"/>
+    <circle cx="132" cy="34" r="1.1" fill="#FFE2C4" opacity="0.75"/>
+    <circle cx="36" cy="61" r="1.6" fill="#F3EEFF" opacity="0.65"/>
+    <circle cx="630" cy="29" r="1.0" fill="#F3EEFF" opacity="0.51"/>
+    <circle cx="856" cy="173" r="1.0" fill="#FFE2C4" opacity="0.45"/>
+    <circle cx="100" cy="26" r="1.3" fill="#F3EEFF" opacity="0.57"/>
+    <circle cx="629" cy="139" r="1.0" fill="#FFE2C4" opacity="0.43"/>
+    <circle cx="432" cy="20" r="1.6" fill="#F3EEFF" opacity="0.8"/>
+    <circle cx="25" cy="200" r="0.9" fill="#F3EEFF" opacity="0.46"/>
+    <circle cx="505" cy="94" r="1.6" fill="#F3EEFF" opacity="0.46"/>
+    <circle cx="926" cy="10" r="1.1" fill="#F3EEFF" opacity="0.79"/>
+    <circle cx="39" cy="31" r="1.3" fill="#FFE2C4" opacity="0.6"/>
+    <circle cx="1245" cy="309" r="0.7" fill="#F3EEFF" opacity="0.36"/>
+  </g>
+
+  <g clip-path="url(#sobre-horizonte)">
+    <circle cx="830" cy="486" r="168" fill="url(#sol)"/>
+    <g fill="#5B2183" opacity="0.6">
+      <rect x="694" y="362" width="104" height="5" rx="2.5"/>
+      <rect x="668" y="393" width="92" height="5" rx="2.5"/>
+      <rect x="676" y="440" width="118" height="4" rx="2"/>
+    </g>
+  </g>
+
+  <g fill="#160C38">
+    <path d="M0 486 V478 c40 -3 80 -3 120 -2 c60 1 100 -2 150 -1 c60 1 120 -1 170 -2 c70 -1 140 2 190 2 c30 0 60 6 90 11 Z"/>
+    <path d="M26.0 480 C19.9 472.5 19.2 462.0 24.0 453.6 C25.1 450.9 26.6 450.0 27.3 452.4 C32.6 461.4 32.0 473.4 26.0 480 Z M41.0 480 C33.9 469.5 32.9 454.8 38.7 443.0 C40.0 439.3 41.6 438.0 42.6 441.4 C48.8 454.0 48.1 470.8 41.0 480 Z M57.0 480 C50.4 471.0 49.6 458.4 54.8 448.3 C56.0 445.1 57.6 444.0 58.4 446.9 C64.2 457.7 63.6 472.1 57.0 480 Z M72.0 480 C66.5 474.0 65.8 465.6 70.2 458.9 C71.2 456.7 72.5 456.0 73.2 457.9 C78.0 465.1 77.5 474.7 72.0 480 Z M214.0 480 C209.1 474.5 208.4 466.8 212.4 460.6 C213.3 458.7 214.4 458.0 215.1 459.8 C219.4 466.4 218.9 475.2 214.0 480 Z M229.0 480 C222.9 472.5 222.2 462.0 227.0 453.6 C228.1 450.9 229.6 450.0 230.3 452.4 C235.6 461.4 235.1 473.4 229.0 480 Z M446.0 480 C440.5 473.5 439.8 464.4 444.2 457.1 C445.2 454.8 446.5 454.0 447.2 456.1 C452.0 463.9 451.5 474.3 446.0 480 Z M462.0 480 C454.9 470.5 453.9 457.2 459.7 446.6 C461.0 443.1 462.6 442.0 463.6 445.0 C469.8 456.4 469.1 471.6 462.0 480 Z M479.0 480 C471.3 468.5 470.3 452.4 476.5 439.5 C477.9 435.4 479.7 434.0 480.7 437.7 C487.4 451.5 486.7 469.9 479.0 480 Z M496.0 480 C489.4 471.5 488.6 459.6 493.8 450.1 C495.0 447.0 496.6 446.0 497.4 448.7 C503.2 458.9 502.6 472.5 496.0 480 Z M511.0 480 C505.5 474.0 504.8 465.6 509.2 458.9 C510.2 456.7 511.5 456.0 512.2 457.9 C517.0 465.1 516.5 474.7 511.0 480 Z M686.0 480 C681.6 472.5 681.0 462.0 684.6 453.6 C685.4 450.9 686.4 450.0 687.0 452.4 C690.8 461.4 690.4 473.4 686.0 480 Z M698.0 480 C692.5 469.8 691.8 455.4 696.2 443.9 C697.2 440.2 698.5 439.0 699.2 442.3 C704.0 454.6 703.5 471.0 698.0 480 Z"/>
+  </g>
+  <g fill="#3A1A62" opacity="0.85">
+    <path d="M1120 486 V479 c40 -2 100 -2 160 -1 V486 Z"/>
+    <path d="M1150.0 480 C1145.0 474.0 1144.4 465.6 1148.4 458.9 C1149.3 456.7 1150.5 456.0 1151.1 457.9 C1155.4 465.1 1155.0 474.7 1150.0 480 Z M1164.0 480 C1158.0 472.2 1157.2 461.4 1162.0 452.7 C1163.1 449.9 1164.5 449.0 1165.3 451.5 C1170.6 460.8 1170.0 473.2 1164.0 480 Z M1179.0 480 C1174.0 474.5 1173.4 466.8 1177.4 460.6 C1178.3 458.7 1179.5 458.0 1180.1 459.8 C1184.4 466.4 1184.0 475.2 1179.0 480 Z M1238.0 480 C1232.5 473.0 1231.8 463.2 1236.2 455.4 C1237.2 452.8 1238.5 452.0 1239.2 454.2 C1244.0 462.6 1243.5 473.8 1238.0 480 Z M1252.0 480 C1247.6 475.0 1247.0 468.0 1250.6 462.4 C1251.4 460.6 1252.4 460.0 1253.0 461.6 C1256.8 467.6 1256.4 475.6 1252.0 480 Z"/>
+  </g>
+
+  <rect y="486" width="1280" height="154" fill="url(#agua)"/>
+  <rect y="486" width="1280" height="154" fill="url(#agua-luz)"/>
+  <rect y="486" width="1280" height="1" fill="#FFA6C0" opacity="0.4"/>
+  <g fill="url(#brillo-agua)">
+    <rect x="729" y="495" width="89" height="3" rx="1.5" opacity="0.80"/>
+    <rect x="845" y="495" width="137" height="3" rx="1.5" opacity="0.80"/>
+    <rect x="694" y="503" width="54" height="3" rx="1.5" opacity="0.76"/>
+    <rect x="771" y="503" width="71" height="3" rx="1.5" opacity="0.76"/>
+    <rect x="859" y="503" width="122" height="3" rx="1.5" opacity="0.76"/>
+    <rect x="731" y="512" width="45" height="3" rx="1.5" opacity="0.72"/>
+    <rect x="795" y="512" width="45" height="3" rx="1.5" opacity="0.72"/>
+    <rect x="860" y="512" width="71" height="3" rx="1.5" opacity="0.72"/>
+    <rect x="742" y="523" width="62" height="3" rx="1.5" opacity="0.67"/>
+    <rect x="830" y="523" width="81" height="3" rx="1.5" opacity="0.67"/>
+    <rect x="746" y="532" width="34" height="3" rx="1.5" opacity="0.63"/>
+    <rect x="796" y="532" width="43" height="3" rx="1.5" opacity="0.63"/>
+    <rect x="862" y="532" width="80" height="3" rx="1.5" opacity="0.63"/>
+    <rect x="753" y="542" width="165" height="3" rx="1.5" opacity="0.58"/>
+    <rect x="759" y="554" width="155" height="3" rx="1.5" opacity="0.52"/>
+    <rect x="751" y="567" width="35" height="2" rx="1.5" opacity="0.46"/>
+    <rect x="812" y="567" width="29" height="2" rx="1.5" opacity="0.46"/>
+    <rect x="861" y="567" width="43" height="2" rx="1.5" opacity="0.46"/>
+    <rect x="769" y="579" width="153" height="2" rx="1.5" opacity="0.40"/>
+    <rect x="786" y="592" width="24" height="2" rx="1.5" opacity="0.34"/>
+    <rect x="825" y="592" width="42" height="2" rx="1.5" opacity="0.34"/>
+    <rect x="886" y="592" width="49" height="2" rx="1.5" opacity="0.34"/>
+    <rect x="784" y="605" width="35" height="2" rx="1.5" opacity="0.28"/>
+    <rect x="847" y="605" width="51" height="2" rx="1.5" opacity="0.28"/>
+    <rect x="810" y="620" width="21" height="2" rx="1.5" opacity="0.21"/>
+    <rect x="848" y="620" width="45" height="2" rx="1.5" opacity="0.21"/>
+  </g>
+  <g fill="#7A4AB8" opacity="0.28">
+    <rect x="120" y="512" width="190" height="2" rx="1"/>
+    <rect x="352" y="530" width="120" height="2" rx="1"/>
+    <rect x="200" y="556" width="96" height="2" rx="1"/>
+    <rect x="330" y="582" width="150" height="2" rx="1"/>
+    <rect x="1120" y="520" width="110" height="2" rx="1"/>
+  </g>
+
+  <g fill="none" stroke="#FFA6C8">
+    <ellipse cx="972" cy="605" rx="178" ry="15" stroke-width="2" opacity="0.3"/>
+    <ellipse cx="972" cy="609" rx="236" ry="22" stroke-width="1.5" opacity="0.14"/>
+  </g>
+
+  <rect width="1280" height="640" fill="url(#vineta)"/>
+  <rect width="1280" height="640" filter="url(#grano)" opacity="0.07" style="mix-blend-mode:overlay"/>
+
+  <image x="744" y="46" width="506" height="559" href="../../crates/chiaki-ui/assets/mascota/ajolote.svg"/>
+
+  <g fill="#05030F">
+    <path d="M7.0 650 Q-6.9 551.0 -2.0 452 Q2.9 551.0 21.0 650 Z M24.0 650 Q48.8 569.0 52.0 488 Q57.2 569.0 36.0 650 Z M40.5 650 Q21.1 590.0 28.0 530 Q28.9 590.0 51.5 650 Z M56.5 650 Q93.2 601.0 100.0 552 Q100.8 601.0 67.5 650 Z M75.5 650 Q86.8 617.0 92.0 584 Q93.2 617.0 84.5 650 Z M-1.0 650 Q-20.5 585.0 -18.0 520 Q-13.5 585.0 9.0 650 Z M114.0 650 Q139.2 625.0 146.0 600 Q144.8 625.0 122.0 650 Z"/>
+    <path d="M1256.5 650 Q1269.2 599.0 1272.0 548 Q1276.8 599.0 1267.5 650 Z M1243.0 650 Q1223.5 614.0 1226.0 578 Q1230.5 614.0 1253.0 650 Z M1271.0 650 Q1294.5 620.0 1300.0 590 Q1301.5 620.0 1281.0 650 Z"/>
+  </g>
+
+  <text x="92" y="256" font-family="Rubik" font-weight="700" font-size="136" letter-spacing="-2.5" fill="#FFF6EF">Axolot</text>
+  <switch>
+    <g systemLanguage="es">
+      <text font-family="Rubik" font-size="38" fill="#E3DAF6">
+        <tspan x="98" y="326">Remote Play de PS5 y PS4,</tspan>
+        <tspan x="98" y="373">con visor de capturadora.</tspan>
+      </text>
+      <rect x="98" y="413" width="28" height="3" rx="1.5" fill="#FF8CC0"/>
+      <text x="140" y="421" font-family="Rubik" font-weight="700" font-size="17" letter-spacing="2.2" fill="#FF8CC0">WINDOWS  ·  CÓDIGO ABIERTO  ·  HECHO EN RUST</text>
+    </g>
+    <g>
+      <text font-family="Rubik" font-size="38" fill="#E3DAF6">
+        <tspan x="98" y="326">Remote Play for PS5 and PS4,</tspan>
+        <tspan x="98" y="373">plus a capture-card viewer.</tspan>
+      </text>
+      <rect x="98" y="413" width="28" height="3" rx="1.5" fill="#FF8CC0"/>
+      <text x="140" y="421" font-family="Rubik" font-weight="700" font-size="17" letter-spacing="2.2" fill="#FF8CC0">WINDOWS  ·  OPEN SOURCE  ·  WRITTEN IN RUST</text>
+    </g>
+  </switch>
+
+</svg>

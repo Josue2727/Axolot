@@ -86,6 +86,7 @@ impl AppShell {
         {
             let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
             crate::theme::usar(&s.plus_tema());
+            crate::mascota::usar(&s.plus_ajolote());
             crate::fondos::usar(&s.plus_fondo());
         }
         let rail_focus = (0..Route::nav_items().len()).map(|_| cx.focus_handle()).collect();
@@ -609,15 +610,9 @@ impl AppShell {
                     .gap(px(theme::SP_2))
                     .px(px(theme::SP_2))
                     .mb(px(theme::SP_6))
-                    // Extra: la cabeza sola con borde claro (cabeza.png, 2× de 64 × 40). El logo
-                    // con baldosa a 36 px casi no se veía sobre la barra oscura.
-                    .child(
-                        gpui::img(icons::image_paths::CABEZA)
-                            .flex_none()
-                            .w(px(64.0))
-                            .h(px(40.0))
-                            .object_fit(gpui::ObjectFit::Contain),
-                    )
+                    // Extra: la cabeza del ajolote con el gorrito, en SVG con los colores del
+                    // tema (crate::mascota). El logo con baldosa a 36 px casi no se veía.
+                    .child(crate::mascota::imagen(crate::mascota::Pose::Cabeza, 64.0, 42.0))
                     .child(
                         div()
                             .flex()
