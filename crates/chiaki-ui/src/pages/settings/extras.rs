@@ -110,7 +110,7 @@ pub(crate) fn sections(
         "plus-fondo",
         t!("settings.extras.background"),
         Some(t!("settings.extras.background_desc")),
-        "fondo inicio imagen pantalla wallpaper background home atardecer xochimilco neon olas pantano baldosa",
+        "fondo inicio imagen pantalla wallpaper background home tema theme atardecer xochimilco neon olas pantano baldosa",
         true,
         crate::fondos::FONDOS
             .iter()
