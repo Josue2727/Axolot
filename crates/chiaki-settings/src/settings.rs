@@ -1410,6 +1410,8 @@ impl Settings {
     acc_bool!(plus_clip_sonido, set_plus_clip_sonido, "plus/clip_sonido", true);
     // "destello", "burbuja" o "cristal" (ver chiaki_plus::clips::Sonido).
     acc_string!(plus_clip_sonido_tipo, set_plus_clip_sonido_tipo, "plus/clip_sonido_tipo");
+    // Nombre del archivo que eligió como sonido propio (la copia está en data\sonido-clip.wav).
+    acc_string!(plus_clip_sonido_nombre, set_plus_clip_sonido_nombre, "plus/clip_sonido_nombre");
     acc_string!(plus_clips_carpeta, set_plus_clips_carpeta, "plus/clips_carpeta");
     acc_bool!(plus_clip_nombre, set_plus_clip_nombre, "plus/clip_nombre", false);
     acc_int!(plus_clips_retencion, set_plus_clips_retencion, "plus/clips_retencion", 0);
