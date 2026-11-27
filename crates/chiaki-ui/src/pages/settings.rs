@@ -585,6 +585,7 @@ fn set_bool(s: &mut chiaki_settings::settings::Settings, id: &str, value: bool) 
         "video-virtualcam-enabled" => s.set_virtualcam_enabled(value),
         "video-vulkan-deferred-swap" => s.set_vulkan_deferred_swap(value),
         "video-nv-vsr" => s.set_nv_vsr_enabled(value),
+        "video-amd-vsr" => s.set_amd_vsr_enabled(value),
         "video-show-vsr-badge" => s.set_show_vsr_badge(value),
         "video-show-stream-stats" => s.set_show_stream_stats(value),
         "video-overlay-bitrate" => s.set_overlay_bitrate(value),

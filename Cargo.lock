@@ -1216,6 +1216,7 @@ dependencies = [
 name = "chiaki-render"
 version = "1.0.0"
 dependencies = [
+ "chiaki-amf",
  "chiaki-core",
  "chiaki-media",
  "gpui",

@@ -311,6 +311,8 @@ pub struct StreamSnapshot {
     pub stats: HudStats,
     pub vsr_active: bool,
     pub vsr_scale: u32,
+    /// Extra: la superresolución AMD reescaló el último fotograma.
+    pub amd_sr_active: bool,
     pub vsr_badge_wanted: bool,
     pub video_size: (u32, u32),
     /// Overlay-Badge-Sichtbarkeit + Debug-Zeilen-Flag (Live-Lesen der
@@ -573,6 +575,7 @@ impl StreamUiState {
                     vsync,
                     paced,
                     frame_period_us: 1_000_000 / fake::FPS,
+                    amd_sr: false,
                 };
                 match GpuSink::new(GPUI_WINDOW_TITLE, (fake::WIDTH, fake::HEIGHT), config) {
                     Ok(sink) => {
@@ -1640,6 +1643,9 @@ impl StreamUiState {
             stats: self.stats.clone(),
             vsr_active,
             vsr_scale,
+            amd_sr_active: self.gpu.as_ref().is_some_and(|g| {
+                g.amd_sr_estado() == chiaki_render::gpu_sink::amd_sr::EstadoSr::Activa
+            }),
             vsr_badge_wanted,
             video_size: self.presenter.as_ref().map(|p| p.size()).unwrap_or((0, 0)),
             overlay,

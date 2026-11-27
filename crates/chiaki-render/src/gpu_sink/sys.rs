@@ -971,8 +971,18 @@ pub fn draw_and_present(
         ZoomMode::Stretch => (0.0f32, 0.0f32, ww, wh),
         ZoomMode::Fit => {
             let scale = (ww / vw).min(wh / vh);
+            // Apenas mayor que 1:1 (p. ej. la salida de la superresolución AMD, que ya tiene
+            // el tamaño de la ventana): 1:1 exacto y en píxeles enteros, para que el muestreo
+            // no mezcle vecinos.
+            let exacto = (1.0..1.005).contains(&scale);
+            let scale = if exacto { 1.0 } else { scale };
             let (w, h) = (vw * scale, vh * scale);
-            ((ww - w) / 2.0, (wh - h) / 2.0, w, h)
+            let (x, y) = ((ww - w) / 2.0, (wh - h) / 2.0);
+            if exacto {
+                (x.floor(), y.floor(), w, h)
+            } else {
+                (x, y, w, h)
+            }
         }
         ZoomMode::Zoom => {
             let scale = if zoom_factor > 1.0 {

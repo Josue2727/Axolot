@@ -241,12 +241,15 @@ pub fn debug_line(text: &str) -> gpui::AnyElement {
         .into_any_element()
 }
 
-/// VSR-Badge oben rechts: „● NVIDIA VSR · 2x" (grün) solange VSR aktiv.
+/// VSR-Badge oben rechts: „● NVIDIA VSR · 2x" (grün) solange VSR aktiv
+/// (Extra: „● AMD VideoSR" mit der superresolución AMD).
 pub fn vsr_badge(snap: &StreamSnapshot) -> Option<gpui::AnyElement> {
-    if !snap.vsr_active || !snap.vsr_badge_wanted {
+    if !(snap.vsr_active || snap.amd_sr_active) || !snap.vsr_badge_wanted {
         return None;
     }
-    let label = if snap.vsr_scale > 100 {
+    let label = if !snap.vsr_active {
+        "● AMD VideoSR".to_string()
+    } else if snap.vsr_scale > 100 {
         format!("● NVIDIA VSR · {}x", snap.vsr_scale / 100)
     } else {
         "● NVIDIA VSR".to_string()
