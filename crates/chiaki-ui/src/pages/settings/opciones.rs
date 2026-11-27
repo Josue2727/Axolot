@@ -32,6 +32,7 @@ struct Valores {
     fuerza: i64,
     clip_sonido: bool,
     clip_sonido_tipo: String,
+    clip_sonido_nombre: String,
     carpeta: String,
     clip_nombre: bool,
     retencion: i64,
@@ -59,6 +60,7 @@ fn valores(shell: &AppShell) -> Valores {
         fuerza: s.plus_vibracion_fuerza().clamp(0, 200),
         clip_sonido: s.plus_clip_sonido(),
         clip_sonido_tipo: s.plus_clip_sonido_tipo(),
+        clip_sonido_nombre: s.plus_clip_sonido_nombre(),
         carpeta: s.plus_clips_carpeta(),
         clip_nombre: s.plus_clip_nombre(),
         retencion: s.plus_clips_retencion().clamp(0, 365),
@@ -311,17 +313,32 @@ pub(super) fn clips(shell: &AppShell, sec: &mut Section) {
         v.clip_sonido,
         |on, s| s.set_plus_clip_sonido(on),
     ));
-    let elegido = Sonido::de(&v.clip_sonido_tipo);
+    let hay_propio = chiaki_plus::clips::hay_propio();
+    let mut sonidos: Vec<SelectOption> = Sonido::TODOS
+        .into_iter()
+        .map(|s| SelectOption::new(s.id(), chiaki_i18n::t(s.clave_nombre())))
+        .collect();
+    if hay_propio {
+        let nombre = v.clip_sonido_nombre.trim();
+        let etiqueta = if nombre.is_empty() {
+            t!("settings.extras.clip_sound_custom").to_owned()
+        } else {
+            t!("settings.extras.clip_sound_custom_named", name = nombre)
+        };
+        sonidos.push(SelectOption::new(Sonido::Propio.id(), etiqueta));
+    }
+    // Si el propio ya no está, suena (y se marca) Burbuja.
+    let elegido = match Sonido::de(&v.clip_sonido_tipo) {
+        Sonido::Propio if !hay_propio => Sonido::Burbuja,
+        s => s,
+    };
     sec.push(select_row(
         "plus-clip-sonido-tipo",
         t!("settings.extras.clip_sound_kind"),
         Some(t!("settings.extras.clip_sound_kind_desc")),
-        "clip sonido sound destello burbuja cristal flash bubble crystal",
+        "clip sonido sound destello burbuja cristal flash bubble crystal propio tuyo own custom",
         v.clip_sonido,
-        Sonido::TODOS
-            .into_iter()
-            .map(|s| SelectOption::new(s.id(), chiaki_i18n::t(s.clave_nombre())))
-            .collect(),
+        sonidos,
         elegido.id(),
         |valor, s| {
             s.set_plus_clip_sonido_tipo(valor.to_owned());
@@ -346,6 +363,20 @@ pub(super) fn clips(shell: &AppShell, sec: &mut Section) {
                 .plus_clip_sonido_tipo();
             Sonido::de(&tipo).sonar();
         },
+    ));
+    sec.push(action_row(
+        "plus-clip-sonido-propio",
+        t!("settings.extras.clip_sound_pick"),
+        Some(if hay_ffmpeg() {
+            t!("settings.extras.clip_sound_pick_desc")
+        } else {
+            t!("settings.extras.clip_sound_pick_desc_wav")
+        }),
+        "clip sonido sound propio tuyo own custom wav mp3 ogg archivo file elegir cambiar change medal",
+        v.clip_sonido,
+        t!("settings.extras.clip_sound_pick_button"),
+        false,
+        elegir_sonido,
     ));
 
     let propia = !v.carpeta.trim().is_empty();
@@ -418,6 +449,61 @@ fn guardar(shell: &mut AppShell, cx: &mut Context<AppShell>, f: impl FnOnce(&mut
         tracing::warn!("ajustes: no se pudo guardar: {e}");
     }
     cx.notify();
+}
+
+/// ¿Hay ffmpeg para convertir MP3/OGG? (se mira una vez).
+fn hay_ffmpeg() -> bool {
+    static HAY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HAY.get_or_init(|| chiaki_plus::vertical::ffmpeg().is_some())
+}
+
+/// Abre el selector de archivos, guarda una copia del sonido elegido y lo suena.
+fn elegir_sonido(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    let rx = cx.prompt_for_paths(PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt: Some(t!("settings.extras.clip_sound_pick_prompt").into()),
+    });
+    cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
+        let Ok(Ok(Some(mut rutas))) = rx.await else {
+            return;
+        };
+        let Some(ruta) = rutas.pop() else {
+            return;
+        };
+        let nombre = ruta
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        // ffmpeg puede tardar un poco: fuera del hilo de la interfaz.
+        let resultado = cx
+            .background_executor()
+            .spawn(async move { chiaki_plus::clips::poner_propio(&ruta) })
+            .await;
+        let _ = this.update(cx, |shell, cx| match resultado {
+            Ok(()) => {
+                guardar(shell, cx, |s| {
+                    s.set_plus_clip_sonido_tipo(Sonido::Propio.id().to_owned());
+                    s.set_plus_clip_sonido_nombre(nombre.clone());
+                });
+                Sonido::Propio.sonar();
+                shell.push_toast(
+                    ToastData::new(ToastKind::Success, t!("settings.extras.clip_sound_kind"))
+                        .message(t!("settings.extras.clip_sound_set", name = nombre)),
+                    cx,
+                );
+            }
+            Err(e) => {
+                shell.push_toast(
+                    ToastData::new(ToastKind::Danger, t!("settings.extras.clip_sound_failed"))
+                        .message(e.texto()),
+                    cx,
+                );
+            }
+        });
+    })
+    .detach();
 }
 
 /// Abre el selector de carpetas de Windows y guarda la elegida.

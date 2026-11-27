@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Extra: lo que pasa con cada clip guardado (Ajustes → Extras → Grabación).
 //!
-//! - Un sonido corto al guardarlo (tres a elegir, hechos con SoundCraft; ver
-//!   `assets/sonidos/LEEME.md`).
+//! - Un sonido corto al guardarlo: uno de los tres hechos con SoundCraft (ver
+//!   `assets/sonidos/LEEME.md`; Burbuja de entrada) o uno tuyo ([`poner_propio`]).
 //! - Moverlo a la carpeta de clips elegida.
 //! - Nombrarlo con el juego y la fecha (`Astro Bot 2026-11-27 18-30-05.mp4`).
 //! - Mandar a la Papelera los clips de Axolot con más de N días.
 //!
-//! Todo apagado de entrada. Los ajustes se leen en el momento de guardar cada clip, así
-//! que vale lo último que elegiste (también en el visor de capturadora).
+//! El sonido viene encendido; lo demás, apagado. Los ajustes se leen en el momento de guardar
+//! cada clip, así que vale lo último que elegiste (también en el visor de capturadora).
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -20,13 +20,19 @@ pub enum Sonido {
     Destello,
     Burbuja,
     Cristal,
+    /// El que eligió el usuario (la copia está en [`archivo_propio`]).
+    Propio,
 }
 
 const DESTELLO: &[u8] = include_bytes!("../assets/sonidos/clip-destello.wav");
 const BURBUJA: &[u8] = include_bytes!("../assets/sonidos/clip-burbuja.wav");
 const CRISTAL: &[u8] = include_bytes!("../assets/sonidos/clip-cristal.wav");
 
+/// El sonido propio que se mandó a sonar: tiene que seguir vivo mientras suena.
+static SONANDO: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+
 impl Sonido {
+    /// Los que trae Axolot.
     pub const TODOS: [Sonido; 3] = [Sonido::Destello, Sonido::Burbuja, Sonido::Cristal];
 
     /// Lo que se guarda en los ajustes.
@@ -35,6 +41,7 @@ impl Sonido {
             Sonido::Destello => "destello",
             Sonido::Burbuja => "burbuja",
             Sonido::Cristal => "cristal",
+            Sonido::Propio => "propio",
         }
     }
 
@@ -44,21 +51,27 @@ impl Sonido {
             Sonido::Destello => "settings.extras.clip_sound_flash",
             Sonido::Burbuja => "settings.extras.clip_sound_bubble",
             Sonido::Cristal => "settings.extras.clip_sound_crystal",
+            Sonido::Propio => "settings.extras.clip_sound_custom",
         }
     }
 
-    /// El de los ajustes (Destello si está vacío o es desconocido).
+    /// El de los ajustes (Burbuja si está vacío o es desconocido).
     pub fn de(id: &str) -> Sonido {
+        let id = id.trim();
+        if id == Sonido::Propio.id() {
+            return Sonido::Propio;
+        }
         Sonido::TODOS
             .into_iter()
-            .find(|s| s.id() == id.trim())
-            .unwrap_or(Sonido::Destello)
+            .find(|s| s.id() == id)
+            .unwrap_or(Sonido::Burbuja)
     }
 
-    fn wav(self) -> &'static [u8] {
+    /// El WAV que trae Axolot (el propio, si falta, suena como Burbuja).
+    fn incluido(self) -> &'static [u8] {
         match self {
             Sonido::Destello => DESTELLO,
-            Sonido::Burbuja => BURBUJA,
+            Sonido::Burbuja | Sonido::Propio => BURBUJA,
             Sonido::Cristal => CRISTAL,
         }
     }
@@ -68,9 +81,25 @@ impl Sonido {
         use windows::core::PCWSTR;
         use windows::Win32::Foundation::HMODULE;
         use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
-        let datos = self.wav();
-        // SAFETY: con SND_MEMORY el primer argumento apunta a un WAV en memoria; es estático,
-        // así que sigue vivo mientras suena (SND_ASYNC).
+        let mut sonando = SONANDO.lock().unwrap_or_else(|e| e.into_inner());
+        let propio = (self == Sonido::Propio)
+            .then(|| std::fs::read(archivo_propio()).ok())
+            .flatten()
+            .filter(|d| es_wav(d));
+        if self == Sonido::Propio && propio.is_none() {
+            tracing::warn!("plus: falta el sonido propio del clip; suena Burbuja");
+        }
+        let datos: &[u8] = match propio {
+            Some(d) => {
+                // El anterior se suelta abajo: antes hay que callarlo.
+                callar();
+                sonando.insert(d).as_slice()
+            }
+            None => self.incluido(),
+        };
+        // SAFETY: con SND_MEMORY el primer argumento apunta a un WAV en memoria. Los incluidos
+        // son estáticos y el propio queda en `SONANDO` hasta que se calla para cambiarlo, así
+        // que sigue vivo mientras suena (SND_ASYNC).
         let ok = unsafe {
             PlaySoundW(
                 PCWSTR(datos.as_ptr().cast()),
@@ -82,6 +111,156 @@ impl Sonido {
             tracing::warn!("plus: no se pudo sonar el aviso del clip");
         }
     }
+}
+
+/// Corta el sonido que esté sonando en este proceso.
+fn callar() {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::HMODULE;
+    use windows::Win32::Media::Audio::{PlaySoundW, SND_FLAGS};
+    // SAFETY: sin sonido (NULL) PlaySound solo detiene el que esté sonando.
+    unsafe {
+        let _ = PlaySoundW(PCWSTR::null(), HMODULE::default(), SND_FLAGS(0));
+    }
+}
+
+/// Dónde queda la copia del sonido propio (en la carpeta de datos de Axolot).
+pub fn archivo_propio() -> PathBuf {
+    crate::carpeta_datos().join("sonido-clip.wav")
+}
+
+/// ¿Hay un sonido propio guardado?
+pub fn hay_propio() -> bool {
+    archivo_propio().is_file()
+}
+
+/// Un WAV de hasta este tamaño se usa tal cual; si pesa más, se recorta con ffmpeg.
+pub const WAV_MAX: u64 = 5 * 1024 * 1024;
+/// Segundos que se guardan al convertir con ffmpeg.
+pub const SEGUNDOS_MAX: u32 = 5;
+/// Más grande que esto ni se intenta (un video largo, por ejemplo).
+const ORIGEN_MAX: u64 = 2 * 1024 * 1024 * 1024;
+
+/// Por qué no se pudo usar un sonido propio.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ErrorSonido {
+    /// No es WAV y no hay ffmpeg para convertirlo.
+    SinFfmpeg,
+    /// Demasiado grande (y sin ffmpeg para recortarlo).
+    Grande,
+    /// ffmpeg no encontró audio que leer.
+    NoEsAudio,
+    /// No se pudo leer o escribir el archivo.
+    Archivo(String),
+}
+
+impl ErrorSonido {
+    /// El texto para el aviso.
+    pub fn texto(&self) -> String {
+        match self {
+            ErrorSonido::SinFfmpeg => {
+                chiaki_i18n::t!("settings.extras.clip_sound_err_no_ffmpeg").to_owned()
+            }
+            ErrorSonido::Grande => chiaki_i18n::t!("settings.extras.clip_sound_err_big").to_owned(),
+            ErrorSonido::NoEsAudio => {
+                chiaki_i18n::t!("settings.extras.clip_sound_err_not_audio").to_owned()
+            }
+            ErrorSonido::Archivo(e) => {
+                chiaki_i18n::t!("settings.extras.clip_sound_err_file", error = e)
+            }
+        }
+    }
+}
+
+/// ¿Empieza como un WAV (`RIFF….WAVE`)?
+pub fn es_wav(datos: &[u8]) -> bool {
+    datos.len() >= 12 && &datos[..4] == b"RIFF" && &datos[8..12] == b"WAVE"
+}
+
+/// Usa `origen` como sonido del clip. Un WAV de hasta 5 MB se copia tal cual; lo demás (MP3,
+/// OGG, M4A, el audio de un video o un WAV grande) se convierte con ffmpeg, solo los primeros
+/// 5 segundos. Se guarda una copia, así que el original se puede mover o borrar.
+///
+/// Con ffmpeg puede tardar: llamarlo fuera del hilo de la interfaz.
+pub fn poner_propio(origen: &Path) -> Result<(), ErrorSonido> {
+    let ffmpeg = crate::vertical::ffmpeg();
+    preparar(origen, &archivo_propio(), ffmpeg.as_deref())?;
+    tracing::info!(
+        "plus: sonido propio del clip guardado ({})",
+        if ffmpeg.is_some() {
+            "con ffmpeg disponible"
+        } else {
+            "sin ffmpeg"
+        }
+    );
+    Ok(())
+}
+
+fn preparar(origen: &Path, destino: &Path, ffmpeg: Option<&Path>) -> Result<(), ErrorSonido> {
+    use std::io::Read;
+    let io = |e: std::io::Error| ErrorSonido::Archivo(e.to_string());
+    let tam = std::fs::metadata(origen).map_err(io)?.len();
+    if tam > ORIGEN_MAX {
+        return Err(ErrorSonido::Grande);
+    }
+    let mut cabecera = Vec::with_capacity(12);
+    std::fs::File::open(origen)
+        .map_err(io)?
+        .take(12)
+        .read_to_end(&mut cabecera)
+        .map_err(io)?;
+    let wav = es_wav(&cabecera);
+    if let Some(d) = destino.parent() {
+        std::fs::create_dir_all(d).map_err(io)?;
+    }
+    // Primero a un temporal: si algo falla, el sonido de antes sigue como estaba.
+    let temporal = destino.with_extension("nuevo.wav");
+    if wav && tam <= WAV_MAX {
+        std::fs::copy(origen, &temporal).map_err(io)?;
+    } else {
+        let Some(ffmpeg) = ffmpeg else {
+            return Err(if wav {
+                ErrorSonido::Grande
+            } else {
+                ErrorSonido::SinFfmpeg
+            });
+        };
+        convertir(ffmpeg, origen, &temporal)?;
+    }
+    std::fs::rename(&temporal, destino).map_err(|e| {
+        let _ = std::fs::remove_file(&temporal);
+        io(e)
+    })
+}
+
+/// Pasa `origen` a WAV PCM de 16 bits con ffmpeg (los primeros [`SEGUNDOS_MAX`] segundos).
+fn convertir(ffmpeg: &Path, origen: &Path, destino: &Path) -> Result<(), ErrorSonido> {
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    const SIN_VENTANA: u32 = 0x0800_0000;
+    let salida = Command::new(ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i"])
+        .arg(origen)
+        .args(["-vn", "-map_metadata", "-1", "-t"])
+        .arg(SEGUNDOS_MAX.to_string())
+        .args(["-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", "-f", "wav"])
+        .arg(destino)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .creation_flags(SIN_VENTANA)
+        .output()
+        .map_err(|e| ErrorSonido::Archivo(e.to_string()))?;
+    // Un WAV sin muestras es solo la cabecera (44 bytes).
+    let con_audio = std::fs::metadata(destino).is_ok_and(|m| m.len() > 44);
+    if !salida.status.success() || !con_audio {
+        let _ = std::fs::remove_file(destino);
+        let error = String::from_utf8_lossy(&salida.stderr);
+        let ultima = error.lines().last().unwrap_or("").trim();
+        tracing::warn!("plus: ffmpeg no pudo convertir el sonido del clip: {ultima}");
+        return Err(ErrorSonido::NoEsAudio);
+    }
+    Ok(())
 }
 
 /// Las opciones de clips de los ajustes.
@@ -372,15 +551,110 @@ mod tests {
 
     #[test]
     fn sonidos_validos() {
-        assert_eq!(Sonido::de(""), Sonido::Destello);
-        assert_eq!(Sonido::de("burbuja"), Sonido::Burbuja);
-        assert_eq!(Sonido::de("raro"), Sonido::Destello);
+        // Burbuja es el de entrada (lo eligió él).
+        assert_eq!(Sonido::de(""), Sonido::Burbuja);
+        assert_eq!(Sonido::de("destello"), Sonido::Destello);
+        assert_eq!(Sonido::de(" propio "), Sonido::Propio);
+        assert_eq!(Sonido::de("raro"), Sonido::Burbuja);
         for s in Sonido::TODOS {
-            let w = s.wav();
-            assert_eq!(&w[..4], b"RIFF");
-            assert_eq!(&w[8..12], b"WAVE");
+            let w = s.incluido();
+            assert!(es_wav(w), "{} no es WAV", s.id());
             assert!(w.len() < 200_000, "{} pesa demasiado", s.id());
         }
+        assert_eq!(Sonido::Propio.incluido(), BURBUJA);
+        assert!(!es_wav(b"ID3\x04\0\0\0\0\0\0\0\0"));
+        assert!(!es_wav(b"RIFF"));
+    }
+
+    fn carpeta_de_prueba(nombre: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("axolot-{nombre}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn sonido_propio_sin_ffmpeg() {
+        let dir = carpeta_de_prueba("sonido");
+        let destino = dir.join("datos").join("sonido-clip.wav");
+        // Un WAV chico se copia tal cual (y crea la carpeta).
+        let wav = dir.join("mio.wav");
+        std::fs::write(&wav, CRISTAL).unwrap();
+        preparar(&wav, &destino, None).unwrap();
+        assert_eq!(std::fs::read(&destino).unwrap(), CRISTAL);
+        // Sin ffmpeg: un MP3 no se puede y el sonido de antes sigue.
+        let mp3 = dir.join("mio.mp3");
+        std::fs::write(&mp3, b"ID3\x04\0\0\0\0\0\0 no es un wav").unwrap();
+        assert_eq!(preparar(&mp3, &destino, None), Err(ErrorSonido::SinFfmpeg));
+        // Ni un WAV de más de 5 MB.
+        let grande = dir.join("grande.wav");
+        let mut g = CRISTAL.to_vec();
+        g.resize(WAV_MAX as usize + 1, 0);
+        std::fs::write(&grande, g).unwrap();
+        assert_eq!(preparar(&grande, &destino, None), Err(ErrorSonido::Grande));
+        assert_eq!(std::fs::read(&destino).unwrap(), CRISTAL);
+        // Uno que no existe.
+        assert!(matches!(
+            preparar(&dir.join("no.wav"), &destino, None),
+            Err(ErrorSonido::Archivo(_))
+        ));
+        // No quedan temporales.
+        let sobras: Vec<_> = std::fs::read_dir(dir.join("datos")).unwrap().collect();
+        assert_eq!(sobras.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[ignore = "necesita ffmpeg (ShareX, File Converter o el PATH)"]
+    fn sonido_propio_con_ffmpeg() {
+        let ffmpeg = crate::vertical::ffmpeg().expect("sin ffmpeg");
+        let dir = carpeta_de_prueba("sonido-ffmpeg");
+        let destino = dir.join("sonido-clip.wav");
+        // Un MP3 de verdad (hecho con el mismo ffmpeg) se convierte a WAV.
+        let wav = dir.join("origen.wav");
+        std::fs::write(&wav, BURBUJA).unwrap();
+        let mp3 = dir.join("origen.mp3");
+        let ok = std::process::Command::new(&ffmpeg)
+            .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+            .arg(&wav)
+            .arg(&mp3)
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        preparar(&mp3, &destino, Some(&ffmpeg)).unwrap();
+        let hecho = std::fs::read(&destino).unwrap();
+        assert!(es_wav(&hecho));
+        // Un WAV largo se recorta a 5 s: 48 000 × 2 canales × 2 bytes × 5 s + cabecera.
+        let largo = dir.join("largo.wav");
+        let ok = std::process::Command::new(&ffmpeg)
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+            ])
+            .arg("sine=frequency=440:duration=40")
+            .args(["-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le"])
+            .arg(&largo)
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        assert!(std::fs::metadata(&largo).unwrap().len() > WAV_MAX);
+        preparar(&largo, &destino, Some(&ffmpeg)).unwrap();
+        let tam = std::fs::metadata(&destino).unwrap().len();
+        assert!((960_000..1_000_000).contains(&tam), "pesa {tam}");
+        // Algo que no es audio: error y el de antes sigue.
+        let texto = dir.join("nota.txt");
+        std::fs::write(&texto, "hola").unwrap();
+        assert_eq!(
+            preparar(&texto, &destino, Some(&ffmpeg)),
+            Err(ErrorSonido::NoEsAudio)
+        );
+        assert_eq!(std::fs::metadata(&destino).unwrap().len(), tam);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
