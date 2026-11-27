@@ -455,9 +455,8 @@ pub(crate) fn select_row(
 pub(crate) fn button_combo_names() -> Vec<String> {
     let mut names = vec![t!("settings.not_used").to_string()];
     for bit in 0..16u32 {
-        names.push(
-            chiaki_settings::settings::controller_button_name(1 << bit).to_string(),
-        );
+        // Solo la etiqueta se traduce: el valor del select es el índice.
+        names.push(controls::button_label(1 << bit).to_string());
     }
     names
 }
