@@ -1,0 +1,18 @@
+[package]
+name = "chiaki-nvidia"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "GPU para Axolot: elegir la GPU de alto rendimiento, RTX Video (superresolución y HDR del driver NVIDIA en el procesador de video D3D11) y estado HDR de cada monitor"
+
+[dependencies]
+tracing.workspace = true
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Devices_Display",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+] }

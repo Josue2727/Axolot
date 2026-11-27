@@ -48,7 +48,7 @@ an official app (see [Disclaimer](#disclaimer)).
 |---|---|
 | **Capture-card viewer** | Shows a USB HDMI capture card in a low-latency window, with a quick menu (Tab, or Select + RB on a controller). The menu, notices and stats are only visible to you: they never show up in OBS or Discord. |
 | **AMD smoothness (F6)** | On AMD Radeon cards, AMD FRC adds in-between frames in the capture-card viewer, so 30 fps games look like 60 and 60 like 120. It costs half a frame of delay and is off by default. |
-| **Sharper, truer picture** | In Remote Play, Radeon cards can upscale the stream with AMD VideoSR, and NVIDIA RTX cards with NVIDIA VSR. The capture-card viewer has AMD FidelityFX CAS sharpening (F5). Both viewers get correct chroma placement and smooth scaling. |
+| **Sharper, truer picture** | On a 1440p or 4K screen, Radeon cards can upscale the stream with AMD VideoSR, and GeForce RTX cards can upscale Remote Play and the capture card with **NVIDIA RTX Video Super Resolution** (F7 in the viewer) and turn them into HDR with **RTX Video HDR** (F8), using only the driver. The capture-card viewer has AMD FidelityFX CAS sharpening (F5). Both viewers get correct chroma placement and smooth scaling. See [docs/NVIDIA.md](docs/NVIDIA.md). |
 | **Controller mode** | While you watch the capture card, the controller on your PC reaches the console through Remote Play with the video turned off. |
 | **Clips and recording** | F9 saves the last 15 s to 5 min, and you can record the whole session. Each clip and reaction also marks a chapter in the recording. Everything here is optional and needs OBS. |
 | **Versions for social media** | Each clip can also get a vertical 1080×1920 version for TikTok, Reels and Shorts, a YouTube version, and local subtitles with whisper.cpp. Off by default. |
@@ -173,7 +173,9 @@ or a front-panel port.
 - Start with **1080p, 60 fps, HEVC**. If the picture breaks up, lower the bitrate before the
   resolution.
 - The «Sharpness (FSR-style)» option in Extras is almost free on the GPU.
-- Playing 1080p on a bigger screen with a Radeon? Turn on **Settings → Video → AMD VideoSR**.
+- Playing 1080p on a bigger screen? The PS5 streams at most 1080p, so upscale it on the PC: with a
+  Radeon, **Settings → Video → AMD VideoSR**; with a GeForce RTX, **Settings → Video → NVIDIA RTX
+  Video Super Resolution** (and RTX Video HDR on an HDR screen). See [docs/NVIDIA.md](docs/NVIDIA.md).
 
 **Capture-card viewer keys**
 
@@ -185,6 +187,7 @@ or a front-panel port.
 | F3 | Clean mode (no notices) | F12 / Select + LB | Screenshot, also copied for Discord |
 | F4 | Private stats | M, + / − | Mute, volume |
 | F5 | AMD CAS sharpness | Ctrl + Q | Quit |
+| F7 | NVIDIA RTX Video (upscaling) | F8 | NVIDIA RTX Video HDR |
 
 **Recording without filling your disk**
 - By default only clips are saved, and they live in memory until you press F9.
@@ -263,9 +266,9 @@ are welcome and will be read, but answers can take a while. Bug reports with the
   `crates/chiaki-plus/assets/sonidos`.
 - **AMD**: FidelityFX CAS (MIT, notice kept in the shaders) and the AMF runtime from the
   Adrenalin driver (headers MIT).
-- **NVIDIA**: RTX Video Super Resolution, from chiaki-rust.
-- [**PEPE5918**](https://github.com/PEPE5918): lent their NVIDIA setup to test and improve
-  picture quality on NVIDIA GPUs.
+- **NVIDIA**: RTX Video Super Resolution and RTX Video HDR through the driver (the Direct3D 11
+  video processor extension that VLC, mpv and Chrome also use); NVIDIA VSR with Maxine, from
+  chiaki-rust.
 - [OBS Studio](https://obsproject.com/) and obs-websocket, [FFmpeg](https://ffmpeg.org/),
   [SDL](https://libsdl.org/), [Opus](https://opus-codec.org/) and
   [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (not bundled).

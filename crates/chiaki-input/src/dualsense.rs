@@ -751,8 +751,11 @@ impl DualSenseDevice {
             }
         }
         let n = self.dev.write(&report)?;
-        if n != report.len() {
-            tracing::warn!("Output report only partially written: {n}/{}", report.len());
+        // Extra: solo si se escribió MENOS. Por USB, Windows rellena el reporte de 48 bytes hasta
+        // el tamaño del reporte del DualSense (64) y devuelve 64: no es un error, y llenaba el log
+        // (cientos de líneas por minuto con vibración y luces).
+        if n < report.len() {
+            tracing::warn!("Output-Report unvollständig geschrieben: {n}/{}", report.len());
         }
         Ok(())
     }
@@ -1036,17 +1039,26 @@ impl DeviceCore {
 /// Manager für alle nativen Sony-Pads (Ersatz für den SDL-hidapi-Teil von
 /// `ControllerManager` unter Windows).
 pub struct DualSenseManager {
-    api: Arc<HidApi>,
+    // Extra: con Mutex para poder volver a listar los dispositivos (refresh_devices).
+    api: Arc<Mutex<HidApi>>,
     devices: Arc<Mutex<Vec<ManagedDevice>>>,
     running: Arc<AtomicBool>,
+    /// Extra: cuándo se volvió a listar por última vez.
+    listado: Arc<Mutex<Option<std::time::Instant>>>,
 }
+
+/// Extra: cada cuánto se vuelven a buscar mandos de Sony mientras no haya ninguno abierto. Antes
+/// solo se buscaban al abrir Axolot: un mando encendido o conectado después (o que no apareció en
+/// ese instante, como un DualSense Edge por USB en una prueba) no se usaba nunca.
+const RELISTAR: std::time::Duration = std::time::Duration::from_secs(2);
 
 impl DualSenseManager {
     pub fn new() -> Result<Self, NativeError> {
         Ok(DualSenseManager {
-            api: Arc::new(HidApi::new()?),
+            api: Arc::new(Mutex::new(HidApi::new()?)),
             devices: Arc::new(Mutex::new(Vec::new())),
             running: Arc::new(AtomicBool::new(false)),
+            listado: Arc::new(Mutex::new(Some(std::time::Instant::now()))),
         })
     }
 
@@ -1056,11 +1068,27 @@ impl DualSenseManager {
             .iter()
             .map(|d| d.dev.info.path.clone())
             .collect();
-        for info in self.api.device_list().filter_map(SonyDeviceInfo::from_hid) {
+        // Extra: volver a listar cada RELISTAR mientras no haya ningún mando abierto (mandos
+        // encendidos o conectados después). Con uno abierto no se lista: listar tarda unos ms y
+        // frenaría la lectura del mando mientras se juega.
+        let mut api = self.api.lock().expect("hidapi poisoned");
+        if devices.is_empty() {
+            let mut listado = self.listado.lock().expect("ds listado poisoned");
+            if listado.is_none_or(|t| t.elapsed() >= RELISTAR) {
+                if let Err(e) = api.refresh_devices() {
+                    tracing::debug!("hidapi: no se pudo volver a listar: {e}");
+                }
+                *listado = Some(std::time::Instant::now());
+            }
+        }
+        let api = &*api;
+        let nuevos: Vec<SonyDeviceInfo> =
+            api.device_list().filter_map(SonyDeviceInfo::from_hid).collect();
+        for info in nuevos {
             if open_paths.contains(&info.path) {
                 continue;
             }
-            match DualSenseDevice::open(&self.api, &info) {
+            match DualSenseDevice::open(api, &info) {
                 Ok(dev) => {
                     let device_id = info.device_id();
                     let gamepad_info = info.gamepad_info();
@@ -1144,6 +1172,7 @@ impl DualSenseManager {
             api: Arc::clone(&self.api),
             devices: Arc::clone(&self.devices),
             running: Arc::clone(&self.running),
+            listado: Arc::clone(&self.listado), // Extra
         };
         let callback = Arc::new(callback);
         std::thread::Builder::new()

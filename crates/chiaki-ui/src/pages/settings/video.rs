@@ -83,7 +83,7 @@ pub(crate) fn sections(
     ));
     // Custom-Auflösung: nur bei window_type = Custom Resolution wirksam —
     // dann nutzt das Connect-Video-Profil width/height statt des Presets
-    // (geklemt 360p..4K, gerade Maße; siehe backend::sessions).
+    // (geklemt 360p..1080p — Extra: mehr streamt die PS5 nicht —, gerade Maße; siehe backend::sessions).
     window.push(text_row(
         "video-custom-width",
         t!("settings.video.custom_width"),
@@ -321,6 +321,34 @@ pub(crate) fn sections(
     let vsr = s.nv_vsr_enabled();
     let amd_sr = s.amd_vsr_enabled();
     let mut vsr_section = Section::new(t!("settings.video.section_vsr"));
+    // Extra: qué GPU usa Axolot y qué tiene (calculado una vez por proceso), y RTX Video del
+    // driver NVIDIA antes que AMD y Maxine.
+    let gpu = chiaki_nvidia::resumen::resumen();
+    vsr_section.push(info_row(
+        &gpu_en_uso(gpu),
+        "gpu graphics card tarjeta grafica gráfica nvidia amd intel driver integrada",
+    ));
+    let rtx_vsr = s.nv_rtx_vsr_enabled();
+    let rtx_hdr = s.nv_rtx_hdr_enabled();
+    vsr_section.push(toggle_row_with(
+        "video-nv-rtx-vsr",
+        t!("settings.video.rtx_vsr"),
+        Some(t!("settings.video.rtx_vsr_desc")),
+        "rtx video super resolution vsr nvidia ai upscale 4k escalado nitido nítido superresolucion superresolución",
+        true,
+        rtx_vsr,
+        |v, s| s.set_nv_rtx_vsr_enabled(v),
+    ));
+    vsr_section.push(toggle_row_with(
+        "video-nv-rtx-hdr",
+        t!("settings.video.rtx_hdr"),
+        Some(t!("settings.video.rtx_hdr_desc")),
+        "rtx video hdr truehdr nvidia sdr brillo",
+        true,
+        rtx_hdr,
+        |v, s| s.set_nv_rtx_hdr_enabled(v),
+    ));
+    vsr_section.push(info_row(&estado_rtx(gpu), "rtx status estado nvidia driver listo"));
     vsr_section.push(toggle_row(
         "video-amd-vsr",
         t!("settings.video.amd_sr"),
@@ -329,6 +357,7 @@ pub(crate) fn sections(
         true,
         amd_sr,
     ));
+    vsr_section.push(info_row(&estado_amd(gpu), "amd status estado radeon listo")); // Extra
     vsr_section.push(toggle_row(
         "video-nv-vsr",
         t!("settings.video.vsr"),
@@ -405,7 +434,7 @@ pub(crate) fn sections(
         t!("settings.video.vsr_badge"),
         Some(t!("settings.video.vsr_badge_desc")),
         "vsr badge indicator overlay hud insignia indicador",
-        vsr || amd_sr,
+        vsr || amd_sr || rtx_vsr || rtx_hdr, // Extra: RTX Video
         s.show_vsr_badge(),
     ));
     vsr_section.push(super::info_row(
@@ -1750,6 +1779,43 @@ fn focus_for(cx: &mut gpui::Context<AppShell>, name: &str) -> gpui::FocusHandle 
         "video-custom-height" => state.custom_height_focus.clone(),
         "video-nv-vsr-sdk-path" => state.vsr_path_focus.clone(),
         _ => state.search_focus.clone(),
+    }
+}
+
+/// Extra: «Axolot usa: NVIDIA GeForce RTX 5070 Ti (driver 621.40). Sin usar: AMD Radeon…».
+fn gpu_en_uso(r: &chiaki_nvidia::resumen::Resumen) -> String {
+    let Some(g) = &r.gpu else {
+        return t!("settings.video.gpu_ninguna").to_owned();
+    };
+    let mut texto = t!("settings.video.gpu_en_uso", gpu = g.nombre, driver = g.driver());
+    if !r.otras.is_empty() {
+        let otras: Vec<&str> = r.otras.iter().map(|o| o.nombre.as_str()).collect();
+        texto.push(' ');
+        texto.push_str(&t!("settings.video.gpu_otras", gpus = otras.join(", ")));
+    }
+    texto
+}
+
+/// Extra: qué pasa con RTX Video en esta PC y por qué.
+fn estado_rtx(r: &chiaki_nvidia::resumen::Resumen) -> String {
+    match &r.gpu {
+        None => t!("settings.video.rtx_status_no_nvidia", gpu = "—"),
+        Some(g) if !g.es_nvidia() => t!("settings.video.rtx_status_no_nvidia", gpu = g.nombre),
+        Some(_) if r.rtx_vsr() && r.vsr_actua == Some(false) => {
+            t!("settings.video.rtx_status_nvidia_app").to_owned()
+        }
+        Some(_) if r.rtx_vsr() && r.rtx_hdr() => t!("settings.video.rtx_status_ready").to_owned(),
+        Some(g) if r.rtx_vsr() => t!("settings.video.rtx_status_no_hdr", driver = g.driver()),
+        Some(g) => t!("settings.video.rtx_status_old_driver", driver = g.driver()),
+    }
+}
+
+/// Extra: si AMD VideoSR puede funcionar (solo cuando la GPU en uso es Radeon).
+fn estado_amd(r: &chiaki_nvidia::resumen::Resumen) -> String {
+    match &r.gpu {
+        Some(g) if g.es_amd() => t!("settings.video.amd_status_ready").to_owned(),
+        Some(g) => t!("settings.video.amd_status_no_amd", gpu = g.nombre),
+        None => t!("settings.video.amd_status_no_amd", gpu = "—"),
     }
 }
 

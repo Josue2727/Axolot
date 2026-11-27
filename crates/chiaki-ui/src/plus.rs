@@ -23,6 +23,36 @@ static REACCIONES: std::sync::Mutex<Option<chiaki_plus::reacciones::Reacciones>>
     std::sync::Mutex::new(None);
 static CONECTAR: OnceLock<String> = OnceLock::new();
 
+/// Extra: la primera vez (sin las claves guardadas) enciende RTX Video si la GPU en uso lo tiene:
+/// superresolución y HDR (el HDR solo actúa en un monitor con el HDR de Windows). Después manda lo
+/// que elija el usuario.
+///
+/// El resumen de la GPU se calcula siempre aquí, en el hilo principal y antes de crear la
+/// ventana (unas décimas de segundo, una vez por arranque), para no crear dispositivos D3D11 en
+/// paralelo con gpui. Luego queda en caché para Ajustes y las sesiones.
+pub fn ajustes_gpu_recomendados(s: &mut chiaki_settings::Settings) {
+    let r = chiaki_nvidia::resumen::resumen();
+    let falta_vsr = !s.has_key("settings/nv_rtx_vsr");
+    let falta_hdr = !s.has_key("settings/nv_rtx_hdr");
+    if !falta_vsr && !falta_hdr {
+        return;
+    }
+    if falta_vsr {
+        s.set_nv_rtx_vsr_enabled(r.rtx_vsr());
+    }
+    if falta_hdr {
+        s.set_nv_rtx_hdr_enabled(r.rtx_hdr());
+    }
+    tracing::info!(
+        "plus: ajustes de GPU recomendados: RTX Video superresolución {}, HDR {}",
+        s.nv_rtx_vsr_enabled(),
+        s.nv_rtx_hdr_enabled()
+    );
+    if let Err(e) = s.save() {
+        tracing::warn!("plus: no se pudieron guardar los ajustes de GPU: {e}");
+    }
+}
+
 /// `axolot --conectar <consola>`: al abrir, ir directo al stream de esa consola (acceso
 /// directo «Jugar PS5»). Vale el apodo registrado (PS5-123) o una IP.
 pub fn conectar_al_abrir(consola: String) {

@@ -24,45 +24,70 @@ impl ControllerHandle {
     /// führen NICHT zum Fehler (UI bleibt lauffähig).
     pub fn start(events: UiEventSender, poll_interval_ms: u64) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
-
-        let gamepad = match GamepadManager::new() {
-            Ok(m) => {
-                let events = events.clone();
-                // Callback läuft im Poll-Thread: Fn(GamepadEvent).
-                let handle = m.spawn_poll_thread(poll_interval_ms, move |ev| {
-                    events.send(UiEvent::Controller(ev));
-                });
-                // JoinHandle droppen = Thread detachiert; Stop läuft über
-                // stop_poll_thread() (der Thread hält seine eigenen Arc-Klone).
-                std::mem::forget(handle);
-                Some(m)
-            }
-            Err(err) => {
-                tracing::warn!("GamepadManager unavailable: {err}");
-                None
-            }
+        // Extra: los mandos se inician en otro hilo. Si un mando deja de responder (visto con
+        // un DualSense Edge por USB), SDL_Init y la lista HID de Windows se quedan esperando, y
+        // antes la ventana de Axolot no aparecía nunca. Ahora la app abre igual y los mandos se
+        // suman cuando terminan de iniciarse.
+        let handle = Self {
+            gamepad: Arc::new(Mutex::new(None)),
+            dualsense: Arc::new(Mutex::new(None)),
+            stop: Arc::clone(&stop),
         };
+        let h = handle.clone();
+        let iniciar = move || {
+            let gamepad = match GamepadManager::new() {
+                Ok(m) => {
+                    let events = events.clone();
+                    // Callback läuft im Poll-Thread: Fn(GamepadEvent).
+                    let handle = m.spawn_poll_thread(poll_interval_ms, move |ev| {
+                        events.send(UiEvent::Controller(ev));
+                    });
+                    // JoinHandle droppen = Thread detachiert; Stop läuft über
+                    // stop_poll_thread() (der Thread hält seine eigenen Arc-Klone).
+                    std::mem::forget(handle);
+                    Some(m)
+                }
+                Err(err) => {
+                    tracing::warn!("GamepadManager nicht verfügbar: {err}");
+                    None
+                }
+            };
 
-        let dualsense = match DualSenseManager::new() {
-            Ok(m) => {
-                let events = events.clone();
-                let handle = m.spawn_read_thread(poll_interval_ms, move |ev| {
-                    events.send(UiEvent::Controller(ev));
-                });
-                std::mem::forget(handle);
-                Some(m)
+            let dualsense = match DualSenseManager::new() {
+                Ok(m) => {
+                    let events = events.clone();
+                    let handle = m.spawn_read_thread(poll_interval_ms, move |ev| {
+                        events.send(UiEvent::Controller(ev));
+                    });
+                    std::mem::forget(handle);
+                    Some(m)
+                }
+                Err(err) => {
+                    tracing::warn!("DualSenseManager nicht verfügbar: {err}");
+                    None
+                }
+            };
+
+            if h.stop.load(Ordering::Relaxed) {
+                if let Some(gp) = gamepad.as_ref() {
+                    gp.stop_poll_thread();
+                }
+                if let Some(ds) = dualsense.as_ref() {
+                    ds.stop_read_thread();
+                }
+                return;
             }
-            Err(err) => {
-                tracing::warn!("DualSenseManager unavailable: {err}");
-                None
-            }
+            *h.gamepad.lock().unwrap_or_else(|e| e.into_inner()) = gamepad;
+            *h.dualsense.lock().unwrap_or_else(|e| e.into_inner()) = dualsense;
+            tracing::info!("mandos: listos");
         };
-
-        Self {
-            gamepad: Arc::new(Mutex::new(gamepad)),
-            dualsense: Arc::new(Mutex::new(dualsense)),
-            stop,
+        if let Err(e) = std::thread::Builder::new()
+            .name("chiaki-ui-mandos".into())
+            .spawn(iniciar)
+        {
+            tracing::warn!("mandos: no se pudo iniciar el hilo de mandos: {e}");
         }
+        handle
     }
 
     /// Geräteseite (UI: Controller-Liste).
