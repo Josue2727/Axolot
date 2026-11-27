@@ -88,8 +88,7 @@ Fuente: <https://github.com/SteamDeckHomebrew/decky-loader>.
 
 ### Serein (precedente propio)
 
-Extensiones Wasm con ABI v1 propio. Están en `D:\Herramientas\serein-extensiones`, con licencia
-MIT, y Serein es MIT OR Apache-2.0.
+Extensiones Wasm con ABI v1 propio, con licencia MIT; Serein es MIT OR Apache-2.0.
 
 - **Manifiesto.** Lleva `id`, `version`, `kind` (tema o plugin), `capabilities` y `actions`.
 - **Paquete `.serein-extension`.** Es un JSON con el manifiesto y los bytes del Wasm, con la
@@ -102,11 +101,6 @@ MIT, y Serein es MIT OR Apache-2.0.
     ejecutan: hay que separar con `#[inline(never)]`/`#[cold]`.
   - `serde_json` y `format!` son muy caros, y hubo que escribir un lector JSON propio.
   - `opt-level = "s"` es lo mejor.
-
-**Aviso aparte.** `crates/extensions` de Serein fija `wasmi = "=2.0.0"`, y las versiones 2.0.0 a
-2.0.2 están retiradas (yanked): la 2.0.3 es la única 2.x vigente. Las correcciones de 2.0.2 y
-2.0.3 son de seguridad de memoria (`call_indirect`, un use-after-free y SIMD). Conviene
-actualizar Serein a la 2.0.3.
 
 ## 3. Opciones de runtime
 
