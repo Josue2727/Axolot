@@ -7,10 +7,10 @@ ok = "OK"
 select = "Select"
 
 [common.status]
-ready = "ready"
-standby = "standby"
-offline = "offline"
-unregistered = "unregistered"
+ready = "Ready"
+standby = "Standby"
+offline = "Offline"
+unregistered = "Not registered"
 
 [nav]
 home = "Home"
@@ -24,3 +24,9 @@ azulejo = "Azulejo (blue)"
 xochimilco = "Xochimilco (jade)"
 neon = "Neon (violet)"
 grafito = "Graphite (orange)"
+
+[app]
+tagline = "PS Remote Play client"
+play_anywhere = "Play anywhere"
+connection_ended = "Connection ended"
+pin_required = "PIN required"

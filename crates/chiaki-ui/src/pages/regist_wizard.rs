@@ -28,33 +28,38 @@ use crate::components::{Button, ButtonVariant, Card, SectionLabel, StatusBadge, 
 use crate::icons;
 use crate::pages::{page_header, page_scaffold};
 use crate::theme;
+use chiaki_i18n::t;
 
 /// Die 3 Wizard-Schritte (Reihenfolge bindend).
-pub const WIZARD_STEPS: [&str; 3] = ["Console type", "PIN / PSN", "Result"];
+pub fn wizard_steps() -> [&'static str; 3] {
+    [t!("regist.step_type"), t!("regist.step_auth"), t!("regist.step_result")]
+}
 
 /// Target-Presets des Wizards (Werte = ChiakiTarget, wie im C++-QML).
-const TARGET_PRESETS: [(chiaki_settings::hosts::Target, &str, &str); 4] = [
-    (
-        chiaki_settings::hosts::Target::Ps4Eight,
-        "PS4 firmware < 7.0",
-        "Registration with PSN online ID",
-    ),
-    (
-        chiaki_settings::hosts::Target::Ps4Nine,
-        "PS4 firmware 7.0 – 8.0",
-        "Registration with PSN account ID (Base64)",
-    ),
-    (
-        chiaki_settings::hosts::Target::Ps4Ten,
-        "PS4 firmware ≥ 8.0",
-        "Registration with PSN account ID (Base64)",
-    ),
-    (
-        chiaki_settings::hosts::Target::Ps5One,
-        "PS5",
-        "Registration with PSN account ID (Base64)",
-    ),
-];
+fn target_presets() -> [(chiaki_settings::hosts::Target, &'static str, &'static str); 4] {
+    [
+        (
+            chiaki_settings::hosts::Target::Ps4Eight,
+            t!("regist.ps4_pre7"),
+            t!("regist.with_online_id"),
+        ),
+        (
+            chiaki_settings::hosts::Target::Ps4Nine,
+            t!("regist.ps4_7_8"),
+            t!("regist.with_account_id"),
+        ),
+        (
+            chiaki_settings::hosts::Target::Ps4Ten,
+            t!("regist.ps4_8"),
+            t!("regist.with_account_id"),
+        ),
+        (
+            chiaki_settings::hosts::Target::Ps5One,
+            t!("regist.ps5"),
+            t!("regist.with_account_id"),
+        ),
+    ]
+}
 
 /// Seitenzustand: Wizard + Konsolen-Seite (Filter, Manueller-Host-Formular)
 /// + wiederverwendbare Kachel-Fokus-Handles. Liegt als EIN neues pub-Feld
@@ -178,7 +183,7 @@ pub fn page(
     let running = state.regist.as_ref().map(|r| r.snapshot().running).unwrap_or(false);
 
     let mut children: Vec<gpui::AnyElement> = Vec::new();
-    children.push(page_header(shell, "Register console", None, window, cx));
+    children.push(page_header(shell, t!("consoles.register"), None, window, cx));
 
     // StepBar (Fortschrittsanzeige, Spec §2.2): erledigt = Check,
     // aktiv = Akzent-Kontur, kommend = dezent.
@@ -187,7 +192,7 @@ pub fn page(
             .flex()
             .flex_row()
             .gap_2()
-            .children(WIZARD_STEPS.iter().enumerate().map(|(i, step_label)| {
+            .children(wizard_steps().iter().enumerate().map(|(i, step_label)| {
                 let done = i < step;
                 let active = i == step;
                 div()
@@ -236,24 +241,24 @@ pub fn page(
     });
 
     // Fußleiste: Abbrechen/Zurück links, Weiter/Aktionen rechts.
-    let back_label = if step == 0 { "Cancel" } else { "Back" };
+    let back_label = if step == 0 { t!("common.cancel") } else { t!("regist.back") };
     let can_continue = step == 0 || auth_valid(shell);
     let next = match step {
-        0 => Button::new("wizard-next", "Next")
+        0 => Button::new("wizard-next", t!("regist.next"))
             .variant(ButtonVariant::Primary)
             .on_click(cx.listener(|shell, _ev, window, cx| {
                 window.blur();
                 shell.regist_wizard.step = 1;
                 cx.notify();
             })),
-        1 => Button::new("wizard-register", "Register")
+        1 => Button::new("wizard-register", t!("regist.register"))
             .variant(ButtonVariant::Primary)
             .disabled(!can_continue || running)
             .on_click(cx.listener(|shell, _ev, _window, cx| {
                 start_regist(shell, cx);
             })),
         _ => {
-            let label = if running { "Running …" } else { "Done" };
+            let label = if running { t!("regist.running") } else { t!("regist.done") };
             Button::new("wizard-close", label)
                 .variant(ButtonVariant::Primary)
                 .on_click(cx.listener(|shell, _ev, _window, cx| {
@@ -301,8 +306,8 @@ fn step_target(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
     let weak = cx.entity().downgrade();
 
     let mut card = Card::new("wizard-target");
-    card = card.child(SectionLabel::new("Console type"));
-    for (target, label, hint) in TARGET_PRESETS {
+    card = card.child(SectionLabel::new(t!("regist.step_type")));
+    for (target, label, hint) in target_presets() {
         let is_selected = selected == target;
         let (bg, border) = if is_selected {
             (
@@ -362,14 +367,12 @@ fn step_target(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
             .flex_col()
             .gap_2()
             .mt_1()
-            .child(SectionLabel::new("Host address"))
+            .child(SectionLabel::new(t!("regist.host_address")))
             .child(
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
                     .text_color(theme::text_secondary())
-                    .child(
-                        "Console IP — or 255.255.255.255 to broadcast on the local network.",
-                    ),
+                    .child(t!("regist.host_hint")),
             )
             .child(
                 crate::components::TextField::new("wizard-host")
@@ -413,14 +416,14 @@ fn step_auth(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
     let weak = cx.entity().downgrade();
 
     let account_label = if ps4_pre7 {
-        "PSN online ID"
+        t!("regist.online_id")
     } else {
-        "PSN account ID (Base64)"
+        t!("regist.account_id")
     };
     let account_hint = if ps4_pre7 {
-        "Username (case-sensitive) — only for PS4 < 7.0."
+        t!("regist.online_id_hint")
     } else {
-        "Base64 account ID — sign in to PSN below to fill it automatically."
+        t!("regist.account_id_hint")
     };
     let account_valid = if ps4_pre7 {
         !account.trim().is_empty()
@@ -429,21 +432,25 @@ fn step_auth(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
     };
 
     let mut card = Card::new("wizard-auth");
-    card = card.child(SectionLabel::new("Sign-in"));
+    card = card.child(SectionLabel::new(t!("regist.sign_in")));
     card = card.child(auth_row(
         "wizard-account-row",
         account_label,
         account_hint,
         crate::components::TextField::new("wizard-account")
             .value(account.clone())
-            .placeholder(if ps4_pre7 { "PSN username" } else { "e.g. eVr/5uFEAHE=" })
+            .placeholder(if ps4_pre7 {
+                t!("regist.online_id_placeholder")
+            } else {
+                t!("regist.account_id_placeholder")
+            })
             .width(340.0)
             .focus_handle(account_focus)
             .on_change(wizard_text_change(&weak, |shell, value| {
                 shell.regist_wizard.account_id = value
             })),
         (!account.trim().is_empty() && !account_valid)
-            .then(|| "Account ID must decode to exactly 8 Base64-encoded bytes.")
+            .then(|| t!("regist.account_id_invalid"))
             .map(text_hint),
     ));
 
@@ -457,7 +464,7 @@ fn step_auth(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
                 .items_center()
                 .gap_2()
                 .child(
-                    crate::components::Button::new("wizard-psn-login", "Sign in to PSN")
+                    crate::components::Button::new("wizard-psn-login", t!("regist.psn_login"))
                         .on_click(cx.listener(|shell, _ev, _window, _cx| {
                             crate::psn_login::start_psn_login_for_settings(
                                 shell.backend.settings().clone(),
@@ -469,17 +476,15 @@ fn step_auth(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
                     div()
                         .text_size(px(theme::SIZE_CAPTION))
                         .text_color(theme::text_secondary())
-                        .child(
-                            "Opens the PlayStation sign-in window and fills the account ID automatically.",
-                        ),
+                        .child(t!("regist.psn_login_hint")),
                 ),
         );
     }
 
     card = card.child(auth_row(
         "wizard-pin-row",
-        "Remote play PIN",
-        "Shown on the console: Settings → System → Remote Play → Link device.",
+        t!("regist.pin"),
+        t!("regist.pin_hint"),
         crate::components::TextField::new("wizard-pin")
             .value(pin.clone())
             .placeholder("12345678")
@@ -491,13 +496,13 @@ fn step_auth(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
                     value.chars().filter(|c| c.is_ascii_digit()).take(8).collect();
                 shell.regist_wizard.pin = filtered;
             })),
-        (!pin.is_empty() && pin.len() != 8).then(|| "The PIN is always 8 digits.").map(text_hint),
+        (!pin.is_empty() && pin.len() != 8).then(|| t!("regist.pin_invalid")).map(text_hint),
     ));
 
     card.child(auth_row(
         "wizard-cpin-row",
-        "Console login PIN (optional)",
-        "4-digit login PIN of the user account — stored for future streams.",
+        t!("regist.console_pin"),
+        t!("regist.console_pin_hint"),
         crate::components::TextField::new("wizard-console-pin")
             .value(console_pin.clone())
             .placeholder("0000")
@@ -509,7 +514,7 @@ fn step_auth(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
                 shell.regist_wizard.console_pin = filtered;
             })),
         (!console_pin.is_empty() && console_pin.len() != 4)
-            .then(|| "The login PIN is 4 digits (or empty).")
+            .then(|| t!("regist.console_pin_invalid"))
             .map(text_hint),
     ))
 }
@@ -623,7 +628,7 @@ fn step_result(shell: &mut AppShell, _window: &mut Window, _cx: &mut Context<App
         .unwrap_or_default();
 
     let mut card = Card::new("wizard-result");
-    card = card.child(SectionLabel::new("Operation log"));
+    card = card.child(SectionLabel::new(t!("regist.log")));
 
     // Live-Log (scrollbar; neue Zeilen kommen über UiEvent::Regist-Notifies).
     let mut log = div()
@@ -643,7 +648,7 @@ fn step_result(shell: &mut AppShell, _window: &mut Window, _cx: &mut Context<App
             div()
                 .text_size(px(theme::SIZE_CAPTION))
                 .text_color(theme::text_disabled())
-                .child("Waiting for the console …"),
+                .child(t!("regist.waiting")),
         );
     }
     for (i, line) in snapshot.lines.iter().enumerate() {
@@ -659,20 +664,20 @@ fn step_result(shell: &mut AppShell, _window: &mut Window, _cx: &mut Context<App
 
     // Statuszeile: läuft / erfolgreich (mit Host-Namen) / fehlgeschlagen.
     card.child(match (&snapshot.result, snapshot.running) {
-        (None, true) => status_row(StatusKind::Ready, "Registration running …", theme::text_primary()),
+        (None, true) => status_row(StatusKind::Ready, t!("regist.registering"), theme::text_primary()),
         (Some(Ok(nickname)), _) => {
             // Hinweis: Der Erfolg kommt zusätzlich als Backend-Toast
             // (UiEvent::Toast) — hier die permanente Anzeige im Wizard.
             status_row(
                 StatusKind::Ready,
-                &format!("Console \"{nickname}\" registered"),
+                &t!("regist.registered", name = nickname),
                 theme::success(),
             )
         }
         (Some(Err(reason)), _) => status_row(StatusKind::Unregistered, reason, theme::danger()),
         (None, false) => status_row(
             StatusKind::Offline,
-            "No registration in progress — please go back and start again.",
+            t!("regist.not_running"),
             theme::text_secondary(),
         ),
     })

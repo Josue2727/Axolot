@@ -31,6 +31,7 @@ use crate::icons;
 use crate::pages::regist_wizard;
 use crate::pages::page_scaffold;
 use crate::theme;
+use chiaki_i18n::t;
 
 // ---------------------------------------------------------------------------
 // Geteiltes Konsolen-Modell (Home + Konsolen — Spec §2.1/§2.2)
@@ -109,13 +110,13 @@ pub(crate) fn console_entries(shell: &AppShell) -> Vec<ConsoleEntry> {
             continue;
         }
         let (status, status_label) = match host.state {
-            chiaki_core::discovery::DiscoveryHostState::Ready => (StatusKind::Ready, "Ready"),
-            chiaki_core::discovery::DiscoveryHostState::Standby => (StatusKind::Standby, "Standby"),
+            chiaki_core::discovery::DiscoveryHostState::Ready => (StatusKind::Ready, t!("common.status.ready")),
+            chiaki_core::discovery::DiscoveryHostState::Standby => (StatusKind::Standby, t!("common.status.standby")),
             chiaki_core::discovery::DiscoveryHostState::Unknown => {
                 if registered.is_some() {
-                    (StatusKind::Offline, "offline")
+                    (StatusKind::Offline, t!("common.status.offline"))
                 } else {
-                    (StatusKind::Unregistered, "Not registered")
+                    (StatusKind::Unregistered, t!("common.status.unregistered"))
                 }
             }
         };
@@ -151,9 +152,9 @@ pub(crate) fn console_entries(shell: &AppShell) -> Vec<ConsoleEntry> {
             .filter(|n| !n.is_empty())
             .unwrap_or_else(|| manual.host.clone());
         let (status, status_label) = if registered.is_some() {
-            (StatusKind::Offline, "offline")
+            (StatusKind::Offline, t!("common.status.offline"))
         } else {
-            (StatusKind::Unregistered, "Not registered")
+            (StatusKind::Unregistered, t!("common.status.unregistered"))
         };
         out.push(ConsoleEntry {
             name,
@@ -179,9 +180,9 @@ pub(crate) fn console_entries(shell: &AppShell) -> Vec<ConsoleEntry> {
             continue;
         }
         let (status, status_label) = if device.remoteplay_enabled {
-            (StatusKind::Ready, "Ready")
+            (StatusKind::Ready, t!("common.status.ready"))
         } else {
-            (StatusKind::Offline, "Remote Play off")
+            (StatusKind::Offline, t!("home.remote_play_off"))
         };
         out.push(ConsoleEntry {
             name: device.nickname,
@@ -216,13 +217,13 @@ fn toast(kind: ToastKind, title: &str, message: impl Into<gpui::SharedString>) -
 pub(crate) fn wake_entry(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Context<AppShell>) {
     let Some(registered) = entry.registered.as_ref() else {
         shell.push_toast(
-            toast(ToastKind::Warn, "Not registered", "Only registered consoles can be woken up."),
+            toast(ToastKind::Warn, t!("common.status.unregistered"), t!("home.connect.not_registered_wake")),
             cx,
         );
         return;
     };
     if entry.addr.is_empty() {
-        shell.push_toast(toast(ToastKind::Warn, "No address", "No IP address is known for this console."), cx);
+        shell.push_toast(toast(ToastKind::Warn, t!("home.connect.no_address"), t!("home.connect.no_address_desc")), cx);
         return;
     }
     match shell
@@ -233,13 +234,13 @@ pub(crate) fn wake_entry(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Co
         Ok(()) => shell.push_toast(
             toast(
                 ToastKind::Success,
-                "Wake sent",
-                format!("Waking up \"{}\" — startup takes a moment.", entry.name),
+                t!("home.connect.wake_sent"),
+                t!("home.connect.wake_sent_desc", name = entry.name),
             ),
             cx,
         ),
         Err(err) => shell.push_toast(
-            toast(ToastKind::Danger, "Wake failed", err.to_string()),
+            toast(ToastKind::Danger, t!("home.connect.wake_failed"), err.to_string()),
             cx,
         ),
     }
@@ -256,7 +257,7 @@ pub(crate) fn connect_entry(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut
     if entry.psn {
         let Some(duid) = entry.duid.clone() else {
             shell.push_toast(
-                toast(ToastKind::Warn, "Not a PSN console", "This entry has no DUID."),
+                toast(ToastKind::Warn, t!("home.connect.not_psn"), t!("home.connect.no_duid")),
                 cx,
             );
             return;
@@ -286,11 +287,11 @@ pub(crate) fn connect_entry(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut
                 shell.push_toast(
                     toast(
                         ToastKind::Info,
-                        "PSN connection …",
-                        format!(
-                            "\"{}\" ({}) is connecting via PSN …",
-                            entry.name,
-                            if entry.ps5 { "PS5" } else { "PS4" }
+                        t!("home.connect.psn_connecting"),
+                        t!(
+                            "home.connect.psn_connecting_desc",
+                            name = entry.name,
+                            model = if entry.ps5 { "PS5" } else { "PS4" }
                         ),
                     ),
                     cx,
@@ -300,7 +301,7 @@ pub(crate) fn connect_entry(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut
             Err(err) => {
                 // Erwarteter Smoke-Fall: keine PSN-Anmeldung/Account-ID —
                 // saubere Meldung, kein Navigate, kein Session-Start.
-                shell.push_toast(toast(ToastKind::Warn, "PSN connection not possible", err), cx);
+                shell.push_toast(toast(ToastKind::Warn, t!("home.connect.psn_not_possible"), err), cx);
             }
         }
         return;
@@ -309,8 +310,8 @@ pub(crate) fn connect_entry(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut
         shell.push_toast(
             toast(
                 ToastKind::Warn,
-                "Not registered",
-                "This console is not registered — start the registration wizard.",
+                t!("common.status.unregistered"),
+                t!("home.connect.not_registered_desc"),
             ),
             cx,
         );
@@ -318,7 +319,7 @@ pub(crate) fn connect_entry(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut
     }
     if entry.addr.is_empty() {
         shell.push_toast(
-            toast(ToastKind::Warn, "No address", "No IP address is known for this console."),
+            toast(ToastKind::Warn, t!("home.connect.no_address"), t!("home.connect.no_address_desc")),
             cx,
         );
         return;
@@ -360,7 +361,7 @@ fn connect_normal(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Context<A
         (_, _, Some(duid)) => HostId::Psn { duid: duid.clone() },
         _ => {
             shell.push_toast(
-                toast(ToastKind::Warn, "Not connected", "Console is not registered."),
+                toast(ToastKind::Warn, t!("home.connect.not_connected"), t!("home.connect.not_connected_desc")),
                 cx,
             );
             return;
@@ -369,7 +370,11 @@ fn connect_normal(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Context<A
     let direccion =
         crate::plus::direccion_visible(crate::plus::modo_streamer(&shell.backend), &entry.addr);
     shell.push_toast(
-        toast(ToastKind::Info, "Connecting …", format!("\"{}\" ({direccion})", entry.name)),
+        toast(
+            ToastKind::Info,
+            t!("home.connect.connecting"),
+            t!("home.connect.connecting_desc", name = entry.name, address = direccion),
+        ),
         cx,
     );
     shell.navigate(Route::Stream(host_id), cx);
@@ -383,19 +388,13 @@ fn open_vcam_choice(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Context
     let weak = cx.entity().downgrade();
     let running = chiaki_virtualcam::is_running();
     let body = if running {
-        format!(
-            "The windowless camera feed is already running. Stream \"{}\" normally as well, or stop the feed?",
-            entry.name
-        )
+        t!("home.vcam.running", name = entry.name)
     } else {
-        format!(
-            "How should \"{}\" be started? The windowless feed plays into the virtual camera (with VSR, if enabled) and audio stays local — without a visible Chiaki window.",
-            entry.name
-        )
+        t!("home.vcam.how", name = entry.name)
     };
     let entry_normal = entry.clone();
-    let mut dialog = Dialog::new("vcam-choice", "Virtual camera", body).button(
-        DialogButton::new("Stream normally", ButtonVariant::Primary).action(move |_window, cx| {
+    let mut dialog = Dialog::new("vcam-choice", t!("home.vcam.title"), body).button(
+        DialogButton::new(t!("home.vcam.stream_normally"), ButtonVariant::Primary).action(move |_window, cx| {
             let _ = weak.update(cx, |shell, cx| connect_normal(shell, &entry_normal, cx));
         }),
     );
@@ -403,25 +402,25 @@ fn open_vcam_choice(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Context
     let entry_start = entry.clone();
     if running {
         dialog = dialog.button(
-            DialogButton::new("Stop headless feed", ButtonVariant::Danger).action(
+            DialogButton::new(t!("home.vcam.stop"), ButtonVariant::Danger).action(
                 move |_window, cx| {
                     let _ = weak_stop.update(cx, |shell, cx| {
                         if crate::backend::vcam::stop_headless() {
                             shell.push_toast(
                                 crate::components::ToastData::new(
                                     crate::components::ToastKind::Info,
-                                    "Headless feed",
+                                    t!("home.vcam.feed"),
                                 )
-                                .message("Stop signal sent — the session will shut down cleanly"),
+                                .message(t!("home.vcam.stop_sent")),
                                 cx,
                             );
                         } else {
                             shell.push_toast(
                                 crate::components::ToastData::new(
                                     crate::components::ToastKind::Warn,
-                                    "Headless feed",
+                                    t!("home.vcam.feed"),
                                 )
-                                .message("No longer running"),
+                                .message(t!("home.vcam.not_running")),
                                 cx,
                             );
                         }
@@ -431,7 +430,7 @@ fn open_vcam_choice(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Context
         );
     } else {
         dialog = dialog.button(
-            DialogButton::new("Start headless", ButtonVariant::Ghost).action(
+            DialogButton::new(t!("home.vcam.start"), ButtonVariant::Ghost).action(
                 move |_window, cx| {
                     let _ = weak_stop.update(cx, |shell, cx| {
                         match crate::backend::vcam::start_headless_now_with_addr(
@@ -441,17 +440,15 @@ fn open_vcam_choice(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Context
                             Ok(pid) => shell.push_toast(
                                 crate::components::ToastData::new(
                                     crate::components::ToastKind::Success,
-                                    "Headless feed started",
+                                    t!("home.vcam.started"),
                                 )
-                                .message(format!(
-                                    "Windowless session running (PID {pid}) — check the camera in OBS/Discord"
-                                )),
+                                .message(t!("home.vcam.started_desc", pid = pid)),
                                 cx,
                             ),
                             Err(err) => shell.push_toast(
                                 crate::components::ToastData::new(
                                     crate::components::ToastKind::Warn,
-                                    "Headless feed",
+                                    t!("home.vcam.feed"),
                                 )
                                 .message(err),
                                 cx,
@@ -462,7 +459,7 @@ fn open_vcam_choice(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Context
             ),
         );
     }
-    let dialog = dialog.button(DialogButton::new("Cancel", ButtonVariant::Ghost));
+    let dialog = dialog.button(DialogButton::new(t!("common.cancel"), ButtonVariant::Ghost));
     shell.push_dialog(dialog, cx);
 }
 
@@ -473,8 +470,8 @@ pub(crate) fn open_host_menu(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mu
     let weak = cx.entity().downgrade();
 
     let connect_entry_clone = entry.clone();
-    let mut dialog = Dialog::new("host-menu", entry.name.clone(), "Choose an action").button(
-        DialogButton::new("Connect", ButtonVariant::Ghost).action(move |_window, cx| {
+    let mut dialog = Dialog::new("host-menu", entry.name.clone(), t!("home.action.choose")).button(
+        DialogButton::new(t!("home.action.connect"), ButtonVariant::Ghost).action(move |_window, cx| {
             let _ = weak.update(cx, |shell, cx| connect_entry(shell, &connect_entry_clone, cx));
         }),
     );
@@ -483,7 +480,7 @@ pub(crate) fn open_host_menu(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mu
         let weak = cx.entity().downgrade();
         let wake_entry_clone = entry.clone();
         dialog = dialog.button(
-            DialogButton::new("Wake", ButtonVariant::Ghost).action(move |_window, cx| {
+            DialogButton::new(t!("home.action.wake"), ButtonVariant::Ghost).action(move |_window, cx| {
                 let _ = weak.update(cx, |shell, cx| wake_entry(shell, &wake_entry_clone, cx));
             }),
         );
@@ -497,7 +494,7 @@ pub(crate) fn open_host_menu(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mu
             let weak = cx.entity().downgrade();
             let name = entry.name.clone();
             dialog = dialog.button(
-                DialogButton::new("Hide", ButtonVariant::Ghost).action(move |_window, cx| {
+                DialogButton::new(t!("home.action.hide"), ButtonVariant::Ghost).action(move |_window, cx| {
                     let _ = weak.update(cx, |shell, cx| {
                         shell
                             .backend
@@ -510,7 +507,7 @@ pub(crate) fn open_host_menu(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mu
                             )))
                             .ok();
                         shell.push_toast(
-                            toast(ToastKind::Info, "Console hidden", name.clone()),
+                            toast(ToastKind::Info, t!("home.action.hidden"), name.clone()),
                             cx,
                         );
                     });
@@ -523,7 +520,7 @@ pub(crate) fn open_host_menu(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mu
         let weak = cx.entity().downgrade();
         let delete_entry = entry.clone();
         dialog = dialog.button(
-            DialogButton::new("Delete", ButtonVariant::Danger).action(
+            DialogButton::new(t!("home.action.delete"), ButtonVariant::Danger).action(
                 move |_window, cx| {
                     let _ = weak.update(cx, |shell, cx| {
                         open_delete_confirm(shell, &delete_entry, cx)
@@ -533,7 +530,7 @@ pub(crate) fn open_host_menu(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mu
         );
     }
 
-    dialog = dialog.button(DialogButton::new("Cancel", ButtonVariant::Ghost));
+    dialog = dialog.button(DialogButton::new(t!("common.cancel"), ButtonVariant::Ghost));
     shell.push_dialog(dialog, cx);
 }
 
@@ -545,12 +542,12 @@ fn open_delete_confirm(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Cont
     let mac = entry.mac;
     let dialog = Dialog::new(
         "delete-confirm",
-        "Delete console",
-        format!("Really delete the registration of \"{name}\"?"),
+        t!("home.action.delete_title"),
+        t!("home.action.delete_confirm", name = name),
     )
-    .button(DialogButton::new("Cancel", ButtonVariant::Ghost))
+    .button(DialogButton::new(t!("common.cancel"), ButtonVariant::Ghost))
     .button(
-        DialogButton::new("Delete", ButtonVariant::Danger).action(move |_window, cx| {
+        DialogButton::new(t!("home.action.delete"), ButtonVariant::Danger).action(move |_window, cx| {
             let _ = weak.update(cx, |shell, cx| {
                 if let Some(mac) = mac {
                     shell
@@ -562,7 +559,7 @@ fn open_delete_confirm(shell: &mut AppShell, entry: &ConsoleEntry, cx: &mut Cont
                         .ok();
                 }
                 shell.push_toast(
-                    toast(ToastKind::Success, "Registration deleted", name.clone()),
+                    toast(ToastKind::Success, t!("home.action.deleted"), name.clone()),
                     cx,
                 );
             });
@@ -711,7 +708,7 @@ pub fn page(
             .justify_end()
             .child(
                 crate::components::TextField::new("home-search")
-                    .placeholder("Search consoles…")
+                    .placeholder(t!("home.search_placeholder"))
                     .value(shell.home_search.clone())
                     .width(280.0)
                     .focus_handle(shell.home_search_focus.clone())
@@ -734,13 +731,13 @@ pub fn page(
                     .text_size(px(theme::SIZE_HERO))
                     .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                     .text_color(theme::text_primary())
-                    .child("Home"),
+                    .child(t!("home.title")),
             )
             .child(
                 div()
                     .text_size(px(theme::SIZE_BODY))
                     .text_color(theme::text_secondary())
-                    .child("Welcome back! Your games are closer than you think."),
+                    .child(t!("home.welcome")),
             )
             .into_any_element(),
     );
@@ -755,12 +752,11 @@ pub fn page(
                     .child(
                         EmptyState::new(
                             icons::paths::CONSOLE,
-                            "Welcome to Axolot",
-                            "Register your first console to start streaming.\n\
-                             The console and this computer must be on the same network.",
+                            t!("home.empty_title"),
+                            t!("home.empty_desc"),
                         )
                         .action(
-                            Button::new("home-welcome-regist", "Register console")
+                            Button::new("home-welcome-regist", t!("home.register_console"))
                                 .variant(ButtonVariant::Primary)
                                 .on_click(cx.listener(|shell, _ev, _window, cx| {
                                     regist_wizard::open(shell, cx);
@@ -776,8 +772,8 @@ pub fn page(
                     .child(
                         EmptyState::new(
                             icons::paths::SEARCH,
-                            "No matches",
-                            format!("No console matches \"{query}\"."),
+                            t!("home.no_matches"),
+                            t!("home.no_matches_desc", query = query),
                         ),
                     )
                     .into_any_element(),
@@ -798,7 +794,7 @@ pub fn page(
 
         // Restliche Konsolen als Kacheln (entfällt, wenn nur der Hero da ist).
         if entries.len() > 1 {
-            children.push(SectionLabel::new("Your consoles").into_any_element());
+            children.push(SectionLabel::new(t!("home.your_consoles")).into_any_element());
             children.push(
                 div()
                     .flex()
@@ -829,14 +825,14 @@ pub fn page(
                                 .text_size(px(theme::SIZE_TITLE))
                                 .font_weight(FontWeight(theme::WEIGHT_TITLE))
                                 .text_color(theme::text_primary())
-                                .child("Quick Actions"),
+                                .child(t!("home.quick_actions")),
                         ),
                 )
                 .child(
                     div()
                         .text_size(px(theme::SIZE_CAPTION))
                         .text_color(theme::text_secondary())
-                        .child("Get started or manage your remote play setup."),
+                        .child(t!("home.quick_actions_desc")),
                 )
                 .into_any_element(),
         );
@@ -851,8 +847,8 @@ pub fn page(
                     action_card(
                         "qa-capturadora",
                         icons::paths::PLAY,
-                        "Play via capture card",
-                        "Low-latency HDMI viewer\nwith clips and live.",
+                        t!("home.qa_capture"),
+                        t!("home.qa_capture_desc"),
                         true,
                         ui_focus[4].clone(),
                         cx.listener(|shell, _ev, _window, cx| {
@@ -865,8 +861,8 @@ pub fn page(
                     action_card(
                         "qa-psn",
                         icons::paths::LINK,
-                        "Set up PSN Remote Play",
-                        "Guide to enable remote play\non your PS5.",
+                        t!("home.qa_psn"),
+                        t!("home.qa_psn_desc"),
                         false,
                         ui_focus[1].clone(),
                         cx.listener(|shell, _ev, _window, _cx| {
@@ -885,8 +881,8 @@ pub fn page(
                     action_card(
                         "qa-regist",
                         icons::paths::USER_PLUS,
-                        "Register Console",
-                        "Add your PS5 with an\nactivation code.",
+                        t!("home.register_console"),
+                        t!("home.qa_regist_desc"),
                         false,
                         ui_focus[2].clone(),
                         cx.listener(|shell, _ev, _window, cx| {
@@ -900,8 +896,8 @@ pub fn page(
                     action_card(
                         "qa-manual",
                         icons::paths::NETWORK,
-                        "Add Manual Host",
-                        "Connect directly using\nIP address.",
+                        t!("home.qa_manual"),
+                        t!("home.qa_manual_desc"),
                         false,
                         ui_focus[3].clone(),
                         cx.listener(|shell, _ev, _window, cx| {
@@ -929,7 +925,7 @@ pub fn page(
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
                     .text_color(theme::text_disabled())
-                    .child("Enter — Connect · Right-click — Console actions"),
+                    .child(t!("home.footer_hint")),
             )
             .into_any_element(),
     );
@@ -1024,7 +1020,7 @@ fn sessions_and_tips_row() -> gpui::AnyElement {
                                     .text_size(px(theme::SIZE_HEADLINE))
                                     .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
                                     .text_color(theme::text_primary())
-                                    .child("Recent Sessions"),
+                                    .child(t!("home.recent_sessions")),
                             ),
                     )
                     .child(
@@ -1049,15 +1045,13 @@ fn sessions_and_tips_row() -> gpui::AnyElement {
                                     .text_size(px(theme::SIZE_HEADLINE))
                                     .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
                                     .text_color(theme::text_primary())
-                                    .child("No recent sessions"),
+                                    .child(t!("home.no_recent")),
                             )
                             .child(
                                 div()
                                     .text_size(px(theme::SIZE_CAPTION))
                                     .text_color(theme::text_secondary())
-                                    .child(
-                                        "Your play history will appear here once you connect.",
-                                    ),
+                                    .child(t!("home.no_recent_desc")),
                             ),
                     ),
             ),
@@ -1081,7 +1075,7 @@ fn sessions_and_tips_row() -> gpui::AnyElement {
                                     .text_size(px(theme::SIZE_HEADLINE))
                                     .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
                                     .text_color(theme::text_primary())
-                                    .child("Tips & Guides"),
+                                    .child(t!("home.tips")),
                             ),
                     )
                     .child(
@@ -1107,16 +1101,13 @@ fn sessions_and_tips_row() -> gpui::AnyElement {
                                             .text_size(px(theme::SIZE_BODY))
                                             .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
                                             .text_color(theme::text_primary())
-                                            .child("Get the best experience"),
+                                            .child(t!("home.tip_title")),
                                     )
                                     .child(
                                         div()
                                             .text_size(px(theme::SIZE_CAPTION))
                                             .text_color(theme::text_secondary())
-                                            .child(
-                                                "Use a wired connection or 5 GHz Wi-Fi for \
-                                                 lower latency and smoother gameplay.",
-                                            ),
+                                            .child(t!("home.tip_desc")),
                                     ),
                             ),
                     ),
@@ -1187,7 +1178,7 @@ fn hero_card(
                                 .gap_2()
                                 .flex_1()
                                 .min_w_0()
-                                .child(SectionLabel::new("Your console"))
+                                .child(SectionLabel::new(t!("home.your_console")))
                                 .child(
                                     div()
                                         .overflow_hidden()
@@ -1212,16 +1203,15 @@ fn hero_card(
                                         .running_app
                                         .clone()
                                         .unwrap_or_else(|| match entry.status {
-                                            StatusKind::Ready => "Good connection".to_string(),
+                                            StatusKind::Ready => t!("home.hero_good").to_string(),
                                             StatusKind::Standby => {
-                                                "In standby — connect to wake it up".to_string()
+                                                t!("home.hero_standby").to_string()
                                             }
                                             StatusKind::Offline => {
-                                                "Offline — not responding to discovery"
-                                                    .to_string()
+                                                t!("home.hero_offline").to_string()
                                                 }
                                             StatusKind::Unregistered => {
-                                                "Not registered to this account".to_string()
+                                                t!("home.hero_unregistered").to_string()
                                             }
                                         }),
                                 ))
@@ -1229,7 +1219,7 @@ fn hero_card(
                                     // Row-Wrapper: gpui 0.2.2 kennt kein align-self —
                                     // in einer Row behält der Button seine Inhaltsbreite.
                                     div().flex().flex_row().child(
-                                        Button::new("hero-connect", "Connect")
+                                        Button::new("hero-connect", t!("home.action.connect"))
                                             .variant(ButtonVariant::Primary)
                                             .focus_handle(focus)
                                             .on_click(cx.listener(move |shell, _ev, _window, cx| {
@@ -1275,7 +1265,7 @@ fn hero_card(
                                         .italic()
                                         .text_size(px(theme::SIZE_HEADLINE))
                                         .text_color(theme::text_secondary())
-                                        .child("“Great games travel further.”"),
+                                        .child(t!("home.quote")),
                                 ),
                         ),
                 ),

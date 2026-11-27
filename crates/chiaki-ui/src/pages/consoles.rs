@@ -22,6 +22,7 @@ use crate::pages::home::{console_entries, console_tile, ConsoleEntry};
 use crate::pages::regist_wizard;
 use crate::pages::{page_header, page_scaffold};
 use crate::theme;
+use chiaki_i18n::t;
 
 /// Filter-Chips der Konsolen-Seite (Reihenfolge bindend, Spec §2.2).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,10 +45,10 @@ impl ConsoleFilter {
     /// Label (bindend, Spec §2.2).
     pub fn label(self) -> &'static str {
         match self {
-            ConsoleFilter::All => "All",
-            ConsoleFilter::Ready => "Ready",
-            ConsoleFilter::Offline => "Offline",
-            ConsoleFilter::Psn => "PSN",
+            ConsoleFilter::All => t!("consoles.filter_all"),
+            ConsoleFilter::Ready => t!("consoles.filter_ready"),
+            ConsoleFilter::Offline => t!("consoles.filter_offline"),
+            ConsoleFilter::Psn => t!("consoles.filter_psn"),
         }
     }
 
@@ -86,11 +87,11 @@ pub fn page(
     let mut children: Vec<gpui::AnyElement> = Vec::new();
     children.push(page_header(
         shell,
-        "Consoles",
-        Some(&format!(
-            "{} of {} consoles visible",
-            filtered.len(),
-            entries.len()
+        t!("consoles.title"),
+        Some(&t!(
+            "consoles.visible",
+            shown = filtered.len(),
+            total = entries.len()
         )),
         window,
         cx,
@@ -116,7 +117,7 @@ pub fn page(
                     })),
             )
             .child(
-                Button::new("consoles-regist", "Register console")
+                Button::new("consoles-regist", t!("consoles.register"))
                     .variant(ButtonVariant::Primary)
                     .focus_handle(ui_focus[1].clone())
                     .on_click(cx.listener(|shell, _ev, _window, cx| {
@@ -132,18 +133,11 @@ pub fn page(
             Card::new("consoles-empty")
                 .child(EmptyState::new(
                     icons::paths::SEARCH,
-                    "No consoles here",
+                    t!("consoles.empty_title"),
                     match filter {
-                        ConsoleFilter::All => {
-                            "Register a console or add a manual host.\n\
-                             Discovery keeps running in the background."
-                        }
-                        ConsoleFilter::Psn => {
-                            "No PSN remote consoles found.\n\
-                             Sign in under Settings › PSN — consoles from your \
-                             PSN account will then appear here."
-                        }
-                        _ => "No console matches this filter.",
+                        ConsoleFilter::All => t!("consoles.empty_all"),
+                        ConsoleFilter::Psn => t!("consoles.empty_psn"),
+                        _ => t!("consoles.empty_filter"),
                     },
                 ))
                 .into_any_element(),
@@ -188,14 +182,14 @@ pub fn page(
                             .text_size(px(theme::SIZE_TITLE))
                             .font_weight(FontWeight(theme::WEIGHT_TITLE))
                             .text_color(theme::text_primary())
-                            .child("Manual Host"),
+                            .child(t!("consoles.manual_title")),
                     ),
             )
             .child(
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
                     .text_color(theme::text_secondary())
-                    .child("Connect directly using an IP address."),
+                    .child(t!("consoles.manual_desc")),
             )
             .into_any_element(),
     );
@@ -288,7 +282,7 @@ fn manual_host_field(
         .child(
             TextField::new("manual-host-field")
                 .value(value)
-                .placeholder("e.g. 192.168.1.42")
+                .placeholder(t!("consoles.manual_placeholder"))
                 .width(260.0)
                 .focus_handle(focus)
                 .on_change(move |v, _window, cx| {
@@ -297,7 +291,7 @@ fn manual_host_field(
                 }),
         )
         .child(
-            Button::new("manual-host-add", "Add").on_click(cx.listener(
+            Button::new("manual-host-add", t!("consoles.manual_add")).on_click(cx.listener(
                 |shell, _ev, _window, cx| add_manual_host(shell, cx),
             )),
         )
@@ -309,8 +303,8 @@ fn add_manual_host(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     let addr = shell.regist_wizard.manual_host.trim().to_string();
     if addr.is_empty() {
         shell.push_toast(
-            ToastData::new(ToastKind::Warn, "No address")
-                .message("Enter an IP or hostname."),
+            ToastData::new(ToastKind::Warn, t!("consoles.no_address"))
+                .message(t!("consoles.no_address_desc")),
             cx,
         );
         return;
@@ -327,13 +321,13 @@ fn add_manual_host(shell: &mut AppShell, cx: &mut Context<AppShell>) {
         Ok(_) => {
             shell.regist_wizard.manual_host.clear();
             shell.push_toast(
-                ToastData::new(ToastKind::Success, "Manual host added").message(addr),
+                ToastData::new(ToastKind::Success, t!("consoles.manual_added")).message(addr),
                 cx,
             );
         }
         Err(err) => {
             shell.push_toast(
-                ToastData::new(ToastKind::Danger, "Save failed")
+                ToastData::new(ToastKind::Danger, t!("consoles.save_failed"))
                     .message(err.to_string()),
                 cx,
             );

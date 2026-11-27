@@ -41,10 +41,10 @@ impl Route {
     /// (Icon, Label, ist NavRail-Eintrag?) — Stream ist kein Rail-Eintrag.
     pub fn nav_items() -> [(Route, &'static str, &'static str); 4] {
         [
-            (Route::Home, icons::paths::HOME, "Home"),
-            (Route::Consoles, icons::paths::CONSOLE, "Consoles"),
-            (Route::Settings, icons::paths::SETTINGS, "Settings"),
-            (Route::Info, icons::paths::INFO, "About"),
+            (Route::Home, icons::paths::HOME, chiaki_i18n::t!("nav.home")),
+            (Route::Consoles, icons::paths::CONSOLE, chiaki_i18n::t!("nav.consoles")),
+            (Route::Settings, icons::paths::SETTINGS, chiaki_i18n::t!("nav.settings")),
+            (Route::Info, icons::paths::INFO, chiaki_i18n::t!("nav.about")),
         ]
     }
 }
@@ -339,7 +339,7 @@ impl AppShell {
             E::Quit { reason, reason_str } => {
                 if chiaki_core::session::quit_reason_is_error(reason) {
                     self.push_toast(
-                        ToastData::new(crate::components::ToastKind::Danger, "Connection ended")
+                        ToastData::new(crate::components::ToastKind::Danger, chiaki_i18n::t!("app.connection_ended"))
                             .message(reason_str),
                         cx,
                     );
@@ -347,7 +347,7 @@ impl AppShell {
             }
             E::LoginPinRequest { .. } => {
                 self.push_toast(
-                    ToastData::new(crate::components::ToastKind::Info, "PIN required"),
+                    ToastData::new(crate::components::ToastKind::Info, chiaki_i18n::t!("app.pin_required")),
                     cx,
                 );
             }
@@ -609,7 +609,7 @@ impl AppShell {
                                 div()
                                     .text_size(px(theme::SIZE_CAPTION))
                                     .text_color(theme::text_secondary())
-                                    .child("PS Remote Play Client"),
+                                    .child(chiaki_i18n::t!("app.tagline")),
                             ),
                     ),
             )
@@ -626,7 +626,7 @@ impl AppShell {
                             .text_size(px(theme::SIZE_BODY))
                             .font_weight(FontWeight(theme::WEIGHT_TITLE))
                             .text_color(theme::text_primary())
-                            .child("Play Anywhere"),
+                            .child(chiaki_i18n::t!("app.play_anywhere")),
                     )
                     .child(
                         div()

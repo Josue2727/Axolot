@@ -1,0 +1,21 @@
+# Axolot: the About page (getting started, data folder, version and credits).
+# English is the reference: every key must exist here. Keep {placeholders} as they are.
+
+[info]
+title = "Info & getting started"
+subtitle = "Everything you need for your first stream"
+welcome_title = "Welcome & portable mode"
+welcome_desc = "Axolot keeps everything (settings, registered consoles, logs) in a single folder: next to the app in portable mode, otherwise in your user folder."
+mode = "Mode"
+portable = "Portable"
+user_dir = "User folder"
+data_folder = "Data folder"
+psn_title = "Connect PSN"
+psn_desc = "Sign in with your PSN account to use Remote Play over the internet (it also gets the PSN account ID for registration)."
+psn_button = "Start PSN sign-in"
+regist_desc = "Turn on Remote Play on the console, show the 8-digit PIN and follow the wizard. That's it."
+get_started = "Get started"
+about = "About"
+version = "Version"
+log_dir = "Log folder"
+credits = "Windows only · Axolot is a fork of chiaki-rust, the Rust port of chiaki-ng · AGPL-3.0 with OpenSSL exception"
