@@ -205,11 +205,12 @@ fn create_login_window() -> ChiakiResult<LoginWindow> {
         CreateWindowExW, SetForegroundWindow, SW_SHOW, ShowWindow, WINDOW_EX_STYLE,
         WS_OVERLAPPEDWINDOW, WS_VISIBLE,
     };
+    let titulo = windows::core::HSTRING::from(chiaki_i18n::t!("psn.login_window_title"));
     unsafe {
         let hwnd = CreateWindowExW(
             WINDOW_EX_STYLE::default(),
             windows::core::w!("STATIC"),
-            windows::core::w!("PSN Login"),
+            &titulo,
             WS_OVERLAPPEDWINDOW | WS_VISIBLE,
             windows::Win32::UI::WindowsAndMessaging::CW_USEDEFAULT,
             windows::Win32::UI::WindowsAndMessaging::CW_USEDEFAULT,
@@ -382,7 +383,7 @@ pub fn start_psn_login_for_settings(
             Err(err) => {
                 tracing::error!("psn_login: Login fehlgeschlagen: {err}");
                 events.send(UiEvent::Toast(
-                    ToastData::new(ToastKind::Danger, "PSN sign-in failed")
+                    ToastData::new(ToastKind::Danger, chiaki_i18n::t!("psn.login_failed"))
                         .message(err.to_string()),
                 ));
                 return;
@@ -404,8 +405,8 @@ pub fn start_psn_login_for_settings(
         if let Err(err) = save {
             tracing::error!("psn_login: Tokens konnten nicht gespeichert werden: {err}");
             events.send(UiEvent::Toast(
-                ToastData::new(ToastKind::Danger, "PSN sign-in failed")
-                    .message(format!("Could not save settings: {err}")),
+                ToastData::new(ToastKind::Danger, chiaki_i18n::t!("psn.login_failed"))
+                    .message(chiaki_i18n::t!("psn.save_failed", error = err)),
             ));
             return;
         }
@@ -425,17 +426,15 @@ pub fn start_psn_login_for_settings(
                 }
                 tracing::info!("psn_login: PSN-Anmeldung erfolgreich (Account-ID gespeichert)");
                 events.send(UiEvent::Toast(
-                    ToastData::new(ToastKind::Success, "PSN connected")
-                        .message("Sign-in successful — PSN Remote Play is active."),
+                    ToastData::new(ToastKind::Success, chiaki_i18n::t!("psn.connected_title"))
+                        .message(chiaki_i18n::t!("psn.connected_body")),
                 ));
             }
             Err(err) => {
                 tracing::error!("psn_login: Account-ID konnte nicht geholt werden: {err}");
                 events.send(UiEvent::Toast(
-                    ToastData::new(ToastKind::Warn, "PSN partially connected")
-                        .message(format!(
-                            "Tokens saved, but account ID failed: {err}"
-                        )),
+                    ToastData::new(ToastKind::Warn, chiaki_i18n::t!("psn.partial_title"))
+                        .message(chiaki_i18n::t!("psn.partial_body", error = err)),
                 ));
             }
         }
