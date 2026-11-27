@@ -19,6 +19,7 @@
 pub mod app;
 pub mod backend;
 pub mod components;
+pub mod fondos;
 pub mod icons;
 pub mod motion;
 pub mod pages;
