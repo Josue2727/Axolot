@@ -146,22 +146,26 @@ impl Destino {
         }
     }
 
-    /// H.264 con la Radeon (AMF) o con libx264. YouTube pide unos 24 Mb/s a 1440p60.
-    pub(crate) fn video(self, hardware: bool) -> &'static [&'static str] {
+    /// H.264 con la GPU en uso o con libx264. YouTube pide unos 24 Mb/s a 1440p60.
+    pub(crate) fn video(self, hardware: bool) -> Vec<&'static str> {
+        self.video_con(hardware, crate::codificador::gpu())
+    }
+
+    /// Extra: como [`Destino::video`] con la GPU indicada (NVENC con NVIDIA, AMF con AMD).
+    pub(crate) fn video_con(
+        self,
+        hardware: bool,
+        gpu: crate::codificador::Gpu,
+    ) -> Vec<&'static str> {
+        use crate::codificador::h264;
         match (self, hardware) {
-            (Destino::Vertical(_), true) => &[
-                "-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak", "-b:v", "16M",
-                "-maxrate", "24M", "-bufsize", "32M",
-            ],
-            (Destino::Vertical(_), false) => &[
+            (Destino::Vertical(_), true) => h264(gpu, "16M", "24M", Some("32M")),
+            (Destino::Vertical(_), false) => vec![
                 "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate", "24M",
                 "-bufsize", "32M",
             ],
-            (Destino::Youtube, true) => &[
-                "-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak", "-b:v", "30M",
-                "-maxrate", "45M", "-bufsize", "60M",
-            ],
-            (Destino::Youtube, false) => &[
+            (Destino::Youtube, true) => h264(gpu, "30M", "45M", Some("60M")),
+            (Destino::Youtube, false) => vec![
                 "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "45M",
                 "-bufsize", "60M",
             ],

@@ -12,6 +12,8 @@ ureq.workspace = true
 cpal = "0.15"
 chiaki-core.workspace = true
 chiaki-settings.workspace = true
+# Extra: qué GPU está en uso (NVENC o AMF para los videos).
+chiaki-nvidia.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 rand.workspace = true

@@ -15,6 +15,8 @@ pub mod carpetas;
 pub mod catalogo;
 // Extra: sonido, carpeta, nombre y antigüedad de los clips.
 pub mod clips;
+// Extra: videos con el codificador de la GPU en uso (NVENC o AMF).
+pub mod codificador;
 pub mod comprimir;
 pub mod consola;
 pub mod discord;
