@@ -1,0 +1,10 @@
+[package]
+name = "chiaki-i18n"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Traducciones de Axolot: un archivo TOML por idioma en locales/ (en, es-419…)"
+
+[dependencies]
+toml = "0.8"
+windows = { workspace = true, features = ["Win32_Globalization"] }

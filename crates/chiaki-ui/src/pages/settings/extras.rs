@@ -36,6 +36,7 @@ pub(crate) fn sections(
     let momentos = s.plus_momentos_auto();
     let retencion = s.plus_retencion_dias().clamp(0, 365);
     let whisper = chiaki_plus::subtitulos::disponible().is_some();
+    let idioma_app = s.plus_idioma();
     drop(s);
 
     let mut apariencia = Section::new("Appearance");
@@ -53,6 +54,33 @@ pub(crate) fn sections(
         |v, s| {
             crate::theme::usar(v);
             s.set_plus_tema(v.to_string());
+        },
+    ));
+    let mut idiomas = vec![SelectOption::new("auto", chiaki_i18n::t!("language.auto"))];
+    idiomas.extend(
+        chiaki_i18n::idiomas()
+            .iter()
+            .map(|i| SelectOption::new(i.id, i.nombre.clone())),
+    );
+    apariencia.push(select_row(
+        "plus-idioma",
+        "Idioma / Language",
+        Some("Las traducciones están en locales/*.toml: cualquiera puede ayudar"),
+        "idioma language lengua espanol english traduccion i18n",
+        true,
+        idiomas,
+        if idioma_app.trim().is_empty() {
+            "auto".to_owned()
+        } else {
+            idioma_app
+        },
+        |v, s| {
+            chiaki_i18n::usar(v);
+            s.set_plus_idioma(if v == "auto" {
+                String::new()
+            } else {
+                v.to_owned()
+            });
         },
     ));
 

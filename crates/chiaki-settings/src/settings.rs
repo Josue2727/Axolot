@@ -1359,6 +1359,8 @@ impl Settings {
     acc_string!(plus_upscaler, set_plus_upscaler, "plus/upscaler");
     // Axolot: tema de color de la interfaz (id de chiaki_ui::theme; vacío = el de por defecto).
     acc_string!(plus_tema, set_plus_tema, "plus/tema");
+    // Axolot: idioma (código de chiaki_i18n, p. ej. `es-419`; vacío o `auto` = el de Windows).
+    acc_string!(plus_idioma, set_plus_idioma, "plus/idioma");
     acc_float!(plus_nitidez, set_plus_nitidez, "plus/nitidez", 0.2);
     acc_float!(plus_viveza, set_plus_viveza, "plus/viveza", 0.15);
     acc_bool!(plus_atajos_mando, set_plus_atajos_mando, "plus/atajos_mando", true);

@@ -42,6 +42,13 @@ use chiaki_app::cli::{self, Args, Parsed};
 
 fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
+    // Axolot: idioma de la interfaz para todos los modos (Ajustes → Apariencia; vacío = el de
+    // Windows).
+    chiaki_i18n::usar(
+        &chiaki_settings::Settings::open(None)
+            .map(|s| s.plus_idioma())
+            .unwrap_or_default(),
+    );
     // Extra: `--importar-pswrap` copia consola registrada, tokens PSN y ajustes de PS-WRAP.
     if argv.iter().any(|a| a == "--importar-pswrap") {
         return importar_pswrap(argv.iter().any(|a| a == "--sin-dialogo"));

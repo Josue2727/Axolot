@@ -15,6 +15,7 @@ name = "axolot"
 path = "src/main.rs"
 
 [dependencies]
+chiaki-i18n.workspace = true
 chiaki-core.workspace = true
 chiaki-remote.workspace = true
 chiaki-media.workspace = true

@@ -1,0 +1,7 @@
+# Axolot: English, the reference language. Every key in the app must exist here.
+# Translating? Copy this file to <code>.toml (for example pt-BR.toml) and translate the
+# text between quotes. Keep {placeholders} as they are. See docs/TRANSLATING.md.
+
+[language]
+name = "English"
+auto = "Automatic (Windows language)"
