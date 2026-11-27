@@ -1,6 +1,7 @@
 //! Extra: lo nuevo de Inicio.
 //!
-//! - La última sesión de verdad (consola y hace cuánto) con «Volver a jugar».
+//! - La última sesión (para «Al abrir → última consola»; Recientes está en `crate::recientes`).
+//! - «Encender y jugar»: despertar la consola y conectar cuando esté lista.
 //! - Al abrir Axolot: quedarse en Inicio, abrir la capturadora o conectar a la última consola.
 //! - Despertar la consola al abrir.
 //! - El acceso a la carpeta de clips.
@@ -12,13 +13,11 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use chiaki_i18n::t;
-use gpui::{div, px, Context, FontWeight, IntoElement, ParentElement as _, Styled};
+use gpui::Context;
 
 use crate::app::AppShell;
-use crate::components::{Button, ButtonVariant, Card, StatusKind, ToastData, ToastKind};
-use crate::icons;
+use crate::components::{StatusKind, ToastData, ToastKind};
 use crate::pages::home::{connect_entry, console_entries, wake_entry, ConsoleEntry};
-use crate::theme;
 
 /// Cuánto se espera a que la consola aparezca en la red al abrir Axolot.
 const ESPERA_AL_ABRIR: Duration = Duration::from_secs(20);
@@ -61,10 +60,34 @@ pub(crate) fn recordar_sesion(shell: &AppShell, e: &ConsoleEntry) {
     if let Err(err) = r {
         tracing::warn!("startup: could not save the last session: {err}");
     }
+    // Extra: también para «Recientes» de la barra lateral.
+    let clase = if e.ps5 { crate::recientes::Clase::Ps5 } else { crate::recientes::Clase::Ps4 };
+    crate::recientes::recordar(shell.backend.settings(), &id_de(e), &e.name, clase);
+}
+
+/// Cuánto se espera a que una consola despertada desde Inicio quede lista para jugar.
+const ESPERA_ENCENDER: Duration = Duration::from_secs(90);
+
+/// Extra: «Encender y jugar» de la portada: despierta la consola y, cuando aparece lista en la
+/// red, se conecta sola (como «Al abrir → última consola»).
+pub(crate) fn encender_y_jugar(shell: &mut AppShell, e: &ConsoleEntry, cx: &mut Context<AppShell>) {
+    wake_entry(shell, e, cx);
+    let id = id_de(e);
+    if id.is_empty() || e.registered.is_none() {
+        return;
+    }
+    tracing::info!("home: waking up the console, connecting when it is ready");
+    *PENDIENTE.lock().unwrap_or_else(|p| p.into_inner()) = Some(AlAbrir {
+        hasta: Instant::now() + ESPERA_ENCENDER,
+        despertar: false,
+        conectar: true,
+        esperar_lista: true,
+        id,
+    });
 }
 
 /// «hace 5 min», «hace 2 h», «ayer», «hace 3 días».
-fn hace(segundos: i64) -> String {
+pub(crate) fn hace(segundos: i64) -> String {
     let s = segundos.max(0);
     match s {
         0..=59 => t!("home.ago_now").to_owned(),
@@ -75,127 +98,6 @@ fn hace(segundos: i64) -> String {
     }
 }
 
-/// La tarjeta «Última sesión», o `None` si está apagada o todavía no jugaste.
-pub(crate) fn ultima_sesion(
-    shell: &AppShell,
-    entradas: &[ConsoleEntry],
-    cx: &mut Context<AppShell>,
-) -> Option<gpui::AnyElement> {
-    let (activa, id, nombre, hora) = {
-        let s = shell
-            .backend
-            .settings()
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
-        (
-            s.plus_inicio_ultima(),
-            s.plus_ultima_id(),
-            s.plus_ultima_nombre(),
-            s.plus_ultima_hora(),
-        )
-    };
-    if !activa || id.is_empty() || hora <= 0 {
-        return None;
-    }
-    let en_red = entradas
-        .iter()
-        .any(|e| id_de(e) == id && !matches!(e.status, StatusKind::Offline));
-    let accion: gpui::AnyElement = if en_red {
-        let id = id.clone();
-        Button::new("home-play-again", t!("home.play_again"))
-            .variant(ButtonVariant::Primary)
-            .on_click(cx.listener(move |shell, _ev, _w, cx| {
-                let entrada = console_entries(shell).into_iter().find(|e| id_de(e) == id);
-                match entrada {
-                    Some(e) => connect_entry(shell, &e, cx),
-                    None => shell.push_toast(
-                        ToastData::new(ToastKind::Warn, t!("home.last_session"))
-                            .message(t!("home.last_session_missing")),
-                        cx,
-                    ),
-                }
-            }))
-            .into_any_element()
-    } else {
-        div()
-            .text_size(px(theme::SIZE_CAPTION))
-            .text_color(theme::text_disabled())
-            .child(t!("home.last_session_missing"))
-            .into_any_element()
-    };
-    Some(
-        Card::new("home-last-session")
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(theme::SP_4))
-                    .child(
-                        div()
-                            .flex_shrink_0()
-                            .size(px(40.0))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(theme::RADIUS_MD))
-                            .bg(theme::surface2())
-                            .child(icons::icon(icons::paths::CLOCK, 18.0, theme::accent_soft())),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .text_size(px(theme::SIZE_CAPTION))
-                                    .text_color(theme::text_secondary())
-                                    .child(t!("home.last_session")),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(theme::SIZE_TITLE))
-                                    .font_weight(FontWeight(theme::WEIGHT_TITLE))
-                                    .text_color(theme::text_primary())
-                                    .truncate()
-                                    .child(nombre),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(theme::SIZE_CAPTION))
-                                    .text_color(theme::text_secondary())
-                                    .child(hace(ahora_unix() - hora)),
-                            ),
-                    )
-                    .child(div().flex_shrink_0().child(accion)),
-            )
-            .into_any_element(),
-    )
-}
-
-/// ¿Se muestra el acceso a Clips en Inicio?
-pub(crate) fn mostrar_clips(shell: &AppShell) -> bool {
-    shell
-        .backend
-        .settings()
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .plus_inicio_clips()
-}
-
-/// ¿Ya hay sesión de PSN? (entonces sobra el acceso para configurarla)
-pub(crate) fn psn_conectado(shell: &AppShell) -> bool {
-    !shell
-        .backend
-        .settings()
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .psn_refresh_token()
-        .is_empty()
-}
-
 /// Abre la carpeta de clips: la elegida en Ajustes, la del perfil de OBS o la de Videos.
 pub(crate) fn abrir_clips(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     let elegida = shell
@@ -204,16 +106,8 @@ pub(crate) fn abrir_clips(shell: &mut AppShell, cx: &mut Context<AppShell>) {
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .plus_clips_carpeta();
-    let carpeta = if elegida.trim().is_empty() {
-        chiaki_plus::obs::perfil()
-            .and_then(|p| p.carpeta)
-            .unwrap_or_else(|| {
-                std::path::PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default())
-                    .join("Videos")
-            })
-    } else {
-        std::path::PathBuf::from(elegida.trim())
-    };
+    // Extra: la misma carpeta que lista la sección Clips (también en Linux).
+    let carpeta = crate::clips_recientes::carpeta(&elegida);
     if let Err(e) = chiaki_plus::grabacion::abrir_carpeta(&carpeta) {
         shell.push_toast(
             ToastData::new(ToastKind::Danger, t!("home.qa_clips"))
@@ -228,6 +122,8 @@ struct AlAbrir {
     hasta: Instant,
     despertar: bool,
     conectar: bool,
+    /// Extra: no conectar mientras siga en reposo (ya se despertó; ver `encender_y_jugar`).
+    esperar_lista: bool,
     id: String,
 }
 
@@ -266,6 +162,7 @@ pub(crate) fn al_abrir(shell: &mut AppShell, cx: &mut Context<AppShell>) {
                 hasta: Instant::now() + ESPERA_AL_ABRIR,
                 despertar,
                 conectar,
+                esperar_lista: false,
                 id,
             });
         }
@@ -303,6 +200,8 @@ pub(crate) fn al_abrir(shell: &mut AppShell, cx: &mut Context<AppShell>) {
         // (qué hacer, ya no queda nada pendiente)
         let (hacer, listo) = match estado {
             StatusKind::Offline | StatusKind::Unregistered => (None, false),
+            // Extra: ya se despertó; se espera a que esté lista.
+            StatusKind::Standby if p.esperar_lista => (None, false),
             // Conectar también la despierta.
             _ if p.conectar => (Some(Hacer::Conectar(e)), true),
             StatusKind::Standby if p.despertar => (Some(Hacer::Despertar(e)), true),

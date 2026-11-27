@@ -35,6 +35,8 @@ gpui = "0.2.2"
 wry = "0.44"
 # Win32-Host-Fenster des PSN-Logins (Features im Workspace definiert).
 windows.workspace = true
+# Extra: saber si hay una capturadora conectada (fila de Inicio y Big Picture).
+chiaki-captura.workspace = true
 
 # gpui-Testsimulation (TestAppContext/VisualTestContext) — nur für Tests,
 # ändert den Produktions-Build nicht (Features sind target-gegate).

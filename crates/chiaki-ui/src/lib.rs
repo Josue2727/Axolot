@@ -18,21 +18,37 @@
 
 pub mod app;
 pub mod backend;
+// Extra: la barra lateral del rediseño (secciones, recientes y perfil).
+mod barra;
 // Extra: aviso de batería baja de los mandos.
 mod bateria;
+// Extra: ¿hay una capturadora conectada? (en segundo plano).
+mod capturadora;
+// Extra: los últimos clips (Inicio y la sección Clips).
+mod clips_recientes;
 pub mod components;
 // Extra: tipo de consola (PS5, PS4, Xbox) con íconos genéricos.
 pub mod consola;
+// Extra: lo que se juega desde Inicio (PlayStation, Xbox y la capturadora), en orden.
+mod dispositivos;
 pub mod fondos;
 pub mod icons;
+// Extra: listas cortas en un valor del INI.
+mod lista_ini;
 // Extra: el ajolote en SVG con los colores del tema.
 pub mod mascota;
 pub mod motion;
+// Extra: moverse por la interfaz con el mando.
+mod navegacion_mando;
 pub mod pages;
+// Extra: perfiles («¿Quién juega?») y cambiar de perfil sin reiniciar.
+mod perfiles;
 // Extra: plantillas SVG de varios colores (ajolote y consolas).
 mod plantilla_svg;
 pub mod plus;
 pub mod psn_login;
+// Extra: lo último que jugaste (barra lateral).
+mod recientes;
 // Extra: temas de la comunidad (aviso al arrancar, abrir su carpeta, exportar).
 mod temas_comunidad;
 pub mod theme;
@@ -51,6 +67,13 @@ pub use app::{AppShell, Route};
 /// (QCommandLineOption "profile" in gui/src/main.cpp): Nicht-leere Namen
 /// laden `profiles/<name>.ini` statt `settings.ini` (Steam-Launch-Options).
 pub fn run(profile: Option<String>) -> gpui::Result<()> {
+    // Extra: sin `--profile`, el perfil que se eligió la última vez en el selector (si sigue
+    // existiendo). Solo lee la INI base.
+    let profile = match chiaki_settings::settings::Settings::open(None) {
+        Ok(base) => perfiles::al_abrir(profile.as_deref(), &base),
+        Err(_) => profile,
+    };
+    perfiles::fijar_actual(profile.as_deref().unwrap_or(""));
     // settings/log_verbose wird VOR dem tracing-Init gelesen (Peek, ohne
     // Migration): EnvFilter-Default debug statt info, wenn der Schalter an
     // ist. RUST_LOG überschreibt weiterhin alles.

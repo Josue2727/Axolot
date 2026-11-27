@@ -78,7 +78,7 @@ pub(crate) fn consolas(cx: &mut Context<AppShell>) -> Vec<Consola> {
 }
 
 /// Series X/S o One (One, One S, One X y lo que no se conozca).
-fn tipo(c: &Consola) -> TipoConsola {
+pub(crate) fn tipo(c: &Consola) -> TipoConsola {
     if c.tipo.starts_with("XboxSeries") {
         TipoConsola::XboxSeries
     } else {
@@ -87,7 +87,7 @@ fn tipo(c: &Consola) -> TipoConsola {
 }
 
 /// Encendida = lista, en suspensión = en reposo (la sesión la despierta), si no, sin conexión.
-fn estado(c: &Consola) -> (StatusKind, &'static str) {
+pub(crate) fn estado(c: &Consola) -> (StatusKind, &'static str) {
     match c.estado {
         Encendido::Encendida => (StatusKind::Ready, t!("common.status.ready")),
         Encendido::Reposo => (StatusKind::Standby, t!("common.status.standby")),
@@ -98,7 +98,7 @@ fn estado(c: &Consola) -> (StatusKind, &'static str) {
 }
 
 /// Abre el stream; si estaba apagada, lo avisa y vuelve a pedir la lista.
-fn jugar(shell: &mut AppShell, c: &Consola, cx: &mut Context<AppShell>) {
+pub(crate) fn jugar(shell: &mut AppShell, c: &Consola, cx: &mut Context<AppShell>) {
     if estado(c).0 == StatusKind::Offline {
         olvidar();
         shell.push_toast(
@@ -122,6 +122,9 @@ fn jugar(shell: &mut AppShell, c: &Consola, cx: &mut Context<AppShell>) {
 
 /// Tarjeta de una Xbox, con el mismo tamaño y estilo que las de PlayStation (`console_tile`):
 /// dibujo, estado, modelo, nombre y conexión. Clic o Enter abre el stream.
+// Extra (rediseño): Inicio ya muestra las Xbox en su fila (`crate::dispositivos`); esta tarjeta
+// queda para quien la quiera usar en otra pantalla.
+#[allow(dead_code)]
 pub(crate) fn tarjeta(
     i: usize,
     c: &Consola,
