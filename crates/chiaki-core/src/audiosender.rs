@@ -8,12 +8,11 @@
 // ACHTUNG, C-Original-Verhalten (1:1 übernommen, auch die Kuriositäten):
 // - Nur Frames mit exakt buf_size_per_unit (40) Bytes werden gesendet ("skip
 //   audio packets without encoded audio").
-// - Die ersten beiden Frames werden nur gepuffert (frameb/framea); ab dem
-//   dritten wird gesendet.
-// - Beim Zusammenbau wird Unit 0 des Packets NACH dem Kopieren von frameb/
-//   framea/opus nochmals mit dem aktuellen Opus-Frame überschrieben, und
-//   frameb erhält danach denselben Inhalt wie framea (aktuelles Frame). Das
-//   entspricht exakt der memcpy-Sequenz im C-Code.
+// - chiaki-ng 15098e46 (oct. 2026): cada paquete lleva el frame nuevo y los
+//   dos anteriores (frameb = hace dos, framea = el anterior), para que la
+//   consola rellene un paquete perdido con el siguiente; la historia empieza
+//   con dos copias del primer frame. Antes los dos primeros solo se guardaban
+//   y la unidad 0 se pisaba con el frame actual.
 //
 // Abweichungen gegenüber C: Staging (framea/frameb/frame_buf) liegt mit unter
 // der Mutex (im C ungeschützt, aber nur aus dem einen Audio-Callback-Thread
@@ -87,31 +86,24 @@ impl AudioSenderInner {
             return None;
         }
 
-        // Staging der ersten beiden Frames (C: frameb, dann framea).
-        if self.frameb.is_none() {
-            self.frameb = Some(opus_data.to_vec());
-            return None;
-        }
-        if self.framea.is_none() {
+        // La historia empieza con dos copias del primer frame.
+        if self.framea.is_none() || self.frameb.is_none() {
             self.framea = Some(opus_data.to_vec());
-            return None;
+            self.frameb = Some(opus_data.to_vec());
         }
 
         let bps = self.buf_size_per_unit as usize;
         {
             let (Some(frameb), Some(framea)) = (&self.frameb, &self.framea) else {
-                return None; // durch das Staging oben unerreichbar
+                return None; // inalcanzable: se acaba de rellenar
             };
-            self.frame_buf[0..bps].copy_from_slice(&frameb[..bps]);
-            self.frame_buf[bps..2 * bps].copy_from_slice(&framea[..bps]);
-            self.frame_buf[2 * bps..3 * bps].copy_from_slice(&opus_data[..bps]);
-            // C: Unit 0 wird nochmals mit dem aktuellen Frame überschrieben
-            // (exakte memcpy-Sequenz des Originals).
+            // nuevo, hace dos, el anterior (lo más viejo primero tras el nuevo)
             self.frame_buf[0..bps].copy_from_slice(&opus_data[..bps]);
+            self.frame_buf[bps..2 * bps].copy_from_slice(&frameb[..bps]);
+            self.frame_buf[2 * bps..3 * bps].copy_from_slice(&framea[..bps]);
         }
-        // C: framea = opus; frameb = framea (= aktuelles Frame).
+        self.frameb = self.framea.take();
         self.framea = Some(opus_data.to_vec());
-        self.frameb = self.framea.clone();
 
         let filled_packet_size =
             format_mic_packet(&mut self.filled_packet_buf, self.frame_index, &self.frame_buf, ps5);
@@ -213,14 +205,9 @@ mod tests {
     fn golden_packet_layout_ps4() {
         let mut inner = AudioSenderInner::new();
 
-        // Erste beiden Frames: nur Staging.
-        assert!(inner.opus_data(&frame(0x10), false).is_none());
-        assert!(inner.opus_data(&frame(0x20), false).is_none());
-
-        // Drittes Frame: erstes Paket — frame_index ist noch 0 (C: der
-        // Inkrement passiert erst nach dem Senden in chiaki_audio_sender_frame,
-        // den nur AudioSender::opus_data nachbildet).
-        let range = inner.opus_data(&frame(0x30), false).expect("packet expected");
+        // Ya el primer frame sale (historia = dos copias de él). frame_index
+        // sigue en 0: el incremento lo hace AudioSender::opus_data tras enviar.
+        let range = inner.opus_data(&frame(0x10), false).expect("packet expected");
         assert_eq!(range, 0..139); // frame_buf_size(120) + 19
 
         let p = &inner.filled_packet_buf[..range.len()];
@@ -233,19 +220,14 @@ mod tests {
         assert_eq!(&p[14..18], &[0; 4]); // key_pos
         assert_eq!(p[18], 0); // zero_byte
 
-        // Payload: C-Quirk — Unit 0 ist das AKTUELLE Frame (Überschreiben),
-        // Unit 1 = framea (vorheriges Frame), Unit 2 = aktuelles Frame.
-        assert_eq!(&p[19..59], &frame(0x30)[..]);
-        assert_eq!(&p[59..99], &frame(0x20)[..]);
-        assert_eq!(&p[99..139], &frame(0x30)[..]);
+        assert_eq!(&p[19..59], &frame(0x10)[..]);
+        assert_eq!(&p[59..99], &frame(0x10)[..]);
+        assert_eq!(&p[99..139], &frame(0x10)[..]);
     }
 
     #[test]
     fn golden_packet_layout_ps5() {
         let mut inner = AudioSenderInner::new();
-        inner.opus_data(&frame(0x10), true);
-        inner.opus_data(&frame(0x20), true);
-
         let range = inner.opus_data(&frame(0x30), true).expect("packet expected");
         assert_eq!(range, 0..140); // +19 Header +1 ps5_packet
 
@@ -256,25 +238,16 @@ mod tests {
     }
 
     #[test]
-    fn staging_sequence_and_quirk() {
+    fn each_packet_carries_the_two_previous_frames() {
         let mut inner = AudioSenderInner::new();
-
-        // Staging: 0x10 → frameb, 0x20 → framea; 0x30 erzeugt das erste Paket
-        // und setzt framea=0x30, frameb=framea (= 0x30).
-        assert!(inner.opus_data(&frame(0x10), false).is_none());
-        assert!(inner.opus_data(&frame(0x20), false).is_none());
-        assert!(inner.opus_data(&frame(0x30), false).is_some());
-
-        // Vierter Aufruf: frameb wurde im C mit framea überschrieben
-        // (= aktuelles Frame des dritten Aufrufs).
+        for tag in [0x10, 0x20, 0x30] {
+            assert!(inner.opus_data(&frame(tag), false).is_some());
+        }
         let range = inner.opus_data(&frame(0x40), false).expect("packet expected");
         let p = &inner.filled_packet_buf[..range.len()];
-        assert_eq!(&p[19..59], &frame(0x40)[..]); // Unit 0: aktuelles Frame
-        assert_eq!(&p[59..99], &frame(0x30)[..]); // Unit 1: framea (0x30)
-        assert_eq!(&p[99..139], &frame(0x40)[..]); // Unit 2: aktuelles Frame
-
-        // Der frame_index-Inkrement passiert erst in AudioSender::opus_data
-        // (nach dem Senden) — direkt auf Inner bleibt er 0.
+        assert_eq!(&p[19..59], &frame(0x40)[..]); // nuevo
+        assert_eq!(&p[59..99], &frame(0x20)[..]); // hace dos
+        assert_eq!(&p[99..139], &frame(0x30)[..]); // el anterior
         assert_eq!(inner.frame_index, 0);
     }
 
@@ -286,18 +259,15 @@ mod tests {
         assert!(inner.opus_data(&[0u8; 41], false).is_none());
         assert!(inner.opus_data(&[], false).is_none());
 
-        // Kein Staging passiert: auch nach 40-Byte-Frames wird erst beim
-        // dritten gesendet.
-        assert!(inner.opus_data(&frame(1), false).is_none());
-        assert!(inner.opus_data(&frame(2), false).is_none());
-        assert!(inner.opus_data(&frame(3), false).is_some());
+        // Lo descartado no entra en la historia.
+        let range = inner.opus_data(&frame(1), false).expect("packet expected");
+        let p = &inner.filled_packet_buf[..range.len()];
+        assert_eq!(&p[59..99], &frame(1)[..]);
     }
 
     #[test]
     fn frame_index_wraps_at_uint16_max() {
         let mut inner = AudioSenderInner::new();
-        inner.opus_data(&frame(1), false);
-        inner.opus_data(&frame(2), false);
         inner.frame_index = u16::MAX;
 
         let range = inner.opus_data(&frame(3), false).expect("packet expected");

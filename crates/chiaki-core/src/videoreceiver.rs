@@ -27,6 +27,7 @@
 // einer Kopie, die dann dem Decoder übergeben wird.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use crate::bitstream::{Bitstream, Slice, SliceType};
 use crate::error::{ChiakiError, ChiakiResult, Codec};
@@ -81,13 +82,19 @@ struct VideoReceiverState {
 }
 
 /// Port von `ChiakiVideoReceiver`.
+/// Extra (chiaki-ng 8134f458): mientras se espera un IDR pedido, se vuelve a pedir
+/// cada tanto por si se perdió la petición o el propio IDR; si no, la imagen se
+/// queda congelada (con el sonido siguiendo).
+const VIDEO_IDR_RETRY_INTERVAL: Duration = Duration::from_millis(1000);
+
 pub struct VideoReceiver {
     callbacks: VideoReceiverCallbacks,
     /// C: `session->connect_info.enable_idr_on_fec_failure`
     enable_idr_on_fec_failure: bool,
     packet_stats: Option<Arc<PacketStats>>,
 
-    waiting_for_idr: Mutex<bool>,
+    /// (esperando IDR, cuándo se pidió por última vez)
+    waiting_for_idr: Mutex<(bool, Option<Instant>)>,
     frames_lost_mutex: Mutex<FramesLost>,
     state: Mutex<VideoReceiverState>,
 }
@@ -110,7 +117,7 @@ impl VideoReceiver {
             callbacks,
             enable_idr_on_fec_failure,
             packet_stats,
-            waiting_for_idr: Mutex::new(false),
+            waiting_for_idr: Mutex::new((false, None)),
             frames_lost_mutex: Mutex::new(FramesLost::default()),
             state: Mutex::new(VideoReceiverState {
                 profiles: Vec::new(),
@@ -127,12 +134,41 @@ impl VideoReceiver {
 
     /// Port von `chiaki_video_receiver_set_waiting_for_idr`.
     pub fn set_waiting_for_idr(&self, waiting_for_idr: bool) {
-        *self.waiting_for_idr.lock().unwrap_or_else(PoisonError::into_inner) = waiting_for_idr;
+        let mut w = self.waiting_for_idr.lock().unwrap_or_else(PoisonError::into_inner);
+        w.0 = waiting_for_idr;
+        if waiting_for_idr {
+            w.1 = Some(Instant::now());
+        }
     }
 
     /// Port von `chiaki_video_receiver_get_waiting_for_idr`.
     pub fn get_waiting_for_idr(&self) -> bool {
-        *self.waiting_for_idr.lock().unwrap_or_else(PoisonError::into_inner)
+        self.waiting_for_idr.lock().unwrap_or_else(PoisonError::into_inner).0
+    }
+
+    /// Port von `video_receiver_retry_idr_request` (chiaki-ng 8134f458): si se
+    /// sigue esperando el IDR y pasó [`VIDEO_IDR_RETRY_INTERVAL`] desde que se
+    /// pidió, pedirlo otra vez.
+    fn retry_idr_request(&self) {
+        let due = {
+            let mut w = self.waiting_for_idr.lock().unwrap_or_else(PoisonError::into_inner);
+            let due = w.0 && w.1.is_none_or(|t| t.elapsed() >= VIDEO_IDR_RETRY_INTERVAL);
+            if due {
+                w.1 = Some(Instant::now());
+            }
+            due
+        };
+        if !due {
+            return;
+        }
+        match self.callbacks.send_idr_request.as_ref().map(|send| send()) {
+            Some(Ok(())) => tracing::info!("Still waiting for IDR frame, requested it again"),
+            Some(Err(err)) => tracing::warn!(
+                "Still waiting for IDR frame and the request could not be sent again: {}",
+                err
+            ),
+            None => {}
+        }
     }
 
     /// Port von `chiaki_video_receiver_get_frames_lost_total`.
@@ -309,6 +345,7 @@ impl VideoReceiver {
                         }
                     } else {
                         tracing::warn!("Video FEC failure, already waiting for requested IDR");
+                        self.retry_idr_request();
                     }
                     if let Some(cb) = &self.callbacks.video_fec_failure {
                         cb(st.frame_index_cur, idr_request_sent);
@@ -346,6 +383,7 @@ impl VideoReceiver {
                     tracing::info!("Received IDR frame, resuming decode");
                 } else {
                     tracing::trace!("Skipping P-frame {} while waiting for IDR", st.frame_index_cur);
+                    self.retry_idr_request();
                     st.frame_index_prev = st.frame_index_cur;
                     return Ok(());
                 }
@@ -569,6 +607,26 @@ mod tests {
             idr_requests,
             fec_failures,
         }
+    }
+
+    #[test]
+    fn idr_is_requested_again_while_waiting() {
+        let h = make_harness(true, true);
+        let pedidos = || *h.idr_requests.lock().unwrap();
+        h.receiver.set_waiting_for_idr(true);
+        h.receiver.retry_idr_request();
+        assert_eq!(pedidos(), 0, "recién pedido");
+        // Pasó más de un segundo desde la petición.
+        h.receiver.waiting_for_idr.lock().unwrap().1 = Instant::now().checked_sub(Duration::from_secs(2));
+        h.receiver.retry_idr_request();
+        assert_eq!(pedidos(), 1);
+        h.receiver.retry_idr_request();
+        assert_eq!(pedidos(), 1, "no otra vez enseguida");
+        // Llegó el IDR: ya no se pide.
+        h.receiver.set_waiting_for_idr(false);
+        h.receiver.waiting_for_idr.lock().unwrap().1 = None;
+        h.receiver.retry_idr_request();
+        assert_eq!(pedidos(), 1);
     }
 
     /// FEC-Unit für 3 Source-Units (à 16 Bytes, stride 16) mit k=3, m=1 erzeugen.

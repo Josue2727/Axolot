@@ -1210,6 +1210,9 @@ impl SessionManager {
     /// nicht vorgesehen — das Stop-Flag existiert erst nach dem `Session::new`.
     fn wake_before_session(&self, request: &ConnectRequest) {
         const WAKEUP_WAIT: Duration = Duration::from_secs(WAKEUP_WAIT_SECONDS);
+        // chiaki-ng e5f4491d/cc40aea1: el wakeup es un solo paquete UDP; se reenvía
+        // a la consola que se espera cada segundo hasta que despierte.
+        const WAKEUP_RESEND: Duration = Duration::from_secs(1);
         // Nur registrierte Hosts tragen einen gültigen Regist-Key — ohne ihn
         // gibt es kein Wakeup-Credential (wake() würde InvalidData liefern).
         if request.regist_key == [0; 16] {
@@ -1234,6 +1237,7 @@ impl SessionManager {
             return;
         }
         let started = std::time::Instant::now();
+        let mut last_wakeup = started;
         loop {
             let state = self
                 .discovery
@@ -1260,6 +1264,12 @@ impl SessionManager {
                     request.host,
                 );
                 return;
+            }
+            if last_wakeup.elapsed() >= WAKEUP_RESEND {
+                last_wakeup = std::time::Instant::now();
+                if let Err(err) = self.discovery.wake(&request.host, &request.regist_key, request.ps5) {
+                    tracing::warn!("Wakeup erneut senden fehlgeschlagen: {err}");
+                }
             }
             std::thread::sleep(Duration::from_millis(200));
         }

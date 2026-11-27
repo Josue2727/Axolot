@@ -583,6 +583,7 @@ fn set_bool(s: &mut chiaki_settings::settings::Settings, id: &str, value: bool) 
         "controls-mouse-touch" => s.set_mouse_touch_enabled(value),
         "controls-background-events" => s.set_allow_joystick_background_events(value),
         "controls-buttons-by-pos" => s.set_buttons_by_position(value),
+        "controls-touchpad-touch" => s.set_touchpad_touch_enabled(value),
         "controls-dpad-touch-enabled" => s.set_dpad_touch_enabled(value),
         "psn-port-guessing" => s.set_port_guessing_enabled(value),
         "system-log-sanitize" => s.set_log_sanitize(value),

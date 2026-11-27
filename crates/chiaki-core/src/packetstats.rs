@@ -85,8 +85,11 @@ impl PacketStats {
         let mut received = stats.gen_received;
         let mut lost = stats.gen_lost;
 
-        // seq — bewusster u16-Wraparound (C: "overflow on purpose if max < min")
-        let seq_diff = (stats.seq_max as i32 - stats.seq_min as i32) as u64;
+        // seq — u16-Wraparound. El C hace `max - min` en int (negativo si max dio la
+        // vuelta) y lo pasa a u64: cada 65536 paquetes (~655 s) salía una pérdida
+        // gigante falsa, que además iba en el informe de congestión a la consola
+        // (chiaki-ng #871). Restando en u16 la vuelta se cuenta bien.
+        let seq_diff = stats.seq_max.wrapping_sub(stats.seq_min) as u64;
         let seq_lost = if stats.seq_received > seq_diff {
             seq_diff
         } else {
@@ -195,9 +198,9 @@ mod tests {
     }
 
     #[test]
-    fn sequential_wrap_produces_c_overflow_quirk() {
-        // seq_max läuft über die u16-Grenze; C: "overflow on purpose if max < min".
-        // diff = (u16)(0 - 0xfffd) in i32 -> negativ -> als u64 riesig.
+    fn sequential_wrap_counts_no_false_loss() {
+        // seq_max läuft über die u16-Grenze: im C ergab das eine riesige Pseudo-
+        // Pérdida (chiaki-ng #871); en u16 la diferencia es 3.
         let stats = PacketStats::new();
         // Max über Serial-Arithmetic an 0xfffd heranführen:
         stats.push_seq(0x7fff); // gt(0x7fff, 0) -> max = 0x7fff
@@ -208,9 +211,7 @@ mod tests {
         stats.push_seq(0x0000); // Wraparound; seq_num_16_gt erkennt ihn als Fortsetzung
         assert_eq!(stats.seq_max_for_test(), 0x0000);
         assert_eq!(stats.seq_min_for_test(), 0xfffd);
-        // C-Quirk: seq_diff = (0 - 0xfffd) als i32 -> -65533 -> u64-Wrap
-        let diff = (0x0000i32 - 0xfffdi32) as u64;
-        assert_eq!(stats.get(false), (3, diff - 3));
+        assert_eq!(stats.get(false), (3, 0));
     }
 
     #[test]

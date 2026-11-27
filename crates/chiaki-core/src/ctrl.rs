@@ -712,6 +712,16 @@ fn parse_ctrl_response(response: &mut CtrlResponse, http_response: &HttpResponse
 /// `rp_version_string` (session.c:58-73) — private Kopie, weil ctrl.rs nicht
 /// von session.rs abhängen darf (Agent J besitzt die öffentliche Funktion mit
 /// derselben Tabelle).
+/// Extra (chiaki-ng 27ab96fd): sin `RP-PadProcNo: 3` la PS5 manda algunos efectos
+/// de gatillo adaptativo (p. ej. Bow) en una forma que el mando no aplica.
+fn pad_proc_header(target: Target) -> &'static str {
+    if target.is_ps5() {
+        "RP-PadProcNo: 3\r\n"
+    } else {
+        ""
+    }
+}
+
 fn rp_version_string(target: Target) -> Option<&'static str> {
     match target {
         Target::Ps4_8 => Some("8.0"),
@@ -1001,7 +1011,7 @@ impl CtrlThread {
              RP-ClientType: 11\r\n\
              RP-OSType: {ostype_b64}\r\n\
              RP-ConPath: 1\r\n\
-             {bitrate_hdr}{streaming_type_hdr}\
+             {pad_proc_hdr}{bitrate_hdr}{streaming_type_hdr}\
              \r\n",
             path = path,
             hostname = self.shared.hostname,
@@ -1010,6 +1020,7 @@ impl CtrlThread {
             rp_version = rp_version,
             did_b64 = did_b64,
             ostype_b64 = ostype_b64,
+            pad_proc_hdr = pad_proc_header(self.shared.target),
             bitrate_hdr = bitrate_hdr,
             streaming_type_hdr = streaming_type_hdr,
         );
@@ -2147,6 +2158,12 @@ mod tests {
         assert_eq!(rp_version_string(Target::Ps5Unknown), None);
     }
 
+    #[test]
+    fn pad_proc_only_for_ps5() {
+        assert_eq!(pad_proc_header(Target::Ps5_1), "RP-PadProcNo: 3\r\n");
+        assert_eq!(pad_proc_header(Target::Ps4_10), "");
+    }
+
     // ---- Loopback: Ctrl-Protokoll gegen einen Fake-Server ----
 
     fn read_frame(sock: &mut TcpStream) -> ([u8; 8], Vec<u8>) {
@@ -2217,6 +2234,7 @@ mod tests {
             // target >= PS4_10 -> StartBitrate da (4 verschlüsselte NULs)
             assert!(req.contains("RP-StartBitrate: "));
             assert!(!req.contains("RP-StreamingType: ")); // kein PS5
+            assert!(!req.contains("RP-PadProcNo")); // nur PS5
 
             // --- HTTP-Response mit RP-Server-Type (2 = PS5-ähnlich; hier nur
             //     Prototyp — die Downgrade-Logik läuft in der Session) ---
