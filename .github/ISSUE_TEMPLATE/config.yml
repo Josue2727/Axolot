@@ -2,7 +2,7 @@ blank_issues_enabled: false
 contact_links:
   - name: Questions and help / Preguntas y ayuda
     url: https://github.com/Josue2727/Axolot/discussions
-    about: Ask in Discussions / Pregunta en Discussions
+    about: Ask in Discussions, in English / Pregunta en Discussions, en inglés
   - name: Guides and tips / Guías y consejos
     url: https://github.com/Josue2727/Axolot#guides-and-tips
     about: Keys, OBS, capture cards and more / Teclas, OBS, capturadoras y más
