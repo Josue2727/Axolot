@@ -385,34 +385,235 @@ def pegatina(pc, grupo, s, borde=PIEL_ALTA, brillo=ROSA):
            spread=0)
 
 
+def trazo(pc, pts, color, ancho, opacidad=1.0, recorte=True, nombre="trazo", cerrado=False, guiones=None):
+    """Línea suave (abierta) por los puntos, recortada a la capa de debajo; `guiones` la hace punteada
+    (en múltiplos del ancho)."""
+    nudos = []
+    n = len(pts)
+    for i, (x, y) in enumerate(pts):
+        a, b = pts[max(0, i - 1)], pts[min(n - 1, i + 1)]
+        dx, dy = (b[0] - a[0]) / 6, (b[1] - a[1]) / 6
+        nudos.append({"anchor": r2((x, y)), "in": r2((x - dx, y - dy)), "out": r2((x + dx, y + dy)), "smooth": True})
+    capa = pc.run("shape.create", kind="path", path={"subpaths": [{"closed": cerrado, "knots": nudos}]}, fill=None,
+                  stroke={"width": round(ancho, 2), "color": color, "cap": "round", "join": "round",
+                          **({"dashes": guiones} if guiones else {})},
+                  name=nombre)["layer"]
+    if recorte:
+        recortar(pc, capa)
+    if opacidad < 1:
+        props(pc, capa, opacity=opacidad)
+    return capa
+
+
+# Silueta del mando (mitad derecha, de arriba al centro de abajo); la izquierda es su espejo.
+MANDO_DERECHA = [(512, 662), (600, 659), (684, 668), (742, 686), (784, 714), (810, 756), (824, 806), (828, 856),
+                 (816, 900), (784, 926), (742, 928), (708, 906), (682, 868), (650, 836), (596, 826)]
+
+
+def mando_silueta(M):
+    der = MANDO_DERECHA
+    izq = [(1024 - x, y) for x, y in reversed(der[1:])]
+    return [M(x, y) for x, y in der + [(512, 824)] + izq]
+
+
+def boton_3d(pc, M, s, c, r, claro, oscuro, nombre="boton"):
+    """Botón redondo con volumen: degradado, contorno fino, sombra, borde oscuro abajo y brillos."""
+    b = forma(pc, circulo(M(*c), r * s), vertical(claro, oscuro), nombre)
+    contorno(pc, b, 2.6 * s, "#120C2A")
+    sombra(pc, b, s, "#05030F", 70, 3.5, 4)
+    luz(pc, elipse(M(c[0] + r * 0.1, c[1] + r * 0.62), r * 0.95 * s, r * 0.5 * s), "#3A0A2A", 2.5 * s, 0.35, "Multiply",
+        nombre="borde")
+    luz(pc, elipse(M(c[0] - r * 0.22, c[1] - r * 0.36), r * 0.55 * s, r * 0.34 * s, -20), "#FFFFFF", 1.8 * s, 0.75,
+        nombre="brillo")
+    luz(pc, circulo(M(c[0] + r * 0.42, c[1] - r * 0.05), r * 0.13 * s), "#FFFFFF", 0, 0.6, nombre="destello")
+    return b
+
+
+def hueco(pc, M, s, c, r, nombre="hueco"):
+    """Cavidad redonda en la carcasa: más oscura, con sombra interior arriba y reflejo abajo."""
+    h = forma(pc, circulo(M(*c), r * s), vertical("#0E0A22", "#1E1748"), nombre)
+    pc.run("layer.layerStyle.innerShadow", layer=h, color="#000000", blend="multiply", opacity=80, angle=90,
+           distance=max(1, round(4 * s)), size=max(1, round(9 * s)), choke=0)
+    luz(pc, elipse(M(c[0], c[1] + r * 0.78), r * 0.8 * s, r * 0.22 * s), "#9C8AF0", 3 * s, 0.45, "Screen",
+        nombre="reflejo")
+    pc.run("layer.layerStyle.stroke", layer=h, size=max(1, round(2.2 * s, 1)), position="outside",
+           color="#6A58C8", opacity=55)
+    return h
+
+
 def mando(pc, M, s):
-    """Mando genérico (de ninguna marca): cuerpo índigo, cruceta, cuatro botones de color y dos palancas."""
-    silueta = [(512, 668), (606, 662), (690, 672), (752, 700), (790, 760), (806, 840), (790, 892), (748, 906),
-               (708, 884), (664, 828), (512, 820), (360, 828), (316, 884), (276, 906), (234, 892), (218, 840),
-               (234, 760), (272, 700), (334, 672), (418, 662)]
-    cuerpo = forma(pc, camino(suave([M(x, y) for x, y in silueta])), vertical("#3A2C7A", "#1A1340", NOCHE_3), "mando")
+    """Mando genérico (de ninguna marca) con volumen: carcasa índigo con gatillos, cruceta y botones en sus
+    huecos, palancas cóncavas, barra de luz rosa y botones de menú."""
+    # Gatillos (L/R) asomando por detrás.
+    for lado in (-1, 1):
+        g = [(512 + lado * (512 - x), y) for x, y in ((262, 704), (270, 672), (304, 650), (360, 641), (408, 646),
+                                                      (424, 664), (418, 690))]
+        gat = forma(pc, camino(suave([M(x, y) for x, y in g])), vertical("#6656B8", "#2C2268"), "gatillo")
+        contorno(pc, gat, 8 * s)
+        luz(pc, elipse(M(512 + lado * 168, 652), 50 * s, 7 * s), "#FFFFFF", 2.5 * s, 0.45, "Screen",
+            nombre="brillo gatillo")
+    # Carcasa.
+    cuerpo = forma(pc, camino(suave(mando_silueta(M))), vertical("#4A3BA2", "#1E1650", "#33287E"), "mando")
     contorno(pc, cuerpo, 9 * s)
-    volumen(pc, cuerpo, s, "#05030F", "#B9A6FF", 0.9)
-    luz(pc, elipse(M(512, 690), 210 * s, 22 * s), "#FFFFFF", 10 * s, 0.25, "Screen", nombre="brillo mando")
-    # Cruceta.
-    for w, h in ((84, 28), (28, 84)):
-        c = pc.run("shape.create", kind="roundedRect", rect=[*r2(M(372 - w / 2, 748 - h / 2)), round(w * s, 2),
-                                                             round(h * s, 2)],
-                   radii=round(7 * s, 2), fill="#D9CCF5", name="cruceta")["layer"]
-        sombra(pc, c, s, "#05030F", 60, 3, 4)
-    # Botones de colores (sin símbolos).
-    for (x, y), col in (((652, 712), TURQUESA), ((692, 750), ROSA), ((652, 788), AMARILLO), ((612, 750), NARANJA)):
-        b = forma(pc, circulo(M(x, y), 17 * s), col, "boton")
-        sombra(pc, b, s, "#05030F", 60, 3, 4)
-        luz(pc, circulo(M(x - 5, y - 6), 6 * s), "#FFFFFF", 2 * s, 0.6, nombre="brillo boton")
-    # Palancas.
-    for x in (448, 576):
-        forma(pc, circulo(M(x, 800), 30 * s), "#120C2A", "palanca base")
-        p = forma(pc, circulo(M(x, 798), 21 * s), vertical("#5B4A9E", "#2A2060"), "palanca")
-        luz(pc, circulo(M(x - 6, 791), 7 * s), "#FFFFFF", 3 * s, 0.35, nombre="brillo palanca")
-    # Luz central.
-    f = forma(pc, capsula(M(490, 722), 5 * s, M(534, 722), 5 * s), ROSA, "luz central")
-    pc.run("layer.layerStyle.outerGlow", layer=f, color=ROSA, opacity=80, size=max(1, round(14 * s)))
+    pc.run("layer.layerStyle.innerShadow", layer=cuerpo, color="#07041A", blend="multiply", opacity=75, angle=90,
+           distance=max(1, round(12 * s)), size=max(1, round(30 * s)), choke=0)
+    pc.run("layer.layerStyle.innerShadow", layer=cuerpo, color="#C9B8FF", blend="screen", opacity=60, angle=-90,
+           distance=max(1, round(5 * s)), size=max(1, round(8 * s)), choke=0, add=True)
+    # Empuñaduras más oscuras y un brillo largo en el canto de arriba.
+    for lado in (-1, 1):
+        luz(pc, elipse(M(512 + lado * 262, 900), 80 * s, 52 * s, lado * 20), "#07041A", 16 * s, 0.55, "Multiply",
+            nombre="empuñadura")
+    brillo = [(300, 694), (392, 676), (512, 670), (632, 676), (724, 694), (700, 706), (512, 688), (324, 706)]
+    luz(pc, suave([M(x, y) for x, y in brillo]), "#FFFFFF", 4 * s, 0.3, "Screen", nombre="canto")
+    luz(pc, elipse(M(512, 742), 150 * s, 60 * s), "#8B78F0", 30 * s, 0.25, "Screen", nombre="panel")
+    # Cruceta en su hueco.
+    hueco(pc, M, s, (372, 754), 54, "hueco cruceta")
+    cx_, cy_ = M(372, 754)
+    brazo, ancho = 42 * s, 15.5 * s
+    cruz = pc.run("shape.create", kind="roundedRect", rect=[round(cx_ - brazo, 2), round(cy_ - ancho, 2),
+                                                            round(2 * brazo, 2), round(2 * ancho, 2)],
+                  radii=round(6 * s, 2), fill=vertical("#F2EDFF", "#AE9CEB"), name="cruceta")["layer"]
+    pc.run("shape.create", kind="roundedRect", rect=[round(cx_ - ancho, 2), round(cy_ - brazo, 2),
+                                                     round(2 * ancho, 2), round(2 * brazo, 2)],
+           radii=round(6 * s, 2), addTo=cruz, op="combine")
+    contorno(pc, cruz, 2.6 * s, "#120C2A")
+    sombra(pc, cruz, s, "#05030F", 75, 4, 5)
+    volumen(pc, cruz, s * 0.35, "#5B48B8", "#FFFFFF", 0.9)
+    for ang in (0, 90, 180, 270):
+        a = math.radians(ang)
+        d = (math.cos(a), math.sin(a))
+        n = (-d[1], d[0])
+        p = (372 + d[0] * 30, 754 + d[1] * 30)
+        tri = [M(p[0] + d[0] * 6, p[1] + d[1] * 6), M(p[0] - d[0] * 3 + n[0] * 6, p[1] - d[1] * 3 + n[1] * 6),
+               M(p[0] - d[0] * 3 - n[0] * 6, p[1] - d[1] * 3 - n[1] * 6)]
+        t = forma(pc, poligono(tri), "#7E6BD0", "flecha")
+        props(pc, t, opacity=0.8)
+    luz(pc, circulo(M(372, 754), 7 * s), "#7E6BD0", 2 * s, 0.7, "Multiply", nombre="centro cruceta")
+    # Botones de colores (sin símbolos) en su hueco.
+    hueco(pc, M, s, (652, 754), 66, "hueco botones")
+    for (dx, dy), (claro, oscuro) in (((0, -36), ("#8FF0FC", "#0FA2C2")), ((36, 0), ("#FFA3CC", "#D81F76")),
+                                      ((0, 36), ("#FFEAB0", "#EFA92F")), ((-36, 0), ("#FFC892", "#EC7618"))):
+        boton_3d(pc, M, s, (652 + dx, 754 + dy), 17.5, claro, oscuro)
+    # Palancas: hueco, base y casquete cóncavo con anillo.
+    for x in (446, 578):
+        hueco(pc, M, s, (x, 814), 42, "hueco palanca")
+        luz(pc, elipse(M(x + 2, 826), 30 * s, 14 * s), "#000000", 6 * s, 0.6, recorte=False, nombre="sombra palanca")
+        base = forma(pc, circulo(M(x, 808), 32 * s), vertical("#7766D2", "#2A2068"), "palanca")
+        contorno(pc, base, 2.6 * s, "#120C2A")
+        tapa = forma(pc, circulo(M(x, 805), 23 * s), vertical("#271E62", "#6A59C6"), "palanca tapa")
+        pc.run("layer.layerStyle.innerShadow", layer=tapa, color="#05030F", blend="multiply", opacity=70,
+               angle=90, distance=max(1, round(3 * s)), size=max(1, round(6 * s)), choke=0)
+        anillo = pc.run("shape.create", kind="ellipse", rect=[*r2(M(x - 27.5, 780.5)), round(55 * s, 2),
+                                                              round(55 * s, 2)], fill=None,
+                        stroke={"width": round(2.2 * s, 2), "color": "#A898F5", "dashes": [1.2, 1.6],
+                                "cap": "round"}, name="estrías")["layer"]
+        props(pc, anillo, opacity=0.55)
+        luz(pc, elipse(M(x - 12, 790), 13 * s, 6 * s, -30), "#FFFFFF", 2 * s, 0.6, recorte=False,
+            nombre="brillo palanca")
+    # Centro: barra de luz, dos botones de menú, botón central y rejilla del altavoz.
+    f = forma(pc, capsula(M(484, 698), 5 * s, M(540, 698), 5 * s), "#FF7AB4", "barra de luz")
+    pc.run("layer.layerStyle.outerGlow", layer=f, color=ROSA, opacity=85, size=max(1, round(16 * s)))
+    for lado in (-1, 1):
+        x0 = 512 + lado * 62
+        m = forma(pc, capsula(M(x0 - lado * 9, 734 - 4), 5 * s, M(x0 + lado * 9, 734 + 4), 5 * s),
+                  vertical("#D9CCFF", "#8E7CD6"), "menú")
+        contorno(pc, m, 2 * s, "#120C2A")
+        sombra(pc, m, s, "#05030F", 70, 2, 3)
+    h = forma(pc, circulo(M(512, 758), 13 * s), vertical("#2A2068", "#120C2A"), "botón central")
+    pc.run("layer.layerStyle.stroke", layer=h, size=max(1, round(2.5 * s, 1)), position="outside", color=VIOLETA,
+           opacity=90)
+    pc.run("layer.layerStyle.outerGlow", layer=h, color=VIOLETA, opacity=55, size=max(1, round(8 * s)))
+    luz(pc, circulo(M(512, 758), 5 * s), "#FFB8D8", 1.5 * s, 0.9, recorte=False, nombre="luz central")
+    for i, dx in enumerate((-14, -4.7, 4.7, 14)):
+        for dy in (0, 9):
+            if dy and i in (0, 3):
+                continue
+            d = forma(pc, circulo(M(512 + dx, 786 + dy), 2.6 * s), "#0A0720", "altavoz")
+            props(pc, d, opacity=0.85)
+    return cuerpo
+
+
+def gorro(pc, P, s, ang=6.0):
+    """Gorrito de hélice: copa de gajos azul, rojo y amarillo con costuras, y encima una hélice de dos
+    aspas (azul y roja) con centro amarillo. Un poco ladeado; las branquias asoman por los lados.
+    `P` es el espacio de la cabeza (ancho 600, origen en su centro)."""
+    ca, sa = math.cos(math.radians(ang)), math.sin(math.radians(ang))
+    piv = (0, -160)
+
+    def G(x, y):
+        x, y = x - piv[0], y - piv[1]
+        return P(piv[0] + x * ca - y * sa, piv[1] + x * sa + y * ca)
+
+    # Copa: media esfera vista de frente y un poco desde arriba. phi = azimut (0 = de frente),
+    # th = altura (0 = borde, 90 = cima).
+    R, H, yb, ry = 254, 178, -150, 24
+
+    def local(phi, th):
+        f, t = math.radians(phi), math.radians(th)
+        return (R * math.sin(f) * math.cos(t), yb + ry * math.cos(f) * math.cos(t) - H * math.sin(t))
+
+    def punto(phi, th):
+        return G(*local(phi, th))
+
+    def meridiano(phi, desde=0, hasta=90, n=24):
+        return [punto(phi, desde + (hasta - desde) * i / n) for i in range(n + 1)]
+
+    def borde(a, b, n=24):
+        return [punto(a + (b - a) * i / n, 0) for i in range(n + 1)]
+
+    silueta = meridiano(-90) + meridiano(90, 90, 0)[1:] + borde(90, -90)[1:-1]
+    copa = forma(pc, poligono(silueta), "#1A1340", "gorro")
+    contorno(pc, copa, 8.5 * s)
+    gajos = (((-90, -30), ("#6FA8FF", "#1F55C9")), ((-30, 30), ("#FF7C82", "#D21F3C")),
+             ((30, 90), ("#FFEC94", "#F7BC28")))
+    for (a, b), (claro, oscuro) in gajos:
+        pts = borde(a, b) + meridiano(b)[1:] + meridiano(a, 90, 0)[1:-1]
+        g = forma(pc, poligono(pts), vertical(claro, oscuro), "gajo")
+        recortar(pc, g)
+    # Costuras: línea oscura y pespunte claro al lado.
+    for phi in (-30, 30):
+        trazo(pc, meridiano(phi, 0, 88, 16), CONTORNO, 4 * s, 0.85, nombre="costura")
+        lado = 1 if phi > 0 else -1
+        p = meridiano(phi + lado * 7, 4, 80, 16)
+        trazo(pc, p, "#FFFFFF", 2.6 * s, 0.7, nombre="pespunte", guiones=[2.2, 2.6])
+    # Volumen: sombra abajo y a la derecha, luz arriba a la izquierda.
+    luz(pc, elipse(G(0, -138), 300 * s, 46 * s), "#2B0F3F", 22 * s, 0.3, "Multiply", nombre="sombra gorro")
+    luz(pc, elipse(G(210, -220), 70 * s, 130 * s, 20), "#7A2A10", 40 * s, 0.14, "Multiply", nombre="sombra lado")
+    luz(pc, elipse(G(-96, -282), 74 * s, 30 * s, -28), "#FFFFFF", 14 * s, 0.55, "Screen", nombre="luz gorro")
+    luz(pc, elipse(G(-120, -262), 22 * s, 8 * s, -30), "#FFFFFF", 2 * s, 0.8, nombre="especular gorro")
+
+    # Hélice: botón en la cima, eje, aspas y centro.
+    cima = local(0, 90)
+    boton = forma(pc, elipse(G(cima[0], cima[1] + 4), 22 * s, 9 * s), vertical("#FFE47A", "#E39A12"), "botón")
+    contorno(pc, boton, 5.5 * s)
+    eje = forma(pc, capsula(G(cima[0], cima[1] + 2), 8 * s, G(cima[0], cima[1] - 44), 7 * s),
+                vertical("#F4F1FA", "#9C94B4"), "eje")
+    contorno(pc, eje, 5 * s)
+    hub = (cima[0], cima[1] - 50)
+    giro = -10.0  # las aspas no van del todo horizontales: parece que giran
+    cg, sg = math.cos(math.radians(giro)), math.sin(math.radians(giro))
+
+    def H_(u, v):
+        return G(hub[0] + u * cg - v * sg, hub[1] + u * sg + v * cg)
+
+    # Estela del giro: dos arcos que rodean las puntas de las aspas.
+    for a0, a1 in ((148, 206), (-28, 30)):
+        arco = [H_(204 * math.cos(math.radians(a)), 40 * math.sin(math.radians(a))) for a in range(a0, a1 + 1, 4)]
+        trazo(pc, arco, "#FFFFFF", 4.5 * s, 0.6, recorte=False, nombre="giro")
+    aspa = [(12, -5), (56, -14), (108, -20), (150, -17), (172, -3), (166, 9), (140, 15), (100, 17), (56, 12),
+            (12, 5)]
+    for lado, (claro, oscuro) in ((-1, ("#7DB3FF", "#1F55C9")), (1, ("#FF8A8F", "#C81E36"))):
+        pts = [H_(lado * u, v) for u, v in aspa]
+        a = forma(pc, suave(pts), vertical(claro, oscuro), "aspa")
+        contorno(pc, a, 6 * s)
+        luz(pc, suave([H_(lado * u, v) for u, v in ((40, -8), (100, -14), (150, -11), (100, -6))]), "#FFFFFF",
+            2 * s, 0.6, nombre="brillo aspa")
+        luz(pc, suave([H_(lado * u, v) for u, v in ((40, 8), (110, 14), (160, 6), (110, 6))]), "#2B0F3F",
+            3 * s, 0.3, "Multiply", nombre="sombra aspa")
+    centro = forma(pc, elipse(H_(0, 0), 19 * s, 14 * s), vertical("#FFE47A", "#E39A12"), "centro hélice")
+    contorno(pc, centro, 6 * s)
+    luz(pc, elipse(H_(-5, -5), 7 * s, 4 * s), "#FFFFFF", 1.5 * s, 0.85, nombre="brillo centro")
+    return copa
 
 
 def mascota(pc, cx, cy, s=1.0, sombra_suelo=True):
@@ -461,29 +662,40 @@ def mascota(pc, cx, cy, s=1.0, sombra_suelo=True):
     volumen(pc, cu, s, "#D63D86")
     luz(pc, elipse(M(512, 835), 120 * s, 105 * s), VIENTRE, 20 * s, 0.85, nombre="vientre")
     luz(pc, elipse(M(512, 575), 220 * s, 70 * s), "#D63D86", 24 * s, 0.45, "Multiply", nombre="sombra cabeza")
-    # Brazos: salen de los hombros, se abren en el codo y vuelven a las empuñaduras.
+    # El mando va a la altura de la barriga.
+    e = 0.78
+
+    def Mc(x, y):
+        return M(512 + (x - 512) * e, 806 + (y - 780) * e)
+
+    # Brazos: salen de los hombros, se abren en el codo y bajan a las empuñaduras (por detrás del mando).
     for lado in (-1, 1):
-        h0, cc, h1 = M(512 + lado * 170, 628), M(512 + lado * 262, 742), M(512 + lado * 196, 852)
+        h0, cc, h1 = M(512 + lado * 170, 628), M(512 + lado * 270, 742), Mc(512 + lado * 262, 866)
         b = forma(pc, poligono(tubo_pts(lambda t: bez2(h0, cc, h1, t), lambda t: (34 - 6 * t) * s, 30)), piel, "brazo")
         contorno(pc, b, 8 * s)
         volumen(pc, b, s * 0.6, "#D63D86")
-    # Cabeza (con branquias) encima.
-    cabeza(pc, M(512, 405)[0], M(512, 405)[1], 0.78 * s)
-    # Mando más pequeño a la altura de la barriga, y manos que lo sujetan.
-    e = 0.72
-
-    def Mc(x, y):
-        return M(512 + (x - 512) * e, 812 + (y - 780) * e)
-
+    # Cabeza (con branquias) y el gorrito de hélice encima.
+    hx, hy = M(512, 405)
+    hs = 0.78 * s
+    cabeza(pc, hx, hy, hs)
+    gorro(pc, lambda x, y: (hx + x * hs, hy + y * hs), hs)
     mando(pc, Mc, s * e)
+    # Manos: agarran las empuñaduras por fuera; el pulgar descansa junto a la cruceta y a los botones.
     for lado in (-1, 1):
-        gx, gy = Mc(512 + lado * 250, 868)
-        mano = forma(pc, elipse((gx, gy), 38 * s, 33 * s), piel, "mano")
+        gx, gy = Mc(512 + lado * 268, 874)
+        p0, p1 = Mc(512 + lado * 252, 846), Mc(512 + lado * 204, 806)
+        pulgar = forma(pc, capsula(p0, 17 * s, p1, 14.5 * s), vertical(PIEL_ALTA, PIEL_BAJA), "pulgar")
+        contorno(pc, pulgar, 6.5 * s)
+        volumen(pc, pulgar, s * 0.4, "#D63D86")
+        luz(pc, elipse((p1[0] - lado * 3 * s, p1[1] - 4 * s), 7 * s, 5 * s, -lado * 40), "#FFFFFF", 1.5 * s, 0.75,
+            nombre="uña")
+        mano = forma(pc, elipse((gx, gy), 41 * s, 36 * s, lado * 18), piel, "mano")
         contorno(pc, mano, 8 * s)
         volumen(pc, mano, s * 0.6, "#D63D86")
-        tx, ty = Mc(512 + lado * 196, 776)
-        pulgar = forma(pc, elipse((tx, ty), 14 * s, 21 * s, -lado * 28), PIEL_ALTA, "pulgar")
-        contorno(pc, pulgar, 6 * s)
+        for k in (-1, 0, 1):
+            y0 = gy + k * 13 * s + 6 * s
+            trazo(pc, [(gx - lado * 42 * s, y0), (gx - lado * 30 * s, y0 - 1 * s), (gx - lado * 20 * s, y0 - 3 * s)],
+                  "#C2306F", 3.6 * s, 0.7, nombre="dedo")
     grupo = agrupar(pc, antes, "mascota")
     pegatina(pc, grupo, s)
     if sombra_suelo:

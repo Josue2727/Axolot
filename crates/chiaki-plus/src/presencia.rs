@@ -129,6 +129,7 @@ impl Presencia {
                         Ok(Orden::Fin) => {
                             sesion = None;
                             mostrado = None;
+                            crate::clips::poner_juego(None);
                             if let Some((_, mut c)) = cliente.take() {
                                 let _ = c.poner(None);
                             }
@@ -157,6 +158,8 @@ impl Presencia {
                         ultimo_juego = titulo;
                     }
                     let juego = de_consola.or_else(|| fijo.clone());
+                    // Extra: para nombrar los clips con el juego.
+                    crate::clips::poner_juego(juego.as_ref().map(|j| j.titulo.clone()));
                     let cat = catalogo.get_or_insert_with(crate::catalogo::cargar);
                     let oficial = juego.as_ref().and_then(|j| cat.buscar(&j.titulo));
                     let nuevo = plan(

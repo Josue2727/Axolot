@@ -18,6 +18,8 @@
 
 pub mod app;
 pub mod backend;
+// Extra: aviso de batería baja de los mandos.
+mod bateria;
 pub mod components;
 pub mod fondos;
 pub mod icons;
@@ -219,7 +221,12 @@ fn spawn_backend_event_loop(shell: gpui::WeakEntity<AppShell>, cx: &mut gpui::Ap
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(100))
                 .await;
-            match shell.update(cx, |shell, cx| shell.apply_events(cx)) {
+            match shell.update(cx, |shell, cx| {
+                // Extra: «Al abrir Axolot» y «Despertar al abrir» (ver pages/inicio.rs).
+                crate::pages::inicio::al_abrir(shell, cx);
+                crate::bateria::vigilar(shell, cx);
+                shell.apply_events(cx)
+            }) {
                 Ok(()) => {}
                 Err(_) => break, // Shell weg → App beendet sich.
             }

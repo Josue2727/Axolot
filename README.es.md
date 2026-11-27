@@ -259,6 +259,9 @@ log de `data\log` ayuda muchísimo. ¡Gracias por probarlo!
 - [**Greenlight**](https://github.com/unknownskl/greenlight), xal-node y xbox-xcloud-player, de
   UnknownSKL (MIT): de ahí sale el inicio de sesión y la API de Remote Play de la sección Xbox
   (en pruebas). La licencia está en `crates/chiaki-xbox/LICENSE-greenlight`.
+- [**SoundCraft**](https://github.com/storytold/soundcraft) (MIT o Apache-2.0): con su
+  sintetizador y su reverb de placa se hicieron los sonidos de «clip guardado». Las sesiones y
+  el script están en `crates/chiaki-plus/assets/sonidos`.
 - **AMD**: FidelityFX CAS (MIT, con su aviso en los shaders) y el runtime AMF del driver
   Adrenalin (cabeceras MIT).
 - **NVIDIA**: RTX Video Super Resolution y RTX Video HDR con el driver (la extensión del

@@ -447,8 +447,23 @@ pub(crate) fn sections(
         teclado_remoto,
     ));
 
+    // Extra: opciones nuevas, cada una con su interruptor.
+    super::opciones::imagen(shell, &mut imagen);
+    super::opciones::mando(shell, &mut mando);
+    super::opciones::clips(shell, &mut grabacion);
+    let inicio = super::opciones::inicio(shell);
+    let visor = super::opciones::visor(shell);
     // Extra: Xbox Remote Play (en pruebas).
-    vec![apariencia, grabacion, presencia, imagen, mando, super::xbox::section()]
+    vec![
+        inicio,
+        apariencia,
+        grabacion,
+        presencia,
+        imagen,
+        visor,
+        mando,
+        super::xbox::section(),
+    ]
 }
 
 fn chiaki_plus_apagado(upscaler: &str) -> bool {

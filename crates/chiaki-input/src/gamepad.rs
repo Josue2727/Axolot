@@ -466,6 +466,11 @@ impl GamepadManager {
     /// Port von `Controller::SetRumble()` (nur gilrs-Geräte; DualSense wird
     /// in dualsense.rs nativ bedient, dort gibt es auch die Intensität).
     pub fn set_rumble(&self, device: &DeviceId, left: u8, right: u8, duration_ms: u32) {
+        // Extra: «Vibración en Xbox/8BitDo» (encendida/apagada y fuerza, en Ajustes).
+        let (left, right) = (
+            crate::rumble::escalar_otros(left),
+            crate::rumble::escalar_otros(right),
+        );
         // Extra: los mandos de SDL3 vibran desde su propio hilo.
         if let (DeviceId::Sdl(id), Some(sdl)) = (device, &self.sdl) {
             sdl.vibrar(*id, left, right, duration_ms);

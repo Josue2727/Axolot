@@ -45,6 +45,7 @@ use super::formato::{self, COLORES};
 use super::interpolar::{Fluidez, Temporizador};
 use super::mando::Mando;
 use super::menu::{self, Accion, EstadoMando, Menu, TeclaMenu};
+use super::opciones;
 use super::pantalla::{Aviso, Pantalla};
 use super::teclado::Teclado;
 use super::{Compartido, EstadoVideo, audio, bloquear, foto, video};
@@ -717,6 +718,14 @@ fn sin_imagen(
     }
 }
 
+/// Extra: aplica las opciones de Ajustes al visor (orden de la ventana y pantalla).
+fn aplicar_opciones(hwnd: HWND, pantalla: &mut Pantalla, o: &opciones::Opciones) {
+    opciones::poner_encima(hwnd, o.encima);
+    chiaki_input::rumble::set_vibracion_otros(o.vibracion, o.fuerza);
+    pantalla.gpu.ajuste = o.ajuste;
+    pantalla.gpu.entero = o.entero;
+}
+
 /// Dónde quedan la partida y los clips: la carpeta del perfil de OBS o, sin ella, la de
 /// vídeos del usuario (lo que usa OBS de fábrica).
 fn carpeta_grabaciones(grabar: Option<&Grabacion>) -> std::path::PathBuf {
@@ -894,6 +903,12 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         r.vsr = cfg.rtx_vsr;
         r.hdr = cfg.rtx_hdr;
     }
+    // Extra: opciones de Ajustes → Extras → Visor de capturadora (se releen si cambian).
+    let (mut vigia, mut opciones) = opciones::Vigia::nuevo();
+    aplicar_opciones(hwnd, &mut pantalla, &opciones);
+    // Extra: aviso de batería baja de los mandos (una vez por mando hasta cargarlo).
+    let mut avisos_bateria = chiaki_input::bateria::Avisos::default();
+    let mut proxima_bateria = Instant::now() + Duration::from_secs(10);
     // Fluidez AMD (F6): se carga AMF si estaba encendida; FRC se crea con el primer fotograma.
     let mut fluidez_no: Option<String> = None;
     let mut fluidez = if cfg.fluidez {
@@ -1055,7 +1070,34 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             break;
         }
         let ahora = Instant::now();
+        if let Some(nuevas) = vigia.revisar(ahora)
+            && nuevas != opciones
+        {
+            tracing::info!("captura: opciones nuevas desde Ajustes: {nuevas:?}");
+            opciones = nuevas;
+            aplicar_opciones(hwnd, &mut pantalla, &opciones);
+        }
         let mut repintar = false;
+        if ahora >= proxima_bateria {
+            proxima_bateria = ahora + Duration::from_secs(10);
+            for b in avisos_bateria.nuevas_bajas() {
+                tracing::info!("captura: batería baja en «{}»", b.nombre);
+                if opciones.bateria && !cfg.limpio {
+                    temporal = Some((
+                        Aviso {
+                            texto: t!(
+                                "settings.extras.battery_low_body",
+                                name = b.nombre,
+                                percent = b.porcentaje.unwrap_or(0)
+                            ),
+                            centrado: false,
+                        },
+                        ahora + Duration::from_secs(6),
+                    ));
+                    repintar = true;
+                }
+            }
+        }
         let eventos: Vec<Evento> = EVENTOS.with(|v| std::mem::take(&mut *v.borrow_mut()));
         let confirmando = confirmar_directo.is_some_and(|t| t.elapsed() < CONFIRMAR_DIRECTO);
         let filas = menu::filas_de(
@@ -1334,8 +1376,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             let mat = formato::yuv_a_rgb(m, r);
                             let tx = fotos_tx.clone();
                             let ventana = hwnd.0 as isize;
+                            let formato = opciones.formato;
                             std::thread::spawn(move || {
-                                let _ = tx.send(foto::hacer(copia, mat, ventana));
+                                let _ = tx.send(foto::hacer(copia, mat, ventana, formato));
                             });
                         }
                     }

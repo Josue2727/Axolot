@@ -1,0 +1,695 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
+//! Extra: lo que pasa con cada clip guardado (Ajustes → Extras → Grabación).
+//!
+//! - Un sonido corto al guardarlo: uno de los tres hechos con SoundCraft (ver
+//!   `assets/sonidos/LEEME.md`; Burbuja de entrada) o uno tuyo ([`poner_propio`]).
+//! - Moverlo a la carpeta de clips elegida.
+//! - Nombrarlo con el juego y la fecha (`Astro Bot 2026-11-27 18-30-05.mp4`).
+//! - Mandar a la Papelera los clips de Axolot con más de N días.
+//!
+//! El sonido viene encendido; lo demás, apagado. Los ajustes se leen en el momento de guardar
+//! cada clip, así que vale lo último que elegiste (también en el visor de capturadora).
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, SystemTime};
+
+/// Sonidos para el clip guardado.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sonido {
+    Destello,
+    Burbuja,
+    Cristal,
+    /// El que eligió el usuario (la copia está en [`archivo_propio`]).
+    Propio,
+}
+
+const DESTELLO: &[u8] = include_bytes!("../assets/sonidos/clip-destello.wav");
+const BURBUJA: &[u8] = include_bytes!("../assets/sonidos/clip-burbuja.wav");
+const CRISTAL: &[u8] = include_bytes!("../assets/sonidos/clip-cristal.wav");
+
+/// El sonido propio que se mandó a sonar: tiene que seguir vivo mientras suena.
+static SONANDO: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+
+impl Sonido {
+    /// Los que trae Axolot.
+    pub const TODOS: [Sonido; 3] = [Sonido::Destello, Sonido::Burbuja, Sonido::Cristal];
+
+    /// Lo que se guarda en los ajustes.
+    pub fn id(self) -> &'static str {
+        match self {
+            Sonido::Destello => "destello",
+            Sonido::Burbuja => "burbuja",
+            Sonido::Cristal => "cristal",
+            Sonido::Propio => "propio",
+        }
+    }
+
+    /// Clave de traducción del nombre.
+    pub fn clave_nombre(self) -> &'static str {
+        match self {
+            Sonido::Destello => "settings.extras.clip_sound_flash",
+            Sonido::Burbuja => "settings.extras.clip_sound_bubble",
+            Sonido::Cristal => "settings.extras.clip_sound_crystal",
+            Sonido::Propio => "settings.extras.clip_sound_custom",
+        }
+    }
+
+    /// El de los ajustes (Burbuja si está vacío o es desconocido).
+    pub fn de(id: &str) -> Sonido {
+        let id = id.trim();
+        if id == Sonido::Propio.id() {
+            return Sonido::Propio;
+        }
+        Sonido::TODOS
+            .into_iter()
+            .find(|s| s.id() == id)
+            .unwrap_or(Sonido::Burbuja)
+    }
+
+    /// El WAV que trae Axolot (el propio, si falta, suena como Burbuja).
+    fn incluido(self) -> &'static [u8] {
+        match self {
+            Sonido::Destello => DESTELLO,
+            Sonido::Burbuja | Sonido::Propio => BURBUJA,
+            Sonido::Cristal => CRISTAL,
+        }
+    }
+
+    /// Lo suena sin esperar (por el dispositivo de sonido de Windows).
+    pub fn sonar(self) {
+        use windows::core::PCWSTR;
+        use windows::Win32::Foundation::HMODULE;
+        use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
+        let mut sonando = SONANDO.lock().unwrap_or_else(|e| e.into_inner());
+        let propio = (self == Sonido::Propio)
+            .then(|| std::fs::read(archivo_propio()).ok())
+            .flatten()
+            .filter(|d| es_wav(d));
+        if self == Sonido::Propio && propio.is_none() {
+            tracing::warn!("plus: falta el sonido propio del clip; suena Burbuja");
+        }
+        let datos: &[u8] = match propio {
+            Some(d) => {
+                // El anterior se suelta abajo: antes hay que callarlo.
+                callar();
+                sonando.insert(d).as_slice()
+            }
+            None => self.incluido(),
+        };
+        // SAFETY: con SND_MEMORY el primer argumento apunta a un WAV en memoria. Los incluidos
+        // son estáticos y el propio queda en `SONANDO` hasta que se calla para cambiarlo, así
+        // que sigue vivo mientras suena (SND_ASYNC).
+        let ok = unsafe {
+            PlaySoundW(
+                PCWSTR(datos.as_ptr().cast()),
+                HMODULE::default(),
+                SND_MEMORY | SND_ASYNC | SND_NODEFAULT,
+            )
+        };
+        if !ok.as_bool() {
+            tracing::warn!("plus: no se pudo sonar el aviso del clip");
+        }
+    }
+}
+
+/// Corta el sonido que esté sonando en este proceso.
+fn callar() {
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::HMODULE;
+    use windows::Win32::Media::Audio::{PlaySoundW, SND_FLAGS};
+    // SAFETY: sin sonido (NULL) PlaySound solo detiene el que esté sonando.
+    unsafe {
+        let _ = PlaySoundW(PCWSTR::null(), HMODULE::default(), SND_FLAGS(0));
+    }
+}
+
+/// Dónde queda la copia del sonido propio (en la carpeta de datos de Axolot).
+pub fn archivo_propio() -> PathBuf {
+    crate::carpeta_datos().join("sonido-clip.wav")
+}
+
+/// ¿Hay un sonido propio guardado?
+pub fn hay_propio() -> bool {
+    archivo_propio().is_file()
+}
+
+/// Un WAV de hasta este tamaño se usa tal cual; si pesa más, se recorta con ffmpeg.
+pub const WAV_MAX: u64 = 5 * 1024 * 1024;
+/// Segundos que se guardan al convertir con ffmpeg.
+pub const SEGUNDOS_MAX: u32 = 5;
+/// Más grande que esto ni se intenta (un video largo, por ejemplo).
+const ORIGEN_MAX: u64 = 2 * 1024 * 1024 * 1024;
+
+/// Por qué no se pudo usar un sonido propio.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ErrorSonido {
+    /// No es WAV y no hay ffmpeg para convertirlo.
+    SinFfmpeg,
+    /// Demasiado grande (y sin ffmpeg para recortarlo).
+    Grande,
+    /// ffmpeg no encontró audio que leer.
+    NoEsAudio,
+    /// No se pudo leer o escribir el archivo.
+    Archivo(String),
+}
+
+impl ErrorSonido {
+    /// El texto para el aviso.
+    pub fn texto(&self) -> String {
+        match self {
+            ErrorSonido::SinFfmpeg => {
+                chiaki_i18n::t!("settings.extras.clip_sound_err_no_ffmpeg").to_owned()
+            }
+            ErrorSonido::Grande => chiaki_i18n::t!("settings.extras.clip_sound_err_big").to_owned(),
+            ErrorSonido::NoEsAudio => {
+                chiaki_i18n::t!("settings.extras.clip_sound_err_not_audio").to_owned()
+            }
+            ErrorSonido::Archivo(e) => {
+                chiaki_i18n::t!("settings.extras.clip_sound_err_file", error = e)
+            }
+        }
+    }
+}
+
+/// ¿Empieza como un WAV (`RIFF….WAVE`)?
+pub fn es_wav(datos: &[u8]) -> bool {
+    datos.len() >= 12 && &datos[..4] == b"RIFF" && &datos[8..12] == b"WAVE"
+}
+
+/// Usa `origen` como sonido del clip. Un WAV de hasta 5 MB se copia tal cual; lo demás (MP3,
+/// OGG, M4A, el audio de un video o un WAV grande) se convierte con ffmpeg, solo los primeros
+/// 5 segundos. Se guarda una copia, así que el original se puede mover o borrar.
+///
+/// Con ffmpeg puede tardar: llamarlo fuera del hilo de la interfaz.
+pub fn poner_propio(origen: &Path) -> Result<(), ErrorSonido> {
+    let ffmpeg = crate::vertical::ffmpeg();
+    preparar(origen, &archivo_propio(), ffmpeg.as_deref())?;
+    tracing::info!(
+        "plus: sonido propio del clip guardado ({})",
+        if ffmpeg.is_some() {
+            "con ffmpeg disponible"
+        } else {
+            "sin ffmpeg"
+        }
+    );
+    Ok(())
+}
+
+fn preparar(origen: &Path, destino: &Path, ffmpeg: Option<&Path>) -> Result<(), ErrorSonido> {
+    use std::io::Read;
+    let io = |e: std::io::Error| ErrorSonido::Archivo(e.to_string());
+    let tam = std::fs::metadata(origen).map_err(io)?.len();
+    if tam > ORIGEN_MAX {
+        return Err(ErrorSonido::Grande);
+    }
+    let mut cabecera = Vec::with_capacity(12);
+    std::fs::File::open(origen)
+        .map_err(io)?
+        .take(12)
+        .read_to_end(&mut cabecera)
+        .map_err(io)?;
+    let wav = es_wav(&cabecera);
+    if let Some(d) = destino.parent() {
+        std::fs::create_dir_all(d).map_err(io)?;
+    }
+    // Primero a un temporal: si algo falla, el sonido de antes sigue como estaba.
+    let temporal = destino.with_extension("nuevo.wav");
+    if wav && tam <= WAV_MAX {
+        std::fs::copy(origen, &temporal).map_err(io)?;
+    } else {
+        let Some(ffmpeg) = ffmpeg else {
+            return Err(if wav {
+                ErrorSonido::Grande
+            } else {
+                ErrorSonido::SinFfmpeg
+            });
+        };
+        convertir(ffmpeg, origen, &temporal)?;
+    }
+    std::fs::rename(&temporal, destino).map_err(|e| {
+        let _ = std::fs::remove_file(&temporal);
+        io(e)
+    })
+}
+
+/// Pasa `origen` a WAV PCM de 16 bits con ffmpeg (los primeros [`SEGUNDOS_MAX`] segundos).
+fn convertir(ffmpeg: &Path, origen: &Path, destino: &Path) -> Result<(), ErrorSonido> {
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    const SIN_VENTANA: u32 = 0x0800_0000;
+    let salida = Command::new(ffmpeg)
+        .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i"])
+        .arg(origen)
+        .args(["-vn", "-map_metadata", "-1", "-t"])
+        .arg(SEGUNDOS_MAX.to_string())
+        .args(["-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", "-f", "wav"])
+        .arg(destino)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .creation_flags(SIN_VENTANA)
+        .output()
+        .map_err(|e| ErrorSonido::Archivo(e.to_string()))?;
+    // Un WAV sin muestras es solo la cabecera (44 bytes).
+    let con_audio = std::fs::metadata(destino).is_ok_and(|m| m.len() > 44);
+    if !salida.status.success() || !con_audio {
+        let _ = std::fs::remove_file(destino);
+        let error = String::from_utf8_lossy(&salida.stderr);
+        let ultima = error.lines().last().unwrap_or("").trim();
+        tracing::warn!("plus: ffmpeg no pudo convertir el sonido del clip: {ultima}");
+        return Err(ErrorSonido::NoEsAudio);
+    }
+    Ok(())
+}
+
+/// Las opciones de clips de los ajustes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Opciones {
+    pub sonido: Option<Sonido>,
+    pub carpeta: Option<PathBuf>,
+    pub nombre_con_juego: bool,
+    pub retencion_dias: u32,
+}
+
+impl Opciones {
+    pub fn de(s: &chiaki_settings::Settings) -> Opciones {
+        let carpeta = s.plus_clips_carpeta();
+        Opciones {
+            sonido: s
+                .plus_clip_sonido()
+                .then(|| Sonido::de(&s.plus_clip_sonido_tipo())),
+            carpeta: Some(carpeta.trim())
+                .filter(|c| !c.is_empty())
+                .map(PathBuf::from),
+            nombre_con_juego: s.plus_clip_nombre(),
+            retencion_dias: s.plus_clips_retencion().clamp(0, 3650) as u32,
+        }
+    }
+
+    /// Las de ahora (relee los ajustes).
+    pub fn leer() -> Opciones {
+        chiaki_settings::Settings::open(None)
+            .map(|s| Opciones::de(&s))
+            .unwrap_or_default()
+    }
+
+    /// ¿Hay que mover o renombrar el clip?
+    pub fn mueve(&self) -> bool {
+        self.carpeta.is_some() || self.nombre_con_juego
+    }
+}
+
+/// El juego que se está jugando (lo pone la presencia de Discord cuando la consola lo dice).
+static JUEGO: Mutex<Option<String>> = Mutex::new(None);
+
+/// Anota el juego en curso (`None` = menú o sin sesión).
+pub fn poner_juego(juego: Option<String>) {
+    *JUEGO.lock().unwrap_or_else(|e| e.into_inner()) = juego;
+}
+
+pub fn juego() -> Option<String> {
+    JUEGO.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Un nombre de juego que sirve como nombre de archivo en Windows.
+pub fn limpiar_nombre(juego: &str) -> String {
+    let limpio: String = juego
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => ' ',
+            c if c.is_control() => ' ',
+            c => c,
+        })
+        .collect();
+    let limpio = limpio.split_whitespace().collect::<Vec<_>>().join(" ");
+    let limpio: String = limpio.chars().take(80).collect();
+    let limpio = limpio.trim_end_matches(['.', ' ']).to_owned();
+    if limpio.is_empty() {
+        "PS5".to_owned()
+    } else {
+        limpio
+    }
+}
+
+/// `Juego 2026-11-27 18-30-05.ext` (o `PS5 …` sin juego).
+pub fn nombre_con(juego: Option<&str>, f: (u16, u16, u16, u16, u16, u16), ext: &str) -> String {
+    let (anio, mes, dia, h, m, s) = f;
+    let juego = limpiar_nombre(juego.unwrap_or(""));
+    let ext = if ext.is_empty() {
+        String::new()
+    } else {
+        format!(".{ext}")
+    };
+    format!("{juego} {anio:04}-{mes:02}-{dia:02} {h:02}-{m:02}-{s:02}{ext}")
+}
+
+fn ahora_local() -> (u16, u16, u16, u16, u16, u16) {
+    // SAFETY: consulta de la hora local sin efectos.
+    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    (t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)
+}
+
+/// Una ruta que no pisa otra: « (2)», « (3)»…
+pub fn ruta_libre(ruta: PathBuf) -> PathBuf {
+    if !ruta.exists() {
+        return ruta;
+    }
+    let base = ruta
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = ruta
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    (2..1000)
+        .map(|n| ruta.with_file_name(format!("{base} ({n}){ext}")))
+        .find(|r| !r.exists())
+        .unwrap_or(ruta)
+}
+
+/// Dónde debería quedar el clip según las opciones (`None` = donde lo dejó OBS).
+pub fn destino(clip: &Path, o: &Opciones, juego: Option<&str>) -> Option<PathBuf> {
+    destino_a(clip, o, juego, ahora_local())
+}
+
+fn destino_a(
+    clip: &Path,
+    o: &Opciones,
+    juego: Option<&str>,
+    hora: (u16, u16, u16, u16, u16, u16),
+) -> Option<PathBuf> {
+    if !o.mueve() {
+        return None;
+    }
+    let carpeta = o
+        .carpeta
+        .clone()
+        .or_else(|| clip.parent().map(Path::to_path_buf))?;
+    let nombre = if o.nombre_con_juego {
+        let ext = clip
+            .extension()
+            .map(|e| e.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        nombre_con(juego, hora, &ext)
+    } else {
+        clip.file_name()?.to_string_lossy().into_owned()
+    };
+    Some(carpeta.join(nombre))
+}
+
+/// Mueve el clip a `destino` (reintenta mientras OBS lo tenga abierto; entre discos copia y
+/// borra). Devuelve dónde quedó.
+pub fn colocar(clip: &Path, destino: &Path) -> PathBuf {
+    if clip == destino {
+        return clip.to_path_buf();
+    }
+    if let Some(c) = destino.parent() {
+        if let Err(e) = std::fs::create_dir_all(c) {
+            tracing::warn!("plus: no se pudo crear {}: {e}", c.display());
+            return clip.to_path_buf();
+        }
+    }
+    let destino = ruta_libre(destino.to_path_buf());
+    for _ in 0..5 {
+        if std::fs::rename(clip, &destino).is_ok() {
+            tracing::info!("plus: clip movido a {}", destino.display());
+            return destino;
+        }
+        // Otro disco: copiar y borrar el original.
+        if std::fs::copy(clip, &destino).is_ok() {
+            let _ = std::fs::remove_file(clip);
+            tracing::info!("plus: clip copiado a {}", destino.display());
+            return destino;
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    tracing::warn!("plus: no se pudo mover el clip {}", clip.display());
+    clip.to_path_buf()
+}
+
+fn lista() -> PathBuf {
+    crate::carpeta_datos().join("clips-axolot.txt")
+}
+
+/// Anota un clip guardado por Axolot (solo esos se borran por antigüedad).
+pub fn apuntar(clip: &Path) {
+    use std::io::Write;
+    let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(lista())
+    else {
+        return;
+    };
+    let _ = writeln!(f, "{}", clip.display());
+}
+
+/// Clips apuntados que existen y tienen más de `dias` días.
+pub fn caducados(texto: &str, dias: u32, ahora: SystemTime) -> Vec<PathBuf> {
+    if dias == 0 {
+        return Vec::new();
+    }
+    let limite = Duration::from_secs(u64::from(dias) * 86_400);
+    let mut v: Vec<PathBuf> = texto
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(PathBuf::from)
+        .filter(|p| {
+            std::fs::metadata(p)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| ahora.duration_since(t).ok())
+                .is_some_and(|edad| edad > limite)
+        })
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// Manda a la Papelera los clips de Axolot con más de `dias` días. Devuelve (cuántos,
+/// bytes).
+pub fn limpiar_viejos(dias: u32) -> Result<(usize, u64), String> {
+    let texto = std::fs::read_to_string(lista()).unwrap_or_default();
+    let viejos = caducados(&texto, dias, SystemTime::now());
+    if !viejos.is_empty() {
+        let bytes: u64 = viejos
+            .iter()
+            .filter_map(|p| std::fs::metadata(p).ok())
+            .map(|m| m.len())
+            .sum();
+        crate::retencion::a_la_papelera(&viejos)?;
+        tracing::info!("plus: {} clips viejos a la Papelera", viejos.len());
+        guardar_lista_sin_borrados(&texto);
+        return Ok((viejos.len(), bytes));
+    }
+    guardar_lista_sin_borrados(&texto);
+    Ok((0, 0))
+}
+
+/// La lista se queda solo con los clips que siguen existiendo.
+fn guardar_lista_sin_borrados(texto: &str) {
+    let quedan: String = texto
+        .lines()
+        .filter(|l| Path::new(l.trim()).is_file())
+        .map(|l| format!("{}\n", l.trim()))
+        .collect();
+    if quedan != texto {
+        let _ = std::fs::write(lista(), quedan);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HORA: (u16, u16, u16, u16, u16, u16) = (2026, 11, 27, 8, 5, 3);
+
+    #[test]
+    fn nombres_de_archivo() {
+        assert_eq!(
+            nombre_con(Some("Astro Bot"), HORA, "mp4"),
+            "Astro Bot 2026-11-27 08-05-03.mp4"
+        );
+        assert_eq!(nombre_con(None, HORA, "mkv"), "PS5 2026-11-27 08-05-03.mkv");
+        assert_eq!(
+            limpiar_nombre("Marvel's Spider-Man 2: Edición <Deluxe>?"),
+            "Marvel's Spider-Man 2 Edición Deluxe"
+        );
+        assert_eq!(limpiar_nombre("  ...  "), "PS5");
+        assert_eq!(limpiar_nombre("Juego."), "Juego");
+        assert_eq!(limpiar_nombre(&"x".repeat(200)).len(), 80);
+    }
+
+    #[test]
+    fn a_donde_va_el_clip() {
+        let clip = Path::new(r"C:\Videos\Clip AV1_2026.mp4");
+        let nada = Opciones::default();
+        assert_eq!(destino_a(clip, &nada, Some("Astro Bot"), HORA), None);
+        let renombrar = Opciones {
+            nombre_con_juego: true,
+            ..Opciones::default()
+        };
+        assert_eq!(
+            destino_a(clip, &renombrar, Some("Astro Bot"), HORA),
+            Some(PathBuf::from(
+                r"C:\Videos\Astro Bot 2026-11-27 08-05-03.mp4"
+            ))
+        );
+        let mover = Opciones {
+            carpeta: Some(PathBuf::from(r"D:\Clips")),
+            ..Opciones::default()
+        };
+        assert_eq!(
+            destino_a(clip, &mover, None, HORA),
+            Some(PathBuf::from(r"D:\Clips\Clip AV1_2026.mp4"))
+        );
+    }
+
+    #[test]
+    fn sonidos_validos() {
+        // Burbuja es el de entrada (lo eligió él).
+        assert_eq!(Sonido::de(""), Sonido::Burbuja);
+        assert_eq!(Sonido::de("destello"), Sonido::Destello);
+        assert_eq!(Sonido::de(" propio "), Sonido::Propio);
+        assert_eq!(Sonido::de("raro"), Sonido::Burbuja);
+        for s in Sonido::TODOS {
+            let w = s.incluido();
+            assert!(es_wav(w), "{} no es WAV", s.id());
+            assert!(w.len() < 200_000, "{} pesa demasiado", s.id());
+        }
+        assert_eq!(Sonido::Propio.incluido(), BURBUJA);
+        assert!(!es_wav(b"ID3\x04\0\0\0\0\0\0\0\0"));
+        assert!(!es_wav(b"RIFF"));
+    }
+
+    fn carpeta_de_prueba(nombre: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("axolot-{nombre}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn sonido_propio_sin_ffmpeg() {
+        let dir = carpeta_de_prueba("sonido");
+        let destino = dir.join("datos").join("sonido-clip.wav");
+        // Un WAV chico se copia tal cual (y crea la carpeta).
+        let wav = dir.join("mio.wav");
+        std::fs::write(&wav, CRISTAL).unwrap();
+        preparar(&wav, &destino, None).unwrap();
+        assert_eq!(std::fs::read(&destino).unwrap(), CRISTAL);
+        // Sin ffmpeg: un MP3 no se puede y el sonido de antes sigue.
+        let mp3 = dir.join("mio.mp3");
+        std::fs::write(&mp3, b"ID3\x04\0\0\0\0\0\0 no es un wav").unwrap();
+        assert_eq!(preparar(&mp3, &destino, None), Err(ErrorSonido::SinFfmpeg));
+        // Ni un WAV de más de 5 MB.
+        let grande = dir.join("grande.wav");
+        let mut g = CRISTAL.to_vec();
+        g.resize(WAV_MAX as usize + 1, 0);
+        std::fs::write(&grande, g).unwrap();
+        assert_eq!(preparar(&grande, &destino, None), Err(ErrorSonido::Grande));
+        assert_eq!(std::fs::read(&destino).unwrap(), CRISTAL);
+        // Uno que no existe.
+        assert!(matches!(
+            preparar(&dir.join("no.wav"), &destino, None),
+            Err(ErrorSonido::Archivo(_))
+        ));
+        // No quedan temporales.
+        let sobras: Vec<_> = std::fs::read_dir(dir.join("datos")).unwrap().collect();
+        assert_eq!(sobras.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[ignore = "necesita ffmpeg (ShareX, File Converter o el PATH)"]
+    fn sonido_propio_con_ffmpeg() {
+        let ffmpeg = crate::vertical::ffmpeg().expect("sin ffmpeg");
+        let dir = carpeta_de_prueba("sonido-ffmpeg");
+        let destino = dir.join("sonido-clip.wav");
+        // Un MP3 de verdad (hecho con el mismo ffmpeg) se convierte a WAV.
+        let wav = dir.join("origen.wav");
+        std::fs::write(&wav, BURBUJA).unwrap();
+        let mp3 = dir.join("origen.mp3");
+        let ok = std::process::Command::new(&ffmpeg)
+            .args(["-hide_banner", "-loglevel", "error", "-y", "-i"])
+            .arg(&wav)
+            .arg(&mp3)
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        preparar(&mp3, &destino, Some(&ffmpeg)).unwrap();
+        let hecho = std::fs::read(&destino).unwrap();
+        assert!(es_wav(&hecho));
+        // Un WAV largo se recorta a 5 s: 48 000 × 2 canales × 2 bytes × 5 s + cabecera.
+        let largo = dir.join("largo.wav");
+        let ok = std::process::Command::new(&ffmpeg)
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+            ])
+            .arg("sine=frequency=440:duration=40")
+            .args(["-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le"])
+            .arg(&largo)
+            .status()
+            .unwrap();
+        assert!(ok.success());
+        assert!(std::fs::metadata(&largo).unwrap().len() > WAV_MAX);
+        preparar(&largo, &destino, Some(&ffmpeg)).unwrap();
+        let tam = std::fs::metadata(&destino).unwrap().len();
+        assert!((960_000..1_000_000).contains(&tam), "pesa {tam}");
+        // Algo que no es audio: error y el de antes sigue.
+        let texto = dir.join("nota.txt");
+        std::fs::write(&texto, "hola").unwrap();
+        assert_eq!(
+            preparar(&texto, &destino, Some(&ffmpeg)),
+            Err(ErrorSonido::NoEsAudio)
+        );
+        assert_eq!(std::fs::metadata(&destino).unwrap().len(), tam);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn caducados_y_mover() {
+        let dir = std::env::temp_dir().join(format!("axolot-clips-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let clip = dir.join("Clip.mp4");
+        std::fs::write(&clip, b"x").unwrap();
+        // Recién hecho: no caduca. Sin días: nunca.
+        let texto = format!("{}\n", clip.display());
+        assert!(caducados(&texto, 1, SystemTime::now()).is_empty());
+        assert!(caducados(
+            &texto,
+            0,
+            SystemTime::now() + Duration::from_secs(9 * 86_400)
+        )
+        .is_empty());
+        assert_eq!(
+            caducados(
+                &texto,
+                1,
+                SystemTime::now() + Duration::from_secs(2 * 86_400)
+            ),
+            vec![clip.clone()]
+        );
+        // Mover sin pisar: el segundo queda « (2)».
+        let destino = dir.join("sub").join("Juego.mp4");
+        assert_eq!(colocar(&clip, &destino), destino);
+        let otro = dir.join("Otro.mp4");
+        std::fs::write(&otro, b"y").unwrap();
+        assert_eq!(
+            colocar(&otro, &destino),
+            dir.join("sub").join("Juego (2).mp4")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

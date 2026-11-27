@@ -253,6 +253,9 @@ are welcome and will be read, but answers can take a while. Bug reports with the
 - [**Greenlight**](https://github.com/unknownskl/greenlight), xal-node and xbox-xcloud-player by
   UnknownSKL (MIT): the Xbox sign-in and Remote Play API that the Xbox section (in testing) is
   ported from. The license is in `crates/chiaki-xbox/LICENSE-greenlight`.
+- [**SoundCraft**](https://github.com/storytold/soundcraft) (MIT or Apache-2.0): the clip-saved
+  sounds were made with its synth and plate reverb. The sessions and the script are in
+  `crates/chiaki-plus/assets/sonidos`.
 - **AMD**: FidelityFX CAS (MIT, notice kept in the shaders) and the AMF runtime from the
   Adrenalin driver (headers MIT).
 - **NVIDIA**: RTX Video Super Resolution and RTX Video HDR through the driver (the Direct3D 11

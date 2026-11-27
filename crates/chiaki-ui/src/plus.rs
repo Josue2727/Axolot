@@ -147,9 +147,20 @@ pub fn aplicar_nitidez(s: &chiaki_settings::Settings) {
         chiaki_render::gpu_sink::sys::set_nitidez(f);
         chiaki_render::gpu_sink::sys::set_tearing(s.plus_tearing());
         chiaki_render::gpu_sink::sys::set_viveza(s.plus_viveza() as f32);
+        // Extra: brillo, contraste y gamma (Ajustes → Extras → Imagen).
+        chiaki_render::gpu_sink::sys::set_ajuste(
+            s.plus_brillo() as f32,
+            s.plus_contraste() as f32,
+            s.plus_gamma() as f32,
+        );
     }
     chiaki_input::atajos::set_activos(s.plus_atajos_mando());
     chiaki_input::sdl::set_enderezar(s.plus_enderezar());
+    // Extra: vibración de Xbox/8BitDo y otros (encendida/apagada y fuerza).
+    chiaki_input::rumble::set_vibracion_otros(
+        s.plus_vibracion_otros(),
+        s.plus_vibracion_fuerza().clamp(0, 200) as u8,
+    );
     tracing::info!(
         "plus: nitidez del video {f:.2} · viveza {:.2} · sin espera de refresco: {}",
         s.plus_viveza(),
