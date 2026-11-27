@@ -48,7 +48,7 @@ an official app (see [Disclaimer](#disclaimer)).
 |---|---|
 | **Capture-card viewer** | Shows a USB HDMI capture card in a low-latency window, with a quick menu (Tab, or Select + RB on a controller). The menu, notices and stats are only visible to you: they never show up in OBS or Discord. |
 | **AMD smoothness (F6)** | On AMD Radeon cards, AMD FRC adds in-between frames in the capture-card viewer, so 30 fps games look like 60 and 60 like 120. It costs half a frame of delay and is off by default. |
-| **Sharper, truer picture** | AMD FidelityFX CAS sharpening (F5), correct chroma placement in both viewers, and smooth scaling when the window is not the size of the video. NVIDIA RTX cards keep NVIDIA VSR in Remote Play. |
+| **Sharper, truer picture** | In Remote Play, Radeon cards can upscale the stream with AMD VideoSR, and NVIDIA RTX cards with NVIDIA VSR. The capture-card viewer has AMD FidelityFX CAS sharpening (F5). Both viewers get correct chroma placement and smooth scaling. |
 | **Controller mode** | While you watch the capture card, the controller on your PC reaches the console through Remote Play with the video turned off. |
 | **Clips and recording** | F9 saves the last 15 s to 5 min, and you can record the whole session. Each clip and reaction also marks a chapter in the recording. Everything here is optional and needs OBS. |
 | **Versions for social media** | Each clip can also get a vertical 1080×1920 version for TikTok, Reels and Shorts, a YouTube version, and local subtitles with whisper.cpp. Off by default. |
@@ -152,6 +152,7 @@ or a front-panel port.
 - Start with **1080p, 60 fps, HEVC**. If the picture breaks up, lower the bitrate before the
   resolution.
 - The «Sharpness (FSR-style)» option in Extras is almost free on the GPU.
+- Playing 1080p on a bigger screen with a Radeon? Turn on **Settings → Video → AMD VideoSR**.
 
 **Capture-card viewer keys**
 
@@ -220,7 +221,8 @@ are welcome and will be read, but answers can take a while. Bug reports with the
   Remote Play protocol work everything is built on.
 - [**Veyra-NRVideo**](https://github.com/Likely7/Veyra-NRVideo) by Likely7 (GPL-3.0): the ideas
   behind several picture improvements. These are the AMD FRC smoothness with duplicate-frame
-  removal and half-frame pacing, the chroma placement fix and the use of AMD AMF. They were
+  removal and half-frame pacing, AMD VideoSR upscaling in Remote Play, the chroma placement fix
+  and the use of AMD AMF. They were
   reimplemented here, not copied.
 - **AMD**: FidelityFX CAS (MIT, notice kept in the shaders) and the AMF runtime from the
   Adrenalin driver (headers MIT).
