@@ -147,7 +147,7 @@ fn real_main(args: Args) -> ExitCode {
         return match chiaki_app::virtualcam_headless::run(vcam_host, args.profile.clone()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
-                eprintln!("chiaki --virtualcam: {e}");
+                eprintln!("axolot --virtualcam: {e}");
                 tracing::error!("Headless-Virtualcam fehlgeschlagen: {e}");
                 ExitCode::from(1)
             }
@@ -251,7 +251,7 @@ fn mensaje(texto: &str, ok: bool) {
         MessageBoxW, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK,
     };
     let t: Vec<u16> = texto.encode_utf16().chain([0]).collect();
-    let c: Vec<u16> = "chiaki".encode_utf16().chain([0]).collect();
+    let c: Vec<u16> = "Axolot".encode_utf16().chain([0]).collect();
     // SAFETY: cadenas terminadas en NUL que viven durante la llamada.
     unsafe {
         MessageBoxW(

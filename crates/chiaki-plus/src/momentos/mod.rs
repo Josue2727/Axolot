@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
-//! Momentos para redes sacados de las partidas completas (`chiaki --momentos`).
+//! Momentos para redes sacados de las partidas completas (`axolot --momentos`).
 //!
 //! 1. [`senales`]: en una sola lectura de cada grabación, el volumen segundo a segundo del
 //!    juego, del micrófono y de las voces de Discord (audio por tubería, nada en disco) y, de
@@ -243,16 +243,16 @@ pub enum Accion {
 }
 
 pub const AYUDA: &str = "\
-chiaki --momentos [opciones] <grabación o carpeta>...
+axolot --momentos [opciones] <grabación o carpeta>...
     Busca los mejores momentos de las partidas completas (gritos, risas, golpes,
     marcas F9) y deja en la carpeta de trabajo candidatos.md con la transcripción
     y una hoja de contacto de cada candidato.
-chiaki --momentos --cortar <plan.tsv>      corta los clips del plan (horizontal + .srt,
+axolot --momentos --cortar <plan.tsv>      corta los clips del plan (horizontal + .srt,
                                            vertical con subtítulos y hoja de contacto)
-chiaki --momentos --subtitulos <plan.tsv>  solo transcribe los clips del plan (para
+axolot --momentos --subtitulos <plan.tsv>  solo transcribe los clips del plan (para
                                            corregir clips\\NN.srt antes de cortar)
-chiaki --momentos --auto <grabación>...    analiza, elige los mejores y los corta
-chiaki --momentos --senales <grabación>... solo mide las señales y puntúa
+axolot --momentos --auto <grabación>...    analiza, elige los mejores y los corta
+axolot --momentos --senales <grabación>... solo mide las señales y puntúa
 
 Opciones:
     --trabajo <carpeta>   temporales (por defecto %TEMP%\\axolot-momentos)
@@ -393,12 +393,12 @@ pub fn nombre_de(p: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// Punto de entrada de `chiaki --momentos …` (lo que va detrás de `--momentos`).
+/// Punto de entrada de `axolot --momentos …` (lo que va detrás de `--momentos`).
 pub fn ejecutar(args: &[String]) -> Result<(), String> {
     let o = leer_opciones(args)?;
     let ff = crate::vertical::ffmpeg().ok_or("no encontré ffmpeg (viene con ShareX)")?;
     let mut reg = Registro::nuevo(&o.trabajo);
-    reg.decir(&format!("chiaki --momentos {}", args.join(" ")));
+    reg.decir(&format!("axolot --momentos {}", args.join(" ")));
     match o.accion {
         Accion::Cortar | Accion::Subtitulos => {
             let plan_ruta = &o.rutas[0];

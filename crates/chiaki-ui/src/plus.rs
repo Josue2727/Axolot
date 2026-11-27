@@ -22,7 +22,7 @@ static REACCIONES: std::sync::Mutex<Option<chiaki_plus::reacciones::Reacciones>>
     std::sync::Mutex::new(None);
 static CONECTAR: OnceLock<String> = OnceLock::new();
 
-/// `chiaki --conectar <consola>`: al abrir, ir directo al stream de esa consola (acceso
+/// `axolot --conectar <consola>`: al abrir, ir directo al stream de esa consola (acceso
 /// directo «Jugar PS5»). Vale el apodo registrado (PS5-123) o una IP.
 pub fn conectar_al_abrir(consola: String) {
     let _ = CONECTAR.set(consola);

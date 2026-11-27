@@ -34,11 +34,11 @@ pub const ESCENA_CHIAKI: Escena = Escena {
     fuente: "PS5 - chiaki",
     texto: "Esperando PS5 (chiaki)",
     aviso: "ESPERANDO PS5\n\nConéctate desde chiaki",
-    ventana: "chiaki-gpu-video:ChiakiGpuVideoSink:chiaki.exe",
+    ventana: "chiaki-gpu-video:ChiakiGpuVideoSink:axolot.exe",
     tecla: "OBS_KEY_6",
 };
 
-/// El visor de la capturadora HDMI de chiaki (`chiaki --capturadora`).
+/// El visor de la capturadora HDMI de chiaki (`axolot --capturadora`).
 pub const ESCENA_CAPTURADORA: Escena = Escena {
     nombre: "07 PS5 capturadora (chiaki)",
     fuente: "PS5 - capturadora (chiaki)",
@@ -46,7 +46,7 @@ pub const ESCENA_CAPTURADORA: Escena = Escena {
     aviso: "ESPERANDO PS5
 
 Abre la capturadora desde chiaki",
-    ventana: "PS5 por capturadora:ChiakiCaptura:chiaki.exe",
+    ventana: "PS5 por capturadora:ChiakiCaptura:axolot.exe",
     tecla: "OBS_KEY_7",
 };
 
@@ -85,6 +85,60 @@ fn fuente<'a>(j: &'a Json, nombre: &str) -> Option<&'a Json> {
 
 pub fn tiene_escena(j: &Json, e: &Escena) -> bool {
     fuente(j, e.nombre).is_some()
+}
+
+/// Ejecutable de antes del cambio de nombre: las escenas instaladas entonces capturan su
+/// ventana y OBS (prioridad «ejecutable») no encontraría la de `axolot.exe`.
+const EXE_ANTERIOR: &str = ":chiaki.exe";
+
+/// ¿La captura de la escena apunta a una ventana vieja que hay que poner al día?
+fn ventana_vieja(ventana: &str, e: &Escena) -> bool {
+    ventana != e.ventana && ventana.ends_with(EXE_ANTERIOR)
+}
+
+/// Pone al día la ventana de la captura de `e` en la colección; true si cambió algo.
+pub fn ventana_al_dia(j: &mut Json, e: &Escena) -> bool {
+    let Some(lista) = j.get_mut("sources").and_then(Json::as_array_mut) else {
+        return false;
+    };
+    let mut cambio = false;
+    for f in lista
+        .iter_mut()
+        .filter(|f| f.get("name").and_then(Json::as_str) == Some(e.fuente))
+    {
+        let vieja = f["settings"]["window"]
+            .as_str()
+            .is_some_and(|w| ventana_vieja(w, e));
+        if vieja {
+            f["settings"]["window"] = json!(e.ventana);
+            cambio = true;
+        }
+    }
+    cambio
+}
+
+/// Lo mismo con OBS abierto, por obs-websocket (OBS lo guarda en la colección).
+pub fn ventana_al_dia_en_vivo(e: &Escena) {
+    let r = obs_ws::con(|o| {
+        let s = o.pedir("GetInputSettings", Some(json!({ "inputName": e.fuente })))?;
+        let vieja = s["inputSettings"]["window"]
+            .as_str()
+            .is_some_and(|w| ventana_vieja(w, e));
+        if vieja {
+            o.pedir(
+                "SetInputSettings",
+                Some(json!({
+                    "inputName": e.fuente,
+                    "inputSettings": { "window": e.ventana },
+                    "overlay": true,
+                })),
+            )?;
+        }
+        Ok(vieja)
+    });
+    if let Ok(true) = r {
+        tracing::info!("plus: captura «{}» puesta al día a {}", e.fuente, e.ventana);
+    }
 }
 
 /// Añade la escena copiando la estructura de «01 Juego automatico» (fondo, texto de espera,
@@ -173,7 +227,7 @@ pub fn escena_instalada(e: &Escena) -> bool {
     std::fs::read_to_string(ruta_coleccion())
         .ok()
         .and_then(|t| serde_json::from_str::<Json>(&t).ok())
-        .is_some_and(|j| tiene_escena(&j, e))
+        .is_some_and(|mut j| tiene_escena(&j, e) && !ventana_al_dia(&mut j, e))
 }
 
 /// Instala la escena (OBS debe estar cerrado: al salir reescribe la colección). Respalda la
@@ -186,7 +240,8 @@ pub fn instalar(e: &Escena) -> Result<Option<PathBuf>, String> {
     let texto =
         std::fs::read_to_string(&ruta).map_err(|err| format!("{}: {err}", ruta.display()))?;
     let mut j: Json = serde_json::from_str(&texto).map_err(|err| err.to_string())?;
-    if !instalar_escena(&mut j, e, &mut uuid_nuevo)? {
+    let al_dia = ventana_al_dia(&mut j, e);
+    if !instalar_escena(&mut j, e, &mut uuid_nuevo)? && !al_dia {
         return Ok(None);
     }
     let base = ruta.parent().unwrap_or(Path::new(".")).to_path_buf();
@@ -1391,5 +1446,25 @@ mod tests {
             ini(&t, "AdvOut", "RecEncoder"),
             con_directo_por_gpu(&t).1
         );
+    }
+
+    #[test]
+    fn captura_al_dia_tras_el_cambio_de_nombre() {
+        let mut j = json!({"sources": [
+            {"name": "PS5 - chiaki", "settings": {"window": "chiaki-gpu-video:ChiakiGpuVideoSink:chiaki.exe"}},
+            {"name": "Otra", "settings": {"window": "x:y:chiaki.exe"}}
+        ]});
+        assert!(ventana_al_dia(&mut j, &ESCENA_CHIAKI));
+        assert_eq!(j["sources"][0]["settings"]["window"], ESCENA_CHIAKI.ventana);
+        assert_eq!(
+            j["sources"][1]["settings"]["window"], "x:y:chiaki.exe",
+            "otras, igual"
+        );
+        assert!(!ventana_al_dia(&mut j, &ESCENA_CHIAKI), "ya al día");
+        // Una ventana elegida a mano en OBS (otro exe) no se toca.
+        let mut m =
+            json!({"sources": [{"name": "PS5 - chiaki", "settings": {"window": "a:b:obs.exe"}}]});
+        assert!(!ventana_al_dia(&mut m, &ESCENA_CHIAKI));
+        assert!(ESCENA_CAPTURADORA.ventana.ends_with(":axolot.exe"));
     }
 }

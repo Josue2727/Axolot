@@ -26,13 +26,13 @@ param(
     [string]$RemasterWinDir = "F:\projekte\chiaki-rust-remaster\chiaki-remaster-Win",
     # Kurzer Start-Smoke (3 s Lauf, Log-Prüfung) vor dem Zippen.
     [switch]$SmokeTest,
-    # Build überspringen (Assemble/Zip aus vorhandener target\release\chiaki.exe).
+    # Build überspringen (Assemble/Zip aus vorhandener target\release\axolot.exe).
     [switch]$SkipBuild
 )
 
 $ErrorActionPreference = "Stop"
 
-$OutDir = Join-Path $WorkspaceRoot ("chiaki-remaster-rs-win64-portable-{0}" -f $Version)
+$OutDir = Join-Path $WorkspaceRoot ("axolot-win64-portable-{0}" -f $Version)
 $ZipFile = "$OutDir.zip"
 
 # ---------------------------------------------------------------------------
@@ -47,7 +47,7 @@ if (-not $SkipBuild) {
         Pop-Location
     }
 }
-$Exe = Join-Path $WorkspaceRoot "target\release\chiaki.exe"
+$Exe = Join-Path $WorkspaceRoot "target\release\axolot.exe"
 
 # ---------------------------------------------------------------------------
 # 2. Eingaben prüfen (Trockentest, siehe chiaki-app portable_zip_tests)
@@ -98,7 +98,7 @@ Copy-Item (Join-Path $PSScriptRoot "portable-data-readme.txt") (Join-Path $DataD
 # ---------------------------------------------------------------------------
 if ($SmokeTest) {
     $LogDir = Join-Path $DataDir "log"
-    $Proc = Start-Process -FilePath (Join-Path $OutDir "chiaki.exe") -WorkingDirectory $OutDir -PassThru
+    $Proc = Start-Process -FilePath (Join-Path $OutDir "axolot.exe") -WorkingDirectory $OutDir -PassThru
     Start-Sleep -Seconds 3
     $WasRunning = -not $Proc.HasExited
     if ($WasRunning) {

@@ -31,7 +31,7 @@ mod portable_zip_tests {
     fn zip_script_lists_required_inputs() {
         let script = std::fs::read_to_string(SCRIPT).expect("Zip-Script muss existieren");
         for expected in [
-            "chiaki.exe",
+            "axolot.exe",
             "avutil-59.dll",
             "avcodec-61.dll",
             "swscale-8.dll",

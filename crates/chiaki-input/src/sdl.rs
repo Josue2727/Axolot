@@ -6,7 +6,7 @@
 //! de la PS (Y abajo = positivo), sin conversiones propias. El mapeo de botones y gatillos es el
 //! de `Controller::HandleButtonEvent`/`HandleAxisEvent` de chiaki-ng.
 //!
-//! `SDL3.dll` (licencia zlib) se carga al arrancar desde la carpeta de chiaki.exe (o la ruta de
+//! `SDL3.dll` (licencia zlib) se carga al arrancar desde la carpeta de axolot.exe (o la ruta de
 //! `CHIAKI_SDL3`). Si no está, o con `CHIAKI_MANDOS=gilrs`, [`crate::gamepad::GamepadManager`]
 //! sigue con gilrs. Los mandos de Sony no se tocan aquí: van por HID nativo (dualsense.rs).
 //!
@@ -413,7 +413,7 @@ pub struct Sdl {
 }
 
 impl Sdl {
-    /// Dónde buscar SDL3: `CHIAKI_SDL3` o junto a chiaki.exe.
+    /// Dónde buscar SDL3: `CHIAKI_SDL3` o junto a axolot.exe.
     pub fn ruta_dll() -> Option<PathBuf> {
         if let Some(r) = std::env::var_os("CHIAKI_SDL3") {
             return Some(PathBuf::from(r));
@@ -427,7 +427,7 @@ impl Sdl {
         if std::env::var("CHIAKI_MANDOS").is_ok_and(|v| v.eq_ignore_ascii_case("gilrs")) {
             return Err("CHIAKI_MANDOS=gilrs".into());
         }
-        let ruta = Self::ruta_dll().ok_or("no sé dónde está chiaki.exe")?;
+        let ruta = Self::ruta_dll().ok_or("no sé dónde está axolot.exe")?;
         if !ruta.is_file() {
             return Err(format!("no hay {}", ruta.display()));
         }

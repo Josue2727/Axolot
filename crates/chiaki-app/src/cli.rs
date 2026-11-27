@@ -81,9 +81,9 @@ pub fn parse(argv: &[String]) -> Result<Parsed, String> {
 pub fn help_text() -> String {
     // Keine `\`-Zeilenfortsetzung verwenden — die streicht führenden Whitespace.
     "\
-chiaki — Chiaki Remaster (chiaki-ng Rust port, Windows)
+axolot — Axolot (fork of chiaki-rust, the chiaki-ng Rust port, Windows)
 
-Usage: chiaki [options]
+Usage: axolot [options]
 
 Options:
   --profile <name>  Load a connection profile (profiles/<name>.ini instead of
