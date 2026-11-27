@@ -751,7 +751,10 @@ impl DualSenseDevice {
             }
         }
         let n = self.dev.write(&report)?;
-        if n != report.len() {
+        // Extra: solo si se escribió MENOS. Por USB, Windows rellena el reporte de 48 bytes hasta
+        // el tamaño del reporte del DualSense (64) y devuelve 64: no es un error, y llenaba el log
+        // (cientos de líneas por minuto con vibración y luces).
+        if n < report.len() {
             tracing::warn!("Output-Report unvollständig geschrieben: {n}/{}", report.len());
         }
         Ok(())
