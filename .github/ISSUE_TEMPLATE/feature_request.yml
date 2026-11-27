@@ -5,6 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
+        > **Please write in English or Spanish**, so everyone can follow the idea. A translator is fine.
+        > **Escribe en inglés o en español**, para que todos entiendan la idea. Puedes usar un traductor.
+
         **EN:** Thanks! Axolot is a hobby project made mostly for GTA VI and capture cards, so not
         every idea fits, but all of them get read.
 
@@ -26,3 +29,10 @@ body:
     attributes:
       label: Other apps that already do it / Otras apps que ya lo hacen
       description: Links help a lot / Los enlaces ayudan mucho
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks / Revisiones
+      options:
+        - label: I wrote this idea in English or Spanish / Escribí esta idea en inglés o en español
+          required: true

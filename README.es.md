@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/marca/banner-es-1280x640.png" alt="Axolot: Remote Play de PS5 y visor de capturadora para Windows, hecho en Rust" width="100%">
+  <img src="docs/marca/banner-es-1280x640.png" alt="Axolot: Remote Play de PS5 y PS4, con visor de capturadora. Windows, código abierto, hecho en Rust" width="100%">
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@ Es un proyecto de hobby, hecho para disfrutar más nuestros juegos. No es un pro
 oficial (ver [Aviso legal](#aviso-legal)).
 
 <p align="center">
-  <a href="docs/media/showcase-es.mp4"><img src="docs/media/showcase-es.gif" alt="Axolot en menos de un minuto: inicio, visor de capturadora, menú rápido y clips" width="85%"></a>
+  <a href="docs/media/showcase-es.mp4"><img src="docs/media/showcase-es.gif" alt="Axolot en menos de un minuto: el nuevo Inicio, visor de capturadora, menú rápido y clips con sonido y subtítulos" width="85%"></a>
   <br><sub>Haz clic para ver el video completo.</sub>
 </p>
 
@@ -71,9 +71,15 @@ Ver [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), en inglés.
 ### En desarrollo
 
 - **Xbox Remote Play**, basado en [Greenlight](https://github.com/unknownskl/greenlight) (en
-  pruebas). En Ajustes → Extras inicias sesión con tu cuenta Microsoft, ves tus consolas y con
-  **Jugar** abres el stream de tu Xbox en la misma red: video y audio, con las mismas mejoras
-  de imagen, el HUD y las grabaciones que la PS5. El control llega en la próxima fase.
+  pruebas). Inicias sesión con tu cuenta Microsoft en Ajustes → Extras y tus consolas aparecen
+  en Inicio; con un clic abres el stream de tu Xbox en la misma red: video, audio y tu control
+  (con vibración), con las mismas mejoras de imagen, el HUD y las grabaciones que la PS5. El
+  micrófono llega en la próxima fase.
+- **Linux** (en camino). chiaki-rust funciona solo en Windows, a propósito; Axolot se está
+  llevando a Linux con el mismo código, para CachyOS y Arch, Debian y Ubuntu, Fedora y la Steam
+  Deck, primero como Flatpak. Primero llega Remote Play y después el visor de capturadora; RTX
+  Video y las mejoras de imagen de AMD siguen siendo solo de Windows. Todavía no hay versión
+  para Linux.
 
 ## Hecho para GTA VI
 
@@ -187,6 +193,10 @@ un hub ni a los puertos del frente.
 - ¿Un juego a 30 fps? Con una Radeon, **F6** durante el stream (o **Ajustes → Video → Fluidez
   AMD**) agrega imágenes intermedias para que se vea como a 60. Suma unos 17 ms de retraso:
   apágala en partidas competitivas.
+- Durante el stream, **H** (o Select + RB en el control, o el botón ⚙) abre el menú rápido:
+  botón PS, panel táctil, micrófono, escala, pantalla completa, estadísticas, refrescar la imagen,
+  las mejoras de imagen de AMD o NVIDIA (**F7**/**F8** para RTX Video), clips y reposo. Se maneja
+  con las flechas, Enter y Esc, o con la cruceta, ✕ y ○.
 
 **Teclas del visor de capturadora**
 
@@ -303,13 +313,12 @@ Axolot es un proyecto no oficial, hecho **solo para disfrutar** más nuestros ju
 ## Hecho con IA
 
 <p align="center">
-  <img src="docs/marca/ia-es-1280x320.png" alt="Hecho con ayuda de IA: código, arte y textos con Claude Code y PhotoCraft, dirigido y probado por una persona" width="100%">
+  <img src="docs/marca/ia-es-1280x320.png" alt="Hecho con ayuda de IA: código y textos escritos con Claude Code (Anthropic), dirigido por una persona y probado en hardware real" width="100%">
 </p>
 
-Casi todo el código nuevo de Axolot, el arte y esta documentación se hicieron **con ayuda de
-IA**: [Claude Code](https://claude.com/claude-code) (Anthropic) para el código y los textos, y
-PhotoCraft para las imágenes. Una persona decidió qué hacer, lo probó en hardware real y responde
-por ello. Cada cambio está en el historial de git.
+Casi todo el código nuevo de Axolot y esta documentación se hicieron **con ayuda de IA**, con
+[Claude Code](https://claude.com/claude-code) (Anthropic). Una persona decidió qué hacer, lo
+probó en hardware real y responde por ello. Cada cambio está en el historial de git.
 
 ## Historial de estrellas
 

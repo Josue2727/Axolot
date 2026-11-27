@@ -8,7 +8,9 @@ assignees: ''
 
 <!--
 EN: Thanks for helping translate Axolot! Guide: docs/TRANSLATING.md
+    Please describe the issue in English or Spanish; the texts you quote can be in your language.
 ES: ¡Gracias por ayudar a traducir Axolot! Guía: docs/TRADUCIR.md
+    Describe el issue en inglés o en español; los textos que cites pueden ir en tu idioma.
 -->
 
 **Language / Idioma** (BCP 47 code, e.g. `pt-BR`, `fr`, `es-419`):

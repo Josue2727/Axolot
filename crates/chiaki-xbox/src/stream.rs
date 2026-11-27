@@ -4,14 +4,15 @@
 //!
 //! Al abrirse `message` se manda el saludo (`Handshake`); con el `HandshakeAck` van la
 //! autorización por `control`, los metadatos del cliente por `input` y la configuración de la
-//! pantalla por `message`. Después la consola manda el video.
+//! pantalla por `message`. Después la consola manda el video. El mando va por `input` (ver
+//! [`crate::mando`]) y la consola contesta por ahí con la vibración.
 //!
 //! Por ahora solo en la misma red: el candidato propio es la IP de la placa de red que sale a
 //! internet (sin STUN/TURN).
 
 use std::net::{IpAddr, SocketAddr, UdpSocket};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -24,6 +25,7 @@ use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
 
 use crate::cuenta::{self, TokenStream};
+use crate::mando::{self, Mando, Reporte};
 use crate::sesion::{self, CandidatoIce, Sesion};
 use crate::{Error, Result};
 
@@ -36,6 +38,10 @@ const SIN_DATOS: Duration = Duration::from_secs(10);
 const MANTENER: Duration = Duration::from_secs(30);
 /// Como mucho un pedido de cuadro clave cada medio segundo.
 const ENTRE_PEDIDOS: Duration = Duration::from_millis(500);
+/// Espera máxima por un paquete: el mando nuevo sale como mucho con este retraso.
+const ESPERA_MAXIMA: Duration = Duration::from_millis(4);
+/// Sin cambios, el estado del mando se repite cada tanto (Greenlight lo manda cada 16 ms).
+const REPETIR_MANDO: Duration = Duration::from_millis(100);
 
 /// Clave fija de `authorizationRequest` (Greenlight `channel/control.ts`).
 const CLAVE_CONTROL: &str = "4BDB3609-C1F1-4195-9B37-FEFF45DA8B8E";
@@ -50,6 +56,8 @@ pub trait Receptor {
     fn audio(&mut self, opus: &[u8]);
     /// En qué paso va la conexión, para mostrarlo.
     fn etapa(&mut self, etapa: Etapa);
+    /// Vibración del mando pedida por la consola (0 a 255 por motor; 0 y 0 la apaga).
+    fn vibrar(&mut self, _izquierdo: u8, _derecho: u8) {}
 }
 
 /// Pasos de la conexión.
@@ -76,6 +84,8 @@ pub struct Opciones {
     pub parar: Arc<AtomicBool>,
     /// Ponerlo en `true` pide un cuadro clave (por ejemplo, si el decodificador falló).
     pub cuadro_clave: Arc<AtomicBool>,
+    /// Estado actual del mando; el stream lo manda a la consola cuando cambia.
+    pub mando: Arc<Mutex<Mando>>,
 }
 
 impl Opciones {
@@ -84,6 +94,7 @@ impl Opciones {
             idioma: idioma.into(),
             parar: Arc::new(AtomicBool::new(false)),
             cuadro_clave: Arc::new(AtomicBool::new(false)),
+            mando: Arc::new(Mutex::new(Mando::default())),
         }
     }
 }
@@ -389,10 +400,15 @@ impl Par {
                 e.pedir_clave(&mut self.rtc);
                 plazo = self.drenar(|rtc, ev| e.evento(rtc, ev, receptor))?;
             }
+            let mando = *opciones.mando.lock().unwrap_or_else(|e| e.into_inner());
+            if e.enviar_mando(&mut self.rtc, &mando) {
+                plazo = self.drenar(|rtc, ev| e.evento(rtc, ev, receptor))?;
+            }
+            e.vibracion(receptor);
 
             let espera = plazo
                 .saturating_duration_since(Instant::now())
-                .clamp(Duration::from_millis(1), Duration::from_millis(50));
+                .clamp(Duration::from_millis(1), ESPERA_MAXIMA);
             self.socket.set_read_timeout(Some(espera)).map_err(red)?;
             let leido = match self.socket.recv_from(&mut buf) {
                 Ok(l) => Some(l),
@@ -439,6 +455,9 @@ impl Par {
         if let Some(desde) = e.conectado {
             e.resumen.duracion = desde.elapsed();
         }
+        if e.vibrando_hasta.is_some() {
+            receptor.vibrar(0, 0);
+        }
         self.rtc.disconnect();
         tracing::info!(
             "xbox: stream ended ({:?}): {} frames ({} key), {} audio packets, {} MB",
@@ -463,6 +482,15 @@ struct Estado {
     saludado: bool,
     control_listo: bool,
     input_listo: bool,
+    /// Secuencia de los paquetes de `input` (el 0 fue el de metadatos).
+    secuencia: u32,
+    /// Se avisó a la consola de que hay un mando (`gamepadChanged`).
+    mando_conectado: bool,
+    /// Último estado del mando enviado y cuándo.
+    ultimo_mando: Option<(Mando, Instant)>,
+    /// Vibración pedida con espera: cuándo empieza, motores y cuándo termina.
+    vibracion_pendiente: Option<(Instant, u8, u8, Instant)>,
+    vibrando_hasta: Option<Instant>,
     ultimo_pedido: Option<Instant>,
     transmitiendo: bool,
     inicio: Instant,
@@ -482,6 +510,11 @@ impl Estado {
             saludado: false,
             control_listo: false,
             input_listo: false,
+            secuencia: 1,
+            mando_conectado: false,
+            ultimo_mando: None,
+            vibracion_pendiente: None,
+            vibrando_hasta: None,
             ultimo_pedido: None,
             transmitiendo: false,
             inicio: ahora,
@@ -523,7 +556,7 @@ impl Estado {
                     _ => {}
                 }
             }
-            Event::ChannelData(d) => self.dato(rtc, d),
+            Event::ChannelData(d) => self.dato(rtc, d, receptor),
             Event::ChannelClose(id) => {
                 if let Some((_, canal)) = self.canales.iter().find(|(i, _)| *i == id) {
                     tracing::info!("xbox: channel {canal:?} closed");
@@ -579,7 +612,7 @@ impl Estado {
         }
     }
 
-    fn dato(&mut self, rtc: &mut Rtc, d: ChannelData) {
+    fn dato(&mut self, rtc: &mut Rtc, d: ChannelData, receptor: &mut dyn Receptor) {
         let Some(canal) = self
             .canales
             .iter()
@@ -588,6 +621,30 @@ impl Estado {
         else {
             return;
         };
+        if canal == Canal::Input {
+            match mando::leer_reporte(&d.data) {
+                Some(Reporte::Vibracion(v)) if v.indice == 0 => {
+                    tracing::trace!("xbox: vibration {v:?}");
+                    let (izq, der) = (mando::intensidad(v.izquierdo), mando::intensidad(v.derecho));
+                    let desde = Instant::now() + Duration::from_millis(v.espera_ms.into());
+                    let hasta = desde + Duration::from_millis(v.duracion_ms.into());
+                    if izq == 0 && der == 0 {
+                        self.vibracion_pendiente = None;
+                        if self.vibrando_hasta.take().is_some() {
+                            receptor.vibrar(0, 0);
+                        }
+                    } else {
+                        self.vibracion_pendiente = Some((desde, izq, der, hasta));
+                        self.vibracion(receptor);
+                    }
+                }
+                Some(Reporte::Pantalla { ancho, alto }) => {
+                    tracing::info!("xbox: console video {ancho}x{alto}");
+                }
+                _ => tracing::trace!("xbox: {} bytes on input", d.data.len()),
+            }
+            return;
+        }
         if canal != Canal::Message {
             tracing::trace!("xbox: {} bytes on {canal:?}", d.data.len());
             return;
@@ -700,6 +757,49 @@ impl Estado {
             "cv": "",
         });
         self.enviar(rtc, Canal::Message, m.to_string().as_bytes());
+    }
+
+    /// Manda el mando si cambió o si pasó [`REPETIR_MANDO`] (la primera vez avisa con
+    /// `gamepadChanged` que hay uno). Devuelve si escribió algo.
+    fn enviar_mando(&mut self, rtc: &mut Rtc, m: &Mando) -> bool {
+        let igual = self
+            .ultimo_mando
+            .is_some_and(|(u, t)| u == *m && t.elapsed() < REPETIR_MANDO);
+        if !(self.saludado && self.control_listo && self.input_listo) || igual {
+            return false;
+        }
+        if !self.mando_conectado {
+            let aviso = json!({ "message": "gamepadChanged", "gamepadIndex": 0, "wasAdded": true });
+            if !self.enviar(rtc, Canal::Control, aviso.to_string().as_bytes()) {
+                return false;
+            }
+            self.mando_conectado = true;
+            tracing::info!("xbox: controller connected");
+        }
+        let ms = self.inicio.elapsed().as_secs_f64() * 1000.0;
+        if self.enviar(rtc, Canal::Input, &mando::paquete(self.secuencia, ms, 0, m)) {
+            self.secuencia = self.secuencia.wrapping_add(1);
+            self.ultimo_mando = Some((*m, Instant::now()));
+        }
+        true
+    }
+
+    /// Arranca la vibración que esperaba y apaga la que terminó.
+    fn vibracion(&mut self, receptor: &mut dyn Receptor) {
+        let ahora = Instant::now();
+        if let Some((desde, izq, der, hasta)) = self.vibracion_pendiente
+            && ahora >= desde
+        {
+            self.vibracion_pendiente = None;
+            receptor.vibrar(izq, der);
+            self.vibrando_hasta = Some(hasta);
+        }
+        if let Some(hasta) = self.vibrando_hasta
+            && ahora >= hasta
+        {
+            self.vibrando_hasta = None;
+            receptor.vibrar(0, 0);
+        }
     }
 
     /// PLI por RTCP si se negoció, y además `videoKeyframeRequested` por `control`.
@@ -860,6 +960,11 @@ mod pruebas {
         metadatos: bool,
         configuracion: bool,
         enviados: u64,
+        /// `gamepadChanged` con `wasAdded: true`: el del saludo y el del mando.
+        mandos_agregados: u32,
+        paquetes_mando: u32,
+        /// Botones del primer paquete del mando.
+        botones: Option<u16>,
     }
 
     /// Una «consola» con str0m: contesta el saludo y manda H.264 (un IDR cada 30 cuadros, que
@@ -918,6 +1023,21 @@ mod pruebas {
                             "control" => {
                                 let v: serde_json::Value = serde_json::from_slice(&d.data).unwrap();
                                 visto.autorizacion |= v["message"] == "authorizationRequest";
+                                // El del saludo (true y false) llega antes que el del mando.
+                                if v["message"] == "gamepadChanged" && v["wasAdded"] == true {
+                                    visto.mandos_agregados += 1;
+                                }
+                            }
+                            "input" if d.data.len() == mando::LARGO_PAQUETE && d.data[0] == 2 => {
+                                visto.paquetes_mando += 1;
+                                if visto.botones.is_none() {
+                                    visto.botones =
+                                        Some(u16::from_le_bytes([d.data[16], d.data[17]]));
+                                    // Contesta con una vibración corta: 60 % y 100 %, 40 ms.
+                                    let v = [128, 0, 0, 0, 60, 100, 0, 0, 40, 0, 0, 0, 0];
+                                    rtc.channel(d.id).unwrap().write(true, &v).unwrap();
+                                    plazo = drenar_falsa(&mut rtc, &socket, &mut cola);
+                                }
                             }
                             "input" => visto.metadatos |= d.data.len() == 15 && d.data[0] == 8,
                             _ => {}
@@ -977,6 +1097,7 @@ mod pruebas {
     struct Contador {
         cuadros: Vec<(usize, bool)>,
         etapas: Vec<Etapa>,
+        vibraciones: Vec<(u8, u8)>,
         parar: Arc<AtomicBool>,
     }
 
@@ -990,6 +1111,9 @@ mod pruebas {
         fn audio(&mut self, _: &[u8]) {}
         fn etapa(&mut self, etapa: Etapa) {
             self.etapas.push(etapa);
+        }
+        fn vibrar(&mut self, izquierdo: u8, derecho: u8) {
+            self.vibraciones.push((izquierdo, derecho));
         }
     }
 
@@ -1014,9 +1138,12 @@ mod pruebas {
         let consola = std::thread::spawn(move || consola_falsa(rtc, socket, direccion, cola));
 
         let opciones = Opciones::nuevas("es-MX");
+        // Con A apretado desde el principio: el primer paquete del mando ya lo lleva.
+        opciones.mando.lock().unwrap().botones = mando::boton::A;
         let mut contador = Contador {
             cuadros: Vec::new(),
             etapas: Vec::new(),
+            vibraciones: Vec::new(),
             parar: opciones.parar.clone(),
         };
         let resumen = par.bucle(Instant::now(), &opciones, &mut contador).unwrap();
@@ -1026,6 +1153,12 @@ mod pruebas {
         assert!(visto.autorizacion, "{visto:?}");
         assert!(visto.metadatos, "{visto:?}");
         assert!(visto.configuracion, "{visto:?}");
+        assert_eq!(visto.mandos_agregados, 2, "{visto:?}");
+        // El estado se repite aunque no cambie (45 cuadros a 16 ms son más de 700 ms).
+        assert!(visto.paquetes_mando >= 3, "{visto:?}");
+        assert_eq!(visto.botones, Some(mando::boton::A), "{visto:?}");
+        // La vibración llega, y se apaga sola a los 40 ms.
+        assert_eq!(contador.vibraciones, [(153, 255), (0, 0)]);
         assert_eq!(contador.etapas, [Etapa::Transmitiendo]);
         assert_eq!(resumen.fin, Fin::Pedido);
         assert!(resumen.cuadros >= 45, "{resumen:?}");
