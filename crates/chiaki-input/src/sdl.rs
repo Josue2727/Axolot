@@ -401,6 +401,9 @@ impl Api {
         // Los mandos de Sony los maneja dualsense.rs por HID: que SDL no les mande informes.
         self.pista("SDL_JOYSTICK_HIDAPI_PS4", "0");
         self.pista("SDL_JOYSTICK_HIDAPI_PS5", "0");
+        // Linux: SDL_Init se queda con SIGINT y SIGTERM (los vuelve un evento de salida que aquí
+        // nadie lee) y la app ya no se cierra con `kill` ni al cerrar la sesión. Que no los toque.
+        self.pista("SDL_NO_SIGNAL_HANDLERS", "1");
         // Extra: abierto desde Steam con Steam Input, los mandos llegan como el mando virtual
         // de Steam, que SDL descarta si no se le permite (Steam suele avisarlo con la misma
         // variable; así no dependemos de ello).
