@@ -1,85 +1,130 @@
 name: Release
 
-# Builds the portable Windows zip and attaches it to a GitHub Release.
-# Trigger: push a version tag, e.g. `git tag v1.10.0 && git push origin v1.10.0`.
+# Builds the portable Windows zip of Axolot.
 #
-# Runtime DLLs are fetched/built here and shipped in the zip; the NVIDIA VFX
-# SDK is deliberately NOT included (license) — VSR users unpack it themselves
-# (see README).
+# - Push a tag `vX.Y.Z` (it must match `version` in Cargo.toml):
+#     git tag v1.0.0 && git push <remote> v1.0.0
+#   → a DRAFT GitHub Release with the zip and SHA256SUMS.txt. Its notes come from
+#   docs/releases/vX.Y.Z.md. Check it, then press "Publish release".
+# - Or run it by hand (Actions → Release → Run workflow): it only builds the zip and keeps it
+#   as a run artifact, without touching Releases.
+#
+# Runtime files are downloaded from their official releases and checked against a SHA-256
+# before they go into the zip. The NVIDIA VFX SDK is NOT included (license): VSR users unpack
+# it themselves (see README).
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
-      # Frozen FFmpeg 7.1.x shared build (sonames avutil-59/avcodec-61/
-      # swscale-8/swresample-5 — must match chiaki-media's DLL loader).
+      # FFmpeg 7.1.x shared build (avutil-59/avcodec-61/swscale-8/swresample-5 must match
+      # chiaki-media's DLL loader). ffmpeg.exe and the rest of its DLLs make the vertical
+      # TikTok/Shorts versions and clip trimming work without installing anything.
       FFMPEG_URL: https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-full_build-shared.zip
-      FFMPEG_DLLS: avutil-59.dll avcodec-61.dll swscale-8.dll swresample-5.dll
+      FFMPEG_SHA256: 9f28727e8b472a04c1d2e520aaa425dca82721b995139b35710091130ea6e699
+      FFMPEG_FILES: avutil-59.dll avcodec-61.dll swscale-8.dll swresample-5.dll avformat-61.dll avfilter-10.dll avdevice-61.dll postproc-58.dll ffmpeg.exe
+      # SDL3 (zlib license): Xbox, 8BitDo and other non-PlayStation controllers.
+      SDL3_URL: https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20-win32-x64.zip
+      SDL3_SHA256: 368bed8b24e44ad9ea372990814f2343fcfb9e468abb7f8f4a3bc146c7304752
+      # libopus, built from source at an exact commit (tag v1.5.2).
       OPUS_REF: v1.5.2
+      OPUS_COMMIT: ddbe48383984d56acd9e1ab6a090c54ca6b735a6
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          $line = Select-String -Path Cargo.toml -Pattern '^version = "(.+)"$' | Select-Object -First 1
+          if (-not $line) { throw "No version in Cargo.toml" }
+          $v = $line.Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {
+            throw "Tag $($env:GITHUB_REF_NAME) does not match Cargo.toml version $v"
+          }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and -not (Test-Path "docs/releases/v$v.md")) {
+            throw "Missing release notes docs/releases/v$v.md"
+          }
+          "version=$v" | Out-File -Append $env:GITHUB_OUTPUT
+          "Axolot $v" | Out-Host
 
       - name: Show toolchain
         run: rustup show
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Build (release)
         run: cargo build --release --locked -p chiaki-app
 
-      - name: Download FFmpeg 7.1 shared build
+      - name: Download FFmpeg and SDL3 (checked)
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri $env:FFMPEG_URL -OutFile ffmpeg.zip
-          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg
-          # The zip unpacks to ffmpeg/ffmpeg-7.1.1-full_build-shared/ (gyan layout).
-          $bin = "ffmpeg/ffmpeg-7.1.1-full_build-shared/bin"
-          foreach ($dll in $env:FFMPEG_DLLS.Split(' ')) {
-            if (-not (Test-Path "$bin/$dll")) { throw "FFmpeg zip is missing $bin/$dll" }
-            Copy-Item "$bin/$dll" .
+          function Get-Checked($url, $sha, $out) {
+            Invoke-WebRequest -Uri $url -OutFile $out
+            $got = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+            if ($got -ne $sha) { throw "${out}: SHA-256 $got, expected $sha" }
           }
+          Get-Checked $env:FFMPEG_URL $env:FFMPEG_SHA256 ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg
+          Get-Checked $env:SDL3_URL $env:SDL3_SHA256 sdl3.zip
+          Expand-Archive sdl3.zip -DestinationPath sdl3
 
       - name: Build libopus from source
         shell: pwsh
         run: |
           git clone --depth 1 --branch $env:OPUS_REF https://github.com/xiph/opus.git
+          $head = git -C opus rev-parse HEAD
+          if ($head -ne $env:OPUS_COMMIT) { throw "opus $($env:OPUS_REF) is $head, expected $($env:OPUS_COMMIT)" }
           cmake -S opus -B opus-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
           cmake --build opus-build --config Release
           if (-not (Test-Path opus-build/Release/opus.dll)) { throw "opus.dll not produced" }
-          Copy-Item opus-build/Release/opus.dll .
 
       - name: Assemble portable folder
         shell: pwsh
         run: |
-          $v = $env:GITHUB_REF_NAME -replace '^v', ''
-          $dir = "axolot-win64-portable-$v"
-          New-Item -ItemType Directory -Force -Path "$dir/data" | Out-Null
+          $dir = "axolot-win64-portable-${{ steps.version.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path "$dir/data", "$dir/licenses" | Out-Null
           Copy-Item target/release/axolot.exe $dir
-          foreach ($dll in $env:FFMPEG_DLLS.Split(' ')) { Copy-Item $dll $dir }
-          Copy-Item opus.dll $dir
+          # The zip unpacks to ffmpeg/ffmpeg-7.1.1-full_build-shared/ (gyan layout).
+          $bin = "ffmpeg/ffmpeg-7.1.1-full_build-shared/bin"
+          foreach ($f in $env:FFMPEG_FILES.Split(' ')) {
+            if (-not (Test-Path "$bin/$f")) { throw "FFmpeg zip is missing $bin/$f" }
+            Copy-Item "$bin/$f" $dir
+          }
+          Copy-Item sdl3/SDL3.dll $dir
+          Copy-Item opus-build/Release/opus.dll $dir
           Copy-Item scripts/portable-data-readme.txt "$dir/data/README.txt"
           Copy-Item LICENSE $dir
-          New-Item -ItemType Directory -Force -Path "$dir/licenses" | Out-Null
           Copy-Item ffmpeg/ffmpeg-7.1.1-full_build-shared/LICENSE "$dir/licenses/ffmpeg-license"
+          Copy-Item sdl3/LICENSE.txt "$dir/licenses/sdl3-license"
           Copy-Item opus/COPYING "$dir/licenses/opus-license"
-          "portable dir: $dir" | Out-Host
+          Get-ChildItem $dir -Recurse | Select-Object FullName, Length | Format-Table | Out-String | Out-Host
 
-      # Warning-only: a GUI smoke on a runner without a real display is best
-      # effort; the zip must not be blocked by runner quirks.
+      # Warning-only: a GUI smoke on a runner without a real display is best effort; the zip
+      # must not be blocked by runner quirks.
       - name: Smoke test (best effort)
         shell: pwsh
         run: |
-          $v = $env:GITHUB_REF_NAME -replace '^v', ''
-          $dir = "axolot-win64-portable-$v"
+          $dir = "axolot-win64-portable-${{ steps.version.outputs.version }}"
           $p = Start-Process -FilePath "$dir/axolot.exe" -WorkingDirectory $dir -PassThru
-          Start-Sleep -Seconds 3
+          Start-Sleep -Seconds 5
           $running = -not $p.HasExited
           if ($running) { Stop-Process -Id $p.Id -Force; $p.WaitForExit() }
           if (Test-Path "$dir/data/log/chiaki-ui.log") {
@@ -87,17 +132,52 @@ jobs:
           } else {
             "smoke WARNING: no data/log written (running: $running)" | Out-Host
           }
+          # Do not ship the runner's settings or logs.
+          Get-ChildItem "$dir/data" -Exclude README.txt | Remove-Item -Recurse -Force
 
-      - name: Zip
+      - name: Zip and checksums
         shell: pwsh
         run: |
-          $v = $env:GITHUB_REF_NAME -replace '^v', ''
-          $dir = "axolot-win64-portable-$v"
-          Compress-Archive -Path $dir -DestinationPath "$dir.zip"
-          "zip: $dir.zip" | Out-Host
+          $dir = "axolot-win64-portable-${{ steps.version.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path $dir -DestinationPath "dist/$dir.zip"
+          Push-Location dist
+          Get-ChildItem *.zip | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Out-File -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt | Out-Host
+          Pop-Location
 
-      - name: Attach to GitHub Release
-        uses: softprops/action-gh-release@v2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          files: axolot-win64-portable-*.zip
-          generate_release_notes: true
+          name: axolot-win64-portable-${{ steps.version.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/releases
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: axolot-win64-portable-${{ needs.build.outputs.version }}
+          path: dist
+
+      # Draft only: a person checks it and presses "Publish release".
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          draft: true
+          name: Axolot ${{ needs.build.outputs.version }}
+          body_path: docs/releases/v${{ needs.build.outputs.version }}.md
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
