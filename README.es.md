@@ -48,7 +48,7 @@ oficial (ver [Aviso legal](#aviso-legal)).
 |---|---|
 | **Visor de capturadora** | Muestra una capturadora HDMI por USB en una ventana con muy poco retraso, con menú rápido (Tab, o Select + RB en el control). El menú, los avisos y las estadísticas solo los ves tú: nunca salen en OBS ni en Discord. |
 | **Fluidez AMD (F6)** | Con tarjetas AMD Radeon, AMD FRC agrega imágenes intermedias en el visor de capturadora: los juegos a 30 fps se ven como a 60, y los de 60 como a 120. Cuesta medio fotograma de retraso y viene apagada. |
-| **Imagen más nítida y fiel** | Nitidez AMD FidelityFX CAS (F5), color bien ubicado en los dos visores y escalado suave cuando la ventana no mide lo mismo que el video. Con NVIDIA RTX sigue NVIDIA VSR en Remote Play. |
+| **Imagen más nítida y fiel** | En Remote Play, las Radeon pueden ampliar el stream con AMD VideoSR, y las NVIDIA RTX con NVIDIA VSR. El visor de capturadora tiene nitidez AMD FidelityFX CAS (F5). Los dos visores ubican bien el color y escalan suave. |
 | **Modo control** | Mientras ves la capturadora, el control de tu PC llega a la consola por Remote Play con el video apagado. |
 | **Clips y grabación** | F9 guarda los últimos 15 s a 5 min, y puedes grabar la partida entera. Cada clip y cada reacción marcan un capítulo en la grabación. Todo esto es opcional y necesita OBS. |
 | **Versiones para redes** | Cada clip puede salir también en vertical 1080×1920 para TikTok, Reels y Shorts, en versión para YouTube y con subtítulos locales con whisper.cpp. Viene apagado. |
@@ -157,6 +157,7 @@ un hub ni a los puertos del frente.
 - Empieza con **1080p, 60 fps, HEVC**. Si la imagen se rompe, baja primero la tasa de bits y
   después la resolución.
 - La opción «Nitidez del video (estilo FSR)» de Extras casi no gasta tarjeta gráfica.
+- ¿Juegas a 1080p en una pantalla más grande con una Radeon? Activa **Ajustes → Video → AMD VideoSR**.
 
 **Teclas del visor de capturadora**
 
@@ -224,6 +225,7 @@ log de `data\log` ayuda muchísimo. ¡Gracias por probarlo!
 - [**Veyra-NRVideo**](https://github.com/Likely7/Veyra-NRVideo), de Likely7 (GPL-3.0): de ahí
   salieron las ideas de varias mejoras de imagen, que aquí se reescribieron, no se copiaron:
   - la fluidez con AMD FRC, que quita imágenes repetidas y muestra a medio fotograma;
+  - el escalado con AMD VideoSR en Remote Play;
   - el arreglo de la ubicación del color;
   - el uso de AMD AMF.
 - **AMD**: FidelityFX CAS (MIT, con su aviso en los shaders) y el runtime AMF del driver
