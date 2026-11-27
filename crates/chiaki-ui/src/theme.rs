@@ -12,94 +12,194 @@
 use gpui::Hsla;
 
 // ---------------------------------------------------------------------------
-// Farb-Tokens (ui-v3 Redesign nach UI-Prototype, 09/2026)
+// Colores: temas que se eligen en Ajustes → Extras → Apariencia (Axolot)
 // ---------------------------------------------------------------------------
 
-/// Grundton `#070A12` — App-Hintergrund (dunkles Navy).
-pub const BG: Hsla = Hsla { h: 0.6212, s: 0.44, l: 0.049, a: 1.0 };
-/// Sidebar `#05070D` — noch dunkler als BG.
-pub const SIDEBAR: Hsla = Hsla { h: 0.625, s: 0.4447, l: 0.0353, a: 1.0 };
-/// Fläche `#0D1120` — Karten.
-pub const SURFACE: Hsla = Hsla { h: 0.6316, s: 0.4224, l: 0.0882, a: 1.0 };
-/// Fläche 2 `#151B2E` — Hover/Elevated/Input-Felder.
-pub const SURFACE2: Hsla = Hsla { h: 0.6267, s: 0.3729, l: 0.1314, a: 1.0 };
-/// Akzent `#3D6BFF` (Blau) — primäre Aktionen, Fokusring, aktive Nav-Pills.
-pub const ACCENT: Hsla = Hsla { h: 0.6272, s: 1.0, l: 0.6196, a: 1.0 };
-/// Akzent hell `#6E9BFF` — Gradient-Ende, weiche Fills, Icon-Tiles.
-pub const ACCENT_SOFT: Hsla = Hsla { h: 0.6149, s: 1.0, l: 0.7157, a: 1.0 };
-/// Text `#EAECF2`.
-pub const TEXT_PRIMARY: Hsla = Hsla { h: 0.625, s: 0.2353, l: 0.9333, a: 1.0 };
-/// Text sekundär `#98A1B3`.
-pub const TEXT_SECONDARY: Hsla = Hsla { h: 0.6111, s: 0.1508, l: 0.649, a: 1.0 };
-/// Text dezent/deaktiviert `#5A6272`.
-pub const TEXT_DISABLED: Hsla = Hsla { h: 0.6111, s: 0.1176, l: 0.4, a: 1.0 };
-/// Erfolg `#3DD68C`.
-pub const SUCCESS: Hsla = Hsla { h: 0.4194, s: 0.6511, l: 0.5392, a: 1.0 };
-/// Warnung `#F0B35A`.
-pub const WARN: Hsla = Hsla { h: 0.0989, s: 0.8333, l: 0.6471, a: 1.0 };
-/// Fehler/Gefahr `#FF6161`.
-pub const DANGER: Hsla = Hsla { h: 0.0, s: 1.0, l: 0.6902, a: 1.0 };
-/// Info `#7DA7FF`.
-pub const INFO: Hsla = Hsla { h: 0.6128, s: 1.0, l: 0.7451, a: 1.0 };
+/// Colores de un tema en hex `0xRRGGBB` (como en el diseño).
+struct Hex {
+    id: &'static str,
+    nombre: &'static str,
+    bg: u32,
+    sidebar: u32,
+    surface: u32,
+    surface2: u32,
+    accent: u32,
+    accent_soft: u32,
+    text_primary: u32,
+    text_secondary: u32,
+    text_disabled: u32,
+    success: u32,
+    warn: u32,
+    danger: u32,
+    info: u32,
+}
+
+/// Los temas. El primero es el de por defecto. Los acentos están elegidos para que el texto
+/// claro de los botones se lea (contraste ≥ 4,5:1, salvo Azulejo, que es el diseño original).
+const TEMAS: &[Hex] = &[
+    // Atardecer de Florida: noche índigo, rosa ajolote y naranja (la marca de Axolot).
+    Hex {
+        id: "vice", nombre: "Vice (atardecer)",
+        bg: 0x0D0A1F, sidebar: 0x08061A, surface: 0x161130, surface2: 0x211947,
+        accent: 0xCD1F6B, accent_soft: 0xFF8CC0,
+        text_primary: 0xF3EEFF, text_secondary: 0xB6A9D6, text_disabled: 0x6E6390,
+        success: 0x3DD68C, warn: 0xFF9F45, danger: 0xFF5C6C, info: 0x22D3EE,
+    },
+    // El diseño original de chiaki-rust (navy y azul).
+    Hex {
+        id: "azulejo", nombre: "Azulejo (azul)",
+        bg: 0x070A12, sidebar: 0x05070D, surface: 0x0D1120, surface2: 0x151B2E,
+        accent: 0x3D6BFF, accent_soft: 0x6E9BFF,
+        text_primary: 0xEAECF2, text_secondary: 0x98A1B3, text_disabled: 0x5A6272,
+        success: 0x3DD68C, warn: 0xF0B35A, danger: 0xFF6161, info: 0x7DA7FF,
+    },
+    Hex {
+        id: "xochimilco", nombre: "Xochimilco (jade)",
+        bg: 0x06110F, sidebar: 0x040C0A, surface: 0x0C1C19, surface2: 0x132925,
+        accent: 0x0C7C62, accent_soft: 0x5FE0BD,
+        text_primary: 0xE8F5F1, text_secondary: 0x9DB8B0, text_disabled: 0x577069,
+        success: 0x4ADE80, warn: 0xF0B35A, danger: 0xFF6B6B, info: 0x5EC8F2,
+    },
+    Hex {
+        id: "neon", nombre: "Neón (violeta)",
+        bg: 0x0A0716, sidebar: 0x06040F, surface: 0x130E26, surface2: 0x1C1538,
+        accent: 0x723FFF, accent_soft: 0xB79BFF,
+        text_primary: 0xEEEAFE, text_secondary: 0xA9A1C8, text_disabled: 0x615A80,
+        success: 0x3DD68C, warn: 0xF0B35A, danger: 0xFF6161, info: 0x22D3EE,
+    },
+    Hex {
+        id: "grafito", nombre: "Grafito (naranja)",
+        bg: 0x0B0B0D, sidebar: 0x070708, surface: 0x141417, surface2: 0x1D1D21,
+        accent: 0xBE3F0C, accent_soft: 0xFFB27A,
+        text_primary: 0xEDEDF0, text_secondary: 0xA1A1AA, text_disabled: 0x5F5F66,
+        success: 0x3DD68C, warn: 0xF5B544, danger: 0xFF6161, info: 0x7DA7FF,
+    },
+];
+
+/// Un tema ya convertido a [`Hsla`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Paleta {
+    pub id: &'static str,
+    pub nombre: &'static str,
+    pub bg: Hsla,
+    pub sidebar: Hsla,
+    pub surface: Hsla,
+    pub surface2: Hsla,
+    pub accent: Hsla,
+    pub accent_soft: Hsla,
+    pub text_primary: Hsla,
+    pub text_secondary: Hsla,
+    pub text_disabled: Hsla,
+    pub success: Hsla,
+    pub warn: Hsla,
+    pub danger: Hsla,
+    pub info: Hsla,
+}
+
+fn hex(v: u32) -> Hsla {
+    gpui::rgb(v).into()
+}
+
+static PALETAS: std::sync::LazyLock<Vec<Paleta>> = std::sync::LazyLock::new(|| {
+    TEMAS
+        .iter()
+        .map(|t| Paleta {
+            id: t.id,
+            nombre: t.nombre,
+            bg: hex(t.bg),
+            sidebar: hex(t.sidebar),
+            surface: hex(t.surface),
+            surface2: hex(t.surface2),
+            accent: hex(t.accent),
+            accent_soft: hex(t.accent_soft),
+            text_primary: hex(t.text_primary),
+            text_secondary: hex(t.text_secondary),
+            text_disabled: hex(t.text_disabled),
+            success: hex(t.success),
+            warn: hex(t.warn),
+            danger: hex(t.danger),
+            info: hex(t.info),
+        })
+        .collect()
+});
+
+static ACTUAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Todos los temas, en el orden del selector.
+pub fn paletas() -> &'static [Paleta] {
+    &PALETAS
+}
+
+/// El tema en uso.
+pub fn actual() -> &'static Paleta {
+    let p = paletas();
+    &p[ACTUAL.load(std::sync::atomic::Ordering::Relaxed).min(p.len() - 1)]
+}
+
+/// Cambia de tema por su id (`vice`, `azulejo`…). Uno desconocido o vacío pone el de por
+/// defecto. La ventana toma los colores nuevos en el siguiente repintado.
+pub fn usar(id: &str) {
+    let i = paletas()
+        .iter()
+        .position(|p| p.id.eq_ignore_ascii_case(id.trim()))
+        .unwrap_or(0);
+    ACTUAL.store(i, std::sync::atomic::Ordering::Relaxed);
+}
 
 /// Kontur (6 % Weiß) — flache Karten-Trennungen.
 pub const HAIRLINE: Hsla = Hsla { h: 0.0, s: 0.0, l: 1.0, a: 0.06 };
 /// Kontur (8 % Weiß) — Glas-Layer, Hover-Konturen.
 pub const OUTLINE: Hsla = Hsla { h: 0.0, s: 0.0, l: 1.0, a: 0.08 };
 
-/// Glas — BG @ 78 % — HUD-/Overlay-Layer.
-pub const GLASS: Hsla = Hsla { h: 0.6212, s: 0.44, l: 0.049, a: 0.78 };
-
-/// Dim-Backdrop für Modals (BG @ 60 %).
-pub const BACKDROP: Hsla = Hsla { h: 0.6212, s: 0.44, l: 0.049, a: 0.6 };
-
 // --- abgeleitete Interaktions-Farben (aus den Basis-Tokens) ----------------
 
 /// Akzent beim Hover (+8 % Lightness).
 pub fn accent_hover() -> Hsla {
-    Hsla { l: (ACCENT.l + 0.08).min(1.0), ..ACCENT }
+    let a = accent();
+    Hsla { l: (a.l + 0.08).min(1.0), ..a }
 }
 /// Akzent gedrückt (−8 % Lightness).
 pub fn accent_pressed() -> Hsla {
-    Hsla { l: (ACCENT.l - 0.08).max(0.0), ..ACCENT }
+    let a = accent();
+    Hsla { l: (a.l - 0.08).max(0.0), ..a }
 }
 
-// --- lowercase-Helper (Contract-Namen) -------------------------------------
+// --- Farben des aktuellen Themas -------------------------------------------
 
-/// [`BG`]
-pub fn bg() -> Hsla { BG }
-/// [`SIDEBAR`]
-pub fn sidebar() -> Hsla { SIDEBAR }
-/// [`SURFACE`]
-pub fn surface() -> Hsla { SURFACE }
-/// [`SURFACE2`]
-pub fn surface2() -> Hsla { SURFACE2 }
-/// [`ACCENT`]
-pub fn accent() -> Hsla { ACCENT }
-/// [`ACCENT_SOFT`]
-pub fn accent_soft() -> Hsla { ACCENT_SOFT }
-/// [`TEXT_PRIMARY`]
-pub fn text_primary() -> Hsla { TEXT_PRIMARY }
-/// [`TEXT_SECONDARY`]
-pub fn text_secondary() -> Hsla { TEXT_SECONDARY }
-/// [`TEXT_DISABLED`]
-pub fn text_disabled() -> Hsla { TEXT_DISABLED }
-/// [`SUCCESS`]
-pub fn success() -> Hsla { SUCCESS }
-/// [`WARN`]
-pub fn warn() -> Hsla { WARN }
-/// [`DANGER`]
-pub fn danger() -> Hsla { DANGER }
-/// [`INFO`]
-pub fn info() -> Hsla { INFO }
+/// App-Hintergrund.
+pub fn bg() -> Hsla { actual().bg }
+/// Sidebar — noch dunkler als BG.
+pub fn sidebar() -> Hsla { actual().sidebar }
+/// Fläche — Karten.
+pub fn surface() -> Hsla { actual().surface }
+/// Fläche 2 — Hover/Elevated/Input-Felder.
+pub fn surface2() -> Hsla { actual().surface2 }
+/// Akzent — primäre Aktionen, Fokusring, aktive Nav-Pills.
+pub fn accent() -> Hsla { actual().accent }
+/// Akzent hell — Gradient-Ende, weiche Fills, Icon-Tiles.
+pub fn accent_soft() -> Hsla { actual().accent_soft }
+/// Text.
+pub fn text_primary() -> Hsla { actual().text_primary }
+/// Text sekundär.
+pub fn text_secondary() -> Hsla { actual().text_secondary }
+/// Text dezent/deaktiviert.
+pub fn text_disabled() -> Hsla { actual().text_disabled }
+/// Erfolg.
+pub fn success() -> Hsla { actual().success }
+/// Warnung.
+pub fn warn() -> Hsla { actual().warn }
+/// Fehler/Gefahr.
+pub fn danger() -> Hsla { actual().danger }
+/// Info.
+pub fn info() -> Hsla { actual().info }
 /// [`HAIRLINE`]
 pub fn hairline() -> Hsla { HAIRLINE }
 /// [`OUTLINE`]
 pub fn outline() -> Hsla { OUTLINE }
-/// [`GLASS`]
-pub fn glass() -> Hsla { GLASS }
-/// [`BACKDROP`]
-pub fn backdrop() -> Hsla { BACKDROP }
+/// Glas — BG @ 78 % — HUD-/Overlay-Layer.
+pub fn glass() -> Hsla { Hsla { a: 0.78, ..bg() } }
+/// Dim-Backdrop für Modals (BG @ 60 %).
+pub fn backdrop() -> Hsla { Hsla { a: 0.6, ..bg() } }
 
 // ---------------------------------------------------------------------------
 // Radius / Spacing / Typo / Motion (ui-v2-spec §3)
@@ -151,11 +251,11 @@ use gpui::Hsla as H;
 /// Farbe eines Konsolen-Statuswerts (ready→success, standby→warn, sonst faint).
 pub fn status_color(status: &str) -> H {
     match status {
-        "ready" => SUCCESS,
-        "standby" => WARN,
-        "offline" => TEXT_DISABLED,
-        "unregistered" => DANGER,
-        _ => TEXT_SECONDARY,
+        "ready" => success(),
+        "standby" => warn(),
+        "offline" => text_disabled(),
+        "unregistered" => danger(),
+        _ => text_secondary(),
     }
 }
 
@@ -214,53 +314,80 @@ mod tests {
         assert!((c.a - 1.0).abs() < f32::EPSILON, "{name}: Alpha muss 1.0 sein");
     }
 
+    /// Cada tema convertido a Hsla vuelve a dar sus hex (±1 por el redondeo).
     #[test]
-    fn farb_tokens_matchen_die_spec() {
-        assert_hex("BG", BG, 0x070A12);
-        assert_hex("SIDEBAR", SIDEBAR, 0x05070D);
-        assert_hex("SURFACE", SURFACE, 0x0D1120);
-        assert_hex("SURFACE2", SURFACE2, 0x151B2E);
-        assert_hex("ACCENT", ACCENT, 0x3D6BFF);
-        assert_hex("ACCENT_SOFT", ACCENT_SOFT, 0x6E9BFF);
-        assert_hex("TEXT_PRIMARY", TEXT_PRIMARY, 0xEAECF2);
-        assert_hex("TEXT_SECONDARY", TEXT_SECONDARY, 0x98A1B3);
-        assert_hex("TEXT_DISABLED", TEXT_DISABLED, 0x5A6272);
-        assert_hex("SUCCESS", SUCCESS, 0x3DD68C);
-        assert_hex("WARN", WARN, 0xF0B35A);
-        assert_hex("DANGER", DANGER, 0xFF6161);
-        assert_hex("INFO", INFO, 0x7DA7FF);
+    fn temas_coinciden_con_su_hex() {
+        assert_eq!(paletas().len(), TEMAS.len());
+        for (p, t) in paletas().iter().zip(TEMAS) {
+            for (n, c, h) in [
+                ("bg", p.bg, t.bg),
+                ("sidebar", p.sidebar, t.sidebar),
+                ("surface", p.surface, t.surface),
+                ("surface2", p.surface2, t.surface2),
+                ("accent", p.accent, t.accent),
+                ("accent_soft", p.accent_soft, t.accent_soft),
+                ("text_primary", p.text_primary, t.text_primary),
+                ("text_secondary", p.text_secondary, t.text_secondary),
+                ("text_disabled", p.text_disabled, t.text_disabled),
+                ("success", p.success, t.success),
+                ("warn", p.warn, t.warn),
+                ("danger", p.danger, t.danger),
+                ("info", p.info, t.info),
+            ] {
+                assert_hex(&format!("{}.{n}", t.id), c, h);
+            }
+        }
+        // El diseño original sigue igual en Azulejo.
+        let azul = paletas().iter().find(|p| p.id == "azulejo").unwrap();
+        assert_hex("azulejo.accent", azul.accent, 0x3D6BFF);
+        assert_hex("azulejo.bg", azul.bg, 0x070A12);
+    }
+
+    /// Luminancia relativa (WCAG 2.x) de un color `0xRRGGBB`.
+    fn luminancia(v: u32) -> f64 {
+        let c = |x: u32| {
+            let x = f64::from(x & 0xFF) / 255.0;
+            if x <= 0.03928 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * c(v >> 16) + 0.7152 * c(v >> 8) + 0.0722 * c(v)
+    }
+
+    fn contraste(a: u32, b: u32) -> f64 {
+        let (x, y) = (luminancia(a), luminancia(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+
+    /// Los temas nuevos se leen bien: texto sobre botones, texto secundario sobre tarjetas
+    /// y el acento (anillo de foco) sobre el fondo.
+    #[test]
+    fn temas_legibles() {
+        for t in TEMAS {
+            assert!(contraste(t.text_primary, t.surface2) >= 7.0, "{}: texto", t.id);
+            assert!(contraste(t.text_secondary, t.surface) >= 4.5, "{}: secundario", t.id);
+            assert!(contraste(t.accent, t.bg) >= 3.0, "{}: foco", t.id);
+            if t.id != "azulejo" {
+                assert!(contraste(t.text_primary, t.accent) >= 4.5, "{}: botón", t.id);
+            }
+        }
     }
 
     #[test]
-    fn glas_und_konturen() {
-        assert!((GLASS.a - 0.78).abs() < 1e-6, "Glas = BG @ 78 % Alpha");
-        // Glas-Farbe entspricht BG.
-        assert!((GLASS.h - BG.h).abs() < 1e-6 && (GLASS.l - BG.l).abs() < 1e-6);
-        assert!((HAIRLINE.a - 0.06).abs() < 1e-6, "Kontur 6 % Weiß");
-        assert!((OUTLINE.a - 0.08).abs() < 1e-6, "Kontur 8 % Weiß");
-    }
-
-    #[test]
-    fn helper_liefern_die_konstanten() {
-        assert_eq!(accent(), ACCENT);
-        assert_eq!(text_primary(), TEXT_PRIMARY);
-        assert_eq!(bg(), BG);
-        assert_eq!(surface2(), SURFACE2);
-        assert_eq!(danger(), DANGER);
-    }
-
-    #[test]
-    fn abgeleitete_akkent_bleiben_im_bereich() {
-        assert!(accent_hover().l > ACCENT.l);
-        assert!(accent_pressed().l < ACCENT.l);
-    }
-
-    #[test]
-    fn status_farben() {
-        assert_eq!(status_color("ready"), SUCCESS);
-        assert_eq!(status_color("standby"), WARN);
-        assert_eq!(status_color("offline"), TEXT_DISABLED);
-        assert_eq!(status_color("unregistered"), DANGER);
+    fn cambiar_de_tema() {
+        // Un solo test toca el tema global (los tests corren en paralelo).
+        assert_eq!(actual().id, "vice", "por defecto");
+        usar("Neon");
+        assert_eq!(actual().id, "neon");
+        assert_eq!(accent(), actual().accent);
+        assert!((glass().a - 0.78).abs() < 1e-6 && glass().l == bg().l);
+        assert!((backdrop().a - 0.6).abs() < 1e-6);
+        assert!(accent_hover().l > accent().l && accent_pressed().l < accent().l);
+        usar("no-existe");
+        assert_eq!(actual().id, "vice");
+        assert!((HAIRLINE.a - 0.06).abs() < 1e-6 && (OUTLINE.a - 0.08).abs() < 1e-6);
+        assert_eq!(status_color("ready"), success());
+        assert_eq!(status_color("standby"), warn());
+        assert_eq!(status_color("offline"), text_disabled());
+        assert_eq!(status_color("unregistered"), danger());
     }
 
     #[test]

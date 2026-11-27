@@ -94,16 +94,16 @@ pub fn pin_view(snap: &super::state::StreamSnapshot) -> gpui::AnyElement {
                 .w(px(40.0))
                 .h(px(52.0))
                 .rounded(px(theme::RADIUS_MD))
-                .bg(theme::SURFACE2)
+                .bg(theme::surface2())
                 .border_1()
                 .border_color(if filled.is_some() {
-                    theme::ACCENT
+                    theme::accent()
                 } else {
                     theme::OUTLINE
                 })
                 .text_size(px(theme::SIZE_TITLE))
                 .font_weight(gpui::FontWeight(theme::WEIGHT_TITLE))
-                .text_color(theme::TEXT_PRIMARY)
+                .text_color(theme::text_primary())
                 .child(filled.map(|c| c.to_string()).unwrap_or_default())
                 .into_any_element()
         })
@@ -112,7 +112,7 @@ pub fn pin_view(snap: &super::state::StreamSnapshot) -> gpui::AnyElement {
     div()
         .absolute()
         .inset_0()
-        .bg(theme::BACKDROP)
+        .bg(theme::backdrop())
         .flex()
         .flex_col()
         .items_center()
@@ -124,13 +124,13 @@ pub fn pin_view(snap: &super::state::StreamSnapshot) -> gpui::AnyElement {
                     div()
                         .text_size(px(theme::SIZE_TITLE))
                         .font_weight(gpui::FontWeight(theme::WEIGHT_TITLE))
-                        .text_color(theme::TEXT_PRIMARY)
+                        .text_color(theme::text_primary())
                         .child("Enter login PIN"),
                 )
                 .child(
                     div()
                         .text_size(px(theme::SIZE_BODY))
-                        .text_color(theme::TEXT_SECONDARY)
+                        .text_color(theme::text_secondary())
                         .child(
                             "Enter the 8-digit PIN shown on the console \
                              (type the digits, it is submitted automatically).",
@@ -141,9 +141,9 @@ pub fn pin_view(snap: &super::state::StreamSnapshot) -> gpui::AnyElement {
                     div()
                         .text_size(px(theme::SIZE_CAPTION))
                         .text_color(if snap.pin_incorrect {
-                            theme::DANGER
+                            theme::danger()
                         } else {
-                            theme::TEXT_DISABLED
+                            theme::text_disabled()
                         })
                         .child(if snap.pin_incorrect {
                             "Incorrect PIN — please enter it again (Esc = cancel)".to_string()
@@ -170,7 +170,7 @@ pub fn keyboard_view(
     div()
         .absolute()
         .inset_0()
-        .bg(theme::BACKDROP)
+        .bg(theme::backdrop())
         .flex()
         .items_center()
         .justify_center()
@@ -181,13 +181,13 @@ pub fn keyboard_view(
                     div()
                         .text_size(px(theme::SIZE_TITLE))
                         .font_weight(gpui::FontWeight(theme::WEIGHT_TITLE))
-                        .text_color(theme::TEXT_PRIMARY)
+                        .text_color(theme::text_primary())
                         .child("Console keyboard"),
                 )
                 .child(
                     div()
                         .text_size(px(theme::SIZE_BODY))
-                        .text_color(theme::TEXT_SECONDARY)
+                        .text_color(theme::text_secondary())
                         .child("Enter text and send it to the console."),
                 )
                 .child(

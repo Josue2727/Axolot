@@ -112,14 +112,14 @@ impl RenderOnce for TextField {
             .px(px(theme::SP_3))
             .py(px(theme::SP_2))
             .rounded(px(theme::RADIUS_SM))
-            .bg(theme::SURFACE2)
+            .bg(theme::surface2())
             .border_1()
-            .border_color(if focused { theme::ACCENT } else { theme::HAIRLINE })
+            .border_color(if focused { theme::accent() } else { theme::HAIRLINE })
             .text_size(px(theme::SIZE_BODY))
             .text_color(if value.is_empty() {
-                theme::TEXT_DISABLED
+                theme::text_disabled()
             } else {
-                theme::TEXT_PRIMARY
+                theme::text_primary()
             })
             .when(value.is_empty(), |el| el.child(self.placeholder.clone()))
             .when(!value.is_empty(), |el| el.child(display));
@@ -143,7 +143,7 @@ impl RenderOnce for TextField {
                     fh.focus(window);
                     window.refresh();
                 })
-                .when(focused, |el| el.focus(|s| s.border_color(theme::ACCENT)))
+                .when(focused, |el| el.focus(|s| s.border_color(theme::accent())))
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
                     let key: &str = &event.keystroke.key;
                     tracing::debug!("TextField {id_for_key} key '{key}' (value={value})");

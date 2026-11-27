@@ -245,13 +245,13 @@ pub fn page(
                     .child(
                         div()
                             .text_size(px(theme::SIZE_HEADLINE))
-                            .text_color(theme::TEXT_SECONDARY)
+                            .text_color(theme::text_secondary())
                             .child("No video signal"),
                     )
                     .child(
                         div()
                             .text_size(px(theme::SIZE_CAPTION))
-                            .text_color(theme::TEXT_DISABLED)
+                            .text_color(theme::text_disabled())
                             .child("Waiting for frames from the session…".to_string()),
                     )
                     .into_any_element(),
@@ -343,19 +343,19 @@ pub fn page(
     }
 
     // Root-Hintergrund im GPU-Modus TRANSPARENT (gpui::transparent statt
-    // theme::BG) — sonst würde die opake Flächenfarbe das Video-Fenster
+    // theme::bg()) — sonst würde die opake Flächenfarbe das Video-Fenster
     // unter der gpui-Surface verdecken.
     let root_bg = if gpu_mode {
         gpui::transparent_black()
     } else {
-        theme::BG
+        theme::bg()
     };
     div()
         .id("stream-root")
         .size_full()
         .relative()
         .bg(root_bg)
-        .text_color(theme::TEXT_PRIMARY)
+        .text_color(theme::text_primary())
         .key_context("Stream")
         .track_focus(&focus)
         .on_key_down(on_key_down)

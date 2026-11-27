@@ -27,7 +27,7 @@ impl RenderOnce for SectionLabel {
         div()
             .text_size(px(theme::SIZE_CAPTION))
             .font_weight(gpui::FontWeight(theme::WEIGHT_CAPTION))
-            .text_color(theme::TEXT_SECONDARY)
+            .text_color(theme::text_secondary())
             .child(self.text.to_uppercase())
     }
 }
@@ -94,7 +94,7 @@ impl RenderOnce for StatusBadge {
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
                     .font_weight(gpui::FontWeight(theme::WEIGHT_CAPTION))
-                    .text_color(theme::TEXT_SECONDARY)
+                    .text_color(theme::text_secondary())
                     .child(self.label),
             )
     }
@@ -155,7 +155,7 @@ impl RenderOnce for Card {
             .flex_1()
             .gap_3()
             .rounded(px(radius))
-            .bg(theme::SURFACE)
+            .bg(theme::surface())
             .border_1()
             .border_color(theme::HAIRLINE)
             .p(px(theme::SP_5))
@@ -163,12 +163,12 @@ impl RenderOnce for Card {
         let card = match self.on_click {
             Some(handler) => card
                 .cursor_pointer()
-                .hover(|s| s.bg(theme::SURFACE2))
+                .hover(|s| s.bg(theme::surface2()))
                 .on_click(move |ev, window, cx| handler(ev, window, cx)),
             None => card,
         };
         match self.focus {
-            Some(fh) => card.track_focus(&fh).focus(|s| s.border_2().border_color(theme::ACCENT)),
+            Some(fh) => card.track_focus(&fh).focus(|s| s.border_2().border_color(theme::accent())),
             None => card,
         }
     }
@@ -205,7 +205,7 @@ impl RenderOnce for GlassPanel {
             .flex_col()
             .gap_3()
             .rounded(px(theme::RADIUS_LG))
-            .bg(theme::GLASS)
+            .bg(theme::glass())
             .border_1()
             .border_color(theme::OUTLINE)
             .p(px(theme::SP_4))
@@ -248,18 +248,18 @@ impl RenderOnce for EmptyState {
             .gap_3()
             .p(px(theme::SP_6))
             .size_full()
-            .child(icons::icon(self.icon_path, 40.0, theme::TEXT_DISABLED))
+            .child(icons::icon(self.icon_path, 40.0, theme::text_disabled()))
             .child(
                 div()
                     .text_size(px(theme::SIZE_HEADLINE))
                     .font_weight(gpui::FontWeight(theme::WEIGHT_HEADLINE))
-                    .text_color(theme::TEXT_PRIMARY)
+                    .text_color(theme::text_primary())
                     .child(self.title),
             )
             .child(
                 div()
                     .text_size(px(theme::SIZE_BODY))
-                    .text_color(theme::TEXT_SECONDARY)
+                    .text_color(theme::text_secondary())
                     .child(self.message),
             )
             .children(self.action)

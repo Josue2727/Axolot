@@ -28,10 +28,10 @@ pub enum ToastKind {
 impl ToastKind {
     pub fn color(self) -> gpui::Hsla {
         match self {
-            ToastKind::Info => theme::INFO,
-            ToastKind::Success => theme::SUCCESS,
-            ToastKind::Warn => theme::WARN,
-            ToastKind::Danger => theme::DANGER,
+            ToastKind::Info => theme::info(),
+            ToastKind::Success => theme::success(),
+            ToastKind::Warn => theme::warn(),
+            ToastKind::Danger => theme::danger(),
         }
     }
 }
@@ -98,7 +98,7 @@ impl RenderOnce for ToastView {
             .flex_col()
             .w(px(360.0))
             .rounded(px(theme::RADIUS_MD))
-            .bg(theme::GLASS)
+            .bg(theme::glass())
             .border_1()
             .border_color(theme::OUTLINE)
             .p(px(theme::SP_3))
@@ -125,7 +125,7 @@ impl RenderOnce for ToastView {
                                 div()
                                     .text_size(px(theme::SIZE_HEADLINE))
                                     .font_weight(gpui::FontWeight(theme::WEIGHT_HEADLINE))
-                                    .text_color(theme::TEXT_PRIMARY)
+                                    .text_color(theme::text_primary())
                                     .child(self.toast.title.clone()),
                             ),
                     )
@@ -136,18 +136,18 @@ impl RenderOnce for ToastView {
                                 .cursor_pointer()
                                 .p_1()
                                 .rounded(px(theme::RADIUS_SM))
-                                .hover(|s| s.bg(theme::SURFACE2))
+                                .hover(|s| s.bg(theme::surface2()))
                                 .on_click(move |ev, window, cx| handler(ev, window, cx))
                                 .child(icons::icon(
                                     icons::paths::CLOSE,
                                     12.0,
-                                    theme::TEXT_SECONDARY,
+                                    theme::text_secondary(),
                                 )),
                         )
                     }),
             )
             .children(self.toast.message.clone().map(|m| {
-                div().text_size(px(theme::SIZE_BODY)).text_color(theme::TEXT_SECONDARY).child(m)
+                div().text_size(px(theme::SIZE_BODY)).text_color(theme::text_secondary()).child(m)
             }))
     }
 }

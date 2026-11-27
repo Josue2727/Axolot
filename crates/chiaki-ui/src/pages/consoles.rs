@@ -182,19 +182,19 @@ pub fn page(
                     .flex()
                     .items_center()
                     .gap_2()
-                    .child(icons::icon(icons::paths::NETWORK, 16.0, theme::ACCENT_SOFT))
+                    .child(icons::icon(icons::paths::NETWORK, 16.0, theme::accent_soft()))
                     .child(
                         div()
                             .text_size(px(theme::SIZE_TITLE))
                             .font_weight(FontWeight(theme::WEIGHT_TITLE))
-                            .text_color(theme::TEXT_PRIMARY)
+                            .text_color(theme::text_primary())
                             .child("Manual Host"),
                     ),
             )
             .child(
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
-                    .text_color(theme::TEXT_SECONDARY)
+                    .text_color(theme::text_secondary())
                     .child("Connect directly using an IP address."),
             )
             .into_any_element(),
@@ -226,12 +226,12 @@ fn filter_chip(
 ) -> gpui::AnyElement {
     let (bg, border, fg) = if selected {
         (
-            gpui::Hsla { a: 0.22, ..theme::ACCENT },
-            gpui::Hsla { a: 0.6, ..theme::ACCENT },
-            theme::TEXT_PRIMARY,
+            gpui::Hsla { a: 0.22, ..theme::accent() },
+            gpui::Hsla { a: 0.6, ..theme::accent() },
+            theme::text_primary(),
         )
     } else {
-        (gpui::transparent_black(), theme::OUTLINE, theme::TEXT_SECONDARY)
+        (gpui::transparent_black(), theme::OUTLINE, theme::text_secondary())
     };
     div()
         .id(("console-filter", i))
@@ -252,9 +252,9 @@ fn filter_chip(
         }))
         .text_color(fg)
         .cursor_pointer()
-        .hover(|s| s.bg(theme::SURFACE2))
+        .hover(|s| s.bg(theme::surface2()))
         .track_focus(&focus)
-        .focus(|s| s.border_2().border_color(theme::ACCENT))
+        .focus(|s| s.border_2().border_color(theme::accent()))
         .on_click(cx.listener(move |shell, _ev, _window, cx| {
             shell.regist_wizard.console_filter = filter;
             cx.notify();

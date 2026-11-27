@@ -39,18 +39,18 @@ pub fn page(
             .gap(px(theme::SP_4))
             .child(
                 Card::new("card-welcome")
-                    .child(icons::icon(icons::paths::INFO, 24.0, theme::ACCENT))
+                    .child(icons::icon(icons::paths::INFO, 24.0, theme::accent()))
                     .child(
                         div()
                             .text_size(px(theme::SIZE_HEADLINE))
                             .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                            .text_color(theme::TEXT_PRIMARY)
+                            .text_color(theme::text_primary())
                             .child("Welcome & portable mode"),
                     )
                     .child(
                         div()
                             .text_size(px(theme::SIZE_BODY))
-                            .text_color(theme::TEXT_SECONDARY)
+                            .text_color(theme::text_secondary())
                             .child(
                                 "Axolot stores everything (settings, registry, logs) \
                                  in a single folder — next to the application in portable mode, \
@@ -62,18 +62,18 @@ pub fn page(
             )
             .child(
                 Card::new("card-psn")
-                    .child(icons::icon(icons::paths::GLOBE, 24.0, theme::ACCENT))
+                    .child(icons::icon(icons::paths::GLOBE, 24.0, theme::accent()))
                     .child(
                         div()
                             .text_size(px(theme::SIZE_HEADLINE))
                             .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                            .text_color(theme::TEXT_PRIMARY)
+                            .text_color(theme::text_primary())
                             .child("Connect PSN"),
                     )
                     .child(
                         div()
                             .text_size(px(theme::SIZE_BODY))
-                            .text_color(theme::TEXT_SECONDARY)
+                            .text_color(theme::text_secondary())
                             .child(
                                 "Sign in with your PSN account to use remote play over the \
                                  internet (including the PSN account ID for registration).",
@@ -94,18 +94,18 @@ pub fn page(
             )
             .child(
                 Card::new("card-regist")
-                    .child(icons::icon(icons::paths::CONSOLE, 24.0, theme::ACCENT))
+                    .child(icons::icon(icons::paths::CONSOLE, 24.0, theme::accent()))
                     .child(
                         div()
                             .text_size(px(theme::SIZE_HEADLINE))
                             .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                            .text_color(theme::TEXT_PRIMARY)
+                            .text_color(theme::text_primary())
                             .child("Register console"),
                     )
                     .child(
                         div()
                             .text_size(px(theme::SIZE_BODY))
-                            .text_color(theme::TEXT_SECONDARY)
+                            .text_color(theme::text_secondary())
                             .child(
                                 "Enable remote play on the console, show the 8-digit PIN \
                                  and run through the wizard — done.",
@@ -135,7 +135,7 @@ pub fn page(
             .child(
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
-                    .text_color(theme::TEXT_SECONDARY)
+                    .text_color(theme::text_secondary())
                     .child(
                         "Windows-only · GPUI frontend of the chiaki-ng port · \
                          AGPL-3.0 with OpenSSL exception",
@@ -157,13 +157,13 @@ fn info_line(label: &str, value: &str) -> gpui::AnyElement {
             div()
                 .text_size(px(theme::SIZE_CAPTION))
                 .font_weight(FontWeight(theme::WEIGHT_CAPTION))
-                .text_color(theme::TEXT_SECONDARY)
+                .text_color(theme::text_secondary())
                 .child(label.to_uppercase()),
         )
         .child(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::TEXT_PRIMARY)
+                .text_color(theme::text_primary())
                 .child(value.to_string()),
         )
         .into_any_element()

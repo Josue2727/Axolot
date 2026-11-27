@@ -41,11 +41,11 @@ pub(crate) fn page_header(
             div()
                 .text_size(px(theme::SIZE_HERO))
                 .font_weight(gpui::FontWeight(theme::WEIGHT_DISPLAY))
-                .text_color(theme::TEXT_PRIMARY)
+                .text_color(theme::text_primary())
                 .child(title.to_string()),
         )
         .children(subtitle.map(|s| {
-            div().text_size(px(theme::SIZE_BODY)).text_color(theme::TEXT_SECONDARY).child(s.to_string())
+            div().text_size(px(theme::SIZE_BODY)).text_color(theme::text_secondary()).child(s.to_string())
         }))
         .into_any_element()
 }

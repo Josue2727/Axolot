@@ -46,13 +46,13 @@ impl Toggle {
 impl RenderOnce for Toggle {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let track = if self.disabled {
-            theme::SURFACE2
+            theme::surface2()
         } else if self.checked {
-            theme::ACCENT
+            theme::accent()
         } else {
-            theme::SURFACE2
+            theme::surface2()
         };
-        let knob = if self.checked { gpui::white() } else { theme::TEXT_SECONDARY };
+        let knob = if self.checked { gpui::white() } else { theme::text_secondary() };
         let checked = self.checked;
         let disabled = self.disabled;
 
@@ -71,14 +71,14 @@ impl RenderOnce for Toggle {
             .when(!checked, |el| el.justify_start())
             .cursor_pointer()
             .when(!disabled, |el| {
-                el.hover(move |s| s.border_color(theme::ACCENT))
+                el.hover(move |s| s.border_color(theme::accent()))
                     .active(move |s| s.opacity(motion::PRESS_OPACITY))
                     .when_some(self.on_change, |el, handler| {
                         el.on_click(move |_, window, cx| handler(!checked, window, cx))
                     })
             })
             .when_some(self.focus, |el, fh| {
-                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::ACCENT))
+                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
             })
             .child(div().size(px(14.0)).rounded_full().bg(knob))
     }
