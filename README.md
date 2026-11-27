@@ -22,7 +22,7 @@ It is a hobby project made for fun, to enjoy our games a little more. It is not 
 an official app (see [Disclaimer](#disclaimer)).
 
 <p align="center">
-  <a href="docs/media/showcase.mp4"><img src="docs/media/showcase.gif" alt="Axolot in 30 seconds: home screen, capture-card viewer, quick menu and clips" width="85%"></a>
+  <a href="docs/media/showcase.mp4"><img src="docs/media/showcase.gif" alt="Axolot in under a minute: home screen, capture-card viewer, quick menu and clips" width="85%"></a>
   <br><sub>Click to watch the full showcase video.</sub>
 </p>
 
