@@ -37,6 +37,8 @@
 //!   Pfad ([`crate::presenter::VideoPresenter`]) zurückzufallen.
 
 pub mod amd_sr;
+// Extra: RTX Video (superresolución y HDR del driver NVIDIA).
+pub mod rtx;
 pub mod sys;
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
@@ -141,11 +143,15 @@ pub struct GpuSinkConfig {
     /// Superresolución AMD (AMF VideoSR) al ampliar el video NV12; solo hace algo con una
     /// Radeon (`settings/amd_vsr`). Ver [`amd_sr`].
     pub amd_sr: bool,
+    /// Extra: RTX Video Super Resolution (`settings/nv_rtx_vsr`); solo con NVIDIA. Ver [`rtx`].
+    pub rtx_vsr: bool,
+    /// Extra: RTX Video HDR (`settings/nv_rtx_hdr`), cuando el monitor de la ventana está en HDR.
+    pub rtx_hdr: bool,
 }
 
 impl Default for GpuSinkConfig {
     fn default() -> Self {
-        GpuSinkConfig { vsync: false, paced: false, frame_period_us: 16_667, amd_sr: false }
+        GpuSinkConfig { vsync: false, paced: false, frame_period_us: 16_667, amd_sr: false, rtx_vsr: false, rtx_hdr: false }
     }
 }
 
@@ -175,6 +181,11 @@ struct SinkShared {
     amd_sr: AtomicBool,
     /// [`amd_sr::EstadoSr`] como u8, para el HUD.
     amd_sr_estado: AtomicU8,
+    /// Extra: RTX Video pedido (ver [`GpuSinkConfig::rtx_vsr`] / [`GpuSinkConfig::rtx_hdr`]).
+    rtx_vsr: AtomicBool,
+    rtx_hdr: AtomicBool,
+    /// Extra: [`rtx::EstadoRtx`] como u8, para el HUD.
+    rtx_estado: AtomicU8,
     stats: SinkStats,
     lost: AtomicBool,
     stopping: AtomicBool,
@@ -325,6 +336,18 @@ impl GpuSinkHandle {
         amd_sr::EstadoSr::desde_u8(self.shared.amd_sr_estado.load(Ordering::Relaxed))
     }
 
+    /// Extra: RTX Video (superresolución, HDR) encendido o apagado; vale desde el siguiente
+    /// fotograma.
+    pub fn set_rtx(&self, vsr: bool, hdr: bool) {
+        self.shared.rtx_vsr.store(vsr, Ordering::Relaxed);
+        self.shared.rtx_hdr.store(hdr, Ordering::Relaxed);
+    }
+
+    /// Extra: qué está haciendo RTX Video.
+    pub fn rtx_estado(&self) -> rtx::EstadoRtx {
+        rtx::EstadoRtx::desde_u8(self.shared.rtx_estado.load(Ordering::Relaxed))
+    }
+
     /// Statistik-Snapshot über das Handle (der Owner-Sink darf schon gedroppt
     /// sein — die Zähler leben im Arc weiter).
     pub fn stats_values(&self) -> SinkStatsValues {
@@ -402,6 +425,9 @@ impl GpuSink {
             frame_period_us: AtomicU32::new(config.frame_period_us.max(1_000)),
             amd_sr: AtomicBool::new(config.amd_sr),
             amd_sr_estado: AtomicU8::new(0),
+            rtx_vsr: AtomicBool::new(config.rtx_vsr), // Extra
+            rtx_hdr: AtomicBool::new(config.rtx_hdr), // Extra
+            rtx_estado: AtomicU8::new(0),             // Extra
             stats: SinkStats::default(),
             lost: AtomicBool::new(false),
             stopping: AtomicBool::new(false),
@@ -491,6 +517,10 @@ impl Drop for GpuSink {
 
 /// Besitzende Objekte des Render-Threads.
 struct RenderState {
+    /// Extra: RTX Video (antes que el dispositivo, como `sr`).
+    rtx: rtx::RtxSink,
+    /// Extra: si el monitor de la ventana está en HDR.
+    vigia: chiaki_nvidia::hdr::Vigia,
     /// Superresolución AMD (primero: se suelta antes que el dispositivo).
     sr: amd_sr::SuperResolucion,
     d3d: D3d11,
@@ -647,6 +677,7 @@ fn render_thread(
             }
             Some(FrameInput::RgbaReady) => {
                 state.sr.invalidar();
+                state.rtx.invalidar(); // Extra
                 state.active_source = ActiveSource::Rgba;
                 shared.stats.rgba_presents.fetch_add(1, Ordering::Relaxed);
                 dirty = true;
@@ -665,6 +696,30 @@ fn render_thread(
                 state.sr.apagar();
             }
             shared.amd_sr_estado.store(state.sr.estado() as u8, Ordering::Relaxed);
+
+            // Extra: RTX Video (NVIDIA) del fotograma NV12 nuevo: superresolución si amplía y
+            // HDR10 si el monitor de la ventana está en HDR.
+            let monitor_hdr = state.vigia.consultar(hwnd.0 as isize).is_some_and(|m| m.hdr);
+            let pedido = rtx::Pedido {
+                vsr: shared.rtx_vsr.load(Ordering::Relaxed),
+                hdr: shared.rtx_hdr.load(Ordering::Relaxed) && monitor_hdr,
+            };
+            let zoom: sys::ZoomMode = (*shared.zoom.lock().unwrap()).into();
+            let video = texture_size_of(&state.nv12.texture).unwrap_or((0, 0));
+            let ventana = (state.d3d.width, state.d3d.height);
+            state.rtx.procesar(&state.d3d.device, &state.d3d.context, &state.nv12, video, ventana, zoom, pedido);
+            shared.rtx_estado.store(state.rtx.estado() as u8, Ordering::Relaxed);
+        }
+
+        // Extra: la swapchain en HDR10 solo mientras se dibuje la salida HDR de RTX Video.
+        let quiere_hdr = state.rtx.salida_hdr();
+        if quiere_hdr != state.d3d.hdr10 {
+            if let Err(err) = sys::set_hdr10(&mut state.d3d, quiere_hdr) {
+                tracing::warn!("GPU-Sink: no se pudo cambiar la swapchain a HDR10={quiere_hdr}: {err}");
+                if quiere_hdr {
+                    state.rtx.sin_hdr();
+                }
+            }
         }
 
         if follow_resized {
@@ -878,6 +933,10 @@ fn active_texture_size(state: &RenderState) -> Option<(u32, u32)> {
 /// pasó por ella; si no, la textura de la fuente activa.
 fn current_source(state: &RenderState) -> (DrawSource<'_>, (u32, u32)) {
     if state.active_source == ActiveSource::Nv12 {
+        // Extra: la salida de RTX Video, si el último fotograma pasó por ella.
+        if let Some(rtx) = state.rtx.fuente() {
+            return rtx;
+        }
         if let Some(sr) = state.sr.fuente() {
             return sr;
         }
@@ -938,6 +997,8 @@ fn build_state(hwnd: HWND, video_w: u32, video_h: u32) -> SysResult<RenderState>
     let rgba = sys::create_rgba_texture(&d3d.device, video_w, video_h)
         .map_err(|e| SysError::Message(format!("create_rgba_texture: {e}")))?;
     Ok(RenderState {
+        rtx: rtx::RtxSink::new(),                 // Extra
+        vigia: chiaki_nvidia::hdr::Vigia::new(), // Extra
         sr: amd_sr::SuperResolucion::new(),
         d3d,
         shaders,

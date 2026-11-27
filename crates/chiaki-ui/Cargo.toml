@@ -13,6 +13,8 @@ chiaki-steam.workspace = true
 chiaki-virtualcam.workspace = true
 chiaki-media.workspace = true
 chiaki-render.workspace = true
+# Extra: GPU en uso y RTX Video para Ajustes.
+chiaki-nvidia.workspace = true
 chiaki-input.workspace = true
 chiaki-plus.workspace = true
 # Extra: Xbox Remote Play.

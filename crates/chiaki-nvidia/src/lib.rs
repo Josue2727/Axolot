@@ -10,6 +10,7 @@
 //!   y Chrome. Solo hace falta el driver (530+ para VSR, 545+ para HDR) y una GeForce RTX.
 //! - [`hdr`]: si el monitor donde está una ventana está en HDR, su brillo máximo y el nivel de
 //!   blanco SDR que eligió el usuario en Windows.
+//! - [`resumen`]: qué GPU usa Axolot y qué tiene, para Ajustes.
 //!
 //! DLSS no está aquí a propósito: necesita vectores de movimiento y profundidad del juego, y
 //! Axolot solo recibe video (ver `docs/NVIDIA.md`).
@@ -23,6 +24,7 @@
 pub mod adaptador;
 mod error;
 pub mod hdr;
+pub mod resumen;
 pub mod rtx;
 
 pub use error::Error;
