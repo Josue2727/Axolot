@@ -89,6 +89,17 @@ fn main() -> ExitCode {
             }
         };
     }
+    // Extra: `--momentos …` busca los mejores momentos de las partidas completas y corta
+    // clips para redes (horizontal + vertical con subtítulos). Ver `chiaki_plus::momentos`.
+    if let Some(i) = argv.iter().position(|a| a == "--momentos") {
+        return match chiaki_plus::momentos::ejecutar(&argv[i + 1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     // Extra: `--capturadora` juega por la capturadora HDMI (visor propio, sin Remote Play).
     if argv.iter().any(|a| a == "--capturadora") {
         return capturadora(&argv);

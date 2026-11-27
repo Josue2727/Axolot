@@ -47,6 +47,24 @@ pub fn texto(marcas: &[(Duration, Origen)], antes: Duration) -> String {
     t
 }
 
+/// Lee un archivo de marcas (lo que escribe [`texto`]), sin la línea «Inicio».
+pub fn leer(texto: &str) -> Vec<(Duration, Origen)> {
+    texto
+        .lines()
+        .filter_map(|l| {
+            let (t, etiqueta) = l.trim().split_once(' ')?;
+            let o = [Origen::Manual, Origen::Reaccion]
+                .into_iter()
+                .find(|o| o.etiqueta() == etiqueta.trim())?;
+            let mut s = 0u64;
+            for p in t.split(':') {
+                s = s * 60 + p.parse::<u64>().ok()?;
+            }
+            Some((Duration::from_secs(s), o))
+        })
+        .collect()
+}
+
 /// La grabación completa de esta sesión: el video más nuevo de la carpeta que no sea un
 /// clip, escrito desde que empezó.
 pub fn grabacion_de(carpeta: &Path, desde: SystemTime) -> Option<PathBuf> {
@@ -122,6 +140,14 @@ mod tests {
             Duration::from_secs(30),
         );
         assert_eq!(t, "00:00 Inicio\n00:01 Clip (F9)\n1:01:33 Reacción\n");
+        assert_eq!(
+            leer(&t),
+            vec![
+                (Duration::from_secs(1), Origen::Manual),
+                (Duration::from_secs(3693), Origen::Reaccion)
+            ]
+        );
+        assert!(leer("basura\n12:xx Reacción\n").is_empty());
     }
 
     #[test]

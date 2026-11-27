@@ -11,6 +11,7 @@
 //! Comentarios en español (los del resto del repo siguen en alemán).
 
 pub mod calidad;
+pub mod carpetas;
 pub mod catalogo;
 pub mod comprimir;
 pub mod consola;
@@ -18,6 +19,7 @@ pub mod discord;
 pub mod grabacion;
 pub mod importar;
 pub mod marcas;
+pub mod momentos;
 pub mod obs;
 pub mod obs_ws;
 pub mod presencia;

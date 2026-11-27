@@ -1,0 +1,510 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
+//! Momentos para redes sacados de las partidas completas (`chiaki --momentos`).
+//!
+//! 1. [`senales`]: en una sola lectura de cada grabación, el volumen segundo a segundo del
+//!    juego, del micrófono y de las voces de Discord (audio por tubería, nada en disco) y, de
+//!    los fotogramas clave decodificados por la GPU, cortes de escena, imagen quieta y negro.
+//! 2. [`puntuacion`]: puntuación por ventana de ~30 s (gritos y risas, golpes del juego,
+//!    cortes, marcas F9 y Reacción) y candidatos repartidos entre las partidas.
+//! 3. [`revision`]: whisper sobre cada candidato (±30 s de micrófono y Discord) y hoja de
+//!    contacto de 12 fotogramas → `candidatos.md` para elegir.
+//! 4. [`cortar`]: de un plan (`plan.tsv`) saca cada clip en horizontal 1920×1080 con su `.srt`
+//!    y en vertical 1080×1920 con subtítulos, con los mismos filtros que [`crate::vertical`].
+//!
+//! Las grabaciones solo se leen. Los temporales van a la carpeta temporal del sistema
+//! (`%TEMP%\axolot-momentos`); a la de vídeos solo van los clips terminados. Las carpetas
+//! salen de [`crate::carpetas`].
+
+pub mod cortar;
+pub mod puntuacion;
+pub mod revision;
+pub mod senales;
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use crate::marcas::Origen;
+use crate::vertical::SinVentana;
+
+/// `%TEMP%\axolot-momentos`.
+pub fn trabajo_por_defecto() -> PathBuf {
+    std::env::temp_dir().join("axolot-momentos")
+}
+
+/// `<Redes>\<AAAA-MM-DD de hoy>` (ver [`crate::carpetas::redes`]).
+pub fn salida_por_defecto() -> PathBuf {
+    crate::carpetas::redes().join(hoy())
+}
+
+fn hoy() -> String {
+    // SAFETY: llamada sin punteros.
+    let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    format!("{:04}-{:02}-{:02}", t.wYear, t.wMonth, t.wDay)
+}
+
+/// Cabecera de ffmpeg de un archivo (sale por stderr).
+pub(crate) fn info(ff: &Path, p: &Path) -> String {
+    Command::new(ff)
+        .args(["-hide_banner", "-nostdin", "-i"])
+        .arg(p)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .creation_flags_sin_ventana()
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stderr).into_owned())
+        .unwrap_or_default()
+}
+
+/// ¿Es una partida completa? (no un clip, ni el resumen, ni una compresión a medias).
+pub fn es_partida(p: &Path) -> bool {
+    let Some(nombre) = p.file_name().map(|n| n.to_string_lossy().to_lowercase()) else {
+        return false;
+    };
+    let ext = p
+        .extension()
+        .map(|e| e.to_string_lossy().to_lowercase())
+        .unwrap_or_default();
+    matches!(ext.as_str(), "mp4" | "mkv" | "mov")
+        && !nombre.starts_with("clip")
+        && !nombre.ends_with(" resumen.mp4")
+        && !crate::comprimir::es_temporal(p)
+}
+
+/// Partidas de las rutas dadas (archivos o carpetas), ordenadas por nombre.
+pub fn partidas(rutas: &[PathBuf]) -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    for r in rutas {
+        if r.is_dir() {
+            if let Ok(d) = std::fs::read_dir(r) {
+                v.extend(
+                    d.flatten()
+                        .map(|e| e.path())
+                        .filter(|p| p.is_file() && es_partida(p)),
+                );
+            }
+        } else if r.is_file() {
+            v.push(r.clone());
+        }
+    }
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// Lee `<grabación> marcas.txt` (si existe) en segundos de la grabación.
+pub fn marcas_de(video: &Path) -> Vec<(f64, Origen)> {
+    std::fs::read_to_string(crate::marcas::ruta_marcas(video))
+        .map(|t| {
+            crate::marcas::leer(&t)
+                .into_iter()
+                .map(|(d, o)| (d.as_secs_f64(), o))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Inicio de la grabación según su nombre (`…AV1_2026-11-24_18-45-01…`), en segundos
+/// desde una fecha fija (solo sirve para restar).
+pub fn hora_del_nombre(nombre: &str) -> Option<i64> {
+    let i = nombre.find("20")?;
+    let s = nombre.get(i..i + 19)?;
+    let b = s.as_bytes();
+    if b.get(4) != Some(&b'-') || b.get(10) != Some(&b'_') {
+        return None;
+    }
+    let n = |a: usize, z: usize| s.get(a..z)?.parse::<i64>().ok();
+    let (y, mo, d) = (n(0, 4)?, n(5, 7)?, n(8, 10)?);
+    let (h, mi, se) = (n(11, 13)?, n(14, 16)?, n(17, 19)?);
+    // Días desde 1970 (algoritmo de Howard Hinnant).
+    let (y2, m2) = if mo <= 2 {
+        (y - 1, mo + 9)
+    } else {
+        (y, mo - 3)
+    };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let doy = (153 * m2 + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let dias = era * 146_097 + doe - 719_468;
+    Some(dias * 86_400 + h * 3600 + mi * 60 + se)
+}
+
+/// Clips ya guardados (`Clip AV1_<hora>.mp4`) que caen dentro de esta grabación:
+/// `(nombre, inicio, fin)` en segundos de la grabación.
+pub fn clips_existentes(ff: &Path, video: &Path, duracion: f64) -> Vec<(String, f64, f64)> {
+    let Some(carpeta) = video.parent() else {
+        return Vec::new();
+    };
+    let Some(inicio) = video
+        .file_name()
+        .and_then(|n| hora_del_nombre(&n.to_string_lossy()))
+    else {
+        return Vec::new();
+    };
+    let mut v = Vec::new();
+    for e in std::fs::read_dir(carpeta).into_iter().flatten().flatten() {
+        let p = e.path();
+        let nombre = e.file_name().to_string_lossy().into_owned();
+        if !nombre.to_lowercase().starts_with("clip") || !nombre.ends_with(".mp4") {
+            continue;
+        }
+        let Some(guardado) = hora_del_nombre(&nombre) else {
+            continue;
+        };
+        let fin = (guardado - inicio) as f64;
+        if fin <= 0.0 || fin > duracion + 60.0 {
+            continue;
+        }
+        let dur = crate::comprimir::duracion_de(&info(ff, &p)).unwrap_or(30.0);
+        v.push((nombre, (fin - dur).max(0.0), fin));
+    }
+    v.sort_by(|a, b| a.1.total_cmp(&b.1));
+    v
+}
+
+/// `h:mm:ss`.
+pub fn hms(s: f64) -> String {
+    let t = s.max(0.0).round() as u64;
+    format!("{}:{:02}:{:02}", t / 3600, (t / 60) % 60, t % 60)
+}
+
+/// `h:mm:ss[.d]`, `mm:ss` o segundos → segundos.
+pub fn leer_hms(t: &str) -> Option<f64> {
+    let mut s = 0.0;
+    for parte in t.trim().split(':') {
+        s = s * 60.0 + parte.trim().parse::<f64>().ok()?;
+    }
+    Some(s)
+}
+
+/// Registro: a la consola (si la hay) y a `momentos.log` en la carpeta de trabajo.
+pub struct Registro {
+    archivo: Option<std::fs::File>,
+    inicio: Instant,
+}
+
+impl Registro {
+    pub fn nuevo(trabajo: &Path) -> Registro {
+        let _ = std::fs::create_dir_all(trabajo);
+        let archivo = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(trabajo.join("momentos.log"))
+            .ok();
+        Registro {
+            archivo,
+            inicio: Instant::now(),
+        }
+    }
+
+    pub fn decir(&mut self, texto: &str) {
+        let t = self.inicio.elapsed().as_secs();
+        let linea = format!("[{:02}:{:02}] {texto}", t / 60, t % 60);
+        println!("{linea}");
+        let _ = std::io::stdout().flush();
+        if let Some(f) = &mut self.archivo {
+            let _ = writeln!(f, "{linea}");
+        }
+    }
+
+    pub fn transcurrido(&self) -> Duration {
+        self.inicio.elapsed()
+    }
+}
+
+/// Opciones de la línea de órdenes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Opciones {
+    pub accion: Accion,
+    pub rutas: Vec<PathBuf>,
+    pub trabajo: PathBuf,
+    pub salida: PathBuf,
+    pub candidatos: usize,
+    pub clips: usize,
+    pub forzar: bool,
+    pub paralelo: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Accion {
+    /// Solo señales (en caché) y candidatos.
+    Senales,
+    /// Señales, candidatos, transcripción y hojas de contacto → `candidatos.md`.
+    Analizar,
+    /// Transcribe los tramos de un plan (`clips\NN.srt`) para revisarlos antes de cortar.
+    Subtitulos,
+    /// Corta los clips de un plan.
+    Cortar,
+    /// Todo sin revisión: analiza, elige los mejores y los corta.
+    Auto,
+}
+
+pub const AYUDA: &str = "\
+chiaki --momentos [opciones] <grabación o carpeta>...
+    Busca los mejores momentos de las partidas completas (gritos, risas, golpes,
+    marcas F9) y deja en la carpeta de trabajo candidatos.md con la transcripción
+    y una hoja de contacto de cada candidato.
+chiaki --momentos --cortar <plan.tsv>      corta los clips del plan (horizontal + .srt,
+                                           vertical con subtítulos y hoja de contacto)
+chiaki --momentos --subtitulos <plan.tsv>  solo transcribe los clips del plan (para
+                                           corregir clips\\NN.srt antes de cortar)
+chiaki --momentos --auto <grabación>...    analiza, elige los mejores y los corta
+chiaki --momentos --senales <grabación>... solo mide las señales y puntúa
+
+Opciones:
+    --trabajo <carpeta>   temporales (por defecto %TEMP%\\axolot-momentos)
+    --salida <carpeta>    clips terminados (por defecto «Redes» junto a las grabaciones de
+                          OBS, en una carpeta con la fecha)
+    --candidatos <n>      candidatos a revisar (70)
+    --clips <n>           clips con --auto (20)
+    --paralelo <n>        grabaciones a la vez al medir (2)
+    --forzar              vuelve a medir aunque haya señales en caché
+";
+
+pub fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
+    let mut o = Opciones {
+        accion: Accion::Analizar,
+        rutas: Vec::new(),
+        trabajo: trabajo_por_defecto(),
+        salida: salida_por_defecto(),
+        candidatos: 70,
+        clips: 20,
+        forzar: false,
+        paralelo: 2,
+    };
+    let mut i = 0;
+    let valor = |i: &mut usize| -> Result<String, String> {
+        *i += 1;
+        args.get(*i)
+            .cloned()
+            .ok_or_else(|| format!("falta el valor de {}", args[*i - 1]))
+    };
+    while i < args.len() {
+        match args[i].as_str() {
+            "--cortar" => o.accion = Accion::Cortar,
+            "--subtitulos" => o.accion = Accion::Subtitulos,
+            "--auto" => o.accion = Accion::Auto,
+            "--senales" => o.accion = Accion::Senales,
+            "--forzar" => o.forzar = true,
+            "--trabajo" => o.trabajo = valor(&mut i)?.into(),
+            "--salida" => o.salida = valor(&mut i)?.into(),
+            "--candidatos" => {
+                o.candidatos = valor(&mut i)?.parse().map_err(|_| "--candidatos <n>")?
+            }
+            "--clips" => o.clips = valor(&mut i)?.parse().map_err(|_| "--clips <n>")?,
+            "--paralelo" => {
+                o.paralelo = valor(&mut i)?
+                    .parse::<usize>()
+                    .map_err(|_| "--paralelo <n>")?
+                    .clamp(1, 2)
+            }
+            "-h" | "--help" | "--ayuda" => return Err(AYUDA.into()),
+            x if x.starts_with("--") => return Err(format!("opción desconocida {x}\n\n{AYUDA}")),
+            x => o.rutas.push(x.into()),
+        }
+        i += 1;
+    }
+    if o.rutas.is_empty() {
+        return Err(AYUDA.into());
+    }
+    Ok(o)
+}
+
+/// Señales de cada partida (hasta `paralelo` ffmpeg a la vez), en el orden de `videos`.
+pub fn medir_todas(
+    ff: &Path,
+    videos: &[PathBuf],
+    o: &Opciones,
+    reg: &mut Registro,
+) -> Vec<(PathBuf, Result<senales::Senales, String>)> {
+    use std::sync::mpsc::channel;
+    use std::sync::{Arc, Mutex};
+    let cola = Arc::new(Mutex::new(
+        videos.iter().cloned().enumerate().collect::<Vec<_>>(),
+    ));
+    let (tx, rx) = channel::<(usize, String, Option<Result<senales::Senales, String>>)>();
+    let mut hilos = Vec::new();
+    for _ in 0..o.paralelo.min(videos.len()).max(1) {
+        let (cola, tx, ff, trabajo, forzar) = (
+            Arc::clone(&cola),
+            tx.clone(),
+            ff.to_path_buf(),
+            o.trabajo.clone(),
+            o.forzar,
+        );
+        hilos.push(std::thread::spawn(move || loop {
+            let siguiente = cola.lock().ok().and_then(|mut c| {
+                if c.is_empty() {
+                    None
+                } else {
+                    Some(c.remove(0))
+                }
+            });
+            let Some((n, v)) = siguiente else {
+                break;
+            };
+            let nombre = nombre_de(&v);
+            let carpeta = trabajo.join(&nombre);
+            let t = Instant::now();
+            let tx2 = tx.clone();
+            let nombre2 = nombre.clone();
+            let mut progreso = move |s: f64| {
+                let _ = tx2.send((n, format!("{nombre2}: {} medido", hms(s)), None));
+            };
+            let r = senales::cargar_o_analizar(&ff, &v, &carpeta, forzar, &mut progreso);
+            let msg = match &r {
+                Ok((s, true)) => format!("{nombre}: señales en caché ({})", hms(s.duracion)),
+                Ok((s, false)) => format!(
+                    "{nombre}: {} medidas en {:.0} s",
+                    hms(s.duracion),
+                    t.elapsed().as_secs_f64()
+                ),
+                Err(e) => format!("{nombre}: no se pudo analizar: {e}"),
+            };
+            let _ = tx.send((n, msg, Some(r.map(|(s, _)| s))));
+        }));
+    }
+    drop(tx);
+    let mut res: Vec<Option<Result<senales::Senales, String>>> = vec![None; videos.len()];
+    for (n, msg, r) in rx {
+        reg.decir(&msg);
+        if let Some(r) = r {
+            res[n] = Some(r);
+        }
+    }
+    for h in hilos {
+        let _ = h.join();
+    }
+    videos
+        .iter()
+        .cloned()
+        .zip(res)
+        .map(|(v, r)| (v, r.unwrap_or_else(|| Err("sin resultado".into()))))
+        .collect()
+}
+
+/// Nombre del archivo sin extensión.
+pub fn nombre_de(p: &Path) -> String {
+    p.file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Punto de entrada de `chiaki --momentos …` (lo que va detrás de `--momentos`).
+pub fn ejecutar(args: &[String]) -> Result<(), String> {
+    let o = leer_opciones(args)?;
+    let ff = crate::vertical::ffmpeg().ok_or("no encontré ffmpeg (viene con ShareX)")?;
+    let mut reg = Registro::nuevo(&o.trabajo);
+    reg.decir(&format!("chiaki --momentos {}", args.join(" ")));
+    match o.accion {
+        Accion::Cortar | Accion::Subtitulos => {
+            let plan_ruta = &o.rutas[0];
+            let texto = std::fs::read_to_string(plan_ruta)
+                .map_err(|e| format!("{}: {e}", plan_ruta.display()))?;
+            let plan = cortar::leer_plan(&texto, &crate::carpetas::grabaciones())?;
+            cortar::ejecutar(&ff, &plan, &o, o.accion == Accion::Subtitulos, &mut reg)
+        }
+        Accion::Senales | Accion::Analizar | Accion::Auto => {
+            let videos = partidas(&o.rutas);
+            if videos.is_empty() {
+                return Err("no hay partidas en esas rutas".into());
+            }
+            reg.decir(&format!("{} partidas", videos.len()));
+            let medidas = medir_todas(&ff, &videos, &o, &mut reg);
+            let mut partidas_ok = Vec::new();
+            let mut fallidas = Vec::new();
+            for (v, r) in medidas {
+                match r {
+                    Ok(s) => {
+                        let marcas = marcas_de(&v);
+                        let clips = clips_existentes(&ff, &v, s.duracion);
+                        partidas_ok.push(puntuacion::Partida {
+                            video: v,
+                            senales: s,
+                            marcas,
+                            clips,
+                        });
+                    }
+                    Err(e) => fallidas.push((v, e)),
+                }
+            }
+            std::fs::write(
+                o.trabajo.join("inventario.md"),
+                puntuacion::inventario(&partidas_ok, &fallidas),
+            )
+            .map_err(|e| e.to_string())?;
+            let mut cands = puntuacion::candidatos(&partidas_ok, o.candidatos);
+            reg.decir(&format!(
+                "{} candidatos de {} partidas",
+                cands.len(),
+                partidas_ok.len()
+            ));
+            if o.accion != Accion::Senales {
+                revision::revisar(&ff, &partidas_ok, &mut cands, &o, &mut reg)?;
+            }
+            revision::escribir_informe(&partidas_ok, &cands, &fallidas, &o)?;
+            reg.decir(&format!(
+                "informe: {}",
+                o.trabajo.join("candidatos.md").display()
+            ));
+            if o.accion == Accion::Auto {
+                let plan = cortar::plan_automatico(&partidas_ok, &cands, o.clips);
+                std::fs::write(o.trabajo.join("plan.tsv"), cortar::escribir_plan(&plan))
+                    .map_err(|e| e.to_string())?;
+                cortar::ejecutar(&ff, &plan, &o, false, &mut reg)?;
+            }
+            Ok(())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reconoce_las_partidas() {
+        let g = Path::new(r"D:\Videos\Grabaciones");
+        assert!(es_partida(&g.join("AV1_2026-11-24_18-45-01.mp4")));
+        assert!(!es_partida(
+            &g.join("Clip AV1_2026-11-24_18-45-45 (reacción).mp4")
+        ));
+        assert!(!es_partida(&g.join("AV1_2026-11-23_19-40-21 resumen.mp4")));
+        assert!(!es_partida(
+            &g.join("AV1_2026-11-25_11-28-12.comprimiendo.mp4")
+        ));
+        assert!(!es_partida(&g.join("AV1_2026-11-23_19-40-21 marcas.txt")));
+    }
+
+    #[test]
+    fn horas_y_nombres() {
+        let a = hora_del_nombre("AV1_2026-11-24_18-45-01.mp4").unwrap();
+        let b = hora_del_nombre("Clip AV1_2026-11-24_19-31-11 (reacción).mp4").unwrap();
+        assert_eq!(b - a, 46 * 60 + 10);
+        // Cruza la medianoche y el cambio de mes.
+        let c = hora_del_nombre("AV1_2026-11-30_23-59-59.mp4").unwrap();
+        let d = hora_del_nombre("Clip AV1_2026-12-01_00-00-09.mp4").unwrap();
+        assert_eq!(d - c, 10);
+        assert_eq!(hora_del_nombre("sin fecha.mp4"), None);
+        assert_eq!(hms(3723.4), "1:02:03");
+        assert_eq!(leer_hms("1:02:03.5"), Some(3723.5));
+        assert_eq!(leer_hms("02:03"), Some(123.0));
+        assert_eq!(leer_hms("x"), None);
+    }
+
+    #[test]
+    fn opciones() {
+        let a = |v: &[&str]| leer_opciones(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        let o = a(&["--candidatos", "60", "--paralelo", "5", "D:\\x.mp4"]).unwrap();
+        assert_eq!(o.accion, Accion::Analizar);
+        assert_eq!((o.candidatos, o.paralelo), (60, 2));
+        assert_eq!(o.rutas, vec![PathBuf::from("D:\\x.mp4")]);
+        assert!(o.trabajo.ends_with("axolot-momentos"));
+        assert_eq!(a(&["--cortar", "plan.tsv"]).unwrap().accion, Accion::Cortar);
+        assert!(a(&[]).is_err() && a(&["--nada", "x"]).is_err());
+        assert!(a(&["--clips"]).is_err());
+    }
+}
