@@ -100,21 +100,19 @@ mod tests {
     #[test]
     fn junto_a_grabaciones_o_dentro() {
         assert_eq!(
-            base_de(Path::new(r"D:\Videos\OBS\Grabaciones")),
-            Path::new(r"D:\Videos\OBS")
+            base_de(crate::ruta(r"D:\Videos\OBS\Grabaciones").as_path()),
+            crate::ruta(r"D:\Videos\OBS").as_path()
         );
         assert_eq!(
-            base_de(Path::new(r"C:\Users\ana\Videos\Recordings")),
-            Path::new(r"C:\Users\ana\Videos")
+            base_de(crate::ruta(r"C:\Users\ana\Videos\Recordings").as_path()),
+            crate::ruta(r"C:\Users\ana\Videos").as_path()
         );
         assert_eq!(
-            base_de(Path::new(r"C:\Users\ana\Videos")),
-            Path::new(r"C:\Users\ana\Videos")
+            base_de(crate::ruta(r"C:\Users\ana\Videos").as_path()),
+            crate::ruta(r"C:\Users\ana\Videos").as_path()
         );
         // En la raíz de un disco no se sube más.
-        assert_eq!(
-            base_de(Path::new(r"E:\Grabaciones")),
-            Path::new(r"E:\Grabaciones")
-        );
+        let raiz = if cfg!(windows) { r"E:\Grabaciones" } else { "/Grabaciones" };
+        assert_eq!(base_de(Path::new(raiz)), Path::new(raiz));
     }
 }

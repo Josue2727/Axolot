@@ -572,7 +572,7 @@ mod tests {
 
     #[test]
     fn a_donde_va_el_clip() {
-        let clip = Path::new(r"C:\Videos\Clip AV1_2026.mp4");
+        let clip = &crate::ruta(r"C:\Videos\Clip AV1_2026.mp4");
         let nada = Opciones::default();
         assert_eq!(destino_a(clip, &nada, Some("Astro Bot"), HORA), None);
         let renombrar = Opciones {
@@ -581,17 +581,15 @@ mod tests {
         };
         assert_eq!(
             destino_a(clip, &renombrar, Some("Astro Bot"), HORA),
-            Some(PathBuf::from(
-                r"C:\Videos\Astro Bot 2026-11-27 08-05-03.mp4"
-            ))
+            Some(crate::ruta(r"C:\Videos\Astro Bot 2026-11-27 08-05-03.mp4"))
         );
         let mover = Opciones {
-            carpeta: Some(PathBuf::from(r"D:\Clips")),
+            carpeta: Some(crate::ruta(r"D:\Clips")),
             ..Opciones::default()
         };
         assert_eq!(
             destino_a(clip, &mover, None, HORA),
-            Some(PathBuf::from(r"D:\Clips\Clip AV1_2026.mp4"))
+            Some(crate::ruta(r"D:\Clips\Clip AV1_2026.mp4"))
         );
     }
 

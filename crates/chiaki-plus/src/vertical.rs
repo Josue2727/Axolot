@@ -521,9 +521,9 @@ mod tests {
 
     #[test]
     fn argumentos_completos() {
-        let ent = Path::new(r"D:\v\Clip AV1_1.mp4");
-        let sal = salida_para(ent, Path::new(r"D:\t"));
-        assert_eq!(sal, Path::new(r"D:\t\Clip AV1_1 vertical.mp4"));
+        let ent = &crate::ruta(r"D:\v\Clip AV1_1.mp4");
+        let sal = salida_para(ent, crate::ruta(r"D:\t").as_path());
+        assert_eq!(sal, crate::ruta(r"D:\t\Clip AV1_1 vertical.mp4").as_path());
         let hw = texto(&argumentos(
             ent,
             &sal,
@@ -577,11 +577,11 @@ mod tests {
 
     #[test]
     fn version_para_youtube() {
-        let ent = Path::new(r"D:\v\Clip AV1_1 (reacción).mp4");
-        let sal = salida_de(ent, Path::new(r"D:\YouTube"), Destino::Youtube.sufijo());
+        let ent = &crate::ruta(r"D:\v\Clip AV1_1 (reacción).mp4");
+        let sal = salida_de(ent, crate::ruta(r"D:\YouTube").as_path(), Destino::Youtube.sufijo());
         assert_eq!(
             sal,
-            Path::new(r"D:\YouTube\Clip AV1_1 (reacción) youtube.mp4")
+            crate::ruta(r"D:\YouTube\Clip AV1_1 (reacción) youtube.mp4").as_path()
         );
         let hw = texto(&argumentos_para(
             ent,

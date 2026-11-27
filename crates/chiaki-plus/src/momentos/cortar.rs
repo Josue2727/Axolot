@@ -461,13 +461,16 @@ mod tests {
 
     #[test]
     fn plan_ida_y_vuelta() {
-        let t = "# comentario\n1\tAV1_x.mp4\t1:54:10\t1:54:40.5\tLa poli\n\n2\tD:\\o\\AV1_y.mp4\t05:00\t05:30\tOtro\n";
-        let p = leer_plan(t, Path::new(r"D:\g")).unwrap();
+        let t = format!(
+            "# comentario\n1\tAV1_x.mp4\t1:54:10\t1:54:40.5\tLa poli\n\n2\t{}\t05:00\t05:30\tOtro\n",
+            crate::ruta(r"D:\o\AV1_y.mp4").display()
+        );
+        let p = leer_plan(&t, crate::ruta(r"D:\g").as_path()).unwrap();
         assert_eq!(p.len(), 2);
-        assert_eq!(p[0].video, PathBuf::from(r"D:\g\AV1_x.mp4"));
+        assert_eq!(p[0].video, crate::ruta(r"D:\g\AV1_x.mp4"));
         assert_eq!((p[0].inicio, p[0].fin), (6850.0, 6880.5));
-        assert_eq!(p[1].video, PathBuf::from(r"D:\o\AV1_y.mp4"));
-        let otra = leer_plan(&escribir_plan(&p), Path::new(r"D:\g")).unwrap();
+        assert_eq!(p[1].video, crate::ruta(r"D:\o\AV1_y.mp4"));
+        let otra = leer_plan(&escribir_plan(&p), crate::ruta(r"D:\g").as_path()).unwrap();
         assert_eq!(otra, p);
         assert!(leer_plan("1\tx\t10\t5\tmal", Path::new("")).is_err());
         assert!(leer_plan("1\tx\t10", Path::new("")).is_err());
@@ -477,7 +480,7 @@ mod tests {
     fn arma_las_dos_versiones() {
         let c = Corte {
             n: 3,
-            video: PathBuf::from(r"D:\g\AV1_x.mp4"),
+            video: crate::ruta(r"D:\g\AV1_x.mp4"),
             inicio: 100.0,
             fin: 130.0,
             titulo: "t".into(),
@@ -495,7 +498,10 @@ mod tests {
         .map(|x| x.to_string_lossy().into_owned())
         .collect();
         let j = a.join(" ");
-        assert!(j.contains("-hwaccel d3d11va -c:v av1 -ss 100.000 -t 30.000 -i D:\\g\\AV1_x.mp4"));
+        assert!(j.contains(&format!(
+            "-hwaccel d3d11va -c:v av1 -ss 100.000 -t 30.000 -i {}",
+            c.video.display()
+        )));
         assert!(j.contains("[0:v]fps=60,split=2[h0][v0];[h0]setsar=1,format=yuv420p[h];[v0]crop="));
         assert!(j.contains(
             "format=yuv420p[vs];[vs]subtitles=f=03.srt:force_style='FontName=Arial Black"
