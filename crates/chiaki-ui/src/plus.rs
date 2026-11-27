@@ -23,24 +23,20 @@ static REACCIONES: std::sync::Mutex<Option<chiaki_plus::reacciones::Reacciones>>
     std::sync::Mutex::new(None);
 static CONECTAR: OnceLock<String> = OnceLock::new();
 
-/// `axolot --conectar <consola>`: al abrir, ir directo al stream de esa consola (acceso
-/// directo «Jugar PS5»). Vale el apodo registrado (PS5-123) o una IP.
 /// Extra: la primera vez (sin las claves guardadas) enciende RTX Video si la GPU en uso lo tiene:
 /// superresolución y HDR (el HDR solo actúa en un monitor con el HDR de Windows). Después manda lo
-/// que elija el usuario. Si ya estaban, solo calcula el resumen de la GPU en otro hilo, para que
-/// Ajustes y la sesión no esperen.
+/// que elija el usuario.
+///
+/// El resumen de la GPU se calcula siempre aquí, en el hilo principal y antes de crear la
+/// ventana (unas décimas de segundo, una vez por arranque), para no crear dispositivos D3D11 en
+/// paralelo con gpui. Luego queda en caché para Ajustes y las sesiones.
 pub fn ajustes_gpu_recomendados(s: &mut chiaki_settings::Settings) {
+    let r = chiaki_nvidia::resumen::resumen();
     let falta_vsr = !s.has_key("settings/nv_rtx_vsr");
     let falta_hdr = !s.has_key("settings/nv_rtx_hdr");
     if !falta_vsr && !falta_hdr {
-        let _ = std::thread::Builder::new()
-            .name("gpu-resumen".into())
-            .spawn(|| {
-                chiaki_nvidia::resumen::resumen();
-            });
         return;
     }
-    let r = chiaki_nvidia::resumen::resumen();
     if falta_vsr {
         s.set_nv_rtx_vsr_enabled(r.rtx_vsr());
     }
@@ -57,6 +53,8 @@ pub fn ajustes_gpu_recomendados(s: &mut chiaki_settings::Settings) {
     }
 }
 
+/// `axolot --conectar <consola>`: al abrir, ir directo al stream de esa consola (acceso
+/// directo «Jugar PS5»). Vale el apodo registrado (PS5-123) o una IP.
 pub fn conectar_al_abrir(consola: String) {
     let _ = CONECTAR.set(consola);
 }
