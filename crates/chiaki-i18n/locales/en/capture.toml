@@ -1,5 +1,64 @@
 # Capture-card viewer (axolot --capturadora): quick menu, notices and statistics.
 
+[capture.menu]
+titulo = "Quick menu"
+titulo_clip = "Save clip"
+privado = "Only you can see this"
+pie = "↑↓ choose · ←→ adjust · A / Enter select · B / Esc close\nSelect + RB or Tab: menu · Select + LB or F12: screenshot"
+pie_clip = "↑↓ choose · A / Enter / F9 save · B / Esc cancel\nOBS keeps the last 5 min in memory, not on disk"
+si = "On"
+no = "Off"
+clip = "Save clip…"
+clip_rango = "15 s to 5 min"
+obs_apagado = "OBS off"
+captura = "Screenshot"
+grabar = "Record gameplay"
+grabando = "Recording"
+directo = "Go live"
+directo_parar = "Press again to stop"
+directo_empezar = "Press again to start"
+grabaciones = "Open recordings"
+streamer = "Streamer mode"
+mando = "PC controller → PS5"
+mando_apagado = "Off in Settings"
+mando_esperando = "Press a button"
+mando_conectando = "Connecting…"
+mando_conectado = "Connected"
+mando_pausado = "Disconnected"
+colores = "Colors"
+nitidez = "AMD sharpening (CAS)"
+fluidez = "AMD smoothness (interpolation)"
+volumen = "Volume"
+volumen_valor = "{n}%"
+silenciado = "Muted"
+estadisticas = "Stats (only you)"
+completa = "Full screen"
+salir = "Quit"
+
+# F9: how many seconds to save.
+[capture.clip]
+s15 = "Last 15 seconds"
+s30 = "Last 30 seconds"
+s60 = "Last minute"
+s120 = "Last 2 minutes"
+s300 = "Last 5 minutes"
+otro = "Clip"
+
+# AMD FidelityFX CAS levels (F5).
+[capture.nitidez]
+apagada = "Off"
+suave = "Low"
+media = "Medium"
+fuerte = "High"
+aviso = "AMD sharpening (CAS): {nivel} · F5 to change"
+
+[capture.colores]
+bt709_limitado = "BT.709 limited"
+bt601_limitado = "BT.601 limited"
+bt709_completo = "BT.709 full"
+bt601_completo = "BT.601 full"
+aviso = "Colors: {nombre} (F2 to change)"
+
 [capture.fluidez]
 apagada = "Off"
 activa = "On"
@@ -10,3 +69,117 @@ apagada_aviso = "AMD smoothness off (F6)"
 no_amd = "AMD smoothness needs an AMD Radeon graphics card (AMF from the Adrenalin driver)"
 sin_amf = "AMD smoothness is not available: update the AMD Adrenalin driver"
 fallo = "AMD smoothness stopped working and was turned off (details in the log)"
+
+# Short notices at the bottom of the screen.
+[capture.aviso]
+ayuda = "Tab or Select + RB: menu · F9 clip · F12 screenshot · F11 full screen · + − volume · Ctrl+Q quit"
+clips_prueba = "Clips are off in test mode"
+grabacion_prueba = "Recording is off in test mode"
+directo_prueba = "Live streaming is off in test mode"
+directo_parando = "Stopping the live stream…"
+directo_empezando = "Starting the live stream with OBS…"
+directo_confirmar_parar = "Press again to stop the live stream"
+directo_confirmar_empezar = "Press again to go live: viewers see what's on screen here, without the menu or notices"
+grabaciones = "Opening {carpeta}: gameplay and clips are here; TikTok and YouTube in the folders next to it"
+grabaciones_error = "Couldn't open {carpeta}"
+streamer_activado = "Streamer mode: if the signal drops, Discord and the recording show “Be right back”. Only you see the menu and notices"
+streamer_desactivado = "Streamer mode off"
+mando_prueba = "The controller isn't used in test mode"
+mando_activar = "Turn it on in Axolot: Settings → Controller → “PC controller with the capture card”"
+audio_silenciado = "Audio muted (M)"
+audio_activado = "Audio on (M)"
+sin_imagen = "There's no PS5 picture to capture"
+volumen = "Volume {n}%"
+estadisticas_visibles = "Stats in the top-right corner (F4): only you see them"
+estadisticas_ocultas = "Stats hidden (F4)"
+limpio_activado = "Clean mode: no on-screen notices (F3 to turn off)"
+limpio_desactivado = "On-screen notices on (F3)"
+captura_copiada = "Screenshot saved to Pictures\\PS5 and copied: paste it in Discord with Ctrl+V"
+captura_guardada = "Screenshot saved: {archivo}"
+captura_error = "Couldn't take the screenshot: {error}"
+grabacion_pausa = "No picture from the PS5: recording paused (it resumes on its own)"
+grabacion_sigue = "The picture is back: recording again"
+
+# Discord status while playing through the capture card (“PS5 · Capture card”).
+[capture.discord]
+modo = "Capture card"
+
+# What viewers see (Discord, recording) in streamer mode when there's no picture.
+[capture.espera]
+texto = "Be right back\nThe game continues in a moment"
+
+# Capture card and HDMI signal status.
+[capture.senal]
+buscando = "Looking for the capture card…"
+sin_capturadora = "Can't find the capture card\nPlug it into a USB 3.0 port on the motherboard (on the back, blue or red)"
+abriendo = "Opening “{nombre}”…"
+error = "The capture card failed: {error}\nRetrying…"
+sin_senal = "No signal from the PS5\nTurn it on with the PS button on the controller and check the HDMI cable"
+hdcp = "All black? On the PS5: Settings → System → HDMI → turn off “Enable HDCP”"
+
+# Statistics (F4), top-right corner.
+[capture.stats]
+pantalla = "{fps} fps on screen · {ms} ms delay"
+capturadora = "{fps} fps from the capture card"
+grabando = "Recording"
+grabando_tiempo = "Recording {tiempo}"
+sin_grabar = "Not recording"
+grabacion_desconocida = "Recording: …"
+mando = "Controller → PS5: {estado}"
+mando_apagado = "off"
+mando_esperando = "press a button"
+mando_conectando = "connecting…"
+mando_conectado = "connected"
+mando_pausado = "disconnected"
+
+# Video mode of the capture card.
+[capture.modo]
+describir = "{ancho}x{alto} at {fps} fps {formato}"
+mjpg = "Compressed picture (MJPG): plug the capture card into a USB 3 port on the motherboard for less delay"
+lento = "The capture card can't reach 1080p60: plug it into a USB 3 port on the motherboard (on the back, blue or red)"
+
+# Screenshot errors (shown after “Couldn't take the screenshot:”).
+[capture.foto]
+sin_imagen = "there's no picture to capture"
+sin_carpeta = "can't find the Pictures folder"
+crear_carpeta = "couldn't create {carpeta}: {error}"
+guardar_png = "couldn't save the PNG: {error}"
+
+# Capture card errors (shown after “The capture card failed:”).
+[capture.video]
+sin_modos = "the capture card offers no YUY2/NV12/MJPG mode"
+no_responde = "the capture card stopped responding"
+cerro = "the capture card closed the video"
+
+# Capture card report (diagnostics).
+[capture.diagnostico]
+ninguna = "no video source connected"
+capturadora = "capture card: {nombre}"
+no_capturadora = "{nombre} (doesn't look like a capture card)"
+modos = "modes: {lista}"
+se_usa = "in use: {modo}"
+no_abre = "couldn't open it: {error}"
+audio = "audio: {nombre}"
+sin_audio = "audio: couldn't find its audio input"
+
+# PC controller → PS5 over Remote Play (no video).
+[capture.mando]
+conectando = "Connecting the controller to the PS5…"
+conectado = "Controller connected to the PS5: you can play now"
+desconectado = "Controller disconnected from the PS5 (menu → PC controller to reconnect)"
+sin_consola = "To use this controller with the capture card, register your PS5 in Axolot first"
+pide_pin = "The PS5 is asking for the login PIN: save it in Axolot (console settings) and press a button"
+no_encuentro = "Can't find the PS5 on the network: check that it's connected to the router"
+encendiendo = "Turning on the PS5…"
+clave_no_valida = "Couldn't turn on the PS5: invalid registration key"
+no_enciende = "Couldn't turn on the PS5 ({error})"
+encendido_tarde = "The PS5 didn't finish turning on: press a button to try again"
+no_prepara = "Couldn't set up Remote Play for the controller ({error})"
+no_conecta = "Couldn't connect the controller to the PS5 ({error})"
+en_uso = "The PS5 already has Remote Play open on another device: close it and press a button"
+rechazado = "The PS5 refused the controller: turn on Remote Play on the PS5 (Settings → System → Remote Play)"
+cerro = "The PS5 closed the controller connection (it turned off, went into rest mode or the controller was switched on the PS5): press a button to reconnect it"
+desconecto = "The PS5 disconnected the controller: press a button to reconnect it"
+login = "The PS5 didn't accept the controller ({detalle}). Make sure no other Remote Play is open (phone, PS-WRAP) and the PS5 isn't choosing a user. Press a button to try again"
+corte = "The controller connection dropped ({razon}). Press a button to reconnect it"
+corte_detalle = "The controller connection dropped ({razon}): {detalle}. Press a button to reconnect it"

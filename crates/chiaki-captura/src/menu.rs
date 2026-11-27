@@ -6,6 +6,7 @@
 //! F9 abre la página [`Pagina::Clip`]: cuántos segundos guardar (15 s a 5 min). OBS guarda los
 //! últimos 5 min en memoria y el clip se recorta a lo elegido.
 
+use chiaki_i18n::t;
 use chiaki_plus::grabacion::{CLIP_POR_DEFECTO, DURACIONES};
 
 /// Todo lo que el visor sabe hacer (desde el teclado o desde el menú).
@@ -79,10 +80,33 @@ pub struct Datos {
     pub completa: bool,
 }
 
+/// Íconos de las filas (fuente Segoe Fluent Icons, o Segoe MDL2 Assets en Windows 10).
+pub mod icono {
+    pub const CLIP: char = '\u{E8B2}';
+    pub const DURACION: char = '\u{E916}';
+    pub const CAPTURA: char = '\u{E722}';
+    pub const GRABAR: char = '\u{E7C8}';
+    pub const DIRECTO: char = '\u{E93E}';
+    pub const CARPETA: char = '\u{E8B7}';
+    pub const STREAMER: char = '\u{ED1A}';
+    pub const MANDO: char = '\u{E7FC}';
+    pub const COLORES: char = '\u{E790}';
+    pub const NITIDEZ: char = '\u{E7A1}';
+    pub const FLUIDEZ: char = '\u{EC4A}';
+    pub const VOLUMEN: char = '\u{E767}';
+    pub const SILENCIO: char = '\u{E74F}';
+    pub const ESTADISTICAS: char = '\u{E9D9}';
+    pub const PANTALLA_COMPLETA: char = '\u{E740}';
+    pub const SALIR: char = '\u{E7E8}';
+    pub const AYUDA: char = '\u{E897}';
+}
+
 /// Una fila del menú.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fila {
     pub accion: Accion,
+    /// Ícono de la columna de la izquierda (ver [`icono`]).
+    pub icono: char,
     pub texto: &'static str,
     pub valor: String,
     /// Atajo de teclado equivalente (se muestra en gris).
@@ -90,9 +114,17 @@ pub struct Fila {
 }
 
 pub fn filas(d: &Datos) -> Vec<Fila> {
-    let si_no = |v: bool| if v { "Sí" } else { "No" }.to_owned();
-    let fila = |accion, texto, valor: String, tecla| Fila {
+    let si_no = |v: bool| {
+        if v {
+            t!("capture.menu.si")
+        } else {
+            t!("capture.menu.no")
+        }
+        .to_owned()
+    };
+    let fila = |accion, icono, texto, valor: String, tecla| Fila {
         accion,
+        icono,
         texto,
         valor,
         tecla,
@@ -100,92 +132,131 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
     vec![
         fila(
             Accion::Clip,
-            "Guardar clip…",
+            icono::CLIP,
+            t!("capture.menu.clip"),
             if d.clips {
-                "15 s a 5 min".into()
+                t!("capture.menu.clip_rango")
             } else {
-                "OBS apagado".into()
-            },
+                t!("capture.menu.obs_apagado")
+            }
+            .to_owned(),
             "F9",
         ),
-        fila(Accion::Captura, "Captura de pantalla", String::new(), "F12"),
+        fila(
+            Accion::Captura,
+            icono::CAPTURA,
+            t!("capture.menu.captura"),
+            String::new(),
+            "F12",
+        ),
         fila(
             Accion::Grabar,
-            "Grabar la partida",
+            icono::GRABAR,
+            t!("capture.menu.grabar"),
             match d.grabando {
-                Some(true) => "Grabando".into(),
-                Some(false) => "No".into(),
-                None => "…".into(),
+                Some(true) => t!("capture.menu.grabando").to_owned(),
+                Some(false) => t!("capture.menu.no").to_owned(),
+                None => "…".to_owned(),
             },
             "",
         ),
         fila(
             Accion::Directo,
-            "Transmitir en directo",
+            icono::DIRECTO,
+            t!("capture.menu.directo"),
             match (d.confirmar_directo, &d.directo) {
-                (true, Some(_)) => "Pulsa otra vez para parar".into(),
-                (true, None) => "Pulsa otra vez para empezar".into(),
+                (true, Some(_)) => t!("capture.menu.directo_parar").to_owned(),
+                (true, None) => t!("capture.menu.directo_empezar").to_owned(),
                 (false, Some(t)) => t.clone(),
-                (false, None) => "No".into(),
+                (false, None) => t!("capture.menu.no").to_owned(),
             },
             "",
         ),
         fila(
             Accion::Grabaciones,
-            "Abrir grabaciones",
+            icono::CARPETA,
+            t!("capture.menu.grabaciones"),
             d.carpeta.clone(),
             "",
         ),
-        fila(Accion::Streamer, "Modo streamer", si_no(d.streamer), ""),
         fila(
-            Accion::Mando,
-            "Mando del PC → PS5",
-            match d.mando {
-                EstadoMando::Apagado => "Apagado en Ajustes",
-                EstadoMando::Esperando => "Pulsa un botón",
-                EstadoMando::Conectando => "Conectando…",
-                EstadoMando::Conectado => "Conectado",
-                EstadoMando::Pausado => "Desconectado",
-            }
-            .into(),
+            Accion::Streamer,
+            icono::STREAMER,
+            t!("capture.menu.streamer"),
+            si_no(d.streamer),
             "",
         ),
-        fila(Accion::Colores, "Colores", d.colores.clone(), "F2"),
+        fila(
+            Accion::Mando,
+            icono::MANDO,
+            t!("capture.menu.mando"),
+            match d.mando {
+                EstadoMando::Apagado => t!("capture.menu.mando_apagado"),
+                EstadoMando::Esperando => t!("capture.menu.mando_esperando"),
+                EstadoMando::Conectando => t!("capture.menu.mando_conectando"),
+                EstadoMando::Conectado => t!("capture.menu.mando_conectado"),
+                EstadoMando::Pausado => t!("capture.menu.mando_pausado"),
+            }
+            .to_owned(),
+            "",
+        ),
+        fila(
+            Accion::Colores,
+            icono::COLORES,
+            t!("capture.menu.colores"),
+            d.colores.clone(),
+            "F2",
+        ),
         fila(
             Accion::Nitidez,
-            "Nitidez AMD (CAS)",
+            icono::NITIDEZ,
+            t!("capture.menu.nitidez"),
             d.nitidez.clone(),
             "F5 · ← →",
         ),
         fila(
             Accion::Fluidez,
-            "Fluidez AMD (interpolación)",
+            icono::FLUIDEZ,
+            t!("capture.menu.fluidez"),
             d.fluidez.clone(),
             "F6",
         ),
         fila(
             Accion::Sonido,
-            "Volumen",
             if d.silencio {
-                "Silenciado".into()
+                icono::SILENCIO
             } else {
-                format!("{} %", d.volumen)
+                icono::VOLUMEN
+            },
+            t!("capture.menu.volumen"),
+            if d.silencio {
+                t!("capture.menu.silenciado").to_owned()
+            } else {
+                t!("capture.menu.volumen_valor", n = d.volumen)
             },
             "← →",
         ),
         fila(
             Accion::Estadisticas,
-            "Estadísticas (solo tú)",
+            icono::ESTADISTICAS,
+            t!("capture.menu.estadisticas"),
             si_no(d.estadisticas),
             "F4",
         ),
         fila(
             Accion::PantallaCompleta,
-            "Pantalla completa",
+            icono::PANTALLA_COMPLETA,
+            t!("capture.menu.completa"),
             si_no(d.completa),
             "F11",
         ),
-        fila(Accion::Salir, "Salir", String::new(), "Ctrl+Q"),
+        fila(
+            Accion::Salir,
+            icono::SALIR,
+            t!("capture.menu.salir"),
+            String::new(),
+            "Ctrl+Q",
+        ),
     ]
 }
 
@@ -200,12 +271,12 @@ pub enum Pagina {
 
 fn texto_duracion(s: u32) -> &'static str {
     match s {
-        15 => "Últimos 15 segundos",
-        30 => "Últimos 30 segundos",
-        60 => "Último minuto",
-        120 => "Últimos 2 minutos",
-        300 => "Últimos 5 minutos",
-        _ => "Clip",
+        15 => t!("capture.clip.s15"),
+        30 => t!("capture.clip.s30"),
+        60 => t!("capture.clip.s60"),
+        120 => t!("capture.clip.s120"),
+        300 => t!("capture.clip.s300"),
+        _ => t!("capture.clip.otro"),
     }
 }
 
@@ -215,6 +286,7 @@ pub fn filas_clip() -> Vec<Fila> {
         .iter()
         .map(|&s| Fila {
             accion: Accion::ClipDe(s),
+            icono: icono::DURACION,
             texto: texto_duracion(s),
             valor: String::new(),
             tecla: "",
@@ -231,15 +303,15 @@ pub fn filas_de(p: Pagina, d: &Datos) -> Vec<Fila> {
 
 pub fn titulo(p: Pagina) -> &'static str {
     match p {
-        Pagina::Principal => "Menú rápido",
-        Pagina::Clip => "Guardar clip",
+        Pagina::Principal => t!("capture.menu.titulo"),
+        Pagina::Clip => t!("capture.menu.titulo_clip"),
     }
 }
 
 pub fn pie(p: Pagina) -> &'static str {
     match p {
-        Pagina::Principal => PIE,
-        Pagina::Clip => PIE_CLIP,
+        Pagina::Principal => t!("capture.menu.pie"),
+        Pagina::Clip => t!("capture.menu.pie_clip"),
     }
 }
 
@@ -372,7 +444,8 @@ impl Rect {
 
 /// Alto de referencia: todo se dibuja como en 1080p y se escala.
 pub const ALTO_REF: f32 = 1080.0;
-const ANCHO_PANEL: f32 = 600.0;
+/// Ancho del panel: ícono + texto + valor + tecla (los textos en inglés son más largos).
+const ANCHO_PANEL: f32 = 680.0;
 const ALTO_FILA: f32 = 58.0;
 const ALTO_TITULO: f32 = 76.0;
 const ALTO_PIE: f32 = 56.0;
@@ -436,12 +509,6 @@ pub fn fila_en(ancho: f32, alto: f32, n: usize, x: f32, y: f32) -> Option<usize>
     let d = disponer(ancho / e, alto / e, n);
     d.filas.iter().position(|r| r.contiene(x / e, y / e))
 }
-
-pub const PIE: &str = "↑↓ elegir · ←→ ajustar · A / Enter aceptar · B / Esc cerrar\n\
-                        Select + RB o Tab: menú · Select + LB o F12: captura";
-
-pub const PIE_CLIP: &str = "↑↓ elegir · A / Enter / F9 guardar · B / Esc cancelar\n\
-                             OBS guarda los últimos 5 min en memoria, no en disco";
 
 #[cfg(test)]
 mod tests {
@@ -512,31 +579,37 @@ mod tests {
         let mut d = datos();
         let f = filas(&d);
         let valor = |f: &[Fila], a: Accion| f.iter().find(|x| x.accion == a).unwrap().valor.clone();
-        assert_eq!(valor(&f, Accion::Grabar), "Grabando");
-        assert_eq!(valor(&f, Accion::Mando), "Conectado");
-        assert_eq!(valor(&f, Accion::PantallaCompleta), "Sí");
-        assert_eq!(valor(&f, Accion::Sonido), "100 %");
-        assert_eq!(valor(&f, Accion::Estadisticas), "No");
+        assert_eq!(valor(&f, Accion::Grabar), t!("capture.menu.grabando"));
+        assert_eq!(valor(&f, Accion::Mando), t!("capture.menu.mando_conectado"));
+        assert_eq!(valor(&f, Accion::PantallaCompleta), t!("capture.menu.si"));
+        assert_eq!(
+            valor(&f, Accion::Sonido),
+            t!("capture.menu.volumen_valor", n = 100)
+        );
+        assert_eq!(valor(&f, Accion::Estadisticas), t!("capture.menu.no"));
+        let icono = |f: &[Fila], a: Accion| f.iter().find(|x| x.accion == a).unwrap().icono;
+        assert_eq!(icono(&f, Accion::Sonido), icono::VOLUMEN);
         d.grabando = None;
         d.clips = false;
         d.mando = EstadoMando::Esperando;
         d.silencio = true;
         let f = filas(&d);
-        assert_eq!(valor(&f, Accion::Clip), "OBS apagado");
+        assert_eq!(valor(&f, Accion::Clip), t!("capture.menu.obs_apagado"));
         assert_eq!(valor(&f, Accion::Grabar), "…");
-        assert_eq!(valor(&f, Accion::Mando), "Pulsa un botón");
-        assert_eq!(valor(&f, Accion::Sonido), "Silenciado");
+        assert_eq!(valor(&f, Accion::Mando), t!("capture.menu.mando_esperando"));
+        assert_eq!(valor(&f, Accion::Sonido), t!("capture.menu.silenciado"));
+        assert_eq!(icono(&f, Accion::Sonido), icono::SILENCIO);
         // Directo: apagado, confirmación y en marcha.
-        assert_eq!(valor(&f, Accion::Directo), "No");
+        assert_eq!(valor(&f, Accion::Directo), t!("capture.menu.no"));
         d.confirmar_directo = true;
         assert_eq!(
             valor(&filas(&d), Accion::Directo),
-            "Pulsa otra vez para empezar"
+            t!("capture.menu.directo_empezar")
         );
         d.directo = Some("En directo · 12:34".into());
         assert_eq!(
             valor(&filas(&d), Accion::Directo),
-            "Pulsa otra vez para parar"
+            t!("capture.menu.directo_parar")
         );
         d.confirmar_directo = false;
         assert_eq!(valor(&filas(&d), Accion::Directo), "En directo · 12:34");
@@ -591,10 +664,16 @@ mod tests {
     #[test]
     fn duraciones_con_nombre() {
         for f in filas_clip() {
-            assert_ne!(f.texto, "Clip", "{:?} sin texto propio", f.accion);
+            assert_ne!(
+                f.texto,
+                t!("capture.clip.otro"),
+                "{:?} sin texto propio",
+                f.accion
+            );
+            assert_eq!(f.icono, icono::DURACION);
         }
-        assert_eq!(titulo(Pagina::Clip), "Guardar clip");
-        assert_eq!(pie(Pagina::Principal), PIE);
+        assert_eq!(titulo(Pagina::Clip), t!("capture.menu.titulo_clip"));
+        assert_eq!(pie(Pagina::Principal), t!("capture.menu.pie"));
     }
 
     #[test]
