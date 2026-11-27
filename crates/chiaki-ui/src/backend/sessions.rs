@@ -555,7 +555,7 @@ pub fn map_disable_audio_video(
 /// Video-Profil aus den Settings je ps4/ps5 × local/remote
 /// (settings.video_profile_*_ps* kapseln resolution/fps/bitrate/codec).
 /// Bei `settings/window_type == Custom Resolution` überschreiben
-/// `custom_resolution_width/length` die Preset-Auflösung (geklemt 360p–4K,
+/// `custom_resolution_width/length` die Preset-Auflösung (geklemt 360p–1080p, Extra: PS5-Maximum;
 /// gerade Maße — [`apply_custom_resolution`]).
 pub fn video_profile_for(req: &ConnectRequest, settings: &Settings) -> chiaki_settings::settings::ConnectVideoProfile {
     let mut profile = match (req.ps5, req.link) {
@@ -569,7 +569,7 @@ pub fn video_profile_for(req: &ConnectRequest, settings: &Settings) -> chiaki_se
 }
 
 /// `settings/window_type == Custom Resolution` → width/height aus den
-/// Custom-Keys (geklemt 640×360..3840×2160, auf gerade Maße gerundet —
+/// Custom-Keys (geklemt 640×360..1920×1080 — Extra: mehr streamt die PS5 nicht —, auf gerade Maße gerundet —
 /// H.264/H.265 brauchen nichts Ungewöhnliches, die Konsole gerundet ebenfalls).
 /// fps/bitrate/codec bleiben aus der Preset-Gruppe (Bitrate-Override greift
 /// wie bisher über die video_profile_*-Getter).
@@ -577,8 +577,19 @@ fn apply_custom_resolution(settings: &Settings, profile: &mut chiaki_settings::s
     if settings.window_type() != chiaki_settings::settings::WindowType::CustomResolution {
         return;
     }
-    let width = settings.custom_resolution_width().clamp(640, 3840) as u32 & !1;
-    let height = settings.custom_resolution_height().clamp(360, 2160) as u32 & !1;
+    // Extra: la PS5 transmite como mucho 1920×1080 (chiaki-ng tampoco ofrece más y nada
+    // documenta otra cosa). Pedir 1440p o 4K no da más imagen; en pantallas grandes el sink amplía
+    // con RTX Video (NVIDIA) o VideoSR (AMD).
+    let pedido = (settings.custom_resolution_width(), settings.custom_resolution_height());
+    let width = pedido.0.clamp(640, 1920) as u32 & !1;
+    let height = pedido.1.clamp(360, 1080) as u32 & !1;
+    if pedido.0 > 1920 || pedido.1 > 1080 {
+        tracing::warn!(
+            "Resolución personalizada {}x{}: la PS5 transmite hasta 1920x1080, se pide {width}x{height}",
+            pedido.0,
+            pedido.1
+        );
+    }
     profile.width = width;
     profile.height = height;
 }
@@ -3005,11 +3016,15 @@ mod tests {
             "ungerade Maße werden gerade gemacht"
         );
 
-        // Klemmung 360p..4K.
+        // Klemmung 360p..1080p (Extra: la PS5 transmite como mucho 1920×1080).
         settings.set_custom_resolution_width(8000);
         settings.set_custom_resolution_height(200);
         let p = video_profile_for(&req, &settings);
-        assert_eq!((p.width, p.height), (3840, 360));
+        assert_eq!((p.width, p.height), (1920, 360));
+        settings.set_custom_resolution_width(3840);
+        settings.set_custom_resolution_height(2160);
+        let p = video_profile_for(&req, &settings);
+        assert_eq!((p.width, p.height), (1920, 1080), "4K se pide como 1080p");
 
         // Ohne Custom-Resolution bleibt das Preset (PS5 local = 1080p).
         settings.set_window_type(chiaki_settings::settings::WindowType::AdjustableResolution);
