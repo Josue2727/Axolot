@@ -708,6 +708,8 @@ pub(crate) struct SessionShared {
     /// Extra: etapa del stream de Xbox para las estaciones de la página (0 = no es Xbox; ver
     /// `backend::xbox::etapa`).
     pub xbox_etapa: std::sync::atomic::AtomicU8,
+    /// Extra: bandera del stream de Xbox para pedir un cuadro clave (ver `request_idr`).
+    pub xbox_clave: Mutex<Option<Arc<std::sync::atomic::AtomicBool>>>,
 }
 
 impl ActiveSession {
@@ -763,6 +765,10 @@ impl ActiveSession {
     pub fn request_idr(&self) {
         if let Some(Some(err)) = self.with_session(|session| session.request_idr().err()) {
             tracing::warn!("request_idr failed: {err}");
+        }
+        // Extra: Xbox — el hilo del stream manda el PLI y `videoKeyframeRequested`.
+        if let Some(clave) = lock(self.shared.xbox_clave.lock()).as_ref() {
+            clave.store(true, Ordering::Relaxed);
         }
     }
 
@@ -1138,6 +1144,7 @@ impl SessionManager {
             keyboard: Mutex::new(keyboard),
             detener: Mutex::new(None),
             xbox_etapa: std::sync::atomic::AtomicU8::new(0),
+            xbox_clave: Mutex::new(None),
         });
 
         let callbacks = Arc::new(BridgeCallbacks {

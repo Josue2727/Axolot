@@ -121,6 +121,9 @@ pub(crate) fn arrancar(
     shared
         .xbox_etapa
         .store(codigo(Etapa::Sesion), Ordering::Relaxed);
+    // `ActiveSession::request_idr` (menú o decodificador) pide el cuadro clave por acá.
+    *shared.xbox_clave.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(Arc::clone(&opciones.cuadro_clave));
     let hilo = std::thread::Builder::new()
         .name("xbox-stream".into())
         .spawn(move || {

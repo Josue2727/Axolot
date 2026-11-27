@@ -155,6 +155,8 @@ pub enum Fabricante {
 pub struct Datos {
     /// Hay una sesión con la consola (no en el modo de prueba).
     pub sesion: bool,
+    /// Es una Xbox: todavía sin control, micrófono ni reposo (Remote Play de Xbox en pruebas).
+    pub xbox: bool,
     pub mic: bool,
     pub zoom: ZoomMode,
     pub completa: bool,
@@ -201,6 +203,13 @@ fn interruptor(v: bool) -> EstadoFila {
 fn sin_consola() -> (String, EstadoFila) {
     (
         t!("stream.menu.no_console").to_owned(),
+        EstadoFila::NoDisponible,
+    )
+}
+
+fn no_en_xbox() -> (String, EstadoFila) {
+    (
+        t!("stream.menu.not_on_xbox").to_owned(),
         EstadoFila::NoDisponible,
     )
 }
@@ -339,13 +348,15 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             sin_consola()
         }
     };
+    // Botones de la consola: con una Xbox llegan con el control (fase 3).
+    let botones = || if d.xbox { no_en_xbox() } else { consola() };
     let mut v = vec![
         fila(
             Accion::BotonPs,
             Grupo::Consola,
             paths::CONSOLE,
             t!("stream.menu.ps_button"),
-            consola(),
+            botones(),
             "",
             false,
         ),
@@ -354,7 +365,7 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             Grupo::Consola,
             paths::POINTER,
             t!("stream.menu.touchpad"),
-            consola(),
+            botones(),
             "",
             false,
         ),
@@ -369,6 +380,8 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             t!("stream.menu.microphone"),
             if !d.sesion {
                 sin_consola()
+            } else if d.xbox {
+                no_en_xbox()
             } else if d.mic {
                 (t!("stream.menu.mic_on").to_owned(), EstadoFila::Encendida)
             } else {
@@ -480,6 +493,8 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
     };
     let reposo = if !d.sesion {
         sin_consola()
+    } else if d.xbox {
+        no_en_xbox()
     } else if d.confirmar == Some(Accion::Reposo) {
         (
             t!("stream.menu.press_again").to_owned(),
@@ -796,6 +811,7 @@ pub(super) fn datos(s: &StreamUiState) -> Datos {
     let (fluidez_estado, fluidez_fps) = gpu.map(|g| g.fluidez()).unwrap_or_default();
     Datos {
         sesion,
+        xbox: matches!(s.host_id, crate::backend::HostId::Xbox { .. }),
         mic: s.mic_unmuted,
         zoom: s.zoom,
         completa: s.menu.completa,
@@ -1310,6 +1326,7 @@ mod tests {
     fn datos() -> Datos {
         Datos {
             sesion: true,
+            xbox: false,
             mic: false,
             zoom: ZoomMode::Fit,
             completa: false,
@@ -1329,6 +1346,34 @@ mod tests {
             streamer: false,
             confirmar: None,
         }
+    }
+
+    #[test]
+    fn con_xbox_solo_lo_que_funciona() {
+        let d = Datos {
+            xbox: true,
+            ..datos()
+        };
+        let f = filas(&d);
+        for a in [
+            Accion::BotonPs,
+            Accion::PanelTactil,
+            Accion::Microfono,
+            Accion::Reposo,
+        ] {
+            let x = fila(&f, a);
+            assert_eq!(x.estado, EstadoFila::NoDisponible, "{a:?}");
+            assert_eq!(x.valor, t!("stream.menu.not_on_xbox"), "{a:?}");
+        }
+        // Pedir un cuadro completo y desconectar sí funcionan con la Xbox.
+        assert_eq!(
+            fila(&f, Accion::RefrescarImagen).estado,
+            EstadoFila::Comando
+        );
+        assert_ne!(
+            fila(&f, Accion::Desconectar).estado,
+            EstadoFila::NoDisponible
+        );
     }
 
     fn fila(f: &[Fila], a: Accion) -> Fila {
