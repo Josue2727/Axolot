@@ -206,17 +206,17 @@ fn cada_copia_es_el_fotograma_que_toca() {
         indices.insert(subresource);
         // SAFETY: la textura del decodificador vive hasta el siguiente decode.
         let src = unsafe { ID3D11Texture2D::from_raw_borrowed(&texture) }.unwrap();
-        // Como el sink: la textura propia mide lo que la superficie del decodificador (FFmpeg
-        // la alinea, p. ej. 180 → 192 filas).
+        // Como el sink: la textura propia mide lo que el video (180 filas), no la superficie
+        // del decodificador, que FFmpeg alinea (192): se copia solo la parte visible.
         let dst = dst.get_or_insert_with(|| {
             let mut d = D3D11_TEXTURE2D_DESC::default();
             // SAFETY: textura viva.
             unsafe { src.GetDesc(&mut d) };
             eprintln!(
-                "superficie del decodificador: {}×{} (arreglo de {})",
-                d.Width, d.Height, d.ArraySize
+                "superficie del decodificador: {}×{} (arreglo de {}); video {}×{}",
+                d.Width, d.Height, d.ArraySize, f.width, f.height
             );
-            sys::create_nv12_texture(&dev, d.Width, d.Height).unwrap()
+            sys::create_nv12_texture(&dev, f.width, f.height).unwrap()
         });
         // SAFETY: mismo dispositivo; este hilo es el único que usa el contexto.
         unsafe { sys::copy_d3d11_nv12(&ctx, src, subresource, &dst.texture) };
