@@ -17,6 +17,8 @@
 #![deny(unsafe_code)]
 
 pub mod atajos;
+// Extra: batería de los mandos (DualSense y SDL3).
+pub mod bateria;
 pub mod dualsense;
 pub mod gamepad;
 pub mod keyboard;
