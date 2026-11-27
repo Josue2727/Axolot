@@ -14,8 +14,6 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-pub const CARPETA: &str = r"D:\Videos\OBS\TikTok";
-pub const CARPETA_YOUTUBE: &str = r"D:\Videos\OBS\YouTube";
 const ANCHO: u32 = 1080;
 const ALTO: u32 = 1920;
 /// Nitidez al ampliar (filtro `cas` de ffmpeg, 0–1).
@@ -78,6 +76,15 @@ impl Audio {
 
 /// ffmpeg del PATH o el que traen ShareX / File Converter.
 pub fn ffmpeg() -> Option<PathBuf> {
+    // Junto al exe primero (la versión portátil puede traerlo), luego el PATH y programas
+    // conocidos que lo instalan.
+    let junto = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(|d| d.join("ffmpeg.exe")))
+        .filter(|f| f.is_file());
+    if junto.is_some() {
+        return junto;
+    }
     let en_path = std::env::var_os("PATH").and_then(|p| {
         std::env::split_paths(&p)
             .map(|d| d.join("ffmpeg.exe"))
@@ -140,7 +147,7 @@ impl Destino {
     }
 
     /// H.264 con la Radeon (AMF) o con libx264. YouTube pide unos 24 Mb/s a 1440p60.
-    fn video(self, hardware: bool) -> &'static [&'static str] {
+    pub(crate) fn video(self, hardware: bool) -> &'static [&'static str] {
         match (self, hardware) {
             (Destino::Vertical(_), true) => &[
                 "-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak", "-b:v", "16M",
@@ -161,10 +168,11 @@ impl Destino {
         }
     }
 
-    pub fn carpeta(self) -> &'static str {
+    /// Carpeta de salida (ver [`crate::carpetas`]).
+    pub fn carpeta(self) -> PathBuf {
         match self {
-            Destino::Vertical(_) => CARPETA,
-            Destino::Youtube => CARPETA_YOUTUBE,
+            Destino::Vertical(_) => crate::carpetas::tiktok(),
+            Destino::Youtube => crate::carpetas::youtube(),
         }
     }
 
@@ -277,37 +285,40 @@ pub fn argumentos_para(
     for x in d.video(hardware) {
         s(x);
     }
-    for x in [
-        "-profile:v",
-        "high",
-        "-g",
-        "120",
-        "-colorspace",
-        "bt709",
-        "-color_primaries",
-        "bt709",
-        "-color_trc",
-        "bt709",
-        "-color_range",
-        "tv",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-ar",
-        "48000",
-        "-map_metadata",
-        "-1",
-        "-movflags",
-        "+faststart",
-    ] {
+    for x in SALIDA_COMUN {
         s(x);
     }
     v.push(salida.into());
     v
 }
 
-/// `D:\Videos\OBS\TikTok\<nombre> vertical.mp4`.
+/// Opciones de salida comunes a las versiones para redes (tras el codificador de video).
+pub(crate) const SALIDA_COMUN: [&str; 22] = [
+    "-profile:v",
+    "high",
+    "-g",
+    "120",
+    "-colorspace",
+    "bt709",
+    "-color_primaries",
+    "bt709",
+    "-color_trc",
+    "bt709",
+    "-color_range",
+    "tv",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ar",
+    "48000",
+    "-map_metadata",
+    "-1",
+    "-movflags",
+    "+faststart",
+];
+
+/// `<carpeta>\<nombre> vertical.mp4`.
 pub fn salida_para(entrada: &Path, carpeta: &Path) -> PathBuf {
     salida_de(entrada, carpeta, "vertical")
 }
@@ -381,14 +392,7 @@ pub fn convertir_para(
     en_silencio: bool,
     subtitulos: Option<&Path>,
 ) -> Result<PathBuf, String> {
-    convertir_en(
-        entrada,
-        d,
-        a,
-        en_silencio,
-        subtitulos,
-        Path::new(d.carpeta()),
-    )
+    convertir_en(entrada, d, a, en_silencio, subtitulos, &d.carpeta())
 }
 
 fn convertir_en(
@@ -562,10 +566,10 @@ mod tests {
     #[test]
     fn version_para_youtube() {
         let ent = Path::new(r"D:\v\Clip AV1_1 (reacción).mp4");
-        let sal = salida_de(ent, Path::new(CARPETA_YOUTUBE), Destino::Youtube.sufijo());
+        let sal = salida_de(ent, Path::new(r"D:\YouTube"), Destino::Youtube.sufijo());
         assert_eq!(
             sal,
-            Path::new(r"D:\Videos\OBS\YouTube\Clip AV1_1 (reacción) youtube.mp4")
+            Path::new(r"D:\YouTube\Clip AV1_1 (reacción) youtube.mp4")
         );
         let hw = texto(&argumentos_para(
             ent,
@@ -593,7 +597,10 @@ mod tests {
             None,
         ));
         assert!(sw.contains("-c:v libx264") && sw.contains("-crf 17"));
-        assert_eq!(Destino::Vertical(Encuadre::Recorte).carpeta(), CARPETA);
+        assert!(Destino::Vertical(Encuadre::Recorte)
+            .carpeta()
+            .ends_with("TikTok"));
+        assert!(Destino::Youtube.carpeta().ends_with("YouTube"));
     }
 
     /// Convierte un clip real (`CHIAKI_CLIP`) a vertical y YouTube en `CHIAKI_SALIDA`.
