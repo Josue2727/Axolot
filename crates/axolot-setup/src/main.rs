@@ -5,18 +5,21 @@
 //! ```text
 //! axolot-setup.exe                         instalar (con diálogos)
 //! axolot-setup.exe --silencioso [--destino DIR] [--escritorio] [--sin-accesos] [--sin-registro]
+//!                  [--con-obs]                (también OBS Studio con winget; código 3 si falla)
 //! desinstalar.exe --desinstalar [--silencioso] [--borrar-datos] [--destino DIR]
 //! axolot-setup.exe --empaquetar CARPETA --salida axolot-setup-X.exe   (para la release)
 //! ```
 //!
 //! El paquete va pegado al final del exe (ver [`paquete`]); el desinstalador es este mismo
-//! programa sin el paquete. Los detalles de los errores van en inglés; el resto, en el idioma de
-//! Windows (con las traducciones de Axolot).
+//! programa sin el paquete. Si OBS Studio no está, ofrece instalarlo también (ver [`obs`]). Los
+//! detalles de los errores van en inglés; el resto, en el idioma de Windows (con las traducciones
+//! de Axolot).
 
 #![windows_subsystem = "windows"]
 
 mod dialogo;
 mod instalar;
+mod obs;
 mod paquete;
 mod sistema;
 
@@ -30,6 +33,8 @@ use windows::Win32::UI::WindowsAndMessaging::IDCANCEL;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const BOTON_SI: i32 = 100;
 const BOTON_ABRIR: i32 = 101;
+const BOTON_CON_OBS: i32 = 102;
+const BOTON_DESCARGA: i32 = 103;
 
 #[derive(Debug, Default, PartialEq)]
 struct Opciones {
@@ -40,6 +45,7 @@ struct Opciones {
     sin_accesos: bool,
     sin_registro: bool,
     borrar_datos: bool,
+    con_obs: bool,
     empaquetar: Option<PathBuf>,
     salida: Option<PathBuf>,
 }
@@ -60,6 +66,7 @@ fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
             "--sin-accesos" | "--no-shortcuts" => o.sin_accesos = true,
             "--sin-registro" | "--no-registry" => o.sin_registro = true,
             "--borrar-datos" | "--delete-data" => o.borrar_datos = true,
+            "--con-obs" | "--with-obs" => o.con_obs = true,
             "--destino" | "--dir" => o.destino = Some(valor("--destino")?),
             "--empaquetar" | "--pack" => o.empaquetar = Some(valor("--empaquetar")?),
             "--salida" | "--out" => o.salida = Some(valor("--salida")?),
@@ -219,7 +226,23 @@ fn instalar(o: &Opciones) -> i32 {
                         ""
                     }
                 );
-                0
+                if !o.con_obs {
+                    0
+                } else if obs::instalado() {
+                    println!("axolot-setup: OBS Studio is already installed");
+                    0
+                } else {
+                    match obs::instalar() {
+                        Ok(()) => {
+                            println!("axolot-setup: OBS Studio installed");
+                            0
+                        }
+                        Err(e) => {
+                            eprintln!("axolot-setup: OBS Studio was not installed: {e}");
+                            3
+                        }
+                    }
+                }
             }
             Err(e) => fallo(o, "", &e),
         };
@@ -233,19 +256,37 @@ fn instalar(o: &Opciones) -> i32 {
             .unwrap_or(false);
     let titulo = titulo();
     let carpeta = destino.display().to_string();
+    // Sin OBS: dos enlaces grandes, «Instalar Axolot» y «Instalar Axolot y OBS Studio».
+    let ofrecer_obs = !obs::instalado();
+    let con_obs_texto = format!(
+        "{}\n{}",
+        t!("setup.install_with_obs"),
+        t!("setup.install_with_obs_note")
+    );
+    let con_obs_botones = [
+        (BOTON_SI, t!("setup.install_only")),
+        (BOTON_CON_OBS, con_obs_texto.as_str()),
+    ];
+    let solo_boton = [(BOTON_SI, t!("setup.install"))];
     let r = dialogo::mostrar(&Dialogo {
         titulo: &titulo,
         encabezado: t!("setup.install_heading"),
         cuerpo: &t!("setup.install_body", folder = carpeta),
         icono: Icono::App,
-        botones: &[(BOTON_SI, t!("setup.install"))],
+        botones: if ofrecer_obs {
+            &con_obs_botones
+        } else {
+            &solo_boton
+        },
+        enlaces: ofrecer_obs,
         cancelar: true,
         por_defecto: BOTON_SI,
         casilla: Some((t!("setup.desktop"), con_escritorio)),
     });
-    if r.boton != BOTON_SI {
+    if r.boton != BOTON_SI && r.boton != BOTON_CON_OBS {
         return 1;
     }
+    let con_obs = r.boton == BOTON_CON_OBS;
     let escritorio = r.casilla;
     let (exe2, destino2) = (exe.clone(), destino.clone());
     let opciones = Opciones {
@@ -257,15 +298,21 @@ fn instalar(o: &Opciones) -> i32 {
         &titulo,
         t!("setup.installing_heading"),
         &t!("setup.installing_body", folder = carpeta),
+        false,
         move |a| instalar_todo(&exe2, &destino2, &opciones, Some(escritorio), Some(a)),
     );
     match resultado {
         Ok(en_uso) => {
+            let obs_listo = con_obs && instalar_obs(&titulo);
             let mut cuerpo = if escritorio && !o.sin_accesos {
                 t!("setup.done_body_desktop").to_owned()
             } else {
                 t!("setup.done_body").to_owned()
             };
+            if obs_listo {
+                cuerpo.push_str("\n\n");
+                cuerpo.push_str(t!("setup.obs_done"));
+            }
             if en_uso {
                 cuerpo.push_str("\n\n");
                 cuerpo.push_str(t!("setup.was_open"));
@@ -279,6 +326,7 @@ fn instalar(o: &Opciones) -> i32 {
                     (BOTON_ABRIR, t!("setup.open")),
                     (IDCANCEL.0, t!("setup.close")),
                 ],
+                enlaces: false,
                 cancelar: false,
                 por_defecto: BOTON_ABRIR,
                 casilla: None,
@@ -290,6 +338,39 @@ fn instalar(o: &Opciones) -> i32 {
         }
         Err(e) => fallo(o, t!("setup.failed_heading"), &e),
     }
+}
+
+/// Instala OBS Studio con su diálogo de espera. Si no se puede, lo explica y ofrece la página
+/// oficial. Devuelve si quedó instalado.
+fn instalar_obs(titulo: &str) -> bool {
+    let r = dialogo::con_avance(
+        titulo,
+        t!("setup.installing_obs_heading"),
+        t!("setup.installing_obs_body"),
+        true,
+        |_| obs::instalar(),
+    );
+    let Err(detalle) = r else {
+        return true;
+    };
+    let r = dialogo::mostrar(&Dialogo {
+        titulo,
+        encabezado: t!("setup.obs_failed_heading"),
+        cuerpo: &t!("setup.obs_failed_body", detail = detalle),
+        icono: Icono::Aviso,
+        botones: &[
+            (BOTON_DESCARGA, t!("setup.obs_download")),
+            (IDCANCEL.0, t!("setup.obs_skip")),
+        ],
+        enlaces: false,
+        cancelar: false,
+        por_defecto: BOTON_DESCARGA,
+        casilla: None,
+    });
+    if r.boton == BOTON_DESCARGA {
+        obs::abrir_descarga();
+    }
+    false
 }
 
 /// Error: diálogo (o consola en modo silencioso). Devuelve el código de salida.
@@ -343,6 +424,7 @@ fn desinstalar(o: &Opciones) -> i32 {
             cuerpo: &t!("setup.uninstall_body", folder = carpeta),
             icono: Icono::Aviso,
             botones: &[(BOTON_SI, t!("setup.uninstall"))],
+            enlaces: false,
             cancelar: true,
             por_defecto: IDCANCEL.0,
             casilla: Some((t!("setup.delete_data"), borrar_datos)),
@@ -363,6 +445,7 @@ fn desinstalar(o: &Opciones) -> i32 {
             cuerpo: t!("setup.close_axolot_body"),
             icono: Icono::Aviso,
             botones: &[(BOTON_SI, t!("setup.retry"))],
+            enlaces: false,
             cancelar: true,
             por_defecto: BOTON_SI,
             casilla: None,
@@ -437,6 +520,8 @@ mod tests {
         assert_eq!(o.destino.as_deref(), Some(Path::new("C:\\x")));
         let o = leer_opciones(&args("--desinstalar --borrar-datos")).unwrap();
         assert!(o.desinstalar && o.borrar_datos);
+        let o = leer_opciones(&args("--silencioso --con-obs")).unwrap();
+        assert!(o.silencioso && o.con_obs);
         assert!(leer_opciones(&args("--destino")).is_err());
         assert!(leer_opciones(&args("--rara")).is_err());
     }
@@ -450,6 +535,8 @@ mod tests {
                 t!("setup.install_heading"),
                 t!("setup.uninstall"),
                 t!("setup.shortcut"),
+                t!("setup.install_with_obs"),
+                t!("setup.obs_download"),
             ] {
                 assert!(!clave.starts_with("setup."), "{idioma}: {clave}");
             }
