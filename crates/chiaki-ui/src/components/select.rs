@@ -117,6 +117,18 @@ impl Select {
     }
 }
 
+/// Extra: la opción vecina de `actual` (`paso` = −1 o +1), sin dar la vuelta. `None` si no hay
+/// otra en esa dirección.
+pub(crate) fn vecina(valores: &[SharedString], actual: Option<&str>, paso: i32) -> Option<SharedString> {
+    let i = actual.and_then(|a| valores.iter().position(|v| AsRef::<str>::as_ref(v) == a));
+    let j = match (i, paso) {
+        (None, _) => 0,
+        (Some(i), p) if p < 0 => i.checked_sub(1)?,
+        (Some(i), _) => i + 1,
+    };
+    valores.get(j).filter(|v| Some(AsRef::<str>::as_ref(*v)) != actual).cloned()
+}
+
 impl RenderOnce for Select {
     fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
         let label = self.label_of();
@@ -124,7 +136,12 @@ impl RenderOnce for Select {
         let open = self.open && !self.disabled;
         let on_open_change = self.on_open_change;
         let on_open_change_trigger = on_open_change.clone();
+        let on_open_change_teclas = on_open_change.clone();
         let on_select = self.on_select;
+        let on_select_teclas = on_select.clone();
+        let valores: Vec<SharedString> = self.options.iter().map(|o| o.value.clone()).collect();
+        let elegido_teclas = self.selected.clone();
+        let con_foco_propio = self.focus.is_some();
         let options = self.options;
 
         div()
@@ -162,6 +179,37 @@ impl RenderOnce for Select {
                             .on_click(move |_, window, cx| {
                                 if let Some(cb) = on_open_change_trigger.as_ref() {
                                     cb(!open, window, cx);
+                                }
+                            })
+                    })
+                    // Extra: con el teclado o el mando. Enter abre y cierra la lista; ← y →
+                    // cambian de opción sin abrirla (↑ y ↓ también, con la lista abierta);
+                    // Esc la cierra.
+                    .when(!self.disabled && !con_foco_propio, |el| {
+                        el.tab_index(0)
+                            .focus(move |s| s.border_2().border_color(theme::accent()))
+                            .on_key_down(move |ev: &gpui::KeyDownEvent, window, cx| {
+                                let paso = match ev.keystroke.key.as_str() {
+                                    "left" => -1,
+                                    "right" => 1,
+                                    "up" if open => -1,
+                                    "down" if open => 1,
+                                    "escape" if open => {
+                                        if let Some(cb) = on_open_change_teclas.as_ref() {
+                                            cb(false, window, cx);
+                                        }
+                                        cx.stop_propagation();
+                                        return;
+                                    }
+                                    _ => return,
+                                };
+                                cx.stop_propagation();
+                                let actual = elegido_teclas.as_ref().map(AsRef::<str>::as_ref);
+                                if let (Some(v), Some(cb)) =
+                                    (vecina(&valores, actual, paso), on_select_teclas.as_ref())
+                                {
+                                    cb(&v, window, cx);
+                                    window.refresh();
                                 }
                             })
                     })
@@ -304,6 +352,19 @@ mod tests {
 
     fn abierto(vcx: &mut VisualTestContext, host: &Entity<Host>) -> bool {
         vcx.update(|_, cx| host.read(cx).open)
+    }
+
+    #[test]
+    fn opcion_vecina_sin_dar_la_vuelta() {
+        let v: Vec<SharedString> = ["a", "b", "c"].into_iter().map(SharedString::from).collect();
+        assert_eq!(vecina(&v, Some("b"), 1).map(|s| s.to_string()).as_deref(), Some("c"));
+        assert_eq!(vecina(&v, Some("b"), -1).map(|s| s.to_string()).as_deref(), Some("a"));
+        assert_eq!(vecina(&v, Some("c"), 1), None);
+        assert_eq!(vecina(&v, Some("a"), -1), None);
+        // Sin valor elegido (o uno que ya no está), la primera.
+        assert_eq!(vecina(&v, None, 1).map(|s| s.to_string()).as_deref(), Some("a"));
+        assert_eq!(vecina(&v, Some("x"), -1).map(|s| s.to_string()).as_deref(), Some("a"));
+        assert_eq!(vecina(&[], Some("a"), 1), None);
     }
 
     #[gpui::test]
