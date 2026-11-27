@@ -45,16 +45,13 @@ use super::mando::Mando;
 use super::menu::{self, Accion, EstadoMando, Menu, TeclaMenu};
 use super::pantalla::{Aviso, Pantalla};
 use super::{Compartido, EstadoVideo, audio, bloquear, foto, video};
+use chiaki_i18n::t;
 use chiaki_plus::grabacion::{self, Grabacion};
 use chiaki_plus::presencia::Presencia;
 
 /// Clase y título casan con `chiaki_plus::obs::ESCENA_CAPTURADORA` (OBS captura esta ventana).
 const CLASE: PCWSTR = w!("ChiakiCaptura");
 const TITULO: &str = "PS5 por capturadora";
-const AYUDA: &str = "Tab o Select + RB: menú · F9 clip · F12 captura · F11 pantalla completa · \
-                     + − volumen · Ctrl+Q salir";
-/// Lo que ven los espectadores (Discord, grabación) en modo streamer cuando no hay imagen.
-const ESPERA: &str = "Volvemos enseguida\nLa partida sigue en un momento";
 /// Sin fotogramas durante este tiempo = sin señal HDMI.
 const SIN_SENAL: Duration = Duration::from_millis(1500);
 /// Negro continuo durante este tiempo = probablemente HDCP activo en la PS5.
@@ -293,12 +290,13 @@ struct Config {
 
 const APERTURAS_CON_AYUDA: u64 = 3;
 
-/// Niveles de nitidez AMD FidelityFX CAS (F5): nombre e intensidad (`None` = apagada).
+/// Niveles de nitidez AMD FidelityFX CAS (F5): clave del nombre (se traduce al mostrarlo) e
+/// intensidad (`None` = apagada).
 const NITIDEZ: [(&str, Option<f32>); 4] = [
-    ("Apagada", None),
-    ("Suave", Some(0.0)),
-    ("Media", Some(0.5)),
-    ("Fuerte", Some(1.0)),
+    ("capture.nitidez.apagada", None),
+    ("capture.nitidez.suave", Some(0.0)),
+    ("capture.nitidez.media", Some(0.5)),
+    ("capture.nitidez.fuerte", Some(1.0)),
 ];
 /// Nivel con el que empieza: se nota sin exagerar.
 const NITIDEZ_INICIAL: u8 = 2;
@@ -482,24 +480,17 @@ fn aviso_de_estado(
         })
     };
     match estado {
-        EstadoVideo::Buscando => centro("Buscando la capturadora…".into()),
-        EstadoVideo::SinCapturadora => centro(
-            "No encuentro la capturadora\nConéctala a un USB 3.0 de la placa (atrás, azul o rojo)"
-                .into(),
-        ),
-        EstadoVideo::Abriendo(n) => centro(format!("Abriendo «{n}»…")),
-        EstadoVideo::Error(e) => centro(format!("La capturadora falló: {e}\nReintentando…")),
+        EstadoVideo::Buscando => centro(t!("capture.senal.buscando").into()),
+        EstadoVideo::SinCapturadora => centro(t!("capture.senal.sin_capturadora").into()),
+        EstadoVideo::Abriendo(n) => centro(t!("capture.senal.abriendo", nombre = n)),
+        EstadoVideo::Error(e) => centro(t!("capture.senal.error", error = e)),
         EstadoVideo::Capturando { modo, .. } => {
             let referencia = ultimo.unwrap_or(desde_captura).max(desde_captura);
             if ahora.duration_since(referencia) >= SIN_SENAL {
-                centro(
-                    "Sin señal de la PS5\nEnciéndela con el botón PS del control y revisa el cable HDMI"
-                        .into(),
-                )
+                centro(t!("capture.senal.sin_senal").into())
             } else if negro_desde.is_some_and(|t| ahora.duration_since(t) >= NEGRO_HDCP) {
                 Some(Aviso {
-                    texto: "¿Todo negro? En la PS5: Ajustes → Sistema → HDMI → desactiva «Habilitar HDCP»"
-                        .into(),
+                    texto: t!("capture.senal.hdcp").into(),
                     centrado: false,
                 })
             } else if ahora.duration_since(desde_captura) < CONSEJO_USB {
@@ -628,7 +619,6 @@ fn carpeta_grabaciones(grabar: Option<&Grabacion>) -> std::path::PathBuf {
 
 /// Valor de la fila «Fluidez AMD»: apagada, «30 → 60 fps», o por qué no está.
 fn texto_fluidez(activa: bool, f: Option<&Fluidez>, no: Option<&str>) -> String {
-    use chiaki_i18n::t;
     match (activa, f, no) {
         (_, _, Some(_)) => t!("capture.fluidez.no_disponible").to_owned(),
         (true, Some(f), None) => match f.fps() {
@@ -664,7 +654,7 @@ fn datos_menu(
         streamer,
         mando: mando.map_or(EstadoMando::Apagado, Mando::estado),
         colores: formato::nombre_color(m, r).to_string(),
-        nitidez: NITIDEZ[usize::from(cfg.nitidez)].0.to_owned(),
+        nitidez: chiaki_i18n::t(NITIDEZ[usize::from(cfg.nitidez)].0).to_owned(),
         fluidez,
         silencio: cfg.silencio,
         volumen: cfg.volumen,
@@ -696,10 +686,10 @@ fn duracion(d: Duration) -> String {
 /// Línea de la grabación para las estadísticas.
 fn linea_grabacion(grabando: Option<bool>, grabado: Option<Duration>) -> String {
     match (grabando, grabado) {
-        (Some(true), Some(d)) => format!("Grabando {}", duracion(d)),
-        (Some(true), None) => "Grabando".into(),
-        (Some(false), _) => "Sin grabar".into(),
-        (None, _) => "Grabación: …".into(),
+        (Some(true), Some(d)) => t!("capture.stats.grabando_tiempo", tiempo = duracion(d)),
+        (Some(true), None) => t!("capture.stats.grabando").into(),
+        (Some(false), _) => t!("capture.stats.sin_grabar").into(),
+        (None, _) => t!("capture.stats.grabacion_desconocida").into(),
     }
 }
 
@@ -717,13 +707,15 @@ fn texto_stats(m: &Medidas) -> String {
         0.0
     };
     let mut l = vec![
-        format!(
-            "{:.0} fps en pantalla · {:.1} ms de retraso",
-            fps(m.mostrados),
-            ms
-        )
-        .replace('.', ","),
-        format!("{:.0} fps desde la capturadora", fps(m.capturados)),
+        t!(
+            "capture.stats.pantalla",
+            fps = format!("{:.0}", fps(m.mostrados)),
+            ms = format!("{ms:.1}")
+        ),
+        t!(
+            "capture.stats.capturadora",
+            fps = format!("{:.0}", fps(m.capturados))
+        ),
     ];
     if let Some(t) = m.modo {
         l.push(t.to_owned());
@@ -731,14 +723,14 @@ fn texto_stats(m: &Medidas) -> String {
     if let Some(g) = &m.grabacion {
         l.push(g.clone());
     }
-    l.push(format!(
-        "Mando → PS5: {}",
-        match m.mando {
-            EstadoMando::Apagado => "apagado",
-            EstadoMando::Esperando => "pulsa un botón",
-            EstadoMando::Conectando => "conectando…",
-            EstadoMando::Conectado => "conectado",
-            EstadoMando::Pausado => "desconectado",
+    l.push(t!(
+        "capture.stats.mando",
+        estado = match m.mando {
+            EstadoMando::Apagado => t!("capture.stats.mando_apagado"),
+            EstadoMando::Esperando => t!("capture.stats.mando_esperando"),
+            EstadoMando::Conectando => t!("capture.stats.mando_conectando"),
+            EstadoMando::Conectado => t!("capture.stats.mando_conectado"),
+            EstadoMando::Pausado => t!("capture.stats.mando_pausado"),
         }
     ));
     l.join("\n")
@@ -813,7 +805,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     if !cfg.limpio && cfg.aperturas < APERTURAS_CON_AYUDA {
         temporal = Some((
             Aviso {
-                texto: AYUDA.into(),
+                texto: t!("capture.aviso.ayuda").into(),
                 centrado: false,
             },
             inicio + Duration::from_secs(5),
@@ -994,7 +986,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 // F9: pregunta cuántos segundos; F9 otra vez (o Enter) guarda lo elegido.
                 Accion::Clip => match (grabar, menu_rapido.duracion_elegida()) {
                     (None, _) => {
-                        toast = Some("Clips desactivados en la prueba".to_owned());
+                        toast = Some(t!("capture.aviso.clips_prueba").to_owned());
                         menu_rapido.cerrar();
                     }
                     (Some(g), Some(s)) => {
@@ -1015,7 +1007,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         pausa.manual();
                         g.alternar_grabacion();
                     }
-                    None => toast = Some("Grabación desactivada en la prueba".to_owned()),
+                    None => toast = Some(t!("capture.aviso.grabacion_prueba").to_owned()),
                 },
                 Accion::Directo => match grabar {
                     Some(g) => {
@@ -1025,9 +1017,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             g.alternar_directo();
                             toast = Some(
                                 if en_marcha {
-                                    "Parando el directo…"
+                                    t!("capture.aviso.directo_parando")
                                 } else {
-                                    "Empezando el directo con OBS…"
+                                    t!("capture.aviso.directo_empezando")
                                 }
                                 .to_owned(),
                             );
@@ -1035,50 +1027,46 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             confirmar_directo = Some(Instant::now());
                             toast = Some(
                                 if en_marcha {
-                                    "Pulsa otra vez para parar el directo"
+                                    t!("capture.aviso.directo_confirmar_parar")
                                 } else {
-                                    "Pulsa otra vez para empezar el directo: sale lo que se ve \
-                                     aquí, sin el menú ni los avisos"
+                                    t!("capture.aviso.directo_confirmar_empezar")
                                 }
                                 .to_owned(),
                             );
                         }
                     }
-                    None => toast = Some("Directo desactivado en la prueba".to_owned()),
+                    None => toast = Some(t!("capture.aviso.directo_prueba").to_owned()),
                 },
                 Accion::Grabaciones => {
                     let carpeta = carpeta_grabaciones(grabar);
                     toast = Some(match grabacion::abrir_carpeta(&carpeta) {
-                        Ok(()) => format!(
-                            "Abro {}: partida y clips aquí; TikTok y YouTube en las carpetas de al lado",
-                            carpeta.display()
-                        ),
+                        Ok(()) => t!("capture.aviso.grabaciones", carpeta = carpeta.display()),
                         Err(e) => {
                             tracing::warn!("captura: no pude abrir {}: {e}", carpeta.display());
-                            format!("No pude abrir {}", carpeta.display())
+                            t!(
+                                "capture.aviso.grabaciones_error",
+                                carpeta = carpeta.display()
+                            )
                         }
                     });
                 }
                 Accion::Streamer => {
                     streamer = !streamer;
                     guardar_streamer(streamer);
-                    toast = Some(if streamer {
-                        "Modo streamer: si se va la señal, en Discord y en la grabación sale \
-                         «Volvemos enseguida». El menú y los avisos solo los ves tú"
-                            .to_owned()
-                    } else {
-                        "Modo streamer desactivado".to_owned()
-                    });
+                    toast = Some(
+                        if streamer {
+                            t!("capture.aviso.streamer_activado")
+                        } else {
+                            t!("capture.aviso.streamer_desactivado")
+                        }
+                        .to_owned(),
+                    );
                 }
                 Accion::Mando => match mando.as_ref() {
-                    None => toast = Some("El mando no se usa en la prueba".to_owned()),
+                    None => toast = Some(t!("capture.aviso.mando_prueba").to_owned()),
                     Some(m) => match m.estado() {
                         EstadoMando::Apagado => {
-                            toast = Some(
-                                "Actívalo en chiaki: Ajustes → Controller → «Mando del PC con \
-                                 la capturadora»"
-                                    .to_owned(),
-                            )
+                            toast = Some(t!("capture.aviso.mando_activar").to_owned())
                         }
                         EstadoMando::Conectado | EstadoMando::Conectando => m.desconectar(),
                         EstadoMando::Esperando | EstadoMando::Pausado => m.conectar(),
@@ -1088,9 +1076,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     cfg.color = (cfg.color + 1) % COLORES.len();
                     guardar_config(&cfg);
                     let (m, r) = COLORES[cfg.color];
-                    toast = Some(format!(
-                        "Colores: {} (F2 para cambiar)",
-                        formato::nombre_color(m, r)
+                    toast = Some(t!(
+                        "capture.colores.aviso",
+                        nombre = formato::nombre_color(m, r)
                     ));
                 }
                 Accion::Nitidez | Accion::NitidezMas | Accion::NitidezMenos => {
@@ -1098,7 +1086,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     let (nombre, valor) = NITIDEZ[usize::from(cfg.nitidez)];
                     pantalla.gpu.nitidez = valor;
                     guardar_config(&cfg);
-                    toast = Some(format!("Nitidez AMD (CAS): {nombre} · F5 para cambiar"));
+                    toast = Some(t!("capture.nitidez.aviso", nivel = chiaki_i18n::t(nombre)));
                 }
                 Accion::Fluidez => {
                     cfg.fluidez = !cfg.fluidez;
@@ -1107,8 +1095,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             Ok(f) => {
                                 fluidez = Some(f);
                                 fluidez_no = None;
-                                toast =
-                                    Some(chiaki_i18n::t!("capture.fluidez.encendida").to_owned());
+                                toast = Some(t!("capture.fluidez.encendida").to_owned());
                             }
                             Err(e) => {
                                 cfg.fluidez = false;
@@ -1119,7 +1106,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     } else {
                         fluidez = None;
                         pantalla.gpu.fuente_rgb = None;
-                        toast = Some(chiaki_i18n::t!("capture.fluidez.apagada_aviso").to_owned());
+                        toast = Some(t!("capture.fluidez.apagada_aviso").to_owned());
                     }
                     guardar_config(&cfg);
                 }
@@ -1127,11 +1114,14 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     cfg.silencio = !cfg.silencio;
                     c.silencio.store(cfg.silencio, Ordering::Relaxed);
                     guardar_config(&cfg);
-                    toast = Some(if cfg.silencio {
-                        "Audio silenciado (M)".into()
-                    } else {
-                        "Audio activado (M)".into()
-                    });
+                    toast = Some(
+                        if cfg.silencio {
+                            t!("capture.aviso.audio_silenciado")
+                        } else {
+                            t!("capture.aviso.audio_activado")
+                        }
+                        .to_owned(),
+                    );
                 }
                 Accion::Captura => {
                     let copia = {
@@ -1146,7 +1136,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         })
                     };
                     match copia {
-                        None => toast = Some("No hay imagen de la PS5 que capturar".to_owned()),
+                        None => toast = Some(t!("capture.aviso.sin_imagen").to_owned()),
                         Some(copia) => {
                             let (m, r) = COLORES[cfg.color];
                             let mat = formato::yuv_a_rgb(m, r);
@@ -1165,16 +1155,19 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     cfg.silencio = false;
                     c.silencio.store(false, Ordering::Relaxed);
                     guardar_config(&cfg);
-                    toast = Some(format!("Volumen {} %", cfg.volumen));
+                    toast = Some(t!("capture.aviso.volumen", n = cfg.volumen));
                 }
                 Accion::Estadisticas => {
                     cfg.estadisticas = !cfg.estadisticas;
                     guardar_config(&cfg);
-                    toast = Some(if cfg.estadisticas {
-                        "Estadísticas arriba a la derecha (F4): solo las ves tú".to_owned()
-                    } else {
-                        "Estadísticas ocultas (F4)".to_owned()
-                    });
+                    toast = Some(
+                        if cfg.estadisticas {
+                            t!("capture.aviso.estadisticas_visibles")
+                        } else {
+                            t!("capture.aviso.estadisticas_ocultas")
+                        }
+                        .to_owned(),
+                    );
                 }
                 Accion::PantallaCompleta | Accion::QuitarPantallaCompleta => {
                     completa = accion == Accion::PantallaCompleta && !completa;
@@ -1182,7 +1175,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     cfg.pantalla_completa = completa;
                     guardar_config(&cfg);
                 }
-                Accion::Ayuda => toast = Some(AYUDA.into()),
+                Accion::Ayuda => toast = Some(t!("capture.aviso.ayuda").into()),
                 Accion::Limpio => {
                     cfg.limpio = !cfg.limpio;
                     guardar_config(&cfg);
@@ -1190,10 +1183,11 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     temporal = Some((
                         Aviso {
                             texto: if cfg.limpio {
-                                "Modo limpio: sin avisos en pantalla (F3 para quitarlo)".into()
+                                t!("capture.aviso.limpio_activado")
                             } else {
-                                "Avisos en pantalla activados (F3)".into()
-                            },
+                                t!("capture.aviso.limpio_desactivado")
+                            }
+                            .into(),
                             centrado: false,
                         },
                         ahora + Duration::from_millis(1500),
@@ -1312,15 +1306,12 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         // Las capturas se piden a propósito: su aviso sale también en modo limpio.
         for r in fotos_rx.try_iter() {
             let texto = match r {
-                Ok(h) if h.copiada => {
-                    "Captura guardada en Imágenes\\PS5 y copiada: pégala en Discord con Ctrl+V"
-                        .to_owned()
-                }
-                Ok(h) => format!(
-                    "Captura guardada: {}",
-                    h.ruta.file_name().unwrap_or_default().to_string_lossy()
+                Ok(h) if h.copiada => t!("capture.aviso.captura_copiada").to_owned(),
+                Ok(h) => t!(
+                    "capture.aviso.captura_guardada",
+                    archivo = h.ruta.file_name().unwrap_or_default().to_string_lossy()
                 ),
-                Err(e) => format!("No se pudo hacer la captura: {e}"),
+                Err(e) => t!("capture.aviso.captura_error", error = e),
             };
             temporal = Some((
                 Aviso {
@@ -1341,7 +1332,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             // Solo con fotogramas reales de la PS5 y que no sean negros (reposo, HDCP).
             let sin_partida = sin || ultimo_fotograma.is_none() || negro_desde.is_some();
             match discord.paso(sin_partida, ahora) {
-                Some(true) => p.sesion_iniciada(None, true, "Capturadora".into()),
+                Some(true) => p.sesion_iniciada(None, true, t!("capture.discord.modo").into()),
                 Some(false) => p.sesion_terminada(),
                 None => {}
             }
@@ -1350,13 +1341,17 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             && let Some(cambio) = pausa.paso(sin, g.grabando(), ahora)
         {
             g.alternar_grabacion();
-            let texto = match cambio {
-                CambioGrabacion::Pausar => {
-                    "PS5 sin imagen: grabación en pausa (sigue sola al volver)"
-                }
-                CambioGrabacion::Reanudar => "Vuelve la imagen: sigo grabando la partida",
+            let (registro, texto) = match cambio {
+                CambioGrabacion::Pausar => (
+                    "PS5 sin imagen: grabación en pausa",
+                    t!("capture.aviso.grabacion_pausa"),
+                ),
+                CambioGrabacion::Reanudar => (
+                    "vuelve la imagen: sigue la grabación",
+                    t!("capture.aviso.grabacion_sigue"),
+                ),
             };
-            tracing::info!("captura: {texto}");
+            tracing::info!("captura: {registro}");
             temporal = Some((
                 Aviso {
                     texto: texto.to_owned(),
@@ -1456,7 +1451,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             pantalla
                 .presentar(
                     formato::yuv_a_rgb(m, r),
-                    espera.then_some(ESPERA),
+                    espera.then_some(t!("capture.espera.texto")),
                     aviso_en_imagen.as_ref(),
                 )
                 .map_err(error)?;
@@ -1516,11 +1511,20 @@ mod tests {
             mando: EstadoMando::Conectado,
         });
         let l: Vec<&str> = t.lines().collect();
-        assert_eq!(l[0], "60 fps en pantalla · 0,5 ms de retraso");
-        assert_eq!(l[1], "60 fps desde la capturadora");
+        assert_eq!(l[0], t!("capture.stats.pantalla", fps = 60, ms = "0.5"));
+        assert_eq!(l[1], t!("capture.stats.capturadora", fps = 60));
         assert_eq!(l[2], "USB3.0 Video, 1920x1080 a 60 fps YUY2");
-        assert_eq!(l[3], "Grabando 1:02:05");
-        assert_eq!(l[4], "Mando → PS5: conectado");
+        assert_eq!(
+            l[3],
+            t!("capture.stats.grabando_tiempo", tiempo = "1:02:05")
+        );
+        assert_eq!(
+            l[4],
+            t!(
+                "capture.stats.mando",
+                estado = t!("capture.stats.mando_conectado")
+            )
+        );
         // Sin fotogramas no divide entre cero; sin grabación no hay línea.
         let t = texto_stats(&Medidas {
             segundos: 0.0,
@@ -1531,12 +1535,23 @@ mod tests {
             grabacion: None,
             mando: EstadoMando::Apagado,
         });
+        let esperado = [
+            t!("capture.stats.pantalla", fps = 0, ms = "0.0"),
+            t!("capture.stats.capturadora", fps = 0),
+            t!(
+                "capture.stats.mando",
+                estado = t!("capture.stats.mando_apagado")
+            ),
+        ];
+        assert_eq!(t, esperado.join("\n"));
         assert_eq!(
-            t,
-            "0 fps en pantalla · 0,0 ms de retraso\n0 fps desde la capturadora\nMando → PS5: apagado"
+            linea_grabacion(Some(false), None),
+            t!("capture.stats.sin_grabar")
         );
-        assert_eq!(linea_grabacion(Some(false), None), "Sin grabar");
-        assert_eq!(linea_grabacion(None, None), "Grabación: …");
+        assert_eq!(
+            linea_grabacion(None, None),
+            t!("capture.stats.grabacion_desconocida")
+        );
     }
 
     #[test]
@@ -1574,7 +1589,14 @@ mod tests {
         assert_eq!(nivel_nitidez(3, Accion::NitidezMas), 3);
         assert_eq!(nivel_nitidez(0, Accion::NitidezMenos), 0);
         assert_eq!(nivel_nitidez(1, Accion::NitidezMenos), 0);
-        assert_eq!(NITIDEZ[usize::from(NITIDEZ_INICIAL)].0, "Media");
+        assert_eq!(
+            NITIDEZ[usize::from(NITIDEZ_INICIAL)].0,
+            "capture.nitidez.media"
+        );
+        // Las claves existen (si no, t() devolvería la propia clave).
+        for (clave, _) in NITIDEZ {
+            assert_ne!(chiaki_i18n::t(clave), clave);
+        }
         assert_eq!(NITIDEZ[0].1, None, "el nivel 0 apaga CAS");
     }
 
@@ -1672,7 +1694,7 @@ mod tests {
         // Recién abierta, sin fotogramas todavía: sin aviso hasta 1.5 s.
         assert_eq!(aviso_de_estado(&capt, None, t0, None, s(500)), None);
         let a = aviso_de_estado(&capt, None, t0, None, s(1600)).unwrap();
-        assert!(a.centrado && a.texto.contains("Sin señal"));
+        assert!(a.centrado && a.texto == t!("capture.senal.sin_senal"));
         // Llegan fotogramas: sin aviso.
         assert_eq!(
             aviso_de_estado(&capt, Some(s(1590)), t0, None, s(1600)),
@@ -1680,7 +1702,7 @@ mod tests {
         );
         // Negro sostenido: pista de HDCP abajo.
         let a = aviso_de_estado(&capt, Some(s(9000)), t0, Some(s(2000)), s(9000)).unwrap();
-        assert!(!a.centrado && a.texto.contains("HDCP"));
+        assert!(!a.centrado && a.texto == t!("capture.senal.hdcp"));
         // En USB 2 (MJPG): consejo abajo durante los primeros segundos.
         let mjpg = EstadoVideo::Capturando {
             nombre: "x".into(),
@@ -1694,16 +1716,16 @@ mod tests {
             },
         };
         let a = aviso_de_estado(&mjpg, Some(s(1000)), t0, None, s(1000)).unwrap();
-        assert!(!a.centrado && a.texto.contains("USB 3"));
+        assert!(!a.centrado && a.texto == t!("capture.modo.mjpg"));
         assert_eq!(
             aviso_de_estado(&mjpg, Some(s(11000)), t0, None, s(11000)),
             None
         );
-        assert!(
+        assert_eq!(
             aviso_de_estado(&EstadoVideo::SinCapturadora, None, t0, None, t0)
                 .unwrap()
-                .texto
-                .contains("USB 3.0")
+                .texto,
+            t!("capture.senal.sin_capturadora")
         );
     }
 }
