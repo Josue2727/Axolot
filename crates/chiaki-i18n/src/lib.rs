@@ -2,7 +2,7 @@
 //! Traducciones de Axolot.
 //!
 //! Cada idioma es una carpeta `locales/<código>/` (BCP 47: `en`, `es-419`, `pt-BR`…) con un
-//! archivo `.toml` por parte de la app (`general.toml`, `inicio.toml`, `capturadora.toml`…),
+//! archivo `.toml` por parte de la app (`common.toml`, `home.toml`, `settings.toml`…),
 //! con tablas por pantalla y claves con el texto:
 //!
 //! ```toml
@@ -10,14 +10,20 @@
 //! name = "Español (Latinoamérica)"
 //!
 //! [home]
-//! welcome = "¡Qué onda! Tus juegos están más cerca de lo que crees."
-//! consoles = "{n} consolas"
+//! welcome = "¡Qué onda! Tu PS5 está a un clic."
+//!
+//! [consoles]
+//! visible = "{shown} de {total} consolas a la vista"
 //! ```
 //!
 //! En el código se usa la clave completa con [`t!`]: `t!("home.welcome")` o
-//! `t!("home.consoles", n = 3)`. Si falta en el idioma elegido se usa el inglés, y si
-//! tampoco está, la clave (así se ve qué falta). Las pruebas exigen que `en` y `es-419`
-//! tengan las mismas claves y los mismos `{marcadores}`.
+//! `t!("consoles.visible", shown = 2, total = 3)`. Si falta en el idioma elegido se usa el
+//! inglés, y si tampoco está, la clave (así se ve qué falta). Las pruebas exigen que `en` y
+//! `es-419` tengan las mismas claves y los mismos `{marcadores}`, y que toda clave escrita
+//! como `t!("…")` en el workspace exista en `en`.
+//!
+//! Como el idioma cambia en vivo, ningún texto traducible se guarda en un `const`/`static`:
+//! se pide con `t!` al pintar.
 //!
 //! Para añadir un idioma: copia la carpeta `locales/en/` con el código nuevo y tradúcela.
 //! `build.rs` la incrusta sola; aparece en Ajustes → Apariencia → Idioma. Ver
@@ -293,5 +299,87 @@ mod tests {
         usar("en");
         assert_eq!(t!("language.name"), "English");
         assert_eq!(tf("no.{n}", &[("n", &3)]), "no.3");
+    }
+
+    /// Claves literales de cada `t!("…")` de un archivo, sin contar las líneas de comentario.
+    fn claves_t(texto: &str) -> Vec<String> {
+        let codigo: Vec<&str> = texto
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .collect();
+        let codigo = codigo.join("\n");
+        // Partido en dos para que esta línea no cuente como un uso.
+        let aguja = concat!("t", "!(");
+        let mut v = Vec::new();
+        let mut resto = codigo.as_str();
+        while let Some(i) = resto.find(aguja) {
+            let antes = resto[..i].chars().next_back();
+            resto = &resto[i + aguja.len()..];
+            // `print!(`, `assert!(`…: no son el nuestro.
+            if antes.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                continue;
+            }
+            let Some(lit) = resto.trim_start().strip_prefix('"') else {
+                continue;
+            };
+            if let Some(fin) = lit.find('"') {
+                v.push(lit[..fin].to_owned());
+            }
+        }
+        v
+    }
+
+    #[test]
+    fn extrae_las_claves_de_t() {
+        let src = concat!(
+            "let a = t",
+            "!(\"a.b\");\n",
+            "    // t",
+            "!(\"comentario\")\n",
+            "print",
+            "!(\"x\"); chiaki_i18n::t",
+            "!(\n    \"c.d\", n = 1);\n",
+            "t",
+            "!(clave_variable)",
+        );
+        assert_eq!(claves_t(src), ["a.b", "c.d"]);
+    }
+
+    /// Ninguna clave usada en el código queda sin texto: recorre los `.rs` del workspace
+    /// (menos `target/` y carpetas ocultas) y busca cada `t!("…")` en `locales/en/`.
+    #[test]
+    fn las_claves_del_codigo_existen_en_ingles() {
+        let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut pendientes = vec![raiz];
+        let (mut usadas, mut faltan) = (0usize, Vec::new());
+        while let Some(dir) = pendientes.pop() {
+            let Ok(entradas) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for e in entradas.flatten() {
+                let ruta = e.path();
+                let nombre = e.file_name().to_string_lossy().into_owned();
+                if ruta.is_dir() {
+                    if !nombre.starts_with('.') && nombre != "target" {
+                        pendientes.push(ruta);
+                    }
+                } else if nombre.ends_with(".rs") {
+                    let Ok(texto) = std::fs::read_to_string(&ruta) else {
+                        continue;
+                    };
+                    for clave in claves_t(&texto) {
+                        usadas += 1;
+                        if base().texto(&clave).is_none() {
+                            faltan.push(format!("{}: {clave}", ruta.display()));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(usadas > 0, "no se encontró ningún t!(…) en el workspace");
+        assert!(
+            faltan.is_empty(),
+            "claves usadas en el código que no están en locales/en/: {faltan:#?}"
+        );
     }
 }
