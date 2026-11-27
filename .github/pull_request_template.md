@@ -1,6 +1,8 @@
 <!--
 EN: Thanks for helping! For big changes, please open an issue first so we can talk about it.
+    Please write the pull request in English.
 ES: ¡Gracias por ayudar! Para cambios grandes, abre primero un issue y lo platicamos.
+    Escribe el pull request en inglés.
 Guide / Guía: CONTRIBUTING.md
 -->
 
