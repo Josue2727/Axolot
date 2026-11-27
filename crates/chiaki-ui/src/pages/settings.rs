@@ -830,14 +830,15 @@ pub fn page(
         };
 
         let mut cards: Vec<gpui::AnyElement> = Vec::new();
-        for mut section in cat_sections {
+        // Id estable (categoría + posición): el título cambia con el idioma.
+        for (n, mut section) in cat_sections.into_iter().enumerate() {
             section.rows.retain(|row| row.keep(&needle));
             if section.is_empty() {
                 continue; // leere Sektion kollabiert
             }
             hits += section.rows.len();
             let mut card = Card::new(ElementId::Name(
-                format!("section-{}", slug(&section.title)).into(),
+                format!("section-{index}-{n}").into(),
             ))
             .child(SectionLabel::new(section.title));
             card.extend(section.rows.into_iter().map(|row| row.element));
@@ -861,14 +862,6 @@ pub fn page(
     page_scaffold(build_children(
         shell, category, search, needle, hits, rendered, key_capture, window, cx,
     ))
-}
-
-fn slug(title: &str) -> String {
-    title
-        .to_lowercase()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect()
 }
 
 #[allow(clippy::too_many_arguments)]
