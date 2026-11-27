@@ -1,0 +1,12 @@
+# Axolot: das Axolotl-Maskottchen und seine Farbe (Einstellungen › Extras › Darstellung und Begrüßung).
+
+[mascot]
+color = "Farbe des Axolotls"
+color_desc = "Das Maskottchen neben AXOLOT, auf der Startseite und in der Begrüßung. „Wie das Farbschema“ wechselt die Farbe mit jedem Farbschema"
+by_theme = "Wie das Farbschema"
+pink = "Rosa"
+blue = "Blau"
+jade = "Jade"
+lavender = "Lavendel"
+golden = "Gold"
+white = "Weiß"

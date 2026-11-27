@@ -16,7 +16,7 @@
 
 use gpui::{
     div, px, Context, FocusHandle, FontWeight, IntoElement, InteractiveElement as _, MouseButton,
-    ParentElement as _, StatefulInteractiveElement as _, Styled, StyledImage as _, Window,
+    ParentElement as _, StatefulInteractiveElement as _, Styled, Window,
 };
 
 use chiaki_settings::hosts::{HostMac, ManualHost, RegisteredHost};
@@ -57,6 +57,15 @@ pub(crate) struct ConsoleEntry {
     pub mac: Option<[u8; 6]>,
     pub registered: Option<RegisteredHost>,
     pub manual: Option<ManualHost>,
+}
+
+impl ConsoleEntry {
+    /// Extra: el modelo (PS5 o PS4), si se sabe. Una IP agregada a mano que todavía no está
+    /// registrada no lo dice (`ps5` queda en `false` sin saberlo).
+    pub(crate) fn tipo(&self) -> Option<crate::consola::TipoConsola> {
+        (self.manual.is_none() || self.registered.is_some())
+            .then(|| crate::consola::TipoConsola::playstation(self.ps5))
+    }
 }
 
 /// Port von `QByteArray::fromHex` + `DiscoveryHost::GetHostMAC`:
@@ -616,14 +625,21 @@ pub(crate) fn console_tile(
                 .on_click(cx.listener(move |shell, _ev, _window, cx| {
                     connect_entry(shell, &click_entry, cx)
                 }))
-                // PS5-Render (Prototyp-Asset, identisch zur Hero-Karte).
-                .child(
-                    gpui::img(icons::image_paths::PS5)
+                // Extra: dibujo de la consola (PS5/PS4) con los colores del tema; si no se sabe
+                // el modelo, el ícono genérico de mando.
+                .child(match entry.tipo() {
+                    Some(tipo) => crate::consola::ilustracion_consola(tipo, 78.0, 112.0)
+                        .into_any_element(),
+                    None => div()
                         .w(px(78.0))
                         .h(px(112.0))
                         .flex_none()
-                        .object_fit(gpui::ObjectFit::Contain),
-                )
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(icons::icon(icons::paths::CONSOLE, 40.0, theme::text_secondary()))
+                        .into_any_element(),
+                })
                 .child(
                     div()
                         .flex()
@@ -632,9 +648,14 @@ pub(crate) fn console_tile(
                         .flex_1()
                         .min_w_0()
                         .child(
-                            div().flex().flex_row().child(
-                                StatusBadge::new(entry.status).label(entry.status_label),
-                            ),
+                            // Extra: estado y modelo («PS5», «PS4») con texto.
+                            div()
+                                .flex()
+                                .flex_row()
+                                .flex_wrap()
+                                .gap_1()
+                                .child(StatusBadge::new(entry.status).label(entry.status_label))
+                                .children(entry.tipo().map(crate::consola::insignia_consola)),
                         )
                         .child(
                             div()
@@ -1041,14 +1062,8 @@ fn hero_card(
                         .flex()
                         .items_center()
                         .gap(px(theme::SP_6))
-                        // PS5-Render (Prototyp-Asset).
-                        .child(
-                            gpui::img(icons::image_paths::PS5)
-                                .h(px(170.0))
-                                .w(px(190.0))
-                                .flex_none()
-                                .object_fit(gpui::ObjectFit::Contain),
-                        )
+                        // Extra: el ajolote con los colores del tema (antes ps5.png).
+                        .child(crate::mascota::imagen(crate::mascota::Pose::Cuerpo, 190.0, 170.0))
                         .child(
                             div()
                                 .flex()
@@ -1067,9 +1082,19 @@ fn hero_card(
                                         .child(entry.name.clone()),
                                 )
                                 .child(
-                                    div().flex().flex_row().child(
-                                        StatusBadge::new(entry.status).label(entry.status_label),
-                                    ),
+                                    // Extra: estado y modelo («PS5», «PS4») con texto.
+                                    div()
+                                        .flex()
+                                        .flex_row()
+                                        .flex_wrap()
+                                        .gap_2()
+                                        .child(
+                                            StatusBadge::new(entry.status)
+                                                .label(entry.status_label),
+                                        )
+                                        .children(
+                                            entry.tipo().map(crate::consola::insignia_consola),
+                                        ),
                                 )
                                 .child(meta_row(
                                     icons::paths::MAP_PIN,
