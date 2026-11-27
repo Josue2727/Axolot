@@ -535,6 +535,116 @@ impl RtxVideo {
     }
 }
 
+/// ¿El driver aplica de verdad la superresolución? La llamada se acepta aunque el usuario la
+/// haya apagado en la NVIDIA App (*System → Video → RTX Video Enhancement*), y no hay forma de
+/// leer ese ajuste: se procesa la misma imagen con detalle fino con y sin la extensión y se
+/// comparan. `Ok(false)` = el driver no la aplica (apagada en la NVIDIA App).
+///
+/// # Safety
+/// `device` debe ser un `ID3D11Device` vivo de una NVIDIA; usa su contexto inmediato.
+pub unsafe fn superresolucion_actua(device: *mut c_void) -> Result<bool, Error> {
+    use windows::Win32::Graphics::Direct3D11::{
+        D3D11_BIND_DECODER, D3D11_CPU_ACCESS_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ,
+        D3D11_SUBRESOURCE_DATA, D3D11_USAGE_STAGING,
+    };
+    let (w, h) = (640u32, 360u32);
+    let dev = dispositivo(device)?;
+    // SAFETY: dispositivo vivo.
+    let ctx = unsafe { dev.GetImmediateContext() }.map_err(Error::d3d("GetImmediateContext"))?;
+    // Placa de zonas: anillos cada vez más finos (detalle de todas las frecuencias).
+    let mut datos = vec![128u8; (w * h * 3 / 2) as usize];
+    let (cx, cy) = (w as f32 / 2.0, h as f32 / 2.0);
+    for y in 0..h {
+        for x in 0..w {
+            let (dx, dy) = (x as f32 - cx, y as f32 - cy);
+            datos[(y * w + x) as usize] =
+                (128.0 + 90.0 * ((dx * dx + dy * dy) * 0.004).sin()) as u8;
+        }
+    }
+    let desc = D3D11_TEXTURE2D_DESC {
+        Width: w,
+        Height: h,
+        MipLevels: 1,
+        ArraySize: 1,
+        Format: DXGI_FORMAT_NV12,
+        SampleDesc: DXGI_SAMPLE_DESC {
+            Count: 1,
+            Quality: 0,
+        },
+        Usage: D3D11_USAGE_DEFAULT,
+        BindFlags: (D3D11_BIND_DECODER.0 | D3D11_BIND_SHADER_RESOURCE.0) as u32,
+        CPUAccessFlags: 0,
+        MiscFlags: 0,
+    };
+    let ini = D3D11_SUBRESOURCE_DATA {
+        pSysMem: datos.as_ptr().cast(),
+        SysMemPitch: w,
+        SysMemSlicePitch: 0,
+    };
+    let mut entrada = None;
+    // SAFETY: datos NV12 de w×h vivos durante la llamada.
+    unsafe { dev.CreateTexture2D(&desc, Some(&ini), Some(&mut entrada)) }
+        .map_err(Error::d3d("CreateTexture2D"))?;
+    let entrada = entrada.ok_or(Error::D3d {
+        paso: "CreateTexture2D",
+        hr: 0,
+    })?;
+    let mut salidas: Vec<Vec<u8>> = Vec::new();
+    for vsr in [false, true] {
+        let cfg = Config {
+            entrada: (w, h),
+            salida: (w * 2, h * 2),
+            formato: Formato::Nv12,
+            color: Color::Bt709Limitado,
+            superresolucion: vsr,
+            hdr: false,
+        };
+        // SAFETY: lo garantiza quien llama.
+        let mut r = unsafe { RtxVideo::nuevo(device, cfg) }?;
+        // Dos pasadas: la primera carga el modelo del driver.
+        for _ in 0..2 {
+            // SAFETY: entrada NV12 propia del tamaño de la configuración.
+            unsafe { r.procesar(entrada.as_raw(), 0) }?;
+        }
+        let mut d = D3D11_TEXTURE2D_DESC::default();
+        // SAFETY: lectura estándar por una textura de copia.
+        unsafe {
+            r.salida.GetDesc(&mut d);
+            d.Usage = D3D11_USAGE_STAGING;
+            d.BindFlags = 0;
+            d.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+            let mut s = None;
+            dev.CreateTexture2D(&d, None, Some(&mut s))
+                .map_err(Error::d3d("CreateTexture2D (lectura)"))?;
+            let s = s.ok_or(Error::D3d {
+                paso: "CreateTexture2D (lectura)",
+                hr: 0,
+            })?;
+            ctx.CopyResource(&s, &r.salida);
+            let mut m = D3D11_MAPPED_SUBRESOURCE::default();
+            ctx.Map(&s, 0, D3D11_MAP_READ, 0, Some(&mut m))
+                .map_err(Error::d3d("Map"))?;
+            let mut v = Vec::with_capacity((d.Width * d.Height * 4) as usize);
+            for y in 0..d.Height as usize {
+                v.extend_from_slice(core::slice::from_raw_parts(
+                    m.pData.cast::<u8>().add(m.RowPitch as usize * y),
+                    d.Width as usize * 4,
+                ));
+            }
+            ctx.Unmap(&s, 0);
+            salidas.push(v);
+        }
+    }
+    let dif: u64 = salidas[0]
+        .iter()
+        .zip(&salidas[1])
+        .map(|(a, b)| u64::from(a.abs_diff(*b)))
+        .sum();
+    let media = dif as f64 / salidas[0].len().max(1) as f64;
+    tracing::info!("RTX Video: diferencia con y sin superresolución {media:.2} niveles");
+    Ok(media > 0.3)
+}
+
 fn crear_textura(
     dev: &ID3D11Device,
     (w, h): (u32, u32),

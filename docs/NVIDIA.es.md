@@ -3,8 +3,10 @@
 [English](NVIDIA.md) · **Español**
 
 Todo lo de aquí usa solo el driver de NVIDIA: no hace falta ningún SDK, ninguna DLL extra ni
-descargar nada. Todo viene **apagado de entrada**. Sin una tarjeta NVIDIA (o con un driver viejo)
-se apaga solo y Ajustes dice por qué.
+descargar nada. **Axolot se configura solo:** la primera vez que se abre en una PC cuya tarjeta
+tiene RTX Video, enciende la superresolución y el HDR (en Remote Play y en el visor). Después se
+queda lo que elijas en Ajustes o con F7/F8. Sin una tarjeta NVIDIA (o con un driver viejo) queda
+apagado y Ajustes dice por qué.
 
 ## Lo que usa Axolot
 
@@ -22,9 +24,11 @@ decodificador CUDA y hacía falta el Video Effects SDK. Maxine sigue ahí de res
 nuevo para el HDR. El HDR también necesita el **HDR de Windows** encendido en esa pantalla.
 
 **Ajustes de la NVIDIA App.** El driver decide la calidad y ahí se puede apagar:
-**NVIDIA App → Sistema → Video → RTX Video Enhancement** (en inglés: *System → Video*). Enciende *Super Resolution* (calidad
-Automática o 1–4) y *High Dynamic Range*. Axolot no puede leer esos ajustes; si la imagen no
-cambia, revisa ahí primero.
+**NVIDIA App → Sistema → Video → RTX Video Enhancement** (en inglés: *System → Video*):
+*Super Resolution* (calidad Automática o 1–4) y *High Dynamic Range*. NVIDIA no deja que una app
+lea ni cambie esos ajustes. Axolot comprueba al abrirse si la superresolución de verdad cambia la
+imagen, y si está apagada en la NVIDIA App, **Ajustes → Video** lo dice y explica dónde
+encenderla.
 
 **Cuándo actúa**
 - La superresolución solo cuando la ventana es más grande que el video, por ejemplo 1080p en una

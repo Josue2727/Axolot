@@ -381,3 +381,25 @@ fn superresolucion_con_entrada_rgb() {
         "con entrada RGB la superresolución no cambió nada"
     );
 }
+
+/// El resumen que usa Ajustes (y la configuración automática al abrir Axolot): GPU en uso,
+/// RTX Video y si la superresolución actúa de verdad. Mide cuánto suma al arranque.
+#[test]
+#[ignore = "necesita una GeForce RTX"]
+fn resumen_de_esta_pc() {
+    let t = std::time::Instant::now();
+    let r = chiaki_nvidia::resumen::resumen();
+    eprintln!(
+        "resumen en {:.0} ms: {:?}",
+        t.elapsed().as_secs_f64() * 1000.0,
+        r
+    );
+    if r.es_nvidia() {
+        assert!(r.rtx_vsr(), "sin RTX Video Super Resolution");
+        assert_eq!(
+            r.vsr_actua,
+            Some(true),
+            "la superresolución no actúa (¿apagada en la NVIDIA App?)"
+        );
+    }
+}

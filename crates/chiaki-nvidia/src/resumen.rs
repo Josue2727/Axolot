@@ -33,6 +33,9 @@ pub struct Resumen {
     pub otras: Vec<InfoAdaptador>,
     /// Lo que dice el driver de RTX Video (`None` si la GPU no es NVIDIA o no se pudo saber).
     pub rtx: Option<Soporte>,
+    /// ¿La superresolución cambia de verdad la imagen? `Some(false)` = está apagada en la
+    /// NVIDIA App (el driver acepta la llamada igual). Ver [`rtx::superresolucion_actua`].
+    pub vsr_actua: Option<bool>,
 }
 
 impl Resumen {
@@ -74,22 +77,45 @@ fn calcular() -> Resumen {
     // SAFETY: el puntero trae una referencia para nosotros.
     let a = unsafe { IDXGIAdapter::from_raw(raw) };
     todas.retain(|o| o.luid != gpu.luid);
-    let rtx = gpu.es_nvidia().then(|| probar(&a)).flatten();
+    let (rtx, vsr_actua) = if gpu.es_nvidia() {
+        probar(&a)
+    } else {
+        (None, None)
+    };
     tracing::info!(
-        "GPU en uso: {} (driver {}); RTX Video: {:?}; otras: {:?}",
+        "GPU en uso: {} (driver {}); RTX Video: {:?}, la superresolución actúa: {:?}; otras: {:?}",
         gpu.nombre,
         gpu.driver(),
         rtx,
+        vsr_actua,
         todas.iter().map(|o| o.nombre.as_str()).collect::<Vec<_>>()
     );
     Resumen {
         gpu: Some(gpu),
         otras: todas,
         rtx,
+        vsr_actua,
     }
 }
 
-fn probar(a: &IDXGIAdapter) -> Option<Soporte> {
+fn probar(a: &IDXGIAdapter) -> (Option<Soporte>, Option<bool>) {
+    let Some(d) = dispositivo(a) else {
+        return (None, None);
+    };
+    // SAFETY: dispositivo de prueba propio, en este hilo.
+    let s = unsafe { rtx::soporte(d.as_raw()) }.ok();
+    let actua = if s.is_some_and(|s| s.superresolucion) {
+        // SAFETY: lo mismo.
+        unsafe { rtx::superresolucion_actua(d.as_raw()) }
+            .inspect_err(|e| tracing::info!("RTX Video: no se pudo comprobar si actúa: {e}"))
+            .ok()
+    } else {
+        None
+    };
+    (s, actua)
+}
+
+fn dispositivo(a: &IDXGIAdapter) -> Option<windows::Win32::Graphics::Direct3D11::ID3D11Device> {
     let mut d = None;
     // SAFETY: dispositivo de prueba en el adaptador elegido; se suelta al salir.
     unsafe {
@@ -105,6 +131,6 @@ fn probar(a: &IDXGIAdapter) -> Option<Soporte> {
             None,
         )
         .ok()?;
-        rtx::soporte(d?.as_raw()).ok()
+        d
     }
 }
