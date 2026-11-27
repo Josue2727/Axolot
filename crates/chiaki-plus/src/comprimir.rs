@@ -75,45 +75,34 @@ pub fn ruta_temporal(video: &Path) -> PathBuf {
     video.with_file_name(format!("{base}{SUFIJO_TEMPORAL}"))
 }
 
-/// Argumentos de ffmpeg: vídeo en AV1 AMF con QVBR y todas las pistas de audio copiadas
-/// tal cual (juego, micrófono, Discord…).
+/// Argumentos de ffmpeg: vídeo en AV1 por hardware con calidad constante y todas las pistas de
+/// audio copiadas tal cual (juego, micrófono, Discord…).
 pub fn argumentos_ffmpeg(entrada: &Path, salida: &Path, calidad: u32) -> Vec<OsString> {
+    argumentos_ffmpeg_con(entrada, salida, calidad, crate::codificador::gpu())
+}
+
+/// Extra: como [`argumentos_ffmpeg`] con la GPU indicada: AV1 NVENC con NVIDIA, AV1 AMF (QVBR)
+/// con AMD. Antes era siempre AMF: con una NVIDIA y gráficos AMD integrados sin AV1 (Ryzen),
+/// la partida no se comprimía.
+pub fn argumentos_ffmpeg_con(
+    entrada: &Path,
+    salida: &Path,
+    calidad: u32,
+    gpu: crate::codificador::Gpu,
+) -> Vec<OsString> {
     let mut v: Vec<OsString> = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i"]
         .map(OsString::from)
         .into();
     v.push(entrada.into());
-    let nivel = calidad.to_string();
     let tope = format!("{TOPE_KBPS}k");
     let buf = format!("{}k", TOPE_KBPS * 2);
-    for a in [
-        "-map",
-        "0:v:0",
-        "-map",
-        "0:a?",
-        "-map_metadata",
-        "0",
-        "-c:v",
-        "av1_amf",
-        "-usage",
-        "transcoding",
-        "-quality",
-        "quality",
-        "-rc",
-        "qvbr",
-        "-qvbr_quality_level",
-        &nivel,
-        "-b:v",
-        "6M",
-        "-maxrate",
-        &tope,
-        "-bufsize",
-        &buf,
-        "-g",
-        "120",
-        "-c:a",
-        "copy",
-        "-metadata",
-    ] {
+    for a in ["-map", "0:v:0", "-map", "0:a?", "-map_metadata", "0"] {
+        v.push(a.into());
+    }
+    for a in crate::codificador::av1_calidad(gpu, calidad, &tope, &buf) {
+        v.push(a.into());
+    }
+    for a in ["-g", "120", "-c:a", "copy", "-metadata"] {
         v.push(a.into());
     }
     v.push(format!("comment={MARCA}").into());

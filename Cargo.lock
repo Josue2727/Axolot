@@ -1189,6 +1189,7 @@ dependencies = [
  "base64",
  "chiaki-core",
  "chiaki-i18n",
+ "chiaki-nvidia",
  "chiaki-settings",
  "cpal",
  "rand 0.8.8",

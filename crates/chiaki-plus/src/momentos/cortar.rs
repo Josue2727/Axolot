@@ -191,6 +191,7 @@ pub fn argumentos(
     vertical_mp4: &Path,
     hardware: bool,
 ) -> Vec<std::ffi::OsString> {
+    let gpu = crate::codificador::gpu(); // Extra
     let mut v: Vec<std::ffi::OsString> = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y"]
         .map(Into::into)
         .into();
@@ -222,21 +223,20 @@ pub fn argumentos(
         g.push_str(a);
     }
     v.extend(["-filter_complex".into(), g.into()]);
+    // Extra: el codificador de la GPU en uso (NVENC con NVIDIA, AMF con AMD).
+    let gpu_args = crate::codificador::h264(gpu, "20M", "30M", Some("40M"));
     let video_h: &[&str] = if hardware {
-        &[
-            "-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak", "-b:v", "20M",
-            "-maxrate", "30M", "-bufsize", "40M",
-        ]
+        &gpu_args
     } else {
         &[
             "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate", "30M", "-bufsize",
             "40M",
         ]
     };
-    let video_v = Destino::Vertical(Encuadre::Recorte).video(hardware);
+    let video_v = Destino::Vertical(Encuadre::Recorte).video_con(hardware, gpu);
     for (mapa, aud, cod, salida) in [
         ("[h]", "[ah]", video_h, horizontal),
-        ("[v]", "[av]", video_v, vertical_mp4),
+        ("[v]", "[av]", &video_v, vertical_mp4),
     ] {
         v.extend(["-map".into(), mapa.into()]);
         if audio.is_some() {

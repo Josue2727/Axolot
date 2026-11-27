@@ -143,11 +143,10 @@ pub fn argumentos(
         v.push("-map".into());
         v.push("[a]".into());
     }
+    // Extra: el codificador de la GPU en uso (NVENC con NVIDIA, AMF con AMD).
+    let gpu_args = crate::codificador::h264(crate::codificador::gpu(), "20M", "30M", None);
     let video: &[&str] = if hardware {
-        &[
-            "-c:v", "h264_amf", "-quality", "quality", "-rc", "vbr_peak", "-b:v", "20M",
-            "-maxrate", "30M",
-        ]
+        &gpu_args
     } else {
         &["-c:v", "libx264", "-preset", "medium", "-crf", "18"]
     };
