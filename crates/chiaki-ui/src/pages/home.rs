@@ -886,7 +886,8 @@ pub fn page(
         .flex_row()
         .flex_wrap()
         .gap(px(theme::SP_4))
-        .child(
+        // Extra (Linux): todavía no hay visor de capturadora; la tarjeta solo sale en Windows.
+        .children(cfg!(windows).then(|| {
             // Extra: el visor de la capturadora HDMI, a un clic desde la portada.
             action_card(
                 "qa-capturadora",
@@ -899,8 +900,8 @@ pub fn page(
                     crate::pages::settings::extras::abrir_capturadora(shell, cx);
                 }),
             )
-            .into_any_element(),
-        );
+            .into_any_element()
+        }));
     if crate::pages::inicio::mostrar_clips(shell) {
         acciones = acciones.child(
             action_card(
