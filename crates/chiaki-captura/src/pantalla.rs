@@ -66,15 +66,33 @@ float4 rgb(float3 yuv) {
     return float4(saturate(dot(fr, p)), saturate(dot(fg, p)), saturate(dot(fb, p)), 1);
 }
 int2 px(float2 uv) { return int2(min(uint2(uv * tam.xy), uint2(tam.xy) - 1)); }
+// Croma 4:2:0 «left» (H.264/MPEG-2): cada muestra va con una columna par de la luma y a mitad
+// de camino entre dos filas. Bilineal con esa posición en vez de repetir la más cercana.
+float2 croma420(uint2 q) {
+    int2 m = int2(tam.xy) / 2 - 1;
+    float2 c = float2(float(q.x) * 0.5, (float(q.y) - 0.5) * 0.5);
+    int2 i = int2(floor(c));
+    float2 f = c - float2(i);
+    float2 a = t1.Load(int3(clamp(i, 0, m), 0)).rg;
+    float2 b = t1.Load(int3(clamp(i + int2(1, 0), 0, m), 0)).rg;
+    float2 d = t1.Load(int3(clamp(i + int2(0, 1), 0, m), 0)).rg;
+    float2 e = t1.Load(int3(clamp(i + int2(1, 1), 0, m), 0)).rg;
+    return lerp(lerp(a, b, f.x), lerp(d, e, f.x), f.y);
+}
 float3 en(int2 p, bool nv12) {
     uint2 q = uint2(clamp(p, int2(0, 0), int2(tam.xy) - 1));
     if (nv12) {
         float y = t0.Load(int3(q, 0)).r;
-        float2 c = t1.Load(int3(q >> 1, 0)).rg;
-        return rgb(float3(y, c)).rgb;
+        return rgb(float3(y, croma420(q))).rgb;
     }
     float4 t = t0.Load(int3(q.x >> 1, q.y, 0));
-    return rgb(float3((q.x & 1) ? t.z : t.x, t.y, t.w)).rgb;
+    float2 c = t.yw;
+    // 4:2:2 co-situado (YUY2): las columnas impares quedan entre dos muestras de croma.
+    if (q.x & 1) {
+        uint k = min((q.x >> 1) + 1, (uint(tam.x) >> 1) - 1);
+        c = 0.5 * (c + t0.Load(int3(k, q.y, 0)).yw);
+    }
+    return rgb(float3((q.x & 1) ? t.z : t.x, c)).rgb;
 }
 // Nitidez: AMD FidelityFX CAS (Contrast Adaptive Sharpening), solo afilado a 1:1.
 // Basado en ffx_cas.h — Copyright (c) 2020 Advanced Micro Devices, Inc. Licencia MIT:
@@ -683,7 +701,7 @@ impl Pantalla {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::formato::{Matriz, Rango, convertir, yuv_a_rgb};
+    use crate::formato::{Matriz, Rango, yuv_a_rgb};
     use windows::Win32::Graphics::Direct3D11::{
         D3D11_BIND_RENDER_TARGET, D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_USAGE_STAGING,
     };
@@ -858,7 +876,21 @@ mod tests {
                     let bgra = std::slice::from_raw_parts(p, 4);
                     let par = pares[x / 2 + y * 2];
                     let yv = if x % 2 == 0 { par[0] } else { par[2] };
-                    let esperado = convertir(&mat, yv, par[1], par[3]);
+                    // Las columnas impares llevan la media del croma de su par y del siguiente
+                    // (el último par de la fila se repite a sí mismo).
+                    let sig = pares[(x / 2 + 1).min(1) + y * 2];
+                    let (cb, cr) = if x % 2 == 0 {
+                        (f32::from(par[1]), f32::from(par[3]))
+                    } else {
+                        (
+                            (f32::from(par[1]) + f32::from(sig[1])) / 2.0,
+                            (f32::from(par[3]) + f32::from(sig[3])) / 2.0,
+                        )
+                    };
+                    let v = [f32::from(yv) / 255.0, cb / 255.0, cr / 255.0, 1.0];
+                    let esperado = mat.map(|f| {
+                        (f[0] * v[0] + f[1] * v[1] + f[2] * v[2] + f[3] * v[3]).clamp(0.0, 1.0)
+                    });
                     let obtenido = [bgra[2], bgra[1], bgra[0]].map(|c| f32::from(c) / 255.0);
                     for (o, e) in obtenido.iter().zip(esperado) {
                         assert!(

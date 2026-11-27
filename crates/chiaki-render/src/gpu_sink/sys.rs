@@ -628,6 +628,15 @@ float3 a_rgb(float y, float2 c, float2 pos) {
     }
     return rgb;
 }
+
+// Croma 4:2:0 de H.264/HEVC («left», el de por defecto): cada muestra va alineada con una
+// columna par de la luma, medio píxel de luma a la izquierda de donde la supone el muestreo
+// bilineal (centrada). Sin esto los bordes de color quedan corridos medio píxel.
+float2 croma_uv(Texture2D luma, float2 uv) {
+    uint w, h;
+    luma.GetDimensions(w, h);
+    return uv + float2(0.5 / float(w), 0.0);
+}
 "#;
 
 /// NV12 → BGRA (Matriz y rango según el stream: ver [`COLOR_HLSL`]).
@@ -643,7 +652,7 @@ struct VSOut {
 
 float4 main(VSOut i) : SV_Target {
     float y = yTex.Sample(linSamp, i.uv).r;
-    float2 uv = uvTex.Sample(linSamp, i.uv).rg;
+    float2 uv = uvTex.Sample(linSamp, croma_uv(yTex, i.uv)).rg;
     return float4(a_rgb(y, uv, i.pos.xy), 1.0);
 }
 "#;
@@ -725,7 +734,7 @@ float4 main(VSOut i) : SV_Target {
     // El escalado Catmull-Rom puede pasarse: lo limitamos a los vecinos.
     y = clamp(y, mn, mx);
 
-    float2 uv = uvTex.Sample(linSamp, i.uv).rg;
+    float2 uv = uvTex.Sample(linSamp, croma_uv(yTex, i.uv)).rg;
     return float4(a_rgb(y, uv, i.pos.xy), 1.0);
 }
 "#;
@@ -1070,4 +1079,34 @@ pub fn device_raw(d3d: &D3d11) -> *mut c_void {
 /// Roh-Pointer für FFmpeg-D3D11VA (AVD3D11VADeviceContext.device_context).
 pub fn context_raw(d3d: &D3d11) -> *mut c_void {
     d3d.context.as_raw() as *mut c_void
+}
+
+#[cfg(test)]
+mod pruebas_shaders {
+    use super::*;
+
+    /// Los shaders del sink se compilan al arrancar: aquí se compilan todos (con el croma
+    /// «left» y el CAS) para que un error de HLSL no llegue a la app.
+    #[test]
+    fn todos_los_shaders_compilan() {
+        // SAFETY: dispositivo D3D11 de prueba, sin ventana.
+        unsafe {
+            let mut device: Option<ID3D11Device> = None;
+            let levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0];
+            D3D11CreateDevice(
+                None::<&IDXGIAdapter>,
+                D3D_DRIVER_TYPE_HARDWARE,
+                HMODULE::default(),
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                Some(&levels),
+                D3D11_SDK_VERSION,
+                Some(&mut device),
+                None,
+                None,
+            )
+            .expect("D3D11");
+            let device = device.expect("dispositivo");
+            create_shaders(&device).expect("los shaders deben compilar");
+        }
+    }
 }
