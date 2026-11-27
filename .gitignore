@@ -26,6 +26,7 @@ crates/*/CONTRACT-*.md
 /data/
 *.log
 *.mp4
+!docs/media/*.mp4
 *.mkv
 /whisper/
 settings.ini
