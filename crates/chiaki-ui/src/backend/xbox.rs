@@ -21,7 +21,7 @@ use chiaki_i18n::t;
 use chiaki_settings::app_paths;
 use chiaki_xbox::mando::boton;
 use chiaki_xbox::stream::{Etapa, Fin, Opciones, Receptor};
-use chiaki_xbox::{cuenta, guardado, CuentaGuardada, Error, Mando, TokenStream};
+use chiaki_xbox::{cuenta, guardado, CuentaGuardada, Error, Esperando, Mando, TokenStream, XErr};
 
 use super::sessions::{ConnectRequest, MediaSettings, SessionShared};
 
@@ -213,13 +213,25 @@ pub fn mando_de(s: &ControllerState) -> Mando {
     }
 }
 
-/// Explicación para el aviso al cortarse el stream.
+/// Explicación de un error de Xbox para la persona (Ajustes, Inicio y el aviso al cortarse el
+/// stream). Los detalles técnicos quedan en el log.
 pub fn texto_de_error(e: &Error) -> String {
-    match e {
-        Error::Vencido | Error::SinCuenta => t!("settings.extras.xbox_err_expired").to_owned(),
-        Error::Sesion(motivo) => t!("stream.xbox.err_session", motivo = motivo),
-        Error::Espera(_) => t!("stream.xbox.err_timeout").to_owned(),
-        Error::WebRtc(_) | Error::Red(_) => t!("stream.xbox.err_connection", error = e),
+    match (e, e.xerr()) {
+        (_, Some(XErr::SinPerfil)) => t!("settings.extras.xbox_err_no_profile").to_owned(),
+        (_, Some(XErr::PaisNoDisponible)) => t!("settings.extras.xbox_err_country").to_owned(),
+        (_, Some(XErr::VerificarEdad)) => t!("settings.extras.xbox_err_age").to_owned(),
+        (_, Some(XErr::Infantil)) => t!("settings.extras.xbox_err_child").to_owned(),
+        (Error::Vencido | Error::SinCuenta, _) => t!("settings.extras.xbox_err_expired").to_owned(),
+        (Error::Rechazado, _) => t!("settings.extras.xbox_err_declined").to_owned(),
+        (Error::Red(_), _) => t!("settings.extras.xbox_err_network", error = e),
+        (Error::Sesion(motivo), _) => t!("stream.xbox.err_session", motivo = motivo),
+        (Error::Espera(Esperando::Consola), _) => t!("stream.xbox.err_timeout").to_owned(),
+        (Error::Espera(Esperando::RespuestaSdp | Esperando::CandidatosIce), _) => {
+            t!("stream.xbox.err_no_answer").to_owned()
+        }
+        (Error::Espera(Esperando::ConexionWebRtc), _) => t!("stream.xbox.err_lan").to_owned(),
+        (Error::Espera(Esperando::Video), _) => t!("stream.xbox.err_no_video").to_owned(),
+        (Error::WebRtc(_), _) => t!("stream.xbox.err_connection", error = e),
         _ => t!("settings.extras.xbox_err_other", error = e),
     }
 }

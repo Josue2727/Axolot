@@ -12,6 +12,8 @@
 
 pub mod api;
 pub mod cuenta;
+#[cfg(test)]
+mod falso;
 pub mod guardado;
 mod http;
 pub mod mando;
@@ -60,7 +62,7 @@ pub enum Error {
     WebRtc(String),
     /// Se acabó el tiempo esperando algo de la consola o del servidor.
     #[error("timed out waiting for {0}")]
-    Espera(&'static str),
+    Espera(Esperando),
     /// La persona cerró el stream antes de que terminara de conectar.
     #[error("cancelled")]
     Cancelado,
@@ -79,6 +81,33 @@ impl Error {
     }
 }
 
+/// Qué se esperó sin respuesta ([`Error::Espera`]). Cada caso tiene su explicación en la app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Esperando {
+    /// Que la consola quede lista para la sesión (`Provisioned`).
+    Consola,
+    /// La respuesta SDP de la consola.
+    RespuestaSdp,
+    /// Los candidatos ICE de la consola.
+    CandidatosIce,
+    /// Que conecte el WebRTC: no llegó nada de la consola por la red local.
+    ConexionWebRtc,
+    /// El primer cuadro de video con el WebRTC ya conectado.
+    Video,
+}
+
+impl std::fmt::Display for Esperando {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Esperando::Consola => "the console",
+            Esperando::RespuestaSdp => "the SDP answer",
+            Esperando::CandidatosIce => "the console ICE candidates",
+            Esperando::ConexionWebRtc => "the WebRTC connection",
+            Esperando::Video => "the first video frame",
+        })
+    }
+}
+
 /// Motivos conocidos por los que Xbox Live rechaza una cuenta (XSTS `XErr`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum XErr {
@@ -93,3 +122,37 @@ pub enum XErr {
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
+
+/// Id con forma de UUID v4 (no hace falta que sea criptográfico).
+pub(crate) fn id_nuevo() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let azar = || {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos(),
+        );
+        h.finish()
+    };
+    let mut b = [0u8; 16];
+    b[..8].copy_from_slice(&azar().to_le_bytes());
+    b[8..].copy_from_slice(&azar().to_le_bytes());
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &h[..8],
+        &h[8..12],
+        &h[12..16],
+        &h[16..20],
+        &h[20..]
+    )
+}
+
+/// Directiva de `tracing` que la app agrega cuando el log va hasta `trace` (con `RUST_LOG`): el
+/// ICE de str0m (crate `is`) escribe ahí sus credenciales y las direcciones IP sin taparlas.
+/// Hasta `debug` las tapa la feature `pii` de str0m.
+pub const LOG_TOPE: &str = "is=debug";

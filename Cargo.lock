@@ -1330,6 +1330,7 @@ dependencies = [
  "str0m",
  "thiserror 2.0.20",
  "tracing",
+ "tracing-subscriber",
  "ureq",
  "windows 0.62.2",
 ]

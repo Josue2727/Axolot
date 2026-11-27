@@ -312,6 +312,7 @@ fn install_panic_hook() {
 /// ohne Logdatei).
 /// Log a consola + `data/log/chiaki-ui.log` (también lo usa el modo capturadora).
 pub fn init_tracing(verbose: bool) {
+    use tracing_subscriber::filter::LevelFilter;
     use tracing_subscriber::layer::SubscriberExt as _;
     use tracing_subscriber::util::SubscriberInitExt as _;
 
@@ -334,11 +335,19 @@ pub fn init_tracing(verbose: bool) {
 
     let console_layer = tracing_subscriber::fmt::layer().with_writer(std::io::stdout);
 
+    let filter = tracing_subscriber::EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(default_filter));
+    // Extra: Xbox — con RUST_LOG=trace, el ICE de str0m escribiría credenciales ICE y
+    // direcciones IP: ese crate nunca pasa de debug (ver `chiaki_xbox::LOG_TOPE`).
+    let filter = match chiaki_xbox::LOG_TOPE.parse() {
+        Ok(tope) if filter.max_level_hint().is_none_or(|n| n == LevelFilter::TRACE) => {
+            filter.add_directive(tope)
+        }
+        _ => filter,
+    };
+
     tracing_subscriber::registry()
-        .with(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(default_filter)),
-        )
+        .with(filter)
         .with(file_layer)
         .with(console_layer)
         .init();
