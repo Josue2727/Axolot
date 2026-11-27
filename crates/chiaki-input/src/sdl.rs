@@ -476,6 +476,17 @@ impl Sdl {
         }
         let ruta = Self::ruta_dll().ok_or("cannot locate axolot.exe")?;
         if !ruta.is_file() {
+            // Linux: SDL3 casi nunca va junto al ejecutable. Se prueba la carpeta privada del
+            // paquete (`/usr/lib/axolot`, `/app/lib/axolot`) y después la del sistema por su
+            // soname, que es lo que instalan las distros (`libsdl3-0`, `sdl3`, `SDL3`).
+            #[cfg(not(windows))]
+            if std::env::var_os("CHIAKI_SDL3").is_none() {
+                let privada = ruta
+                    .parent()
+                    .map(|d| d.join("..").join("lib").join("axolot").join(NOMBRE_DLL))
+                    .filter(|p| p.is_file());
+                return Self::iniciar_con(privada.unwrap_or_else(|| PathBuf::from(NOMBRE_DLL)));
+            }
             return Err(format!("{} not found", ruta.display()));
         }
         Self::iniciar_con(ruta)
