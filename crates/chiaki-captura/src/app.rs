@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Ventana del visor: pantalla completa sin bordes, atajos de teclado, avisos y estadísticas.
 
 use std::cell::{Cell, RefCell};
@@ -612,14 +613,12 @@ fn sin_imagen(
 }
 
 /// Dónde quedan la partida y los clips: la carpeta del perfil de OBS o, sin ella, la de
-/// siempre.
+/// vídeos del usuario (lo que usa OBS de fábrica).
 fn carpeta_grabaciones(grabar: Option<&Grabacion>) -> std::path::PathBuf {
-    grabar
-        .and_then(Grabacion::carpeta)
-        .unwrap_or_else(|| std::path::PathBuf::from(CARPETA_GRABACIONES))
+    grabar.and_then(Grabacion::carpeta).unwrap_or_else(|| {
+        std::path::PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join("Videos")
+    })
 }
-
-const CARPETA_GRABACIONES: &str = r"D:\Videos\OBS\Grabaciones";
 
 /// Lo que muestra el menú rápido.
 fn datos_menu(

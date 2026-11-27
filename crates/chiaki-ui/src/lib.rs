@@ -86,7 +86,7 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Chiaki Remaster".into()),
+                    title: Some("Axolot".into()),
                     ..Default::default()
                 }),
                 window_min_size: Some(gpui::Size::new(px(960.0), px(560.0))),
@@ -157,7 +157,7 @@ fn set_window_icon() {
     let result = (|| -> windows::core::Result<()> {
         use windows::Win32::UI::WindowsAndMessaging::IMAGE_FLAGS;
         unsafe {
-            let hwnd = FindWindowW(None, windows::core::w!("Chiaki Remaster"))?;
+            let hwnd = FindWindowW(None, windows::core::w!("Axolot"))?;
             if hwnd.is_invalid() {
                 return Err(windows::core::Error::from_win32());
             }

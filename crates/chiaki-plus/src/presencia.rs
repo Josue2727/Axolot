@@ -31,15 +31,14 @@ pub struct Presencia {
 
 const SONDEO: Duration = Duration::from_secs(20);
 
-/// Juego que se muestra si la consola no lo dice y el ajuste está vacío.
-pub const JUEGO_POR_DEFECTO: &str = "Grand Theft Auto VI";
+/// Lo que se ve en el campo vacío del ajuste `plus/discord_juego`.
+pub const PISTA_JUEGO: &str = "Ninguno: solo lo que diga la consola";
 
-/// Juego fijo según el ajuste `plus/discord_juego`: vacío = [`JUEGO_POR_DEFECTO`];
-/// «-» o «ninguno» = ninguno (solo lo que diga la consola).
+/// Juego fijo según el ajuste `plus/discord_juego`: vacío, «-» o «ninguno» = ninguno (solo
+/// lo que diga la consola). Antes el vacío era GTA VI, y así salía para todo el mundo.
 pub fn juego_fijo_de(ajuste: &str) -> Option<String> {
     match ajuste.trim() {
-        "" => Some(JUEGO_POR_DEFECTO.to_owned()),
-        "-" => None,
+        "" | "-" => None,
         t if t.eq_ignore_ascii_case("ninguno") => None,
         t => Some(t.to_owned()),
     }
@@ -282,8 +281,12 @@ mod tests {
 
     #[test]
     fn juego_fijo_como_gta_vi_rpc() {
-        assert_eq!(juego_fijo_de("").as_deref(), Some("Grand Theft Auto VI"));
-        assert_eq!(juego_fijo_de("  "), juego_fijo_de(""));
+        assert_eq!(juego_fijo_de(""), None);
+        assert_eq!(juego_fijo_de("  "), None);
+        assert_eq!(
+            juego_fijo_de("Grand Theft Auto VI").as_deref(),
+            Some("Grand Theft Auto VI")
+        );
         assert_eq!(juego_fijo_de("Astro Bot ").as_deref(), Some("Astro Bot"));
         assert_eq!(juego_fijo_de("-"), None);
         assert_eq!(juego_fijo_de("Ninguno"), None);

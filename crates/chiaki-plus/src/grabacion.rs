@@ -4,7 +4,7 @@
 //! versión vertical automática. Todo en un hilo propio: la interfaz solo manda órdenes y
 //! recoge avisos para sus toasts.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
@@ -1141,7 +1141,13 @@ fn aviso_versiones(vertical: bool, youtube: bool, subtitulos: bool) -> Aviso {
     let subs = if subtitulos { " (con subtítulos)" } else { "" };
     let (texto, error) = match (vertical, youtube) {
         (true, true) => (
-            format!("Clip listo para TikTok/Shorts{subs} y YouTube en D:\\Videos\\OBS"),
+            format!(
+                "Clip listo para TikTok/Shorts{subs} y YouTube en {}",
+                Path::new(vertical::CARPETA)
+                    .parent()
+                    .unwrap_or(Path::new(vertical::CARPETA))
+                    .display()
+            ),
             false,
         ),
         (true, false) => (

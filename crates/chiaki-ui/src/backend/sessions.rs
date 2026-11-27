@@ -270,7 +270,7 @@ impl VideoSlot {
 
 /// Exakter Titel des gpui-Hauptfensters — der GPU-Sink folgt dessen Client-
 /// Bereich (Position/Größe/Z-Ordnung) und liegt unmittelbar darunter.
-pub(crate) const GPUI_WINDOW_TITLE: &str = "Chiaki Remaster";
+pub(crate) const GPUI_WINDOW_TITLE: &str = "Axolot";
 
 /// Snapshot der Settings für den Media-Thread (beim Session-Start eingefroren).
 pub(crate) struct MediaSettings {

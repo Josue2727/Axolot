@@ -21,3 +21,12 @@ crates/*/CONTRACT-*.md
 /ui-polish/
 /ui-overlay/
 /UI-Prototype/
+
+# Datos de usuario y medios: el modo portátil guarda ajustes y tokens de PSN en data/
+/data/
+*.log
+*.mp4
+*.mkv
+/whisper/
+settings.ini
+.env

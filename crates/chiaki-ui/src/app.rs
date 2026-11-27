@@ -596,7 +596,7 @@ impl AppShell {
                                     .text_size(px(20.0))
                                     .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                                     .text_color(theme::ACCENT_SOFT)
-                                    .child("CHIAKI"),
+                                    .child("AXOLOT"),
                             )
                             .child(
                                 div()

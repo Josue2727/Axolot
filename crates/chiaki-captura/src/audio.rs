@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Hilo de audio: lleva el sonido de la capturadora (entrada USB) a la salida predeterminada de
 //! Windows con WASAPI compartido, manteniendo como mucho ~40 ms en cola. Si cambias de salida
 //! (p. ej. conectas los audífonos Bluetooth) la sigue sola.

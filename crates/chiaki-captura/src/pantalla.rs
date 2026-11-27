@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Dibujo con D3D11: sube el fotograma YUV a la GPU y lo convierte a RGB en un shader (sin pasar
 //! por la CPU), en una cadena de intercambio flip model con latencia máxima de 1 fotograma y
 //! presentación inmediata (VRR/FreeSync). Los avisos se dibujan encima con Direct2D.
