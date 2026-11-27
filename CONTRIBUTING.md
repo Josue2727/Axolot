@@ -7,9 +7,9 @@ reviews can take a few days. Please be patient.
 
 ## Language
 
-Please write issues, questions, discussions and pull requests **in English**, so everyone
-(users and collaborators) reads the same thing. A translator is fine. The app and its guides
-stay in seven languages.
+Please write issues, questions, discussions and pull requests **in English or Spanish**, so
+everyone (users and collaborators) can follow them. A translator is fine. The app itself stays
+in seven languages.
 
 ## Ways to help
 
@@ -61,9 +61,9 @@ que las respuestas y revisiones pueden tardar unos días. Ten paciencia, por fav
 
 ## Idioma
 
-Escribe los issues, preguntas, discusiones y pull requests **en inglés**, para que todos
-(usuarios y colaboradores) lean lo mismo. Puedes usar un traductor. La app y sus guías siguen
-en siete idiomas.
+Escribe los issues, preguntas, discusiones y pull requests **en inglés o en español**, para
+que todos (usuarios y colaboradores) los entiendan. Puedes usar un traductor. La app sigue en
+siete idiomas.
 
 ## Formas de ayudar
 
