@@ -1345,7 +1345,8 @@ impl Settings {
     // Claves propias bajo `plus/` (no existen en el C++); solo se escriben al
     // cambiarlas, así el INI de referencia se re-guarda idéntico.
 
-    acc_bool!(plus_grabar_siempre, set_plus_grabar_siempre, "plus/grabar_siempre", true);
+    // chiaki-plus: por defecto solo clips (las partidas completas llenaban el disco).
+    acc_bool!(plus_grabar_siempre, set_plus_grabar_siempre, "plus/grabar_siempre", false);
     acc_bool!(plus_clips, set_plus_clips, "plus/clips", true);
     acc_bool!(plus_vertical, set_plus_vertical, "plus/vertical", true);
     acc_string!(plus_vertical_encuadre, set_plus_vertical_encuadre, "plus/vertical_encuadre");

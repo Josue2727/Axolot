@@ -2,11 +2,19 @@
 //! Menú rápido del visor: Tab, clic derecho o Select + RB en el mando. Aquí solo va la lógica y
 //! la geometría (la misma para dibujar y para el ratón); se dibuja en la capa privada
 //! ([`crate::capa`]), así que no sale en la grabación ni en lo que compartes en Discord.
+//!
+//! F9 abre la página [`Pagina::Clip`]: cuántos segundos guardar (15 s a 5 min). OBS guarda los
+//! últimos 5 min en memoria y el clip se recorta a lo elegido.
+
+use chiaki_plus::grabacion::{CLIP_POR_DEFECTO, DURACIONES};
 
 /// Todo lo que el visor sabe hacer (desde el teclado o desde el menú).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Accion {
+    /// Abre la página del clip (F9); con ella abierta, guarda lo elegido.
     Clip,
+    /// Guarda un clip de los últimos `u32` segundos.
+    ClipDe(u32),
     Captura,
     Grabar,
     /// Abre la carpeta de las grabaciones y clips.
@@ -82,9 +90,9 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
     vec![
         fila(
             Accion::Clip,
-            "Guardar clip (últimos 30 s)",
+            "Guardar clip…",
             if d.clips {
-                String::new()
+                "15 s a 5 min".into()
             } else {
                 "OBS apagado".into()
             },
@@ -154,6 +162,65 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
     ]
 }
 
+/// Página del menú.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pagina {
+    #[default]
+    Principal,
+    /// F9: cuántos segundos guardar.
+    Clip,
+}
+
+fn texto_duracion(s: u32) -> &'static str {
+    match s {
+        15 => "Últimos 15 segundos",
+        30 => "Últimos 30 segundos",
+        60 => "Último minuto",
+        120 => "Últimos 2 minutos",
+        300 => "Últimos 5 minutos",
+        _ => "Clip",
+    }
+}
+
+/// Filas de la página del clip, de la más corta a la más larga.
+pub fn filas_clip() -> Vec<Fila> {
+    DURACIONES
+        .iter()
+        .map(|&s| Fila {
+            accion: Accion::ClipDe(s),
+            texto: texto_duracion(s),
+            valor: String::new(),
+            tecla: "",
+        })
+        .collect()
+}
+
+pub fn filas_de(p: Pagina, d: &Datos) -> Vec<Fila> {
+    match p {
+        Pagina::Principal => filas(d),
+        Pagina::Clip => filas_clip(),
+    }
+}
+
+pub fn titulo(p: Pagina) -> &'static str {
+    match p {
+        Pagina::Principal => "Menú rápido",
+        Pagina::Clip => "Guardar clip",
+    }
+}
+
+pub fn pie(p: Pagina) -> &'static str {
+    match p {
+        Pagina::Principal => PIE,
+        Pagina::Clip => PIE_CLIP,
+    }
+}
+
+/// Fila de la duración `s` en la página del clip.
+fn fila_de_duracion(s: u32) -> usize {
+    DURACIONES.iter().position(|&d| d == s).unwrap_or(0)
+}
+
 /// Teclas del menú (del teclado o traducidas del mando).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TeclaMenu {
@@ -167,22 +234,84 @@ pub enum TeclaMenu {
     Cerrar,
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Menu {
     pub abierto: bool,
     pub sel: usize,
+    pub pagina: Pagina,
+    /// Duración elegida la última vez (la página del clip abre en ella).
+    pub clip: u32,
+    /// Fila del menú principal mientras se está en la página del clip.
+    sel_principal: usize,
+    /// La página del clip se abrió desde el menú principal (B vuelve a él).
+    desde_principal: bool,
+}
+
+impl Default for Menu {
+    fn default() -> Self {
+        Menu {
+            abierto: false,
+            sel: 0,
+            pagina: Pagina::Principal,
+            clip: CLIP_POR_DEFECTO,
+            sel_principal: 0,
+            desde_principal: false,
+        }
+    }
 }
 
 impl Menu {
+    /// F9: la página del clip, en la última duración elegida.
+    pub fn abrir_clip(&mut self) {
+        if self.pagina != Pagina::Clip {
+            self.desde_principal = self.abierto;
+            self.sel_principal = self.sel;
+        }
+        self.abierto = true;
+        self.pagina = Pagina::Clip;
+        self.sel = fila_de_duracion(self.clip);
+    }
+
+    /// Duración elegida en la página del clip (F9 otra vez = guardar esa).
+    pub fn duracion_elegida(&self) -> Option<u32> {
+        (self.abierto && self.pagina == Pagina::Clip)
+            .then(|| DURACIONES.get(self.sel).copied())
+            .flatten()
+    }
+
+    /// Se guardó un clip de `s` segundos: se recuerda y se cierra el menú.
+    pub fn clip_guardado(&mut self, s: u32) {
+        self.clip = s;
+        self.cerrar();
+    }
+
+    pub fn cerrar(&mut self) {
+        self.abierto = false;
+        self.volver();
+    }
+
+    /// De la página del clip al menú principal (sin cerrarlo).
+    fn volver(&mut self) {
+        if self.pagina == Pagina::Clip {
+            self.pagina = Pagina::Principal;
+            self.sel = self.sel_principal;
+            self.desde_principal = false;
+        }
+    }
+
     /// Aplica una tecla; devuelve la acción elegida (con `Aceptar`).
     pub fn tecla(&mut self, t: TeclaMenu, filas: &[Fila]) -> Option<Accion> {
         let n = filas.len().max(1);
         match t {
-            TeclaMenu::Alternar => self.abierto = !self.abierto,
+            TeclaMenu::Alternar if self.abierto => self.cerrar(),
+            TeclaMenu::Alternar => self.abierto = true,
             _ if !self.abierto => {}
             TeclaMenu::Arriba => self.sel = (self.sel + n - 1) % n,
             TeclaMenu::Abajo => self.sel = (self.sel + 1) % n,
-            TeclaMenu::Cerrar => self.abierto = false,
+            TeclaMenu::Cerrar if self.pagina == Pagina::Clip && self.desde_principal => {
+                self.volver()
+            }
+            TeclaMenu::Cerrar => self.cerrar(),
             TeclaMenu::Aceptar => return filas.get(self.sel).map(|f| f.accion),
             TeclaMenu::Izquierda | TeclaMenu::Derecha => {
                 let mas = t == TeclaMenu::Derecha;
@@ -284,6 +413,9 @@ pub fn fila_en(ancho: f32, alto: f32, n: usize, x: f32, y: f32) -> Option<usize>
 pub const PIE: &str = "↑↓ elegir · ←→ ajustar · A / Enter aceptar · B / Esc cerrar\n\
                         Select + RB o Tab: menú · Select + LB o F12: captura";
 
+pub const PIE_CLIP: &str = "↑↓ elegir · A / Enter / F9 guardar · B / Esc cancelar\n\
+                             OBS guarda los últimos 5 min en memoria, no en disco";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -364,6 +496,57 @@ mod tests {
         assert_eq!(valor(&f, Accion::Grabar), "…");
         assert_eq!(valor(&f, Accion::Mando), "Pulsa un botón");
         assert_eq!(valor(&f, Accion::Sonido), "Silenciado");
+    }
+
+    #[test]
+    fn f9_pregunta_cuantos_segundos() {
+        let d = datos();
+        let mut m = Menu::default();
+        // F9 con el menú cerrado: página del clip en 30 s.
+        m.abrir_clip();
+        assert!(m.abierto && m.pagina == Pagina::Clip);
+        let f = filas_de(m.pagina, &d);
+        assert_eq!(f.len(), DURACIONES.len());
+        assert_eq!(f[m.sel].accion, Accion::ClipDe(30));
+        assert_eq!(m.duracion_elegida(), Some(30));
+        m.tecla(TeclaMenu::Abajo, &f);
+        m.tecla(TeclaMenu::Abajo, &f);
+        assert_eq!(m.tecla(TeclaMenu::Aceptar, &f), Some(Accion::ClipDe(120)));
+        m.clip_guardado(120);
+        assert!(!m.abierto && m.pagina == Pagina::Principal);
+        // La próxima vez abre en la última elegida, y B cierra del todo.
+        m.abrir_clip();
+        assert_eq!(m.duracion_elegida(), Some(120));
+        m.tecla(TeclaMenu::Cerrar, &f);
+        assert!(!m.abierto && m.pagina == Pagina::Principal);
+        assert_eq!(m.duracion_elegida(), None);
+    }
+
+    #[test]
+    fn desde_el_menu_b_vuelve_al_menu() {
+        let d = datos();
+        let mut m = Menu::default();
+        let principal = filas(&d);
+        m.tecla(TeclaMenu::Alternar, &principal);
+        m.sel = 2;
+        assert_eq!(principal[0].accion, Accion::Clip);
+        m.abrir_clip();
+        m.tecla(TeclaMenu::Cerrar, &filas_de(m.pagina, &d));
+        assert!(m.abierto && m.pagina == Pagina::Principal);
+        assert_eq!(m.sel, 2, "vuelve a la fila donde estaba");
+        // Tab cierra todo, también desde la página del clip.
+        m.abrir_clip();
+        m.tecla(TeclaMenu::Alternar, &filas_clip());
+        assert!(!m.abierto && m.pagina == Pagina::Principal);
+    }
+
+    #[test]
+    fn duraciones_con_nombre() {
+        for f in filas_clip() {
+            assert_ne!(f.texto, "Clip", "{:?} sin texto propio", f.accion);
+        }
+        assert_eq!(titulo(Pagina::Clip), "Guardar clip");
+        assert_eq!(pie(Pagina::Principal), PIE);
     }
 
     #[test]

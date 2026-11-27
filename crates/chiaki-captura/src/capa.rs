@@ -38,15 +38,15 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{Result, w};
 
-use crate::menu::{self, Fila, Rect};
+use crate::menu::{self, Fila, Pagina, Rect};
 use crate::pantalla::Aviso;
 
 /// Lo que hay que mostrar en la capa.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Contenido {
     pub aviso: Option<Aviso>,
-    /// Filas y fila elegida.
-    pub menu: Option<(Vec<Fila>, usize)>,
+    /// Filas, fila elegida y página.
+    pub menu: Option<(Vec<Fila>, usize, Pagina)>,
     /// Estadísticas (F4): esquina de arriba a la derecha, una cosa por línea.
     pub stats: Option<String>,
 }
@@ -264,8 +264,8 @@ impl Lienzo {
             if let Some(s) = &c.stats {
                 self.dibujar_stats(s, wr, e);
             }
-            if let Some((filas, sel)) = &c.menu {
-                self.dibujar_menu(filas, *sel, wr, hr, e);
+            if let Some((filas, sel, pagina)) = &c.menu {
+                self.dibujar_menu(filas, *sel, *pagina, wr, hr, e);
             }
             if let Some(a) = &c.aviso {
                 self.dibujar_aviso(a, wr, hr, e);
@@ -304,12 +304,17 @@ impl Lienzo {
         }
     }
 
-    fn dibujar_menu(&self, filas: &[Fila], sel: usize, wr: f32, hr: f32, e: f32) {
+    fn dibujar_menu(&self, filas: &[Fila], sel: usize, pagina: Pagina, wr: f32, hr: f32, e: f32) {
         let Some(f) = &self.formatos else { return };
         let p = &self.pinceles;
         let d = menu::disponer(wr, hr, filas.len());
         self.redondeado(rect(d.panel, e), 18.0 * e, &p.panel);
-        self.texto("Menú rápido", &f.titulo, rect(d.titulo, e), &p.blanco);
+        self.texto(
+            menu::titulo(pagina),
+            &f.titulo,
+            rect(d.titulo, e),
+            &p.blanco,
+        );
         self.texto("Solo lo ves tú", &f.privado, rect(d.titulo, e), &p.gris);
         for (i, (fila, r)) in filas.iter().zip(&d.filas).enumerate() {
             let elegida = i == sel;
@@ -342,7 +347,7 @@ impl Lienzo {
                 if elegida { &p.blanco } else { &p.valor },
             );
         }
-        self.texto(menu::PIE, &f.pie, rect(d.pie, e), &p.gris);
+        self.texto(menu::pie(pagina), &f.pie, rect(d.pie, e), &p.gris);
     }
 
     fn dibujar_stats(&self, t: &str, wr: f32, e: f32) {
@@ -579,7 +584,7 @@ mod tests {
                 texto: "Mando conectado a la PS5: ya puedes jugar".into(),
                 centrado: false,
             }),
-            menu: Some((filas(&d), 1)),
+            menu: Some((filas(&d), 1, Pagina::Principal)),
             stats: Some(
                 "60 fps en pantalla · 0,5 ms de retraso\nUSB3.0 Video, 1920×1080 a 60 fps YUY2\n\
                  Grabando 0:34:12\nMando → PS5: conectado"

@@ -864,13 +864,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         let ahora = Instant::now();
         let mut repintar = false;
         let eventos: Vec<Evento> = EVENTOS.with(|v| std::mem::take(&mut *v.borrow_mut()));
-        let filas = menu::filas(&datos_menu(
-            grabar,
-            streamer,
-            mando.as_ref(),
-            &cfg,
-            completa,
-        ));
+        let filas = menu::filas_de(
+            menu_rapido.pagina,
+            &datos_menu(grabar, streamer, mando.as_ref(), &cfg, completa),
+        );
         let mut teclas_menu: Vec<TeclaMenu> =
             mando.as_ref().map(Mando::teclas_menu).unwrap_or_default();
         // (acción, pedida desde el menú)
@@ -934,13 +931,24 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         for (accion, desde_menu) in acciones {
             let mut toast: Option<String> = None;
             match accion {
-                Accion::Clip => {
-                    match grabar {
-                        Some(g) => g.guardar_clip(),
-                        None => toast = Some("Clips desactivados en la prueba".to_owned()),
+                // F9: pregunta cuántos segundos; F9 otra vez (o Enter) guarda lo elegido.
+                Accion::Clip => match (grabar, menu_rapido.duracion_elegida()) {
+                    (None, _) => {
+                        toast = Some("Clips desactivados en la prueba".to_owned());
+                        menu_rapido.cerrar();
                     }
-                    // El clip son los últimos 30 s: se cierra el menú para seguir jugando.
-                    menu_rapido.abierto = false;
+                    (Some(g), Some(s)) => {
+                        g.guardar_clip_de(s);
+                        menu_rapido.clip_guardado(s);
+                    }
+                    (Some(_), None) => menu_rapido.abrir_clip(),
+                },
+                Accion::ClipDe(s) => {
+                    if let Some(g) = grabar {
+                        g.guardar_clip_de(s);
+                    }
+                    // Se cierra el menú para seguir jugando.
+                    menu_rapido.clip_guardado(s);
                 }
                 Accion::Grabar => match grabar {
                     Some(g) => {
@@ -1249,14 +1257,12 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     aviso: aviso.clone(),
                     menu: menu_rapido.abierto.then(|| {
                         (
-                            menu::filas(&datos_menu(
-                                grabar,
-                                streamer,
-                                mando.as_ref(),
-                                &cfg,
-                                completa,
-                            )),
+                            menu::filas_de(
+                                menu_rapido.pagina,
+                                &datos_menu(grabar, streamer, mando.as_ref(), &cfg, completa),
+                            ),
                             menu_rapido.sel,
+                            menu_rapido.pagina,
                         )
                     }),
                     stats: (cfg.estadisticas && !stats_txt.is_empty()).then(|| stats_txt.clone()),

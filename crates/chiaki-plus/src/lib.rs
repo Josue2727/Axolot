@@ -23,6 +23,7 @@ pub mod obs_ws;
 pub mod presencia;
 pub mod proceso;
 pub mod reacciones;
+pub mod recorte;
 pub mod rendimiento;
 pub mod resumen;
 pub mod retencion;
