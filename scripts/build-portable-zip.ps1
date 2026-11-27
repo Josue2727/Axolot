@@ -1,4 +1,9 @@
-# Portable-Zip-Bau für chiaki-remaster-rs (Windows x64).
+# Portable-Zip-Bau für Axolot (Windows x64).
+#
+# Extra (Axolot): las releases las arma .github/workflows/release.yml (con SDL3 y ffmpeg.exe,
+# descargados y verificados). Este script es para armar el zip en local: toma FFmpeg y Opus de
+# CHIAKI_FFMPEG_DIR / CHIAKI_OPUS_DIR si existen, y agrega SDL3.dll y ffmpeg.exe (con sus DLL)
+# solo si los encuentra.
 #
 # Rust-Gegenstück zu scripts/build-portable-remaster.sh + deploy-windows-msys2.sh
 # des C++-Baus (Referenz: F:\projekte\chiaki-rust-remaster). Unterschiede:
@@ -21,9 +26,12 @@ param(
     # Workspace-Root (Default: eine Ebene über scripts/).
     [string]$WorkspaceRoot = (Split-Path -Parent $PSScriptRoot),
     # FFmpeg n7.1 Shared-Build (avutil-59/avcodec-61/swscale-8/swresample-5).
-    [string]$FfmpegBin = "F:\projekte\chiaki-rust-remaster\ffmpeg-n7.1-latest-win64-gpl-shared-7.1\bin",
+    [string]$FfmpegBin = $(if ($env:CHIAKI_FFMPEG_DIR) { $env:CHIAKI_FFMPEG_DIR } else { "F:\projekte\chiaki-rust-remaster\ffmpeg-n7.1-latest-win64-gpl-shared-7.1\bin" }),
     # C++-Remaster-Bauordner, Quelle für libopus-0.dll (MSYS2-Build).
-    [string]$RemasterWinDir = "F:\projekte\chiaki-rust-remaster\chiaki-remaster-Win",
+    # (o CHIAKI_OPUS_DIR; vale opus.dll o libopus-0.dll).
+    [string]$RemasterWinDir = $(if ($env:CHIAKI_OPUS_DIR) { $env:CHIAKI_OPUS_DIR } else { "F:\projekte\chiaki-rust-remaster\chiaki-remaster-Win" }),
+    # Carpeta con SDL3.dll (controles Xbox/8BitDo); opcional.
+    [string]$Sdl3Dir = "",
     # Kurzer Start-Smoke (3 s Lauf, Log-Prüfung) vor dem Zippen.
     [switch]$SmokeTest,
     # Build überspringen (Assemble/Zip aus vorhandener target\release\axolot.exe).
@@ -53,7 +61,10 @@ $Exe = Join-Path $WorkspaceRoot "target\release\axolot.exe"
 # 2. Eingaben prüfen (Trockentest, siehe chiaki-app portable_zip_tests)
 # ---------------------------------------------------------------------------
 $FfmpegDlls = @("avutil-59.dll", "avcodec-61.dll", "swscale-8.dll", "swresample-5.dll")
-$Inputs = @($Exe, (Join-Path $RemasterWinDir "libopus-0.dll"), (Join-Path $PSScriptRoot "portable-data-readme.txt")) +
+$OpusDll = @("opus.dll", "libopus-0.dll") | ForEach-Object { Join-Path $RemasterWinDir $_ } |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $OpusDll) { throw "Erforderliche Eingabe fehlt: opus.dll/libopus-0.dll in $RemasterWinDir" }
+$Inputs = @($Exe, $OpusDll, (Join-Path $PSScriptRoot "portable-data-readme.txt")) +
     ($FfmpegDlls | ForEach-Object { Join-Path $FfmpegBin $_ })
 foreach ($f in $Inputs) {
     if (-not (Test-Path $f)) { throw "Erforderliche Eingabe fehlt: $f" }
@@ -84,7 +95,19 @@ if ($DataBackup) {
 # ---------------------------------------------------------------------------
 Copy-Item $Exe $OutDir
 foreach ($dll in $FfmpegDlls) { Copy-Item (Join-Path $FfmpegBin $dll) $OutDir }
-Copy-Item (Join-Path $RemasterWinDir "libopus-0.dll") $OutDir
+Copy-Item $OpusDll $OutDir
+# Extra: opcionales (las releases de GitHub siempre los traen).
+$FfmpegExtras = @("ffmpeg.exe", "avformat-61.dll", "avfilter-10.dll", "avdevice-61.dll", "postproc-58.dll")
+if (($FfmpegExtras | Where-Object { -not (Test-Path (Join-Path $FfmpegBin $_)) }).Count -eq 0) {
+    foreach ($f in $FfmpegExtras) { Copy-Item (Join-Path $FfmpegBin $f) $OutDir }
+} else {
+    Write-Warning "Sin ffmpeg.exe completo en ${FfmpegBin}: las versiones verticales usarán el ffmpeg del PATH."
+}
+if ($Sdl3Dir -and (Test-Path (Join-Path $Sdl3Dir "SDL3.dll"))) {
+    Copy-Item (Join-Path $Sdl3Dir "SDL3.dll") $OutDir
+} else {
+    Write-Warning "Sin SDL3.dll (-Sdl3Dir): solo funcionarán los controles de PlayStation."
+}
 
 # data/ mit README als portabler Marker (AppPaths nutzt <exe-dir>/data, wenn
 # beschreibbar) — LEER außer der Doku, keine Settings/Profile-Daten!

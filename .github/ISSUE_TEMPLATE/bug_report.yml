@@ -1,0 +1,83 @@
+name: Bug report / Reportar un error
+description: Something doesn't work / Algo no funciona
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **EN:** Thanks for the report! Axolot is a hobby project, so answers can take a few days.
+        Please search [existing issues](../issues?q=is%3Aissue) first.
+        **Never paste your PSN tokens, registration key, PIN or OBS stream key.**
+
+        **ES:** ¡Gracias por avisar! Axolot es un proyecto de hobby, así que la respuesta puede
+        tardar unos días. Busca primero en los [issues que ya existen](../issues?q=is%3Aissue).
+        **Nunca pegues tus tokens de PSN, la clave de registro, el PIN ni la clave de transmisión de OBS.**
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where? / ¿Dónde?
+      options:
+        - Remote Play
+        - Capture-card viewer / Visor de capturadora
+        - Clips, recording, OBS / Clips, grabación, OBS
+        - Controller / Control
+        - Steam
+        - Settings, themes, language / Ajustes, temas, idioma
+        - Install, update / Instalar, actualizar
+        - Other / Otro
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / ¿Qué pasó?
+      description: What you expected and what happened instead / Qué esperabas y qué pasó en su lugar
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / Pasos para que vuelva a pasar
+      placeholder: |
+        1.
+        2.
+        3.
+  - type: input
+    id: version
+    attributes:
+      label: Axolot version / Versión de Axolot
+      description: Shown at the bottom of the side bar / Sale abajo en la barra lateral
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Windows, GPU and console / Windows, tarjeta gráfica y consola
+      placeholder: "Windows 11 24H2, AMD RX 9060 XT, PS5 Slim"
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Controller and capture card (if any) / Control y capturadora (si usas)
+      placeholder: "DualSense by USB, MS2130 capture card / DualSense por USB, capturadora MS2130"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / Registro
+      description: |
+        **EN:** Settings → System → Data → Open data folder → `log/chiaki-ui.log`. Read it first
+        and delete your PSN account name, IP addresses and anything private.
+        **ES:** Ajustes → Sistema → Datos → Abrir la carpeta de datos → `log/chiaki-ui.log`.
+        Léelo antes y borra tu nombre de PSN, las direcciones IP y cualquier dato privado.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks / Revisiones
+      options:
+        - label: I searched the existing issues / Busqué en los issues que ya existen
+          required: true
+        - label: I removed tokens, keys, PINs and other private data / Quité tokens, claves, PIN y otros datos privados
+          required: true

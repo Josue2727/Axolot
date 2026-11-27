@@ -1,0 +1,28 @@
+name: Idea / Sugerencia
+description: Suggest something new / Propón algo nuevo
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **EN:** Thanks! Axolot is a hobby project made mostly for GTA VI and capture cards, so not
+        every idea fits, but all of them get read.
+
+        **ES:** ¡Gracias! Axolot es un proyecto de hobby pensado sobre todo para GTA VI y las
+        capturadoras, así que no toda idea entra, pero todas se leen.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like? / ¿Qué te gustaría?
+      description: What you want to do and why / Qué quieres hacer y para qué
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work? / ¿Cómo podría funcionar?
+  - type: textarea
+    id: other
+    attributes:
+      label: Other apps that already do it / Otras apps que ya lo hacen
+      description: Links help a lot / Los enlaces ayudan mucho

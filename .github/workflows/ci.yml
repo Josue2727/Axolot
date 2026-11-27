@@ -4,27 +4,40 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
     runs-on: windows-latest
+    timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # rust-toolchain.toml pins the toolchain; rustup picks it up automatically.
       - name: Show toolchain
         run: rustup show
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      # The DLL-dependent chiaki-media tests run against the exact runtime
-      # DLLs we ship in releases: a frozen FFmpeg 7.1 shared build and opus
-      # built from source. The VFX SDK is not provisioned (license) — its
-      # test skips cleanly.
+      # The DLL-dependent chiaki-media tests run against the exact runtime DLLs we ship in
+      # releases: a frozen FFmpeg 7.1 shared build and opus built from source. The VFX SDK is
+      # not provisioned (license) — its test skips cleanly.
       - name: Provision FFmpeg DLLs
         shell: pwsh
         run: |
           Invoke-WebRequest -Uri "https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-full_build-shared.zip" -OutFile ffmpeg.zip
+          $got = (Get-FileHash ffmpeg.zip -Algorithm SHA256).Hash.ToLower()
+          if ($got -ne "9f28727e8b472a04c1d2e520aaa425dca82721b995139b35710091130ea6e699") { throw "ffmpeg.zip: unexpected SHA-256 $got" }
           Expand-Archive ffmpeg.zip -DestinationPath ffmpeg
           "CHIAKI_FFMPEG_DIR=$PWD/ffmpeg/ffmpeg-7.1.1-full_build-shared/bin" | Out-File -Append $env:GITHUB_ENV
 
@@ -32,6 +45,8 @@ jobs:
         shell: pwsh
         run: |
           git clone --depth 1 --branch v1.5.2 https://github.com/xiph/opus.git
+          $head = git -C opus rev-parse HEAD
+          if ($head -ne "ddbe48383984d56acd9e1ab6a090c54ca6b735a6") { throw "opus v1.5.2 is $head" }
           cmake -S opus -B opus-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
           cmake --build opus-build --config Release
           New-Item -ItemType Directory -Force -Path opus-bin | Out-Null
@@ -40,3 +55,7 @@ jobs:
 
       - name: Test
         run: cargo test --workspace --locked
+
+      # Warnings are shown in the log but do not fail the run (the upstream code still has some).
+      - name: Clippy
+        run: cargo clippy --workspace --locked --all-targets -- -A clippy::not_unsafe_ptr_arg_deref
