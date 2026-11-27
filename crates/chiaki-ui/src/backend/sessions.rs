@@ -347,7 +347,8 @@ impl MediaSettings {
             (false, false)
         };
         let rtx_vsr = settings.nv_rtx_vsr_enabled() && rtx_hay_vsr;
-        let nv_vsr = settings.nv_vsr_enabled() && !rtx_vsr;
+        // Extra: Maxine es solo SDR (8 bits): con el HDR de la consola, RTX Video o nada.
+        let nv_vsr = settings.nv_vsr_enabled() && !rtx_vsr && !codec.is_hdr();
         // Con Maxine la imagen llega en RGBA por CUDA: RTX Video HDR no tiene qué convertir.
         let rtx_hdr = settings.nv_rtx_hdr_enabled() && rtx_hay_hdr && !nv_vsr;
         let hw = if nv_vsr {
@@ -936,7 +937,7 @@ impl SessionManager {
             self.psn_connect_phase(&psn.holepunch, &psn.duid, request.ps5)?;
         }
 
-        let connect_info = build_connect_info(&request, &settings)?;
+        let mut connect_info = build_connect_info(&request, &settings)?; // Extra: mut (HDR → SDR)
         let keyboard = keyboard_mapper_from_settings(&settings);
         let mut media = MediaSettings::from_settings(&request, &settings);
 
@@ -1026,6 +1027,18 @@ impl SessionManager {
                 None
             }
         };
+
+        // Extra: el HDR de la consola (PQ) solo lo dibuja el sink de GPU (HDR10 o tone mapping);
+        // sin él se vería lavado: se le pide SDR a la consola.
+        if connect_info.video_profile.codec.is_hdr() && media.gpu.is_none() {
+            tracing::warn!("HDR pedido sin el video por la GPU: la sesión va en SDR (H265)");
+            connect_info.video_profile.codec = chiaki_core::Codec::H265;
+            media.codec = chiaki_core::Codec::H265;
+            self.events.send(UiEvent::Toast(
+                ToastData::new(ToastKind::Warn, chiaki_i18n::t!("session.hdr_unavailable"))
+                    .message(chiaki_i18n::t!("session.hdr_needs_gpu")),
+            ));
+        }
 
         // Virtuelle Kamera (settings/virtualcam_enabled, HANDOFF §8):
         // Bei VSR läuft die Kamera im VSR-OUTPUT-Format — die Upscale-

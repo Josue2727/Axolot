@@ -405,3 +405,65 @@ fn resumen_de_esta_pc() {
         );
     }
 }
+
+/// HDR10 que ya viene en HDR (P010, PQ/BT.2020, como el HDR de la PS5): pasa por RTX Video a
+/// HDR10 (con o sin superresolución) sin TrueHDR, conservando el nivel PQ.
+#[test]
+#[ignore = "necesita una GeForce RTX con driver 530+"]
+fn hdr10_de_entrada_pasa_tal_cual() {
+    let Some((dev, ctx)) = nvidia() else { return };
+    let (w, h) = (1920u32, 1080u32);
+    // Gris a ~100 nits: PQ 0,508 → 10 bits de rango de TV: 64 + 0,508 × 876 ≈ 509. P010 lleva
+    // los 10 bits arriba de cada palabra de 16.
+    let y10: u16 = 509;
+    let mut datos: Vec<u16> = vec![y10 << 6; (w * h) as usize];
+    datos.extend(std::iter::repeat_n(512u16 << 6, (w * h / 2) as usize));
+    let desc = D3D11_TEXTURE2D_DESC {
+        Width: w,
+        Height: h,
+        MipLevels: 1,
+        ArraySize: 1,
+        Format: DXGI_FORMAT_P010,
+        SampleDesc: DXGI_SAMPLE_DESC {
+            Count: 1,
+            Quality: 0,
+        },
+        Usage: D3D11_USAGE_DEFAULT,
+        BindFlags: (D3D11_BIND_SHADER_RESOURCE.0 | D3D11_BIND_DECODER.0) as u32,
+        ..Default::default()
+    };
+    let ini = D3D11_SUBRESOURCE_DATA {
+        pSysMem: datos.as_ptr().cast(),
+        SysMemPitch: w * 2,
+        SysMemSlicePitch: 0,
+    };
+    let mut entrada = None;
+    // SAFETY: datos P010 de w×h vivos durante la llamada.
+    unsafe {
+        dev.CreateTexture2D(&desc, Some(&ini), Some(&mut entrada))
+            .unwrap()
+    };
+    let entrada = entrada.unwrap();
+    for (salida, vsr) in [((w, h), false), ((w * 2, h * 2), true)] {
+        let cfg = Config {
+            entrada: (w, h),
+            salida,
+            formato: Formato::P010,
+            color: Color::Bt2020Pq,
+            superresolucion: vsr,
+            hdr: false,
+        };
+        assert!(cfg.salida_hdr());
+        let mut r = unsafe { RtxVideo::nuevo(dev.as_raw(), cfg) }.expect("RtxVideo P010");
+        for _ in 0..2 {
+            unsafe { r.procesar(entrada.as_raw(), 0) }.expect("procesar");
+        }
+        let (_, _, px) = leer(&dev, &ctx, r.textura_salida());
+        let v = u32::from_le_bytes([px[0], px[1], px[2], px[3]]);
+        let (rr, gg, bb) = (v & 0x3ff, (v >> 10) & 0x3ff, (v >> 20) & 0x3ff);
+        eprintln!("P010 PQ → HDR10 (VSR {vsr}): R {rr} G {gg} B {bb} (esperado ≈ 520)");
+        for c in [rr, gg, bb] {
+            assert!((500..=540).contains(&c), "nivel PQ cambiado: {c}");
+        }
+    }
+}

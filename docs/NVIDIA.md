@@ -47,6 +47,24 @@ App, **Settings → Video** says so and where to turn it on.
 
 No frame of delay is added: each frame is processed when it arrives.
 
+## PS5 HDR in Remote Play
+
+With **Settings → Stream → Codec → H265 HDR**, the PS5 sends real HDR10 (10-bit HEVC, PQ,
+BT.2020). Axolot used to refuse that codec. Now:
+
+- The GPU decodes it in 10 bits (D3D11VA, P010) and Axolot shows it **as is in HDR10** when the
+  window is on a display with Windows HDR turned on.
+- On a display **without HDR**, it tone-maps to SDR: HDR reference white (203 nits) becomes the
+  display's white, shadows and midtones don't change, and only highlights are compressed. It
+  doesn't look washed out.
+- With RTX Video, **super resolution also works on HDR** (without "RTX Video HDR", which is for
+  SDR). Maxine (the VFX SDK) is SDR only, so it isn't used with H265 HDR.
+- If video output is set to "CPU", Axolot asks the console for SDR and says so: HDR needs the GPU
+  video path.
+- The virtual camera stays 8-bit: with HDR, OBS or Discord see it dimmer.
+
+Games that aren't HDR arrive in SDR even with the H265 HDR codec; Axolot notices on every frame.
+
 ## Two graphics cards (integrated + dedicated)
 
 Axolot now picks the **high-performance GPU on purpose** for Remote Play and the viewer.

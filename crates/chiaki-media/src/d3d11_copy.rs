@@ -21,7 +21,7 @@ use windows::Win32::Graphics::Direct3D11::{
     ID3D11Device, ID3D11DeviceContext, ID3D11Texture2D, D3D11_CPU_ACCESS_READ,
     D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
 };
-use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_NV12;
+use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_NV12, DXGI_FORMAT_P010};
 
 /// Besitzer der Staging-Textur (Dimensionen des Dekoder-Outputs, einmalig
 /// erzeugt und über die Session wiederverwendet). `Drop` released die vom
@@ -129,9 +129,11 @@ impl D3d11Nv12Downloader {
         }
         let mut cd = D3D11_TEXTURE2D_DESC::default();
         self.staging_texture()?.GetDesc(&mut cd);
-        if (cd.Width, cd.Height) != (sd.Width, sd.Height) {
+        // Extra: con HDR (HEVC Main10) la superficie es P010: la de lectura también.
+        if (cd.Width, cd.Height, cd.Format) != (sd.Width, sd.Height, sd.Format) {
             cd.Width = sd.Width;
             cd.Height = sd.Height;
+            cd.Format = if sd.Format == DXGI_FORMAT_P010 { DXGI_FORMAT_P010 } else { DXGI_FORMAT_NV12 };
             let mut nueva: Option<ID3D11Texture2D> = None;
             self._device
                 .CreateTexture2D(&cd, None, Some(&mut nueva))
@@ -140,6 +142,18 @@ impl D3d11Nv12Downloader {
         }
         let staging = self.staging_texture()?;
         let alto_superficie = sd.Height as usize;
+        // Extra: P010 lleva 2 bytes por muestra (10 bits arriba): se toma el byte alto → NV12 de
+        // 8 bits (los valores siguen en PQ si el video es HDR10).
+        let bytes = if sd.Format == DXGI_FORMAT_P010 { 2 } else { 1 };
+        let copiar_fila = |dst: &mut [u8], src: &[u8]| {
+            if bytes == 1 {
+                dst.copy_from_slice(&src[..dst.len()]);
+            } else {
+                for (i, d) in dst.iter_mut().enumerate() {
+                    *d = src[2 * i + 1];
+                }
+            }
+        };
 
         // Extra (arreglo): el slice entero (Y y UV) en UNA copia. Antes se copiaban «planos»
         // `base` y `base+1` (no existen en D3D11) a una textura más chica: la copia no hacía
@@ -155,7 +169,7 @@ impl D3d11Nv12Downloader {
         let src_rows = std::slice::from_raw_parts(mapped.pData as *const u8, mapped.RowPitch as usize * h);
         for row in 0..h {
             let start = row * mapped.RowPitch as usize;
-            out_y[row * w..(row + 1) * w].copy_from_slice(&src_rows[start..start + w]);
+            copiar_fila(&mut out_y[row * w..(row + 1) * w], &src_rows[start..start + w * bytes]);
         }
 
         // Extra: UV va en el mismo Map, después de TODAS las filas de Y de la superficie
@@ -168,7 +182,7 @@ impl D3d11Nv12Downloader {
         );
         for row in 0..h / 2 {
             let start = row * mapped.RowPitch as usize;
-            out_uv[row * w..(row + 1) * w].copy_from_slice(&uv_rows[start..start + w]);
+            copiar_fila(&mut out_uv[row * w..(row + 1) * w], &uv_rows[start..start + w * bytes]);
         }
         self.context.Unmap(staging, 0);
         Ok(())

@@ -41,6 +41,8 @@ pub struct Colorimetria {
     pub matriz: Matriz,
     /// `true` = rango completo (0–255); `false` = rango de TV (16–235).
     pub completo: bool,
+    /// `true` = HDR10: los valores van en PQ (SMPTE ST 2084), como el HDR de la PS5.
+    pub pq: bool,
 }
 
 // AVColorSpace / AVColorRange de FFmpeg.
@@ -50,6 +52,13 @@ const AVCOL_SPC_SMPTE170M: i32 = 6;
 const AVCOL_SPC_BT2020_NCL: i32 = 9;
 const AVCOL_SPC_BT2020_CL: i32 = 10;
 const AVCOL_RANGE_JPEG: i32 = 2;
+/// AVColorTransferCharacteristic: SMPTE ST 2084 (PQ).
+const AVCOL_TRC_SMPTE2084: i32 = 16;
+
+/// ¿La transferencia que señala FFmpeg es PQ (HDR10)?
+pub fn es_pq(color_trc: i32) -> bool {
+    color_trc == AVCOL_TRC_SMPTE2084
+}
 
 /// Lo que señala FFmpeg → colorimetría. Sin señal: BT.709 en HD y BT.601 en SD (lo que
 /// hacen mpv y libplacebo, el renderizador de chiaki-ng).
@@ -64,10 +73,11 @@ pub fn desde_ffmpeg(colorspace: i32, color_range: i32, alto: u32) -> Colorimetri
     Colorimetria {
         matriz,
         completo: color_range == AVCOL_RANGE_JPEG,
+        pq: false,
     }
 }
 
-/// 0 = aún no hay video. Bits: 0–1 matriz (1..=3), bit 2 rango completo.
+/// 0 = aún no hay video. Bits: 0–1 matriz (1..=3), bit 2 rango completo, bit 3 PQ.
 static ACTUAL: AtomicU32 = AtomicU32::new(0);
 
 fn empaquetar(c: Colorimetria) -> u32 {
@@ -76,7 +86,7 @@ fn empaquetar(c: Colorimetria) -> u32 {
         Matriz::Bt709 => 2,
         Matriz::Bt2020 => 3,
     };
-    m | (u32::from(c.completo) << 2)
+    m | (u32::from(c.completo) << 2) | (u32::from(c.pq) << 3)
 }
 
 /// La anota el decodificador. Devuelve `true` si cambió (para registrarlo una vez).
@@ -94,6 +104,7 @@ pub fn actual() -> Colorimetria {
             _ => Matriz::Bt709,
         },
         completo: v & 4 != 0,
+        pq: v & 8 != 0,
     }
 }
 
@@ -140,6 +151,7 @@ mod tests {
         let (r, m) = coeficientes(Colorimetria {
             matriz: Matriz::Bt601,
             completo: false,
+            pq: false,
         });
         assert!(close(r[1], 1.164) && close(m[0] * r[2], 1.596));
         assert!(close(m[1] * r[2], 0.392) && close(m[2] * r[2], 0.813));
@@ -148,6 +160,7 @@ mod tests {
         let (r, m) = coeficientes(Colorimetria {
             matriz: Matriz::Bt709,
             completo: false,
+            pq: false,
         });
         assert!(close(m[0] * r[2], 1.793) && close(m[1] * r[2], 0.213));
         assert!(close(m[2] * r[2], 0.533) && close(m[3] * r[2], 2.112));
@@ -158,9 +171,21 @@ mod tests {
         let c = Colorimetria {
             matriz: Matriz::Bt2020,
             completo: true,
+            pq: false,
         };
         anotar(c);
         assert_eq!(actual(), c);
         assert!(!anotar(c));
+        // HDR10 (PQ) se distingue del mismo video en SDR.
+        let hdr = Colorimetria { pq: true, ..c };
+        assert!(anotar(hdr));
+        assert_eq!(actual(), hdr);
+        assert!(anotar(c));
+    }
+
+    #[test]
+    fn pq_es_smpte_2084() {
+        assert!(es_pq(16));
+        assert!(!es_pq(1) && !es_pq(18) && !es_pq(2));
     }
 }
