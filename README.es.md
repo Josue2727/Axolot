@@ -245,6 +245,9 @@ log de `data\log` ayuda muchísimo. ¡Gracias por probarlo!
   - el escalado con AMD VideoSR en Remote Play;
   - el arreglo de la ubicación del color;
   - el uso de AMD AMF.
+- [**Greenlight**](https://github.com/unknownskl/greenlight), xal-node y xbox-xcloud-player, de
+  UnknownSKL (MIT): de ahí sale el inicio de sesión y la API de Remote Play de la sección Xbox
+  (en pruebas). La licencia está en `crates/chiaki-xbox/LICENSE-greenlight`.
 - **AMD**: FidelityFX CAS (MIT, con su aviso en los shaders) y el runtime AMF del driver
   Adrenalin (cabeceras MIT).
 - **NVIDIA**: RTX Video Super Resolution, heredado de chiaki-rust.

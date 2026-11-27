@@ -240,6 +240,9 @@ are welcome and will be read, but answers can take a while. Bug reports with the
   removal and half-frame pacing, AMD VideoSR upscaling in Remote Play, the chroma placement fix
   and the use of AMD AMF. They were
   reimplemented here, not copied.
+- [**Greenlight**](https://github.com/unknownskl/greenlight), xal-node and xbox-xcloud-player by
+  UnknownSKL (MIT): the Xbox sign-in and Remote Play API that the Xbox section (in testing) is
+  ported from. The license is in `crates/chiaki-xbox/LICENSE-greenlight`.
 - **AMD**: FidelityFX CAS (MIT, notice kept in the shaders) and the AMF runtime from the
   Adrenalin driver (headers MIT).
 - **NVIDIA**: RTX Video Super Resolution, from chiaki-rust.
