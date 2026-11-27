@@ -149,7 +149,8 @@ fn instalar_todo(
     exe: &Path,
     destino: &Path,
     o: &Opciones,
-    escritorio: bool,
+    // Acceso del escritorio: crear, quitar o (None) dejar el que haya.
+    escritorio: Option<bool>,
     avance: Option<&dialogo::Avance>,
 ) -> Result<bool, String> {
     let total = paquete::pie_de(exe)
@@ -170,11 +171,11 @@ fn instalar_todo(
         sistema::crear_acceso(&inicio, &app, t!("setup.shortcut"))
             .map_err(|e| format!("Start menu shortcut: {e}"))?;
         let lnk = sistema::acceso_escritorio().map_err(|e| format!("Desktop: {e}"))?;
-        if escritorio {
-            sistema::crear_acceso(&lnk, &app, t!("setup.shortcut"))
-                .map_err(|e| format!("desktop shortcut: {e}"))?;
-        } else {
-            sistema::quitar_acceso(&lnk, destino);
+        match escritorio {
+            Some(true) => sistema::crear_acceso(&lnk, &app, t!("setup.shortcut"))
+                .map_err(|e| format!("desktop shortcut: {e}"))?,
+            Some(false) => sistema::quitar_acceso(&lnk, destino),
+            None => {}
         }
     }
     if !o.sin_registro {
@@ -205,7 +206,9 @@ fn instalar(o: &Opciones) -> i32 {
         }
     };
     if o.silencioso {
-        return match instalar_todo(&exe, &destino, o, o.escritorio, None) {
+        // Sin --escritorio no se toca el del escritorio (una actualización no lo borra).
+        let escritorio = o.escritorio.then_some(true);
+        return match instalar_todo(&exe, &destino, o, escritorio, None) {
             Ok(en_uso) => {
                 println!(
                     "axolot-setup: Axolot {VERSION} installed in {}{}",
@@ -254,7 +257,7 @@ fn instalar(o: &Opciones) -> i32 {
         &titulo,
         t!("setup.installing_heading"),
         &t!("setup.installing_body", folder = carpeta),
-        move |a| instalar_todo(&exe2, &destino2, &opciones, escritorio, Some(a)),
+        move |a| instalar_todo(&exe2, &destino2, &opciones, Some(escritorio), Some(a)),
     );
     match resultado {
         Ok(en_uso) => {
@@ -377,10 +380,8 @@ fn desinstalar(o: &Opciones) -> i32 {
         }
     };
     if !o.sin_accesos {
-        for lnk in [sistema::acceso_inicio(), sistema::acceso_escritorio()]
-            .into_iter()
-            .flatten()
-        {
+        // Los del instalador y los que crea la app (Jugar PS5, capturadora…).
+        for lnk in sistema::accesos_a(&destino) {
             sistema::quitar_acceso(&lnk, &destino);
         }
     }

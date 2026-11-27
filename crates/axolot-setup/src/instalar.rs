@@ -98,6 +98,7 @@ fn poner(nuevo: &Path, destino: &Path) -> io::Result<bool> {
 /// Instala (o actualiza) el paquete de `exe` en `destino`. `avance` recibe bytes sin comprimir
 /// leídos (de `pie.total`).
 pub fn instalar(exe: &Path, destino: &Path, avance: impl FnMut(u64)) -> io::Result<Instalado> {
+    let nueva = !destino.exists();
     fs::create_dir_all(destino)?;
     borrar_viejos(destino);
     let preparando = destino.join(PREPARANDO);
@@ -129,6 +130,10 @@ pub fn instalar(exe: &Path, destino: &Path, avance: impl FnMut(u64)) -> io::Resu
         Ok(hecho)
     })();
     let _ = fs::remove_dir_all(&preparando);
+    if resultado.is_err() && nueva {
+        // Si falló una instalación nueva no queda la carpeta vacía (remove_dir no borra si hay algo).
+        let _ = fs::remove_dir(destino);
+    }
     resultado
 }
 
@@ -218,6 +223,8 @@ pub fn desinstalar(
     }
     let _ = fs::remove_file(destino.join(LISTA));
     borrar_vacias(destino);
+    // Solo si quedó vacía (con el desinstalador dentro la quita `borrar_al_salir`).
+    let _ = fs::remove_dir(destino);
     Ok(quedan)
 }
 

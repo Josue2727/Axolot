@@ -117,6 +117,36 @@ pub fn quitar_acceso(lnk: &Path, carpeta: &Path) {
     }
 }
 
+/// Accesos `.lnk` del escritorio y del menú Inicio (con subcarpetas) que apuntan a
+/// `instalacion`: los del instalador y los que crea la propia app.
+pub fn accesos_a(instalacion: &Path) -> Vec<PathBuf> {
+    fn buscar(dir: &Path, hondo: u8, instalacion: &Path, sale: &mut Vec<PathBuf>) {
+        let Ok(leer) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in leer.flatten() {
+            let p = e.path();
+            let Ok(tipo) = e.file_type() else { continue };
+            if tipo.is_dir() && hondo > 0 {
+                buscar(&p, hondo - 1, instalacion, sale);
+            } else if tipo.is_file()
+                && p.extension().is_some_and(|x| x.eq_ignore_ascii_case("lnk"))
+                && destino_de_acceso(&p).is_some_and(|d| dentro_de(&d, instalacion))
+            {
+                sale.push(p);
+            }
+        }
+    }
+    let mut sale = Vec::new();
+    if let Ok(d) = carpeta(&FOLDERID_Desktop) {
+        buscar(&d, 0, instalacion, &mut sale);
+    }
+    if let Ok(d) = carpeta(&FOLDERID_Programs) {
+        buscar(&d, 2, instalacion, &mut sale);
+    }
+    sale
+}
+
 /// Entrada de «Aplicaciones instaladas» con su botón de desinstalar.
 pub fn registrar(clave: &str, carpeta: &Path, bytes: u64) -> io::Result<()> {
     let k = windows_registry::CURRENT_USER
@@ -174,13 +204,16 @@ pub fn abrir_axolot(carpeta: &Path) -> io::Result<()> {
 pub fn borrar_al_salir(exe: &Path, carpeta: &Path) -> io::Result<()> {
     let comillas = |p: &Path| format!("\"{}\"", p.display());
     let orden = format!(
-        "/d /c ping -n 3 127.0.0.1 >nul & del /f /q {} & rmdir {}",
+        "/d /c ping -n 3 127.0.0.1 >nul & del /f /q {} >nul 2>&1 & rmdir {} >nul 2>&1",
         comillas(exe),
         comillas(carpeta)
     );
     Command::new("cmd.exe")
         .raw_arg(orden)
         .current_dir(std::env::temp_dir())
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
         .map(|_| ())
@@ -246,6 +279,13 @@ mod tests {
         quitar_acceso(&lnk, &dir);
         assert!(!lnk.exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Solo lee el escritorio y el menú Inicio reales.
+    #[test]
+    fn ningun_acceso_a_una_carpeta_que_no_existe() {
+        iniciar_com();
+        assert!(accesos_a(Path::new(r"C:\no\existe\Axolot")).is_empty());
     }
 
     /// Escribe y borra una clave de prueba en HKCU (no la de Axolot).
