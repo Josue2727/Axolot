@@ -95,6 +95,7 @@ done_desc = "Você pode mudar tudo isso quando quiser em Configurações › Ext
 summary_language = "Idioma: {name}"
 summary_theme = "Visual: {name}"
 summary_open = "Quando o Axolot abrir: {name}"
+summary_video = "Vídeo para o seu PC: {detail}"
 back = "Voltar"
 next = "Próximo"
 skip = "Pular"

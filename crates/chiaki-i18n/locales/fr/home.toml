@@ -95,6 +95,7 @@ done_desc = "Vous pouvez modifier tout cela quand vous voulez dans Paramètres �
 summary_language = "Langue : {name}"
 summary_theme = "Style : {name}"
 summary_open = "À l'ouverture d'Axolot : {name}"
+summary_video = "Vidéo pour votre PC : {detail}"
 back = "Retour"
 next = "Suivant"
 skip = "Passer"

@@ -1147,6 +1147,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "chiaki-equipo"
+version = "1.0.0"
+dependencies = [
+ "chiaki-nvidia",
+ "chiaki-settings",
+ "tracing",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "chiaki-i18n"
 version = "1.0.0"
 dependencies = [
@@ -1276,6 +1286,7 @@ name = "chiaki-ui"
 version = "1.0.0"
 dependencies = [
  "chiaki-core",
+ "chiaki-equipo",
  "chiaki-i18n",
  "chiaki-input",
  "chiaki-media",

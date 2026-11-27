@@ -57,6 +57,8 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
     // Extra: ajustes recomendados de GPU (RTX Video con una NVIDIA) la primera vez.
     if let Ok(mut s) = settings.lock() {
         plus::ajustes_gpu_recomendados(&mut s);
+        // Extra: resolución, fps, códec y extras según este PC (solo lo que nunca se guardó).
+        plus::ajustes_del_equipo(&mut s);
     }
 
     let backend = backend::Backend::start(Arc::clone(&settings))?;

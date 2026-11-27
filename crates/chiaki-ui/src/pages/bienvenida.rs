@@ -428,7 +428,30 @@ fn paso_listo(shell: &AppShell) -> gpui::AnyElement {
             "welcome.summary_open",
             name = nombre_al_abrir(&al_abrir_guardado(shell))
         )))
+        .child(linea(t!(
+            "welcome.summary_video",
+            detail = video_del_equipo(shell)
+        )))
         .into_any_element()
+}
+
+/// El video que quedó para este PC (Axolot lo ajusta solo al abrir, ver
+/// `plus::ajustes_del_equipo`) y con qué GPU.
+fn video_del_equipo(shell: &AppShell) -> String {
+    let s = shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let mut v = crate::plus::resumen_video(
+        s.resolution_local_ps5(),
+        s.fps_local_ps5(),
+        s.codec_local_ps5(),
+    );
+    if let Some(g) = &chiaki_nvidia::resumen::resumen().gpu {
+        v.push_str(&format!(" ({})", g.nombre));
+    }
+    v
 }
 
 /// Puntos de avance (el paso actual, alargado).
