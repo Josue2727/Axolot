@@ -1,0 +1,27 @@
+# Axolot: la página de Ajustes (General, Stream, Audio, Controles, Consolas, PSN, Sistema).
+# Español de Latinoamérica: tuteo, «control», «video», «computadora». Deja los {marcadores} como están.
+
+[settings]
+title = "Ajustes"
+search_placeholder = "Buscar en todos los ajustes"
+results_one = "1 resultado para «{query}»"
+results_many = "{n} resultados para «{query}»"
+clear = "Borrar"
+no_match = "Ningún ajuste coincide"
+no_match_hint = "«{query}»: prueba con otra palabra."
+inactive = "Inactivo"
+inactive_hint = "todavía no hace nada en Axolot ({reason})"
+not_used = "Sin usar"
+key_capture_title = "Asignar una tecla"
+key_capture_hint = "Presiona una tecla para asignarla al botón, o haz clic fuera para cancelar."
+
+[settings.category]
+general = "General"
+video = "Video"
+stream = "Stream"
+audio = "Audio y latencia"
+controls = "Controles"
+consoles = "Consolas"
+psn = "PSN y red"
+extras = "Extras"
+system = "Sistema"

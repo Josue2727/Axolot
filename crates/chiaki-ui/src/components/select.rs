@@ -48,7 +48,7 @@ impl Select {
             id: id.into(),
             options: Vec::new(),
             selected: None,
-            placeholder: "Auswählen".into(),
+            placeholder: chiaki_i18n::t!("common.select").into(),
             open: false,
             width_px: 220.0,
             disabled: false,

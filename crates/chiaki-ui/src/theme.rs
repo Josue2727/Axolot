@@ -39,7 +39,7 @@ struct Hex {
 const TEMAS: &[Hex] = &[
     // Atardecer de Florida: noche índigo, rosa ajolote y naranja (la marca de Axolot).
     Hex {
-        id: "vice", nombre: "Vice (atardecer)",
+        id: "vice", nombre: "theme.vice",
         bg: 0x0D0A1F, sidebar: 0x08061A, surface: 0x161130, surface2: 0x211947,
         accent: 0xCD1F6B, accent_soft: 0xFF8CC0,
         text_primary: 0xF3EEFF, text_secondary: 0xB6A9D6, text_disabled: 0x6E6390,
@@ -47,28 +47,28 @@ const TEMAS: &[Hex] = &[
     },
     // El diseño original de chiaki-rust (navy y azul).
     Hex {
-        id: "azulejo", nombre: "Azulejo (azul)",
+        id: "azulejo", nombre: "theme.azulejo",
         bg: 0x070A12, sidebar: 0x05070D, surface: 0x0D1120, surface2: 0x151B2E,
         accent: 0x3D6BFF, accent_soft: 0x6E9BFF,
         text_primary: 0xEAECF2, text_secondary: 0x98A1B3, text_disabled: 0x5A6272,
         success: 0x3DD68C, warn: 0xF0B35A, danger: 0xFF6161, info: 0x7DA7FF,
     },
     Hex {
-        id: "xochimilco", nombre: "Xochimilco (jade)",
+        id: "xochimilco", nombre: "theme.xochimilco",
         bg: 0x06110F, sidebar: 0x040C0A, surface: 0x0C1C19, surface2: 0x132925,
         accent: 0x0C7C62, accent_soft: 0x5FE0BD,
         text_primary: 0xE8F5F1, text_secondary: 0x9DB8B0, text_disabled: 0x577069,
         success: 0x4ADE80, warn: 0xF0B35A, danger: 0xFF6B6B, info: 0x5EC8F2,
     },
     Hex {
-        id: "neon", nombre: "Neón (violeta)",
+        id: "neon", nombre: "theme.neon",
         bg: 0x0A0716, sidebar: 0x06040F, surface: 0x130E26, surface2: 0x1C1538,
         accent: 0x723FFF, accent_soft: 0xB79BFF,
         text_primary: 0xEEEAFE, text_secondary: 0xA9A1C8, text_disabled: 0x615A80,
         success: 0x3DD68C, warn: 0xF0B35A, danger: 0xFF6161, info: 0x22D3EE,
     },
     Hex {
-        id: "grafito", nombre: "Grafito (naranja)",
+        id: "grafito", nombre: "theme.grafito",
         bg: 0x0B0B0D, sidebar: 0x070708, surface: 0x141417, surface2: 0x1D1D21,
         accent: 0xBE3F0C, accent_soft: 0xFFB27A,
         text_primary: 0xEDEDF0, text_secondary: 0xA1A1AA, text_disabled: 0x5F5F66,
@@ -80,6 +80,7 @@ const TEMAS: &[Hex] = &[
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Paleta {
     pub id: &'static str,
+    /// Clave de traducción del nombre (`theme.vice`…): se muestra con `chiaki_i18n::t(nombre)`.
     pub nombre: &'static str,
     pub bg: Hsla,
     pub sidebar: Hsla,
@@ -388,6 +389,13 @@ mod tests {
         assert_eq!(status_color("standby"), warn());
         assert_eq!(status_color("offline"), text_disabled());
         assert_eq!(status_color("unregistered"), danger());
+    }
+
+    #[test]
+    fn los_nombres_de_los_temas_tienen_traduccion() {
+        for p in paletas() {
+            assert_ne!(chiaki_i18n::t(p.nombre), p.nombre, "falta {} en locales/en", p.nombre);
+        }
     }
 
     #[test]

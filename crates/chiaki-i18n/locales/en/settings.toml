@@ -1,0 +1,27 @@
+# Axolot: the Settings page (General, Stream, Audio, Controls, Consoles, PSN, System).
+# English is the reference: every key must exist here. Keep {placeholders} as they are.
+
+[settings]
+title = "Settings"
+search_placeholder = "Search all settings"
+results_one = "1 result for “{query}”"
+results_many = "{n} results for “{query}”"
+clear = "Clear"
+no_match = "No settings match"
+no_match_hint = "“{query}”: try another word."
+inactive = "Inactive"
+inactive_hint = "no effect in Axolot yet ({reason})"
+not_used = "Not used"
+key_capture_title = "Assign a key"
+key_capture_hint = "Press any key to assign it to the button, or click outside to cancel."
+
+[settings.category]
+general = "General"
+video = "Video"
+stream = "Stream"
+audio = "Audio & Latency"
+controls = "Controls"
+consoles = "Consoles"
+psn = "PSN & Network"
+extras = "Extras"
+system = "System"

@@ -48,7 +48,7 @@ pub(crate) fn sections(
         true,
         crate::theme::paletas()
             .iter()
-            .map(|p| SelectOption::new(p.id, p.nombre))
+            .map(|p| SelectOption::new(p.id, chiaki_i18n::t(p.nombre)))
             .collect(),
         crate::theme::actual().id,
         |v, s| {
