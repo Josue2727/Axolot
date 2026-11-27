@@ -15,6 +15,7 @@ members = [
     "crates/chiaki-plus",
     "crates/chiaki-captura",
     "crates/chiaki-i18n",
+    "crates/chiaki-amf",
 ]
 
 [workspace.package]

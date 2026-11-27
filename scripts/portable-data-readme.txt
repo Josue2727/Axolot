@@ -1,9 +1,9 @@
-chiaki-remaster (portable version)
-==================================
+Axolot (portable version)
+========================
 
 This "data" folder makes the installation portable: nothing is written to
 the user profile (AppData), everything stays in the program directory
-next to chiaki.exe.
+next to axolot.exe.
 
 This folder contains:
 - settings.ini              all settings

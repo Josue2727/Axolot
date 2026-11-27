@@ -1,0 +1,12 @@
+# Visor de capturadora (axolot --capturadora): menú rápido, avisos y estadísticas.
+
+[capture.fluidez]
+apagada = "Apagada"
+activa = "Activa"
+ritmo = "{de} → {a} fps"
+no_disponible = "Solo AMD"
+encendida = "Fluidez AMD activada: imágenes intermedias con AMD FRC. Suma unos 8 ms de retraso a 60 fps (17 ms a 30): ideal para ver o jugar tranquilo; apágala en partidas competitivas. F6 para apagarla"
+apagada_aviso = "Fluidez AMD apagada (F6)"
+no_amd = "La fluidez AMD necesita una tarjeta gráfica AMD Radeon (AMF del driver Adrenalin)"
+sin_amf = "La fluidez AMD no está disponible: actualiza el driver AMD Adrenalin"
+fallo = "La fluidez AMD dejó de funcionar y se apagó (detalles en el log)"
