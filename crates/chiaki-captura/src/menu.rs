@@ -31,6 +31,10 @@ pub enum Accion {
     NitidezMenos,
     /// Fluidez AMD (F6): imágenes intermedias con AMF FRC.
     Fluidez,
+    /// Extra: NVIDIA RTX Video Super Resolution (F7).
+    RtxVsr,
+    /// Extra: NVIDIA RTX Video HDR (F8).
+    RtxHdr,
     Sonido,
     VolumenMas,
     VolumenMenos,
@@ -73,6 +77,11 @@ pub struct Datos {
     pub nitidez: String,
     /// Fluidez AMD: «Apagada», «30 → 60», «Solo AMD»…
     pub fluidez: String,
+    /// Extra: RTX Video (NVIDIA): «Apagada», «Activa», «Solo NVIDIA RTX»…
+    pub rtx_vsr: String,
+    pub rtx_hdr: String,
+    /// Extra: la GPU en uso es NVIDIA (filas de RTX Video en vez de la fluidez AMD).
+    pub nvidia: bool,
     pub silencio: bool,
     /// Volumen del audio de la consola (0–100 %).
     pub volumen: u32,
@@ -93,6 +102,8 @@ pub mod icono {
     pub const COLORES: char = '\u{E790}';
     pub const NITIDEZ: char = '\u{E7A1}';
     pub const FLUIDEZ: char = '\u{EC4A}';
+    pub const RTX_VSR: char = '\u{E71E}';
+    pub const RTX_HDR: char = '\u{E706}';
     pub const VOLUMEN: char = '\u{E767}';
     pub const SILENCIO: char = '\u{E74F}';
     pub const ESTADISTICAS: char = '\u{E9D9}';
@@ -129,7 +140,7 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
         valor,
         tecla,
     };
-    vec![
+    let mut v = vec![
         fila(
             Accion::Clip,
             icono::CLIP,
@@ -222,6 +233,20 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             "F6",
         ),
         fila(
+            Accion::RtxVsr,
+            icono::RTX_VSR,
+            t!("capture.menu.rtx_vsr"),
+            d.rtx_vsr.clone(),
+            "F7",
+        ),
+        fila(
+            Accion::RtxHdr,
+            icono::RTX_HDR,
+            t!("capture.menu.rtx_hdr"),
+            d.rtx_hdr.clone(),
+            "F8",
+        ),
+        fila(
             Accion::Sonido,
             if d.silencio {
                 icono::SILENCIO
@@ -257,7 +282,15 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             String::new(),
             "Ctrl+Q",
         ),
-    ]
+    ];
+    // Extra: solo lo que sirve con la GPU en uso (y así el menú cabe en 1080p): con una NVIDIA,
+    // RTX Video y no la fluidez AMD (F6 sigue respondiendo y avisa); con otras, como antes.
+    v.retain(|f| match f.accion {
+        Accion::Fluidez => !d.nvidia,
+        Accion::RtxVsr | Accion::RtxHdr => d.nvidia,
+        _ => true,
+    });
+    v
 }
 
 /// Página del menú.
@@ -526,6 +559,9 @@ mod tests {
             colores: "BT.709 limitado".into(),
             nitidez: "Media".into(),
             fluidez: "Apagada".into(),
+            rtx_vsr: "Apagada".into(),
+            rtx_hdr: "Apagada".into(),
+            nvidia: true,
             silencio: false,
             volumen: 100,
             estadisticas: false,

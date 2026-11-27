@@ -15,6 +15,8 @@ pub mod interpolar;
 pub mod mando;
 pub mod menu;
 pub mod pantalla;
+// Extra: RTX Video (NVIDIA) en el visor.
+pub mod rtx;
 // Extra: teclado → PS5 en el visor.
 pub mod teclado;
 pub mod video;
