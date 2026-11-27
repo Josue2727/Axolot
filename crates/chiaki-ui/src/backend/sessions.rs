@@ -713,6 +713,8 @@ pub(crate) struct SessionShared {
     /// Extra: estado del mando que el stream de Xbox manda a la consola (ver
     /// `send_controller_state`).
     pub xbox_mando: Mutex<Option<Arc<Mutex<chiaki_xbox::Mando>>>>,
+    /// Extra: «Reposo» con una Xbox — corta el stream y apaga la consola (ver `goto_bed`).
+    pub xbox_reposo: Mutex<Option<Arc<super::xbox::Reposo>>>,
 }
 
 impl ActiveSession {
@@ -752,6 +754,10 @@ impl ActiveSession {
     pub fn goto_bed(&self) {
         if let Some(Some(err)) = self.with_session(|session| session.goto_bed().err()) {
             tracing::warn!("goto_bed failed: {err}");
+        }
+        // Extra: Xbox — el hilo del stream la apaga por internet al cerrar la sesión.
+        if let Some(reposo) = lock(self.shared.xbox_reposo.lock()).as_ref() {
+            reposo.pedir();
         }
     }
 
@@ -1153,6 +1159,7 @@ impl SessionManager {
             xbox_etapa: std::sync::atomic::AtomicU8::new(0),
             xbox_clave: Mutex::new(None),
             xbox_mando: Mutex::new(None),
+            xbox_reposo: Mutex::new(None),
         });
 
         let callbacks = Arc::new(BridgeCallbacks {

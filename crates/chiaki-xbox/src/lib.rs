@@ -3,7 +3,8 @@
 //! Fase 1: iniciar sesión con la cuenta Microsoft ([`cuenta`]), ver las consolas ([`api`]) y
 //! guardar la cuenta cifrada con DPAPI ([`guardado`]). Fase 2: abrir una sesión con la consola
 //! ([`sesion`]) y recibir su video y audio por WebRTC ([`stream`], con str0m). Fase 3: el mando
-//! por el canal `input`, con vibración ([`mando`]).
+//! por el canal `input`, con vibración ([`mando`]). Además: encender y apagar la consola por
+//! internet ([`energia`]).
 //!
 //! Es la API no oficial que usa la web de Xbox. El flujo sale de Greenlight, xal-node y
 //! xbox-xcloud-player (MIT, ver `LICENSE-greenlight`). Microsoft la puede cambiar sin aviso.
@@ -12,6 +13,7 @@
 
 pub mod api;
 pub mod cuenta;
+pub mod energia;
 #[cfg(test)]
 mod falso;
 pub mod guardado;
@@ -66,6 +68,10 @@ pub enum Error {
     /// La persona cerró el stream antes de que terminara de conectar.
     #[error("cancelled")]
     Cancelado,
+    /// La consola no aceptó la orden de encender o apagar, con el código de `xccs`
+    /// (`RemoteManagementDisabled`, `OffConsoleError`…).
+    #[error("the console refused the power command ({0})")]
+    Energia(String),
 }
 
 impl Error {
@@ -78,6 +84,12 @@ impl Error {
             Error::Xbox(2_148_916_238) => Some(XErr::Infantil),
             _ => None,
         }
+    }
+
+    /// La consola tiene apagadas las «Funciones remotas»: no se puede encender ni apagar desde
+    /// Axolot hasta activarlas en la consola.
+    pub fn funciones_remotas_apagadas(&self) -> bool {
+        matches!(self, Error::Energia(codigo) if codigo == "RemoteManagementDisabled")
     }
 }
 
@@ -94,6 +106,8 @@ pub enum Esperando {
     ConexionWebRtc,
     /// El primer cuadro de video con el WebRTC ya conectado.
     Video,
+    /// Que la consola se encienda después de [`energia::encender`].
+    Encendido,
 }
 
 impl std::fmt::Display for Esperando {
@@ -104,6 +118,7 @@ impl std::fmt::Display for Esperando {
             Esperando::CandidatosIce => "the console ICE candidates",
             Esperando::ConexionWebRtc => "the WebRTC connection",
             Esperando::Video => "the first video frame",
+            Esperando::Encendido => "the console to turn on",
         })
     }
 }
@@ -123,7 +138,7 @@ pub enum XErr {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// Id con forma de UUID v4 (no hace falta que sea criptográfico).
+/// Id con forma de UUID v4 para mensajes y órdenes (no hace falta que sea criptográfico).
 pub(crate) fn id_nuevo() -> String {
     use std::hash::{BuildHasher, Hasher};
     let azar = || {

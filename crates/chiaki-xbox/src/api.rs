@@ -32,12 +32,22 @@ pub enum Encendido {
 }
 
 impl Encendido {
-    fn de(texto: &str) -> Self {
+    pub(crate) fn de(texto: &str) -> Self {
         match texto {
             "On" => Encendido::Encendida,
             "ConnectedStandby" => Encendido::Reposo,
             "Off" => Encendido::Apagada,
             otro => Encendido::Otro(otro.to_owned()),
+        }
+    }
+
+    /// El nombre que usa la API (`On`, `ConnectedStandby`, `Off`…), para el log.
+    pub fn nombre(&self) -> &str {
+        match self {
+            Encendido::Encendida => "On",
+            Encendido::Reposo => "ConnectedStandby",
+            Encendido::Apagada => "Off",
+            Encendido::Otro(otro) => otro,
         }
     }
 }

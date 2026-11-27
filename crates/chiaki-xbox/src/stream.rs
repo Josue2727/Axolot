@@ -1140,7 +1140,6 @@ pub fn resumen_candidatos(propia: IpAddr, candidatos: &[String]) -> String {
     )
 }
 
-
 /// Resumen corto de una respuesta SDP para el log (sin credenciales ni direcciones):
 /// `audio[opus/48000/2] video[H264/90000 4d0028] application ice-lite`.
 pub fn resumen_sdp(sdp: &str) -> String {
