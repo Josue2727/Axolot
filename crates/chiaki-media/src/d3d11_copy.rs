@@ -114,7 +114,7 @@ impl D3d11Nv12Downloader {
         // (`&*(ptr as *const ID3D11Texture2D)`) leía el objeto COM como si fuera el envoltorio
         // de Rust: D3D recibía un puntero falso y la copia no hacía nada.
         let src = ID3D11Texture2D::from_raw_borrowed(&src_texture)
-            .ok_or_else(|| "D3D11-Download: Quelltextur ist null".to_string())?;
+            .ok_or_else(|| "D3D11 download: source texture is null".to_string())?;
         let (w, h) = (self.width as usize, self.height as usize);
         // Extra (arreglo): con NV12 D3D11 solo copia subrecursos enteros, y la superficie del
         // decodificador está alineada (p. ej. 1088 filas): la textura de lectura tiene que
@@ -123,7 +123,7 @@ impl D3d11Nv12Downloader {
         src.GetDesc(&mut sd);
         if sd.Width < self.width || sd.Height < self.height {
             return Err(format!(
-                "D3D11-Download: Quelltextur {}x{} kleiner als {}x{}",
+                "D3D11 download: source texture {}x{} smaller than {}x{}",
                 sd.Width, sd.Height, self.width, self.height
             ));
         }
@@ -135,7 +135,7 @@ impl D3d11Nv12Downloader {
             let mut nueva: Option<ID3D11Texture2D> = None;
             self._device
                 .CreateTexture2D(&cd, None, Some(&mut nueva))
-                .map_err(|e| format!("D3D11-Download: Staging-Textur fehlgeschlagen: {e}"))?;
+                .map_err(|e| format!("D3D11 download: staging texture failed: {e}"))?;
             self.staging = nueva;
         }
         let staging = self.staging_texture()?;

@@ -48,7 +48,7 @@ impl ControllerHandle {
                     Some(m)
                 }
                 Err(err) => {
-                    tracing::warn!("GamepadManager nicht verfügbar: {err}");
+                    tracing::warn!("GamepadManager unavailable: {err}");
                     None
                 }
             };
@@ -63,7 +63,7 @@ impl ControllerHandle {
                     Some(m)
                 }
                 Err(err) => {
-                    tracing::warn!("DualSenseManager nicht verfügbar: {err}");
+                    tracing::warn!("DualSenseManager unavailable: {err}");
                     None
                 }
             };
@@ -79,13 +79,13 @@ impl ControllerHandle {
             }
             *h.gamepad.lock().unwrap_or_else(|e| e.into_inner()) = gamepad;
             *h.dualsense.lock().unwrap_or_else(|e| e.into_inner()) = dualsense;
-            tracing::info!("mandos: listos");
+            tracing::info!("controllers: ready");
         };
         if let Err(e) = std::thread::Builder::new()
             .name("chiaki-ui-mandos".into())
             .spawn(iniciar)
         {
-            tracing::warn!("mandos: no se pudo iniciar el hilo de mandos: {e}");
+            tracing::warn!("controllers: could not start the controllers thread: {e}");
         }
         handle
     }

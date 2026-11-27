@@ -755,7 +755,7 @@ impl DualSenseDevice {
         // el tamaño del reporte del DualSense (64) y devuelve 64: no es un error, y llenaba el log
         // (cientos de líneas por minuto con vibración y luces).
         if n < report.len() {
-            tracing::warn!("Output-Report unvollständig geschrieben: {n}/{}", report.len());
+            tracing::warn!("Output report only partially written: {n}/{}", report.len());
         }
         Ok(())
     }
@@ -1073,10 +1073,10 @@ impl DualSenseManager {
         // frenaría la lectura del mando mientras se juega.
         let mut api = self.api.lock().expect("hidapi poisoned");
         if devices.is_empty() {
-            let mut listado = self.listado.lock().expect("ds listado poisoned");
+            let mut listado = self.listado.lock().expect("ds listing poisoned");
             if listado.is_none_or(|t| t.elapsed() >= RELISTAR) {
                 if let Err(e) = api.refresh_devices() {
-                    tracing::debug!("hidapi: no se pudo volver a listar: {e}");
+                    tracing::debug!("hidapi: could not re-enumerate devices: {e}");
                 }
                 *listado = Some(std::time::Instant::now());
             }
