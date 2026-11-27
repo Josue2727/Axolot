@@ -24,6 +24,8 @@ optdepends=('noto-fonts-cjk: Japanese and Chinese text'
             'pipewire-audio: clip sound (pw-play)'
             'intel-media-driver: VA-API decoding on Intel'
             'nvidia-utils: NVDEC decoding on NVIDIA')
+# Sin LTO: con -flto el ensamblador en línea de FFmpeg no enlaza (libswscale).
+options=('!lto')
 source=("axolot-$pkgver.tar.gz")
 sha256sums=('SKIP')
 
