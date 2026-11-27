@@ -1,0 +1,111 @@
+# Axolot: the stream view (connecting, HUD, stream panel, dialogs) and session messages.
+# English is the reference: every key must exist here. Keep {placeholders} as they are.
+
+[stream]
+no_video = "No video signal"
+waiting_frames = "Waiting for frames from the session…"
+connecting_to = "Connecting to {name}"
+fake_mode = "FAKE mode (CHIAKI_UI_FAKE_STREAM): no real console"
+station_failed = "failed"
+console_fallback = "Console"
+console_registered = "Console registered"
+ended = "Stream ended"
+wifi_drops_title = "Wi-Fi/network drops"
+wifi_drops_body = "Lots of frames are being lost on the network, so the stream may stutter. (Threshold: Settings → Audio & Latency)"
+capture_hint = "Select + LB takes screenshots with the capture card. Here, use the PS5's Select + Y (Create)"
+
+[stream.station]
+wake = "Wake"
+login = "Log in"
+calibrate = "Calibrate connection"
+streaming = "Streaming"
+
+[stream.status]
+wake_fake = "Sending wake-up packet (fake)…"
+wake_standby = "The console is in rest mode: wake-up sent, waiting for a response…"
+wake_ready = "The console is reachable"
+login_pin = "The console is asking for the login PIN"
+login_request = "Requesting the session (Session Request + Ctrl)…"
+calibrate = "Senkusha: calibrating RTT/MTU with the console…"
+streaming = "Stream running"
+
+[stream.error]
+not_registered = "Console {mac} is not registered"
+not_visible = "Console not visible: wait for it to show up or check the address"
+manual_not_found = "Manual host {id} not found"
+manual_no_registration = "No registration stored for the manual host"
+direct_needs_registration = "Connecting directly to {host} needs a registration first (auto-registration coming later)"
+
+[stream.zoom]
+fit = "Original"
+zoom = "Zoom"
+stretch = "Stretch"
+
+[stream.hud]
+bitrate = "BITRATE"
+rtt = "RTT"
+loss = "LOSS"
+frame_time = "FRAME TIME"
+fps = "FPS"
+audio = "AUDIO"
+decoder = "DECODER"
+haptics = "HAPTICS"
+decoder_software = "Software"
+decoder_none = "No decoder"
+haptics_dualsense = "DualSense haptics"
+haptics_rumble = "Rumble fallback"
+off = "off"
+live = "Stream"
+live_fake = "Stream (FAKE)"
+
+[stream.panel]
+title = "Stream panel"
+save_clip = "Save clip (F9)"
+record = "Record the match: {state}"
+recording = "recording"
+yes = "yes"
+no = "no"
+live = "Go live: {state}"
+press_again_stop = "press again to stop"
+press_again_start = "press again to start"
+streamer = "Streamer mode: {state}"
+mute_mic = "Mute microphone"
+unmute_mic = "Turn on microphone"
+scaling = "Scaling: {mode}"
+rest_mode = "Rest mode (console)"
+disconnect = "Disconnect…"
+hint = "H or Select+RB = panel · F9 clip · F11 · Esc"
+options = "Options (H)"
+
+[stream.dialog]
+end_title = "End the stream?"
+end_body = "The connection to the console will be closed."
+disconnect = "Disconnect"
+rest_mode = "Rest mode"
+pin_title = "Enter the login PIN"
+pin_body = "Enter the 8-digit PIN shown on the console (just type the digits; it's sent automatically)."
+pin_incorrect = "Wrong PIN: enter it again (Esc = cancel)"
+pin_cancel_hint = "Esc = cancel"
+keyboard_title = "Console keyboard"
+keyboard_body = "Type some text and send it to the console."
+keyboard_placeholder = "Text…"
+send = "Send"
+
+[stream.vcam]
+no_manual_host = "No linked manual host and no single console found on the network"
+already_running = "A headless camera feed is already running"
+no_address = "No address known for this console"
+no_exe_path = "Couldn't find Axolot's own .exe: {error}"
+spawn_failed = "Couldn't start the headless process: {error}"
+
+[session]
+vsr_unavailable = "VSR unavailable"
+vsr_no_sdk = "VFX SDK not found (Settings → Video). The session runs without upscaling."
+vsr_no_driver = "No NVIDIA driver (nvcuda.dll): VSR needs a GeForce RTX graphics card. The session runs without upscaling."
+vcam_unavailable = "Virtual camera unavailable"
+regist_started = "Registering with {host} (target {target}, broadcast: {broadcast})"
+regist_canceled = "Registration canceled"
+regist_failed = "Registration failed: check the PIN (details in the log file)"
+regist_done_line = "Console registered: {name}"
+save_failed = "Couldn't save the settings: {error}"
+regist_start_failed = "Couldn't start the registration: {error}"

@@ -11,6 +11,7 @@ use crate::components::{
     Button, ButtonVariant, Dialog, DialogButton, GlassPanel, TextField,
 };
 use crate::theme;
+use chiaki_i18n::t;
 
 use super::state::StreamUiState;
 
@@ -41,11 +42,11 @@ pub(crate) fn push_disconnect_confirm(shell: &mut AppShell, cx: &mut Context<App
 
     let dialog = Dialog::new(
         "stream-disconnect",
-        "End streaming?",
-        "The connection to the console will be disconnected.",
+        t!("stream.dialog.end_title"),
+        t!("stream.dialog.end_body"),
     )
     .button(
-        DialogButton::new("Disconnect", ButtonVariant::Danger).action(move |_window, cx: &mut App| {
+        DialogButton::new(t!("stream.dialog.disconnect"), ButtonVariant::Danger).action(move |_window, cx: &mut App| {
             let _ = shell_quit.update(cx, |shell, cx| {
                 if cx.has_global::<StreamUiState>() {
                     let state = cx.global_mut::<StreamUiState>();
@@ -59,7 +60,7 @@ pub(crate) fn push_disconnect_confirm(shell: &mut AppShell, cx: &mut Context<App
         }),
     )
     .button(
-        DialogButton::new("Rest mode", ButtonVariant::Primary).action(move |_window, cx: &mut App| {
+        DialogButton::new(t!("stream.dialog.rest_mode"), ButtonVariant::Primary).action(move |_window, cx: &mut App| {
             // Konsole in den Ruhemodus fahren (C++: chiaki_session_goto_bed);
             // das Quit-Event (RemoteShutdown) bringt die UI zurück nach Home.
             // auto_bed_sent markieren — der Quit-Handler (disconnect_action
@@ -71,7 +72,7 @@ pub(crate) fn push_disconnect_confirm(shell: &mut AppShell, cx: &mut Context<App
             }
         }),
     )
-    .button(DialogButton::new("Cancel", ButtonVariant::Ghost));
+    .button(DialogButton::new(t!("common.cancel"), ButtonVariant::Ghost));
 
     shell.push_dialog(dialog, cx);
 }
@@ -125,16 +126,13 @@ pub fn pin_view(snap: &super::state::StreamSnapshot) -> gpui::AnyElement {
                         .text_size(px(theme::SIZE_TITLE))
                         .font_weight(gpui::FontWeight(theme::WEIGHT_TITLE))
                         .text_color(theme::text_primary())
-                        .child("Enter login PIN"),
+                        .child(t!("stream.dialog.pin_title")),
                 )
                 .child(
                     div()
                         .text_size(px(theme::SIZE_BODY))
                         .text_color(theme::text_secondary())
-                        .child(
-                            "Enter the 8-digit PIN shown on the console \
-                             (type the digits, it is submitted automatically).",
-                        ),
+                        .child(t!("stream.dialog.pin_body")),
                 )
                 .child(div().flex().gap_2().children(boxes))
                 .child(
@@ -146,9 +144,9 @@ pub fn pin_view(snap: &super::state::StreamSnapshot) -> gpui::AnyElement {
                             theme::text_disabled()
                         })
                         .child(if snap.pin_incorrect {
-                            "Incorrect PIN — please enter it again (Esc = cancel)".to_string()
+                            t!("stream.dialog.pin_incorrect").to_string()
                         } else {
-                            "Esc = cancel".to_string()
+                            t!("stream.dialog.pin_cancel_hint").to_string()
                         }),
                 ),
         )
@@ -182,18 +180,18 @@ pub fn keyboard_view(
                         .text_size(px(theme::SIZE_TITLE))
                         .font_weight(gpui::FontWeight(theme::WEIGHT_TITLE))
                         .text_color(theme::text_primary())
-                        .child("Console keyboard"),
+                        .child(t!("stream.dialog.keyboard_title")),
                 )
                 .child(
                     div()
                         .text_size(px(theme::SIZE_BODY))
                         .text_color(theme::text_secondary())
-                        .child("Enter text and send it to the console."),
+                        .child(t!("stream.dialog.keyboard_body")),
                 )
                 .child(
                     TextField::new("console-keyboard")
                         .value(text.to_string())
-                        .placeholder("Text…")
+                        .placeholder(t!("stream.dialog.keyboard_placeholder"))
                         .width(460.0)
                         .focus_handle(focus)
                         .on_change(|value: &gpui::SharedString, _window, cx: &mut App| {
@@ -209,12 +207,12 @@ pub fn keyboard_view(
                         .gap_2()
                         .justify_end()
                         .child(
-                            Button::new("keyboard-cancel", "Cancel")
+                            Button::new("keyboard-cancel", t!("common.cancel"))
                                 .variant(ButtonVariant::Ghost)
                                 .on_click(cancel),
                         )
                         .child(
-                            Button::new("keyboard-send", "Send")
+                            Button::new("keyboard-send", t!("stream.dialog.send"))
                                 .variant(ButtonVariant::Primary)
                                 .on_click(send),
                         ),

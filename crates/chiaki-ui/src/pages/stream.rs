@@ -246,13 +246,13 @@ pub fn page(
                         div()
                             .text_size(px(theme::SIZE_HEADLINE))
                             .text_color(theme::text_secondary())
-                            .child("No video signal"),
+                            .child(chiaki_i18n::t!("stream.no_video")),
                     )
                     .child(
                         div()
                             .text_size(px(theme::SIZE_CAPTION))
                             .text_color(theme::text_disabled())
-                            .child("Waiting for frames from the session…".to_string()),
+                            .child(chiaki_i18n::t!("stream.waiting_frames")),
                     )
                     .into_any_element(),
             });

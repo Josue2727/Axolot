@@ -20,6 +20,7 @@ use chiaki_settings::settings::Settings;
 
 use crate::components::{Button, ButtonVariant, GlassPanel, IconButton, StatusBadge, StatusKind};
 use crate::theme;
+use chiaki_i18n::t;
 
 use super::state::{HudStats, StreamSnapshot};
 
@@ -183,39 +184,39 @@ pub fn stats_row(snap: &StreamSnapshot) -> Option<gpui::AnyElement> {
     let mut badges: Vec<gpui::AnyElement> = Vec::new();
     if cfg.badge(BadgeKind::Bitrate) {
         badges.push(stat_badge(
-            "BITRATE",
+            t!("stream.hud.bitrate"),
             if *bitrate_mbit > 0.0 { format!("{f} Mbit/s", f = f1(*bitrate_mbit)) } else { "—".into() },
         ));
     }
     if cfg.badge(BadgeKind::Rtt) {
         badges.push(stat_badge(
-            "RTT",
+            t!("stream.hud.rtt"),
             rtt_ms.map(|v| format!("{f} ms", f = f1(v))).unwrap_or_else(|| "—".into()),
         ));
     }
     if cfg.badge(BadgeKind::Loss) {
         badges.push(stat_badge(
-            "LOSS",
+            t!("stream.hud.loss"),
             loss_pct.map(|v| format!("{f} %", f = f1(v))).unwrap_or_else(|| "—".into()),
         ));
     }
     if cfg.badge(BadgeKind::FrameTime) {
         badges.push(stat_badge(
-            "FRAME-TIME",
+            t!("stream.hud.frame_time"),
             if *frame_time_ms > 0.0 { format!("{f} ms", f = f1(*frame_time_ms)) } else { "—".into() },
         ));
     }
     if cfg.badge(BadgeKind::Fps) {
-        badges.push(stat_badge("FPS", if *fps > 0.5 { f1(*fps) } else { "—".into() }));
+        badges.push(stat_badge(t!("stream.hud.fps"), if *fps > 0.5 { f1(*fps) } else { "—".into() }));
     }
     if cfg.badge(BadgeKind::Audio) {
-        badges.push(stat_badge("AUDIO", format!("{f} ms", f = f1(*audio_fill_ms))));
+        badges.push(stat_badge(t!("stream.hud.audio"), format!("{f} ms", f = f1(*audio_fill_ms))));
     }
     if cfg.badge(BadgeKind::Decoder) {
-        badges.push(stat_badge("DECODER", decoder.clone()));
+        badges.push(stat_badge(t!("stream.hud.decoder"), decoder.clone()));
     }
     if cfg.badge(BadgeKind::Haptics) {
-        badges.push(stat_badge("HAPTICS", haptics.clone()));
+        badges.push(stat_badge(t!("stream.hud.haptics"), haptics.clone()));
     }
     let mut row = div().flex().flex_wrap().gap_2();
     for badge in badges {
@@ -278,7 +279,7 @@ pub fn live_badge(snap: &StreamSnapshot) -> gpui::AnyElement {
         .items_center()
         .gap_2()
         .min_w_0()
-        .child(StatusBadge::new(StatusKind::Ready).label(if snap.fake { "Stream (FAKE)" } else { "Stream" }))
+        .child(StatusBadge::new(StatusKind::Ready).label(if snap.fake { t!("stream.hud.live_fake") } else { t!("stream.hud.live") }))
         .child(
             div()
                 .flex_1()
@@ -300,7 +301,7 @@ pub fn panel(
     snap: &StreamSnapshot,
     handlers: PanelHandlers,
 ) -> gpui::AnyElement {
-    let mic_label = if snap.mic_unmuted { "Mute microphone" } else { "Enable microphone" };
+    let mic_label = if snap.mic_unmuted { t!("stream.panel.mute_mic") } else { t!("stream.panel.unmute_mic") };
     // Extra: la fila elegida con el mando (Select + RB, cruceta, A) va resaltada.
     let elegida = |i: usize| snap.panel_sel == i;
     let etiqueta = |i: usize, t: String| if elegida(i) { format!("› {t}") } else { t };
@@ -312,16 +313,16 @@ pub fn panel(
         }
     };
     let grabar = match snap.grabando {
-        Some(true) => "grabando",
-        Some(false) => "no",
+        Some(true) => t!("stream.panel.recording"),
+        Some(false) => t!("stream.panel.no"),
         None => "…",
     };
-    let streamer = if snap.streamer { "sí" } else { "no" };
+    let streamer = if snap.streamer { t!("stream.panel.yes") } else { t!("stream.panel.no") };
     let directo = match (snap.confirmar_directo, &snap.directo) {
-        (true, Some(_)) => "pulsa otra vez para parar".to_owned(),
-        (true, None) => "pulsa otra vez para empezar".to_owned(),
+        (true, Some(_)) => t!("stream.panel.press_again_stop").to_owned(),
+        (true, None) => t!("stream.panel.press_again_start").to_owned(),
         (false, Some(t)) => t.to_lowercase(),
-        (false, None) => "no".to_owned(),
+        (false, None) => t!("stream.panel.no").to_owned(),
     };
 
     div()
@@ -336,7 +337,7 @@ pub fn panel(
                         .text_size(px(theme::SIZE_HEADLINE))
                         .font_weight(gpui::FontWeight(theme::WEIGHT_HEADLINE))
                         .text_color(theme::text_primary())
-                        .child("Stream panel"),
+                        .child(t!("stream.panel.title")),
                 )
                 .children(stats_row(snap))
                 .child(
@@ -345,7 +346,7 @@ pub fn panel(
                         .flex_col()
                         .gap_2()
                         .child(
-                            Button::new("panel-clip", etiqueta(0, "Guardar clip (F9)".into()))
+                            Button::new("panel-clip", etiqueta(0, t!("stream.panel.save_clip").into()))
                                 .variant(variante(0))
                                 .full_width()
                                 .on_click(handlers.clip),
@@ -353,7 +354,7 @@ pub fn panel(
                         .child(
                             Button::new(
                                 "panel-grabar",
-                                etiqueta(1, format!("Grabar la partida: {grabar}")),
+                                etiqueta(1, t!("stream.panel.record", state = grabar)),
                             )
                             .variant(variante(1))
                             .full_width()
@@ -362,7 +363,7 @@ pub fn panel(
                         .child(
                             Button::new(
                                 "panel-directo",
-                                etiqueta(2, format!("Directo: {directo}")),
+                                etiqueta(2, t!("stream.panel.live", state = directo)),
                             )
                             .variant(variante(2))
                             .full_width()
@@ -371,7 +372,7 @@ pub fn panel(
                         .child(
                             Button::new(
                                 "panel-streamer",
-                                etiqueta(3, format!("Modo streamer: {streamer}")),
+                                etiqueta(3, t!("stream.panel.streamer", state = streamer)),
                             )
                             .variant(variante(3))
                             .full_width()
@@ -386,20 +387,20 @@ pub fn panel(
                         .child(
                             Button::new(
                                 "panel-zoom",
-                                etiqueta(5, format!("Scaling: {}", snap.zoom.label())),
+                                etiqueta(5, t!("stream.panel.scaling", mode = snap.zoom.label())),
                             )
                             .variant(variante(5))
                             .full_width()
                             .on_click(handlers.zoom),
                         )
                         .child(
-                            Button::new("panel-gotobed", etiqueta(6, "Rest mode (console)".into()))
+                            Button::new("panel-gotobed", etiqueta(6, t!("stream.panel.rest_mode").into()))
                                 .variant(variante(6))
                                 .full_width()
                                 .on_click(handlers.goto_bed),
                         )
                         .child(
-                            Button::new("panel-disconnect", etiqueta(7, "Disconnect…".into()))
+                            Button::new("panel-disconnect", etiqueta(7, t!("stream.panel.disconnect").into()))
                                 .variant(ButtonVariant::Danger)
                                 .full_width()
                                 .on_click(handlers.disconnect),
@@ -411,7 +412,7 @@ pub fn panel(
                         .text_color(theme::text_disabled())
                         // Kurz genug für eine Zeile in der 320-px-Panel-
                         // Breite (sonst hängt ein Solo-„?“ in Zeile 2).
-                        .child("H o Select+RB = panel · F9 clip · F11 · Esc"),
+                        .child(t!("stream.panel.hint")),
                 ),
         )
         .into_any_element()
@@ -437,7 +438,7 @@ pub fn options_button(
     active: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> gpui::AnyElement {
-    IconButton::new("stream-options", crate::icons::paths::SETTINGS, "Options (H)")
+    IconButton::new("stream-options", crate::icons::paths::SETTINGS, t!("stream.panel.options"))
         .active(active)
         .size(40.0)
         .on_click(on_click)

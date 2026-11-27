@@ -36,7 +36,7 @@ pub fn resolve_feed_addr(backend: &Backend) -> Result<String, String> {
         tracing::info!("Headless-Start: manueller Host fehlt — Discovery-Fallback → {addr}");
         return Ok(addr);
     }
-    Err("Kein zugeordneter manueller Host und keine eindeutige Discovery-Adresse".to_string())
+    Err(chiaki_i18n::t!("stream.vcam.no_manual_host").to_string())
 }
 
 /// Startet den fensterlosen Feed als detachierten Prozess. Schlägt fehl,
@@ -45,7 +45,7 @@ pub fn resolve_feed_addr(backend: &Backend) -> Result<String, String> {
 /// PID zurück, deshalb hier der Vorab-Check).
 pub fn start_headless_now(backend: &Backend) -> Result<u32, String> {
     if chiaki_virtualcam::is_running() {
-        return Err("A headless feed is already running".to_string());
+        return Err(chiaki_i18n::t!("stream.vcam.already_running").to_string());
     }
     let addr = resolve_feed_addr(backend)?;
     spawn_detached(&addr)
@@ -54,13 +54,13 @@ pub fn start_headless_now(backend: &Backend) -> Result<u32, String> {
 /// Spawnt den Headless-Prozess detached (überlebt das GUI-Fenster).
 fn spawn_detached(addr: &str) -> Result<u32, String> {
     let exe = std::env::current_exe()
-        .map_err(|e| format!("could not determine own exe path: {e}"))?;
+        .map_err(|e| chiaki_i18n::t!("stream.vcam.no_exe_path", error = e))?;
     let mut cmd = std::process::Command::new(exe);
     cmd.arg("--virtualcam").arg(addr);
     cmd.creation_flags(SPAWN_FLAGS);
     let child = cmd
         .spawn()
-        .map_err(|e| format!("Failed to start headless process: {e}"))?;
+        .map_err(|e| chiaki_i18n::t!("stream.vcam.spawn_failed", error = e))?;
     tracing::info!("Headless-Feed gestartet (PID {}, Ziel {addr})", child.id());
     Ok(child.id())
 }
@@ -69,10 +69,10 @@ fn spawn_detached(addr: &str) -> Result<u32, String> {
 /// die Kachel kennt die Adresse der Konsole, kein Registry-Lookup nötig).
 pub fn start_headless_now_with_addr(backend: &Backend, addr: &str) -> Result<u32, String> {
     if chiaki_virtualcam::is_running() {
-        return Err("A headless feed is already running".to_string());
+        return Err(chiaki_i18n::t!("stream.vcam.already_running").to_string());
     }
     if addr.is_empty() {
-        return Err("No address known for this console".to_string());
+        return Err(chiaki_i18n::t!("stream.vcam.no_address").to_string());
     }
     spawn_detached(addr)
 }

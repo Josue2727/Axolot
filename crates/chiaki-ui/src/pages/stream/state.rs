@@ -34,6 +34,7 @@ use crate::backend::sessions::{
 };
 use crate::backend::{Backend, HostId};
 use crate::components::ToastData;
+use chiaki_i18n::t;
 use chiaki_core::controller::{
     ControllerState, BUTTON_CROSS, BUTTON_DPAD_DOWN, BUTTON_DPAD_UP, BUTTON_MOON,
 };
@@ -95,11 +96,8 @@ pub(crate) fn ensure_and_tick(
         cx.spawn(async move |_shell_weak, cx| {
             let _ = shell.update(cx, |shell, cx| {
                 shell.push_toast(
-                    ToastData::new(crate::components::ToastKind::Warn, "Wi-Fi/network drops")
-                        .message(
-                            "High frame loss on the network — the stream may stutter. \
-                             (Threshold: Settings → Audio & Latency)",
-                        ),
+                    ToastData::new(crate::components::ToastKind::Warn, t!("stream.wifi_drops_title"))
+                        .message(t!("stream.wifi_drops_body")),
                     cx,
                 );
             });
@@ -233,9 +231,9 @@ pub enum ZoomMode {
 impl ZoomMode {
     pub fn label(self) -> &'static str {
         match self {
-            ZoomMode::Fit => "Original",
-            ZoomMode::Zoom => "Zoom",
-            ZoomMode::Stretch => "Stretch",
+            ZoomMode::Fit => t!("stream.zoom.fit"),
+            ZoomMode::Zoom => t!("stream.zoom.zoom"),
+            ZoomMode::Stretch => t!("stream.zoom.stretch"),
         }
     }
 
@@ -911,7 +909,7 @@ impl StreamUiState {
                     .lock()
                     .unwrap_or_else(|e| e.into_inner())
                     .update(|s| s.add_registered_host(registered));
-                let display = if nickname.is_empty() { "Console".to_string() } else { nickname };
+                let display = if nickname.is_empty() { t!("stream.console_fallback").to_string() } else { nickname };
                 match result {
                     Ok(()) => {
                         let shell = self.shell.clone();
@@ -920,7 +918,7 @@ impl StreamUiState {
                                 shell.push_toast(
                                     ToastData::new(
                                         crate::components::ToastKind::Success,
-                                        "Console registered",
+                                        t!("stream.console_registered"),
                                     )
                                     .message(display),
                                     cx,
@@ -989,7 +987,7 @@ impl StreamUiState {
                 cx.spawn(async move |_shell_weak, cx| {
                     let _ = shell.update(cx, |shell, cx| {
                         shell.push_toast(
-                            ToastData::new(kind, "Stream ended").message(toast_text),
+                            ToastData::new(kind, t!("stream.ended")).message(toast_text),
                             cx,
                         );
                         shell.navigate(crate::app::Route::Home, cx);
@@ -1111,9 +1109,7 @@ impl StreamUiState {
             self.toggle_panel();
         }
         if chiaki_input::atajos::tomar_captura() && self.stage == Stage::Streaming {
-            crate::plus::avisar(
-                "Select + LB hace capturas con la capturadora. Aquí usa Select + Y (Crear) de la PS5",
-            );
+            crate::plus::avisar(t!("stream.capture_hint"));
         }
         let mando = self.backend.controllers().active_controller_state();
         if self.panel_open {
@@ -1420,8 +1416,8 @@ impl StreamUiState {
         };
         if let Some(t) = &self.telemetry {
             self.stats.audio_fill_ms = t.audio_fill_ms_x10.load(Ordering::Relaxed) as f32 / 10.0;
-            self.stats.decoder = t.decoder_backend_name();
-            self.stats.haptics = t.haptics_mode_name();
+            self.stats.decoder = visible_decoder(t.decoder_backend_name());
+            self.stats.haptics = visible_haptics(t.haptics_mode_name());
         }
 
         // WLAN-/Netzwerk-Drops (settings/wifi_dropped_notif_percent, C++
@@ -1655,23 +1651,42 @@ impl StreamUiState {
         match self.stage {
             Stage::Wake => {
                 if self.fake {
-                    "Sending wake-up packet (fake)…".into()
+                    t!("stream.status.wake_fake").into()
                 } else if self.standby {
-                    "Console is in rest mode — wake-up sent, waiting for a response…".into()
+                    t!("stream.status.wake_standby").into()
                 } else {
-                    "Console is reachable".into()
+                    t!("stream.status.wake_ready").into()
                 }
             }
             Stage::Login => {
                 if self.pin.visible {
-                    "Console requests the login PIN".into()
+                    t!("stream.status.login_pin").into()
                 } else {
-                    "Session request in progress (Session Request + Ctrl)…".into()
+                    t!("stream.status.login_request").into()
                 }
             }
-            Stage::Calibrate => "Senkusha: RTT/MTU calibration with the console…".into(),
-            Stage::Streaming => "Stream running".into(),
+            Stage::Calibrate => t!("stream.status.calibrate").into(),
+            Stage::Streaming => t!("stream.status.streaming").into(),
         }
+    }
+}
+
+/// Texto visible del decodificador del HUD (la telemetría guarda nombres internos).
+fn visible_decoder(name: String) -> String {
+    match name.as_str() {
+        "Software" => t!("stream.hud.decoder_software").to_owned(),
+        "kein Decoder" => t!("stream.hud.decoder_none").to_owned(),
+        _ => name,
+    }
+}
+
+/// Texto visible del modo háptico del HUD (la telemetría guarda nombres internos).
+fn visible_haptics(mode: String) -> String {
+    match mode.as_str() {
+        "DualSense haptics" => t!("stream.hud.haptics_dualsense").to_owned(),
+        "Rumble fallback" => t!("stream.hud.haptics_rumble").to_owned(),
+        "off" => t!("stream.hud.off").to_owned(),
+        _ => mode,
     }
 }
 
@@ -1706,7 +1721,7 @@ fn host_label(backend: &Backend, host: &HostId) -> String {
                 .filter(|n| !n.is_empty()),
             _ => None,
         };
-        return apodo.unwrap_or_else(|| "Consola".to_owned());
+        return apodo.unwrap_or_else(|| t!("stream.console_fallback").to_owned());
     }
     match host {
         HostId::Registered { mac } => backend
@@ -1778,7 +1793,7 @@ pub fn resolve_request(backend: &Backend, host: &HostId) -> Result<(ConnectReque
             let registered = settings
                 .registered_host(HostMac::new(*mac))
                 .cloned()
-                .ok_or_else(|| format!("Host {} is not registered", mac_string(mac)))?;
+                .ok_or_else(|| t!("stream.error.not_registered", mac = mac_string(mac)))?;
             // Adresse: Discovery → verknüpfter ManualHost.
             let addr = matching_discovery_host(backend, host)
                 .map(|h| h.host_addr)
@@ -1790,7 +1805,7 @@ pub fn resolve_request(backend: &Backend, host: &HostId) -> Result<(ConnectReque
                         .map(|m| m.host.clone())
                 })
                 .ok_or_else(|| {
-                    "Console not visible — wait for discovery or check the address".to_string()
+                    t!("stream.error.not_visible").to_string()
                 })?;
             let standby = matching_discovery_host(backend, host)
                 .map(|h| h.state == DiscoveryHostState::Standby)
@@ -1805,21 +1820,19 @@ pub fn resolve_request(backend: &Backend, host: &HostId) -> Result<(ConnectReque
                 .manual_hosts()
                 .into_iter()
                 .find(|m| m.id == *id)
-                .ok_or_else(|| format!("Manual host {id} not found"))?;
+                .ok_or_else(|| t!("stream.error.manual_not_found", id = id))?;
             let registered = settings
                 .registered_host(manual.registered_mac)
                 .cloned()
                 .ok_or_else(|| {
-                    "No registration stored for the manual host".to_string()
+                    t!("stream.error.manual_no_registration").to_string()
                 })?;
             Ok((
                 ConnectRequest::from_manual(&manual, &registered, LinkQuality::Local),
                 false,
             ))
         }
-        HostId::Address { host } => Err(format!(
-            "Direct connection to {host} requires a registration (auto-regist to follow)"
-        )),
+        HostId::Address { host } => Err(t!("stream.error.direct_needs_registration", host = host)),
         // PSN-Remote-Verbindung (C++ connectToHost-PSN-Zweig): ConnectRequest
         // mit Holepunch-Session aus den Settings-Token bauen (Token/Account-
         // ID-Prüfung inklusive — ohne PSN-Login gibt es einen sauberen
