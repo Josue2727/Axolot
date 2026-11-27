@@ -182,19 +182,20 @@ fn precargar_primera_pantalla(cx: &mut gpui::App) {
     let tema = mascota::tema_actual();
     let pelaje = mascota::pelaje_de(tema);
     let ajolote = |pose, (ancho, alto)| {
-        gpui::SharedString::from(mascota::ruta(pose, tema, pelaje, ancho, alto))
+        gpui::Resource::Embedded(mascota::ruta(pose, tema, pelaje, ancho, alto).into())
     };
-    let mut rutas = vec![
+    let mut recursos = vec![
         ajolote(mascota::Pose::Cabeza, mascota::TAM_MENU),
         ajolote(mascota::Pose::Cuerpo, mascota::TAM_INICIO),
     ];
-    rutas.extend(fondos::actual().ruta.map(gpui::SharedString::from));
-    let tareas: Vec<_> = rutas
-        .into_iter()
-        .map(|r| {
-            cx.fetch_asset::<gpui::ImgResourceLoader>(&gpui::Resource::Embedded(r))
-                .0
-        })
+    // El fondo de Inicio tal como lo pide `app.rs`: incrustado, o la imagen de un tema de la
+    // comunidad («Según el tema»).
+    if let Some((gpui::ImageSource::Resource(r), _)) = fondos::imagen() {
+        recursos.push(r);
+    }
+    let tareas: Vec<_> = recursos
+        .iter()
+        .map(|r| cx.fetch_asset::<gpui::ImgResourceLoader>(r).0)
         .collect();
     cx.spawn(async move |_| {
         for t in tareas {
