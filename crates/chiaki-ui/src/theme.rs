@@ -16,14 +16,17 @@ use gpui::Hsla;
 // ---------------------------------------------------------------------------
 
 // La tabla vive en chiaki-settings: la comparte el menú del visor de capturadora.
-use chiaki_settings::temas::TEMAS;
+use chiaki_settings::temas::{self, Tema};
 
 /// Un tema ya convertido a [`Hsla`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Paleta {
     pub id: &'static str,
-    /// Clave de traducción del nombre (`theme.vice`…): se muestra con `chiaki_i18n::t(nombre)`.
+    /// Clave de traducción del nombre (`theme.vice`…); en los de la comunidad, el nombre tal
+    /// cual. Para mostrarlo, [`Paleta::nombre_visible`].
     pub nombre: &'static str,
+    /// El tema del que sale (autor y fondo de los de la comunidad).
+    pub tema: &'static Tema,
     pub bg: Hsla,
     pub sidebar: Hsla,
     pub surface: Hsla,
@@ -40,16 +43,12 @@ pub struct Paleta {
     pub info: Hsla,
 }
 
-fn hex(v: u32) -> Hsla {
-    gpui::rgb(v).into()
-}
-
-static PALETAS: std::sync::LazyLock<Vec<Paleta>> = std::sync::LazyLock::new(|| {
-    TEMAS
-        .iter()
-        .map(|t| Paleta {
+impl Paleta {
+    fn de(t: &'static Tema) -> Self {
+        Paleta {
             id: t.id,
             nombre: t.nombre,
+            tema: t,
             bg: hex(t.bg),
             sidebar: hex(t.sidebar),
             surface: hex(t.surface),
@@ -64,31 +63,82 @@ static PALETAS: std::sync::LazyLock<Vec<Paleta>> = std::sync::LazyLock::new(|| {
             warn: hex(t.warn),
             danger: hex(t.danger),
             info: hex(t.info),
-        })
-        .collect()
-});
+        }
+    }
 
-static ACTUAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    /// El nombre para mostrar: traducido en los integrados, tal cual en los de la comunidad.
+    pub fn nombre_visible(&self) -> &'static str {
+        if self.tema.comunidad.is_some() { self.nombre } else { chiaki_i18n::t(self.nombre) }
+    }
 
-/// Todos los temas, en el orden del selector.
+    /// El nombre con su autor si es de la comunidad y lo dice (para el selector).
+    pub fn etiqueta(&self) -> String {
+        match &self.tema.comunidad {
+            Some(c) if !c.autor.is_empty() => {
+                chiaki_i18n::t!("settings.extras.theme_by", name = self.nombre, author = c.autor)
+            }
+            _ => self.nombre_visible().to_owned(),
+        }
+    }
+}
+
+fn hex(v: u32) -> Hsla {
+    gpui::rgb(v).into()
+}
+
+/// Extra: los temas del selector (integrados y de la comunidad). Cada lista se fija una vez
+/// (`Box::leak`) y solo se cambia por otra al volver a leer los de la comunidad, así que lo que
+/// se haya prestado de una lista vieja sigue valiendo.
+static PALETAS: std::sync::RwLock<&'static [Paleta]> = std::sync::RwLock::new(&[]);
+
+/// El tema en uso (uno de una lista de [`PALETAS`]); `None` = el primero.
+static ACTUAL: std::sync::RwLock<Option<&'static Paleta>> = std::sync::RwLock::new(None);
+
+fn construir() -> &'static [Paleta] {
+    let lista: Vec<Paleta> = temas::todos().into_iter().map(Paleta::de).collect();
+    Box::leak(lista.into_boxed_slice())
+}
+
+/// Todos los temas, en el orden del selector: los integrados y luego los de la comunidad.
 pub fn paletas() -> &'static [Paleta] {
-    &PALETAS
+    let lista = *PALETAS.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !lista.is_empty() {
+        return lista;
+    }
+    let mut lista = PALETAS.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if lista.is_empty() {
+        *lista = construir();
+    }
+    *lista
 }
 
 /// El tema en uso.
 pub fn actual() -> &'static Paleta {
-    let p = paletas();
-    &p[ACTUAL.load(std::sync::atomic::Ordering::Relaxed).min(p.len() - 1)]
+    let p = *ACTUAL.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    p.unwrap_or_else(|| &paletas()[0])
 }
 
 /// Cambia de tema por su id (`vice`, `azulejo`…). Uno desconocido o vacío pone el de por
 /// defecto. La ventana toma los colores nuevos en el siguiente repintado.
 pub fn usar(id: &str) {
-    let i = paletas()
-        .iter()
-        .position(|p| p.id.eq_ignore_ascii_case(id.trim()))
-        .unwrap_or(0);
-    ACTUAL.store(i, std::sync::atomic::Ordering::Relaxed);
+    let lista = paletas();
+    let p = lista.iter().find(|p| p.id.eq_ignore_ascii_case(id.trim())).unwrap_or(&lista[0]);
+    *ACTUAL.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(p);
+}
+
+/// Extra: vuelve a leer los temas de la comunidad (al arrancar y al exportar a su carpeta) y
+/// rehace la lista; el tema en uso se mantiene si sigue existiendo.
+pub fn cargar_comunidad() -> temas::comunidad::Informe {
+    let informe = temas::comunidad::cargar();
+    recargar();
+    informe
+}
+
+/// Rehace la lista con los temas registrados ahora.
+fn recargar() {
+    let id = actual().id;
+    *PALETAS.write().unwrap_or_else(std::sync::PoisonError::into_inner) = construir();
+    usar(id);
 }
 
 /// Kontur (6 % Weiß) — flache Karten-Trennungen.
@@ -216,6 +266,7 @@ pub fn status_color(status: &str) -> H {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chiaki_settings::temas::TEMAS;
 
     /// HSL (0..1) → 8-Bit-RGB (wie in den CSS-Referenzrechnungen).
     fn hsla_to_rgb8(c: Hsla) -> (u8, u8, u8) {
@@ -267,8 +318,10 @@ mod tests {
     /// Cada tema convertido a Hsla vuelve a dar sus hex (±1 por el redondeo).
     #[test]
     fn temas_coinciden_con_su_hex() {
-        assert_eq!(paletas().len(), TEMAS.len());
+        // Primero los integrados, en su orden (detrás pueden venir los de la comunidad).
+        assert!(paletas().len() >= TEMAS.len());
         for (p, t) in paletas().iter().zip(TEMAS) {
+            assert_eq!((p.id, p.tema.id), (t.id, t.id));
             for (n, c, h) in [
                 ("bg", p.bg, t.bg),
                 ("sidebar", p.sidebar, t.sidebar),
@@ -333,6 +386,34 @@ mod tests {
         assert!(accent_hover().l > accent().l && accent_pressed().l < accent().l);
         usar("no-existe");
         assert_eq!(actual().id, "vice");
+
+        // Temas de la comunidad: entran detrás de los integrados al volver a leerlos, con su
+        // nombre tal cual, y el tema en uso se mantiene.
+        let c = std::env::temp_dir().join(format!("axolot-paletas-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&c);
+        std::fs::create_dir_all(&c).unwrap();
+        let azul = temas::buscar("azulejo");
+        let toml = temas::comunidad::a_toml(azul, "prueba_paleta", "Prueba", "Alguien", None);
+        std::fs::write(c.join("prueba.toml"), toml).unwrap();
+        usar("azulejo");
+        assert_eq!(temas::comunidad::cargar_de(&c).cargados, 1);
+        recargar();
+        assert_eq!(actual().id, "azulejo");
+        assert_eq!(paletas().len(), TEMAS.len() + 1);
+        let p = paletas().last().unwrap();
+        assert_eq!((p.id, p.nombre_visible()), ("prueba_paleta", "Prueba"));
+        assert_eq!(p.etiqueta(), "Prueba · Alguien");
+        assert_eq!(p.accent, actual().accent);
+        assert_eq!(paletas()[0].nombre_visible(), chiaki_i18n::t("theme.vice"));
+        usar("PRUEBA_PALETA");
+        assert_eq!(actual().id, "prueba_paleta");
+        // Si el archivo desaparece, se vuelve al de por defecto.
+        std::fs::remove_dir_all(&c).unwrap();
+        assert_eq!(temas::comunidad::cargar_de(&c).cargados, 0);
+        recargar();
+        assert_eq!(paletas().len(), TEMAS.len());
+        assert_eq!(actual().id, "vice");
+
         assert!((HAIRLINE.a - 0.06).abs() < 1e-6 && (OUTLINE.a - 0.08).abs() < 1e-6);
         assert_eq!(status_color("ready"), success());
         assert_eq!(status_color("standby"), warn());
@@ -342,7 +423,7 @@ mod tests {
 
     #[test]
     fn los_nombres_de_los_temas_tienen_traduccion() {
-        for p in paletas() {
+        for p in paletas().iter().filter(|p| p.tema.comunidad.is_none()) {
             assert_ne!(chiaki_i18n::t(p.nombre), p.nombre, "falta {} en locales/en", p.nombre);
         }
     }

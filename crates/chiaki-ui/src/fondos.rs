@@ -176,29 +176,23 @@ mod pruebas {
         assert_eq!(actual().id, "swoosh");
     }
 
-    /// La imagen de un tema de la comunidad se lee de su carpeta.
+    /// Con «Según el tema», la imagen de un tema de la comunidad (la carga y sus comprobaciones
+    /// se prueban en `chiaki_settings::temas::comunidad`).
     #[test]
     fn fondo_de_un_tema_de_la_comunidad() {
-        use chiaki_settings::temas::comunidad;
-        let c = std::env::temp_dir().join(format!("axolot-fondo-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&c);
-        std::fs::create_dir_all(&c).unwrap();
-        let vice = chiaki_settings::temas::buscar("vice");
-        let toml = comunidad::a_toml(vice, "prueba_fondo", "Prueba", "", Some("cielo.png"));
-        std::fs::write(c.join("prueba.toml"), toml).unwrap();
-        // Solo se mira la cabecera.
-        let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
-        png.extend(640u32.to_be_bytes());
-        png.extend(360u32.to_be_bytes());
-        std::fs::write(c.join("cielo.png"), png).unwrap();
-        let informe = comunidad::cargar_de(&c);
-        assert_eq!((informe.cargados, informe.avisos.len()), (1, 0));
-        let tema = chiaki_settings::temas::buscar("prueba_fondo");
-        let ruta = c.join("cielo.png");
-        assert_eq!(
-            tema.comunidad.as_ref().and_then(|t| t.fondo),
-            Some(ruta.as_path())
-        );
+        use chiaki_settings::temas::{buscar, Comunidad};
+        let ruta = std::env::temp_dir().join("axolot-temas").join("cielo.png");
+        let fijo = |r: std::path::PathBuf| &*Box::leak(r.into_boxed_path());
+        let tema: &'static Tema = Box::leak(Box::new(Tema {
+            id: "prueba_fondo",
+            nombre: "Prueba",
+            comunidad: Some(Comunidad {
+                autor: "",
+                archivo: fijo(ruta.with_file_name("prueba.toml")),
+                fondo: Some(fijo(ruta.clone())),
+            }),
+            ..*buscar("vice")
+        }));
         match imagen_con(&FONDOS[0], tema) {
             Some((gpui::ImageSource::Resource(gpui::Resource::Path(p)), o)) => {
                 assert_eq!(&*p, ruta.as_path());
@@ -208,6 +202,10 @@ mod pruebas {
         }
         // Con otro fondo elegido, el del tema no cuenta.
         assert!(imagen_con(FONDOS.iter().find(|f| f.id == "ninguno").unwrap(), tema).is_none());
-        let _ = std::fs::remove_dir_all(&c);
+        // Sin imagen propia, el swoosh.
+        assert_eq!(
+            imagen_con(&FONDOS[0], buscar("vice")).map(|(_, o)| o),
+            Some(0.7)
+        );
     }
 }

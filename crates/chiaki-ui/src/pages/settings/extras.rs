@@ -67,17 +67,39 @@ pub(crate) fn sections(
         "plus-tema",
         t!("settings.extras.theme"),
         Some(t!("settings.extras.theme_desc")),
-        "tema color colores apariencia theme paleta vice azulejo colour palette appearance",
+        "tema color colores apariencia theme paleta vice azulejo colour palette appearance comunidad community",
         true,
         crate::theme::paletas()
             .iter()
-            .map(|p| SelectOption::new(p.id, chiaki_i18n::t(p.nombre)))
+            .map(|p| SelectOption::new(p.id, p.etiqueta()))
             .collect(),
         crate::theme::actual().id,
         |v, s| {
             crate::theme::usar(v);
             s.set_plus_tema(v.to_string());
         },
+    ));
+    // Extra: temas de la comunidad (archivos .toml; ver docs/TEMAS.md).
+    let cargados = chiaki_settings::temas::de_la_comunidad().len();
+    apariencia.push(action_row(
+        "plus-temas-carpeta",
+        t!("settings.extras.themes_folder"),
+        Some(&t!("settings.extras.themes_folder_desc", n = cargados)),
+        "temas carpeta comunidad toml personalizar themes folder community custom",
+        true,
+        t!("settings.extras.open"),
+        false,
+        crate::temas_comunidad::abrir_carpeta,
+    ));
+    apariencia.push(action_row(
+        "plus-tema-exportar",
+        t!("settings.extras.theme_export"),
+        Some(t!("settings.extras.theme_export_desc")),
+        "exportar tema compartir toml guardar export theme share save",
+        true,
+        t!("settings.extras.theme_export_button"),
+        false,
+        crate::temas_comunidad::exportar,
     ));
     // Extra: color del ajolote (la mascota en SVG, crate::mascota).
     let mut ajolotes = vec![SelectOption::new(

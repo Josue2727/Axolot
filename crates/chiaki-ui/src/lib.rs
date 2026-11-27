@@ -33,6 +33,8 @@ pub mod pages;
 mod plantilla_svg;
 pub mod plus;
 pub mod psn_login;
+// Extra: temas de la comunidad (aviso al arrancar, abrir su carpeta, exportar).
+mod temas_comunidad;
 pub mod theme;
 
 use std::sync::{Arc, Mutex};
