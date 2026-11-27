@@ -111,7 +111,9 @@ pub fn abrir_lector(cam: &Camara) -> windows::core::Result<IMFSourceReader> {
 pub fn configurar(lector: &IMFSourceReader) -> windows::core::Result<Modo> {
     let lista = modos(lector);
     let solo: Vec<Modo> = lista.iter().map(|(m, _)| *m).collect();
-    let elegido = formato::elegir(&solo).ok_or_else(|| error(t!("capture.video.sin_modos")))?;
+    // Extra: con un monitor 1440p o 4K se aprovecha una capturadora que dé más que 1080p.
+    let elegido = formato::elegir_para(&solo, pixeles_monitor_mayor())
+        .ok_or_else(|| error(t!("capture.video.sin_modos")))?;
     let (_, nativo) = lista
         .iter()
         .find(|(m, _)| m.indice == elegido.indice)
@@ -386,7 +388,7 @@ pub fn describir() -> Vec<String> {
                         "       {}",
                         t!("capture.diagnostico.modos", lista = vistos.join(", "))
                     ));
-                    if let Some(m) = formato::elegir(&solo) {
+                    if let Some(m) = formato::elegir_para(&solo, pixeles_monitor_mayor()) {
                         v.push(format!(
                             "       {}",
                             t!("capture.diagnostico.se_usa", modo = m.describir())
@@ -419,4 +421,32 @@ pub fn describir() -> Vec<String> {
         Ok(v)
     });
     r.unwrap_or_else(|e| vec![format!("  [!!] Media Foundation: {}", e.message())])
+}
+
+/// Extra: píxeles del monitor más grande conectado (físicos: el proceso es «per monitor v2»).
+fn pixeles_monitor_mayor() -> u64 {
+    use windows::Win32::Foundation::{LPARAM, RECT};
+    use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
+    use windows::core::BOOL;
+    unsafe extern "system" fn uno(_: HMONITOR, _: HDC, r: *mut RECT, dato: LPARAM) -> BOOL {
+        // SAFETY: `r` lo da Windows y `dato` apunta al u64 de abajo durante la enumeración.
+        unsafe {
+            let r = &*r;
+            let px = (r.right - r.left).max(0) as u64 * (r.bottom - r.top).max(0) as u64;
+            let mayor = &mut *(dato.0 as *mut u64);
+            *mayor = (*mayor).max(px);
+        }
+        BOOL(1)
+    }
+    let mut mayor = 0u64;
+    // SAFETY: la función de arriba solo escribe en `mayor`, que vive durante la llamada.
+    unsafe {
+        let _ = EnumDisplayMonitors(
+            None,
+            None,
+            Some(uno),
+            LPARAM(&mut mayor as *mut u64 as isize),
+        );
+    }
+    mayor
 }

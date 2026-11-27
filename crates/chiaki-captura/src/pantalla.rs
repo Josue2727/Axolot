@@ -17,8 +17,8 @@ use windows::Win32::Graphics::Direct2D::{
 };
 use windows::Win32::Graphics::Direct3D::Fxc::{D3DCOMPILE_OPTIMIZATION_LEVEL3, D3DCompile};
 use windows::Win32::Graphics::Direct3D::{
-    D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL, D3D_FEATURE_LEVEL_11_0,
-    D3D_FEATURE_LEVEL_11_1, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob,
+    D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_UNKNOWN, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL,
+    D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob,
 };
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_CONSTANT_BUFFER, D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE,
@@ -42,8 +42,8 @@ use windows::Win32::Graphics::Dxgi::{
     DXGI_FEATURE_PRESENT_ALLOW_TEARING, DXGI_MWA_NO_ALT_ENTER, DXGI_PRESENT,
     DXGI_PRESENT_ALLOW_TEARING, DXGI_SCALING_STRETCH, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG,
     DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING, DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT,
-    DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIDevice, IDXGIFactory2,
-    IDXGIFactory5, IDXGISurface, IDXGISwapChain2,
+    DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIAdapter, IDXGIDevice,
+    IDXGIFactory2, IDXGIFactory5, IDXGISurface, IDXGISwapChain2,
 };
 use windows::Win32::System::Threading::WaitForSingleObjectEx;
 use windows::core::{BOOL, Interface, PCSTR, Result, s, w};
@@ -284,6 +284,12 @@ pub struct Gpu {
     pub fuente_rgb: Option<ID3D11ShaderResourceView>,
     /// Nitidez AMD FidelityFX CAS: `None` apagada, `Some(0..=1)` intensidad.
     pub nitidez: Option<f32>,
+    /// Extra: RTX Video (NVIDIA): superresolución y HDR (ver [`crate::rtx`]).
+    pub rtx: std::cell::RefCell<crate::rtx::RtxVisor>,
+    /// Extra: la swapchain está en HDR10 (lo pone [`Pantalla`] antes de dibujar).
+    pub salida_hdr: std::cell::Cell<bool>,
+    /// Extra: el último dibujo fue HDR10 (salida de RTX Video HDR).
+    dibujo_hdr: std::cell::Cell<bool>,
     /// Extra: brillo, contraste y gamma de la pantalla.
     pub ajuste: Ajuste,
     /// Extra: escalado entero (el video crece solo de a 1×, 2×, 3×…, sin suavizar).
@@ -302,10 +308,28 @@ impl Gpu {
                 Some(&[D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0]),
                 None,
             ];
-            'fuera: for tipo in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
+            // Extra: primero la GPU de alto rendimiento a propósito (con gráficos integrados y
+            // una dedicada, la predeterminada puede ser la integrada); luego como antes.
+            let elegido = chiaki_nvidia::adaptador::adaptador_preferido();
+            if let Some((_, info)) = &elegido {
+                tracing::info!("captura: GPU {} (driver {})", info.nombre, info.driver());
+            }
+            let adaptador = elegido.map(|(raw, _)| IDXGIAdapter::from_raw(raw));
+            'fuera: for tipo in [
+                D3D_DRIVER_TYPE_UNKNOWN,
+                D3D_DRIVER_TYPE_HARDWARE,
+                D3D_DRIVER_TYPE_WARP,
+            ] {
+                let a = match tipo {
+                    D3D_DRIVER_TYPE_UNKNOWN => match &adaptador {
+                        Some(a) => Some(a),
+                        None => continue,
+                    },
+                    _ => None,
+                };
                 for n in niveles {
                     r = D3D11CreateDevice(
-                        None,
+                        a,
                         tipo,
                         HMODULE::default(),
                         D3D11_CREATE_DEVICE_BGRA_SUPPORT,
@@ -382,6 +406,9 @@ impl Gpu {
                 copia: None,
                 fuente_rgb: None,
                 nitidez: None,
+                rtx: Default::default(),
+                salida_hdr: Default::default(),
+                dibujo_hdr: Default::default(),
                 ajuste: Ajuste::default(),
                 entero: false,
             })
@@ -514,12 +541,28 @@ impl Gpu {
         matriz: [[f32; 4]; 3],
     ) {
         let Some(t) = &self.tex else { return };
+        self.pasada_de(rtv, caja, ps, vistas, nitidez, matriz, (t.ancho, t.alto));
+    }
+
+    /// Extra: como [`Gpu::pasada`], con una fuente de otro tamaño que el video (la salida de
+    /// RTX Video).
+    #[allow(clippy::too_many_arguments)]
+    fn pasada_de(
+        &self,
+        rtv: &ID3D11RenderTargetView,
+        caja: Caja,
+        ps: &ID3D11PixelShader,
+        vistas: &[Option<ID3D11ShaderResourceView>],
+        nitidez: Option<f32>,
+        matriz: [[f32; 4]; 3],
+        fuente: (u32, u32),
+    ) {
         let (x, y, w, h) = caja;
         let c = Constantes {
             filas: self.ajuste.en_matriz(matriz),
             tam: [
-                t.ancho as f32,
-                t.alto as f32,
+                fuente.0 as f32,
+                fuente.1 as f32,
                 if nitidez.is_some() { 1.0 } else { 0.0 },
                 nitidez.unwrap_or(0.0),
             ],
@@ -652,6 +695,40 @@ impl Gpu {
         Ok(())
     }
 
+    /// Extra: ¿el último [`Gpu::dibujar`] dibujó HDR10?
+    pub fn dibujo_hdr(&self) -> bool {
+        self.dibujo_hdr.get()
+    }
+
+    /// Extra: pasa la imagen RGB actual por RTX Video, si está pedido y hace falta.
+    fn rtx_video(
+        &self,
+        matriz: [[f32; 4]; 3],
+        video: (u32, u32),
+        caja: Caja,
+    ) -> Option<(ID3D11ShaderResourceView, (u32, u32), bool)> {
+        let mut rtx = self.rtx.borrow_mut();
+        if !rtx.vsr && !rtx.hdr {
+            rtx.apagar();
+            return None;
+        }
+        let tex = match &self.fuente_rgb {
+            // SAFETY: vista viva de una textura 2D propia (la de la fluidez).
+            Some(v) => unsafe { v.GetResource() }
+                .ok()?
+                .cast::<ID3D11Texture2D>()
+                .ok()?,
+            None => self.a_rgb(matriz)?.0,
+        };
+        rtx.procesar(
+            &self.disp,
+            &tex,
+            video,
+            (caja.2, caja.3),
+            self.salida_hdr.get(),
+        )
+    }
+
     /// Dibuja el video encajado (sin deformar) en `rtv` de tamaño `destino`.
     pub fn dibujar(
         &self,
@@ -667,6 +744,19 @@ impl Gpu {
         } else {
             formato::encajar((t.ancho, t.alto), destino)
         };
+        self.dibujo_hdr.set(false);
+        // Extra: RTX Video (NVIDIA): la imagen RGB (la de la fluidez o la convertida ahora) pasa
+        // por el driver y se dibuja 1:1. Sin nada que hacer, sigue como siempre. Con escalado
+        // entero no: se pidió ver los píxeles tal cual, sin suavizar.
+        if !self.entero
+            && let Some((v, tam, hdr)) = self.rtx_video(matriz, (t.ancho, t.alto), caja)
+        {
+            self.dibujo_hdr.set(hdr);
+            // En HDR10 la imagen está en PQ: sin nitidez CAS (pensada para SDR).
+            let nitidez = if hdr { None } else { self.nitidez };
+            self.pasada_de(rtv, caja, &self.ps_rgb, &[Some(v)], nitidez, matriz, tam);
+            return;
+        }
         let escala = (caja.2 - t.ancho as f32).abs() > 0.5 || (caja.3 - t.alto as f32).abs() > 0.5;
         // RGB: lo que ponga la fluidez o, si la ventana no mide lo mismo que el video, el
         // fotograma convertido para escalarlo suave.
@@ -716,6 +806,14 @@ pub struct Pantalla {
     rtv: Option<ID3D11RenderTargetView>,
     textos: Textos,
     pub tam: (u32, u32),
+    /// Extra: la ventana (para saber en qué monitor está).
+    hwnd: HWND,
+    /// Extra: si el monitor de la ventana está en HDR.
+    vigia: chiaki_nvidia::hdr::Vigia,
+    /// Extra: la swapchain está en HDR10 (R10G10B10A2, PQ/BT.2020) para RTX Video HDR.
+    hdr10: bool,
+    /// Extra: el monitor de la ventana estaba en HDR en el último dibujo.
+    monitor_hdr: bool,
 }
 
 fn color(r: f32, g: f32, b: f32, a: f32) -> D2D1_COLOR_F {
@@ -803,6 +901,10 @@ impl Pantalla {
                 rtv: None,
                 textos,
                 tam: (0, 0),
+                hwnd,
+                vigia: chiaki_nvidia::hdr::Vigia::new(),
+                hdr10: false,
+                monitor_hdr: false,
             };
             p.crear_objetivos()?;
             Ok(p)
@@ -821,6 +923,11 @@ impl Pantalla {
                 .disp
                 .CreateRenderTargetView(&atras, None, Some(&mut rtv))?;
             self.rtv = rtv;
+            // Extra: Direct2D no dibuja en R10G10B10A2: en HDR10 no hay avisos sobre la imagen
+            // (con la capa privada van en otra ventana; sin ella, solo se pierden mientras dure).
+            if self.hdr10 {
+                return Ok(());
+            }
             let sup: IDXGISurface = self.cadena.GetBuffer(0)?;
             let props = D2D1_BITMAP_PROPERTIES1 {
                 pixelFormat: D2D1_PIXEL_FORMAT {
@@ -856,6 +963,58 @@ impl Pantalla {
         self.crear_objetivos()
     }
 
+    /// Extra: ¿el monitor de la ventana estaba en HDR en el último dibujo?
+    pub fn monitor_hdr(&self) -> bool {
+        self.monitor_hdr
+    }
+
+    /// Extra: pasa la swapchain a HDR10 (R10G10B10A2 + PQ/BT.2020) o la devuelve a SDR (BGRA8),
+    /// si el monitor de la ventana admite ese espacio de color.
+    fn poner_hdr10(&mut self, si: bool) -> Result<()> {
+        use windows::Win32::Graphics::Dxgi::Common::{
+            DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020,
+            DXGI_FORMAT_R10G10B10A2_UNORM,
+        };
+        use windows::Win32::Graphics::Dxgi::{
+            DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT, IDXGISwapChain3,
+        };
+        if self.hdr10 == si {
+            return Ok(());
+        }
+        let (espacio, formato) = if si {
+            (
+                DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020,
+                DXGI_FORMAT_R10G10B10A2_UNORM,
+            )
+        } else {
+            (
+                DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
+                DXGI_FORMAT_B8G8R8A8_UNORM,
+            )
+        };
+        // SAFETY: se sueltan todas las referencias a los búferes antes de ResizeBuffers.
+        unsafe {
+            let c3: IDXGISwapChain3 = self.cadena.cast()?;
+            let admite = c3.CheckColorSpaceSupport(espacio).unwrap_or(0);
+            if admite & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT.0 as u32 == 0 {
+                return Err(windows::core::Error::new(
+                    windows::Win32::Foundation::E_INVALIDARG,
+                    "la salida no admite ese espacio de color",
+                ));
+            }
+            self.rtv = None;
+            self.textos.ctx.SetTarget(None::<&ID2D1Image>);
+            self.textos.objetivo = None;
+            self.gpu.ctx.OMSetRenderTargets(None, None);
+            self.gpu.ctx.Flush();
+            self.cadena.ResizeBuffers(0, 0, 0, formato, self.flags)?;
+            c3.SetColorSpace1(espacio)?;
+        }
+        self.hdr10 = si;
+        tracing::info!("captura: swapchain en {}", if si { "HDR10" } else { "SDR" });
+        self.crear_objetivos()
+    }
+
     /// Espera (como mucho `ms`) a que la cadena acepte otra imagen sin hacer cola.
     pub fn esperar_turno(&self, ms: u32) {
         // SAFETY: handle de la propia cadena.
@@ -872,8 +1031,33 @@ impl Pantalla {
         espera: Option<&str>,
         aviso: Option<&Aviso>,
     ) -> Result<()> {
+        // Extra: HDR10 solo mientras RTX Video HDR esté pedido, haya video y el monitor de la
+        // ventana esté en HDR; si este cuadro no salió en HDR, de vuelta a SDR y otra vez.
+        self.monitor_hdr = self
+            .vigia
+            .consultar(self.hwnd.0 as isize)
+            .is_some_and(|m| m.hdr);
+        let quiere = self.monitor_hdr
+            && espera.is_none()
+            && self.gpu.hay_video()
+            && self.gpu.rtx.borrow().quiere_hdr();
+        if quiere != self.hdr10
+            && let Err(e) = self.poner_hdr10(quiere)
+        {
+            tracing::warn!("captura: no se pudo pasar la swapchain a HDR10={quiere}: {e}");
+            if quiere {
+                self.gpu.rtx.borrow_mut().sin_hdr();
+            }
+        }
+        self.gpu.salida_hdr.set(self.hdr10);
         let Some(rtv) = &self.rtv else { return Ok(()) };
         self.gpu.dibujar(rtv, self.tam, matriz);
+        if self.hdr10 && !self.gpu.dibujo_hdr() {
+            self.poner_hdr10(false)?;
+            self.gpu.salida_hdr.set(false);
+            let Some(rtv) = &self.rtv else { return Ok(()) };
+            self.gpu.dibujar(rtv, self.tam, matriz);
+        }
         if let Some(t) = espera {
             self.dibujar_espera(t)?;
         }
@@ -1228,5 +1412,101 @@ mod tests {
         niveles.sort_unstable();
         niveles.dedup();
         assert!(niveles.len() > 2, "solo {niveles:?}: se escaló por bloques");
+    }
+
+    /// Un objetivo de dibujo `w`×`h` del formato pedido.
+    fn objetivo(gpu: &Gpu, w: u32, h: u32, formato: DXGI_FORMAT) -> ID3D11RenderTargetView {
+        // SAFETY: recursos de prueba del mismo dispositivo.
+        unsafe {
+            let mut t = None;
+            gpu.disp
+                .CreateTexture2D(
+                    &D3D11_TEXTURE2D_DESC {
+                        Width: w,
+                        Height: h,
+                        MipLevels: 1,
+                        ArraySize: 1,
+                        Format: formato,
+                        SampleDesc: DXGI_SAMPLE_DESC {
+                            Count: 1,
+                            Quality: 0,
+                        },
+                        Usage: D3D11_USAGE_DEFAULT,
+                        BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32,
+                        CPUAccessFlags: 0,
+                        MiscFlags: 0,
+                    },
+                    None,
+                    Some(&mut t),
+                )
+                .unwrap();
+            let mut rtv = None;
+            gpu.disp
+                .CreateRenderTargetView(&t.unwrap(), None, Some(&mut rtv))
+                .unwrap();
+            rtv.unwrap()
+        }
+    }
+
+    /// Extra: el visor con RTX Video en una NVIDIA: 1080p de la capturadora dibujado a 4K con
+    /// la superresolución, y luego en HDR10 (swapchain R10G10B10A2).
+    /// `cargo test -p chiaki-captura rtx_video_en_el_visor -- --ignored --nocapture`
+    #[test]
+    #[ignore = "necesita una GeForce RTX con driver 545+"]
+    fn rtx_video_en_el_visor() {
+        use crate::rtx::Estado;
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        let (w, h) = (1920u32, 1080u32);
+        let mut datos = Vec::with_capacity((w * h * 2) as usize);
+        for _ in 0..h {
+            for x in 0..w / 2 {
+                let y = if (x / 8) % 2 == 0 { 60 } else { 200 };
+                datos.extend_from_slice(&[y, 128, y, 128]);
+            }
+        }
+        gpu.subir(&Fotograma {
+            datos,
+            sub: Sub::Yuy2,
+            ancho: w,
+            alto: h,
+            ..Fotograma::vacio()
+        })
+        .unwrap();
+        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        gpu.rtx.borrow_mut().vsr = true;
+        let sdr = objetivo(&gpu, 3840, 2160, DXGI_FORMAT_B8G8R8A8_UNORM);
+        gpu.dibujar(&sdr, (3840, 2160), mat);
+        assert_eq!(
+            gpu.rtx.borrow().estado(),
+            Estado::Activa {
+                vsr: true,
+                hdr: false
+            }
+        );
+        assert!(!gpu.dibujo_hdr());
+        // HDR: la swapchain estaría en R10G10B10A2.
+        gpu.rtx.borrow_mut().hdr = true;
+        gpu.salida_hdr.set(true);
+        let hdr = objetivo(
+            &gpu,
+            3840,
+            2160,
+            windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_R10G10B10A2_UNORM,
+        );
+        gpu.dibujar(&hdr, (3840, 2160), mat);
+        assert_eq!(
+            gpu.rtx.borrow().estado(),
+            Estado::Activa {
+                vsr: true,
+                hdr: true
+            }
+        );
+        assert!(gpu.dibujo_hdr());
+        // Ventana como el video y sin HDR: no hace falta (sigue el camino normal).
+        gpu.salida_hdr.set(false);
+        let igual = objetivo(&gpu, w, h, DXGI_FORMAT_B8G8R8A8_UNORM);
+        gpu.dibujar(&igual, (w, h), mat);
+        assert_eq!(gpu.rtx.borrow().estado(), Estado::EnEspera);
+        assert!(!gpu.dibujo_hdr());
     }
 }

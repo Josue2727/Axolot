@@ -19,23 +19,24 @@ use windows::Win32::System::Threading::{
     ABOVE_NORMAL_PRIORITY_CLASS, GetCurrentProcess, SetPriorityClass,
 };
 use windows::Win32::UI::HiDpi::{
-    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext,
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForMonitor, MDT_EFFECTIVE_DPI,
+    SetProcessDpiAwarenessContext,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_ADD, VK_BACK, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F1, VK_F2, VK_F3,
-    VK_F4, VK_F5, VK_F6, VK_F9, VK_F11, VK_F12, VK_LEFT, VK_M, VK_OEM_MINUS, VK_OEM_PLUS, VK_Q,
-    VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP, VK_W,
+    VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_F11, VK_F12, VK_LEFT, VK_M, VK_OEM_MINUS,
+    VK_OEM_PLUS, VK_Q, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP, VK_W,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AdjustWindowRectEx, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW,
     DestroyWindow, DispatchMessageW, GWL_STYLE, HTCLIENT, HWND_TOP, IDC_ARROW, IDI_APPLICATION,
     LoadCursorW, LoadIconW, MSG, MWMO_INPUTAVAILABLE, MsgWaitForMultipleObjectsEx, PM_REMOVE,
     PeekMessageW, PostQuitMessage, QS_ALLINPUT, RegisterClassExW, SIZE_MINIMIZED, SW_SHOW,
-    SWP_FRAMECHANGED, SWP_NOOWNERZORDER, SetCursor, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    TranslateMessage, WM_CLOSE, WM_DESTROY, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS,
-    WM_LBUTTONUP, WM_MOUSEMOVE, WM_PAINT, WM_QUIT, WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE,
-    WM_SYSKEYDOWN, WM_SYSKEYUP, WNDCLASSEXW, WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW, WS_POPUP,
-    WS_VISIBLE,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetCursor,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, WM_CLOSE, WM_DESTROY,
+    WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONUP, WM_MOUSEMOVE,
+    WM_PAINT, WM_QUIT, WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    WNDCLASSEXW, WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
 };
 use windows::core::{PCWSTR, w};
 
@@ -166,6 +167,8 @@ fn accion_de_tecla(vk: VIRTUAL_KEY, ctrl: bool, alt: bool, completa: bool) -> Op
         VK_F4 => Accion::Estadisticas,
         VK_F5 => Accion::Nitidez,
         VK_F6 => Accion::Fluidez,
+        VK_F7 => Accion::RtxVsr,
+        VK_F8 => Accion::RtxHdr,
         VK_OEM_PLUS | VK_ADD => Accion::VolumenMas,
         VK_OEM_MINUS | VK_SUBTRACT => Accion::VolumenMenos,
         VK_F11 => Accion::PantallaCompleta,
@@ -219,6 +222,21 @@ extern "system" fn proc_ventana(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 if wp.0 as u32 != SIZE_MINIMIZED {
                     empujar(Evento::Tamano);
                 }
+                LRESULT(0)
+            }
+            // Extra: al pasar a un monitor con otra escala (p. ej. del 4K al 150 % a uno 1080p al
+            // 100 %), el tamaño que propone Windows, para que la ventana mida lo mismo a la vista.
+            WM_DPICHANGED => {
+                let r = &*(lp.0 as *const RECT);
+                let _ = SetWindowPos(
+                    hwnd,
+                    None,
+                    r.left,
+                    r.top,
+                    r.right - r.left,
+                    r.bottom - r.top,
+                    SWP_NOZORDER | SWP_NOACTIVATE,
+                );
                 LRESULT(0)
             }
             WM_KEYDOWN | WM_SYSKEYDOWN => {
@@ -300,6 +318,11 @@ struct Config {
     nitidez: u8,
     /// Fluidez AMD (F6): imágenes intermedias con AMF FRC. Apagada de entrada: suma retraso.
     fluidez: bool,
+    /// Extra: NVIDIA RTX Video Super Resolution (F7). De entrada, encendida si la GPU la tiene.
+    rtx_vsr: bool,
+    /// Extra: NVIDIA RTX Video HDR (F8). De entrada, encendido si la GPU lo tiene (solo actúa en
+    /// un monitor con el HDR de Windows).
+    rtx_hdr: bool,
     /// Modo limpio (F3): sin avisos temporales, para grabar o compartir en Discord.
     limpio: bool,
     /// Veces abierto: la ayuda de teclas solo sale las primeras.
@@ -358,6 +381,15 @@ fn cargar_config() -> Config {
             .map_or(NITIDEZ_INICIAL, |n| n.min(NITIDEZ.len() as u64 - 1) as u8),
         limpio: j.get("limpio").and_then(Json::as_bool).unwrap_or(false),
         fluidez: j.get("fluidez").and_then(Json::as_bool).unwrap_or(false),
+        // Extra: sin valor guardado, encendidas si la GPU en uso tiene RTX Video.
+        rtx_vsr: j
+            .get("rtx_vsr")
+            .and_then(Json::as_bool)
+            .unwrap_or_else(|| chiaki_nvidia::resumen::resumen().rtx_vsr()),
+        rtx_hdr: j
+            .get("rtx_hdr")
+            .and_then(Json::as_bool)
+            .unwrap_or_else(|| chiaki_nvidia::resumen::resumen().rtx_hdr()),
         aperturas: j.get("aperturas").and_then(Json::as_u64).unwrap_or(0),
     }
 }
@@ -372,6 +404,8 @@ fn guardar_config(c: &Config) {
         "nitidez": c.nitidez,
         "limpio": c.limpio,
         "fluidez": c.fluidez,
+        "rtx_vsr": c.rtx_vsr,
+        "rtx_hdr": c.rtx_hdr,
         "aperturas": c.aperturas,
     });
     let _ = std::fs::write(super::ruta_config(), j.to_string());
@@ -392,11 +426,15 @@ fn crear_ventana() -> windows::core::Result<HWND> {
             ..Default::default()
         };
         RegisterClassExW(&clase);
+        // Extra: 1280×720 «a la vista», no en píxeles: a 150 % son 1920×1080 (1:1 con una
+        // capturadora 1080p) y sin pasarse del área de trabajo del monitor principal.
+        let (ancho, alto) =
+            monitor_principal().map_or((1280, 720), |(dpi, trabajo)| tamano_ventana(dpi, trabajo));
         let mut r = RECT {
             left: 0,
             top: 0,
-            right: 1280,
-            bottom: 720,
+            right: ancho,
+            bottom: alto,
         };
         AdjustWindowRectEx(&mut r, WS_OVERLAPPEDWINDOW, false, WS_EX_APPWINDOW)?;
         let titulo: Vec<u16> = TITULO.encode_utf16().chain([0]).collect();
@@ -415,6 +453,54 @@ fn crear_ventana() -> windows::core::Result<HWND> {
             None,
         )
     }
+}
+
+/// Extra: tamaño de la ventana para un monitor con `dpi` (96 = 100 %) y un área de trabajo de
+/// `trabajo` píxeles: 1280×720 a la vista, sin pasar del 90 % del área (manteniendo 16:9).
+fn tamano_ventana(dpi: u32, trabajo: (i32, i32)) -> (i32, i32) {
+    let escala = dpi.max(96) as f32 / 96.0;
+    let (mut w, mut h) = (1280.0 * escala, 720.0 * escala);
+    let (tw, th) = (trabajo.0 as f32 * 0.9, trabajo.1 as f32 * 0.9);
+    if tw > 0.0 && th > 0.0 {
+        let f = (tw / w).min(th / h).min(1.0);
+        w *= f;
+        h *= f;
+    }
+    (w.round() as i32, h.round() as i32)
+}
+
+/// Extra: DPI efectivo y área de trabajo (ancho, alto) de un monitor.
+fn datos_monitor(mon: windows::Win32::Graphics::Gdi::HMONITOR) -> Option<(u32, (i32, i32))> {
+    let (mut x, mut y) = (0u32, 0u32);
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: monitor válido; salidas propias del tamaño indicado.
+    unsafe {
+        GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut x, &mut y).ok()?;
+        if !GetMonitorInfoW(mon, &mut info).as_bool() {
+            return None;
+        }
+    }
+    let t = info.rcWork;
+    Some((x, (t.right - t.left, t.bottom - t.top)))
+}
+
+fn monitor_principal() -> Option<(u32, (i32, i32))> {
+    // SAFETY: consulta sin efectos.
+    let mon = unsafe {
+        windows::Win32::Graphics::Gdi::MonitorFromPoint(
+            windows::Win32::Foundation::POINT { x: 0, y: 0 },
+            windows::Win32::Graphics::Gdi::MONITOR_DEFAULTTOPRIMARY,
+        )
+    };
+    datos_monitor(mon)
+}
+
+fn monitor_de(hwnd: HWND) -> Option<(u32, (i32, i32))> {
+    // SAFETY: ventana propia.
+    datos_monitor(unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) })
 }
 
 /// Pasa la ventana a pantalla completa sin bordes (cubre el monitor: Windows la presenta en
@@ -451,11 +537,16 @@ fn pantalla_completa(hwnd: HWND, si: bool, guardada: &mut Option<RECT>) {
                 GWL_STYLE,
                 (WS_OVERLAPPEDWINDOW | WS_VISIBLE).0 as isize,
             );
-            let r = guardada.unwrap_or(RECT {
-                left: 100,
-                top: 100,
-                right: 1380,
-                bottom: 820,
+            // Extra: sin tamaño guardado, el inicial con la escala de este monitor.
+            let r = guardada.unwrap_or_else(|| {
+                let (w, h) = monitor_de(hwnd)
+                    .map_or((1280, 720), |(dpi, trabajo)| tamano_ventana(dpi, trabajo));
+                RECT {
+                    left: 100,
+                    top: 100,
+                    right: 100 + w,
+                    bottom: 100 + h,
+                }
             });
             let _ = SetWindowPos(
                 hwnd,
@@ -658,6 +749,28 @@ fn texto_fluidez(activa: bool, f: Option<&Fluidez>, no: Option<&str>) -> String 
     }
 }
 
+/// Extra: textos de las filas que dependen de la GPU (fluidez AMD, RTX Video).
+fn textos_gpu(
+    cfg: &Config,
+    fluidez: Option<&Fluidez>,
+    fluidez_no: Option<&str>,
+    pantalla: &Pantalla,
+) -> TextosGpu {
+    let r = pantalla.gpu.rtx.borrow();
+    TextosGpu {
+        fluidez: texto_fluidez(cfg.fluidez, fluidez, fluidez_no),
+        rtx_vsr: r.texto_vsr(),
+        rtx_hdr: r.texto_hdr(pantalla.monitor_hdr()),
+    }
+}
+
+/// Extra: textos de las filas que dependen de la GPU (fluidez AMD, RTX Video).
+struct TextosGpu {
+    fluidez: String,
+    rtx_vsr: String,
+    rtx_hdr: String,
+}
+
 /// Lo que muestra el menú rápido.
 fn datos_menu(
     grabar: Option<&Grabacion>,
@@ -666,7 +779,7 @@ fn datos_menu(
     cfg: &Config,
     completa: bool,
     confirmar_directo: bool,
-    fluidez: String,
+    gpu: TextosGpu,
 ) -> menu::Datos {
     let (m, r) = COLORES[cfg.color];
     menu::Datos {
@@ -681,7 +794,10 @@ fn datos_menu(
         mando: mando.map_or(EstadoMando::Apagado, Mando::estado),
         colores: formato::nombre_color(m, r).to_string(),
         nitidez: chiaki_i18n::t(NITIDEZ[usize::from(cfg.nitidez)].0).to_owned(),
-        fluidez,
+        fluidez: gpu.fluidez,
+        rtx_vsr: gpu.rtx_vsr,
+        rtx_hdr: gpu.rtx_hdr,
+        nvidia: chiaki_nvidia::resumen::resumen().es_nvidia(),
         silencio: cfg.silencio,
         volumen: cfg.volumen,
         estadisticas: cfg.estadisticas,
@@ -781,6 +897,12 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let hwnd = crear_ventana().map_err(error)?;
     let mut pantalla = Pantalla::nueva(hwnd).map_err(error)?;
     pantalla.gpu.nitidez = NITIDEZ[usize::from(cfg.nitidez)].1;
+    // Extra: RTX Video (NVIDIA) como quedó la última vez.
+    {
+        let mut r = pantalla.gpu.rtx.borrow_mut();
+        r.vsr = cfg.rtx_vsr;
+        r.hdr = cfg.rtx_hdr;
+    }
     // Extra: opciones de Ajustes → Extras → Visor de capturadora (se releen si cambian).
     let (mut vigia, mut opciones) = opciones::Vigia::nuevo();
     aplicar_opciones(hwnd, &mut pantalla, &opciones);
@@ -987,7 +1109,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 &cfg,
                 completa,
                 confirmando,
-                texto_fluidez(cfg.fluidez, fluidez.as_ref(), fluidez_no.as_deref()),
+                textos_gpu(&cfg, fluidez.as_ref(), fluidez_no.as_deref(), &pantalla),
             ),
         );
         let mut teclas_menu: Vec<TeclaMenu> =
@@ -1196,6 +1318,34 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         toast = Some(t!("capture.fluidez.apagada_aviso").to_owned());
                     }
                     guardar_config(&cfg);
+                }
+                Accion::RtxVsr | Accion::RtxHdr => {
+                    // Extra: RTX Video (NVIDIA).
+                    let vsr = accion == Accion::RtxVsr;
+                    let activa = if vsr {
+                        cfg.rtx_vsr = !cfg.rtx_vsr;
+                        cfg.rtx_vsr
+                    } else {
+                        cfg.rtx_hdr = !cfg.rtx_hdr;
+                        cfg.rtx_hdr
+                    };
+                    {
+                        let mut r = pantalla.gpu.rtx.borrow_mut();
+                        r.vsr = cfg.rtx_vsr;
+                        r.hdr = cfg.rtx_hdr;
+                    }
+                    guardar_config(&cfg);
+                    let es_nvidia = chiaki_nvidia::resumen::resumen().es_nvidia();
+                    toast = Some(
+                        match (activa, vsr) {
+                            (true, _) if !es_nvidia => t!("capture.rtx.no_nvidia_aviso"),
+                            (true, true) => t!("capture.rtx.vsr_encendida"),
+                            (false, true) => t!("capture.rtx.vsr_apagada_aviso"),
+                            (true, false) => t!("capture.rtx.hdr_encendido"),
+                            (false, false) => t!("capture.rtx.hdr_apagado_aviso"),
+                        }
+                        .to_owned(),
+                    );
                 }
                 Accion::Sonido => {
                     cfg.silencio = !cfg.silencio;
@@ -1509,10 +1659,11 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                                     &cfg,
                                     completa,
                                     confirmando,
-                                    texto_fluidez(
-                                        cfg.fluidez,
+                                    textos_gpu(
+                                        &cfg,
                                         fluidez.as_ref(),
                                         fluidez_no.as_deref(),
+                                        &pantalla,
                                     ),
                                 ),
                             ),
@@ -1598,6 +1749,18 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ventana_inicial_segun_la_escala() {
+        // 100 % en 1080p: 1280×720.
+        assert_eq!(tamano_ventana(96, (1920, 1040)), (1280, 720));
+        // 4K al 150 %: 1920×1080 píxeles (1:1 con una capturadora 1080p).
+        assert_eq!(tamano_ventana(144, (3840, 2088)), (1920, 1080));
+        // Pantalla chica: no pasa del 90 % y sigue en 16:9.
+        assert_eq!(tamano_ventana(96, (1366, 728)), (1165, 655));
+        // Sin datos del monitor: como antes.
+        assert_eq!(tamano_ventana(0, (0, 0)), (1280, 720));
+    }
 
     #[test]
     fn estadisticas_legibles() {

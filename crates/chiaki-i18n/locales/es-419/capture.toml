@@ -28,6 +28,8 @@ mando_pausado = "Desconectado"
 colores = "Colores"
 nitidez = "Nitidez AMD (CAS)"
 fluidez = "Fluidez AMD (interpolación)"
+rtx_vsr = "NVIDIA RTX Video (ampliar)"
+rtx_hdr = "NVIDIA RTX Video HDR"
 volumen = "Volumen"
 volumen_valor = "{n} %"
 silenciado = "Silenciado"
@@ -71,8 +73,21 @@ sin_amf = "La fluidez AMD no está disponible: actualiza el driver AMD Adrenalin
 fallo = "La fluidez AMD dejó de funcionar y se apagó (detalles en el log)"
 
 # Avisos cortos abajo de la pantalla.
+[capture.rtx]
+apagada = "Apagada"
+activa = "Activa"
+sin_ampliar = "Activa (ventana no más grande)"
+monitor_sdr = "Pantalla sin HDR"
+no_nvidia = "Solo NVIDIA RTX"
+fallo_corto = "Error (mira el log)"
+vsr_encendida = "NVIDIA RTX Video Super Resolution activada: la imagen de la capturadora se amplía con IA al tamaño de la ventana. La calidad se elige en la NVIDIA App → Sistema → Video. F7 para apagarla"
+vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution apagada (F7)"
+hdr_encendido = "NVIDIA RTX Video HDR activado: en una pantalla con el HDR de Windows encendido, la imagen se convierte en HDR. F8 para apagarlo"
+hdr_apagado_aviso = "NVIDIA RTX Video HDR apagado (F8)"
+no_nvidia_aviso = "RTX Video necesita una tarjeta gráfica NVIDIA GeForce RTX (driver 530 o más nuevo)"
+
 [capture.aviso]
-ayuda = "Tab o Select + RB: menú · F9 clip · F12 captura · F11 pantalla completa · + − volumen · Ctrl+Q salir"
+ayuda = "Tab o Select + RB: menú · F9 clip · F12 captura · F11 pantalla completa · F7/F8 NVIDIA RTX Video · + − volumen · Ctrl+Q salir"
 clips_prueba = "Clips desactivados en la prueba"
 grabacion_prueba = "Grabación desactivada en la prueba"
 directo_prueba = "Directo desactivado en la prueba"

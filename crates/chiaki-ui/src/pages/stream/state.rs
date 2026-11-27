@@ -313,6 +313,8 @@ pub struct StreamSnapshot {
     pub vsr_scale: u32,
     /// Extra: la superresolución AMD reescaló el último fotograma.
     pub amd_sr_active: bool,
+    /// Extra: qué hizo RTX Video (NVIDIA) con el último fotograma.
+    pub rtx: chiaki_render::gpu_sink::rtx::EstadoRtx,
     pub vsr_badge_wanted: bool,
     pub video_size: (u32, u32),
     /// Overlay-Badge-Sichtbarkeit + Debug-Zeilen-Flag (Live-Lesen der
@@ -566,16 +568,30 @@ impl StreamUiState {
         // vsync/frame_pacing-Schalter).
         let mut gpu_handle: Option<GpuSinkHandle> = None;
         {
-            let (want, vsync, paced) = {
+            let (want, vsync, paced, rtx_vsr, rtx_hdr) = {
                 let settings = self.backend.settings().lock().unwrap_or_else(|e| e.into_inner());
-                (settings.video_output(), settings.vsync_enabled(), settings.frame_pacing())
+                (
+                    settings.video_output(),
+                    settings.vsync_enabled(),
+                    settings.frame_pacing(),
+                    settings.nv_rtx_vsr_enabled(), // Extra
+                    settings.nv_rtx_hdr_enabled(), // Extra
+                )
             };
             if want != "cpu" {
+                // Extra: RTX Video también en el modo de prueba (se puede probar sin consola).
+                let (hay_vsr, hay_hdr) = if rtx_vsr || rtx_hdr {
+                    chiaki_render::gpu_sink::rtx::disponible()
+                } else {
+                    (false, false)
+                };
                 let config = GpuSinkConfig {
                     vsync,
                     paced,
                     frame_period_us: 1_000_000 / fake::FPS,
                     amd_sr: false,
+                    rtx_vsr: rtx_vsr && hay_vsr, // Extra
+                    rtx_hdr: rtx_hdr && hay_hdr, // Extra
                 };
                 match GpuSink::new(GPUI_WINDOW_TITLE, (fake::WIDTH, fake::HEIGHT), config) {
                     Ok(sink) => {
@@ -1547,6 +1563,11 @@ impl StreamUiState {
         } else {
             "off".to_string()
         };
+        // Extra: RTX Video (NVIDIA) en la línea de depuración.
+        let vsr = match self.gpu.as_ref().map(|g| g.rtx_estado()).and_then(|e| e.etiqueta()) {
+            Some(rtx) => format!("{vsr}, {rtx}"),
+            None => vsr,
+        };
         let slot_drops = match self.backend.sessions().active() {
             Some(active) => active.shared_video_slot().dropped().to_string(),
             None => "—".to_string(),
@@ -1646,6 +1667,7 @@ impl StreamUiState {
             amd_sr_active: self.gpu.as_ref().is_some_and(|g| {
                 g.amd_sr_estado() == chiaki_render::gpu_sink::amd_sr::EstadoSr::Activa
             }),
+            rtx: self.gpu.as_ref().map(|g| g.rtx_estado()).unwrap_or_default(), // Extra
             vsr_badge_wanted,
             video_size: self.presenter.as_ref().map(|p| p.size()).unwrap_or((0, 0)),
             overlay,

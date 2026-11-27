@@ -87,6 +87,15 @@ const TOPE_PIXELES: u64 = 1920 * 1080;
 /// Elige el modo para jugar: la mayor resolución hasta 1080p, luego más fps, luego el formato
 /// sin comprimir y, a igualdad, el de menos píxeles reales (4K30 no le gana a 1080p30).
 pub fn elegir(modos: &[Modo]) -> Option<Modo> {
+    elegir_para(modos, TOPE_PIXELES)
+}
+
+/// Extra: como [`elegir`], sabiendo los píxeles del monitor más grande. Con un monitor de más
+/// de 1080p (1440p, 4K) se prefiere más resolución, pero solo a igual fps y con el mismo tipo
+/// de formato (sin comprimir antes que MJPEG): 1440p60 sin comprimir le gana a 1080p60, y
+/// 4K30 nunca a 1080p60.
+pub fn elegir_para(modos: &[Modo], monitor_px: u64) -> Option<Modo> {
+    let tope = monitor_px.max(TOPE_PIXELES);
     modos
         .iter()
         .filter(|m| m.sub != Sub::Otro && m.ancho > 0 && m.alto > 0)
@@ -98,6 +107,7 @@ pub fn elegir(modos: &[Modo]) -> Option<Modo> {
                 px.min(TOPE_PIXELES),
                 fps,
                 m.sub.rango(),
+                px.min(tope),
                 std::cmp::Reverse(px),
             )
         })
@@ -328,6 +338,38 @@ mod tests {
             Some(m(Sub::Mjpg, 1920, 1080, 30))
         );
         assert_eq!(elegir(&[m(Sub::Otro, 1920, 1080, 60)]), None);
+    }
+
+    #[test]
+    fn con_un_monitor_4k_mas_resolucion_solo_a_igual_fps() {
+        let cuatro_k = 3840 * 2160;
+        // Lo de siempre con un monitor 1080p.
+        let modos = [
+            m(Sub::Yuy2, 1920, 1080, 60),
+            m(Sub::Yuy2, 2560, 1440, 60),
+            m(Sub::Mjpg, 3840, 2160, 30),
+        ];
+        assert_eq!(
+            elegir_para(&modos, 1920 * 1080),
+            Some(m(Sub::Yuy2, 1920, 1080, 60))
+        );
+        // Con un 4K: 1440p60 sin comprimir le gana a 1080p60; el 4K30 no.
+        assert_eq!(
+            elegir_para(&modos, cuatro_k),
+            Some(m(Sub::Yuy2, 2560, 1440, 60))
+        );
+        // Más resolución pero comprimida (MJPEG): sigue ganando la sin comprimir.
+        let modos = [m(Sub::Yuy2, 1920, 1080, 60), m(Sub::Mjpg, 2560, 1440, 60)];
+        assert_eq!(
+            elegir_para(&modos, cuatro_k),
+            Some(m(Sub::Yuy2, 1920, 1080, 60))
+        );
+        // Nunca más que el monitor: 4K60 en un monitor 1440p no le gana a 1440p60.
+        let modos = [m(Sub::Nv12, 2560, 1440, 60), m(Sub::Nv12, 3840, 2160, 60)];
+        assert_eq!(
+            elegir_para(&modos, 2560 * 1440),
+            Some(m(Sub::Nv12, 2560, 1440, 60))
+        );
     }
 
     fn cerca(a: [f32; 3], b: [f32; 3]) -> bool {

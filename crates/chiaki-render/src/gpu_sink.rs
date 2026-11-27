@@ -37,6 +37,8 @@
 //!   Pfad ([`crate::presenter::VideoPresenter`]) zurückzufallen.
 
 pub mod amd_sr;
+// Extra: RTX Video (superresolución y HDR del driver NVIDIA).
+pub mod rtx;
 pub mod sys;
 
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
@@ -78,6 +80,10 @@ enum FrameInput {
     D3d11 {
         texture: *mut std::os::raw::c_void,
         array_index: u32,
+        /// Extra: tamaño real del video. La superficie del decodificador está alineada (HEVC:
+        /// 1080 → 1152 filas); sin esto se dibujaban las filas de relleno y en 4K el video
+        /// quedaba en 3600×2160 con bandas.
+        tam: Option<(u32, u32)>,
     },
     /// Interop-Schreibvorgang abgeschlossen — RGBA-Textur zeichnen.
     RgbaReady,
@@ -141,11 +147,15 @@ pub struct GpuSinkConfig {
     /// Superresolución AMD (AMF VideoSR) al ampliar el video NV12; solo hace algo con una
     /// Radeon (`settings/amd_vsr`). Ver [`amd_sr`].
     pub amd_sr: bool,
+    /// Extra: RTX Video Super Resolution (`settings/nv_rtx_vsr`); solo con NVIDIA. Ver [`rtx`].
+    pub rtx_vsr: bool,
+    /// Extra: RTX Video HDR (`settings/nv_rtx_hdr`), cuando el monitor de la ventana está en HDR.
+    pub rtx_hdr: bool,
 }
 
 impl Default for GpuSinkConfig {
     fn default() -> Self {
-        GpuSinkConfig { vsync: false, paced: false, frame_period_us: 16_667, amd_sr: false }
+        GpuSinkConfig { vsync: false, paced: false, frame_period_us: 16_667, amd_sr: false, rtx_vsr: false, rtx_hdr: false }
     }
 }
 
@@ -175,6 +185,11 @@ struct SinkShared {
     amd_sr: AtomicBool,
     /// [`amd_sr::EstadoSr`] como u8, para el HUD.
     amd_sr_estado: AtomicU8,
+    /// Extra: RTX Video pedido (ver [`GpuSinkConfig::rtx_vsr`] / [`GpuSinkConfig::rtx_hdr`]).
+    rtx_vsr: AtomicBool,
+    rtx_hdr: AtomicBool,
+    /// Extra: [`rtx::EstadoRtx`] como u8, para el HUD.
+    rtx_estado: AtomicU8,
     stats: SinkStats,
     lost: AtomicBool,
     stopping: AtomicBool,
@@ -231,7 +246,27 @@ impl GpuSinkHandle {
         }
         {
             let mut slot = self.shared.slot.lock().unwrap();
-            if slot.replace(FrameInput::D3d11 { texture, array_index }).is_some() {
+            if slot.replace(FrameInput::D3d11 { texture, array_index, tam: None }).is_some() {
+                self.shared.stats.frames_dropped.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        self.wake();
+    }
+
+    /// Extra: como [`GpuSinkHandle::submit_d3d11`], con el tamaño real del video (`ancho`×`alto`
+    /// del fotograma decodificado): se copia y se dibuja solo eso, sin las filas de relleno de la
+    /// superficie del decodificador.
+    ///
+    /// # Safety
+    /// La misma que [`GpuSinkHandle::submit_d3d11`].
+    pub unsafe fn submit_d3d11_tam(&self, texture: *mut std::os::raw::c_void, array_index: u32, ancho: u32, alto: u32) {
+        if self.shared.stopping.load(Ordering::Relaxed) {
+            return;
+        }
+        {
+            let mut slot = self.shared.slot.lock().unwrap();
+            let tam = Some((ancho, alto));
+            if slot.replace(FrameInput::D3d11 { texture, array_index, tam }).is_some() {
                 self.shared.stats.frames_dropped.fetch_add(1, Ordering::Relaxed);
             }
         }
@@ -325,6 +360,18 @@ impl GpuSinkHandle {
         amd_sr::EstadoSr::desde_u8(self.shared.amd_sr_estado.load(Ordering::Relaxed))
     }
 
+    /// Extra: RTX Video (superresolución, HDR) encendido o apagado; vale desde el siguiente
+    /// fotograma.
+    pub fn set_rtx(&self, vsr: bool, hdr: bool) {
+        self.shared.rtx_vsr.store(vsr, Ordering::Relaxed);
+        self.shared.rtx_hdr.store(hdr, Ordering::Relaxed);
+    }
+
+    /// Extra: qué está haciendo RTX Video.
+    pub fn rtx_estado(&self) -> rtx::EstadoRtx {
+        rtx::EstadoRtx::desde_u8(self.shared.rtx_estado.load(Ordering::Relaxed))
+    }
+
     /// Statistik-Snapshot über das Handle (der Owner-Sink darf schon gedroppt
     /// sein — die Zähler leben im Arc weiter).
     pub fn stats_values(&self) -> SinkStatsValues {
@@ -402,6 +449,9 @@ impl GpuSink {
             frame_period_us: AtomicU32::new(config.frame_period_us.max(1_000)),
             amd_sr: AtomicBool::new(config.amd_sr),
             amd_sr_estado: AtomicU8::new(0),
+            rtx_vsr: AtomicBool::new(config.rtx_vsr), // Extra
+            rtx_hdr: AtomicBool::new(config.rtx_hdr), // Extra
+            rtx_estado: AtomicU8::new(0),             // Extra
             stats: SinkStats::default(),
             lost: AtomicBool::new(false),
             stopping: AtomicBool::new(false),
@@ -491,6 +541,10 @@ impl Drop for GpuSink {
 
 /// Besitzende Objekte des Render-Threads.
 struct RenderState {
+    /// Extra: RTX Video (antes que el dispositivo, como `sr`).
+    rtx: rtx::RtxSink,
+    /// Extra: si el monitor de la ventana está en HDR.
+    vigia: chiaki_nvidia::hdr::Vigia,
     /// Superresolución AMD (primero: se suelta antes que el dispositivo).
     sr: amd_sr::SuperResolucion,
     d3d: D3d11,
@@ -640,13 +694,14 @@ fn render_thread(
                 dirty |= result;
                 nv12_nuevo = result;
             }
-            Some(FrameInput::D3d11 { texture, array_index }) => {
-                let result = handle_d3d11_frame(&shared, state, texture, array_index);
+            Some(FrameInput::D3d11 { texture, array_index, tam }) => {
+                let result = handle_d3d11_frame(&shared, state, texture, array_index, tam);
                 dirty |= result;
                 nv12_nuevo = result;
             }
             Some(FrameInput::RgbaReady) => {
                 state.sr.invalidar();
+                state.rtx.invalidar(); // Extra
                 state.active_source = ActiveSource::Rgba;
                 shared.stats.rgba_presents.fetch_add(1, Ordering::Relaxed);
                 dirty = true;
@@ -665,6 +720,30 @@ fn render_thread(
                 state.sr.apagar();
             }
             shared.amd_sr_estado.store(state.sr.estado() as u8, Ordering::Relaxed);
+
+            // Extra: RTX Video (NVIDIA) del fotograma NV12 nuevo: superresolución si amplía y
+            // HDR10 si el monitor de la ventana está en HDR.
+            let monitor_hdr = state.vigia.consultar(hwnd.0 as isize).is_some_and(|m| m.hdr);
+            let pedido = rtx::Pedido {
+                vsr: shared.rtx_vsr.load(Ordering::Relaxed),
+                hdr: shared.rtx_hdr.load(Ordering::Relaxed) && monitor_hdr,
+            };
+            let zoom: sys::ZoomMode = (*shared.zoom.lock().unwrap()).into();
+            let video = texture_size_of(&state.nv12.texture).unwrap_or((0, 0));
+            let ventana = (state.d3d.width, state.d3d.height);
+            state.rtx.procesar(&state.d3d.device, &state.d3d.context, &state.nv12, video, ventana, zoom, pedido);
+            shared.rtx_estado.store(state.rtx.estado() as u8, Ordering::Relaxed);
+        }
+
+        // Extra: la swapchain en HDR10 solo mientras se dibuje la salida HDR de RTX Video.
+        let quiere_hdr = state.rtx.salida_hdr();
+        if quiere_hdr != state.d3d.hdr10 {
+            if let Err(err) = sys::set_hdr10(&mut state.d3d, quiere_hdr) {
+                tracing::warn!("GPU-Sink: no se pudo cambiar la swapchain a HDR10={quiere_hdr}: {err}");
+                if quiere_hdr {
+                    state.rtx.sin_hdr();
+                }
+            }
         }
 
         if follow_resized {
@@ -835,6 +914,7 @@ fn handle_d3d11_frame(
     state: &mut RenderState,
     texture: *mut std::os::raw::c_void,
     array_index: u32,
+    tam: Option<(u32, u32)>, // Extra: tamaño real del video (sin el relleno de la superficie)
 ) -> bool {
     use windows::core::Interface;
     // Textur-Größe an die Quelltextur angleichen (Fall: Session-Wechsel).
@@ -842,9 +922,15 @@ fn handle_d3d11_frame(
         unsafe { Interface::from_raw(texture.cast()) };
     let mut desc = windows::Win32::Graphics::Direct3D11::D3D11_TEXTURE2D_DESC::default();
     unsafe { src.GetDesc(&mut desc) };
-    if texture_size_of(&state.nv12.texture) != Some((desc.Width, desc.Height)) {
-        if let Err(err) = recreate_nv12(state, desc.Width, desc.Height) {
-            tracing::error!("GPU-Sink: NV12 texture rebuild failed: {err}");
+    // Extra: la textura propia mide lo que el video, no la superficie alineada (copy_d3d11_nv12
+    // copia lo que cabe: la parte de arriba a la izquierda).
+    let (w, h) = match tam {
+        Some((w, h)) if w >= 2 && h >= 2 => (w.min(desc.Width) & !1, h.min(desc.Height) & !1),
+        _ => (desc.Width, desc.Height),
+    };
+    if texture_size_of(&state.nv12.texture) != Some((w, h)) {
+        if let Err(err) = recreate_nv12(state, w, h) {
+            tracing::error!("GPU-Sink: NV12-Textur-Rebuild fehlgeschlagen: {err}");
             std::mem::forget(src); // Leihe — kein Release.
             return false;
         }
@@ -878,6 +964,10 @@ fn active_texture_size(state: &RenderState) -> Option<(u32, u32)> {
 /// pasó por ella; si no, la textura de la fuente activa.
 fn current_source(state: &RenderState) -> (DrawSource<'_>, (u32, u32)) {
     if state.active_source == ActiveSource::Nv12 {
+        // Extra: la salida de RTX Video, si el último fotograma pasó por ella.
+        if let Some(rtx) = state.rtx.fuente() {
+            return rtx;
+        }
         if let Some(sr) = state.sr.fuente() {
             return sr;
         }
@@ -938,6 +1028,8 @@ fn build_state(hwnd: HWND, video_w: u32, video_h: u32) -> SysResult<RenderState>
     let rgba = sys::create_rgba_texture(&d3d.device, video_w, video_h)
         .map_err(|e| SysError::Message(format!("create_rgba_texture: {e}")))?;
     Ok(RenderState {
+        rtx: rtx::RtxSink::new(),                 // Extra
+        vigia: chiaki_nvidia::hdr::Vigia::new(), // Extra
         sr: amd_sr::SuperResolucion::new(),
         d3d,
         shaders,

@@ -4,8 +4,9 @@
 //! Im D3D11VA-Raw-Pfad ([`FrameMemory::D3d11Texture`]) lebt der dekodierte
 //! Frame als NV12-Array-Textur auf dem GPU-Sink-Device. Der Kamera-Feed
 //! braucht die Bytes im Systemspeicher: Staging-Textur (CPU-READ) +
-//! `CopySubresourceRegion` beider Planes (Subresource = arrayIndex*2 + Plane,
-//! siehe FFmpeg-D3D11VA-Gotcha) + `Map`/zeilenweises Kopieren.
+//! `CopySubresourceRegion` des Array-Slices (Extra: in D3D11 ist Subresource
+//! `arrayIndex` der GANZE Slice mit Y und UV — es gibt keinen Subresource pro
+//! Plane) + EIN `Map` (UV liegt hinter den Y-Zeilen) + zeilenweises Kopieren.
 //!
 //! Der Immediate-Context wird parallel vom Sink-Render-Thread (Draw) und
 //! FFmpeg (Decode) genutzt — das Device läuft mit `SetMultithreadProtected(1)`
@@ -96,8 +97,8 @@ impl D3d11Nv12Downloader {
     ///
     /// # Safety
     /// `src_texture` muss eine gültige NV12-Array-Textur (Dekoder-Output,
-    /// gleiches Device) sein; `subresource_base` = arrayIndex*2 (Y-Plane,
-    /// UV = base+1). Die Surface bleibt bis zum nächsten Decode gültig —
+    /// gleiches Device) sein; `subresource_base` = Array-Index des Frames
+    /// (Extra: der ganze Slice, Y und UV). Die Surface bleibt bis zum nächsten Decode gültig —
     /// der Aufrufer kopiert synchron im Decode-Loop.
     pub unsafe fn download(
         &mut self,
@@ -109,13 +110,41 @@ impl D3d11Nv12Downloader {
         if src_texture.is_null() {
             return Err("D3D11 download: source texture is null".into());
         }
-        let staging = self.staging_texture()?;
-        let src: &ID3D11Texture2D = &*(src_texture as *const ID3D11Texture2D);
+        // Extra (arreglo): tomar prestado el puntero COM. El cast anterior
+        // (`&*(ptr as *const ID3D11Texture2D)`) leía el objeto COM como si fuera el envoltorio
+        // de Rust: D3D recibía un puntero falso y la copia no hacía nada.
+        let src = ID3D11Texture2D::from_raw_borrowed(&src_texture)
+            .ok_or_else(|| "D3D11-Download: Quelltextur ist null".to_string())?;
         let (w, h) = (self.width as usize, self.height as usize);
+        // Extra (arreglo): con NV12 D3D11 solo copia subrecursos enteros, y la superficie del
+        // decodificador está alineada (p. ej. 1088 filas): la textura de lectura tiene que
+        // medir lo mismo que ella; luego se leen solo las w×h del video.
+        let mut sd = D3D11_TEXTURE2D_DESC::default();
+        src.GetDesc(&mut sd);
+        if sd.Width < self.width || sd.Height < self.height {
+            return Err(format!(
+                "D3D11-Download: Quelltextur {}x{} kleiner als {}x{}",
+                sd.Width, sd.Height, self.width, self.height
+            ));
+        }
+        let mut cd = D3D11_TEXTURE2D_DESC::default();
+        self.staging_texture()?.GetDesc(&mut cd);
+        if (cd.Width, cd.Height) != (sd.Width, sd.Height) {
+            cd.Width = sd.Width;
+            cd.Height = sd.Height;
+            let mut nueva: Option<ID3D11Texture2D> = None;
+            self._device
+                .CreateTexture2D(&cd, None, Some(&mut nueva))
+                .map_err(|e| format!("D3D11-Download: Staging-Textur fehlgeschlagen: {e}"))?;
+            self.staging = nueva;
+        }
+        let staging = self.staging_texture()?;
+        let alto_superficie = sd.Height as usize;
 
-        // Y-Plane (subresource base) und UV-Plane (base+1) auf Staging.
+        // Extra (arreglo): el slice entero (Y y UV) en UNA copia. Antes se copiaban «planos»
+        // `base` y `base+1` (no existen en D3D11) a una textura más chica: la copia no hacía
+        // nada y `Map(1)` fallaba con E_INVALIDARG (visto en una RTX 5070 Ti).
         self.context.CopySubresourceRegion(staging, 0, 0, 0, 0, src, subresource_base, None);
-        self.context.CopySubresourceRegion(staging, 1, 0, 0, 0, src, subresource_base + 1, None);
 
         out_y.clear();
         out_y.resize(w * h, 0);
@@ -128,21 +157,20 @@ impl D3d11Nv12Downloader {
             let start = row * mapped.RowPitch as usize;
             out_y[row * w..(row + 1) * w].copy_from_slice(&src_rows[start..start + w]);
         }
-        self.context.Unmap(staging, 0);
 
+        // Extra: UV va en el mismo Map, después de TODAS las filas de Y de la superficie
+        // (alineada), con el mismo RowPitch.
         out_uv.clear();
         out_uv.resize(w * h / 2, 0);
-        let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
-        self.context
-            .Map(staging, 1, D3D11_MAP_READ, 0, Some(&mut mapped))
-            .map_err(|e| format!("D3D11 download: Map(UV) failed: {e}"))?;
-        let src_rows =
-            std::slice::from_raw_parts(mapped.pData as *const u8, mapped.RowPitch as usize * (h / 2));
+        let uv_rows = std::slice::from_raw_parts(
+            (mapped.pData as *const u8).add(mapped.RowPitch as usize * alto_superficie),
+            mapped.RowPitch as usize * (h / 2),
+        );
         for row in 0..h / 2 {
             let start = row * mapped.RowPitch as usize;
-            out_uv[row * w..(row + 1) * w].copy_from_slice(&src_rows[start..start + w]);
+            out_uv[row * w..(row + 1) * w].copy_from_slice(&uv_rows[start..start + w]);
         }
-        self.context.Unmap(staging, 1);
+        self.context.Unmap(staging, 0);
         Ok(())
     }
 }

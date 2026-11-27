@@ -19,6 +19,7 @@ use windows::Win32::Foundation::{
 };
 use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
 use windows::Win32::Graphics::Direct3D::{
+    D3D_DRIVER_TYPE_UNKNOWN, // Extra: adaptador elegido
     D3D_DRIVER_TYPE_HARDWARE, D3D_FEATURE_LEVEL, D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1,
     D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob, ID3DInclude,
 };
@@ -275,6 +276,49 @@ pub struct D3d11 {
     pub height: u32,
     /// Extra: la swapchain admite presentar sin esperar al refresco (tearing).
     pub tearing: bool,
+    /// Extra: la swapchain está en HDR10 (`R10G10B10A2`, PQ/BT.2020) para RTX Video HDR.
+    pub hdr10: bool,
+}
+
+/// Extra: pasa la swapchain a HDR10 (`R10G10B10A2` + `DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020`)
+/// o la devuelve a SDR (BGRA8, sRGB). Solo si el monitor de la ventana admite ese espacio de
+/// color; si no, error y queda como estaba. Después hay que volver a dibujar.
+pub fn set_hdr10(d3d: &mut D3d11, si: bool) -> SysResult<()> {
+    use windows::Win32::Graphics::Dxgi::Common::{
+        DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020, DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709,
+        DXGI_FORMAT_R10G10B10A2_UNORM,
+    };
+    use windows::Win32::Graphics::Dxgi::{IDXGISwapChain3, DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT};
+    if d3d.hdr10 == si {
+        return Ok(());
+    }
+    unsafe {
+        let sc3: IDXGISwapChain3 = d3d.swap_chain.cast()?;
+        let espacio = if si {
+            DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020
+        } else {
+            DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709
+        };
+        let admite = sc3.CheckColorSpaceSupport(espacio).unwrap_or(0);
+        if admite & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT.0 as u32 == 0 {
+            return Err(SysError::Message(format!("la salida no admite el espacio de color {}", espacio.0)));
+        }
+        d3d.render_target = None;
+        d3d.context.OMSetRenderTargets(None, None::<&ID3D11DepthStencilView>);
+        let formato = if si { DXGI_FORMAT_R10G10B10A2_UNORM } else { DXGI_FORMAT_B8G8R8A8_UNORM };
+        d3d.swap_chain.ResizeBuffers(
+            0,
+            d3d.width,
+            d3d.height,
+            formato,
+            DXGI_SWAP_CHAIN_FLAG(flags_swapchain(d3d.tearing) as i32),
+        )?;
+        sc3.SetColorSpace1(espacio)?;
+        d3d.render_target = create_backbuffer_view(&d3d.device, &d3d.swap_chain)?;
+        d3d.hdr10 = si;
+    }
+    tracing::info!("GPU-Sink: swapchain en {}", if si { "HDR10" } else { "SDR" });
+    Ok(())
 }
 
 /// Extra: presentar sin esperar al refresco cuando vsync está apagado (menos latencia en
@@ -315,14 +359,25 @@ fn flags_swapchain(tearing: bool) -> u32 {
 /// SyncInterval 0 — wie der C++-Client „vsync aus" und wie gpui presentet).
 pub fn create_device_and_swapchain(hwnd: HWND, width: u32, height: u32) -> SysResult<D3d11> {
     unsafe {
-        let factory: IDXGIFactory2 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0))?;
+        // Extra: la GPU de alto rendimiento a propósito (PC con gráficos integrados y dedicada:
+        // decodificar, dibujar y RTX Video/AMF en la misma). Sin GPU de verdad, la
+        // predeterminada como antes. La swapchain se crea con la fábrica de ese adaptador.
+        let elegido = chiaki_nvidia::adaptador::adaptador_preferido();
+        let adaptador = elegido.as_ref().map(|(raw, _)| IDXGIAdapter::from_raw(*raw));
+        if let Some((_, info)) = &elegido {
+            tracing::info!("GPU-Sink: GPU {} (driver {})", info.nombre, info.driver());
+        }
+        let factory: IDXGIFactory2 = match &adaptador {
+            Some(a) => a.GetParent()?,
+            None => CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0))?,
+        };
         let mut device: Option<ID3D11Device> = None;
         let mut context: Option<ID3D11DeviceContext> = None;
         let levels = [D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0];
         let mut feature_level = D3D_FEATURE_LEVEL(0);
         D3D11CreateDevice(
-            None::<&IDXGIAdapter>,
-            D3D_DRIVER_TYPE_HARDWARE,
+            adaptador.as_ref(),
+            if adaptador.is_some() { D3D_DRIVER_TYPE_UNKNOWN } else { D3D_DRIVER_TYPE_HARDWARE },
             HMODULE::default(),
             D3D11_CREATE_DEVICE_BGRA_SUPPORT,
             Some(&levels),
@@ -390,6 +445,7 @@ pub fn create_device_and_swapchain(hwnd: HWND, width: u32, height: u32) -> SysRe
             width,
             height,
             tearing,
+            hdr10: false, // Extra
         })
     }
 }
@@ -540,24 +596,36 @@ pub unsafe fn update_nv12(
             uv_stride * uv_rows
         )));
     }
-    let y_box = D3D11_BOX {
-        left: 0,
-        top: 0,
-        front: 0,
-        right: width,
-        bottom: height,
-        back: 1,
+    // Extra (arreglo): en D3D11 una textura NV12 es UN subrecurso con Y y UV; UpdateSubresource
+    // del subrecurso 0 lee las filas de Y y, a continuación, las de UV con el mismo paso. El
+    // «subrecurso 1» de antes no existe: en una RTX 5070 Ti no escribía el croma (imagen sin
+    // color) y leía de más del búfer (acceso inválido con un búfer justo).
+    let mut desc = D3D11_TEXTURE2D_DESC::default();
+    tex.GetDesc(&mut desc);
+    if (desc.Width, desc.Height) != (width, height) {
+        return Err(SysError::Message(format!(
+            "NV12 texture is {}x{}, frame is {width}x{height}",
+            desc.Width, desc.Height
+        )));
+    }
+    let pegados = y_stride == uv_stride
+        && std::ptr::eq(uv.as_ptr(), y.as_ptr().wrapping_add(y_stride * y_rows));
+    let junto: Vec<u8>;
+    let (datos, paso) = if pegados {
+        (y.as_ptr(), y_stride)
+    } else {
+        let paso = width as usize;
+        let mut v = Vec::with_capacity(paso * (y_rows + uv_rows));
+        for r in 0..y_rows {
+            v.extend_from_slice(&y[r * y_stride..r * y_stride + paso]);
+        }
+        for r in 0..uv_rows {
+            v.extend_from_slice(&uv[r * uv_stride..r * uv_stride + paso]);
+        }
+        junto = v;
+        (junto.as_ptr(), paso)
     };
-    context.UpdateSubresource(tex, 0, Some(&y_box), y.as_ptr().cast(), y_stride as u32, 0);
-    let uv_box = D3D11_BOX {
-        left: 0,
-        top: 0,
-        front: 0,
-        right: width,
-        bottom: uv_rows as u32,
-        back: 1,
-    };
-    context.UpdateSubresource(tex, 1, Some(&uv_box), uv.as_ptr().cast(), uv_stride as u32, 0);
+    context.UpdateSubresource(tex, 0, None, datos.cast(), paso as u32, 0);
     Ok(())
 }
 
@@ -575,10 +643,24 @@ pub unsafe fn copy_d3d11_nv12(
     array_index: u32,
     dst: &ID3D11Texture2D,
 ) {
-    // Planar-Formate zählen jede Plane als eigenen Subresource:
-    // subresource = arraySlice * planeCount + plane (planeCount = 2 für NV12).
-    context.CopySubresourceRegion(dst, 0, 0, 0, 0, src, array_index * 2, None);
-    context.CopySubresourceRegion(dst, 1, 0, 0, 0, src, array_index * 2 + 1, None);
+    // Extra (arreglo): en D3D11 el subrecurso `array_index` de un arreglo NV12 es el corte
+    // ENTERO (luma y croma); no hay un subrecurso por plano. La fórmula anterior
+    // (`array_index * 2` y `* 2 + 1`) copiaba otro corte, o nada cuando se salía del arreglo:
+    // con FFmpeg en una RTX 5070 Ti (cortes 16-19 de 20) el sink quedaba en negro. Ver
+    // `tests/d3d11va_copia.rs`. Se copia lo que cabe en el destino (mide lo mismo que la
+    // superficie del decodificador, que FFmpeg alinea: p. ej. 1080 → 1088 filas).
+    let (mut d, mut s) = (D3D11_TEXTURE2D_DESC::default(), D3D11_TEXTURE2D_DESC::default());
+    dst.GetDesc(&mut d);
+    src.GetDesc(&mut s);
+    let caja = D3D11_BOX {
+        left: 0,
+        top: 0,
+        front: 0,
+        right: d.Width.min(s.Width) & !1,
+        bottom: d.Height.min(s.Height) & !1,
+        back: 1,
+    };
+    context.CopySubresourceRegion(dst, 0, 0, 0, 0, src, array_index, Some(&caja));
 }
 
 // ---------------------------------------------------------------------------
@@ -826,6 +908,27 @@ float4 main(VSOut i) : SV_Target {
 }
 "#;
 
+/// Extra: RGBA ya convertido (RTX Video, Maxine) con el brillo, el contraste y la gamma de
+/// Ajustes, como el camino NV12. Solo en SDR: la salida HDR10 de RTX Video (PQ) va tal cual.
+const PS_RGBA_AJUSTE_SRC: &str = r#"
+Texture2D    rgbaTex : register(t0);
+SamplerState linSamp : register(s0);
+
+struct VSOut {
+    float4 pos : SV_POSITION;
+    float2 uv  : TEXCOORD0;
+};
+
+float4 main(VSOut i) : SV_Target {
+    float3 rgb = rgbaTex.Sample(linSamp, i.uv).rgb;
+    rgb = saturate((rgb - 0.5) * ajuste.y + 0.5 + ajuste.x);
+    if (abs(ajuste.z - 1.0) > 0.001 && ajuste.z > 0.0) {
+        rgb = pow(rgb, 1.0 / ajuste.z);
+    }
+    return float4(rgb, 1.0);
+}
+"#;
+
 pub struct Shaders {
     pub vs: ID3D11VertexShader,
     pub ps_nv12: ID3D11PixelShader,
@@ -836,6 +939,8 @@ pub struct Shaders {
     pub nitidez_cb: ID3D11Buffer,
     /// Extra: constantes de color (matriz, rango, viveza, tramado).
     pub color_cb: ID3D11Buffer,
+    /// Extra: RGBA con brillo, contraste y gamma (ver [`PS_RGBA_AJUSTE_SRC`]).
+    pub ps_rgba_ajuste: ID3D11PixelShader,
 }
 
 pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
@@ -888,6 +993,17 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
             ),
             None::<&ID3D11ClassLinkage>,
             Some(&mut ps_nv12),
+        )?;
+        // Extra: RGBA con los ajustes de Ajustes (brillo, contraste, gamma).
+        let ajuste_blob = compile(&format!("{COLOR_HLSL}{PS_RGBA_AJUSTE_SRC}"), "ps_5_0")?;
+        let mut ps_rgba_ajuste: Option<ID3D11PixelShader> = None;
+        device.CreatePixelShader(
+            std::slice::from_raw_parts(
+                ajuste_blob.GetBufferPointer() as *const u8,
+                ajuste_blob.GetBufferSize(),
+            ),
+            None::<&ID3D11ClassLinkage>,
+            Some(&mut ps_rgba_ajuste),
         )?;
         let ps_bgra_blob = compile(PS_RGBA_PASSTHROUGH_SRC, "ps_5_0")?;
         let mut ps_bgra: Option<ID3D11PixelShader> = None;
@@ -956,6 +1072,8 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
                 .ok_or_else(|| SysError::Message("CreateBuffer(sharpness): null".into()))?,
             color_cb: color_cb
                 .ok_or_else(|| SysError::Message("CreateBuffer(color): null".into()))?,
+            ps_rgba_ajuste: ps_rgba_ajuste
+                .ok_or_else(|| SysError::Message("CreatePixelShader(rgba ajuste): null".into()))?,
         })
     }
 }
@@ -1055,7 +1173,8 @@ pub fn draw_and_present(
             d3d.context.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
             d3d.context.VSSetShader(Some(&shaders.vs), None);
             let fuerza = nitidez();
-            if let DrawSource::Nv12(..) = source {
+            // Extra: también con RGBA en SDR (brillo, contraste y gamma de Ajustes).
+            if matches!(source, DrawSource::Nv12(..)) || !d3d.hdr10 {
                 let k = constantes_color();
                 d3d.context
                     .UpdateSubresource(&shaders.color_cb, 0, None, k.as_ptr().cast(), 0, 0);
@@ -1077,6 +1196,8 @@ pub fn draw_and_present(
                     &shaders.ps_nv12_cas
                 }
                 DrawSource::Nv12(..) => &shaders.ps_nv12,
+                // Extra: en SDR con los ajustes; en HDR10 (PQ) tal cual.
+                DrawSource::Rgba(..) if !d3d.hdr10 => &shaders.ps_rgba_ajuste,
                 DrawSource::Rgba(..) => &shaders.ps_bgra,
             };
             d3d.context.PSSetShader(Some(ps), None);

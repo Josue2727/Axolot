@@ -994,6 +994,15 @@ impl Settings {
     acc_bool!(nv_vsr_enabled, set_nv_vsr_enabled, "settings/nv_vsr", false);
     // Extra: superresolución AMD (AMF VideoSR) en el sink de GPU; solo hace algo con Radeon.
     acc_bool!(amd_vsr_enabled, set_amd_vsr_enabled, "settings/amd_vsr", false);
+    // Extra: RTX Video del driver NVIDIA (superresolución y HDR en el procesador de video D3D11).
+    acc_bool!(nv_rtx_vsr_enabled, set_nv_rtx_vsr_enabled, "settings/nv_rtx_vsr", false);
+    acc_bool!(nv_rtx_hdr_enabled, set_nv_rtx_hdr_enabled, "settings/nv_rtx_hdr", false);
+
+    /// Extra: ¿ya se guardó esta clave (`settings/nv_rtx_vsr`…)? Para decidir los ajustes
+    /// recomendados de GPU una sola vez, sin pisar lo que el usuario eligió después.
+    pub fn has_key(&self, key: &str) -> bool {
+        self.store.contains(key)
+    }
     acc_int!(nv_vsr_scale, set_nv_vsr_scale, "settings/nv_vsr_scale", 0);
     acc_string!(nv_vsr_sdk_path, set_nv_vsr_sdk_path, "settings/nv_vsr_sdk_path");
 
