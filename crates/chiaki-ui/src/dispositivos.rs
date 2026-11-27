@@ -72,6 +72,9 @@ impl Dispositivo {
     pub fn estado(&self) -> (StatusKind, &'static str) {
         match &self.clase {
             Clase::Ps(e) => (e.status, e.status_label),
+            Clase::Xbox(c) if crate::pages::inicio_xbox::encendiendo(&c.id) => {
+                (StatusKind::Standby, t!("home.xbox_waking"))
+            }
             Clase::Xbox(c) => crate::pages::inicio_xbox::estado(c),
             Clase::Captura(_) => (StatusKind::Ready, t!("inicio.conectada")),
         }
@@ -137,7 +140,8 @@ impl Dispositivo {
                 StatusKind::Offline => Boton::NoDisponible,
             },
             Clase::Xbox(c) => match crate::pages::inicio_xbox::estado(c).0 {
-                StatusKind::Offline => Boton::NoDisponible,
+                // Apagada: se enciende por internet y se abre cuando está lista.
+                StatusKind::Offline => Boton::Encender,
                 _ => Boton::Jugar,
             },
             Clase::Captura(_) => Boton::AbrirVisor,
@@ -165,7 +169,7 @@ impl Dispositivo {
             // Sin conexión, igual se intenta: la PS avisa qué falta.
             (Clase::Ps(e), _) => crate::pages::home::connect_entry(shell, e, cx),
             (Clase::Xbox(c), _) => {
-                if self.boton() == Boton::Jugar {
+                if self.boton() != Boton::NoDisponible {
                     recientes::recordar(
                         shell.backend.settings(),
                         &self.id,

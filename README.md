@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-FF4F9A">
+  <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-FF4F9A">
   <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-8B5CF6">
   <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-stable-FF9F45">
   <img alt="License AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-22D3EE">
