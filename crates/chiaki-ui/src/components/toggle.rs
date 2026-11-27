@@ -52,7 +52,13 @@ impl RenderOnce for Toggle {
         } else {
             theme::surface2()
         };
-        let knob = if self.checked { gpui::white() } else { theme::text_secondary() };
+        // Extra: encendido, el botón va del color del texto sobre el acento (los acentos claros
+        // llevan texto oscuro).
+        let knob = match (self.checked, self.disabled) {
+            (true, false) => theme::accent_text(),
+            (true, true) => gpui::white(),
+            (false, _) => theme::text_secondary(),
+        };
         let checked = self.checked;
         let disabled = self.disabled;
 

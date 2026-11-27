@@ -562,13 +562,17 @@ impl AppShell {
                     .px(px(theme::SP_3))
                     .h(px(40.0))
                     .rounded(px(theme::RADIUS_MD))
-                    .text_color(if active { theme::text_primary() } else { theme::text_secondary() })
+                    // Extra: la sección activa va sobre el acento, con su color de texto (y sin
+                    // cambiar al pasar el ratón, que la dejaría sobre `surface2`).
+                    .text_color(if active { theme::accent_text() } else { theme::text_secondary() })
                     .cursor_pointer()
-                    .hover(|s| s.bg(theme::surface2()).text_color(theme::text_primary()))
+                    .when(!active, |el| {
+                        el.hover(|s| s.bg(theme::surface2()).text_color(theme::text_primary()))
+                    })
                     .child(icons::icon(
                         icon,
                         18.0,
-                        if active { theme::accent_soft() } else { theme::text_secondary() },
+                        if active { theme::accent_text() } else { theme::text_secondary() },
                     ))
                     .child(
                         div()

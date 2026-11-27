@@ -29,6 +29,7 @@ pub struct Paleta {
     pub surface: Hsla,
     pub surface2: Hsla,
     pub accent: Hsla,
+    pub accent_text: Hsla,
     pub accent_soft: Hsla,
     pub text_primary: Hsla,
     pub text_secondary: Hsla,
@@ -54,6 +55,7 @@ static PALETAS: std::sync::LazyLock<Vec<Paleta>> = std::sync::LazyLock::new(|| {
             surface: hex(t.surface),
             surface2: hex(t.surface2),
             accent: hex(t.accent),
+            accent_text: hex(t.accent_text),
             accent_soft: hex(t.accent_soft),
             text_primary: hex(t.text_primary),
             text_secondary: hex(t.text_secondary),
@@ -119,6 +121,8 @@ pub fn surface() -> Hsla { actual().surface }
 pub fn surface2() -> Hsla { actual().surface2 }
 /// Akzent — primäre Aktionen, Fokusring, aktive Nav-Pills.
 pub fn accent() -> Hsla { actual().accent }
+/// Texto e íconos sobre el acento (botones principales, la sección activa).
+pub fn accent_text() -> Hsla { actual().accent_text }
 /// Akzent hell — Gradient-Ende, weiche Fills, Icon-Tiles.
 pub fn accent_soft() -> Hsla { actual().accent_soft }
 /// Text.
@@ -271,6 +275,7 @@ mod tests {
                 ("surface", p.surface, t.surface),
                 ("surface2", p.surface2, t.surface2),
                 ("accent", p.accent, t.accent),
+                ("accent_text", p.accent_text, t.accent_text),
                 ("accent_soft", p.accent_soft, t.accent_soft),
                 ("text_primary", p.text_primary, t.text_primary),
                 ("text_secondary", p.text_secondary, t.text_secondary),
@@ -303,17 +308,15 @@ mod tests {
         (x.max(y) + 0.05) / (x.min(y) + 0.05)
     }
 
-    /// Los temas nuevos se leen bien: texto sobre botones, texto secundario sobre tarjetas
-    /// y el acento (anillo de foco) sobre el fondo.
+    /// Los temas se leen bien: texto sobre botones, texto secundario sobre tarjetas y el
+    /// acento (anillo de foco) sobre el fondo. El resto, en `chiaki_settings::temas`.
     #[test]
     fn temas_legibles() {
         for t in TEMAS {
             assert!(contraste(t.text_primary, t.surface2) >= 7.0, "{}: texto", t.id);
             assert!(contraste(t.text_secondary, t.surface) >= 4.5, "{}: secundario", t.id);
             assert!(contraste(t.accent, t.bg) >= 3.0, "{}: foco", t.id);
-            if t.id != "azulejo" {
-                assert!(contraste(t.text_primary, t.accent) >= 4.5, "{}: botón", t.id);
-            }
+            assert!(contraste(t.accent_text, t.accent) >= 4.5, "{}: botón", t.id);
         }
     }
 
@@ -324,6 +327,7 @@ mod tests {
         usar("Neon");
         assert_eq!(actual().id, "neon");
         assert_eq!(accent(), actual().accent);
+        assert_eq!(accent_text(), actual().accent_text);
         assert!((glass().a - 0.78).abs() < 1e-6 && glass().l == bg().l);
         assert!((backdrop().a - 0.6).abs() < 1e-6);
         assert!(accent_hover().l > accent().l && accent_pressed().l < accent().l);
