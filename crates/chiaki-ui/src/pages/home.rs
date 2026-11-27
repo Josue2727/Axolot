@@ -709,7 +709,13 @@ pub fn page(
 ) -> impl IntoElement {
     let query = shell.home_search.to_lowercase();
     let all_entries = console_entries(shell);
-    let total_consolas = all_entries.len();
+    // Extra: las Xbox de la cuenta (Remote Play de Xbox, en pruebas).
+    let todas_xbox = crate::pages::inicio_xbox::consolas(cx);
+    let total_consolas = all_entries.len() + todas_xbox.len();
+    let xbox: Vec<chiaki_xbox::Consola> = todas_xbox
+        .into_iter()
+        .filter(|c| query.is_empty() || c.nombre.to_lowercase().contains(&query))
+        .collect();
     let entries: Vec<ConsoleEntry> = if query.is_empty() {
         all_entries
     } else {
@@ -720,7 +726,9 @@ pub fn page(
             })
             .collect()
     };
-    let focus_handles = shell.regist_wizard.sync_tile_focus(entries.len().max(1), cx);
+    let focus_handles = shell
+        .regist_wizard
+        .sync_tile_focus(entries.len().max(1) + xbox.len(), cx);
     let ui_focus = shell.regist_wizard.sync_ui_focus(5, cx);
 
     let mut children: Vec<gpui::AnyElement> = Vec::new();
@@ -769,7 +777,7 @@ pub fn page(
         );
     }
     children.push(cabecera.into_any_element());
-    if entries.is_empty() {
+    if entries.is_empty() && xbox.is_empty() {
         // Leerzustand: entweder Erststart (keine Konsolen) oder Suchfilter
         // ohne Treffer.
         if query.is_empty() {
@@ -806,7 +814,7 @@ pub fn page(
                     .into_any_element(),
             );
         }
-    } else {
+    } else if !entries.is_empty() {
         // Hero (ui-v3): die erste Konsole als große Karte mit Render.
         children.push(
             hero_card(
@@ -834,6 +842,22 @@ pub fn page(
                     .into_any_element(),
             );
         }
+    }
+    // Extra: las Xbox, en su propia sección (sus tarjetas usan los focos después de las PS).
+    if !xbox.is_empty() {
+        let base = entries.len().max(1);
+        children.push(SectionLabel::new(t!("home.your_xbox")).into_any_element());
+        children.push(
+            div()
+                .flex()
+                .flex_row()
+                .flex_wrap()
+                .gap(px(theme::SP_4))
+                .children(xbox.iter().enumerate().map(|(k, c)| {
+                    crate::pages::inicio_xbox::tarjeta(k, c, focus_handles[base + k].clone(), cx)
+                }))
+                .into_any_element(),
+        );
     }
     // Extra: la última sesión de verdad (se apaga en Ajustes → Extras → Inicio).
     if let Some(tarjeta) = crate::pages::inicio::ultima_sesion(shell, &entries, cx) {
