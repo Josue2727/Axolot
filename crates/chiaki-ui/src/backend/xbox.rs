@@ -4,11 +4,14 @@
 //! los pasa a los mismos [`SessionCallbacks`] que usa la sesión de PlayStation, así el
 //! decodificador, la ventana de GPU (Fluidez, VideoSR, HUD), el audio y las grabaciones
 //! funcionan igual. El mando de la app se traduce al de Xbox ([`mando_de`]) y la vibración de
-//! la consola vuelve como `SessionEvent::Rumble`.
+//! la consola vuelve como `SessionEvent::Rumble`. «Reposo» en el menú del stream corta el stream
+//! y apaga la consola por internet ([`Reposo`]); Inicio la enciende con [`encender`]. El
+//! micrófono usa la captura de la PS5 (Opus) y el stream lo manda por WebRTC.
 
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use chiaki_core::audio::AudioHeader;
 use chiaki_core::controller::{
@@ -19,9 +22,12 @@ use chiaki_core::controller::{
 use chiaki_core::session::{QuitReason, SessionCallbacks, SessionEvent, VideoFrame};
 use chiaki_i18n::t;
 use chiaki_settings::app_paths;
+use chiaki_xbox::energia::{self, Orden, TokenWeb};
 use chiaki_xbox::mando::boton;
 use chiaki_xbox::stream::{Etapa, Fin, Opciones, Receptor};
-use chiaki_xbox::{cuenta, guardado, CuentaGuardada, Error, Mando, TokenStream};
+use chiaki_xbox::{
+    cuenta, guardado, CuentaGuardada, Error, Esperando, Mando, Resumen, TokenStream, XErr,
+};
 
 use super::sessions::{ConnectRequest, MediaSettings, SessionShared};
 
@@ -30,10 +36,9 @@ pub fn ruta_cuenta() -> PathBuf {
     app_paths::base_path().join(guardado::ARCHIVO)
 }
 
-/// Refresca la cuenta guardada (y guarda el refresh token nuevo) y pide el token de Remote
-/// Play. Devuelve también el refresh token recién refrescado, que pide `/connect`. Con
+/// Refresca la cuenta guardada con Microsoft (y guarda el refresh token nuevo). Con
 /// [`Error::Vencido`] borra la cuenta: hay que iniciar sesión otra vez.
-pub fn cuenta_lista() -> Result<(TokenStream, String), Error> {
+fn usuario_refrescado() -> Result<cuenta::TokenUsuario, Error> {
     let ruta = ruta_cuenta();
     let guardada = guardado::cargar(&ruta)?;
     let token = match cuenta::refrescar(&guardada.refresh_token) {
@@ -51,9 +56,76 @@ pub fn cuenta_lista() -> Result<(TokenStream, String), Error> {
             gamertag: guardada.gamertag,
         },
     )?;
+    Ok(token)
+}
+
+/// Refresca la cuenta guardada y pide el token de Remote Play. Devuelve también el refresh
+/// token recién refrescado, que pide `/connect`.
+pub fn cuenta_lista() -> Result<(TokenStream, String), Error> {
+    let token = usuario_refrescado()?;
     let stream = cuenta::token_stream_de(&token)?;
     tracing::info!("xbox: Remote Play region {}", stream.region);
     Ok((stream, token.refresh_token))
+}
+
+/// Enciende la consola `id` por internet y espera a que Remote Play la vea lista (hasta 90 s).
+/// Solo funciona con el modo de energía «Suspensión» y las funciones remotas activadas.
+pub fn encender(id: &str, parar: &dyn Fn() -> bool) -> Result<(), Error> {
+    let inicio = std::time::Instant::now();
+    tracing::info!("xbox: turning the console on");
+    let usuario = usuario_refrescado()?;
+    let (web, stream) = energia::tokens_para_encender(&usuario)?;
+    energia::encender(&web, &stream, id, parar)?;
+    tracing::info!(
+        "xbox: the console is on after {} ms",
+        inicio.elapsed().as_millis()
+    );
+    Ok(())
+}
+
+/// Apaga la consola `id` por internet (con «Suspensión» queda en suspensión).
+fn apagar(id: &str) -> Result<(), Error> {
+    let usuario = usuario_refrescado()?;
+    let web = TokenWeb::de_usuario(&usuario)?;
+    energia::enviar(&web, id, Orden::Apagar).map(|_| ())
+}
+
+/// Lo más que espera la ventana del stream a que se apague la consola (sin red, cada pedido
+/// tardaría hasta 15 s); después sigue sola y el aviso dice que no se pudo.
+const APAGAR_ESPERA: Duration = Duration::from_secs(10);
+
+fn apagar_a_tiempo(id: &str) -> Result<(), Error> {
+    let (listo, resultado) = std::sync::mpsc::channel();
+    let id = id.to_owned();
+    std::thread::Builder::new()
+        .name("xbox-power-off".into())
+        .spawn(move || {
+            let _ = listo.send(apagar(&id));
+        })
+        .map_err(|e| Error::Red(e.to_string()))?;
+    resultado
+        .recv_timeout(APAGAR_ESPERA)
+        .unwrap_or_else(|_| Err(Error::Red("timed out".into())))
+}
+
+/// «Reposo» del menú del stream con una Xbox: corta el stream y, al cerrarse la sesión, el
+/// hilo del stream apaga la consola y avisa con el `Quit`.
+pub(crate) struct Reposo {
+    parar: Arc<AtomicBool>,
+    pedido: AtomicBool,
+}
+
+impl Reposo {
+    pub(crate) fn pedir(&self) {
+        if !self.pedido.swap(true, Ordering::Relaxed) {
+            tracing::info!("xbox: Sleep requested: the console turns off after the stream");
+        }
+        self.parar.store(true, Ordering::Relaxed);
+    }
+
+    fn pedido(&self) -> bool {
+        self.pedido.load(Ordering::Relaxed)
+    }
 }
 
 /// El idioma de Axolot como lo espera la consola durante la sesión.
@@ -134,6 +206,15 @@ pub(crate) fn arrancar(
     // `ActiveSession::send_controller_state` deja acá el mando (ya traducido).
     *shared.xbox_mando.lock().unwrap_or_else(|e| e.into_inner()) =
         Some(Arc::clone(&opciones.mando));
+    // `ActiveSession::goto_bed` (menú «Reposo» o desconectar con «siempre reposo»).
+    let reposo = Arc::new(Reposo {
+        parar: Arc::clone(&opciones.parar),
+        pedido: AtomicBool::new(false),
+    });
+    *shared.xbox_reposo.lock().unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(&reposo));
+    // `ActiveSession::send_mic_data` (la captura del micrófono, la misma que con PlayStation).
+    *shared.xbox_mic.lock().unwrap_or_else(|e| e.into_inner()) =
+        Some(Arc::clone(&opciones.microfono));
     let hilo = std::thread::Builder::new()
         .name("xbox-stream".into())
         .spawn(move || {
@@ -145,24 +226,15 @@ pub(crate) fn arrancar(
             let resultado = cuenta_lista().and_then(|(token, refresh)| {
                 chiaki_xbox::transmitir(&token, &refresh, &id, &opciones, &mut puente)
             });
-            let salida = match resultado {
-                Ok(r) => match r.fin {
-                    Fin::Pedido => None,
-                    Fin::Consola => Some((
-                        QuitReason::StreamConnectionRemoteShutdown,
-                        t!("stream.xbox.closed_by_console").to_owned(),
-                    )),
-                    Fin::SinDatos => Some((
-                        QuitReason::StreamConnectionRemoteDisconnected,
-                        t!("stream.xbox.no_data").to_owned(),
-                    )),
-                },
-                Err(Error::Cancelado) => None,
-                Err(e) => {
-                    tracing::warn!("xbox: stream failed: {e}");
-                    Some((QuitReason::SessionRequestUnknown, texto_de_error(&e)))
+            let apagado = reposo.pedido().then(|| {
+                let r = apagar_a_tiempo(&id);
+                match &r {
+                    Ok(()) => tracing::info!("xbox: console turned off"),
+                    Err(e) => tracing::warn!("xbox: turning the console off failed: {e}"),
                 }
-            };
+                r
+            });
+            let salida = aviso_final(&resultado, apagado);
             if let Some((reason, reason_str)) = salida {
                 callbacks.event(SessionEvent::Quit { reason, reason_str });
             }
@@ -171,6 +243,39 @@ pub(crate) fn arrancar(
         parar.store(true, Ordering::Relaxed);
         let _ = hilo.join();
     }))
+}
+
+/// El `Quit` al terminar el hilo del stream; `None` si lo cortó la persona (el hilo de cierre
+/// ya avisa). `apagado` es cómo salió apagar la consola, si se pidió «Reposo».
+fn aviso_final(
+    resultado: &Result<Resumen, Error>,
+    apagado: Option<Result<(), Error>>,
+) -> Option<(QuitReason, String)> {
+    if let Err(e) = resultado {
+        if !matches!(e, Error::Cancelado) {
+            tracing::warn!("xbox: stream failed: {e}");
+        }
+    }
+    match (apagado, resultado) {
+        (Some(Ok(())), _) => Some((QuitReason::Stopped, t!("stream.xbox.turned_off").to_owned())),
+        (Some(Err(e)), _) => Some((
+            QuitReason::SessionRequestUnknown,
+            t!("stream.xbox.turn_off_failed", error = texto_de_error(&e)),
+        )),
+        (None, Ok(r)) => match r.fin {
+            Fin::Pedido => None,
+            Fin::Consola => Some((
+                QuitReason::StreamConnectionRemoteShutdown,
+                t!("stream.xbox.closed_by_console").to_owned(),
+            )),
+            Fin::SinDatos => Some((
+                QuitReason::StreamConnectionRemoteDisconnected,
+                t!("stream.xbox.no_data").to_owned(),
+            )),
+        },
+        (None, Err(Error::Cancelado)) => None,
+        (None, Err(e)) => Some((QuitReason::SessionRequestUnknown, texto_de_error(e))),
+    }
 }
 
 /// Botones de la app (PlayStation) y de la Xbox, por posición: ✕ = A, ○ = B, □ = X, △ = Y.
@@ -213,13 +318,27 @@ pub fn mando_de(s: &ControllerState) -> Mando {
     }
 }
 
-/// Explicación para el aviso al cortarse el stream.
+/// Explicación de un error de Xbox para la persona (Ajustes, Inicio y el aviso al cortarse el
+/// stream). Los detalles técnicos quedan en el log.
 pub fn texto_de_error(e: &Error) -> String {
-    match e {
-        Error::Vencido | Error::SinCuenta => t!("settings.extras.xbox_err_expired").to_owned(),
-        Error::Sesion(motivo) => t!("stream.xbox.err_session", motivo = motivo),
-        Error::Espera(_) => t!("stream.xbox.err_timeout").to_owned(),
-        Error::WebRtc(_) | Error::Red(_) => t!("stream.xbox.err_connection", error = e),
+    match (e, e.xerr()) {
+        (_, Some(XErr::SinPerfil)) => t!("settings.extras.xbox_err_no_profile").to_owned(),
+        (_, Some(XErr::PaisNoDisponible)) => t!("settings.extras.xbox_err_country").to_owned(),
+        (_, Some(XErr::VerificarEdad)) => t!("settings.extras.xbox_err_age").to_owned(),
+        (_, Some(XErr::Infantil)) => t!("settings.extras.xbox_err_child").to_owned(),
+        (Error::Vencido | Error::SinCuenta, _) => t!("settings.extras.xbox_err_expired").to_owned(),
+        (Error::Rechazado, _) => t!("settings.extras.xbox_err_declined").to_owned(),
+        (Error::Red(_), _) => t!("settings.extras.xbox_err_network", error = e),
+        (Error::Sesion(motivo), _) => t!("stream.xbox.err_session", motivo = motivo),
+        (Error::Espera(Esperando::Consola), _) => t!("stream.xbox.err_timeout").to_owned(),
+        (Error::Espera(Esperando::RespuestaSdp | Esperando::CandidatosIce), _) => {
+            t!("stream.xbox.err_no_answer").to_owned()
+        }
+        (Error::Espera(Esperando::ConexionWebRtc), _) => t!("stream.xbox.err_lan").to_owned(),
+        (Error::Espera(Esperando::Video), _) => t!("stream.xbox.err_no_video").to_owned(),
+        (Error::WebRtc(_), _) => t!("stream.xbox.err_connection", error = e),
+        (e, _) if e.funciones_remotas_apagadas() => t!("stream.xbox.err_remote_off").to_owned(),
+        (Error::Energia(codigo), _) => t!("stream.xbox.err_power", codigo = codigo),
         _ => t!("settings.extras.xbox_err_other", error = e),
     }
 }
@@ -313,6 +432,71 @@ mod tests {
             assert_eq!(etapa(codigo(e)), Some(e));
         }
         assert_eq!(etapa(0), None);
+    }
+
+    #[test]
+    fn el_aviso_final_dice_si_se_apago() {
+        let pedido = Ok(Resumen::default());
+        let consola = Ok(Resumen {
+            fin: Fin::Consola,
+            ..Resumen::default()
+        });
+        // La persona cortó: avisa el hilo de cierre.
+        assert_eq!(aviso_final(&pedido, None), None);
+        assert_eq!(aviso_final(&Err(Error::Cancelado), None), None);
+        let (razon, texto) = aviso_final(&consola, None).unwrap();
+        assert_eq!(razon, QuitReason::StreamConnectionRemoteShutdown);
+        assert_eq!(texto, t!("stream.xbox.closed_by_console"));
+        // «Reposo»: manda cómo salió apagarla, aunque el stream haya fallado.
+        let (razon, texto) = aviso_final(&pedido, Some(Ok(()))).unwrap();
+        assert!(!chiaki_core::session::quit_reason_is_error(razon));
+        assert_eq!(texto, t!("stream.xbox.turned_off"));
+        let fallo = Err(Error::Espera(Esperando::Video));
+        let (razon, texto) = aviso_final(
+            &fallo,
+            Some(Err(Error::Energia("RemoteManagementDisabled".into()))),
+        )
+        .unwrap();
+        assert!(chiaki_core::session::quit_reason_is_error(razon));
+        assert!(texto.contains(t!("stream.xbox.err_remote_off")), "{texto}");
+        // Sin «Reposo», el error del stream.
+        let (_, texto) = aviso_final(&fallo, None).unwrap();
+        assert_eq!(texto, t!("stream.xbox.err_no_video"));
+    }
+
+    #[test]
+    fn cada_error_tiene_su_texto() {
+        let casos = [
+            (Error::Espera(Esperando::Consola), "stream.xbox.err_timeout"),
+            (
+                Error::Espera(Esperando::RespuestaSdp),
+                "stream.xbox.err_no_answer",
+            ),
+            (
+                Error::Espera(Esperando::CandidatosIce),
+                "stream.xbox.err_no_answer",
+            ),
+            (
+                Error::Espera(Esperando::ConexionWebRtc),
+                "stream.xbox.err_lan",
+            ),
+            (Error::Espera(Esperando::Video), "stream.xbox.err_no_video"),
+            (Error::Vencido, "settings.extras.xbox_err_expired"),
+            (Error::SinCuenta, "settings.extras.xbox_err_expired"),
+            (Error::Rechazado, "settings.extras.xbox_err_declined"),
+            (
+                Error::Xbox(2_148_916_233),
+                "settings.extras.xbox_err_no_profile",
+            ),
+            (
+                Error::Energia("RemoteManagementDisabled".into()),
+                "stream.xbox.err_remote_off",
+            ),
+        ];
+        for (e, clave) in casos {
+            assert_eq!(texto_de_error(&e), chiaki_i18n::t(clave), "{e:?}");
+        }
+        assert!(texto_de_error(&Error::Energia("XboxNotPaired".into())).contains("XboxNotPaired"));
     }
 
     #[test]
