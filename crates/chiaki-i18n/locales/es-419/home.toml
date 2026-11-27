@@ -39,6 +39,8 @@ ago_minutes = "hace {n} min"
 ago_hours = "hace {n} h"
 ago_yesterday = "ayer"
 ago_days = "hace {n} días"
+your_xbox = "Tus Xbox (en pruebas)"
+xbox_off = "{name} está apagada. Enciéndela o pon el modo de energía en Suspensión para que Axolot la despierte"
 
 [home.action]
 choose = "Elige una acción"

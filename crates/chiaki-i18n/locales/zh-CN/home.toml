@@ -39,6 +39,8 @@ ago_minutes = "{n} 分钟前"
 ago_hours = "{n} 小时前"
 ago_yesterday = "昨天"
 ago_days = "{n} 天前"
+your_xbox = "你的 Xbox（测试中）"
+xbox_off = "{name} 已关机。请开机，或把电源模式设为睡眠，以便 Axolot 唤醒它"
 
 [home.action]
 choose = "选择操作"

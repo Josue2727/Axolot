@@ -41,6 +41,13 @@ fn gamertag_guardado() -> Option<String> {
 
 fn recordar(gamertag: Option<String>) {
     *GAMERTAG.lock().unwrap_or_else(|e| e.into_inner()) = Some(gamertag);
+    // Inicio vuelve a pedir las consolas de la cuenta nueva (o deja de mostrarlas).
+    crate::pages::inicio_xbox::olvidar();
+}
+
+/// Hay una cuenta de Xbox guardada.
+pub(crate) fn conectado() -> bool {
+    gamertag_guardado().is_some()
 }
 
 pub(super) fn section() -> Section {
@@ -221,7 +228,7 @@ fn ver_consolas(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
 }
 
 /// Refresca la cuenta (guardando el refresh token nuevo) y pide las consolas.
-fn consolas_de_la_cuenta() -> Result<Vec<Consola>, Error> {
+pub(crate) fn consolas_de_la_cuenta() -> Result<Vec<Consola>, Error> {
     let (stream, _) = match crate::backend::xbox::cuenta_lista() {
         Err(Error::Vencido) => {
             recordar(None);

@@ -15,6 +15,7 @@ pub mod consoles;
 pub mod home;
 // Extra: última sesión, «Al abrir Axolot», despertar al abrir y acceso a Clips.
 pub(crate) mod inicio;
+pub(crate) mod inicio_xbox;
 pub mod info;
 pub mod regist_wizard;
 pub mod settings;
