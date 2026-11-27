@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Encuentra la capturadora HDMI (video por Media Foundation) y su entrada de audio (WASAPI).
 
 use windows::Win32::Devices::DeviceAndDriverInstallation::{

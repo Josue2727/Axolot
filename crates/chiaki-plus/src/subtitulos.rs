@@ -29,10 +29,7 @@ pub fn carpeta() -> PathBuf {
         .ok()
         .and_then(|e| e.parent().map(|p| p.join("whisper")))
         .filter(|p| p.is_dir())
-        .unwrap_or_else(|| {
-            PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
-                .join(r"Chiaki-Rust\whisper")
-        })
+        .unwrap_or_else(|| chiaki_settings::app_paths::base_path().join("whisper"))
 }
 
 pub fn disponible() -> Option<Whisper> {

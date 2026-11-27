@@ -52,7 +52,7 @@ pub fn page(
                             .text_size(px(theme::SIZE_BODY))
                             .text_color(theme::TEXT_SECONDARY)
                             .child(
-                                "Chiaki Remaster stores everything (settings, registry, logs) \
+                                "Axolot stores everything (settings, registry, logs) \
                                  in a single folder — next to the application in portable mode, \
                                  otherwise in the user directory.",
                             ),

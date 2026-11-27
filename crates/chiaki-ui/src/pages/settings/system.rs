@@ -220,7 +220,7 @@ pub(crate) fn sections(
                     hero: None,
                     logo: None,
                 };
-                steam.add_to_library("Chiaki Remaster", &launch_options, &artwork)
+                steam.add_to_library("Axolot", &launch_options, &artwork)
             });
             match result {
                 Ok(action) => {
@@ -268,9 +268,9 @@ pub(crate) fn sections(
 
     let mut about = Section::new("About");
     about.push(info_row(
-        "Chiaki Remaster \u{00B7} version 1.10.0 (Rust). A remaster of chiaki-ng (by Street \
-         Pea), itself a fork of Chiaki (by Florian Markl). Licensed under the GNU AGPL v3, \
-         without any warranty. UI: GPUI (Rust).",
+        "Axolot \u{00B7} a fork of chiaki-rust (by muentzee), the Rust remaster of chiaki-ng \
+         (by Street Pea), itself a fork of Chiaki (by Florian Markl). Licensed under the GNU \
+         AGPL v3, without any warranty. UI: GPUI (Rust).",
         "about version license agpl credits gpui",
     ));
 

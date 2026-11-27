@@ -177,7 +177,7 @@ pub fn escena_instalada(e: &Escena) -> bool {
 }
 
 /// Instala la escena (OBS debe estar cerrado: al salir reescribe la colección). Respalda la
-/// colección en `D:\Respaldos\OBS-chiaki-<fecha>` (o junto a ella si no hay P:).
+/// colección en `OBS-chiaki-<fecha>` junto a ella.
 pub fn instalar(e: &Escena) -> Result<Option<PathBuf>, String> {
     if corriendo() {
         return Err("OBS está abierto: no se puede tocar la colección".into());
@@ -189,11 +189,7 @@ pub fn instalar(e: &Escena) -> Result<Option<PathBuf>, String> {
     if !instalar_escena(&mut j, e, &mut uuid_nuevo)? {
         return Ok(None);
     }
-    let base = if Path::new(r"D:\Respaldos").is_dir() {
-        PathBuf::from(r"D:\Respaldos")
-    } else {
-        ruta.parent().unwrap_or(Path::new(".")).to_path_buf()
-    };
+    let base = ruta.parent().unwrap_or(Path::new(".")).to_path_buf();
     let respaldo = base.join(format!("OBS-chiaki-{}", marca_tiempo()));
     std::fs::create_dir_all(&respaldo).map_err(|err| err.to_string())?;
     std::fs::write(respaldo.join(COLECCION_ARCHIVO), &texto).map_err(|err| err.to_string())?;

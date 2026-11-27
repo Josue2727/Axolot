@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Hilo de video: abre la capturadora con Media Foundation (modo de baja latencia), pide el mejor
 //! modo (1080p60 YUY2 en un MS2130) y deja cada fotograma en `Compartido` para la ventana.
 

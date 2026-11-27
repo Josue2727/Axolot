@@ -60,7 +60,7 @@ pub(crate) fn sections(
     grabacion.push(toggle_row(
         "plus-vertical",
         "Versiones TikTok y YouTube de cada clip",
-        Some("Vertical 1080×1920 (TikTok, Reels, Shorts) en D:\\Videos\\OBS\\TikTok y 16:9 a 1440p en D:\\Videos\\OBS\\YouTube"),
+        Some("Vertical 1080×1920 (TikTok, Reels, Shorts) y 16:9 a 1440p (YouTube), cada una en su carpeta"),
         "tiktok vertical shorts reels",
         config.clips,
         config.vertical,
@@ -267,12 +267,14 @@ pub(crate) fn sections(
     presencia.push(text_row(
         "plus-discord-juego",
         "Juego que se muestra",
-        Some("La PS5 ya no dice a qué juegas: se muestra este (como GTA-VI-RPC). Vacío = Grand Theft Auto VI · «-» = ninguno"),
+        Some("La PS5 ya no dice a qué juegas: se muestra este (como GTA-VI-RPC). Vacío = ninguno"),
         "discord juego gta vi fijo",
         discord,
         juego,
-        chiaki_plus::presencia::JUEGO_POR_DEFECTO,
-        cx.global_mut::<super::SettingsUiState>().plus_juego_focus.clone(),
+        chiaki_plus::presencia::PISTA_JUEGO,
+        cx.global_mut::<super::SettingsUiState>()
+            .plus_juego_focus
+            .clone(),
         |v, s| s.set_plus_discord_juego(v.trim().to_owned()),
     ));
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Lógica pura de la capturadora: qué modo de video pedir y cómo pasar YUV a RGB.
 
 /// Formato de píxel que entrega la capturadora.

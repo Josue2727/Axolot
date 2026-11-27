@@ -755,7 +755,7 @@ pub fn page(
                     .child(
                         EmptyState::new(
                             icons::paths::CONSOLE,
-                            "Welcome to Chiaki Remaster",
+                            "Welcome to Axolot",
                             "Register your first console to start streaming.\n\
                              The console and this computer must be on the same network.",
                         )
