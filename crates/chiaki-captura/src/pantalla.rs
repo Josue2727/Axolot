@@ -17,8 +17,8 @@ use windows::Win32::Graphics::Direct2D::{
 };
 use windows::Win32::Graphics::Direct3D::Fxc::{D3DCOMPILE_OPTIMIZATION_LEVEL3, D3DCompile};
 use windows::Win32::Graphics::Direct3D::{
-    D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL, D3D_FEATURE_LEVEL_11_0,
-    D3D_FEATURE_LEVEL_11_1, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob,
+    D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_UNKNOWN, D3D_DRIVER_TYPE_WARP, D3D_FEATURE_LEVEL,
+    D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob,
 };
 use windows::Win32::Graphics::Direct3D11::{
     D3D11_BIND_CONSTANT_BUFFER, D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE,
@@ -42,8 +42,8 @@ use windows::Win32::Graphics::Dxgi::{
     DXGI_FEATURE_PRESENT_ALLOW_TEARING, DXGI_MWA_NO_ALT_ENTER, DXGI_PRESENT,
     DXGI_PRESENT_ALLOW_TEARING, DXGI_SCALING_STRETCH, DXGI_SWAP_CHAIN_DESC1, DXGI_SWAP_CHAIN_FLAG,
     DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING, DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT,
-    DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIDevice, IDXGIFactory2,
-    IDXGIFactory5, IDXGISurface, IDXGISwapChain2,
+    DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIAdapter, IDXGIDevice,
+    IDXGIFactory2, IDXGIFactory5, IDXGISurface, IDXGISwapChain2,
 };
 use windows::Win32::System::Threading::WaitForSingleObjectEx;
 use windows::core::{BOOL, Interface, PCSTR, Result, s, w};
@@ -245,10 +245,28 @@ impl Gpu {
                 Some(&[D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0]),
                 None,
             ];
-            'fuera: for tipo in [D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP] {
+            // Extra: primero la GPU de alto rendimiento a propósito (con gráficos integrados y
+            // una dedicada, la predeterminada puede ser la integrada); luego como antes.
+            let elegido = chiaki_nvidia::adaptador::adaptador_preferido();
+            if let Some((_, info)) = &elegido {
+                tracing::info!("captura: GPU {} (driver {})", info.nombre, info.driver());
+            }
+            let adaptador = elegido.map(|(raw, _)| IDXGIAdapter::from_raw(raw));
+            'fuera: for tipo in [
+                D3D_DRIVER_TYPE_UNKNOWN,
+                D3D_DRIVER_TYPE_HARDWARE,
+                D3D_DRIVER_TYPE_WARP,
+            ] {
+                let a = match tipo {
+                    D3D_DRIVER_TYPE_UNKNOWN => match &adaptador {
+                        Some(a) => Some(a),
+                        None => continue,
+                    },
+                    _ => None,
+                };
                 for n in niveles {
                     r = D3D11CreateDevice(
-                        None,
+                        a,
                         tipo,
                         HMODULE::default(),
                         D3D11_CREATE_DEVICE_BGRA_SUPPORT,
