@@ -145,7 +145,7 @@ fn main() -> ExitCode {
 }
 
 fn real_main(args: Args) -> ExitCode {
-    #[cfg(windows)]
+    // Extra: en Linux es un no-op (ver la versión de abajo).
     init_process_priority();
 
     // Headless-Virtualcam-Modus (HANDOFF §8/V2): Session + Media-Pipeline
@@ -188,7 +188,7 @@ fn hay_capturadora() -> bool {
 fn capturadora(_argv: &[String]) -> ExitCode {
     chiaki_ui::init_tracing(false);
     tracing::error!("capture card: not available on this platform yet");
-    mensaje(&chiaki_i18n::t!("startup.capture_unsupported"), false);
+    mensaje(chiaki_i18n::t!("startup.capture_unsupported"), false);
     ExitCode::from(1)
 }
 
