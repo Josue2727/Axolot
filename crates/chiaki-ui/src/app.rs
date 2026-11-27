@@ -614,7 +614,7 @@ impl AppShell {
                     .mb(px(theme::SP_6))
                     // Extra: la cabeza del ajolote con el gorrito, en SVG con los colores del
                     // tema (crate::mascota). El logo con baldosa a 36 px casi no se veía.
-                    .child(crate::mascota::imagen(crate::mascota::Pose::Cabeza, 64.0, 42.0))
+                    .child(crate::mascota::imagen(crate::mascota::Pose::Cabeza, crate::mascota::TAM_MENU.0, crate::mascota::TAM_MENU.1))
                     .child(
                         div()
                             .flex()

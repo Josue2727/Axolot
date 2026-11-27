@@ -106,6 +106,7 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
         // AppShell-Entity zuerst (Handle für die Event-Loop), dann Fenster.
         let shell: gpui::Entity<AppShell> = cx.new(|cx| AppShell::new(backend.clone(), cx));
         arranque::fase("app state");
+        precargar_primera_pantalla(cx);
 
         let backend_for_close = backend.clone();
         let shell_for_close = shell.downgrade();
@@ -169,6 +170,37 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
     });
 
     Ok(())
+}
+
+/// Extra: las imágenes de la primera pantalla (el ajolote del menú y el de Inicio, y el fondo)
+/// se empiezan a dibujar mientras se crea la ventana, en los hilos de fondo de gpui. La ventana
+/// las pide con las mismas rutas y gpui le da las mismas (su caché las junta); así aparecen
+/// antes. El ajolote de Inicio, con sus difuminados, tarda ~100 ms en dibujarse.
+fn precargar_primera_pantalla(cx: &mut gpui::App) {
+    let tema = mascota::tema_actual();
+    let pelaje = mascota::pelaje_de(tema);
+    let ajolote = |pose, (ancho, alto)| {
+        gpui::SharedString::from(mascota::ruta(pose, tema, pelaje, ancho, alto))
+    };
+    let mut rutas = vec![
+        ajolote(mascota::Pose::Cabeza, mascota::TAM_MENU),
+        ajolote(mascota::Pose::Cuerpo, mascota::TAM_INICIO),
+    ];
+    rutas.extend(fondos::actual().ruta.map(gpui::SharedString::from));
+    let tareas: Vec<_> = rutas
+        .into_iter()
+        .map(|r| {
+            cx.fetch_asset::<gpui::ImgResourceLoader>(&gpui::Resource::Embedded(r))
+                .0
+        })
+        .collect();
+    cx.spawn(async move |_| {
+        for t in tareas {
+            let _ = t.await;
+        }
+        arranque::marca("first-screen images ready");
+    })
+    .detach();
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]

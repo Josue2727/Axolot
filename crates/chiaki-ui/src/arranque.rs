@@ -77,6 +77,18 @@ pub fn fase(nombre: &'static str) {
     }
 }
 
+/// Algo que termina aparte de las fases (en otro hilo, o después de la ventana): cuándo,
+/// contado desde `main`.
+pub fn marca(nombre: &'static str) {
+    let e = estado();
+    if let (true, Some(inicio)) = (e.con_log, e.inicio) {
+        tracing::info!(
+            "startup: {nombre} {:.1} ms after main",
+            ms(inicio.elapsed())
+        );
+    }
+}
+
 /// Ya hay log: escribe las fases que esperaban.
 pub fn log_listo() {
     let pendientes = {
