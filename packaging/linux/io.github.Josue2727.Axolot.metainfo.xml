@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.Josue2727.Axolot</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>Axolot</name>
+  <summary>Play your PS5 or PS4 over Remote Play</summary>
+  <summary xml:lang="es">Juega tu PS5 o PS4 por Remote Play</summary>
+  <developer id="io.github.josue2727">
+    <name>Josue2727</name>
+  </developer>
+  <description>
+    <p>Axolot lets you play your PS5 or PS4 on your computer over Remote Play, with any
+      controller, and clip or record it with OBS. It is a fork of chiaki-rust, the Rust port of
+      chiaki-ng.</p>
+    <p>It is a hobby project made for fun. It is not an official app and is not affiliated with
+      Sony Interactive Entertainment.</p>
+    <p xml:lang="es">Axolot te deja jugar tu PS5 o PS4 en tu computadora por Remote Play, con
+      cualquier mando, y grabarlo o sacar clips con OBS. Es un fork de chiaki-rust, el port a Rust
+      de chiaki-ng.</p>
+    <p xml:lang="es">Es un proyecto hecho por gusto. No es una app oficial ni tiene relación con
+      Sony Interactive Entertainment.</p>
+  </description>
+  <launchable type="desktop-id">io.github.Josue2727.Axolot.desktop</launchable>
+  <url type="homepage">https://github.com/Josue2727/Axolot</url>
+  <url type="bugtracker">https://github.com/Josue2727/Axolot/issues</url>
+  <url type="vcs-browser">https://github.com/Josue2727/Axolot</url>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <supports>
+    <control>gamepad</control>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">960</display_length>
+    <internet>always</internet>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-11-27">
+      <description>
+        <p>First release with Linux support.</p>
+      </description>
+    </release>
+  </releases>
+</component>

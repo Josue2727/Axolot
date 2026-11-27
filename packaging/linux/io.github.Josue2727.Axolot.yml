@@ -1,105 +1,123 @@
-# BORRADOR SIN PROBAR (port a Linux). Manifiesto de Flatpak para un repositorio propio o un
-# bundle (`flatpak build-bundle`): Flathub pide código público y este repo es privado.
+# Manifiesto de Flatpak de Axolot. Se construye con packaging/linux/flatpak.sh, que antes genera
+# cargo-sources.json (las dependencias de Cargo, para compilar sin red) a partir de Cargo.lock.
 #
-#   flatpak-builder --user --install --force-clean build packaging/linux/io.github.Josue2727.Axolot.yml
+#   packaging/linux/flatpak.sh            # construye, instala para el usuario y deja un .flatpak
 #
-# Pendiente antes de la primera prueba:
-# - `cargo-sources.json`: dependencias de Cargo para construir sin red, generado con
-#   flatpak-cargo-generator (repo flatpak/flatpak-builder-tools) a partir de Cargo.lock.
-# - Las sumas sha256 de FFmpeg y SDL3 (marcadas PENDIENTE).
-# - El ID de la app es provisional.
+# El ID de la app (io.github.Josue2727.Axolot) cambia si el repo se muda: hay que cambiarlo aquí,
+# en el nombre de los archivos de esta carpeta, en el .desktop, en el metainfo y en
+# crates/chiaki-ui/src/lib.rs (app_id de la ventana).
 id: io.github.Josue2727.Axolot
 runtime: org.freedesktop.Platform
-runtime-version: '25.08'
+runtime-version: '26.08'
 sdk: org.freedesktop.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
 command: axolot
 finish-args:
-  # Remote Play (descubrimiento por broadcast, sesión UDP/TCP, PSN).
+  # Remote Play: descubrimiento por broadcast, sesión por UDP y TCP, PSN, obs-websocket.
   - --share=network
-  - --share=ipc
+  # Ventana: Wayland, y X11 solo si no hay Wayland (con la memoria compartida de X11).
   - --socket=wayland
   - --socket=fallback-x11
-  # Vulkan/VA-API (render y decodificación por GPU).
-  - --device=dri
-  # Mandos por hidraw (DualSense/DualShock 4) y la cámara virtual (/dev/videoN de
-  # v4l2loopback). `--device=input` no alcanza para hidraw.
+  - --share=ipc
+  # Todos los dispositivos, porque Flatpak no tiene un permiso más fino para lo que hace falta:
+  # los mandos por hidraw (DualSense, DualShock 4; `--device=input` no los cubre), la GPU
+  # (Vulkan y VA-API, que solos serían `--device=dri`) y la cámara virtual (/dev/videoN).
   - --device=all
-  # Audio del stream y el dispositivo de audio del DualSense (vibración HD).
+  # Sonido del stream y el micrófono (cpal → ALSA → PipeWire o PulseAudio).
   - --socket=pulseaudio
-  # No apagar la pantalla durante el stream.
-  - --talk-name=org.freedesktop.ScreenSaver
-  # Discord Rich Presence (socket discord-ipc-N del Discord nativo o de Flatpak).
+  # Discord Rich Presence: el socket del Discord nativo y el del Discord en Flatpak.
   - --filesystem=xdg-run/discord-ipc-0
   - --filesystem=xdg-run/app/com.discordapp.Discord:create
-  # Grabaciones y clips de OBS.
+  # Grabaciones y clips (la carpeta de Videos, que es donde graba OBS).
   - --filesystem=xdg-videos
+  # «Agregar a Steam»: el archivo de accesos directos de Steam, nativo o en Flatpak.
+  - --filesystem=~/.local/share/Steam:create
+  - --filesystem=~/.var/app/com.valvesoftware.Steam/.local/share/Steam
+  # OBS: leer su configuración y encender obs-websocket (OBS nativo o en Flatpak).
+  - --filesystem=xdg-config/obs-studio
+  - --filesystem=~/.var/app/com.obsproject.Studio/config/obs-studio
+  # Pendiente de decidir (rompe el aislamiento): abrir el OBS de fuera con `flatpak-spawn --host`.
+  # - --talk-name=org.freedesktop.Flatpak
 build-options:
   append-path: /usr/lib/sdk/rust-stable/bin
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /share/pkgconfig
+  - /share/ffmpeg
 modules:
-  # FFmpeg 7.1 propio: el loader está atado a sus majors (avcodec 61, avutil 59, swscale 8) y
-  # el runtime puede traer otro. Solo los decodificadores del stream de la PS5.
+  # Cabeceras de NVDEC (MIT), solo para compilar FFmpeg. En tiempo de ejecución, libnvcuvid
+  # viene con el driver de NVIDIA (la extensión org.freedesktop.Platform.GL.nvidia).
+  - name: nv-codec-headers
+    no-autogen: true
+    make-install-args:
+      - PREFIX=/app
+    cleanup:
+      - '*'
+    sources:
+      - type: archive
+        url: https://github.com/FFmpeg/nv-codec-headers/releases/download/n12.1.14.0/nv-codec-headers-12.1.14.0.tar.gz
+        sha256: 62b30ab37e4e9be0d0c5b37b8fee4b094e38e570984d56e1135a6b6c2c164c9f
+
+  # FFmpeg 7.1 propio: el cargador de Axolot está atado a sus majors (avutil 59, avcodec 61,
+  # swscale 8) y el runtime trae FFmpeg 8. Solo decodifica el stream: H.264 y HEVC (más MJPEG
+  # para capturadoras), por software, VA-API, NVDEC y Vulkan Video. Mismas opciones que
+  # packaging/linux/ffmpeg.sh.
   - name: ffmpeg
     config-opts:
-      - --prefix=/app
       - --libdir=/app/lib/axolot
       - --shlibdir=/app/lib/axolot
       - --enable-shared
       - --disable-static
       - --disable-programs
       - --disable-doc
+      - --disable-debug
       - --disable-everything
-      - --enable-decoder=h264,hevc
-      - --enable-parser=h264,hevc
-      - --enable-hwaccel=h264_vaapi,hevc_vaapi,h264_vulkan,hevc_vulkan
-      - --enable-vaapi
-      - --enable-vulkan
+      - --disable-autodetect
       - --disable-avformat
       - --disable-avdevice
       - --disable-avfilter
       - --disable-swresample
+      - --disable-postproc
+      - --enable-decoder=h264,hevc,mjpeg
+      - --enable-parser=h264,hevc,mjpeg
+      - --enable-vaapi
+      - --enable-libdrm
+      - --enable-vulkan
+      - --enable-ffnvcodec
+      - --enable-nvdec
+      - --enable-hwaccel=h264_vaapi,hevc_vaapi,mjpeg_vaapi,h264_nvdec,hevc_nvdec,h264_vulkan,hevc_vulkan
     cleanup:
-      - /include
       - /lib/axolot/pkgconfig
-      - /share
+      - /lib/axolot/*.so
     sources:
       - type: archive
-        url: https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz
-        sha256: PENDIENTE
+        url: https://ffmpeg.org/releases/ffmpeg-7.1.5.tar.xz
+        sha256: de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f
 
-  # SDL3 (mandos). Si el runtime ya trae libSDL3.so.0, este módulo sobra. Versión de ejemplo:
-  # usar la última 3.2.x publicada.
-  - name: sdl3
-    buildsystem: cmake-ninja
-    config-opts:
-      - -DCMAKE_BUILD_TYPE=Release
-      - -DSDL_STATIC=OFF
-      - -DSDL_TESTS=OFF
-    cleanup:
-      - /include
-      - /lib/cmake
-      - /lib/pkgconfig
-      - /share
-    sources:
-      - type: archive
-        url: https://github.com/libsdl-org/SDL/releases/download/release-3.2.26/SDL3-3.2.26.tar.gz
-        sha256: PENDIENTE
-
-  # libopus.so.0 ya viene en org.freedesktop.Platform.
+  # SDL3 (mandos) y libopus ya vienen en org.freedesktop.Platform 26.08.
 
   - name: axolot
     buildsystem: simple
     build-options:
       env:
         CARGO_HOME: /run/build/axolot/cargo
+        CARGO_NET_OFFLINE: 'true'
     build-commands:
       - cargo --offline fetch --manifest-path Cargo.toml --verbose
-      - cargo --offline build --release -p chiaki-app --bin axolot
+      - cargo --offline build --release --locked -p chiaki-app --bin axolot
       - install -Dm755 target/release/axolot /app/bin/axolot
       - install -Dm644 packaging/linux/io.github.Josue2727.Axolot.desktop /app/share/applications/io.github.Josue2727.Axolot.desktop
+      - install -Dm644 packaging/linux/io.github.Josue2727.Axolot.metainfo.xml /app/share/metainfo/io.github.Josue2727.Axolot.metainfo.xml
       - install -Dm644 crates/chiaki-ui/assets/logo.png /app/share/icons/hicolor/512x512/apps/io.github.Josue2727.Axolot.png
+      - install -Dm644 LICENSE /app/share/licenses/io.github.Josue2727.Axolot/LICENSE
     sources:
       - type: dir
         path: ../..
+        skip:
+          - target
+          - .flatpak-builder
+          - build-flatpak
+          - repo-flatpak
       - cargo-sources.json

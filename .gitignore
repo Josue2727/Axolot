@@ -48,3 +48,14 @@ grabaciones-chiaki.txt
 *.p12
 *.pem
 *.key
+
+# Linux: salidas de los scripts de packaging/linux
+/packaging/linux/cargo-sources.json
+/packaging/linux/*.tar.gz
+/packaging/linux/*.pkg.tar.*
+/packaging/linux/src/
+/packaging/linux/pkg/
+/build-flatpak/
+/repo-flatpak/
+/.flatpak-builder/
+*.flatpak

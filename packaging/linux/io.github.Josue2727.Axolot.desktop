@@ -1,5 +1,4 @@
 [Desktop Entry]
-# BORRADOR SIN PROBAR (port a Linux). El ID de la app (io.github.Josue2727.Axolot) es provisional.
 Type=Application
 Name=Axolot
 GenericName=Remote Play
@@ -16,3 +15,5 @@ Icon=io.github.Josue2727.Axolot
 Terminal=false
 Categories=Game;
 Keywords=PlayStation;PS5;PS4;Remote Play;Chiaki;
+StartupNotify=true
+StartupWMClass=io.github.Josue2727.Axolot
