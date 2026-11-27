@@ -19,13 +19,17 @@ use crate::vertical::ffmpeg;
 /// 15 Mbps) deja ≈36 % del tamaño con SSIM 0,965; mejor que VBR a 6 Mbps y sin inflar las
 /// escenas quietas.
 pub const POR_DEFECTO: u32 = 20;
-/// Opciones de Ajustes: (nivel QVBR, texto). 0 = calidad original (no se comprime).
-pub const OPCIONES: [(u32, &str); 4] = [
-    (0, "Original (sin comprimir)"),
-    (28, "Alta · ≈60 % del tamaño"),
-    (24, "Media · ≈50 % del tamaño"),
-    (20, "Ligera · ≈35 % del tamaño (recomendada)"),
-];
+/// Opciones de Ajustes: (nivel QVBR, texto en el idioma actual). 0 = calidad original (no se
+/// comprime).
+pub fn opciones() -> [(u32, &'static str); 4] {
+    use chiaki_i18n::t;
+    [
+        (0, t!("plus.compress.original")),
+        (28, t!("plus.compress.high")),
+        (24, t!("plus.compress.medium")),
+        (20, t!("plus.compress.light")),
+    ]
+}
 /// Tope de bitrate del vídeo comprimido (kbit/s).
 const TOPE_KBPS: u32 = 9000;
 /// Por debajo de esto (vídeo + audio) la grabación ya ocupa poco (menú, reposo): se deja.
@@ -393,7 +397,7 @@ mod tests {
         assert_eq!(calidad_de(0), 0);
         assert_eq!(calidad_de(3), 10);
         assert_eq!(calidad_de(24), 24);
-        assert!(OPCIONES.iter().any(|(c, _)| *c == POR_DEFECTO));
+        assert!(opciones().iter().any(|(c, _)| *c == POR_DEFECTO));
     }
 
     /// Comprime una copia de una grabación real (`CHIAKI_PARTIDA`) y la reemplaza.

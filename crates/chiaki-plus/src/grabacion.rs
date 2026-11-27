@@ -10,6 +10,8 @@ use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use chiaki_i18n::t;
+
 use crate::marcas::{self, Origen};
 use crate::obs::{self, Accion, Escena, Perfil, Via, ESCENA_CHIAKI};
 use crate::recorte;
@@ -114,9 +116,9 @@ impl EnDirecto {
     /// «En directo · 12:34» o «Reconectando…».
     pub fn texto(&self) -> String {
         if self.reconectando {
-            "Reconectando…".to_owned()
+            t!("plus.recording.reconnecting").to_owned()
         } else {
-            format!("En directo · {}", reloj(self.duracion))
+            t!("plus.recording.live_time", time = reloj(self.duracion))
         }
     }
 }
@@ -218,7 +220,7 @@ impl Estado {
             return;
         }
         if obs::exe().is_none() {
-            self.avisar("OBS no está instalado: la partida no se graba", true);
+            self.avisar(t!("plus.recording.obs_missing_no_recording"), true);
             return;
         }
         if c.retencion_dias > 0 {
@@ -227,9 +229,11 @@ impl Estado {
                 Ok((0, _)) => {}
                 Ok((n, b)) => {
                     let _ = tx.send(Aviso {
-                        texto: format!(
-                            "{n} partida(s) de más de {dias} días a la Papelera ({:.1} GB)",
-                            b as f64 / 1e9
+                        texto: t!(
+                            "plus.recording.retention_moved",
+                            n = n,
+                            days = dias,
+                            gb = format!("{:.1}", b as f64 / 1e9)
                         ),
                         error: false,
                     });
@@ -267,10 +271,10 @@ impl Estado {
                     self.avisar(
                         match (c.grabar_siempre, c.clips) {
                             (true, true) => {
-                                format!("Grabando la partida · F9 guarda un clip (hasta {s})")
+                                t!("plus.recording.recording_and_clips", duration = s)
                             }
-                            (true, false) => "Grabando la partida".to_owned(),
-                            _ => format!("Clips listos: F9 guarda un clip (hasta {s})"),
+                            (true, false) => t!("plus.recording.recording").to_owned(),
+                            _ => t!("plus.recording.clips_ready", duration = s),
                         },
                         false,
                     );
@@ -308,7 +312,7 @@ impl Estado {
             if v.llego() {
                 grabando = true;
             } else {
-                self.avisar(v.explicar("grabar la partida"), true);
+                self.avisar(v.explicar(t!("plus.recording.action_record_match")), true);
             }
         }
         if c.clips && !s.bufer {
@@ -317,11 +321,11 @@ impl Estado {
                 self.bufer_mio = true;
             }
             if !v.llego() {
-                self.avisar(v.explicar("encender el búfer de clips"), true);
+                self.avisar(v.explicar(t!("plus.recording.action_start_buffer")), true);
             }
         }
         if grabando {
-            self.avisar("OBS: grabando la partida en la escena de chiaki", false);
+            self.avisar(t!("plus.recording.recording_in_scene"), false);
         }
     }
 
@@ -370,7 +374,7 @@ impl Estado {
             self.perfil = obs::perfil();
         }
         if obs::exe().is_none() {
-            self.avisar("El directo va por OBS y OBS no está instalado", true);
+            self.avisar(t!("plus.recording.live_needs_obs"), true);
             return;
         }
         if obs::corriendo() {
@@ -408,14 +412,16 @@ impl Estado {
             let duracion = self.directo().map(|d| d.duracion);
             let v = self.ordenar(Accion::DetenerDirecto);
             if !v.llego() {
-                self.avisar(v.explicar("parar el directo"), true);
+                self.avisar(v.explicar(t!("plus.recording.action_stop_live")), true);
                 return;
             }
             self.terminar_directo();
             self.avisar(
                 match duracion {
-                    Some(d) if !d.is_zero() => format!("Directo terminado ({})", reloj(d)),
-                    _ => "Directo terminado".to_owned(),
+                    Some(d) if !d.is_zero() => {
+                        t!("plus.recording.live_ended_time", time = reloj(d))
+                    }
+                    _ => t!("plus.recording.live_ended").to_owned(),
                 },
                 false,
             );
@@ -426,25 +432,17 @@ impl Estado {
                 obs::cambiar_escena(&self.escena);
                 let v = self.ordenar(Accion::IniciarDirecto);
                 if !v.llego() {
-                    self.avisar(v.explicar("empezar el directo"), true);
+                    self.avisar(v.explicar(t!("plus.recording.action_start_live")), true);
                     return;
                 }
                 self.directo_mio = true;
                 self.directo_desde = Some(Instant::now());
                 self.cuenta_directo = (0, 0);
-                self.avisar(format!("En directo en {p} · el menú (Tab) lo para"), false);
+                self.avisar(t!("plus.recording.live_on", platform = p), false);
                 self.plataforma = Some(p);
             }
-            Ok(None) => self.avisar(
-                "Falta la plataforma del directo: en OBS › Ajustes › Emisión elige Twitch, \
-                 YouTube, Kick o TikTok (o un servidor propio), pon tu clave de \
-                 retransmisión y vuelve a intentarlo",
-                true,
-            ),
-            Err(e) => self.avisar(
-                format!("El directo necesita obs-websocket (OBS › Herramientas): {e}"),
-                true,
-            ),
+            Ok(None) => self.avisar(t!("plus.recording.live_no_platform"), true),
+            Err(e) => self.avisar(t!("plus.recording.live_needs_websocket", error = e), true),
         }
     }
 
@@ -487,7 +485,7 @@ impl Estado {
             .filter(|d| d.activo || d.reconectando);
         let Some(d) = d else {
             if self.directo().is_some() {
-                self.avisar("El directo terminó", false);
+                self.avisar(t!("plus.recording.live_stopped"), false);
             }
             self.terminar_directo();
             return;
@@ -503,11 +501,7 @@ impl Estado {
                 .is_none_or(|t| t.elapsed() >= AVISO_PERDIDOS)
         {
             self.aviso_perdidos = Some(Instant::now());
-            self.avisar(
-                "El directo pierde fotogramas: la conexión no da para esa calidad. Baja la \
-                 tasa en OBS › Ajustes › Salida › Emisión",
-                true,
-            );
+            self.avisar(t!("plus.recording.live_dropping_frames"), true);
         }
         let duracion = if d.duracion.is_zero() {
             self.directo_desde.map(|t| t.elapsed()).unwrap_or_default()
@@ -592,17 +586,16 @@ impl Estado {
                     texto = format!("{previo}{nuevas}");
                 }
                 match std::fs::write(&ruta, texto) {
-                    Ok(()) => self.avisar(
-                        format!(
-                            "{} en {}",
+                    Ok(()) => {
+                        let archivo = ruta.file_name().unwrap_or_default().to_string_lossy();
+                        self.avisar(
                             match marcas_sesion.len() {
-                                1 => "1 momento marcado".to_owned(),
-                                n => format!("{n} momentos marcados"),
+                                1 => t!("plus.recording.marked_one", file = archivo),
+                                n => t!("plus.recording.marked_many", n = n, file = archivo),
                             },
-                            ruta.file_name().unwrap_or_default().to_string_lossy()
-                        ),
-                        false,
-                    ),
+                            false,
+                        )
+                    }
                     Err(e) => tracing::warn!("plus: no se pudieron guardar las marcas: {e}"),
                 }
                 // Con las marcas ya escritas: los momentos las usan.
@@ -630,27 +623,30 @@ impl Estado {
             Ok(h) => h,
             Err(e) => {
                 tracing::warn!("plus: no se pudo lanzar la búsqueda de momentos: {e}");
-                self.avisar("No se pudo buscar los momentos (detalle en el log)", true);
+                self.avisar(t!("plus.recording.moments_launch_failed"), true);
                 return None;
             }
         };
-        self.avisar(
-            "Buscando los mejores momentos de la partida en segundo plano (unos minutos)",
-            false,
-        );
+        self.avisar(t!("plus.recording.moments_searching"), false);
         let (pid, tx, video) = (hijo.id(), self.avisar.clone(), video.to_path_buf());
         std::thread::spawn(move || {
             let ok = hijo.wait().is_ok_and(|s| s.success());
             let n = crate::momentos::clips_hechos(&salida, &video);
             let (texto, error) = match (ok, n) {
-                (true, 0) => ("No encontré momentos claros en la partida".to_owned(), false),
-                (true, 1) => (format!("1 momento listo en {}", salida.display()), false),
-                (true, n) => (format!("{n} momentos listos en {}", salida.display()), false),
-                (false, _) => (
-                    "No se pudieron sacar los momentos (detalle en momentos.log, en %TEMP%\\axolot-momentos)"
-                        .to_owned(),
-                    true,
+                (true, 0) => (t!("plus.recording.moments_none").to_owned(), false),
+                (true, 1) => (
+                    t!("plus.recording.moments_one", folder = salida.display()),
+                    false,
                 ),
+                (true, n) => (
+                    t!(
+                        "plus.recording.moments_many",
+                        n = n,
+                        folder = salida.display()
+                    ),
+                    false,
+                ),
+                (false, _) => (t!("plus.recording.moments_failed").to_owned(), true),
             };
             let _ = tx.send(Aviso { texto, error });
         });
@@ -665,11 +661,7 @@ impl Estado {
             return;
         }
         match crate::comprimir::lanzar_aparte(video, calidad, tras) {
-            Ok(_) => self.avisar(
-                "La partida completa se comprime en segundo plano para ocupar menos; \
-                 los clips quedan en calidad original",
-                false,
-            ),
+            Ok(_) => self.avisar(t!("plus.recording.compressing"), false),
             Err(e) => tracing::warn!("plus: no se pudo lanzar la compresión: {e}"),
         }
     }
@@ -679,10 +671,7 @@ impl Estado {
         let (tx, video, audio) = (self.avisar.clone(), video.to_path_buf(), self.config.audio);
         let tiempos: Vec<Duration> = m.iter().map(|(t, _)| *t).collect();
         self.avisar(
-            format!(
-                "Preparando el resumen de la partida ({} momentos)…",
-                tiempos.len()
-            ),
+            t!("plus.recording.summary_preparing", n = tiempos.len()),
             false,
         );
         // Proceso aparte: termina aunque cierres chiaki justo después de jugar.
@@ -690,7 +679,7 @@ impl Estado {
             Ok(h) => h,
             Err(e) => {
                 tracing::warn!("plus: no se pudo lanzar el resumen: {e}");
-                self.avisar("No se pudo crear el resumen (detalle en el log)", true);
+                self.avisar(t!("plus.recording.summary_failed"), true);
                 return None;
             }
         };
@@ -700,15 +689,15 @@ impl Estado {
             let r = crate::resumen::ruta_resumen(&video);
             let _ = tx.send(if ok && r.is_file() {
                 Aviso {
-                    texto: format!(
-                        "Resumen listo: {}",
-                        r.file_name().unwrap_or_default().to_string_lossy()
+                    texto: t!(
+                        "plus.recording.summary_ready",
+                        file = r.file_name().unwrap_or_default().to_string_lossy()
                     ),
                     error: false,
                 }
             } else {
                 Aviso {
-                    texto: "No se pudo crear el resumen (detalle en el log)".into(),
+                    texto: t!("plus.recording.summary_failed").into(),
                     error: true,
                 }
             });
@@ -762,7 +751,7 @@ impl Estado {
         self.grabando.store(v, Ordering::Relaxed);
         // Partida que grabamos nosotros: si algo la pausó, se reanuda sola.
         if grabando && self.grabacion_mia && obs::reanudar_si_en_pausa(self.perfil.as_ref()) {
-            self.avisar("La grabación estaba en pausa: sigo grabando", true);
+            self.avisar(t!("plus.recording.resumed_paused"), true);
         }
     }
 
@@ -783,7 +772,7 @@ impl Estado {
                     self.bufer_mio = self.config.clips;
                     self.marcar_inicio();
                     self.grabando.store(2, Ordering::Relaxed);
-                    self.avisar("Grabando la partida", false);
+                    self.avisar(t!("plus.recording.recording"), false);
                 }
                 Err(e) => self.avisar(e, true),
             }
@@ -792,11 +781,11 @@ impl Estado {
         if obs::salidas().grabando {
             let v = self.ordenar(Accion::DetenerGrabacion);
             if !v.llego() {
-                self.avisar(v.explicar("parar la grabación"), true);
+                self.avisar(v.explicar(t!("plus.recording.action_stop_recording")), true);
                 return;
             }
             self.grabando.store(1, Ordering::Relaxed);
-            self.avisar("Grabación detenida", false);
+            self.avisar(t!("plus.recording.recording_stopped"), false);
             // OBS cierra el archivo justo después de parar; entonces van las marcas.
             std::thread::sleep(Duration::from_secs(2));
             self.guardar_marcas();
@@ -804,26 +793,26 @@ impl Estado {
         } else {
             let v = self.ordenar(Accion::IniciarGrabacion);
             if !v.llego() {
-                self.avisar(v.explicar("grabar"), true);
+                self.avisar(v.explicar(t!("plus.recording.action_record")), true);
                 return;
             }
             self.grabacion_mia = true;
             self.marcar_inicio();
             self.grabando.store(2, Ordering::Relaxed);
-            self.avisar("Grabando la partida", false);
+            self.avisar(t!("plus.recording.recording"), false);
         }
     }
 
     fn pedir_clip(&mut self, origen: Origen, segundos: u32) {
         if !obs::corriendo() {
-            self.avisar("Clips: OBS no está abierto", true);
+            self.avisar(t!("plus.recording.clips_obs_closed"), true);
             return;
         }
         if self.perfil.is_none() {
             self.perfil = obs::perfil();
         }
         if !obs::salidas().bufer {
-            self.avisar("Clips: el búfer de OBS está apagado (Ctrl+Shift+F10)", true);
+            self.avisar(t!("plus.recording.clips_buffer_off"), true);
             return;
         }
         // En pausa OBS no guarda clips («Cannot save replays while paused»).
@@ -831,7 +820,8 @@ impl Estado {
         let previo = ultimo_clip_del_log(&log_actual());
         match self.ordenar(Accion::GuardarClip) {
             v @ (Via::SinAtajo | Via::Rechazada) => {
-                self.avisar(format!("Clips: {}", v.explicar("guardar el búfer")), true);
+                let e = v.explicar(t!("plus.recording.action_save_buffer"));
+                self.avisar(t!("plus.recording.clips_error", error = e), true);
                 return;
             }
             v => self.clip_bloqueado = v == Via::Bloqueada,
@@ -845,14 +835,16 @@ impl Estado {
         let bufer = self.segundos_bufer();
         self.avisar(
             match origen {
-                Origen::Manual if segundos > bufer => format!(
-                    "Guardando clip ({}: OBS ya estaba abierto con ese búfer; \
-                     la próxima vez llega a {})",
-                    recorte::duracion(bufer),
-                    recorte::duracion(BUFER_SEGUNDOS)
+                Origen::Manual if segundos > bufer => t!(
+                    "plus.recording.clip_saving_limited",
+                    duration = recorte::duracion(bufer),
+                    max = recorte::duracion(BUFER_SEGUNDOS)
                 ),
-                Origen::Manual => format!("Guardando los últimos {}…", recorte::duracion(segundos)),
-                Origen::Reaccion => "¡Momento! Guardando clip automático…".to_owned(),
+                Origen::Manual => t!(
+                    "plus.recording.clip_saving",
+                    duration = recorte::duracion(segundos)
+                ),
+                Origen::Reaccion => t!("plus.recording.clip_saving_auto").to_owned(),
             },
             false,
         );
@@ -876,11 +868,13 @@ impl Estado {
             if origen == Origen::Reaccion || vertical || recortar.is_some() {
                 self.avisar(
                     if vertical {
-                        format!(
-                            "Clip de {dur} guardado: {nombre} · preparando versiones TikTok y YouTube"
+                        t!(
+                            "plus.recording.clip_saved_versions",
+                            duration = dur,
+                            name = nombre
                         )
                     } else {
-                        format!("Clip de {dur} guardado: {nombre}")
+                        t!("plus.recording.clip_saved", duration = dur, name = nombre)
                     },
                     false,
                 );
@@ -898,9 +892,7 @@ impl Estado {
                             Err(e) => {
                                 tracing::warn!("plus: {e}");
                                 let _ = tx.send(Aviso {
-                                    texto: "No pude recortar el clip: queda con todo el búfer \
-                                            (detalle en el log)"
-                                        .into(),
+                                    texto: t!("plus.recording.clip_trim_failed").into(),
                                     error: true,
                                 });
                             }
@@ -956,14 +948,17 @@ impl Estado {
                     let _ = tx.send(aviso_versiones(v.is_ok(), y.is_ok(), srt.is_some()));
                 });
             } else {
-                self.avisar(format!("Clip de {dur} guardado: {nombre}"), false);
+                self.avisar(
+                    t!("plus.recording.clip_saved", duration = dur, name = nombre),
+                    false,
+                );
             }
         } else if desde.elapsed() >= ESPERA_CLIP {
             self.clip = None;
             if self.clip_bloqueado {
-                self.avisar(obs::AVISO_ADMIN, true);
+                self.avisar(obs::aviso_admin(), true);
             } else {
-                self.avisar("OBS no guardó el clip en 15 s", true);
+                self.avisar(t!("plus.recording.clip_timeout"), true);
             }
         }
     }
@@ -1230,33 +1225,36 @@ fn capitulo(origen: Origen, t: Duration) {
 
 /// Aviso al terminar las versiones de un clip.
 fn aviso_versiones(vertical: bool, youtube: bool, subtitulos: bool) -> Aviso {
-    let subs = if subtitulos { " (con subtítulos)" } else { "" };
+    let subs = if subtitulos {
+        format!(" ({})", t!("plus.recording.with_subtitles"))
+    } else {
+        String::new()
+    };
     let (texto, error) = match (vertical, youtube) {
         (true, true) => (
-            format!(
-                "Clip listo para TikTok/Shorts{subs} y YouTube en {}",
-                crate::carpetas::base().display()
+            t!(
+                "plus.recording.versions_ready",
+                subs = subs,
+                folder = crate::carpetas::base().display()
             ),
             false,
         ),
         (true, false) => (
-            format!(
-                "Versión TikTok{subs} lista en {}; la de YouTube falló (detalle en el log)",
-                crate::carpetas::tiktok().display()
+            t!(
+                "plus.recording.versions_youtube_failed",
+                subs = subs,
+                folder = crate::carpetas::tiktok().display()
             ),
             true,
         ),
         (false, true) => (
-            format!(
-                "Versión YouTube lista en {}; la de TikTok falló (detalle en el log)",
-                crate::carpetas::youtube().display()
+            t!(
+                "plus.recording.versions_tiktok_failed",
+                folder = crate::carpetas::youtube().display()
             ),
             true,
         ),
-        (false, false) => (
-            "No se pudieron crear las versiones del clip (detalle en el log)".to_owned(),
-            true,
-        ),
+        (false, false) => (t!("plus.recording.versions_failed").to_owned(), true),
     };
     Aviso { texto, error }
 }
@@ -1377,6 +1375,7 @@ mod tests {
 
     #[test]
     fn avisa_de_las_versiones() {
+        chiaki_i18n::usar("es-419");
         let a = aviso_versiones(true, true, false);
         assert!(
             !a.error && a.texto.contains("TikTok/Shorts y YouTube"),
@@ -1392,12 +1391,13 @@ mod tests {
 
     #[test]
     fn texto_del_directo() {
+        chiaki_i18n::usar("es-419");
         let d = EnDirecto {
             plataforma: Some("Twitch".into()),
             duracion: Duration::from_secs(754),
             reconectando: false,
         };
-        assert_eq!(d.texto(), "En directo · 12:34");
+        assert_eq!(d.texto(), "En vivo · 12:34");
         assert_eq!(reloj(Duration::from_secs(3723)), "1:02:03");
         assert_eq!(reloj(Duration::ZERO), "0:00");
         let r = EnDirecto {

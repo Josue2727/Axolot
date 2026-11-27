@@ -12,6 +12,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use base64::Engine as _;
+use chiaki_i18n::t;
 use serde_json::{json, Value as Json};
 use sha2::{Digest, Sha256};
 use tungstenite::{Message, WebSocket};
@@ -169,7 +170,7 @@ impl Obs {
         let hola = obs.leer_op(0)?;
         let mut identificar = json!({"rpcVersion": 1, "eventSubscriptions": 0});
         if let Some(a) = hola.get("authentication") {
-            let clave = clave.ok_or_else(|| Fallo::red("OBS pide contraseña"))?;
+            let clave = clave.ok_or_else(|| Fallo::red(t!("plus.obs_ws.needs_password")))?;
             let campo = |k: &str| a.get(k).and_then(Json::as_str).unwrap_or_default();
             identificar["authentication"] =
                 autenticacion(clave, campo("salt"), campo("challenge")).into();
@@ -190,7 +191,7 @@ impl Obs {
                 Message::Text(t) => return serde_json::from_str(t.as_str()).map_err(Fallo::red),
                 Message::Close(c) => {
                     let motivo = c.map(|c| c.reason.as_str().to_owned()).unwrap_or_default();
-                    return Err(Fallo::red(format!("OBS cerró la conexión {motivo}")));
+                    return Err(Fallo::red(t!("plus.obs_ws.closed", reason = motivo)));
                 }
                 _ => {}
             }
@@ -206,7 +207,7 @@ impl Obs {
                 return Ok(m.get("d").cloned().unwrap_or(Json::Null));
             }
             if Instant::now() >= limite {
-                return Err(Fallo::red(format!("sin respuesta op {op}")));
+                return Err(Fallo::red(t!("plus.obs_ws.no_reply", op = op)));
             }
         }
     }
@@ -236,9 +237,11 @@ impl Obs {
                 .unwrap_or_default();
             return Err(Fallo {
                 codigo,
-                texto: format!(
-                    "OBS rechazó {tipo} (código {}) {comentario}",
-                    codigo.unwrap_or(-1)
+                texto: t!(
+                    "plus.obs_ws.rejected",
+                    request = tipo,
+                    code = codigo.unwrap_or(-1),
+                    comment = comentario
                 ),
             });
         }
@@ -272,7 +275,7 @@ pub fn con<T>(mut f: impl FnMut(&mut Obs) -> Result<T, Fallo>) -> Result<T, Fall
         if guarda.is_none() {
             let a = ajustes()
                 .filter(|a| a.activo)
-                .ok_or_else(|| Fallo::red("apagado en OBS"))?;
+                .ok_or_else(|| Fallo::red(t!("plus.obs_ws.off_in_obs")))?;
             *guarda = Some(Obs::conectar(a.puerto, a.clave.as_deref())?);
         }
         let Some(obs) = guarda.as_mut() else {
@@ -284,7 +287,7 @@ pub fn con<T>(mut f: impl FnMut(&mut Obs) -> Result<T, Fallo>) -> Result<T, Fall
             r => return r,
         }
     }
-    Err(Fallo::red("sin conexión"))
+    Err(Fallo::red(t!("plus.obs_ws.not_connected")))
 }
 
 /// Olvida la conexión (OBS cerrado).

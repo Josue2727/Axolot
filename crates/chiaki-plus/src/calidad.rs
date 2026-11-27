@@ -5,6 +5,8 @@
 
 use std::time::Duration;
 
+use chiaki_i18n::t;
+
 /// Contadores de la sesión (de la telemetría del stream).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Contadores {
@@ -54,31 +56,35 @@ impl Resumen {
             format!("{} s", self.duracion.as_secs())
         };
         let perdidos = if self.c.perdidos == 0 {
-            "sin frames perdidos".to_owned()
+            t!("plus.quality.no_lost_frames").to_owned()
         } else {
-            format!(
-                "{} frames perdidos ({:.2} %)",
-                self.c.perdidos, self.perdida
+            t!(
+                "plus.quality.lost_frames",
+                n = self.c.perdidos,
+                pct = format!("{:.2}", self.perdida)
             )
         };
         let audio = match self.c.cortes_audio {
             0 => String::new(),
-            n => format!(" · {n} cortes de audio"),
+            n => format!(" · {}", t!("plus.quality.audio_dropouts", n = n)),
         };
-        format!(
-            "Sesión de {dur} · {:.0} Mbps de media · {perdidos}{audio}",
-            self.mbps
+        t!(
+            "plus.quality.summary",
+            duration = dur,
+            mbps = format!("{:.0}", self.mbps),
+            lost = perdidos,
+            audio = audio
         )
     }
 
     /// Consejo si la calidad no fue buena.
     pub fn consejo(&self) -> Option<&'static str> {
         if self.perdida >= 2.0 {
-            Some("Muchas pérdidas: usa cable en la PS5 y el PC, o baja el bitrate en Ajustes")
+            Some(t!("plus.quality.tip_heavy_loss"))
         } else if self.perdida >= 0.5 {
-            Some("Algunas pérdidas: revisa que nada más use la red mientras juegas")
+            Some(t!("plus.quality.tip_some_loss"))
         } else if self.c.cortes_audio >= 20 {
-            Some("Cortes de audio: sube el búfer de audio en Ajustes → Audio")
+            Some(t!("plus.quality.tip_audio"))
         } else {
             None
         }
@@ -121,6 +127,7 @@ mod tests {
 
     #[test]
     fn resume_una_sesion_limpia() {
+        chiaki_i18n::usar("es-419");
         let c = Contadores {
             bytes: 12_500_000 * 600, // 100 Mbps durante 10 min
             frames: 36_000,
@@ -131,7 +138,7 @@ mod tests {
         assert!((r.mbps - 100.0).abs() < 0.01);
         assert_eq!(
             r.texto(),
-            "Sesión de 10 min · 100 Mbps de media · sin frames perdidos"
+            "Sesión de 10 min · 100 Mbps en promedio · sin cuadros perdidos"
         );
         assert!(!r.con_problemas() && r.consejo().is_none());
         assert!(r.json(1).contains("\"mbps\":100.0"));
@@ -139,6 +146,7 @@ mod tests {
 
     #[test]
     fn avisa_si_hubo_perdidas() {
+        chiaki_i18n::usar("es-419");
         let c = Contadores {
             bytes: 1,
             frames: 9_700,
@@ -151,7 +159,7 @@ mod tests {
         assert!(r.consejo().unwrap().starts_with("Muchas pérdidas"));
         assert!(r
             .texto()
-            .ends_with("300 frames perdidos (3.00 %) · 3 cortes de audio"));
+            .ends_with("300 cuadros perdidos (3.00 %) · 3 cortes de audio"));
     }
 
     #[test]

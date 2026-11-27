@@ -31,8 +31,10 @@ pub struct Presencia {
 
 const SONDEO: Duration = Duration::from_secs(20);
 
-/// Lo que se ve en el campo vacío del ajuste `plus/discord_juego`.
-pub const PISTA_JUEGO: &str = "Ninguno: solo lo que diga la consola";
+/// Lo que se ve en el campo vacío del ajuste `plus/discord_juego` (en el idioma actual).
+pub fn pista_juego() -> &'static str {
+    chiaki_i18n::t!("plus.presence.game_hint")
+}
 
 /// Juego fijo según el ajuste `plus/discord_juego`: vacío, «-» o «ninguno» = ninguno (solo
 /// lo que diga la consola). Antes el vacío era GTA VI, y así salía para todo el mundo.

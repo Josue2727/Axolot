@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
+use chiaki_i18n::t;
 use serde_json::{json, Value as Json};
 
 use crate::{obs_ws, proceso};
@@ -640,7 +641,11 @@ pub fn plataforma_de(j: &Json) -> Option<String> {
         return None;
     }
     if tipo == "rtmp_common" {
-        return Some(texto("service").unwrap_or("tu plataforma").to_owned());
+        return Some(
+            texto("service")
+                .unwrap_or(t!("plus.obs.your_platform"))
+                .to_owned(),
+        );
     }
     let srv = texto("server").unwrap_or_default().to_ascii_lowercase();
     let nombre = [
@@ -651,7 +656,7 @@ pub fn plataforma_de(j: &Json) -> Option<String> {
     ]
     .into_iter()
     .find(|(k, _)| srv.contains(k))
-    .map_or("tu servidor", |(_, n)| n);
+    .map_or(t!("plus.obs.your_server"), |(_, n)| n);
     Some(nombre.to_owned())
 }
 
@@ -891,10 +896,10 @@ impl Via {
     pub fn explicar(self, que: &str) -> String {
         match self {
             Via::Websocket | Via::Atajo => String::new(),
-            Via::SinConfirmar => format!("OBS no respondió al atajo para {que}"),
-            Via::Bloqueada => AVISO_ADMIN.to_owned(),
-            Via::SinAtajo => format!("OBS no tiene atajo para {que}"),
-            Via::Rechazada => format!("OBS no pudo {que} (detalle en el log)"),
+            Via::SinConfirmar => t!("plus.obs.not_confirmed", action = que),
+            Via::Bloqueada => aviso_admin().to_owned(),
+            Via::SinAtajo => t!("plus.obs.no_shortcut", action = que),
+            Via::Rechazada => t!("plus.obs.rejected", action = que),
         }
     }
 }
@@ -970,7 +975,7 @@ pub fn cambiar_escena(e: &Escena) {
 
 /// Abre OBS en la bandeja, en la escena dada, grabando y/o con el búfer.
 pub fn abrir(e: &Escena, grabar: bool, bufer: bool) -> Result<(), String> {
-    let exe = exe().ok_or("OBS no está instalado")?;
+    let exe = exe().ok_or(t!("plus.obs.not_installed"))?;
     let mut args: Vec<String> = vec![
         "--collection".into(),
         COLECCION.into(),
@@ -1005,7 +1010,7 @@ pub fn abrir(e: &Escena, grabar: bool, bufer: bool) -> Result<(), String> {
         .current_dir(exe.parent().unwrap_or(Path::new(".")))
         .spawn()
         .map(|hijo| recordar_nuestro(hijo.id()))
-        .map_err(|err| format!("no se pudo abrir OBS: {err}"))
+        .map_err(|err| t!("plus.obs.open_failed", error = err))
 }
 
 /// Dónde se apunta el OBS que abrió chiaki: si chiaki se reinicia con OBS grabando, lo
@@ -1034,8 +1039,9 @@ pub fn es_nuestro() -> bool {
 }
 
 /// Aviso cuando Windows descarta el atajo (UIPI): una ventana de administrador delante.
-pub const AVISO_ADMIN: &str = "OBS no recibió el atajo: hay una ventana de administrador \
-     delante (p. ej. una terminal). Cambia de ventana y repite";
+pub fn aviso_admin() -> &'static str {
+    t!("plus.obs.admin_window")
+}
 
 /// Espera máxima a que la ventana de administrador deje el primer plano.
 const ESPERA_FOCO: Duration = Duration::from_secs(8);
@@ -1131,7 +1137,7 @@ pub fn pulsar(a: Atajo) -> bool {
             libre = !teclas_bloqueadas();
         }
         if !libre {
-            tracing::warn!("plus: {AVISO_ADMIN}");
+            tracing::warn!("plus: {}", aviso_admin());
         }
     }
     use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -1384,7 +1390,8 @@ mod tests {
     fn explica_por_que_no_llego() {
         assert!(Via::Websocket.llego() && Via::Atajo.llego());
         assert!(!Via::SinConfirmar.llego());
-        assert_eq!(Via::Bloqueada.explicar("grabar"), AVISO_ADMIN);
+        chiaki_i18n::usar("es-419");
+        assert_eq!(Via::Bloqueada.explicar("grabar"), aviso_admin());
         assert_eq!(
             Via::SinAtajo.explicar("grabar"),
             "OBS no tiene atajo para grabar"
@@ -1437,6 +1444,7 @@ mod tests {
 
     #[test]
     fn plataforma_del_directo_sin_sacar_la_clave() {
+        chiaki_i18n::usar("es-419");
         let sin_clave = json!({"streamServiceType": "rtmp_common",
             "streamServiceSettings": {"service": "Twitch", "server": "auto", "key": ""}});
         assert_eq!(plataforma_de(&sin_clave), None);
