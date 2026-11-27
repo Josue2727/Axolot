@@ -75,6 +75,96 @@ pub const TEMAS: &[Tema] = &[
         success: 0x3DD68C, warn: 0xF5B544, danger: 0xFF6161, info: 0x7DA7FF,
         ajolote: "dorado",
     },
+    // Azul profundo con acento azul y texto blanco.
+    Tema {
+        id: "azul_clasico", nombre: "theme.azul_clasico",
+        bg: 0x050A14, sidebar: 0x03060D, surface: 0x0B1526, surface2: 0x122038,
+        accent: 0x0070D1, accent_text: 0xFFFFFF, accent_soft: 0x5AA9FF,
+        text_primary: 0xEEF4FF, text_secondary: 0x9FB2D0, text_disabled: 0x56657F,
+        success: 0x3DD68C, warn: 0xF0B35A, danger: 0xFF6161, info: 0x7FC8FF,
+        ajolote: "azul",
+    },
+    // Verde sobre casi negro.
+    Tema {
+        id: "verde_consola", nombre: "theme.verde_consola",
+        bg: 0x070D07, sidebar: 0x040804, surface: 0x0E180E, surface2: 0x152415,
+        accent: 0x107C10, accent_text: 0xFFFFFF, accent_soft: 0x7FD35A,
+        text_primary: 0xEFF7EE, text_secondary: 0xA4B9A2, text_disabled: 0x5A6B58,
+        success: 0x4ADE80, warn: 0xF5C044, danger: 0xFF6B5E, info: 0x5EC8F2,
+        ajolote: "jade",
+    },
+    // Rojo vivo sobre granate oscuro.
+    Tema {
+        id: "rojo_portatil", nombre: "theme.rojo_portatil",
+        bg: 0x120708, sidebar: 0x0C0405, surface: 0x1E0D0F, surface2: 0x2B1316,
+        accent: 0xE60012, accent_text: 0xFFFFFF, accent_soft: 0xFF7A80,
+        text_primary: 0xFFF0F0, text_secondary: 0xC9A6A8, text_disabled: 0x7A5C5F,
+        success: 0x3DD68C, warn: 0xFFB547, danger: 0xFF6B6B, info: 0x6EC6FF,
+        ajolote: "rosa",
+    },
+    // Pantalla monocroma verde de 8 bits: acento claro con texto oscuro.
+    Tema {
+        id: "retro", nombre: "theme.retro",
+        bg: 0x0F1A0A, sidebar: 0x0A1206, surface: 0x172610, surface2: 0x213417,
+        accent: 0x9BBC0F, accent_text: 0x0F380F, accent_soft: 0xC5DE5A,
+        text_primary: 0xE9F5C8, text_secondary: 0xA9BC86, text_disabled: 0x637550,
+        success: 0x7EE081, warn: 0xE8C547, danger: 0xFF6F59, info: 0x7FD7E8,
+        ajolote: "jade",
+    },
+    // Noche de ciudad: amarillo eléctrico con texto oscuro y cian.
+    Tema {
+        id: "ciudad", nombre: "theme.ciudad",
+        bg: 0x0A0A0F, sidebar: 0x060609, surface: 0x14141C, surface2: 0x1E1E2A,
+        accent: 0xFCEE0A, accent_text: 0x0A0A0F, accent_soft: 0x00F0FF,
+        text_primary: 0xF4F4F8, text_secondary: 0xA8A8BC, text_disabled: 0x5C5C70,
+        success: 0x2EE6A6, warn: 0xFF9F1C, danger: 0xFF3864, info: 0x4DD9FF,
+        ajolote: "dorado",
+    },
+    // Rojo sangre y azul hielo sobre piedra oscura.
+    Tema {
+        id: "nordico", nombre: "theme.nordico",
+        bg: 0x0D0B0B, sidebar: 0x080707, surface: 0x181414, surface2: 0x231C1C,
+        accent: 0xB3261E, accent_text: 0xFFFFFF, accent_soft: 0x9AD1F5,
+        text_primary: 0xF5EFEC, text_secondary: 0xBBAFA9, text_disabled: 0x6F6461,
+        success: 0x6FCF97, warn: 0xE8B04B, danger: 0xFF6A5C, info: 0x7CC4F0,
+        ajolote: "blanco",
+    },
+    // Verde oliva y bronce: acento con texto oscuro.
+    Tema {
+        id: "espartano", nombre: "theme.espartano",
+        bg: 0x0B0E0A, sidebar: 0x070906, surface: 0x151A13, surface2: 0x1F261C,
+        accent: 0x6B8E23, accent_text: 0x0B0E0A, accent_soft: 0xF2B33D,
+        text_primary: 0xF1F3EC, text_secondary: 0xA9B09F, text_disabled: 0x646B5C,
+        success: 0x6FD08C, warn: 0xFFB547, danger: 0xFF6B57, info: 0x7DB9E8,
+        ajolote: "dorado",
+    },
+    // Azul eléctrico y amarillo.
+    Tema {
+        id: "velocidad", nombre: "theme.velocidad",
+        bg: 0x060A1A, sidebar: 0x040712, surface: 0x0C1430, surface2: 0x131E44,
+        accent: 0x1E5BFF, accent_text: 0xFFFFFF, accent_soft: 0xFFC400,
+        text_primary: 0xEEF2FF, text_secondary: 0xA2AED6, text_disabled: 0x5A6488,
+        success: 0x3DD68C, warn: 0xFFB020, danger: 0xFF5468, info: 0x5CC8FF,
+        ajolote: "azul",
+    },
+    // Oro viejo y pergamino: acento con texto oscuro.
+    Tema {
+        id: "dorado", nombre: "theme.dorado",
+        bg: 0x0C0B08, sidebar: 0x080705, surface: 0x17150F, surface2: 0x221F16,
+        accent: 0xC9A54C, accent_text: 0x0C0B08, accent_soft: 0xE8D9A8,
+        text_primary: 0xF3EFE4, text_secondary: 0xB4AC97, text_disabled: 0x6E6858,
+        success: 0x8FD694, warn: 0xE8B04B, danger: 0xFF6B5B, info: 0x8EC5E8,
+        ajolote: "dorado",
+    },
+    // Noche de bosque con luz cian: acento con texto oscuro.
+    Tema {
+        id: "espiritu", nombre: "theme.espiritu",
+        bg: 0x050B14, sidebar: 0x03070D, surface: 0x0A1626, surface2: 0x10203A,
+        accent: 0x38D6F0, accent_text: 0x050B14, accent_soft: 0xA8F0FF,
+        text_primary: 0xEAF6FF, text_secondary: 0x9DB4CC, text_disabled: 0x55667D,
+        success: 0x5EE6A8, warn: 0xF5C26B, danger: 0xFF6F8A, info: 0x7FD8FF,
+        ajolote: "lavanda",
+    },
 ];
 
 /// El tema `id` (sin distinguir mayúsculas); uno desconocido o vacío da el de entrada.
