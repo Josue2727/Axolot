@@ -2192,6 +2192,8 @@ mod tests {
         assert_eq!(entry.app_name(), Some("Chiaki Remaster"));
         assert_eq!(entry.exe(), Some("\"C:\\Games\\chiaki.exe\""));
         assert_eq!(entry.exe_unquoted(), Some("C:\\Games\\chiaki.exe"));
+        // StartDir sale de la carpeta del ejecutable: una ruta de Windows solo se parte en Windows.
+        #[cfg(windows)]
         assert_eq!(entry.start_dir(), Some("C:\\Games"));
         assert_eq!(entry.launch_options(), Some("--profile=Test"));
         assert_eq!(entry.tags(), vec!["PlayStation", "Remote Play"]);

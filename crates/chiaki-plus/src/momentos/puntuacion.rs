@@ -525,7 +525,7 @@ mod tests {
             s.micro[i].pico = -30.0;
         }
         Partida {
-            video: PathBuf::from(r"D:\g\AV1_2026-11-24_18-45-01.mp4"),
+            video: crate::ruta(r"D:\g\AV1_2026-11-24_18-45-01.mp4"),
             senales: s,
             marcas: Vec::new(),
             clips: Vec::new(),

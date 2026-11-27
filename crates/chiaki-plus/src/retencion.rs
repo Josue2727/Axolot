@@ -253,13 +253,11 @@ mod tests {
 
     #[test]
     fn solo_partidas_completas() {
-        assert!(es_partida(Path::new(r"D:\V\AV1_2026-11-22_20-00-00.mp4")));
-        assert!(!es_partida(Path::new(
-            r"D:\V\Clip AV1_2026-11-22_20-00-00.mp4"
-        )));
-        assert!(!es_partida(Path::new(r"D:\V\AV1_x resumen.mp4")));
-        assert!(!es_partida(Path::new(r"D:\T\Clip AV1_x vertical.mp4")));
-        assert!(!es_partida(Path::new(r"D:\V\AV1_x marcas.txt")));
+        assert!(es_partida(crate::ruta(r"D:\V\AV1_2026-11-22_20-00-00.mp4").as_path()));
+        assert!(!es_partida(crate::ruta(r"D:\V\Clip AV1_2026-11-22_20-00-00.mp4").as_path()));
+        assert!(!es_partida(crate::ruta(r"D:\V\AV1_x resumen.mp4").as_path()));
+        assert!(!es_partida(crate::ruta(r"D:\T\Clip AV1_x vertical.mp4").as_path()));
+        assert!(!es_partida(crate::ruta(r"D:\V\AV1_x marcas.txt").as_path()));
     }
 
     #[test]
