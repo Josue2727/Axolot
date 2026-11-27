@@ -606,13 +606,16 @@ impl AppShell {
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(theme::SP_3))
+                    .gap(px(theme::SP_2))
                     .px(px(theme::SP_2))
                     .mb(px(theme::SP_6))
+                    // Extra: la cabeza sola con borde claro (cabeza.png, 2× de 64 × 40). El logo
+                    // con baldosa a 36 px casi no se veía sobre la barra oscura.
                     .child(
-                        gpui::img(icons::image_paths::LOGO)
-                            .w(px(36.0))
-                            .h(px(36.0))
+                        gpui::img(icons::image_paths::CABEZA)
+                            .flex_none()
+                            .w(px(64.0))
+                            .h(px(40.0))
                             .object_fit(gpui::ObjectFit::Contain),
                     )
                     .child(
@@ -653,7 +656,8 @@ impl AppShell {
                     .child(
                         div()
                             .text_size(px(theme::SIZE_CAPTION))
-                            .text_color(theme::text_disabled())
+                            // Extra: text_secondary (text_disabled casi no se leía).
+                            .text_color(theme::text_secondary())
                             .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
                     ),
             )
