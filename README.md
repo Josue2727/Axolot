@@ -217,7 +217,8 @@ Translations are plain text files in
 **Install:** download `axolot-setup-<version>.exe` from Releases and run it. It installs Axolot for
 your user in `%LOCALAPPDATA%\Axolot` without administrator rights, adds it to the Start menu (and
 the desktop if you want) and to **Installed apps**, where you can uninstall it. Updating keeps your
-settings, consoles and recordings.
+settings, consoles and recordings. If OBS Studio isn't installed, it offers to install it too (the
+official `OBSProject.OBSStudio` package through winget; Windows asks for permission).
 
 **Portable:** download `axolot-win64-portable-<version>.zip`, unzip it anywhere you can write and
 run `axolot.exe`. Settings and data stay in the `data` folder next to it.

@@ -223,7 +223,8 @@ Las traducciones son archivos de texto en
 **Instalar:** baja `axolot-setup-<versión>.exe` de Releases y ábrelo. Instala Axolot para tu usuario
 en `%LOCALAPPDATA%\Axolot` sin permisos de administrador, lo pone en el menú Inicio (y en el
 escritorio si quieres) y en **Aplicaciones instaladas**, desde donde se desinstala. Al actualizar
-conserva tus ajustes, consolas y grabaciones.
+conserva tus ajustes, consolas y grabaciones. Si no tienes OBS Studio, ofrece instalarlo también (el
+paquete oficial `OBSProject.OBSStudio` con winget; Windows pide permiso).
 
 **Portable:** baja `axolot-win64-portable-<versión>.zip`, descomprímelo donde puedas escribir y abre
 `axolot.exe`. Los ajustes y datos quedan en la carpeta `data` de al lado.

@@ -8,9 +8,10 @@ use windows::Win32::Foundation::{HWND, LPARAM, S_FALSE, S_OK, WPARAM};
 use windows::Win32::UI::Controls::{
     TASKDIALOG_BUTTON, TASKDIALOG_FLAGS, TASKDIALOG_NOTIFICATIONS, TASKDIALOGCONFIG,
     TASKDIALOGCONFIG_0, TD_ERROR_ICON, TD_INFORMATION_ICON, TD_WARNING_ICON, TDCBF_CANCEL_BUTTON,
-    TDF_ALLOW_DIALOG_CANCELLATION, TDF_CALLBACK_TIMER, TDF_SHOW_PROGRESS_BAR, TDF_USE_HICON_MAIN,
-    TDF_VERIFICATION_FLAG_CHECKED, TDM_CLICK_BUTTON, TDM_SET_PROGRESS_BAR_POS, TDN_BUTTON_CLICKED,
-    TDN_TIMER, TaskDialogIndirect,
+    TDF_ALLOW_DIALOG_CANCELLATION, TDF_CALLBACK_TIMER, TDF_SHOW_MARQUEE_PROGRESS_BAR,
+    TDF_SHOW_PROGRESS_BAR, TDF_USE_COMMAND_LINKS, TDF_USE_HICON_MAIN,
+    TDF_VERIFICATION_FLAG_CHECKED, TDM_CLICK_BUTTON, TDM_SET_PROGRESS_BAR_MARQUEE,
+    TDM_SET_PROGRESS_BAR_POS, TDN_BUTTON_CLICKED, TDN_CREATED, TDN_TIMER, TaskDialogIndirect,
 };
 use windows::Win32::UI::WindowsAndMessaging::{IDCANCEL, SendMessageW};
 use windows::core::{BOOL, HRESULT, PCWSTR};
@@ -47,6 +48,8 @@ pub struct Dialogo<'a> {
     pub icono: Icono,
     /// Botones propios (id, texto); con `cancelar` se añade el Cancelar de Windows.
     pub botones: &'a [(i32, &'a str)],
+    /// Botones como enlaces grandes: lo que va después de `\n` sale debajo, como nota.
+    pub enlaces: bool,
     pub cancelar: bool,
     pub por_defecto: i32,
     /// Casilla de abajo (texto, marcada al empezar).
@@ -87,6 +90,9 @@ fn config<'a>(
     };
     if d.casilla.is_some_and(|(_, marcada)| marcada) {
         flags |= TDF_VERIFICATION_FLAG_CHECKED;
+    }
+    if d.enlaces {
+        flags |= TDF_USE_COMMAND_LINKS;
     }
     TASKDIALOGCONFIG {
         cbSize: size_of::<TASKDIALOGCONFIG>() as u32,
@@ -152,6 +158,7 @@ pub fn avisar(titulo: &str, encabezado: &str, cuerpo: &str, icono: Icono, cerrar
         cuerpo,
         icono,
         botones: &[(IDCANCEL.0, cerrar)],
+        enlaces: false,
         cancelar: false,
         por_defecto: IDCANCEL.0,
         casilla: None,
@@ -163,6 +170,8 @@ pub struct Avance {
     /// 0–1000.
     pub milesimas: AtomicU32,
     hecho: AtomicBool,
+    /// Barra animada sin porcentaje (cuando no se sabe cuánto falta).
+    marquesina: bool,
 }
 
 unsafe extern "system" fn al_avisar(
@@ -177,16 +186,30 @@ unsafe extern "system" fn al_avisar(
     let avance = unsafe { &*(datos as *const Avance) };
     let hecho = avance.hecho.load(Ordering::Acquire);
     match msg {
+        TDN_CREATED if avance.marquesina => {
+            // SAFETY: mensaje al propio diálogo (enciende la animación, 30 ms por paso).
+            unsafe {
+                SendMessageW(
+                    hwnd,
+                    TDM_SET_PROGRESS_BAR_MARQUEE.0 as u32,
+                    Some(WPARAM(1)),
+                    Some(LPARAM(30)),
+                );
+            }
+            S_OK
+        }
         TDN_TIMER => {
             let pos = avance.milesimas.load(Ordering::Relaxed).min(1000) / 10;
             // SAFETY: mensajes al propio diálogo.
             unsafe {
-                SendMessageW(
-                    hwnd,
-                    TDM_SET_PROGRESS_BAR_POS.0 as u32,
-                    Some(WPARAM(pos as usize)),
-                    None,
-                );
+                if !avance.marquesina {
+                    SendMessageW(
+                        hwnd,
+                        TDM_SET_PROGRESS_BAR_POS.0 as u32,
+                        Some(WPARAM(pos as usize)),
+                        None,
+                    );
+                }
                 if hecho {
                     SendMessageW(
                         hwnd,
@@ -204,16 +227,19 @@ unsafe extern "system" fn al_avisar(
     }
 }
 
-/// Hace `trabajo` en otro hilo con un diálogo de avance delante y devuelve su resultado.
+/// Hace `trabajo` en otro hilo con un diálogo de avance delante y devuelve su resultado. Con
+/// `marquesina` la barra solo se anima (para trabajos que no dicen cuánto les falta).
 pub fn con_avance<T: Send + 'static>(
     titulo: &str,
     encabezado: &str,
     cuerpo: &str,
+    marquesina: bool,
     trabajo: impl FnOnce(&Avance) -> T + Send + 'static,
 ) -> T {
     let avance = Arc::new(Avance {
         milesimas: AtomicU32::new(0),
         hecho: AtomicBool::new(false),
+        marquesina,
     });
     let del_hilo = Arc::clone(&avance);
     let hilo = std::thread::spawn(move || {
@@ -233,6 +259,7 @@ pub fn con_avance<T: Send + 'static>(
         cuerpo,
         icono: Icono::App,
         botones: &[],
+        enlaces: false,
         cancelar: true,
         por_defecto: IDCANCEL.0,
         casilla: None,
@@ -240,10 +267,14 @@ pub fn con_avance<T: Send + 'static>(
     let mut cfg = config(&d, &textos, &[]);
     // TASKDIALOGCONFIG va empaquetada: se lee y se escribe entera (sin referencias al campo).
     // Sin cerrar con Esc ni con la X mientras trabaja.
+    let barra = if marquesina {
+        TDF_SHOW_MARQUEE_PROGRESS_BAR
+    } else {
+        TDF_SHOW_PROGRESS_BAR
+    };
     let flags = cfg.dwFlags;
-    cfg.dwFlags = TASKDIALOG_FLAGS(
-        (flags | TDF_SHOW_PROGRESS_BAR | TDF_CALLBACK_TIMER).0 & !TDF_ALLOW_DIALOG_CANCELLATION.0,
-    );
+    cfg.dwFlags =
+        TASKDIALOG_FLAGS((flags | barra | TDF_CALLBACK_TIMER).0 & !TDF_ALLOW_DIALOG_CANCELLATION.0);
     cfg.pfCallback = Some(al_avisar);
     cfg.lpCallbackData = Arc::as_ptr(&avance) as isize;
     // SAFETY: `cfg` apunta a `textos` y a `avance`, que viven hasta que vuelve.
