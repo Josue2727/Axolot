@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Partida completa más ligera. OBS graba la partida y el búfer de clips con el mismo
 //! codificador, así que no admite dos calidades: la partida se graba igual y, al terminar,
-//! un proceso aparte (`chiaki.exe --comprimir <video> <calidad> [pid]`) la recodifica en AV1
+//! un proceso aparte (`axolot.exe --comprimir <video> <calidad> [pid]`) la recodifica en AV1
 //! por hardware (AMD AMF, QVBR: calidad constante con tope de bitrate) y reemplaza el
 //! original. Los clips de 30 s, los resúmenes y las versiones TikTok/YouTube no se tocan:
 //! quedan en la calidad original.
@@ -290,7 +290,7 @@ pub fn comprimir(video: &Path, calidad: u32) -> Result<(u64, u64), String> {
     Ok((antes, despues))
 }
 
-/// Lo que hace `chiaki.exe --comprimir`: espera al resumen (si lo hay) y comprime.
+/// Lo que hace `axolot.exe --comprimir`: espera al resumen (si lo hay) y comprime.
 pub fn ejecutar(video: &Path, calidad: u32, tras: Option<u32>) -> Result<(u64, u64), String> {
     if let Some(pid) = tras {
         esperar_proceso(pid, ESPERA_RESUMEN);
@@ -298,7 +298,7 @@ pub fn ejecutar(video: &Path, calidad: u32, tras: Option<u32>) -> Result<(u64, u
     comprimir(video, calidad)
 }
 
-/// Argumentos de `chiaki.exe --comprimir <video> <calidad> [pid del resumen]`.
+/// Argumentos de `axolot.exe --comprimir <video> <calidad> [pid del resumen]`.
 pub fn argumentos_proceso(video: &Path, calidad: u32, tras: Option<u32>) -> Vec<OsString> {
     let mut v: Vec<OsString> = vec![
         "--comprimir".into(),

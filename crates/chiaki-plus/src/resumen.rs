@@ -242,7 +242,7 @@ pub fn crear(video: &Path, marcas: &[Duration], a: Audio) -> Result<PathBuf, Str
     Err(error)
 }
 
-/// Argumentos de `chiaki.exe --resumen <video> <audio> <s1,s2,...>` (marcas en ms).
+/// Argumentos de `axolot.exe --resumen <video> <audio> <s1,s2,...>` (marcas en ms).
 pub fn argumentos_proceso(video: &Path, marcas: &[Duration], a: Audio) -> Vec<OsString> {
     let ms: Vec<String> = marcas.iter().map(|t| t.as_millis().to_string()).collect();
     vec![

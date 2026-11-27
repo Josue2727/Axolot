@@ -235,6 +235,10 @@ impl Estado {
             });
         }
         self.perfil = obs::perfil();
+        if obs::corriendo() {
+            // Escenas instaladas cuando el exe era chiaki.exe.
+            obs::ventana_al_dia_en_vivo(&self.escena);
+        }
         if !obs::corriendo() {
             if c.clips {
                 self.preparar_bufer();
@@ -366,7 +370,9 @@ impl Estado {
             self.avisar("El directo va por OBS y OBS no está instalado", true);
             return;
         }
-        if !obs::corriendo() {
+        if obs::corriendo() {
+            obs::ventana_al_dia_en_vivo(&self.escena);
+        } else {
             if self.config.clips {
                 self.preparar_bufer();
             }

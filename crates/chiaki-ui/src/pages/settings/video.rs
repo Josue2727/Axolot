@@ -410,7 +410,7 @@ pub(crate) fn sections(
              RTX GPU; streams run without upscaling."
         } else if !vsr_sdk {
             "Status: VFX SDK not found — unpack the NVIDIA Video Effects SDK next to \
-             chiaki.exe (vfx_sdk/sdk/VideoFX/bin) or set the folder above; streams \
+             axolot.exe (vfx_sdk/sdk/VideoFX/bin) or set the folder above; streams \
              run without upscaling."
         } else {
             "Status: VSR ready — the stream badge shows the active upscale factor."

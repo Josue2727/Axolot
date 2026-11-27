@@ -142,7 +142,7 @@ pub(crate) fn sections(
             "Transcribe tu micrófono con whisper en este PC (nada sale de aquí) y los incrusta; \
              el .srt queda al lado"
         } else {
-            "Falta whisper.cpp en la carpeta «whisper» junto a chiaki.exe"
+            "Falta whisper.cpp en la carpeta «whisper» junto a axolot.exe"
         }),
         "subtitulos whisper transcribir captions srt tiktok",
         config.clips && config.vertical,

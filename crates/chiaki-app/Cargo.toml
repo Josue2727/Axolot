@@ -11,7 +11,7 @@ name = "chiaki_app"
 path = "src/lib.rs"
 
 [[bin]]
-name = "chiaki"
+name = "axolot"
 path = "src/main.rs"
 
 [dependencies]

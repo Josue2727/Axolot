@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Subtítulos automáticos de los clips con whisper.cpp (MIT) en local: se transcribe la
 //! pista de tu micrófono (pista 3 de OBS) y se incrustan en la versión TikTok. Nada sale del
-//! PC. whisper.cpp y sus modelos van en `whisper\` junto a chiaki.exe.
+//! PC. whisper.cpp y sus modelos van en `whisper\` junto a axolot.exe.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

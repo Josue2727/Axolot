@@ -94,7 +94,7 @@ impl AppShell {
         {
             Route::Stream(HostId::Address { host: "Fake stream".into() })
         } else {
-            // Extra: `chiaki --conectar <consola>` (acceso directo «Jugar PS5»).
+            // Extra: `axolot --conectar <consola>` (acceso directo «Jugar PS5»).
             let pedida = {
                 let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
                 crate::plus::consola_al_abrir(&s)

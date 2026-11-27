@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
-//! Lo mismo que `chiaki --momentos …`, con consola (para probar sin compilar la app entera):
+//! Lo mismo que `axolot --momentos …`, con consola (para probar sin compilar la app entera):
 //! `cargo run -p chiaki-plus --release --example momentos -- <grabación>`.
 
 fn main() -> std::process::ExitCode {

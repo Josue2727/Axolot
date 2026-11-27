@@ -59,9 +59,9 @@ jobs:
         shell: pwsh
         run: |
           $v = $env:GITHUB_REF_NAME -replace '^v', ''
-          $dir = "chiaki-rust-win64-portable-$v"
+          $dir = "axolot-win64-portable-$v"
           New-Item -ItemType Directory -Force -Path "$dir/data" | Out-Null
-          Copy-Item target/release/chiaki.exe $dir
+          Copy-Item target/release/axolot.exe $dir
           foreach ($dll in $env:FFMPEG_DLLS.Split(' ')) { Copy-Item $dll $dir }
           Copy-Item opus.dll $dir
           Copy-Item scripts/portable-data-readme.txt "$dir/data/README.txt"
@@ -77,8 +77,8 @@ jobs:
         shell: pwsh
         run: |
           $v = $env:GITHUB_REF_NAME -replace '^v', ''
-          $dir = "chiaki-rust-win64-portable-$v"
-          $p = Start-Process -FilePath "$dir/chiaki.exe" -WorkingDirectory $dir -PassThru
+          $dir = "axolot-win64-portable-$v"
+          $p = Start-Process -FilePath "$dir/axolot.exe" -WorkingDirectory $dir -PassThru
           Start-Sleep -Seconds 3
           $running = -not $p.HasExited
           if ($running) { Stop-Process -Id $p.Id -Force; $p.WaitForExit() }
@@ -92,12 +92,12 @@ jobs:
         shell: pwsh
         run: |
           $v = $env:GITHUB_REF_NAME -replace '^v', ''
-          $dir = "chiaki-rust-win64-portable-$v"
+          $dir = "axolot-win64-portable-$v"
           Compress-Archive -Path $dir -DestinationPath "$dir.zip"
           "zip: $dir.zip" | Out-Host
 
       - name: Attach to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: chiaki-rust-win64-portable-*.zip
+          files: axolot-win64-portable-*.zip
           generate_release_notes: true
