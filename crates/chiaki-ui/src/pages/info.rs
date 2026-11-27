@@ -129,7 +129,7 @@ pub fn page(
             .child(SectionLabel::new("About"))
             .child(info_line(
                 "Version",
-                &format!("chiaki-ui {}", env!("CARGO_PKG_VERSION")),
+                &format!("Axolot {}", env!("CARGO_PKG_VERSION")),
             ))
             .child(info_line("Log directory", &chiaki_settings::app_paths::log_dir().display().to_string()))
             .child(
