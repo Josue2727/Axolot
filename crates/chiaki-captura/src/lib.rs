@@ -8,6 +8,7 @@ pub mod audio;
 pub mod capa;
 pub mod diagnostico;
 pub mod dispositivo;
+pub mod fluidez;
 pub mod formato;
 pub mod foto;
 pub mod mando;
