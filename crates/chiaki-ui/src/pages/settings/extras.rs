@@ -4,6 +4,8 @@
 
 use chiaki_plus::vertical::{Audio, Encuadre};
 
+use chiaki_i18n::t;
+
 use crate::app::AppShell;
 use crate::components::SelectOption;
 
@@ -39,12 +41,12 @@ pub(crate) fn sections(
     let idioma_app = s.plus_idioma();
     drop(s);
 
-    let mut apariencia = Section::new("Appearance");
+    let mut apariencia = Section::new(t!("settings.extras.section_appearance"));
     apariencia.push(select_row(
         "plus-tema",
-        "Tema de color",
-        Some("Colores de toda la app; se aplican al momento"),
-        "tema color colores apariencia theme paleta vice azulejo",
+        t!("settings.extras.theme"),
+        Some(t!("settings.extras.theme_desc")),
+        "tema color colores apariencia theme paleta vice azulejo colour palette appearance",
         true,
         crate::theme::paletas()
             .iter()
@@ -64,9 +66,9 @@ pub(crate) fn sections(
     );
     apariencia.push(select_row(
         "plus-idioma",
-        "Idioma / Language",
-        Some("Las traducciones están en locales/*.toml: cualquiera puede ayudar"),
-        "idioma language lengua espanol english traduccion i18n",
+        t!("settings.extras.language"),
+        Some(t!("settings.extras.language_desc")),
+        "idioma language lengua espanol español english ingles inglés traduccion traducción translation translate i18n",
         true,
         idiomas,
         if idioma_app.trim().is_empty() {
@@ -85,60 +87,54 @@ pub(crate) fn sections(
     ));
 
     let obs = chiaki_plus::obs::instalado();
-    let mut grabacion = Section::new("Recording (OBS)");
+    let mut grabacion = Section::new(t!("settings.extras.section_recording"));
     grabacion.push(action_row(
         "plus-obs-falta",
-        "OBS Studio no está instalado",
-        Some(
-            "Grabar, los clips con F9, las versiones para TikTok/YouTube y el directo usan OBS \
-             Studio (gratis). Instálalo y vuelve a abrir esta página para activarlos",
-        ),
-        "obs instalar descargar grabar clips directo tiktok youtube",
+        t!("settings.extras.obs_missing"),
+        Some(t!("settings.extras.obs_missing_desc")),
+        "obs instalar descargar grabar clips directo en vivo tiktok youtube install download record live stream",
         !obs,
-        "Descargar OBS",
+        t!("settings.extras.obs_download"),
         false,
         |_, cx| cx.open_url("https://obsproject.com/download"),
     ));
     grabacion.push(toggle_row(
         "plus-grabar-siempre",
-        "Grabar siempre que juegue",
-        Some(
-            "Graba la partida entera en AV1 (unos 12 GB por hora). Apagado: solo clips. Al \
-             terminar la detiene y cierra OBS si lo abrió chiaki",
-        ),
-        "obs grabar grabacion record recording partida",
+        t!("settings.extras.record_always"),
+        Some(t!("settings.extras.record_always_desc")),
+        "obs grabar grabacion grabación record recording partida match siempre always",
         true,
         config.grabar_siempre,
     ));
     grabacion.push(toggle_row(
         "plus-clips",
-        "Clips con F9",
-        Some("OBS guarda los últimos 5 min en RAM, no en disco. Con la capturadora, F9 pregunta cuántos segundos (15 s a 5 min); en el stream guarda 30 s"),
-        "clip f9 replay bufer buffer 30",
+        t!("settings.extras.clips"),
+        Some(t!("settings.extras.clips_desc")),
+        "clip clips f9 replay bufer búfer buffer 30 guardar save",
         true,
         config.clips,
     ));
     grabacion.push(toggle_row(
         "plus-vertical",
-        "Versiones TikTok y YouTube de cada clip",
-        Some("Vertical 1080×1920 (TikTok, Reels, Shorts) y 16:9 a 1440p (YouTube), cada una en su carpeta"),
-        "tiktok vertical shorts reels",
+        t!("settings.extras.vertical"),
+        Some(t!("settings.extras.vertical_desc")),
+        "tiktok vertical shorts reels youtube versiones versions",
         config.clips,
         config.vertical,
     ));
     grabacion.push(select_row(
         "plus-vertical-encuadre",
-        "Encuadre vertical",
-        Some("Pantalla completa: el centro llena el vertical · Juego entero o ampliado: sobre fondo difuminado"),
-        "encuadre recorte ampliado completo tiktok",
+        t!("settings.extras.framing"),
+        Some(t!("settings.extras.framing_desc")),
+        "encuadre recorte ampliado completo tiktok framing crop zoom full",
         config.clips && config.vertical,
         Encuadre::TODOS
             .into_iter()
             .map(|e| {
                 let t = match e {
-                    Encuadre::Recorte => "Pantalla completa",
-                    Encuadre::Completo => "Juego entero",
-                    Encuadre::Ampliado => "Ampliado",
+                    Encuadre::Recorte => t!("settings.extras.framing_crop"),
+                    Encuadre::Completo => t!("settings.extras.framing_whole"),
+                    Encuadre::Ampliado => t!("settings.extras.framing_zoomed"),
                 };
                 SelectOption::new(e.nombre(), t)
             })
@@ -148,17 +144,17 @@ pub(crate) fn sections(
     ));
     grabacion.push(select_row(
         "plus-vertical-audio",
-        "Audio del vertical",
+        t!("settings.extras.vertical_audio"),
         None,
-        "audio micro microfono tiktok",
+        "audio micro microfono micrófono mic microphone juego game discord tiktok vertical",
         config.clips && config.vertical,
         Audio::TODOS
             .into_iter()
             .map(|a| {
                 let t = match a {
-                    Audio::JuegoMicro => "Juego + micrófono",
-                    Audio::Juego => "Solo juego",
-                    Audio::Todo => "Todo (incluye voces de Discord)",
+                    Audio::JuegoMicro => t!("settings.extras.vertical_audio_game_mic"),
+                    Audio::Juego => t!("settings.extras.vertical_audio_game"),
+                    Audio::Todo => t!("settings.extras.vertical_audio_all"),
                 };
                 SelectOption::new(a.nombre(), t)
             })
@@ -169,102 +165,80 @@ pub(crate) fn sections(
 
     grabacion.push(action_row(
         "plus-capturadora",
-        "Jugar por capturadora HDMI",
-        Some(
-            "Visor de baja latencia de la capturadora USB, con la misma grabación, clips y \
-             Discord (F11 pantalla completa, F2 colores, F3 modo limpio, Ctrl+Q salir)",
-        ),
-        "capturadora hdmi cable captura usb ms2130",
+        t!("settings.extras.capture_card"),
+        Some(t!("settings.extras.capture_card_desc")),
+        "capturadora hdmi cable captura usb ms2130 capture card viewer visor",
         true,
-        "Abrir",
+        t!("settings.extras.open"),
         false,
         abrir_capturadora,
     ));
 
     grabacion.push(toggle_row(
         "plus-subtitulos",
-        "Subtítulos automáticos en la versión TikTok",
+        t!("settings.extras.subtitles"),
         Some(if whisper {
-            "Transcribe tu micrófono con whisper en este PC (nada sale de aquí) y los incrusta; \
-             el .srt queda al lado"
+            t!("settings.extras.subtitles_desc")
         } else {
-            "Falta whisper.cpp en la carpeta «whisper» junto a axolot.exe"
+            t!("settings.extras.subtitles_missing")
         }),
-        "subtitulos whisper transcribir captions srt tiktok",
+        "subtitulos subtítulos subtitles whisper transcribir transcribe captions srt tiktok",
         config.clips && config.vertical,
         subtitulos,
     ));
     grabacion.push(select_row(
         "plus-subtitulos-idioma",
-        "Idioma de los subtítulos",
+        t!("settings.extras.subtitles_language"),
         None,
-        "idioma subtitulos lengua",
+        "idioma subtitulos subtítulos lengua language subtitles",
         config.clips && config.vertical && subtitulos,
         vec![
-            SelectOption::new("es", "Español"),
-            SelectOption::new("en", "Inglés"),
-            SelectOption::new("pt", "Portugués"),
-            SelectOption::new("auto", "Detectar solo"),
+            SelectOption::new("es", t!("settings.extras.subtitles_language_es")),
+            SelectOption::new("en", t!("settings.extras.subtitles_language_en")),
+            SelectOption::new("pt", t!("settings.extras.subtitles_language_pt")),
+            SelectOption::new("auto", t!("settings.extras.subtitles_language_auto")),
         ],
         idioma.to_string(),
         |v, s| s.set_plus_subtitulos_idioma(v.to_string()),
     ));
     grabacion.push(toggle_row(
         "plus-resumen",
-        "Resumen automático de la partida",
-        Some(
-            "Al terminar, si hubo 2 o más momentos (F9 o reacciones), junta esos tramos en \
-             «… resumen.mp4» junto a la grabación",
-        ),
-        "resumen highlights recopilacion partida youtube",
+        t!("settings.extras.summary"),
+        Some(t!("settings.extras.summary_desc")),
+        "resumen highlights recopilacion recopilación partida match summary youtube",
         config.grabar_siempre,
         resumen,
     ));
     grabacion.push(toggle_row(
         "plus-momentos",
-        "Buscar los mejores momentos al terminar (desactivado)",
-        Some(
-            "Solo con partidas grabadas enteras (Grabar siempre o Grabar en el menú), no con \
-             clips sueltos. Al parar la grabación, en segundo plano: mide tu micrófono, las \
-             voces de Discord, el sonido del juego y los cortes de imagen; elige los mejores \
-             tramos de ~30 s (gritos, risas, golpes, tus F9) y corta hasta 3 clips horizontales \
-             y verticales con subtítulos en «Redes» junto a tus grabaciones. Usa GPU y CPU unos \
-             minutos con prioridad baja (se puede notar si vuelves a jugar enseguida) y no toca \
-             la grabación original. Avisa al terminar.",
-        ),
-        "momentos mejores highlights automatico clips redes tiktok shorts reels whisper",
+        t!("settings.extras.moments"),
+        Some(t!("settings.extras.moments_desc")),
+        "momentos mejores highlights automatico automático clips redes tiktok shorts reels whisper best moments automatic",
         true,
         momentos,
     ));
     grabacion.push(slider_row(
         "plus-retencion",
-        "Borrar partidas completas antiguas",
-        Some(
-            "Manda a la Papelera las grabaciones completas hechas por chiaki con más días que \
-             estos (0 = nunca). Nunca toca clips, resúmenes, TikTok ni tus grabaciones de PC",
-        ),
-        "retencion borrar antiguas espacio disco papelera dias",
+        t!("settings.extras.retention"),
+        Some(t!("settings.extras.retention_desc")),
+        "retencion retención borrar antiguas espacio disco papelera dias días delete old retention recycle bin days disk space",
         config.grabar_siempre,
         retencion as f64,
         0.0,
         90.0,
         1.0,
         if retencion == 0 {
-            "Nunca".to_owned()
+            t!("settings.extras.retention_never").to_owned()
         } else {
-            format!("{retencion} días")
+            t!("settings.extras.retention_days", n = retencion)
         },
         |v, s| s.set_plus_retencion_dias(v.round() as i64),
     ));
     grabacion.push(select_row(
         "plus-partida-calidad",
-        "Calidad de la partida completa",
-        Some(
-            "Al terminar, la partida se recomprime en AV1 en segundo plano para ocupar menos \
-             (≈35–60 % del tamaño). Los clips de 30 s, resúmenes y versiones TikTok/YouTube \
-             quedan en la calidad original",
-        ),
-        "calidad partida completa comprimir espacio disco ligera",
+        t!("settings.extras.match_quality"),
+        Some(t!("settings.extras.match_quality_desc")),
+        "calidad partida completa comprimir espacio disco ligera quality full match compress size disk space",
         config.grabar_siempre,
         chiaki_plus::comprimir::opciones()
             .into_iter()
@@ -281,19 +255,17 @@ pub(crate) fn sections(
 
     grabacion.push(toggle_row(
         "plus-reacciones",
-        "Momentos automáticos (reacciones)",
-        Some(
-            "Si gritas, ríes o celebras muy por encima de tu voz normal, guarda un clip solo              (5 s después, para incluir lo que sigue). Solo se mide el volumen del micrófono",
-        ),
-        "momentos automaticos reaccion grito risa clip auto highlight",
+        t!("settings.extras.reactions"),
+        Some(t!("settings.extras.reactions_desc")),
+        "momentos automaticos automáticos reaccion reacción grito risa clip auto highlight automatic reactions shout laugh",
         config.clips,
         reacciones,
     ));
     grabacion.push(slider_row(
         "plus-reacciones-margen",
-        "Sensibilidad de las reacciones",
-        Some("dB por encima de tu voz normal: menos = salta más fácil"),
-        "sensibilidad reaccion margen db",
+        t!("settings.extras.reactions_margin"),
+        Some(t!("settings.extras.reactions_margin_desc")),
+        "sensibilidad reaccion reacción margen db sensitivity reaction margin",
         config.clips && reacciones,
         margen,
         10.0,
@@ -310,24 +282,26 @@ pub(crate) fn sections(
         }
     }
 
-    let mut presencia = Section::new("Discord");
+    let mut presencia = Section::new(t!("settings.extras.section_discord"));
     presencia.push(toggle_row(
         "plus-discord",
-        "Discord Rich Presence",
-        Some("«Jugando a <juego>» con el icono oficial: el juego de la PS5 se busca en la lista pública de Discord (como GTA-VI-RPC)"),
-        "discord rpc presencia rich presence estado",
+        t!("settings.extras.discord"),
+        Some(t!("settings.extras.discord_desc")),
+        "discord rpc presencia rich presence estado status playing jugando",
         true,
         discord,
     ));
     presencia.push(text_row(
         "plus-discord-app-id",
-        "ID propio de Discord (opcional)",
-        Some("Solo para el menú de la PS5 y juegos que Discord no conoce: Developer Portal → New Application → «Application ID» (imagen «ps5»)"),
-        "discord id aplicacion application",
+        t!("settings.extras.discord_app_id"),
+        Some(t!("settings.extras.discord_app_id_desc")),
+        "discord id aplicacion aplicación application propio own custom",
         discord,
         app_id.clone(),
         "123456789012345678",
-        cx.global_mut::<super::SettingsUiState>().plus_app_id_focus.clone(),
+        cx.global_mut::<super::SettingsUiState>()
+            .plus_app_id_focus
+            .clone(),
         |v, s| {
             let id: String = v.chars().filter(|c| c.is_ascii_digit()).collect();
             s.set_plus_discord_app_id(id);
@@ -335,9 +309,9 @@ pub(crate) fn sections(
     ));
     presencia.push(text_row(
         "plus-discord-juego",
-        "Juego que se muestra",
-        Some("La PS5 ya no dice a qué juegas: se muestra este (como GTA-VI-RPC). Vacío = ninguno"),
-        "discord juego gta vi fijo",
+        t!("settings.extras.discord_game"),
+        Some(t!("settings.extras.discord_game_desc")),
+        "discord juego gta vi fijo game shown fixed",
         discord,
         juego,
         chiaki_plus::presencia::pista_juego(),
@@ -347,16 +321,16 @@ pub(crate) fn sections(
         |v, s| s.set_plus_discord_juego(v.trim().to_owned()),
     ));
 
-    let mut imagen = Section::new("Image & performance");
+    let mut imagen = Section::new(t!("settings.extras.section_image"));
     imagen.push(select_row(
         "plus-upscaler",
-        "Nitidez del video (estilo FSR)",
-        Some("Escalado Catmull-Rom + AMD CAS sobre la luma; casi gratis en la GPU"),
-        "fsr cas nitidez sharpen escalado upscaler",
+        t!("settings.extras.sharpening"),
+        Some(t!("settings.extras.sharpening_desc")),
+        "fsr cas nitidez sharpen sharpening sharpness escalado upscaler scaling video",
         true,
         vec![
-            SelectOption::new("fsr", "Activada"),
-            SelectOption::new("off", "Apagada"),
+            SelectOption::new("fsr", t!("settings.extras.sharpening_on")),
+            SelectOption::new("off", t!("settings.extras.sharpening_off")),
         ],
         if chiaki_plus_apagado(&upscaler) {
             "off"
@@ -371,9 +345,9 @@ pub(crate) fn sections(
     ));
     imagen.push(slider_row(
         "plus-nitidez",
-        "Fuerza de la nitidez",
-        Some("0,2 es suave; por encima de 0,6 se nota el ruido de compresión"),
-        "fsr cas nitidez fuerza sharpen",
+        t!("settings.extras.sharpening_strength"),
+        Some(t!("settings.extras.sharpening_strength_desc")),
+        "fsr cas nitidez fuerza sharpen sharpening strength",
         !chiaki_plus_apagado(&upscaler),
         fuerza,
         0.0,
@@ -387,19 +361,16 @@ pub(crate) fn sections(
     ));
     imagen.push(slider_row(
         "plus-viveza",
-        "Viveza del color",
-        Some(
-            "Satura los colores apagados sin quemar los intensos. 0 = fiel a la PS5; \
-             la matriz de color (BT.709) y el tramado anti-bandas van siempre",
-        ),
-        "color viveza saturacion vibrance colores vivos",
+        t!("settings.extras.vibrance"),
+        Some(t!("settings.extras.vibrance_desc")),
+        "color viveza saturacion saturación vibrance saturation colores vivos colors",
         true,
         viveza,
         0.0,
         1.0,
         0.05,
         if viveza == 0.0 {
-            "Fiel".to_owned()
+            t!("settings.extras.vibrance_faithful").to_owned()
         } else {
             format!("{viveza:.2}")
         },
@@ -410,54 +381,43 @@ pub(crate) fn sections(
     ));
     imagen.push(toggle_row(
         "plus-tearing",
-        "Presentar sin esperar al refresco",
-        Some("Con vsync apagado, cada frame sale en cuanto llega (menos latencia); FreeSync evita el corte"),
-        "tearing vsync latencia refresco freesync vrr",
+        t!("settings.extras.tearing"),
+        Some(t!("settings.extras.tearing_desc")),
+        "tearing vsync latencia latency refresco refresh freesync vrr",
         true,
         tearing,
     ));
     imagen.push(toggle_row(
         "plus-rendimiento",
-        "Prioridad de rendimiento",
-        Some("Núcleos P del procesador, sin EcoQoS y temporizador de 1 ms (al abrir chiaki)"),
-        "rendimiento cpu nucleos ecoqos timer prioridad",
+        t!("settings.extras.performance"),
+        Some(t!("settings.extras.performance_desc")),
+        "rendimiento cpu nucleos núcleos ecoqos timer temporizador prioridad performance priority cores",
         true,
         rendimiento,
     ));
 
-    let mut mando = Section::new("Controller (Xbox / 8BitDo)");
+    let mut mando = Section::new(t!("settings.extras.section_controller"));
     mando.push(toggle_row(
         "plus-enderezar",
-        "Enderezar palancas torcidas",
-        Some(
-            "Si al empujar recto el mando marca algo de lado (el personaje se va abriendo o la \
-             cámara gira sola), chiaki lo endereza cerca de arriba, abajo, izquierda y derecha. \
-             Las diagonales y el apuntado fino no cambian. Cuánto se tuerce queda en el log",
-        ),
-        "mando palanca stick torcido desvio derecha recto enderezar drift calibrar 8bitdo",
+        t!("settings.extras.straighten"),
+        Some(t!("settings.extras.straighten_desc")),
+        "mando control controller palanca stick joystick torcido desvio desvío derecha recto enderezar straighten drift calibrar calibrate 8bitdo",
         true,
         enderezar,
     ));
     mando.push(toggle_row(
         "plus-atajos-mando",
-        "Botones de PS5 en mandos Xbox / 8BitDo",
-        Some(
-            "Select = panel táctil (tocar o mantener) · Select + Start = botón PS · \
-             Select + Y = Crear. Los mandos de Sony no cambian",
-        ),
-        "mando 8bitdo xbox xinput touchpad panel tactil boton ps crear share select",
+        t!("settings.extras.ps5_buttons"),
+        Some(t!("settings.extras.ps5_buttons_desc")),
+        "mando control controller 8bitdo xbox xinput touchpad panel tactil táctil boton botón button ps crear create share select",
         true,
         atajos,
     ));
     mando.push(toggle_row(
         "plus-mando-remoto",
-        "Mando del PC con la capturadora",
-        Some(
-            "Con la capturadora, los botones del mando del PC llegan a la PS5 por Remote Play \
-             sin vídeo (la imagen sigue por HDMI). Se conecta al pulsar un botón y enciende \
-             la PS5 si está en reposo",
-        ),
-        "mando 8bitdo xbox capturadora remote play sin video botones encender",
+        t!("settings.extras.remote_controller"),
+        Some(t!("settings.extras.remote_controller_desc")),
+        "mando control controller 8bitdo xbox capturadora capture card remote play sin video botones buttons encender wake computadora computer pc",
         true,
         mando_remoto,
     ));
@@ -479,11 +439,11 @@ pub(crate) fn abrir_capturadora(shell: &mut AppShell, cx: &mut gpui::Context<App
     let t = match r {
         Ok(_) => crate::components::ToastData::new(
             crate::components::ToastKind::Info,
-            "Abriendo la capturadora…",
+            t!("settings.extras.capture_opening"),
         ),
         Err(e) => crate::components::ToastData::new(
             crate::components::ToastKind::Danger,
-            "No se pudo abrir la capturadora",
+            t!("settings.extras.capture_open_failed"),
         )
         .message(e.to_string()),
     };

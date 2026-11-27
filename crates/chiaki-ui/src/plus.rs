@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
+use chiaki_i18n::t;
 use chiaki_plus::grabacion::{self, Grabacion};
 use chiaki_plus::presencia::{self, Presencia};
 
@@ -240,9 +241,9 @@ pub fn alternar_streamer(s: &mut chiaki_settings::Settings) -> bool {
     let mut t = ToastData::new(
         ToastKind::Success,
         if v {
-            "Modo streamer: chiaki oculta IPs, MAC, PIN y cuentas (para compartir en Discord)"
+            t!("plus.streamer.on")
         } else {
-            "Modo streamer desactivado"
+            t!("plus.streamer.off")
         },
     );
     t.timeout = Duration::from_secs(5);
@@ -253,9 +254,9 @@ pub fn alternar_streamer(s: &mut chiaki_settings::Settings) -> bool {
 /// Dirección de una consola para mostrarla (oculta en modo streamer).
 pub fn direccion_visible(oculta: bool, addr: &str) -> String {
     if addr.is_empty() {
-        "PSN remote".to_owned()
+        t!("plus.streamer.psn_remote").to_owned()
     } else if oculta {
-        "IP oculta (modo streamer)".to_owned()
+        t!("plus.streamer.ip_hidden").to_owned()
     } else {
         addr.to_owned()
     }
