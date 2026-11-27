@@ -71,10 +71,15 @@ Ver [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), en inglés.
 ### En desarrollo
 
 - **Xbox Remote Play**, basado en [Greenlight](https://github.com/unknownskl/greenlight) (en
-  pruebas). En Ajustes → Extras inicias sesión con tu cuenta Microsoft, ves tus consolas y con
-  **Jugar** abres el stream de tu Xbox en la misma red: video, audio y tu control (con
-  vibración), con las mismas mejoras de imagen, el HUD y las grabaciones que la PS5. El
+  pruebas). Inicias sesión con tu cuenta Microsoft en Ajustes → Extras y tus consolas aparecen
+  en Inicio; con un clic abres el stream de tu Xbox en la misma red: video, audio y tu control
+  (con vibración), con las mismas mejoras de imagen, el HUD y las grabaciones que la PS5. El
   micrófono llega en la próxima fase.
+- **Linux** (en camino). chiaki-rust funciona solo en Windows, a propósito; Axolot se está
+  llevando a Linux con el mismo código, para CachyOS y Arch, Debian y Ubuntu, Fedora y la Steam
+  Deck, primero como Flatpak. Primero llega Remote Play y después el visor de capturadora; RTX
+  Video y las mejoras de imagen de AMD siguen siendo solo de Windows. Todavía no hay versión
+  para Linux.
 
 ## Hecho para GTA VI
 
