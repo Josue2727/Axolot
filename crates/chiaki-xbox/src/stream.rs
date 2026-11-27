@@ -1577,7 +1577,7 @@ mod pruebas {
         let captura = Captura::default();
         let suscriptor = tracing_subscriber::fmt()
             .with_writer(captura.clone())
-            .with_env_filter(format!("trace,{}", crate::LOG_TOPE))
+            .with_env_filter(format!("trace,{}", crate::LOG_TOPE.join(",")))
             .with_ansi(false)
             .finish();
         let resumen = tracing::subscriber::with_default(suscriptor, || {
@@ -1659,7 +1659,9 @@ mod pruebas {
         ] {
             assert!(log.contains(paso), "falta «{paso}» en el log:\n{log}");
         }
-        // …y nunca tokens, ids, direcciones ni credenciales ICE.
+        // …y nunca tokens, ids, direcciones ni credenciales ICE, ni siquiera en `trace` (la
+        // vibración es de lo poco que va ahí).
+        assert!(log.contains("TRACE chiaki_xbox::stream: xbox: vibration"), "{log}");
         let ice_pwd = oferta.json()["sdp"]
             .as_str()
             .unwrap()

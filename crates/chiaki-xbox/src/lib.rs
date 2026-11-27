@@ -167,7 +167,13 @@ pub(crate) fn id_nuevo() -> String {
     )
 }
 
-/// Directiva de `tracing` que la app agrega cuando el log va hasta `trace` (con `RUST_LOG`): el
-/// ICE de str0m (crate `is`) escribe ahí sus credenciales y las direcciones IP sin taparlas.
-/// Hasta `debug` las tapa la feature `pii` de str0m.
-pub const LOG_TOPE: &str = "is=debug";
+/// Directivas de `tracing` que la app agrega cuando el log va hasta `trace` (con `RUST_LOG`):
+/// str0m y su ICE (crate `is`) escriben ahí cada paquete con las direcciones IP y las
+/// credenciales ICE sin taparlas. Hasta `debug` las tapa la feature `pii` de str0m.
+pub const LOG_TOPE: [&str; 5] = [
+    "is=debug",
+    "str0m=debug",
+    "str0m_proto=debug",
+    "sctp_proto=debug",
+    "dimpl=debug",
+];
