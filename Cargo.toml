@@ -14,6 +14,7 @@ members = [
     "crates/chiaki-cli",
     "crates/chiaki-plus",
     "crates/chiaki-captura",
+    "crates/chiaki-i18n",
 ]
 
 [workspace.package]
@@ -29,6 +30,7 @@ chiaki-media = { path = "crates/chiaki-media" }
 chiaki-render = { path = "crates/chiaki-render" }
 chiaki-input = { path = "crates/chiaki-input" }
 chiaki-settings = { path = "crates/chiaki-settings" }
+chiaki-i18n = { path = "crates/chiaki-i18n" }
 chiaki-steam = { path = "crates/chiaki-steam" }
 chiaki-virtualcam = { path = "crates/chiaki-virtualcam" }
 chiaki-ui = { path = "crates/chiaki-ui" }

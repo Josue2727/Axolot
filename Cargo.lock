@@ -1042,11 +1042,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "chiaki-amf"
+version = "1.11.4"
+dependencies = [
+ "libloading",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "chiaki-app"
 version = "1.11.4"
 dependencies = [
  "chiaki-captura",
  "chiaki-core",
+ "chiaki-i18n",
  "chiaki-input",
  "chiaki-media",
  "chiaki-plus",
@@ -1069,6 +1078,7 @@ name = "chiaki-captura"
 version = "1.11.4"
 dependencies = [
  "chiaki-core",
+ "chiaki-i18n",
  "chiaki-input",
  "chiaki-plus",
  "chiaki-settings",
@@ -1123,6 +1133,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "chiaki-i18n"
+version = "1.11.4"
+dependencies = [
+ "toml 0.8.23",
+ "windows 0.58.0",
+]
+
+[[package]]
 name = "chiaki-input"
 version = "1.11.4"
 dependencies = [
@@ -1160,6 +1178,7 @@ version = "1.11.4"
 dependencies = [
  "base64",
  "chiaki-core",
+ "chiaki-i18n",
  "chiaki-settings",
  "cpal",
  "rand 0.8.8",
@@ -1232,6 +1251,7 @@ name = "chiaki-ui"
 version = "1.11.4"
 dependencies = [
  "chiaki-core",
+ "chiaki-i18n",
  "chiaki-input",
  "chiaki-media",
  "chiaki-plus",

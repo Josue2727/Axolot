@@ -1,0 +1,7 @@
+# Axolot: español de Latinoamérica (México, Guatemala y demás). Debe tener todas las claves de
+# en.toml. Usa «control» (no «mando»), «video» (no «vídeo») y «computadora» (no «ordenador»).
+# Deja los {marcadores} como están. Ver docs/TRANSLATING.md.
+
+[language]
+name = "Español (Latinoamérica)"
+auto = "Automático (idioma de Windows)"
