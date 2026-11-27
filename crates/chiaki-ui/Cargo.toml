@@ -46,6 +46,10 @@ gpui = { version = "0.2.2", features = ["test-support"] }
 resvg = { version = "0.45", default-features = false }
 png = "0.17"
 
+# Extra: el ejemplo `medir_arranque` mide cuánto tarda buscar la capturadora (sin abrirla).
+[target.'cfg(windows)'.dev-dependencies]
+chiaki-captura.workspace = true
+
 [[bin]]
 name = "chiaki-ui"
 path = "src/bin/chiaki_ui.rs"
