@@ -83,6 +83,8 @@ pub struct AppShell {
 
 impl AppShell {
     pub fn new(backend: Backend, cx: &mut Context<Self>) -> Self {
+        // Extra: temas de la comunidad (antes de elegir el tema guardado, que puede ser uno).
+        let temas = crate::theme::cargar_comunidad();
         {
             let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
             crate::theme::usar(&s.plus_tema());
@@ -116,7 +118,7 @@ impl AppShell {
                 .then_some(0)
         };
 
-        Self {
+        let mut shell = Self {
             backend,
             route: initial_route,
             transition: None,
@@ -130,7 +132,10 @@ impl AppShell {
             home_search: String::new(),
             home_search_focus: cx.focus_handle(),
             bienvenida,
-        }
+        };
+        // Extra: aviso (sin bloquear) si algún tema de la comunidad no se cargó entero.
+        crate::temas_comunidad::avisar(&mut shell, &temas, cx);
+        shell
     }
 
     // -- Navigation ---------------------------------------------------------
@@ -504,9 +509,10 @@ impl Render for AppShell {
                     .flex_1()
                     .overflow_hidden()
                     .when_some(
+                        // Extra: el fondo elegido, o el del tema (ver `fondos::imagen`).
                         matches!(self.route, Route::Home)
-                            .then(crate::fondos::actual)
-                            .and_then(|f| Some((f.ruta?, f.opacidad))),
+                            .then(crate::fondos::imagen)
+                            .flatten(),
                         |el, (ruta, opacidad)| {
                         // Das Artwork gehört zur Home-Landing (Prototyp) —
                         // auf Arbeitsseiten (Settings etc.) bleibt der
@@ -571,13 +577,17 @@ impl AppShell {
                     .px(px(theme::SP_3))
                     .h(px(40.0))
                     .rounded(px(theme::RADIUS_MD))
-                    .text_color(if active { theme::text_primary() } else { theme::text_secondary() })
+                    // Extra: la sección activa va sobre el acento, con su color de texto (y sin
+                    // cambiar al pasar el ratón, que la dejaría sobre `surface2`).
+                    .text_color(if active { theme::accent_text() } else { theme::text_secondary() })
                     .cursor_pointer()
-                    .hover(|s| s.bg(theme::surface2()).text_color(theme::text_primary()))
+                    .when(!active, |el| {
+                        el.hover(|s| s.bg(theme::surface2()).text_color(theme::text_primary()))
+                    })
                     .child(icons::icon(
                         icon,
                         18.0,
-                        if active { theme::accent_soft() } else { theme::text_secondary() },
+                        if active { theme::accent_text() } else { theme::text_secondary() },
                     ))
                     .child(
                         div()

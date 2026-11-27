@@ -316,7 +316,7 @@ fn paso_estilo(cx: &mut Context<AppShell>) -> gpui::AnyElement {
                                 26.0,
                             ))
                             .child(muestra(p))
-                            .child(texto(chiaki_i18n::t(p.nombre))),
+                            .child(texto(p.nombre_visible())),
                         cx,
                         move |shell, cx| elegir_tema(shell, id, cx),
                     )
@@ -478,7 +478,7 @@ fn paso_listo(shell: &AppShell) -> gpui::AnyElement {
         .child(linea(t!("welcome.summary_language", name = idioma)))
         .child(linea(t!(
             "welcome.summary_theme",
-            name = chiaki_i18n::t(theme::actual().nombre)
+            name = theme::actual().nombre_visible()
         )))
         .child(linea(t!(
             "welcome.summary_open",

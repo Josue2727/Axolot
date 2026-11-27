@@ -34,7 +34,7 @@ pub(crate) fn variant_colors(variant: ButtonVariant, disabled: bool) -> (Hsla, H
         return (theme::surface2(), theme::text_disabled(), theme::HAIRLINE);
     }
     match variant {
-        ButtonVariant::Primary => (theme::accent(), gpui::black(), gpui::black().opacity(0.2)),
+        ButtonVariant::Primary => (theme::accent(), theme::accent_text(), gpui::black().opacity(0.2)),
         ButtonVariant::Ghost => (gpui::transparent_black(), theme::text_primary(), theme::HAIRLINE),
         ButtonVariant::Danger => (theme::danger(), gpui::black(), gpui::black().opacity(0.2)),
     }
