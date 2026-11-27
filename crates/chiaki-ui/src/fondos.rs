@@ -1,9 +1,12 @@
 //! Fondo de la pantalla de inicio (Ajustes → Extras → Apariencia → Fondo de inicio).
 //!
 //! Como los temas: la elección vive en un atómico y se lee al dibujar, así que cambia al
-//! instante. Las imágenes van incrustadas en el exe (ver [`crate::icons::IMAGES`]).
+//! instante. Las imágenes van incrustadas en el exe (ver [`crate::icons::IMAGES`]), salvo la de
+//! un tema de la comunidad, que se lee de su carpeta (ver [`imagen`]).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+use chiaki_settings::temas::Tema;
 
 use crate::icons::image_paths;
 
@@ -13,15 +16,25 @@ pub struct Fondo {
     pub id: &'static str,
     /// Clave de traducción del nombre.
     pub nombre: &'static str,
-    /// Imagen incrustada, o `None` para «sin fondo».
+    /// Imagen incrustada, o `None` para «sin fondo» y para [`SEGUN_TEMA`].
     pub ruta: Option<&'static str>,
     /// Opacidad sobre el color de fondo del tema: las escenas van más tenues que el
     /// swoosh (ya desenfocado) para que el texto de Inicio se siga leyendo.
     pub opacidad: f32,
 }
 
+/// «Según el tema»: la imagen del tema si trae una (los de la comunidad pueden), y si no, el
+/// swoosh de siempre. Es el de entrada, así que con los temas integrados nada cambia.
+pub const SEGUN_TEMA: &str = "tema";
+
 /// Todos los fondos; el primero es el de entrada.
 pub static FONDOS: &[Fondo] = &[
+    Fondo {
+        id: SEGUN_TEMA,
+        nombre: "settings.extras.background_theme",
+        ruta: None,
+        opacidad: 0.6,
+    },
     Fondo {
         id: "swoosh",
         nombre: "settings.extras.background_swoosh",
@@ -85,6 +98,26 @@ pub fn usar(id: &str) {
     ACTUAL.store(i, Ordering::Relaxed);
 }
 
+/// La imagen de Inicio y su opacidad, o `None` sin fondo.
+pub fn imagen() -> Option<(gpui::ImageSource, f32)> {
+    imagen_con(
+        actual(),
+        chiaki_settings::temas::buscar(crate::theme::actual().id),
+    )
+}
+
+/// La imagen del fondo `f` con el tema `tema`.
+fn imagen_con(f: &Fondo, tema: &Tema) -> Option<(gpui::ImageSource, f32)> {
+    if f.id != SEGUN_TEMA {
+        return Some((f.ruta?.into(), f.opacidad));
+    }
+    if let Some(ruta) = tema.comunidad.as_ref().and_then(|c| c.fondo) {
+        return Some((ruta.into(), f.opacidad));
+    }
+    let swoosh = FONDOS.iter().find(|f| f.id == "swoosh")?;
+    Some((swoosh.ruta?.into(), swoosh.opacidad))
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
@@ -115,13 +148,64 @@ mod pruebas {
 
     #[test]
     fn elegir_fondo() {
+        let incrustada = |i: Option<(gpui::ImageSource, f32)>| match i {
+            Some((gpui::ImageSource::Resource(gpui::Resource::Embedded(r)), _)) => {
+                Some(r.to_string())
+            }
+            _ => None,
+        };
         usar("neon");
         assert_eq!(actual().id, "neon");
+        assert_eq!(
+            incrustada(imagen()).as_deref(),
+            Some(image_paths::FONDO_NEON)
+        );
         usar("ninguno");
         assert!(actual().ruta.is_none());
+        assert!(imagen().is_none());
         usar("no-existe");
-        assert_eq!(actual().id, "swoosh");
+        assert_eq!(actual().id, SEGUN_TEMA);
         usar("");
+        assert_eq!(actual().id, SEGUN_TEMA);
+        // Los temas integrados no traen imagen: queda el swoosh de siempre.
+        assert_eq!(
+            incrustada(imagen()).as_deref(),
+            Some(image_paths::BG_SWOOSH)
+        );
+        usar("swoosh");
         assert_eq!(actual().id, "swoosh");
+    }
+
+    /// Con «Según el tema», la imagen de un tema de la comunidad (la carga y sus comprobaciones
+    /// se prueban en `chiaki_settings::temas::comunidad`).
+    #[test]
+    fn fondo_de_un_tema_de_la_comunidad() {
+        use chiaki_settings::temas::{buscar, Comunidad};
+        let ruta = std::env::temp_dir().join("axolot-temas").join("cielo.png");
+        let fijo = |r: std::path::PathBuf| &*Box::leak(r.into_boxed_path());
+        let tema: &'static Tema = Box::leak(Box::new(Tema {
+            id: "prueba_fondo",
+            nombre: "Prueba",
+            comunidad: Some(Comunidad {
+                autor: "",
+                archivo: fijo(ruta.with_file_name("prueba.toml")),
+                fondo: Some(fijo(ruta.clone())),
+            }),
+            ..*buscar("vice")
+        }));
+        match imagen_con(&FONDOS[0], tema) {
+            Some((gpui::ImageSource::Resource(gpui::Resource::Path(p)), o)) => {
+                assert_eq!(&*p, ruta.as_path());
+                assert!((o - 0.6).abs() < 1e-6);
+            }
+            _ => panic!("debía ser la imagen del tema"),
+        }
+        // Con otro fondo elegido, el del tema no cuenta.
+        assert!(imagen_con(FONDOS.iter().find(|f| f.id == "ninguno").unwrap(), tema).is_none());
+        // Sin imagen propia, el swoosh.
+        assert_eq!(
+            imagen_con(&FONDOS[0], buscar("vice")).map(|(_, o)| o),
+            Some(0.7)
+        );
     }
 }
