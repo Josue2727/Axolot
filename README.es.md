@@ -48,7 +48,7 @@ oficial (ver [Aviso legal](#aviso-legal)).
 |---|---|
 | **Visor de capturadora** | Muestra una capturadora HDMI por USB en una ventana con muy poco retraso, con menú rápido (Tab, o Select + RB en el control). El menú, los avisos y las estadísticas solo los ves tú: nunca salen en OBS ni en Discord. |
 | **Fluidez AMD (F6)** | Con tarjetas AMD Radeon, AMD FRC agrega imágenes intermedias en el visor de capturadora: los juegos a 30 fps se ven como a 60, y los de 60 como a 120. Cuesta medio fotograma de retraso y viene apagada. |
-| **Imagen más nítida y fiel** | En Remote Play, las Radeon pueden ampliar el stream con AMD VideoSR, y las NVIDIA RTX con NVIDIA VSR. El visor de capturadora tiene nitidez AMD FidelityFX CAS (F5). Los dos visores ubican bien el color y escalan suave. |
+| **Imagen más nítida y fiel** | En una pantalla 1440p o 4K, las Radeon pueden ampliar el stream con AMD VideoSR, y las GeForce RTX pueden ampliar Remote Play y la capturadora con **NVIDIA RTX Video Super Resolution** (F7 en el visor) y pasarlos a HDR con **RTX Video HDR** (F8), solo con el driver. El visor de capturadora tiene nitidez AMD FidelityFX CAS (F5). Los dos visores ubican bien el color y escalan suave. Ver [docs/NVIDIA.es.md](docs/NVIDIA.es.md). |
 | **Modo control** | Mientras ves la capturadora, el control de tu PC llega a la consola por Remote Play con el video apagado. |
 | **Clips y grabación** | F9 guarda los últimos 15 s a 5 min, y puedes grabar la partida entera. Cada clip y cada reacción marcan un capítulo en la grabación. Todo esto es opcional y necesita OBS. |
 | **Versiones para redes** | Cada clip puede salir también en vertical 1080×1920 para TikTok, Reels y Shorts, en versión para YouTube y con subtítulos locales con whisper.cpp. Viene apagado. |
@@ -179,7 +179,10 @@ un hub ni a los puertos del frente.
 - Empieza con **1080p, 60 fps, HEVC**. Si la imagen se rompe, baja primero la tasa de bits y
   después la resolución.
 - La opción «Nitidez del video (estilo FSR)» de Extras casi no gasta tarjeta gráfica.
-- ¿Juegas a 1080p en una pantalla más grande con una Radeon? Activa **Ajustes → Video → AMD VideoSR**.
+- ¿Juegas a 1080p en una pantalla más grande? La PS5 transmite como mucho a 1080p, así que se amplía
+  en la PC: con una Radeon, **Ajustes → Video → AMD VideoSR**; con una GeForce RTX, **Ajustes →
+  Video → NVIDIA RTX Video Super Resolution** (y RTX Video HDR en una pantalla HDR). Ver
+  [docs/NVIDIA.es.md](docs/NVIDIA.es.md).
 
 **Teclas del visor de capturadora**
 
@@ -191,6 +194,7 @@ un hub ni a los puertos del frente.
 | F3 | Modo limpio (sin avisos) | F12 / Select + LB | Captura de pantalla, copiada para Discord |
 | F4 | Estadísticas privadas | M, + / − | Silenciar, volumen |
 | F5 | Nitidez AMD CAS | Ctrl + Q | Salir |
+| F7 | NVIDIA RTX Video (ampliar) | F8 | NVIDIA RTX Video HDR |
 
 **Grabar sin llenar el disco**
 - De entrada solo se guardan clips, que viven en memoria hasta que presionas F9.
@@ -257,7 +261,9 @@ log de `data\log` ayuda muchísimo. ¡Gracias por probarlo!
   (en pruebas). La licencia está en `crates/chiaki-xbox/LICENSE-greenlight`.
 - **AMD**: FidelityFX CAS (MIT, con su aviso en los shaders) y el runtime AMF del driver
   Adrenalin (cabeceras MIT).
-- **NVIDIA**: RTX Video Super Resolution, heredado de chiaki-rust.
+- **NVIDIA**: RTX Video Super Resolution y RTX Video HDR con el driver (la extensión del
+  procesador de video de Direct3D 11 que también usan VLC, mpv y Chrome); NVIDIA VSR con Maxine,
+  heredado de chiaki-rust.
 - [OBS Studio](https://obsproject.com/) y obs-websocket, [FFmpeg](https://ffmpeg.org/),
   [SDL](https://libsdl.org/), [Opus](https://opus-codec.org/) y
   [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (no se incluye).
