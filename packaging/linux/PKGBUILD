@@ -3,7 +3,7 @@
 # un tarball del repo (`git archive --prefix=axolot-$pkgver/ -o axolot-$pkgver.tar.gz HEAD`), o
 # se publica en un repositorio pacman propio.
 pkgname=axolot
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc='Remote Play for PS5 and PS4, written in Rust'
 arch=('x86_64')
