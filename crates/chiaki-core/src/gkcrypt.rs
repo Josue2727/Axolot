@@ -258,12 +258,10 @@ mod clmul {
     pub(super) fn ghash(h: &[u8; 16], y: [u8; 16], data: &[u8]) -> [u8; 16] {
         let h = load(h);
         let mut y = load(&y);
-        let mut blocks = data.chunks_exact(16);
-        for b in &mut blocks {
-            let b: &[u8; 16] = b.try_into().expect("16-byte chunk");
+        let (blocks, rest) = data.as_chunks::<16>();
+        for b in blocks {
             y = gfmul(_mm_xor_si128(y, load(b)), h);
         }
-        let rest = blocks.remainder();
         if !rest.is_empty() {
             let mut b = [0u8; 16];
             b[..rest.len()].copy_from_slice(rest);
@@ -1003,7 +1001,7 @@ mod tests {
     #[test]
     fn ghash_matches_bit_by_bit() {
         use rand::{Rng, RngCore, SeedableRng};
-        let mut rng = rand::rngs::StdRng::seed_from_u64(0x6d61_63);
+        let mut rng = rand::rngs::StdRng::seed_from_u64(0x4d41_4321);
         let mut data = vec![0u8; 1600];
         for len in (0..=96).chain([1024, 1439, 1440, 1441, 1600]) {
             for _ in 0..8 {
