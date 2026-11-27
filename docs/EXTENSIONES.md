@@ -1,0 +1,369 @@
+# Extensiones de Axolot: borrador de diseño
+
+> **Estado: propuesta para decidir. No hay nada implementado.** Este documento compara opciones,
+> recomienda una y deja las decisiones abiertas al final. Fecha: noviembre de 2026.
+
+## 1. Objetivo
+
+Que la comunidad pueda personalizar Axolot por completo sin recompilarlo, «tipo calagopus»:
+
+- **Temas** (ya hechos como datos: `docs/TEMAS.md`).
+- **Extensiones con lógica**: reaccionar a lo que pasa en la app, añadir comandos, ajustes y
+  datos en el HUD, y conectarse con otros servicios.
+
+Todo esto sin poner en riesgo lo que hace a Axolot sensible: tokens de PSN y Xbox, claves de
+registro de las consolas, el PIN y la clave de OBS. Además, nada de esto puede añadir latencia
+al stream.
+
+## 2. Qué se estudió
+
+### Calagopus (el modelo que se pidió)
+
+Calagopus es un panel de servidores de juegos, una reescritura de Pterodactyl. El backend está en
+Rust (Axum) y el frontend en React (Mantine); licencia MIT.
+Fuentes: <https://calagopus.pages.dev/docs/about/what-is-calagopus>,
+<https://github.com/calagopus/panel>.
+
+- **Lenguaje.** Una extensión tiene dos partes:
+  - Backend en Rust: un crate que implementa el trait `Extension`, con `initialize`,
+    `initialize_router`, `initialize_permissions`, `check_for_updates` y `process_call`.
+  - Frontend en TypeScript/React: una clase `Extension` con `initialize` e
+    `initializeMantineTheme`.
+  - Opcionalmente, migraciones SQL.
+- **Empaquetado.** Un archivo `.c7s.zip` con `Metadata.toml`, que lleva `package_name`, `name` y
+  `panel_version`.
+- **Instalación.** Se sube desde el panel o se copia a `./build/extensions` y se reinicia. Solo
+  funciona con la imagen Docker «heavy», que incluye el toolchain de Rust, Node y pnpm, porque
+  **instalar recompila el panel entero**.
+- **Permisos.** No hay sandbox: la extensión es código nativo dentro del binario, con todos los
+  privilegios. Sus «permisos» son de usuarios del panel; la propia documentación dice que la
+  comprobación de la interfaz «is a UX layer, not a security layer».
+- **Cómo inyecta la interfaz.**
+  - Slots en páginas existentes: `extensionRegistry.pages….appendComponent` y
+    `prependComponent`, ordenados con clases `order-<n>`.
+  - Rutas nuevas con `enterRoutes` (`addServerRoute`, `addAdminRoute`…).
+  - Interceptores de rutas y una tarjeta con página de configuración.
+- **Temas.** No tiene un formato aparte: un tema es una extensión de frontend que devuelve un
+  `MantineThemeOverride` y CSS.
+- **Catálogo.** No hay catálogo oficial ni firmas. Las extensiones de pago se venden fuera, por
+  ejemplo en BuiltByBit.
+
+**Conclusión.** De Calagopus vale copiar la *experiencia*:
+- un paquete único por extensión;
+- una tarjeta con página de configuración;
+- slots en pantallas existentes;
+- avisos de actualización.
+
+Su *mecanismo* no sirve para una app de escritorio. Exige toolchain y recompilar, y la extensión
+tiene confianza total.
+
+### Zed (Rust y gpui, como Axolot)
+
+- **Formato.** Las extensiones son componentes Wasm (`wasm32-wasip2`) contra un mundo WIT
+  versionado (`zed:extension`, carpetas `since_vX`), con `extension.toml` como manifiesto.
+- **Runtime.** Corren en wasmtime con *epoch interruption*.
+- **Capacidades.** El usuario las concede en su configuración: `process:exec`, `download_file` o
+  `npm:install`, con comodines.
+- **Temas.** Son JSON con esquema, sin código.
+- **Catálogo.** Es un repo con un submódulo por extensión, con revisión humana. No hay firmas
+  documentadas.
+- **Licencia.** La API (`zed_extension_api`) es Apache-2.0, aunque Zed es GPL-3.0.
+
+Fuentes: <https://zed.dev/docs/extensions/developing-extensions>,
+<https://zed.dev/docs/extensions/capabilities>,
+<https://zed.dev/docs/extensions/publishing/publishing-guide>.
+
+### Decky Loader (el ejemplo gamer)
+
+- **Arquitectura.** El backend es Python y el frontend React inyectado en el cliente de Steam
+  por el puerto de depuración de CEF.
+- **Privilegios.** El servicio corre como root. Los plugins sin el flag `root` bajan al usuario
+  normal, pero sin más aislamiento.
+- **Tienda.** Es un repo con PR por plugin y pruebas en SteamOS. El propio README avisa de no
+  instalar plugins de fuentes no fiables. Licencia GPL-2.0.
+
+Fuente: <https://github.com/SteamDeckHomebrew/decky-loader>.
+
+**Lección:** una tienda con revisión no basta si el plugin puede hacer cualquier cosa.
+
+### Serein (precedente propio)
+
+Extensiones Wasm con ABI v1 propio. Están en `D:\Herramientas\serein-extensiones`, con licencia
+MIT, y Serein es MIT OR Apache-2.0.
+
+- **Manifiesto.** Lleva `id`, `version`, `kind` (tema o plugin), `capabilities` y `actions`.
+- **Paquete `.serein-extension`.** Es un JSON con el manifiesto y los bytes del Wasm, con la
+  licencia en una sección personalizada (custom section).
+- **Catálogo.** `catalog.json` lleva el SHA-256, el tamaño y una URL fijada a un commit; el
+  cliente verifica el hash antes de instalar.
+- **Runtime.** wasmi, con fuel de 10 M y 16 MiB de memoria.
+- **Lecciones medidas.**
+  - wasmi cobra al entrar todo el código en línea recta, incluidas las ramas que no se
+    ejecutan: hay que separar con `#[inline(never)]`/`#[cold]`.
+  - `serde_json` y `format!` son muy caros, y hubo que escribir un lector JSON propio.
+  - `opt-level = "s"` es lo mejor.
+
+**Aviso aparte.** `crates/extensions` de Serein fija `wasmi = "=2.0.0"`, y las versiones 2.0.0 a
+2.0.2 están retiradas (yanked): la 2.0.3 es la única 2.x vigente. Las correcciones de 2.0.2 y
+2.0.3 son de seguridad de memoria (`call_indirect`, un use-after-free y SIMD). Conviene
+actualizar Serein a la 2.0.3.
+
+## 3. Opciones de runtime
+
+Datos de crates.io, docs.rs y los repos oficiales a 27 de noviembre de 2026.
+
+| Opción | Versión y licencia | Aislamiento | Límites | Pros | Contras |
+|---|---|---|---|---|---|
+| **A. wasmtime + component model (WIT)** | 51.0.0 (una versión al mes; LTS cada 12, con 2 años de soporte: 36 y 48); Apache-2.0 WITH LLVM-exception | Real: la extensión solo ve lo que importa el mundo WIT | *Epoch interruption* (barato) o fuel; `ResourceLimiter`/`StoreLimits` para memoria | Interfaz tipada y versionada con bindings automáticos (wit-bindgen); varios lenguajes (Rust, JS, Python, Go); código compilado (rápido, sin trucos de fuel); es lo que usa Zed; Windows x64 en tier 1 | Binario de varios MB más y más tiempo de compilación (Cranelift); hay que seguir las versiones LTS |
+| **B. wasmi + fuel (como Serein)** | 2.0.3; MIT/Apache-2.0 | Real (intérprete) | Fuel determinista y `StoreLimits` | Pequeño, sin JIT y ya conocido; el fuel es reproducible | Sin component model (issue #897: «not planned nor unplanned»), así que hay que mantener un ABI propio; autores obligados a optimizar para el fuel (lecciones de Serein); lento con lógica pesada; fallos de memoria recientes en 2.0.x |
+| **C. Extism** | 1.41.0 host, 1.4.1 PDK; BSD-3-Clause | Real (usa wasmtime 49 por debajo) | `timeout_ms`, fuel, `memory.max_pages`, `allowed_hosts` | Muy fácil; PDK para muchos lenguajes; HTTP ya resuelto | ABI propio en lugar de WIT; arrastra wasmtime igual; `allowed_hosts: null` permite **todos** los hosts (trampa fácil); una dependencia más entre la app y wasmtime |
+| **D. Lua con mlua (Luau)** | 0.12.3; MIT | Parcial: `Lua::sandbox` e interrupciones solo con Luau | `set_memory_limit`, `set_interrupt` | Lenguaje conocido en el mundo gamer (Roblox, WoW); sin compilar, se edita y se recarga | Compila C (vendored); el README avisa de que no da «absolute safety»; sin tipos en la interfaz; más superficie que Wasm |
+| **E. Librerías dinámicas** (libloading 0.9.1 ISC, abi_stable 0.11.3 inactivo desde 2023) | — | Ninguno | Ninguno | Velocidad nativa | El ABI de Rust no es estable; el plugin puede leer los tokens; un fallo tumba la app. **Descartada** |
+| **F. Proceso aparte (IPC)** | — | Por proceso, más el aislamiento del sistema | Límites del sistema operativo | Lo más claro en licencias (la FSF considera programas separados los que se comunican por fork/exec); un fallo no tumba la app | Más pesado; hay que distribuir el runtime o exigir ejecutables; difícil de hacer multiplataforma sin un sandbox de verdad |
+
+## 4. Recomendación
+
+**Dos niveles y un solo formato de paquete:**
+
+1. **Contenido declarativo, sin código**: temas (los `.toml` de hoy), fondos, traducciones,
+   páginas de ajustes y widgets de HUD descritos en TOML. Cubre la mayoría de las
+   personalizaciones sin ningún riesgo de ejecución.
+2. **Lógica en Wasm con wasmtime y el component model**: un mundo WIT `axolot:extension` con la
+   versión en el paquete. Se fija a una versión LTS de wasmtime (hoy la 48) y se actualiza solo
+   dentro de la LTS. Sin WASI de archivos ni de red: todo lo que la extensión puede tocar lo da
+   Axolot como funciones del mundo WIT, y solo si el usuario concedió esa capacidad.
+
+Por qué wasmtime y no wasmi, aunque wasmi ya se conoce de Serein:
+
+- Con WIT, la interfaz es la frontera de seguridad. Un secreto que no está en el mundo WIT no se
+  puede pedir, y una prueba puede comprobarlo leyendo el `.wit`.
+- Los autores escriben Rust normal, sin `#[inline(never)]` ni lectores JSON hechos a mano, y
+  pueden usar otros lenguajes.
+- El presupuesto de CPU se mide en tiempo (epochs), no en instrucciones, que es lo que importa
+  para no estorbar al stream.
+
+Si el tamaño del binario o el tiempo de compilación resultan inaceptables al medirlos en la fase
+2, el plan B es wasmi con un ABI propio pequeño, reutilizando lo aprendido en Serein. El mundo WIT
+seguiría siendo la especificación, con bindings escritos a mano.
+
+## 5. Qué podría hacer una extensión
+
+Cada capacidad la pide el manifiesto, se ve antes de instalar y el usuario la concede o no.
+
+| Capacidad | Qué permite | Datos que recibe |
+|---|---|---|
+| `eventos.sesion` | Reaccionar a sesión iniciada y terminada | Tipo de consola (PS5/PS4/Xbox/capturadora), su nombre visible, el juego si se conoce y la duración |
+| `eventos.consola` | Cambios de estado (lista, reposo, apagada) | Nombre visible y estado |
+| `eventos.grabacion` | Clip guardado, grabación iniciada y parada, momento marcado | Nombre del archivo, duración y juego; **no** el contenido |
+| `menu.stream` | Añadir comandos al menú del stream | — (la extensión recibe la llamada cuando se elige) |
+| `ajustes` | Una página de ajustes declarativa: interruptor, lista, texto, número, botón | Sus propios valores |
+| `hud` | Widgets declarativos en el HUD: texto, valor, icono, barra, en una zona fija | — (la extensión publica valores; Axolot los dibuja) |
+| `notificar` | Avisos (toasts) de Axolot | — |
+| `red` con `hosts = [...]` | HTTPS a los hosts declarados, por ejemplo un webhook de Discord o de un servidor propio | Solo las respuestas de esos hosts |
+| `discord.presencia` | Cambiar el texto de la presencia de Discord que ya pone Axolot | — |
+| `almacen` | Guardar datos propios (clave y valor, hasta 1 MiB) | Solo lo suyo |
+| `portapapeles` | Escribir en el portapapeles | — |
+| `abrir_url` | Abrir una URL en el navegador, con confirmación del usuario | — |
+| `temas` | Incluir temas (sin código) | — |
+
+**Lo que nunca podrá hacer**, porque no existe en el mundo WIT y la extensión no tiene WASI de
+archivos, red ni procesos:
+
+- Leer tokens de PSN o de Xbox, claves de registro (`rp_key`, `regist_key`), el PIN, la clave de
+  OBS WebSocket ni el ID de aplicación de Discord.
+- Leer `settings.ini`, perfiles, registros ni ningún archivo fuera de su `almacen`.
+- Recibir vídeo, audio ni micrófono.
+- Mandar entrada a la consola (mando o teclado). Así se evitan macros y trampas; en todo caso
+  sería una decisión aparte.
+- Ejecutar procesos, cargar librerías o abrir puertos.
+- Cambiar ajustes de Axolot que no sean los suyos.
+
+El host nunca serializa la estructura `Settings` hacia una extensión. Una prueba recorrerá el
+`.wit` y fallará si aparece algún tipo o función con datos de cuenta.
+
+### Esbozo del mundo WIT
+
+```wit
+package axolot:extension@0.1.0;
+
+interface tipos {
+    enum consola { ps5, ps4, xbox, capturadora }
+    record sesion { consola: consola, nombre: string, juego: option<string> }
+    variant evento {
+        sesion-iniciada(sesion),
+        sesion-terminada(tuple<sesion, u32>),        // segundos
+        consola-cambio(tuple<string, string>),       // nombre, estado
+        clip-guardado(tuple<string, u32>),           // archivo, segundos
+        grabacion(bool),
+    }
+}
+
+interface host {
+    use tipos.{evento};
+    notificar: func(titulo: string, texto: string);
+    guardar: func(clave: string, valor: list<u8>) -> result<_, string>;
+    leer: func(clave: string) -> option<list<u8>>;
+    http-post: func(url: string, cuerpo: list<u8>, tipo: string) -> result<u16, string>;
+    hud-valor: func(widget: string, valor: string);
+}
+
+world extension {
+    import host;
+    export al-evento: func(e: tipos.evento);
+    export al-comando: func(id: string);
+    export al-cambiar-ajuste: func(clave: string, valor: string);
+}
+```
+
+### Manifiesto (`extension.toml`)
+
+```toml
+formato = 1
+id = "aviso-webhook"
+nombre = "Aviso por webhook"
+version = "0.1.0"
+autor = "Nombre del autor"
+licencia = "MIT"
+fuente = "https://example.com/repositorio"
+axolot = ">=1.1"
+mundo = "axolot:extension@0.1.0"
+capacidades = ["eventos.sesion", "eventos.grabacion", "ajustes"]
+
+[red]
+hosts = ["discord.com"]
+
+[[ajustes]]
+clave = "url"
+tipo = "texto"
+nombre = "URL del webhook"
+
+[[menu]]
+id = "probar"
+nombre = "Probar el webhook"
+```
+
+Los textos del manifiesto pueden ir en los siete idiomas con tablas `[nombre.en]`… o con un
+`locales/` dentro del paquete.
+
+## 6. Límites de CPU y memoria
+
+- **Fuera del camino caliente.** Las extensiones corren en un hilo propio, con prioridad baja.
+  El hilo de la interfaz y los de vídeo y audio solo dejan eventos en una cola acotada (64; si se
+  llena, se descartan los más viejos y se cuenta). Nunca esperan a una extensión.
+- **CPU.** Se usa *epoch interruption*, con un tick cada 10 ms. Cada llamada tiene su plazo:
+  100 ms para un evento y 1 s para un comando o un ajuste.
+- **Si se pasa del plazo.** La llamada se corta (trap). Tras 3 cortes en 10 minutos, la extensión
+  se desactiva y Axolot avisa.
+- **Memoria.** `StoreLimits` limita cada extensión a 32 MiB de memoria lineal, una instancia,
+  10 000 elementos de tabla y un paquete de hasta 8 MiB.
+- **Red.** HTTPS a los hosts del manifiesto, con un máximo de 10 peticiones por minuto y
+  respuestas de hasta 256 KiB. Se hace con el `ureq` que ya usa Axolot, desde el host y nunca
+  desde el Wasm.
+- **Almacén.** Hasta 1 MiB por extensión, en `data/extensiones/<id>/almacen`.
+- **Arranque.** El Wasm se compila una vez y se guarda en caché (`.cwasm`) junto a la versión de
+  wasmtime, para que abrir Axolot no tarde más.
+
+## 7. Instalación y actualización
+
+- **Paquete.** Un `.axolot-ext` (un ZIP) con `extension.toml`, y opcionalmente `extension.wasm`,
+  `temas/*.toml`, `locales/`, `icono.png` y `LICENSE`. Un paquete solo con temas no lleva código.
+- **Dónde se instala.** En `data/extensiones/<id>/<versión>/`. La versión anterior se guarda para
+  volver atrás.
+- **Ajustes → Extensiones.** Una lista con activar y desactivar, desinstalar, «Instalar desde
+  archivo», el catálogo y la página de ajustes de cada una, como la tarjeta de Calagopus.
+- **Consentimiento.** Antes de instalar se muestran las capacidades y los hosts. Si una
+  actualización pide capacidades nuevas, se vuelve a preguntar.
+- **Actualizaciones.** Se buscan en el catálogo una vez al día como mucho, nunca durante un
+  stream. Se instalan con un clic, no en silencio.
+- **Modo seguro.** `axolot --sin-extensiones` arranca sin ninguna. Si la app se cierra mal dos
+  veces seguidas con extensiones activas, el siguiente arranque ofrece desactivarlas.
+
+## 8. Catálogo y confianza
+
+- **Repo.** Un repo propio, por ejemplo `Axolot-extensiones`, con el mismo esquema que el
+  catálogo de Serein.
+  - La fuente de cada extensión va en el repo o en un submódulo fijado.
+  - El CI la compila de forma reproducible, valida el manifiesto y la corre en el sandbox.
+  - `catalog.json` lleva el SHA-256, el tamaño y una URL fijada a un commit.
+- **Firma.**
+  - El `catalog.json` se firma con minisign (Ed25519).
+  - Axolot lleva la clave pública dentro y verifica con `minisign-verify` (0.3.0, MIT, sin
+    dependencias), como hace el actualizador de Tauri.
+  - Verificada la firma del catálogo, el hash de cada paquete basta.
+  - La clave privada vive fuera del CI público, en un secreto o en manos de Josue.
+- **Instalar desde archivo** se permite con un aviso claro de «sin verificar». El sandbox es el
+  mismo, así que el riesgo se limita a las capacidades que el usuario concede.
+- **Revisión.** Los PR al catálogo los revisa una persona: se comprueban las capacidades pedidas,
+  los hosts y la licencia, y que la fuente coincida con el paquete. `catalog.py` y `pack.py` de
+  Serein (MIT, código de Josue) sirven de punto de partida.
+
+## 9. Licencias
+
+Axolot es AGPL-3.0-only y es un fork de chiaki-rust, también AGPL; parte del código tiene otros
+titulares de derechos.
+
+- **Postura de la FSF.**
+  - Si el programa principal y el plugin «make function calls to each other and share data
+    structures», forman un único programa combinado, y el plugin debe tener una licencia
+    compatible con la GPL.
+  - Si se comunican como programas separados (fork/exec), no hace falta.
+  - Fuente: <https://www.gnu.org/licenses/gpl-faq.html#GPLPlugins>. La página respondió con un
+    límite de peticiones (429) en esta sesión: se cita su texto conocido.
+- **Un componente Wasm es un caso gris.** Corre en el mismo proceso, pero no comparte memoria:
+  los valores se copian a través de la ABI canónica de WIT.
+- **Lo habitual en proyectos copyleft:**
+  - Zed es GPL-3.0 y su `zed_extension_api` es Apache-2.0.
+  - Grafana es AGPL-3.0 y sus SDK de plugins son Apache-2.0.
+
+**Recomendación:**
+
+1. **SDK y WIT con licencia `MIT OR Apache-2.0`**: el crate `axolot-extension-api`, los `.wit`,
+   las plantillas y los ejemplos. Así cualquiera puede usar el SDK, y Apache-2.0 es compatible
+   con GPLv3 y AGPLv3.
+2. **El catálogo oficial solo acepta licencias compatibles con la GPL** (MIT, Apache-2.0,
+   BSD, MPL-2.0, GPL, AGPL…), con la fuente publicada. Así el catálogo queda a salvo sea cual sea
+   la interpretación del caso gris.
+3. **No prometer que se permiten extensiones privativas.** Una excepción explícita del §7 («se
+   permite cargar extensiones que solo usen la API de extensiones, sean cuales sean sus
+   licencias») solo pueden concederla los titulares de los derechos. Como chiaki-rust y Chiaki
+   tienen otros titulares, habría que consultarlo con un abogado antes. Esto no es asesoría
+   legal.
+4. Los temas son datos, no código. Basta con pedir que lleven una licencia para su arte (CC0,
+   CC BY…), como en Serein.
+
+## 10. Plan por fases
+
+Las estimaciones son de trabajo efectivo de un agente, más la revisión de Josue.
+
+| Fase | Qué | Estimación |
+|---|---|---|
+| 0 | Temas como datos, `accent_text`, 15 temas, temas de la comunidad (esta rama) | Hecha |
+| 1 | Paquete `.axolot-ext` sin código (temas, fondos, traducciones), Ajustes → Extensiones (lista, activar, desinstalar, instalar desde archivo) y diálogo de capacidades | 4–6 días |
+| 2 | Runtime wasmtime LTS, mundo WIT v0.1 (eventos de sesión, consola y grabación; notificar; almacén; ajustes declarativos), hilo propio, límites, modo seguro y caché `.cwasm`. SDK `axolot-extension-api` (MIT/Apache), una extensión de ejemplo y su documentación. Medir el tamaño del binario y el tiempo de compilación, y decidir el plan B si hace falta | 8–12 días |
+| 3 | Comandos en el menú del stream y widgets declarativos del HUD, sobre el diseño nuevo de esas pantallas | 4–6 días |
+| 4 | Capacidad `red` (hosts declarados) y `discord.presencia`, con un ejemplo de webhook de Discord para clips y sesiones | 3–5 días |
+| 5 | Catálogo firmado (minisign), CI del catálogo (reproducible), actualizaciones y revisión | 5–8 días |
+
+**Total**: entre 5 y 7 semanas. Cada fase se entrega por separado y se puede parar entre fases.
+
+**Riesgos:**
+- El tamaño y el tiempo de compilación de wasmtime (se mide en la fase 2).
+- Seguir las versiones LTS.
+- Errores en las funciones del host, que necesitan fuzzing de los límites.
+- Que los puntos de interfaz dependan del rediseño pendiente.
+- El port a Linux: wasmtime soporta Linux x64 y ARM64.
+
+## 11. Decisiones que necesito de Josue
+
+1. **Runtime**: wasmtime con component model (recomendado), wasmi como en Serein o Luau.
+2. **Fuentes de instalación**: solo el catálogo firmado, o también instalar desde archivo con
+   aviso (recomendado: las dos).
+3. **Licencias**: SDK `MIT OR Apache-2.0` y solo licencias compatibles con la GPL en el catálogo
+   (recomendado). ¿Consultar la excepción del §7?
+4. **Red**: ¿se permite HTTPS a hosts declarados (webhooks) desde la fase 4?
+5. **Entrada a la consola** (macros): nunca (recomendado) o con un permiso especial.
+6. **Catálogo**: ¿en qué repo vive, quién revisa y quién guarda la clave de firma?
+7. **Visor de capturadora**: ¿también recibe extensiones (es otro proceso), o solo la ventana
+   principal?
+8. **Calendario**: ¿la fase 1 va ahora o después del rediseño de la interfaz? Los puntos de
+   inyección (menú, HUD, ajustes) conviene diseñarlos con el rediseño.
