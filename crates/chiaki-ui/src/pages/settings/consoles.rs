@@ -3,6 +3,7 @@
 //! versteckte Konsolen (Wiederherstellen), manuelle Hosts (Hinzufügen mit
 //! Host-IP + registrierter MAC, Entfernen).
 
+use chiaki_i18n::t;
 use chiaki_settings::hosts::{HostMac, ManualHost};
 
 use crate::app::AppShell;
@@ -41,7 +42,7 @@ pub(crate) fn sections(
         )
     };
 
-    let mut registered_section = Section::new("Registered Consoles");
+    let mut registered_section = Section::new(t!("settings.consoles.section_registered"));
     for host in &registered {
         let mac_hex = host.server_mac.to_hex_string();
         let mac = host.server_mac;
@@ -50,7 +51,7 @@ pub(crate) fn sections(
 
         // MAC im Streamer mode verstecken (wie QML).
         let sub = if streamer_mode {
-            format!("hidden \u{00B7} {}", if is_ps5 { "PS5" } else { "PS4" })
+            t!("settings.consoles.hidden_detail", target = if is_ps5 { "PS5" } else { "PS4" })
         } else {
             format!("{mac_hex} \u{00B7} {}", if is_ps5 { "PS5" } else { "PS4" })
         };
@@ -59,7 +60,7 @@ pub(crate) fn sections(
             registered_section.push(custom_row(
                 &format!("{name} rename"),
                 Some(&sub),
-                "registered console rename",
+                "registered console rename consola registrada renombrar",
                 true,
                 rename_row(name, rename_pending.clone(), rename_focus.clone(), mac, mac_hex),
             ));
@@ -71,17 +72,17 @@ pub(crate) fn sections(
     }
     if registered.is_empty() {
         registered_section.push(info_row(
-            "No consoles registered yet. Use \u{201C}Register a console\u{201D} below to add one.",
-            "register empty none",
+            t!("settings.consoles.none_registered"),
+            "register empty none registrar ninguna",
         ));
     }
     registered_section.push(action_row(
         "consoles-register",
-        "Register a console",
-        Some("Launches the registration assistant (broadcast or manual address)"),
-        "register new console pair",
+        t!("settings.consoles.register"),
+        Some(t!("settings.consoles.register_desc")),
+        "register new console pair registrar nueva consola vincular",
         true,
-        "Register\u{2026}",
+        t!("settings.consoles.register_button"),
         false,
         |shell, cx| {
             shell.show_regist_wizard = true;
@@ -89,12 +90,12 @@ pub(crate) fn sections(
         },
     ));
 
-    let mut hidden_section = Section::new("Hidden Consoles");
+    let mut hidden_section = Section::new(t!("settings.consoles.section_hidden"));
     for host in &hidden {
         let mac_hex = host.server_mac.to_hex_string();
         let mac = host.server_mac;
         let (name_line, search) = if streamer_mode {
-            ("hidden".to_string(), format!("hidden {}", host.server_nickname))
+            (t!("settings.consoles.hidden").to_string(), format!("hidden {}", host.server_nickname))
         } else {
             (
                 format!("{} \u{00B7} {}", host.server_nickname, mac_hex),
@@ -105,44 +106,43 @@ pub(crate) fn sections(
         hidden_section.push(custom_row(
             &search,
             Some(&name_line),
-            "hidden console unhide",
+            "hidden console unhide oculta consola mostrar",
             true,
             element,
         ));
     }
     if hidden.is_empty() {
         hidden_section.push(info_row(
-            "No hidden consoles. Hidden consoles are excluded from discovery; hide them from \
-             the tile context menu on the Consoles page.",
-            "hidden empty none",
+            t!("settings.consoles.none_hidden"),
+            "hidden empty none ocultas ninguna",
         ));
     }
 
-    let mut manual_section = Section::new("Manual Hosts");
+    let mut manual_section = Section::new(t!("settings.consoles.section_manual"));
     for host in &manual {
         let mac_hex = host.registered_mac.to_hex_string();
         let id = host.id;
         let tail = if streamer_mode {
-            "(hidden)".to_string()
+            t!("settings.consoles.manual_hidden").to_string()
         } else if host.registered {
-            format!("registered ({mac_hex})")
+            t!("settings.consoles.manual_registered", mac = mac_hex)
         } else {
-            "unregistered".to_string()
+            t!("settings.consoles.manual_unregistered").to_string()
         };
         let text = format!("{} \u{00B7} {}", host.host, tail);
         let element = manual_host_row(text.clone(), id);
         manual_section.push(custom_row(
             &format!("manual host {} {mac_hex}", host.host),
             Some(&text),
-            "manual host remove",
+            "manual host remove host manual quitar",
             true,
             element,
         ));
     }
     if manual.is_empty() {
         manual_section.push(info_row(
-            "No manual hosts. A manual host pairs an address with a registered console.",
-            "manual host empty none",
+            t!("settings.consoles.none_manual"),
+            "manual host empty none host manual ninguno",
         ));
     }
 
@@ -153,8 +153,8 @@ pub(crate) fn sections(
         .collect();
     manual_section.push(custom_row(
         "add manual host address ip mac",
-        Some("Host address + registered console"),
-        "manual host add",
+        Some(t!("settings.consoles.add_manual_desc")),
+        "manual host add host manual agregar direccion dirección",
         true,
         add_manual_host_row(manual_ip, manual_mac, manual_focus, &registered_pairs),
     ));
@@ -210,7 +210,7 @@ fn registered_host_row(
                         .text_size(px(10.0))
                         .font_weight(gpui::FontWeight(theme::WEIGHT_CAPTION))
                         .text_color(theme::text_secondary())
-                        .child("AUTO-CONNECT"),
+                        .child(t!("settings.consoles.auto_connect")),
                 )
                 .child(
                     Toggle::new(
@@ -232,7 +232,7 @@ fn registered_host_row(
         .child(
             Button::new(
                 gpui::ElementId::Name(format!("host-rename-{mac_hex}").into()),
-                "Rename",
+                t!("settings.consoles.rename"),
             )
             .variant(ButtonVariant::Ghost)
             .on_click(move |_: &gpui::ClickEvent, _w, cx| {
@@ -246,7 +246,7 @@ fn registered_host_row(
         .child(
             Button::new(
                 gpui::ElementId::Name(format!("host-delete-{mac_hex}").into()),
-                "Delete",
+                t!("settings.consoles.delete"),
             )
             .variant(ButtonVariant::Danger)
             .on_click(move |_: &gpui::ClickEvent, _w, cx| {
@@ -259,7 +259,7 @@ fn registered_host_row(
     custom_row(
         &format!("{name} {sub}"),
         None,
-        "registered console auto-connect",
+        "registered console auto-connect consola registrada conexion conexión automatica automática",
         true,
         div()
             .flex()
@@ -290,7 +290,7 @@ fn rename_row(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
                 .text_color(theme::text_secondary())
-                .child(format!("Rename \u{201C}{name}\u{201D} (current key stays, only the display name changes)")),
+                .child(t!("settings.consoles.rename_hint", name = name)),
         )
         .child(
             div()
@@ -313,7 +313,7 @@ fn rename_row(
                 .child(
                     Button::new(
                         gpui::ElementId::Name(format!("host-rename-save-{mac_hex}").into()),
-                        "Save",
+                        t!("settings.consoles.save"),
                     )
                     .variant(crate::components::ButtonVariant::Primary)
                     .on_click(move |_: &gpui::ClickEvent, _w, cx| {
@@ -332,7 +332,7 @@ fn rename_row(
                 .child(
                     Button::new(
                         gpui::ElementId::Name(format!("host-rename-cancel-{mac_hex}").into()),
-                        "Cancel",
+                        t!("common.cancel"),
                     )
                     .variant(crate::components::ButtonVariant::Ghost)
                     .on_click(move |_: &gpui::ClickEvent, _w, cx| {
@@ -356,7 +356,7 @@ fn unhide_row(text: String, mac: HostMac) -> gpui::AnyElement {
         .child(text);
     let button = Button::new(
         gpui::ElementId::Name(format!("host-unhide-{}", mac.to_hex_string()).into()),
-        "Unhide",
+        t!("settings.consoles.unhide"),
     )
     .variant(ButtonVariant::Primary)
     .on_click(move |_: &gpui::ClickEvent, _w, cx| {
@@ -376,7 +376,7 @@ fn manual_host_row(text: String, id: i32) -> gpui::AnyElement {
         .text_size(px(theme::SIZE_BODY))
         .text_color(theme::text_secondary())
         .child(text);
-    let button = Button::new(gpui::ElementId::Name(format!("manual-remove-{id}").into()), "Remove")
+    let button = Button::new(gpui::ElementId::Name(format!("manual-remove-{id}").into()), t!("settings.consoles.remove"))
         .variant(ButtonVariant::Danger)
         .on_click(move |_: &gpui::ClickEvent, _w, cx| {
             super::commit_setting(cx, move |s| {
@@ -409,7 +409,7 @@ fn add_manual_host_row(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
                 .text_color(theme::text_secondary())
-                .child("Add manual host: address + registered console"),
+                .child(t!("settings.consoles.add_manual_title")),
         )
         .child(
             div()
@@ -430,9 +430,9 @@ fn add_manual_host_row(
                 .child(
                     ui_select_row(
                         "manual-host-mac-select",
-                        "Registered console",
+                        t!("settings.consoles.registered_console"),
                         None,
-                        "manual host mac registered console",
+                        "manual host mac registered console consola registrada",
                         true,
                         options,
                         mac.clone(),
@@ -441,7 +441,7 @@ fn add_manual_host_row(
                     .element,
                 )
                 .child(
-                    Button::new("manual-host-add", "Add")
+                    Button::new("manual-host-add", t!("settings.consoles.add"))
                         .variant(crate::components::ButtonVariant::Primary)
                         .on_click(|_: &gpui::ClickEvent, _w, cx| {
                             super::commit_setting_and_state(cx, |s, state| {

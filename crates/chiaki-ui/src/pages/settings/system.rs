@@ -2,6 +2,7 @@
 //! Settings-Backup (Import/Export, libplacebo-Tuning), Logging, Steam,
 //! About + Datenordner.
 
+use chiaki_i18n::t;
 use chiaki_settings::app_paths;
 
 use crate::app::AppShell;
@@ -22,17 +23,17 @@ pub(crate) fn sections(
     let base = s.paths().base.clone();
     drop(s);
 
-    let mut profiles_section = Section::new("Profiles");
+    let mut profiles_section = Section::new(t!("settings.system.section_profiles"));
     {
-        let mut options = vec![crate::components::SelectOption::new("", "default")];
+        let mut options = vec![crate::components::SelectOption::new("", t!("settings.system.profile_default"))];
         for profile in &profiles {
             options.push(crate::components::SelectOption::new(profile.clone(), profile.clone()));
         }
         profiles_section.push(select_row(
             "system-current-profile",
-            "Current profile",
-            Some("Each profile keeps a complete set of settings in its own file"),
-            "profile switch config set",
+            t!("settings.system.current_profile"),
+            Some(t!("settings.system.current_profile_desc")),
+            "profile switch config set perfil cambiar",
             true,
             options,
             current.clone(),
@@ -46,13 +47,11 @@ pub(crate) fn sections(
     if !current.is_empty() {
         profiles_section.push(action_row(
             "system-delete-profile",
-            "Delete current profile",
-            Some(&format!(
-                "Removes \u{201C}{current}\u{201D} and returns to the default profile"
-            )),
-            "profile remove delete",
+            t!("settings.system.delete_profile"),
+            Some(&t!("settings.system.delete_profile_desc", name = current)),
+            "profile remove delete perfil borrar quitar",
             true,
-            "Delete",
+            t!("settings.system.delete"),
             true,
             |shell, cx| {
                 let settings = shell.backend.settings().clone();
@@ -70,11 +69,11 @@ pub(crate) fn sections(
                     crate::components::ToastKind::Danger
                 };
                 shell.push_toast(
-                    crate::components::ToastData::new(kind, "Profile delete").message(
+                    crate::components::ToastData::new(kind, t!("settings.system.profile_delete_title")).message(
                         result
                             .err()
                             .map(|e| e.to_string())
-                            .unwrap_or_else(|| "Profile deleted.".into()),
+                            .unwrap_or_else(|| t!("settings.system.profile_deleted").into()),
                     ),
                     cx,
                 );
@@ -86,17 +85,14 @@ pub(crate) fn sections(
     // data-Ordner exportiert/importiert (dokumentierte Abweichung zum
     // QML-Dateidialog).
     let export_path = base.join("settings-export.ini");
-    let mut backup = Section::new("Backup");
+    let mut backup = Section::new(t!("settings.system.section_backup"));
     backup.push(action_row(
         "system-export",
-        "Export settings",
-        Some(&format!(
-            "Saves all settings to {} (portable data folder)",
-            export_path.display()
-        )),
-        "export backup save file",
+        t!("settings.system.export_settings"),
+        Some(&t!("settings.system.export_settings_desc", path = export_path.display())),
+        "export backup save file exportar respaldo guardar archivo",
         true,
-        "Export",
+        t!("settings.system.export"),
         false,
         move |shell, cx| {
             let settings = shell.backend.settings().clone();
@@ -105,19 +101,16 @@ pub(crate) fn sections(
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .export_settings(&path);
-            push_result(shell, cx, "Export settings", result);
+            push_result(shell, cx, t!("settings.system.export_settings"), result);
         },
     ));
     backup.push(action_row(
         "system-import",
-        "Import settings",
-        Some(&format!(
-            "Restores settings from {} if present",
-            export_path_display().display()
-        )),
-        "import restore load file",
+        t!("settings.system.import_settings"),
+        Some(&t!("settings.system.import_settings_desc", path = export_path_display().display())),
+        "import restore load file importar restaurar cargar archivo",
         true,
-        "Import",
+        t!("settings.system.import"),
         false,
         move |shell, cx| {
             let settings = shell.backend.settings().clone();
@@ -127,16 +120,16 @@ pub(crate) fn sections(
                 guard.import_settings(&path)?;
                 guard.save()
             })();
-            push_result(shell, cx, "Import settings", result);
+            push_result(shell, cx, t!("settings.system.import_settings"), result);
         },
     ));
     backup.push(action_row(
         "system-export-placebo",
-        "Export display tuning",
-        Some("Exports the libplacebo tuning (placebo options)"),
-        "placebo export tuning",
+        t!("settings.system.export_placebo"),
+        Some(t!("settings.system.export_placebo_desc")),
+        "placebo export tuning exportar ajuste fino imagen",
         true,
-        "Export",
+        t!("settings.system.export"),
         false,
         move |shell, cx| {
             let settings = shell.backend.settings().clone();
@@ -145,16 +138,16 @@ pub(crate) fn sections(
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .export_placebo_settings(&path);
-            push_result(shell, cx, "Export display tuning", result);
+            push_result(shell, cx, t!("settings.system.export_placebo"), result);
         },
     ));
     backup.push(action_row(
         "system-import-placebo",
-        "Import display tuning",
-        Some("Imports libplacebo tuning options"),
-        "placebo import tuning",
+        t!("settings.system.import_placebo"),
+        Some(t!("settings.system.import_placebo_desc")),
+        "placebo import tuning importar ajuste fino imagen",
         true,
-        "Import",
+        t!("settings.system.import"),
         false,
         move |shell, cx| {
             let settings = shell.backend.settings().clone();
@@ -163,34 +156,31 @@ pub(crate) fn sections(
                 guard.import_placebo_settings(&placebo_export_path_display())?;
                 guard.save()
             })();
-            push_result(shell, cx, "Import display tuning", result);
+            push_result(shell, cx, t!("settings.system.import_placebo"), result);
         },
     ));
 
-    let mut logging = Section::new("Logging");
+    let mut logging = Section::new(t!("settings.system.section_logging"));
     logging.push(inactive(toggle_row(
         "system-log-sanitize",
-        "Sanitize logs",
-        Some("Removes account info and addresses from log files"),
-        "sanitize privacy logs",
+        t!("settings.system.log_sanitize"),
+        Some(t!("settings.system.log_sanitize_desc")),
+        "sanitize privacy logs registros privacidad limpiar",
         true,
         sanitize,
-    ), "Log sanitizer is not implemented"));
+    ), t!("settings.system.log_sanitize_reason")));
     // log_verbose: wird beim nächsten App-Start als tracing-EnvFilter-Default
     // gelesen (debug statt info); RUST_LOG überschreibt weiterhin.
     logging.push(toggle_row(
         "system-log-verbose",
-        "Verbose logging",
-        Some(
-            "Debug-level logs \u{2014} only for diagnostics, grows quickly. \
-             Takes effect after an app restart (RUST_LOG still overrides)",
-        ),
-        "verbose debug logs",
+        t!("settings.system.log_verbose"),
+        Some(t!("settings.system.log_verbose_desc")),
+        "verbose debug logs registros detallados depuracion depuración",
         true,
         verbose,
     ));
 
-    let mut steam = Section::new("Steam");
+    let mut steam = Section::new(t!("settings.system.section_steam"));
     // Add to Steam library: chiaki-steam ist eigener Crate (kein Dep-Zyklus
     // mehr über chiaki-app) — der Port von QmlBackend::createSteamShortcut:
     // Exe = laufendes chiaki.exe, StartDir = Exe-Verzeichnis, Launch-Options
@@ -200,11 +190,11 @@ pub(crate) fn sections(
     let profile_for_steam = current.clone();
     steam.push(action_row(
         "system-steam-shortcut",
-        "Add to Steam library",
-        Some("Creates a Steam shortcut that launches chiaki with this profile"),
-        "steam shortcut library big picture",
+        t!("settings.system.steam_shortcut"),
+        Some(t!("settings.system.steam_shortcut_desc")),
+        "steam shortcut library big picture acceso directo biblioteca",
         true,
-        "Create\u{2026}",
+        t!("settings.system.steam_create"),
         false,
         move |shell, cx| {
             let launch_options = if profile_for_steam.is_empty() {
@@ -225,15 +215,15 @@ pub(crate) fn sections(
             match result {
                 Ok(action) => {
                     let text = match action {
-                        chiaki_steam::SteamShortcutAction::Added => "Shortcut created",
-                        chiaki_steam::SteamShortcutAction::Updated => "Shortcut updated",
+                        chiaki_steam::SteamShortcutAction::Added => t!("settings.system.steam_added"),
+                        chiaki_steam::SteamShortcutAction::Updated => t!("settings.system.steam_updated"),
                     };
                     shell.push_toast(
                         crate::components::ToastData::new(
                             crate::components::ToastKind::Success,
-                            "Add to Steam library",
+                            t!("settings.system.steam_shortcut"),
                         )
-                        .message(format!("{text} — restart Steam for it to appear")),
+                        .message(text),
                         cx,
                     );
                 }
@@ -242,7 +232,7 @@ pub(crate) fn sections(
                     shell.push_toast(
                         crate::components::ToastData::new(
                             crate::components::ToastKind::Danger,
-                            "Add to Steam library",
+                            t!("settings.system.steam_shortcut"),
                         )
                         .message(err.to_string()),
                         cx,
@@ -252,26 +242,24 @@ pub(crate) fn sections(
         },
     ));
 
-    let mut data = Section::new("Data");
+    let mut data = Section::new(t!("settings.system.section_data"));
     data.push(action_row(
         "system-open-data",
-        "Open data folder",
+        t!("settings.system.open_data"),
         Some(&base.display().to_string()),
-        "data folder portable files",
+        "data folder portable files datos carpeta portatil portátil archivos",
         true,
-        "Open",
+        t!("settings.system.open"),
         false,
         move |_shell, _cx| {
             let _ = std::process::Command::new("explorer").arg(&base).spawn();
         },
     ));
 
-    let mut about = Section::new("About");
+    let mut about = Section::new(t!("settings.system.section_about"));
     about.push(info_row(
-        "Axolot \u{00B7} a fork of chiaki-rust (by muentzee), the Rust remaster of chiaki-ng \
-         (by Street Pea), itself a fork of Chiaki (by Florian Markl). Licensed under the GNU \
-         AGPL v3, without any warranty. UI: GPUI (Rust).",
-        "about version license agpl credits gpui",
+        t!("settings.system.about"),
+        "about version license agpl credits gpui informacion información licencia creditos créditos version versión",
     ));
 
     vec![profiles_section, backup, logging, steam, data, about]
@@ -301,7 +289,7 @@ fn push_result(
             result
                 .err()
                 .map(|e| e.to_string())
-                .unwrap_or_else(|| "Done.".into()),
+                .unwrap_or_else(|| t!("settings.system.done").into()),
         ),
         cx,
     );

@@ -3,6 +3,7 @@
 //! diesem PC, Remote = Playback über Internet). Bitrate resettet auf Auto (0),
 //! wenn die Auflösung wechselt — wie im Alt-UI.
 
+use chiaki_i18n::t;
 use chiaki_settings::settings::{Codec, ResolutionPreset};
 
 use crate::app::AppShell;
@@ -76,41 +77,50 @@ pub(crate) fn sections(
             ("360p", "360p"),
             ("540p", "540p"),
             ("720p", "720p"),
-            ("1080p", "1080p (Default)"),
+            ("1080p", t!("settings.stream.res_1080_default")),
         ])
     } else {
         opts(&[
             ("360p", "360p"),
             ("540p", "540p"),
-            ("720p", "720p (Default)"),
+            ("720p", t!("settings.stream.res_720_default")),
             ("1080p", "1080p (PS4 Pro)"),
         ])
     };
     let res_options_remote: Vec<_> = if is_ps5 {
-        opts(&[("360p", "360p"), ("540p", "540p"), ("720p", "720p (Default)"), ("1080p", "1080p")])
+        opts(&[
+            ("360p", "360p"),
+            ("540p", "540p"),
+            ("720p", t!("settings.stream.res_720_default")),
+            ("1080p", "1080p"),
+        ])
     } else {
         res_options_local.clone()
     };
 
     let codec_options: Vec<_> = if opengl {
-        opts(&[("h264", "H264"), ("h265", "H265 (Default)")])
+        opts(&[("h264", "H264"), ("h265", t!("settings.stream.h265_default"))])
     } else {
-        opts(&[("h264", "H264"), ("h265", "H265 (Default)"), ("h265_hdr", "H265 HDR")])
+        opts(&[
+            ("h264", "H264"),
+            ("h265", t!("settings.stream.h265_default")),
+            ("h265_hdr", "H265 HDR"),
+        ])
     };
 
-    let mut target = Section::new("Target");
+    let mut target = Section::new(t!("settings.stream.section_target"));
     target.push(ui_select_row(
         "stream-target",
-        "Settings for",
+        t!("settings.stream.target"),
         None,
-        "console ps4 ps5",
+        "console ps4 ps5 consola",
         true,
         opts(&[("ps4", "PS4"), ("ps5", "PS5")]),
         if is_ps5 { "ps5" } else { "ps4" },
         |v, state| state.stream_target_ps5 = v == "ps5",
     ));
 
-    let mut local = Section::new("Local (LAN)");
+    let mut local = Section::new(t!("settings.stream.section_local"));
     let set_local_res = move |v: &str, s: &mut chiaki_settings::settings::Settings| {
         let r = match v {
             "360p" => ResolutionPreset::P360,
@@ -128,9 +138,9 @@ pub(crate) fn sections(
     };
     local.push(select_row(
         "stream-res-local",
-        "Resolution",
+        t!("settings.stream.resolution"),
         None,
-        "resolution 360 540 720 1080",
+        "resolution 360 540 720 1080 resolucion resolución",
         true,
         res_options_local,
         resolution_value(res_local),
@@ -138,11 +148,11 @@ pub(crate) fn sections(
     ));
     local.push(select_row(
         "stream-fps-local",
-        "FPS",
+        t!("settings.stream.fps"),
         None,
-        "framerate 30 60",
+        "framerate 30 60 cuadros",
         true,
-        opts(&[("30", "30 fps"), ("60", "60 fps (Default)")]),
+        opts(&[("30", "30 fps"), ("60", t!("settings.stream.fps_60_default"))]),
         if fps_local == chiaki_settings::settings::FpsPreset::Fps30 { "30" } else { "60" },
         move |v, s| {
             let fps = if v == "30" {
@@ -165,9 +175,9 @@ pub(crate) fn sections(
     ));
     local.push(select_row(
         "stream-codec-local",
-        "Codec",
+        t!("settings.stream.codec"),
         None,
-        "codec h264 h265 hdr hevc",
+        "codec h264 h265 hdr hevc códec",
         is_ps5, // Codec-Row nur für PS5 (wie QML)
         codec_options.clone(),
         codec_local,
@@ -181,12 +191,12 @@ pub(crate) fn sections(
         },
     ));
 
-    let mut remote = Section::new("Remote (Internet / Remote Play)");
+    let mut remote = Section::new(t!("settings.stream.section_remote"));
     remote.push(select_row(
         "stream-res-remote",
-        "Resolution",
+        t!("settings.stream.resolution"),
         None,
-        "resolution 360 540 720 1080 remote",
+        "resolution 360 540 720 1080 remote resolucion resolución remoto",
         true,
         res_options_remote,
         resolution_value(res_remote),
@@ -208,11 +218,11 @@ pub(crate) fn sections(
     ));
     remote.push(select_row(
         "stream-fps-remote",
-        "FPS",
+        t!("settings.stream.fps"),
         None,
-        "framerate 30 60 remote",
+        "framerate 30 60 remote cuadros remoto",
         true,
-        opts(&[("30", "30 fps"), ("60", "60 fps (Default)")]),
+        opts(&[("30", "30 fps"), ("60", t!("settings.stream.fps_60_default"))]),
         if fps_remote == chiaki_settings::settings::FpsPreset::Fps30 { "30" } else { "60" },
         move |v, s| {
             let fps = if v == "30" {
@@ -235,9 +245,9 @@ pub(crate) fn sections(
     ));
     remote.push(select_row(
         "stream-codec-remote",
-        "Codec",
+        t!("settings.stream.codec"),
         None,
-        "codec h264 h265 hdr hevc remote",
+        "codec h264 h265 hdr hevc remote códec remoto",
         is_ps5,
         codec_options,
         codec_remote,
@@ -251,12 +261,10 @@ pub(crate) fn sections(
         },
     ));
 
-    let mut notes = Section::new("Notes");
+    let mut notes = Section::new(t!("settings.stream.section_notes"));
     notes.push(info_row(
-        "\u{201C}Local\u{201D} applies when streaming inside the home network, \
-         \u{201C}Remote\u{201D} when streaming over the internet (PSN remote play). \
-         Lower bitrates survive worse connections.",
-        "local remote explanation lan internet",
+        t!("settings.stream.notes"),
+        "local remote explanation lan internet remoto red casa",
     ));
 
     vec![target, local, remote, notes]
@@ -266,15 +274,15 @@ pub(crate) fn sections(
 fn bitrate_row(id: &'static str, current_kbps: u64, auto_kbps: u64, is_ps5: bool) -> super::SRow {
     let value = if current_kbps != 0 { current_kbps } else { auto_kbps } as f64 / 1000.0;
     let value_text = if current_kbps != 0 {
-        format!("{} Mbps", current_kbps / 1000)
+        t!("settings.stream.bitrate_mbps", n = current_kbps / 1000)
     } else {
-        format!("Auto ({} Mbps)", auto_kbps / 1000)
+        t!("settings.stream.bitrate_auto", n = auto_kbps / 1000)
     };
     slider_row(
         id,
-        "Bitrate",
+        t!("settings.stream.bitrate"),
         None,
-        "bitrate quality mbps auto",
+        "bitrate quality mbps auto calidad automatico",
         true,
         value,
         2.0,
