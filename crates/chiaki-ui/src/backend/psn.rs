@@ -64,9 +64,9 @@ impl PsnDeviceInfo {
     /// Status-Label für die Kachel.
     pub fn state(&self) -> &'static str {
         if self.remoteplay_enabled {
-            "Ready"
+            chiaki_i18n::t!("psn.device_ready")
         } else {
-            "Remote Play off"
+            chiaki_i18n::t!("psn.device_remote_play_off")
         }
     }
 }
@@ -215,12 +215,9 @@ impl PsnHandle {
                         events.send(UiEvent::Toast(
                             crate::components::ToastData::new(
                                 crate::components::ToastKind::Warn,
-                                "PSN sign-in expired",
+                                chiaki_i18n::t!("psn.expired_title"),
                             )
-                            .message(format!(
-                                "Token refresh failed ({err}) — please sign in again in \
-                                 Settings."
-                            )),
+                            .message(chiaki_i18n::t!("psn.expired_body", error = err)),
                         ));
                     }
                 }
@@ -252,9 +249,9 @@ impl PsnHandle {
                 events.send(UiEvent::Toast(
                     crate::components::ToastData::new(
                         crate::components::ToastKind::Warn,
-                        "Not signed in to PSN",
+                        chiaki_i18n::t!("psn.not_signed_in_title"),
                     )
-                    .message("Connect your PSN account in Settings first."),
+                    .message(chiaki_i18n::t!("psn.not_signed_in_body")),
                 ));
             }
             return;
@@ -283,7 +280,7 @@ impl PsnHandle {
                                 events.send(UiEvent::Toast(
                                     crate::components::ToastData::new(
                                         crate::components::ToastKind::Danger,
-                                        "PSN device list failed",
+                                        chiaki_i18n::t!("psn.devices_failed"),
                                     )
                                     .message(first_err.to_string()),
                                 ));
@@ -302,7 +299,7 @@ impl PsnHandle {
                     .any(|h| !h.target.is_ps5());
                 if has_ps4_registered && !list.iter().any(|d| d.duid == PS4_PLACEHOLDER_DUID) {
                     list.push(PsnDeviceInfo {
-                        nickname: "Main PS4 Console".to_string(),
+                        nickname: chiaki_i18n::t!("psn.main_ps4").to_string(),
                         duid: PS4_PLACEHOLDER_DUID.to_string(),
                         ps5: false,
                         remoteplay_enabled: true,
@@ -335,23 +332,17 @@ pub fn build_psn_connect_request(
 ) -> Result<ConnectRequest, String> {
     let token = settings.psn_auth_token();
     if token.is_empty() {
-        return Err(
-            "Nicht bei PSN angemeldet \u{2014} bitte in den Einstellungen \u{201e}PSN\u{201c} \
-             verbinden."
-                .to_string(),
-        );
+        return Err(chiaki_i18n::t!("psn.error_not_signed_in").to_string());
     }
     // C++ StreamSession-Konstruktor: psn_account_id muss 8 Base64-decodierte
     // Bytes sein, sonst Exception "Invalid Account-ID".
-    let account_id = settings.psn_account_id_bytes().ok_or_else(|| {
-        "PSN-Account-ID fehlt oder ist ung\u{fc}ltig \u{2014} bitte PSN-Anmeldung in den \
-         Einstellungen wiederholen."
-            .to_string()
-    })?;
+    let account_id = settings
+        .psn_account_id_bytes()
+        .ok_or_else(|| chiaki_i18n::t!("psn.error_account_id").to_string())?;
 
     // C++ InitiatePsnConnection: chiaki_holepunch_session_init + Port-Guessing.
     let holepunch = HolepunchSession::new(&token)
-        .map_err(|e| format!("Failed to initialize PSN holepunch session: {e}"))?;
+        .map_err(|e| chiaki_i18n::t!("psn.error_holepunch", error = e))?;
     holepunch.force_port_guessing(settings.port_guessing_enabled());
     holepunch.set_port_guessing_ports(settings.port_guess_count() as i32);
     holepunch.set_port_guessing_socks(settings.port_guess_socket_count() as i32);
@@ -431,13 +422,13 @@ mod tests {
         // Fehlermeldung statt Panic/Netzcall.
         let settings = test_settings();
         let err = build_psn_connect_request(&settings, &"41".repeat(32), true).unwrap_err();
-        assert!(err.contains("Nicht bei PSN angemeldet"), "err={err}");
+        assert_eq!(err, chiaki_i18n::t!("psn.error_not_signed_in"), "err={err}");
 
         // Mit Token, aber ohne Account-ID → likewise sauber.
         let mut settings = test_settings();
         settings.set_psn_auth_token("dummy-token".to_string());
         let err = build_psn_connect_request(&settings, &"41".repeat(32), true).unwrap_err();
-        assert!(err.contains("Account-ID"), "err={err}");
+        assert_eq!(err, chiaki_i18n::t!("psn.error_account_id"), "err={err}");
     }
 
     #[test]

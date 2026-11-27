@@ -1,0 +1,22 @@
+# Axolot: PSN sign-in and PSN remote connections.
+# English is the reference: every key must exist here. Keep {placeholders} as they are.
+
+[psn]
+device_ready = "Ready"
+device_remote_play_off = "Remote Play off"
+main_ps4 = "Main PS4 console"
+expired_title = "PSN sign-in expired"
+expired_body = "Couldn't renew the token ({error}). Sign in again in Settings."
+not_signed_in_title = "Not signed in to PSN"
+not_signed_in_body = "Connect your PSN account in Settings first."
+devices_failed = "Couldn't load the PSN device list"
+error_not_signed_in = "Not signed in to PSN: connect it in Settings → PSN & Network."
+error_account_id = "PSN account ID missing or invalid: sign in to PSN again in Settings."
+error_holepunch = "Couldn't start the PSN connection (holepunch): {error}"
+login_window_title = "PSN sign-in"
+login_failed = "PSN sign-in failed"
+save_failed = "Couldn't save the settings: {error}"
+connected_title = "PSN connected"
+connected_body = "Signed in: PSN Remote Play is on."
+partial_title = "PSN partially connected"
+partial_body = "Tokens saved, but getting the account ID failed: {error}"

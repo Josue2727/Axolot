@@ -1,0 +1,22 @@
+# Axolot: inicio de sesión en PSN y conexiones remotas por PSN.
+# Español de Latinoamérica: tuteo, «control», «video», «computadora». Deja los {marcadores} como están.
+
+[psn]
+device_ready = "Lista"
+device_remote_play_off = "Remote Play apagado"
+main_ps4 = "PS4 principal"
+expired_title = "Tu sesión de PSN expiró"
+expired_body = "No se pudo renovar el token ({error}). Vuelve a iniciar sesión en Ajustes."
+not_signed_in_title = "No has iniciado sesión en PSN"
+not_signed_in_body = "Primero conecta tu cuenta de PSN en Ajustes."
+devices_failed = "No se pudo cargar la lista de dispositivos de PSN"
+error_not_signed_in = "No has iniciado sesión en PSN: conéctala en Ajustes → PSN y red."
+error_account_id = "Falta el ID de cuenta de PSN o no es válido: vuelve a iniciar sesión en PSN en Ajustes."
+error_holepunch = "No se pudo iniciar la conexión por PSN (holepunch): {error}"
+login_window_title = "Iniciar sesión en PSN"
+login_failed = "No se pudo iniciar sesión en PSN"
+save_failed = "No se pudieron guardar los ajustes: {error}"
+connected_title = "PSN conectado"
+connected_body = "Sesión iniciada: Remote Play por PSN está activo."
+partial_title = "PSN conectado a medias"
+partial_body = "Se guardaron los tokens, pero no se pudo obtener el ID de cuenta: {error}"
