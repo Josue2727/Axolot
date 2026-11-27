@@ -14,9 +14,8 @@
 # Axolot
 
 **Axolot** te deja jugar tu PS5 o PS4 en una PC con Windows, por **Remote Play** o con una
-**capturadora HDMI** barata, y grabar, sacar clips y transmitir con **OBS**. Es
-[chiaki-rust](https://github.com/muentzee/chiaki-rust) con mejoras, pensado sobre todo para un
-juego: **GTA VI** en PS5.
+**capturadora HDMI** barata, y grabar, sacar clips y transmitir con **OBS**. Está
+pensado sobre todo para un juego: **GTA VI** en PS5.
 
 Es un proyecto de hobby, hecho para disfrutar más nuestros juegos. No es un producto ni una app
 oficial (ver [Aviso legal](#aviso-legal)).
@@ -28,7 +27,7 @@ oficial (ver [Aviso legal](#aviso-legal)).
 
 ## Contenido
 
-- [Qué agrega Axolot](#qué-agrega-axolot)
+- [Qué hace Axolot](#qué-hace-axolot)
 - [Hecho para GTA VI](#hecho-para-gta-vi)
 - [Cómo se adapta a OBS](#cómo-se-adapta-a-obs)
 - [Controles](#controles)
@@ -42,7 +41,7 @@ oficial (ver [Aviso legal](#aviso-legal)).
 - [Hecho con IA](#hecho-con-ia)
 - [Historial de estrellas](#historial-de-estrellas)
 
-## Qué agrega Axolot
+## Qué hace Axolot
 
 | | |
 |---|---|
@@ -58,15 +57,13 @@ oficial (ver [Aviso legal](#aviso-legal)).
 | **Temas e idiomas** | Cinco temas de color, seis fondos de Inicio, y siete idiomas (español, inglés, alemán, francés, japonés, portugués de Brasil y chino simplificado); todo se cambia al momento. El menú de la capturadora también sigue el tema. Cualquiera puede agregar un idioma. |
 | **Estabilidad** | Los arreglos recientes del stream de chiaki-ng, y algunos propios. |
 
-Todo lo de chiaki-rust sigue ahí:
+También tiene:
 - detectar y registrar consolas;
 - Remote Play en tu red o por internet (PSN);
 - vibración y gatillos adaptativos del DualSense;
 - micrófono;
 - NVIDIA VSR;
 - cámara virtual de OBS.
-
-Ver [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), en inglés.
 
 ### En desarrollo
 
@@ -75,8 +72,8 @@ Ver [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md), en inglés.
   en Inicio; con un clic abres el stream de tu Xbox en la misma red: video, audio y tu control
   (con vibración), con las mismas mejoras de imagen, el HUD y las grabaciones que la PS5. El
   micrófono llega en la próxima fase.
-- **Linux** (en camino). chiaki-rust funciona solo en Windows, a propósito; Axolot se está
-  llevando a Linux con el mismo código, para CachyOS y Arch, Debian y Ubuntu, Fedora y la Steam
+- **Linux** (en camino). Axolot se está llevando a Linux con el mismo código,
+  para CachyOS y Arch, Debian y Ubuntu, Fedora y la Steam
   Deck, primero como Flatpak. Primero llega Remote Play y después el visor de capturadora; RTX
   Video y las mejoras de imagen de AMD siguen siendo solo de Windows. Todavía no hay versión
   para Linux.
@@ -267,9 +264,10 @@ log de `data\log` ayuda muchísimo. ¡Gracias por probarlo!
 
 ## Créditos
 
-**Axolot es chiaki-rust con mejoras.** Lo difícil lo hicieron otros:
+Axolot se apoya en el trabajo de otros, que hicieron lo difícil:
 - [**chiaki-rust**](https://github.com/muentzee/chiaki-rust), de muentzee: el port a Rust del
-  que Axolot es fork (commit `7b95e82`).
+  que Axolot es fork (commit `7b95e82`). Su README original, con la arquitectura, está en
+  [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md) (en inglés).
 - [**chiaki-ng**](https://github.com/chiaki-ng/chiaki-ng) y el
   [**Chiaki**](https://github.com/thestr4ng3r/chiaki) original, de Florian Märkl y colaboradores:
   todo el trabajo del protocolo de Remote Play.
@@ -288,13 +286,12 @@ log de `data\log` ayuda muchísimo. ¡Gracias por probarlo!
 - **AMD**: FidelityFX CAS (MIT, con su aviso en los shaders) y el runtime AMF del driver
   Adrenalin (cabeceras MIT).
 - **NVIDIA**: RTX Video Super Resolution y RTX Video HDR con el driver (la extensión del
-  procesador de video de Direct3D 11 que también usan VLC, mpv y Chrome); NVIDIA VSR con Maxine,
-  heredado de chiaki-rust.
+  procesador de video de Direct3D 11 que también usan VLC, mpv y Chrome); NVIDIA VSR con Maxine.
 - [OBS Studio](https://obsproject.com/) y obs-websocket, [FFmpeg](https://ffmpeg.org/),
   [SDL](https://libsdl.org/), [Opus](https://opus-codec.org/) y
   [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (no se incluye).
 
-**Licencia:** GNU AGPL v3, igual que chiaki-rust y chiaki-ng (ver [LICENSE](LICENSE)). El código
+**Licencia:** GNU AGPL v3 (ver [LICENSE](LICENSE)). El código
 portado de chiaki-ng conserva su aviso `AGPL-3.0-only-OpenSSL`. Axolot es una versión modificada
 de chiaki-rust, cambiada por quienes colaboran en Axolot desde noviembre de 2026; el historial de
 git registra cada cambio.

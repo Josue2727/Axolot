@@ -14,9 +14,8 @@
 # Axolot
 
 **Axolot** lets you play your PS5 or PS4 on a Windows PC, either over **Remote Play** or through
-a cheap **HDMI capture card**, then clip, record and stream it with **OBS**. It is
-[chiaki-rust](https://github.com/muentzee/chiaki-rust) with extras, and it is tuned for one game
-above all: **GTA VI** on PS5.
+a cheap **HDMI capture card**, then clip, record and stream it with **OBS**. It is tuned for one
+game above all: **GTA VI** on PS5.
 
 It is a hobby project made for fun, to enjoy our games a little more. It is not a product and not
 an official app (see [Disclaimer](#disclaimer)).
@@ -28,7 +27,7 @@ an official app (see [Disclaimer](#disclaimer)).
 
 ## Contents
 
-- [What Axolot adds](#what-axolot-adds)
+- [What Axolot does](#what-axolot-does)
 - [Made for GTA VI](#made-for-gta-vi)
 - [How it works with OBS](#how-it-works-with-obs)
 - [Controllers](#controllers)
@@ -42,7 +41,7 @@ an official app (see [Disclaimer](#disclaimer)).
 - [Made with AI](#made-with-ai)
 - [Star history](#star-history)
 
-## What Axolot adds
+## What Axolot does
 
 | | |
 |---|---|
@@ -58,10 +57,8 @@ an official app (see [Disclaimer](#disclaimer)).
 | **Themes and languages** | Five color themes and six Home backgrounds, and seven languages (English, Spanish, German, French, Japanese, Brazilian Portuguese and Simplified Chinese), all switchable live. The capture-card menu follows the theme too. Anyone can add a language. |
 | **Stability** | The latest stream fixes from chiaki-ng, plus a few of our own. |
 
-Everything from chiaki-rust is still there: console discovery and registration, LAN and internet
-(PSN) Remote Play, DualSense haptics and adaptive triggers, the microphone, NVIDIA VSR and the
-OBS virtual camera. See [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md) for those and for the
-architecture.
+It also has console discovery and registration, LAN and internet (PSN) Remote Play, DualSense
+haptics and adaptive triggers, the microphone, NVIDIA VSR and the OBS virtual camera.
 
 ### In development
 
@@ -70,8 +67,8 @@ architecture.
   on Home; one click streams your Xbox over the same network: video, audio and your controller
   (with rumble), with the same picture improvements, HUD and recordings as the PS5. The
   microphone comes in the next phase.
-- **Linux** (in progress). chiaki-rust runs only on Windows, by design; Axolot is being ported
-  to Linux in the same code, for CachyOS and Arch, Debian and Ubuntu, Fedora and the Steam Deck,
+- **Linux** (in progress). Axolot is being ported to Linux in the same code,
+  for CachyOS and Arch, Debian and Ubuntu, Fedora and the Steam Deck,
   as a Flatpak first. Remote Play comes first and the capture-card viewer after it; RTX Video
   and the AMD picture upgrades stay Windows-only. There is no Linux build yet.
 
@@ -260,10 +257,11 @@ are welcome and will be read, but answers can take a while. Bug reports with the
 
 ## Credits
 
-**Axolot is chiaki-rust with improvements.** All of the hard part was done by others:
+Axolot is built on the work of others, who did all of the hard part:
 
 - [**chiaki-rust**](https://github.com/muentzee/chiaki-rust) by muentzee: the Rust port Axolot is
-  forked from (upstream commit `7b95e82`).
+  forked from (upstream commit `7b95e82`). Its original README, with the architecture, is in
+  [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md).
 - [**chiaki-ng**](https://github.com/chiaki-ng/chiaki-ng) and the original
   [**Chiaki**](https://github.com/thestr4ng3r/chiaki) by Florian Märkl and contributors: the
   Remote Play protocol work everything is built on.
@@ -281,13 +279,12 @@ are welcome and will be read, but answers can take a while. Bug reports with the
 - **AMD**: FidelityFX CAS (MIT, notice kept in the shaders) and the AMF runtime from the
   Adrenalin driver (headers MIT).
 - **NVIDIA**: RTX Video Super Resolution and RTX Video HDR through the driver (the Direct3D 11
-  video processor extension that VLC, mpv and Chrome also use); NVIDIA VSR with Maxine, from
-  chiaki-rust.
+  video processor extension that VLC, mpv and Chrome also use); NVIDIA VSR with Maxine.
 - [OBS Studio](https://obsproject.com/) and obs-websocket, [FFmpeg](https://ffmpeg.org/),
   [SDL](https://libsdl.org/), [Opus](https://opus-codec.org/) and
   [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (not bundled).
 
-**License:** GNU AGPL v3, like chiaki-rust and chiaki-ng (see [LICENSE](LICENSE)). Code ported
+**License:** GNU AGPL v3 (see [LICENSE](LICENSE)). Code ported
 from chiaki-ng keeps its `AGPL-3.0-only-OpenSSL` notice. Axolot is a modified version of
 chiaki-rust, changed by the Axolot contributors since November 2026; the git history records
 every change.
