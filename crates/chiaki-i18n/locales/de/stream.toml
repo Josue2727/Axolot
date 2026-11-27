@@ -57,6 +57,7 @@ haptics_rumble = "Vibration (Ersatz)"
 off = "aus"
 live = "Stream"
 live_fake = "Stream (FAKE)"
+fluidez = "AMD-Zwischenbilder · {de} → {a} fps"
 
 [stream.panel]
 title = "Stream-Panel"

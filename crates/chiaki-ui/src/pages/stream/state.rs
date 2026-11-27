@@ -315,6 +315,8 @@ pub struct StreamSnapshot {
     pub amd_sr_active: bool,
     /// Extra: qué hizo RTX Video (NVIDIA) con el último fotograma.
     pub rtx: chiaki_render::gpu_sink::rtx::EstadoRtx,
+    /// Extra: la fluidez AMD muestra intermedias: (imágenes distintas por segundo, las que se ven).
+    pub fluidez: Option<(u32, u32)>,
     pub vsr_badge_wanted: bool,
     pub video_size: (u32, u32),
     /// Overlay-Badge-Sichtbarkeit + Debug-Zeilen-Flag (Live-Lesen der
@@ -568,7 +570,7 @@ impl StreamUiState {
         // vsync/frame_pacing-Schalter).
         let mut gpu_handle: Option<GpuSinkHandle> = None;
         {
-            let (want, vsync, paced, rtx_vsr, rtx_hdr) = {
+            let (want, vsync, paced, rtx_vsr, rtx_hdr, amd_frc) = {
                 let settings = self.backend.settings().lock().unwrap_or_else(|e| e.into_inner());
                 (
                     settings.video_output(),
@@ -576,6 +578,7 @@ impl StreamUiState {
                     settings.frame_pacing(),
                     settings.nv_rtx_vsr_enabled(), // Extra
                     settings.nv_rtx_hdr_enabled(), // Extra
+                    settings.amd_frc_enabled(),    // Extra
                 )
             };
             if want != "cpu" {
@@ -592,6 +595,7 @@ impl StreamUiState {
                     amd_sr: false,
                     rtx_vsr: rtx_vsr && hay_vsr, // Extra
                     rtx_hdr: rtx_hdr && hay_hdr, // Extra
+                    fluidez: amd_frc,            // Extra: también se puede probar sin consola
                 };
                 match GpuSink::new(GPUI_WINDOW_TITLE, (fake::WIDTH, fake::HEIGHT), config) {
                     Ok(sink) => {
@@ -1075,6 +1079,11 @@ impl StreamUiState {
                 self.toggle_panel();
                 return true;
             }
+            // Extra: F6 enciende o apaga la fluidez AMD, como en el visor de la capturadora.
+            "f6" if self.stage == Stage::Streaming => {
+                self.alternar_fluidez();
+                return true;
+            }
             // F9: guardar los últimos 30 s (búfer de OBS) + versión TikTok.
             "f9" if self.stage == Stage::Streaming => {
                 crate::plus::guardar_clip();
@@ -1240,6 +1249,38 @@ impl StreamUiState {
             6 => self.goto_bed(),
             _ => self.pedir_desconexion = true,
         }
+    }
+
+    /// Extra: F6 enciende o apaga la fluidez AMD (vale desde el siguiente fotograma) y lo guarda
+    /// para los siguientes streams.
+    fn alternar_fluidez(&mut self) {
+        let activa = {
+            let mut s = self
+                .backend
+                .settings()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            let activa = !s.amd_frc_enabled();
+            s.set_amd_frc_enabled(activa);
+            if let Err(e) = s.save() {
+                tracing::warn!("stream: could not save AMD smoothness: {e}");
+            }
+            activa
+        };
+        if let Some(gpu) = &self.gpu {
+            gpu.set_fluidez(activa);
+        }
+        let es_amd = chiaki_nvidia::resumen::resumen()
+            .gpu
+            .as_ref()
+            .is_some_and(|g| g.es_amd());
+        crate::plus::avisar(if !activa {
+            t!("capture.fluidez.apagada_aviso")
+        } else if es_amd {
+            t!("capture.fluidez.encendida")
+        } else {
+            t!("capture.fluidez.no_amd")
+        });
     }
 
     /// Extra: el mando pidió desconectar (el diálogo lo abre `ensure_and_tick`).
@@ -1668,6 +1709,12 @@ impl StreamUiState {
                 g.amd_sr_estado() == chiaki_render::gpu_sink::amd_sr::EstadoSr::Activa
             }),
             rtx: self.gpu.as_ref().map(|g| g.rtx_estado()).unwrap_or_default(), // Extra
+            fluidez: self.gpu.as_ref().and_then(|g| match g.fluidez() {
+                (chiaki_render::gpu_sink::fluidez::EstadoFluidez::Activa, fps) if fps > 0 => {
+                    Some((fps, fps * 2))
+                }
+                _ => None,
+            }), // Extra
             vsr_badge_wanted,
             video_size: self.presenter.as_ref().map(|p| p.size()).unwrap_or((0, 0)),
             overlay,

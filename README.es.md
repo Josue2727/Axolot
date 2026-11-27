@@ -47,7 +47,7 @@ oficial (ver [Aviso legal](#aviso-legal)).
 | | |
 |---|---|
 | **Visor de capturadora** | Muestra una capturadora HDMI por USB en una ventana con muy poco retraso, con menú rápido (Tab, o Select + RB en el control). El menú, los avisos y las estadísticas solo los ves tú: nunca salen en OBS ni en Discord. |
-| **Fluidez AMD (F6)** | Con tarjetas AMD Radeon, AMD FRC agrega imágenes intermedias en el visor de capturadora: los juegos a 30 fps se ven como a 60, y los de 60 como a 120. Cuesta medio fotograma de retraso y viene apagada. |
+| **Fluidez AMD (F6)** | Con tarjetas AMD Radeon, AMD FRC agrega imágenes intermedias en Remote Play y en el visor de capturadora: los juegos a 30 fps se ven como a 60, y los de 60 como a 120 si tu monitor llega a 120 Hz. Cuesta medio fotograma de retraso, no funciona con HDR y viene apagada. |
 | **Imagen más nítida y fiel** | En una pantalla 1440p o 4K, las Radeon pueden ampliar el stream con AMD VideoSR, y las GeForce RTX pueden ampliar Remote Play y la capturadora con **NVIDIA RTX Video Super Resolution** (F7 en el visor) y pasarlos a HDR con **RTX Video HDR** (F8), solo con el driver. El visor de capturadora tiene nitidez AMD FidelityFX CAS (F5). Los dos visores ubican bien el color y escalan suave. Ver [docs/NVIDIA.es.md](docs/NVIDIA.es.md). |
 | **Ajustado a tu PC** | La primera vez que se abre, mira lo que puede hacer tu PC (el decodificador de tu tarjeta gráfica, el procesador, la memoria, la pantalla y si vas por cable o por Wi-Fi) y elige resolución, fps, códec y superresolución, desde un PC de 2012 hasta uno de ahora. No toca lo que ya cambiaste; Ajustes → Stream → «Ajustar para este PC» lo vuelve a hacer. |
 | **Modo control** | Mientras ves la capturadora, el control de tu PC llega a la consola por Remote Play con el video apagado. |
@@ -184,6 +184,9 @@ un hub ni a los puertos del frente.
   en la PC: con una Radeon, **Ajustes → Video → AMD VideoSR**; con una GeForce RTX, **Ajustes →
   Video → NVIDIA RTX Video Super Resolution** (y RTX Video HDR en una pantalla HDR). Ver
   [docs/NVIDIA.es.md](docs/NVIDIA.es.md).
+- ¿Un juego a 30 fps? Con una Radeon, **F6** durante el stream (o **Ajustes → Video → Fluidez
+  AMD**) agrega imágenes intermedias para que se vea como a 60. Suma unos 17 ms de retraso:
+  apágala en partidas competitivas.
 
 **Teclas del visor de capturadora**
 

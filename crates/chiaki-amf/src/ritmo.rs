@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
+//! Ritmo de los fotogramas para [`crate::Frc`]: cuándo mostrar cada imagen.
+//!
+//! La intermedia entre el fotograma anterior y el nuevo se muestra al llegar el nuevo, y el nuevo
+//! medio intervalo después: el retraso extra es medio fotograma (8 ms a 60 fps, 17 ms a 30 fps)
+//! más lo que tarde la GPU. El intervalo es una media móvil de lo que tardan en llegar los
+//! fotogramas **distintos** (los repetidos se quitan antes). Lo usan el visor de la capturadora
+//! y el sink de Remote Play.
+
+use std::time::{Duration, Instant};
+
+/// Intervalos válidos entre fotogramas distintos (de 120 a 20 fps).
+const MINIMO: Duration = Duration::from_millis(8);
+const MAXIMO: Duration = Duration::from_millis(50);
+
+/// Qué hacer con un fotograma distinto que acaba de llegar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Paso {
+    /// Corte (el primero, una pausa, una carga): mostrarlo ya y empezar de nuevo.
+    Reinicio,
+    /// Mostrar la intermedia ya y el fotograma real tras `mitad`.
+    Interpolar {
+        /// Medio intervalo entre fotogramas distintos.
+        mitad: Duration,
+    },
+}
+
+/// Ritmo de los fotogramas distintos (media móvil del intervalo).
+#[derive(Debug, Default)]
+pub struct Ritmo {
+    intervalo: Option<Duration>,
+    ultimo: Option<Instant>,
+}
+
+impl Ritmo {
+    /// Llegó un fotograma distinto en `t`.
+    pub fn llega(&mut self, t: Instant) -> Paso {
+        let previo = self.ultimo.replace(t);
+        let Some(d) = previo.map(|p| t.saturating_duration_since(p)) else {
+            return Paso::Reinicio;
+        };
+        let corte = d > MAXIMO * 2 || self.intervalo.is_some_and(|i| d > i * 3);
+        if corte {
+            self.intervalo = None;
+            return Paso::Reinicio;
+        }
+        let d = d.clamp(MINIMO, MAXIMO);
+        let i = match self.intervalo {
+            // Media móvil: 80 % lo de antes, 20 % lo nuevo.
+            Some(i) => (i * 4 + d) / 5,
+            None => d,
+        };
+        self.intervalo = Some(i);
+        Paso::Interpolar { mitad: i / 2 }
+    }
+
+    /// Fotogramas distintos por segundo (para el aviso), si ya se sabe.
+    pub fn fps(&self) -> Option<f64> {
+        self.intervalo.map(|i| 1.0 / i.as_secs_f64())
+    }
+
+    /// Corte: el siguiente fotograma empieza de nuevo.
+    pub fn reiniciar(&mut self) {
+        *self = Ritmo::default();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ritmo_a_30_y_60_y_cortes() {
+        let t0 = Instant::now();
+        let ms = |n: u64| t0 + Duration::from_millis(n);
+        let mut r = Ritmo::default();
+        assert_eq!(r.llega(ms(0)), Paso::Reinicio);
+        // 30 fps: la intermedia va a mitad, ~16-17 ms.
+        let mut ultimo = Paso::Reinicio;
+        for i in 1..20 {
+            ultimo = r.llega(ms(i * 33));
+        }
+        let Paso::Interpolar { mitad } = ultimo else {
+            panic!("debía interpolar")
+        };
+        assert!((15..=18).contains(&mitad.as_millis()), "{mitad:?}");
+        assert!((29.0..31.5).contains(&r.fps().unwrap()));
+        // Una pausa larga (menú, carga): se reinicia.
+        assert_eq!(r.llega(ms(20 * 33 + 400)), Paso::Reinicio);
+        assert_eq!(r.fps(), None);
+        // A 60 fps, ~8 ms.
+        let base = 20 * 33 + 400;
+        for i in 1..30 {
+            ultimo = r.llega(ms(base + i * 16));
+        }
+        assert!(
+            matches!(ultimo, Paso::Interpolar { mitad } if (7..=9).contains(&mitad.as_millis()))
+        );
+        r.reiniciar();
+        assert_eq!(r.llega(ms(base + 1000)), Paso::Reinicio);
+    }
+}

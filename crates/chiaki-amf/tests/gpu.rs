@@ -22,7 +22,9 @@ use windows::Win32::Graphics::Direct3D11::{
     D3D11_SDK_VERSION, D3D11_SUBRESOURCE_DATA, D3D11_TEXTURE2D_DESC, D3D11_USAGE_DEFAULT,
     D3D11_USAGE_STAGING,
 };
-use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_SAMPLE_DESC};
+use windows::Win32::Graphics::Dxgi::Common::{
+    DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_NV12, DXGI_SAMPLE_DESC,
+};
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory1, IDXGIAdapter, IDXGIAdapter1, IDXGIFactory1, DXGI_ADAPTER_FLAG_SOFTWARE,
 };
@@ -644,4 +646,165 @@ fn frc_1080p_movimiento_moderado() {
     );
     eprintln!("tras reiniciar: PSNR vs ideal {p_ideal:.1} dB, vs mezcla {p_mezcla:.1} dB");
     assert!(p_ideal > p_mezcla + 5.0);
+}
+
+/// Luma 1920×1080 (rango TV) con un cuadrado blanco de 100×100 en (x0, 490) sobre negro.
+fn luma_cuadro(x0: u32) -> Vec<u8> {
+    let (w, h) = (1920u32, 1080u32);
+    (0..h)
+        .flat_map(|y| {
+            (0..w).map(move |x| {
+                if (x0..x0 + 100).contains(&x) && (490..590).contains(&y) {
+                    235
+                } else {
+                    16
+                }
+            })
+        })
+        .collect()
+}
+
+/// Textura NV12 con esa luma y croma neutra (como las del sink de Remote Play).
+fn textura_nv12(gpu: &Gpu, ancho: u32, alto: u32, luma: &[u8]) -> ID3D11Texture2D {
+    assert_eq!(luma.len(), (ancho * alto) as usize);
+    // NV12 inicial: el plano UV va justo después de la luma, con el mismo paso.
+    let mut datos = luma.to_vec();
+    datos.resize((ancho * alto * 3 / 2) as usize, 128);
+    let desc = D3D11_TEXTURE2D_DESC {
+        Width: ancho,
+        Height: alto,
+        MipLevels: 1,
+        ArraySize: 1,
+        Format: DXGI_FORMAT_NV12,
+        SampleDesc: DXGI_SAMPLE_DESC {
+            Count: 1,
+            Quality: 0,
+        },
+        Usage: D3D11_USAGE_DEFAULT,
+        BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
+        CPUAccessFlags: 0,
+        MiscFlags: 0,
+    };
+    let sub = D3D11_SUBRESOURCE_DATA {
+        pSysMem: datos.as_ptr().cast(),
+        SysMemPitch: ancho,
+        SysMemSlicePitch: 0,
+    };
+    let mut t = None;
+    // SAFETY: descripción y datos válidos.
+    unsafe {
+        gpu.dispositivo
+            .CreateTexture2D(&desc, Some(&sub), Some(&mut t))
+            .expect("CreateTexture2D NV12");
+    }
+    t.unwrap()
+}
+
+/// Luma (`ancho`×`alto`, arriba a la izquierda) de una textura NV12 y su descripción.
+fn leer_luma(
+    gpu: &Gpu,
+    raw: *mut core::ffi::c_void,
+    ancho: u32,
+    alto: u32,
+) -> (D3D11_TEXTURE2D_DESC, Vec<u8>) {
+    // SAFETY: `raw` es un ID3D11Texture2D vivo de este dispositivo.
+    unsafe {
+        let tex = ID3D11Texture2D::from_raw_borrowed(&raw).expect("textura nula");
+        let mut desc = D3D11_TEXTURE2D_DESC::default();
+        tex.GetDesc(&mut desc);
+        let mut copia_desc = desc;
+        copia_desc.Usage = D3D11_USAGE_STAGING;
+        copia_desc.BindFlags = 0;
+        copia_desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ.0 as u32;
+        copia_desc.MiscFlags = 0;
+        copia_desc.MipLevels = 1;
+        copia_desc.ArraySize = 1;
+        let mut copia = None;
+        gpu.dispositivo
+            .CreateTexture2D(&copia_desc, None, Some(&mut copia))
+            .expect("staging NV12");
+        let copia = copia.unwrap();
+        gpu.contexto
+            .CopySubresourceRegion(&copia, 0, 0, 0, 0, tex, 0, None);
+        let mut mapa = D3D11_MAPPED_SUBRESOURCE::default();
+        gpu.contexto
+            .Map(&copia, 0, D3D11_MAP_READ, 0, Some(&mut mapa))
+            .expect("Map");
+        let (w, h) = (
+            ancho.min(desc.Width) as usize,
+            alto.min(desc.Height) as usize,
+        );
+        let mut out = vec![0u8; w * h];
+        for y in 0..h {
+            let origen = (mapa.pData as *const u8).add(y * mapa.RowPitch as usize);
+            std::ptr::copy_nonoverlapping(origen, out.as_mut_ptr().add(y * w), w);
+        }
+        gpu.contexto.Unmap(&copia, 0);
+        (desc, out)
+    }
+}
+
+/// Centroide x de lo claro de una luma.
+fn centroide_x(luma: &[u8], ancho: usize) -> f64 {
+    let (mut sx, mut s) = (0.0f64, 0.0f64);
+    for (i, &v) in luma.iter().enumerate() {
+        if v > 60 {
+            sx += (i % ancho) as f64 * v as f64;
+            s += v as f64;
+        }
+    }
+    sx / s.max(1.0)
+}
+
+/// FRC directo sobre NV12, el formato en que llega el video de Remote Play (D3D11VA): el
+/// intermedio entre el cuadrado en x=400 y en x=600 debe quedar en medio, y en NV12. Los
+/// cuadros van en texturas distintas por turnos, como en el sink.
+#[test]
+#[ignore = "necesita una GPU AMD con driver"]
+fn frc_nv12_1080p() {
+    let gpu = gpu_amd();
+    // SAFETY: dispositivo vivo; solo este hilo usa su contexto inmediato.
+    let amf = unsafe { Amf::cargar(gpu.dispositivo.as_raw()) }.expect("Amf::cargar");
+    eprintln!("GPU: {} · runtime AMF {:?}", gpu.nombre, amf.version());
+    let xs = [400u32, 400, 600, 800, 1000];
+    let texs: Vec<ID3D11Texture2D> = xs
+        .iter()
+        .map(|&x| textura_nv12(&gpu, 1920, 1080, &luma_cuadro(x)))
+        .collect();
+    let t0 = Instant::now();
+    let mut frc = Frc::nuevo(&amf, Formato::Nv12, (1920, 1080)).expect("Frc::nuevo NV12");
+    eprintln!("Frc::nuevo NV12: {:.1} ms", ms(t0.elapsed()));
+    assert!(
+        paso(&mut frc, &texs[0]).is_none(),
+        "intermedio con un solo cuadro"
+    );
+    assert!(
+        paso(&mut frc, &texs[1]).is_none(),
+        "intermedio en el calentamiento"
+    );
+    let mut tiempos = Vec::new();
+    for i in 2..xs.len() {
+        let t = Instant::now();
+        let medio = paso(&mut frc, &texs[i]).expect("FRC no devolvió el intermedio");
+        tiempos.push(t.elapsed());
+        let (desc, luma) = leer_luma(&gpu, medio.as_raw(), 1920, 1080);
+        assert_eq!(desc.Format, DXGI_FORMAT_NV12, "la salida no es NV12");
+        let izquierda = centroide_x(&luma, 1920) - 49.5;
+        let ideal = (xs[i - 1] + xs[i]) as f64 / 2.0;
+        eprintln!(
+            "{} → {}: cuadrado en x ≈ {izquierda:.1} (ideal {ideal}) · salida {}×{}",
+            xs[i - 1],
+            xs[i],
+            desc.Width,
+            desc.Height
+        );
+        assert!(
+            (izquierda - ideal).abs() <= 50.0,
+            "el cuadrado no quedó entre los dos cuadros"
+        );
+    }
+    eprintln!(
+        "enviar+intermedio (CPU): {:.2} ms de mediana",
+        ms(mediana(tiempos))
+    );
 }

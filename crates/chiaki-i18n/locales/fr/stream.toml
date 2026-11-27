@@ -57,6 +57,7 @@ haptics_rumble = "Vibrations (repli)"
 off = "désactivé"
 live = "Stream"
 live_fake = "Stream (FAKE)"
+fluidez = "Fluidité AMD · {de} → {a} fps"
 
 [stream.panel]
 title = "Panneau du stream"
