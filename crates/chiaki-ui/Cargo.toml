@@ -44,6 +44,10 @@ windows.workspace = true
 # Extra: saber si hay una capturadora conectada (fila de Inicio y Big Picture).
 chiaki-captura.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# Extra: las capturadoras conectadas también en Linux (V4L2), para Inicio y «Agregar consola».
+chiaki-captura.workspace = true
+
 [target.'cfg(unix)'.dependencies]
 # Linux: interfaces de red para el descubrimiento (getifaddrs). rust-lang/libc, MIT o Apache-2.0.
 libc = "0.2"
