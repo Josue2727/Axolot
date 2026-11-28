@@ -21,8 +21,9 @@ Es un proyecto de hobby, hecho para disfrutar más nuestros juegos. No es un pro
 oficial (ver [Aviso legal](#aviso-legal)).
 
 <p align="center">
-  <a href="docs/media/showcase-es.mp4"><img src="docs/media/showcase-es.gif" alt="Axolot en menos de un minuto: el nuevo Inicio, visor de capturadora, menú rápido y clips con sonido y subtítulos" width="85%"></a>
+  <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-es.mp4"><img src="docs/media/showcase-es.webp" alt="Un vistazo rápido a Axolot: el nuevo Inicio, visor de capturadora, menú rápido y clips con sonido y subtítulos" width="85%"></a>
   <br><sub>Haz clic para ver el video completo.</sub>
+  <br><sub><a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase.mp4">English</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-es.mp4">Español</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-de.mp4">Deutsch</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-fr.mp4">Français</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-ja.mp4">日本語</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-pt-BR.mp4">Português</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-zh-CN.mp4">简体中文</a></sub>
 </p>
 
 ## Contenido
@@ -54,8 +55,10 @@ oficial (ver [Aviso legal](#aviso-legal)).
 | **Versiones para redes** | Cada clip puede salir también en vertical 1080×1920 para TikTok, Reels y Shorts, en versión para YouTube y con subtítulos locales con whisper.cpp (en la tarjeta gráfica si tu whisper.cpp la trae, si no en el procesador). Viene apagado. |
 | **Transmitir en directo** | «Transmitir en directo» desde el menú: Twitch, YouTube, Kick o TikTok por OBS, con el codificador de tu tarjeta gráfica. |
 | **Discord** | Rich Presence con el juego que estás jugando. |
-| **Temas e idiomas** | Cinco temas de color, seis fondos de Inicio, y siete idiomas (español, inglés, alemán, francés, japonés, portugués de Brasil y chino simplificado); todo se cambia al momento. El menú de la capturadora también sigue el tema. Cualquiera puede agregar un idioma. |
+| **Inicio, perfiles y modo TV** | Inicio te muestra lo último que jugaste: una portada con un cuadro de tu último clip en esa consola, tus consolas en una fila y los clips recientes. Cada persona de la casa tiene su perfil (con sus ajustes, sus cuentas de PSN y Xbox y su idioma), y el modo TV pone todo a pantalla completa para jugar con el control desde el sillón. |
+| **Temas e idiomas** | Quince temas de color, seis fondos de Inicio, y siete idiomas (español, inglés, alemán, francés, japonés, portugués de Brasil y chino simplificado); todo se cambia al momento. El menú de la capturadora también sigue el tema. Cualquiera puede agregar un idioma. |
 | **Estabilidad** | Los arreglos recientes del stream de chiaki-ng, y algunos propios. |
+| **Rendimiento** | Arranque más rápido (precarga las imágenes de la primera pantalla y lee solo el idioma en uso) y menos CPU por paquete en el cifrado del stream. |
 
 También tiene:
 - detectar y registrar consolas;
@@ -101,8 +104,9 @@ grabar no aparecen; en su lugar sale un botón «Descargar OBS».
 
 1. **Escenas listas.** La primera vez, Axolot agrega una escena a la colección que tengas abierta
    en OBS, con una **Captura de juego** de `axolot.exe` y su audio. Usa tu perfil y tu colección
-   activos y no toca tus otras escenas. El menú y los avisos van en una ventana aparte que no se
-   captura, así que en la grabación y en el directo solo sale el juego.
+   activos, no toca tus otras escenas y te avisa si no pudo añadir la escena de Axolot a OBS. El
+   menú y los avisos van en una ventana aparte que no se captura, así que en la grabación y en el
+   directo solo sale el juego.
 2. **Control remoto.** Axolot maneja OBS por **obs-websocket**, que viene incluido desde OBS 28.
    Lo activa por ti y guarda la contraseña en la configuración del propio OBS.
 3. **Clips.** F9 guarda el búfer de repetición de OBS: Axolot lo enciende en tu perfil activo y
@@ -126,6 +130,16 @@ grabar no aparecen; en su lugar sale un botón «Descargar OBS».
 - **Xbox, 8BitDo y la mayoría de los genéricos** funcionan por SDL. Axolot los traduce al
   esquema del DualSense, y con combinaciones de Select tienes el botón PS, Create y el touchpad.
 - Un **arreglo de sticks** opcional endereza los sticks gastados que se van de lado.
+- Las palancas llegan a fondo en todas las direcciones (antes, a fondo a la izquierda o arriba se
+  leía como centro).
+- **Configurar controles…** (Ajustes › Control) te deja reasignar controles y el teclado desde un
+  dibujo del control (toca una parte o elige una fila y presiona lo que quieres asignar, con
+  vista en vivo), guardar **perfiles** por control o teclado, y ajustar una **zona muerta radial**
+  y el **recorrido** (rango) de cada palanca.
+- En Ajustes › Control también tienes **Botones por posición** (sigue la posición física con las
+  etiquetas del control, para controles con la A a la derecha) y **Control en segundo plano**
+  (sigue mandando el control mientras la ventana está detrás de otra). Ver
+  [docs/CONTROLES.md](docs/CONTROLES.md).
 - **Teclado y mouse** también funcionan en Remote Play, y el teclado también sirve para jugar con
   la capturadora (Ajustes → Extras → Control (Xbox / 8BitDo) → **Teclado con la capturadora**). Las teclas son
   las mismas en los dos.
@@ -219,7 +233,9 @@ un hub ni a los puertos del frente.
 
 En **Ajustes → Apariencia**, con una vista previa de Inicio:
 - **Tema de color:** *Vice* (atardecer, el de por defecto), *Azulejo* (el azul original),
-  *Xochimilco* (jade), *Neón* (violeta) y *Grafito* (naranja). Se cambian al momento.
+  *Xochimilco* (jade), *Neón* (violeta), *Grafito* (naranja) y diez más: *Azul clásico*,
+  *Verde consola*, *Rojo portátil*, *Retro 8 bits*, *Ciudad nocturna*, *Reino nórdico*,
+  *Espartano*, *Velocidad*, *Tierras doradas* y *Espíritu del bosque*. Se cambian al momento.
 - **Fondo de Inicio:** las ondas suaves, seis escenas (atardecer, Xochimilco de noche, ciudad
   neón, olas, pantano, azulejos), ninguno o **Tu imagen…** (una PNG o JPG de tu PC, con los
   mismos límites que el fondo de un tema de la comunidad).

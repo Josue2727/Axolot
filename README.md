@@ -21,8 +21,9 @@ It is a hobby project made for fun, to enjoy our games a little more. It is not 
 an official app (see [Disclaimer](#disclaimer)).
 
 <p align="center">
-  <a href="docs/media/showcase.mp4"><img src="docs/media/showcase.gif" alt="Axolot in under a minute: the new Home, capture-card viewer, quick menu, and clips with sound and subtitles" width="85%"></a>
+  <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase.mp4"><img src="docs/media/showcase.webp" alt="A quick look at Axolot: the new Home, capture-card viewer, quick menu, and clips with sound and subtitles" width="85%"></a>
   <br><sub>Click to watch the full showcase video.</sub>
+  <br><sub><a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase.mp4">English</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-es.mp4">Español</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-de.mp4">Deutsch</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-fr.mp4">Français</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-ja.mp4">日本語</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-pt-BR.mp4">Português</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-zh-CN.mp4">简体中文</a></sub>
 </p>
 
 ## Contents
@@ -54,8 +55,10 @@ an official app (see [Disclaimer](#disclaimer)).
 | **Versions for social media** | Each clip can also get a vertical 1080×1920 version for TikTok, Reels and Shorts, a YouTube version, and local subtitles with whisper.cpp (on the graphics card if your whisper.cpp has it, otherwise on the processor). Off by default. |
 | **Live streaming** | «Go live» from the menu: Twitch, YouTube, Kick or TikTok through OBS, using your GPU encoder. |
 | **Discord** | Rich Presence with the game you are playing. |
-| **Themes and languages** | Five color themes and six Home backgrounds, and seven languages (English, Spanish, German, French, Japanese, Brazilian Portuguese and Simplified Chinese), all switchable live. The capture-card menu follows the theme too. Anyone can add a language. |
+| **Home, profiles and TV mode** | Home shows what you played last: a cover with a frame from your latest clip on that console, your consoles in a row and your recent clips. Everyone at home gets their own profile (with their own settings, PSN and Xbox accounts and language), and TV mode goes full screen so you can play with a controller from the couch. |
+| **Themes and languages** | Fifteen color themes and six Home backgrounds, and seven languages (English, Spanish, German, French, Japanese, Brazilian Portuguese and Simplified Chinese), all switchable live. The capture-card menu follows the theme too. Anyone can add a language. |
 | **Stability** | The latest stream fixes from chiaki-ng, plus a few of our own. |
+| **Performance** | Faster startup (preloads the first screen's images and reads only the active language) and less CPU per packet for stream encryption. |
 
 It also has console discovery and registration, LAN and internet (PSN) Remote Play, DualSense
 haptics and adaptive triggers, the microphone, NVIDIA VSR and the OBS virtual camera.
@@ -94,9 +97,9 @@ recording options stay hidden behind a «Download OBS» button.
 
 1. **Scenes are ready for you.** The first time, Axolot adds one scene to the scene collection
    you have open in OBS, with a **Game Capture** of `axolot.exe`, including its audio. It uses
-   your active profile and collection and doesn't touch your other scenes. Since the menu and
-   notices live in a separate window that is excluded from capture, your recording and your
-   stream only show the game.
+   your active profile and collection, doesn't touch your other scenes, and warns you if it
+   couldn't add the Axolot scene to OBS. Since the menu and notices live in a separate window that
+   is excluded from capture, your recording and your stream only show the game.
 2. **Remote control.** Axolot controls OBS through **obs-websocket**, which is built into
    OBS 28 and newer. It turns it on for you and keeps the password in OBS's own settings.
 3. **Clips.** F9 saves OBS's replay buffer: Axolot turns it on in your active profile and keeps
@@ -120,6 +123,15 @@ recording options stay hidden behind a «Download OBS» button.
 - **Xbox, 8BitDo and most generic pads** work through SDL. Axolot maps them to a DualSense
   layout, and Select combos give you the PS button, Create and the touchpad.
 - An optional **stick fix** straightens worn, crooked sticks.
+- Sticks reach full tilt in every direction (full left or up used to be read as centered).
+- **Configure controls…** (Settings › Controls) lets you remap controllers and the keyboard from
+  a controller drawing (click a part or pick a row and press what you want to assign, with a live
+  view), save **profiles** per controller or keyboard, and set a **radial dead zone** and
+  **range** for each stick.
+- In Settings › Controls you also have **Buttons by position** (follows physical position using the
+  controller's button labels, for controllers with A on the right) and **Background controller
+  input** (keeps sending the controller while the window is behind another one). See
+  [docs/CONTROLS.md](docs/CONTROLS.md).
 - **Keyboard and mouse** work in Remote Play as well, and the keyboard can also play with the
   capture card (Settings → Extras → Controller (Xbox / 8BitDo) → **Keyboard with the capture card**). The keys
   are the same in both places.
@@ -212,7 +224,9 @@ or a front-panel port.
 **Settings → Appearance**, with a live preview of Home:
 
 - **Color theme:** *Vice* (sunset, the default), *Azulejo* (the original blue), *Xochimilco*
-  (jade), *Neón* (violet) and *Grafito* (orange). They change instantly.
+  (jade), *Neón* (violet), *Grafito* (orange) and ten more: *Classic blue*, *Console green*,
+  *Handheld red*, *Retro 8-bit*, *City at night*, *Nordic realm*, *Spartan*, *Speed*, *Golden
+  lands* and *Forest spirit*. They change instantly.
 - **Home background:** the soft swoosh, six scenes (sunset, Xochimilco at night, neon city,
   waves, swamp, tiles), none or **Your image…** (a PNG or JPG from your PC, with the same
   limits as a community theme's background).
