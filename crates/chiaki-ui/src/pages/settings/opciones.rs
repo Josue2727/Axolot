@@ -383,7 +383,7 @@ pub(super) fn clips(shell: &AppShell, sec: &mut Section) {
     let subtitulo = if propia {
         v.carpeta.trim().to_owned()
     } else {
-        match chiaki_plus::obs::perfil().and_then(|p| p.carpeta) {
+        match chiaki_plus::obs::carpeta_para_mostrar() {
             Some(c) => t!("settings.extras.clips_folder_obs", folder = c.display()),
             None => t!("settings.extras.clips_folder_obs_unknown").to_owned(),
         }
@@ -521,8 +521,26 @@ fn elegir_carpeta(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
         let Some(carpeta) = rutas.pop() else {
             return;
         };
+        // Que se pueda escribir ahí (disco lleno o desconectado, sin permiso, solo lectura):
+        // si no, los clips se quedarían donde los deja OBS sin que se note. Fuera del hilo de
+        // la interfaz: en una unidad de red puede tardar.
+        let prueba = carpeta.clone();
+        let escribible = cx
+            .background_executor()
+            .spawn(async move { chiaki_plus::carpetas::escribible(&prueba) })
+            .await;
         let _ = this.update(cx, |shell, cx| {
             let texto = carpeta.display().to_string();
+            if let Err(e) = escribible {
+                tracing::warn!("settings: clips folder {texto} is not writable: {e}");
+                shell.push_toast(
+                    ToastData::new(ToastKind::Danger, t!("settings.extras.clips_folder")).message(
+                        t!("settings.extras.clips_folder_not_writable", folder = texto),
+                    ),
+                    cx,
+                );
+                return;
+            }
             guardar(shell, cx, |s| s.set_plus_clips_carpeta(texto.clone()));
             shell.push_toast(
                 ToastData::new(ToastKind::Success, t!("settings.extras.clips_folder"))

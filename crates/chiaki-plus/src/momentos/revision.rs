@@ -202,12 +202,16 @@ pub fn palabras_clave(texto: &str) -> (Vec<String>, f64) {
     (encontradas, extra)
 }
 
-/// `-hwaccel d3d11va` (y el decodificador nativo si es AV1) para leer la grabación.
+/// Con qué lee la GPU la grabación: D3D11VA en Windows (cualquier fabricante); fuera de
+/// Windows, lo que ffmpeg encuentre (VAAPI, VDPAU o CUDA).
+pub const HWACCEL: &str = if cfg!(windows) { "d3d11va" } else { "auto" };
+
+/// `-hwaccel` (y el decodificador nativo si es AV1) para leer la grabación.
 pub fn entrada_gpu(info: &str) -> Vec<&'static str> {
     if info.lines().any(|l| l.contains(": Video: av1")) {
-        vec!["-hwaccel", "d3d11va", "-c:v", "av1"]
+        vec!["-hwaccel", HWACCEL, "-c:v", "av1"]
     } else {
-        vec!["-hwaccel", "d3d11va"]
+        vec!["-hwaccel", HWACCEL]
     }
 }
 
@@ -428,6 +432,14 @@ pub fn transcribir_por_trozos(
     Ok((!todas.is_empty()).then_some(todas))
 }
 
+/// Letra de los tiempos de la hoja: Arial Negrita en Windows (ffmpeg corre en la carpeta de
+/// fuentes: así no hay que escapar la ruta dentro del filtro); fuera, la que dé fontconfig.
+const LETRA: &str = if cfg!(windows) {
+    "fontfile=arialbd.ttf"
+} else {
+    "font=Sans"
+};
+
 /// Argumentos de la hoja de contacto: `n` fotogramas cada `paso` s desde `inicio` en mosaico
 /// 4 columnas, con el tiempo (`desfase` + tiempo del tramo) en cada uno.
 #[allow(clippy::too_many_arguments)]
@@ -455,7 +467,7 @@ pub fn argumentos_hoja(
     let vf = format!(
         "select='isnan(prev_selected_t)+gte(t-prev_selected_t,{paso:.3})',\
          scale={ancho}:{alto},\
-         drawtext=fontfile=arialbd.ttf:text='%{{pts\\:hms\\:{desfase:.3}}}':x=8:y=8:\
+         drawtext={LETRA}:text='%{{pts\\:hms\\:{desfase:.3}}}':x=8:y=8:\
          fontsize={letra}:fontcolor=white:box=1:boxcolor=black@0.6:boxborderw=4,\
          tile=4x{filas}:padding=4:color=black"
     );
@@ -465,7 +477,7 @@ pub fn argumentos_hoja(
     v
 }
 
-/// Crea la hoja de contacto (la fuente de los tiempos sale de `C:\Windows\Fonts`).
+/// Crea la hoja de contacto (ver [`LETRA`]).
 #[allow(clippy::too_many_arguments)]
 pub fn hoja(
     ff: &Path,
@@ -478,14 +490,16 @@ pub fn hoja(
     ancho: u32,
     salida: &Path,
 ) -> Result<(), String> {
-    let fuentes = std::env::var_os("WINDIR")
-        .map(|w| PathBuf::from(w).join("Fonts"))
-        .unwrap_or_else(|| PathBuf::from(r"C:\Windows\Fonts"));
-    let o = Command::new(ff)
+    let mut cmd = Command::new(ff);
+    if cfg!(windows) {
+        if let Some(w) = std::env::var_os("WINDIR") {
+            cmd.current_dir(PathBuf::from(w).join("Fonts"));
+        }
+    }
+    let o = cmd
         .args(argumentos_hoja(
             entrada, video, inicio, paso, n, desfase, ancho, salida,
         ))
-        .current_dir(fuentes)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -730,13 +744,15 @@ mod tests {
         .collect();
         let j = a.join(" ");
         assert!(
-            j.contains("-hwaccel d3d11va -c:v av1 -ss 100.000 -t 30.500 -i g.mp4"),
+            j.contains(&format!(
+                "-hwaccel {HWACCEL} -c:v av1 -ss 100.000 -t 30.500 -i g.mp4"
+            )),
             "{j}"
         );
         assert!(j.contains("gte(t-prev_selected_t,2.500)") && j.contains("tile=4x3"));
         assert!(j.contains("%{pts\\:hms\\:100.000}"));
         assert!(j.ends_with("-frames:v 1 -q:v 3 h.jpg"));
-        assert_eq!(entrada_gpu("Video: h264"), vec!["-hwaccel", "d3d11va"]);
+        assert_eq!(entrada_gpu("Video: h264"), vec!["-hwaccel", HWACCEL]);
     }
 
     #[test]

@@ -525,7 +525,7 @@ mod tests {
             s.micro[i].pico = -30.0;
         }
         Partida {
-            video: PathBuf::from(r"D:\g\AV1_2026-11-24_18-45-01.mp4"),
+            video: PathBuf::from("2026-11-24 18-45-01.mp4"),
             senales: s,
             marcas: Vec::new(),
             clips: Vec::new(),
@@ -612,11 +612,11 @@ mod tests {
     fn f9_pesa_mas_que_reaccion() {
         let mut p = partida(1200);
         p.marcas = vec![(200.0, Origen::Reaccion), (700.0, Origen::Manual)];
-        p.clips = vec![("Clip AV1_x.mp4".into(), 690.0, 720.0)];
+        p.clips = vec![("Replay x.mp4".into(), 690.0, 720.0)];
         let c = candidatos_de(&p, 0, 10);
         assert!((c[0].pico - 700.0).abs() <= 15.0, "{c:?}");
         assert!(c[0].motivos.contains(&"Clip (F9)".to_owned()));
-        assert_eq!(c[0].clip.as_deref(), Some("Clip AV1_x.mp4"));
+        assert_eq!(c[0].clip.as_deref(), Some("Replay x.mp4"));
         let r = c
             .iter()
             .find(|x| x.motivos.contains(&"Reacción".to_owned()));
@@ -651,7 +651,7 @@ mod tests {
         assert!(tiene_sonido(&n));
         let inv = inventario(&[partida(100)], &[(PathBuf::from("x.mp4"), "roto".into())]);
         assert!(
-            inv.contains("| AV1_2026-11-24_18-45-01 | 0:01:40 | 5 | no |"),
+            inv.contains("| 2026-11-24 18-45-01 | 0:01:40 | 5 | no |"),
             "{inv}"
         );
         assert!(inv.contains("vacía") && inv.contains("x.mp4: roto"));

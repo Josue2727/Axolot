@@ -177,7 +177,7 @@ pub fn argumentos(
     v
 }
 
-/// `AV1_x.mp4` → `AV1_x resumen.mp4`.
+/// `partida.mkv` → `partida resumen.mp4`.
 pub fn ruta_resumen(video: &Path) -> PathBuf {
     let base = video
         .file_stem()
@@ -186,7 +186,7 @@ pub fn ruta_resumen(video: &Path) -> PathBuf {
     video.with_file_name(format!("{base} resumen.mp4"))
 }
 
-/// `AV1_x resumen.mp4` → `AV1_x resumen capítulos.txt`.
+/// `partida resumen.mp4` → `partida resumen capítulos.txt`.
 pub fn ruta_capitulos(resumen: &Path) -> PathBuf {
     let base = resumen
         .file_stem()
@@ -326,7 +326,7 @@ mod tests {
 
     #[test]
     fn ida_y_vuelta_del_proceso() {
-        let v = Path::new(r"D:\V\AV1_x.mp4");
+        let v = &std::env::temp_dir().join("Vídeos").join("partida 1.mkv");
         let m = [Duration::from_millis(61_500), s(300)];
         let a: Vec<String> = argumentos_proceso(v, &m, Audio::Juego)
             .iter()

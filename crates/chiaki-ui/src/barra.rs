@@ -339,7 +339,7 @@ pub fn barra(shell: &mut AppShell, _window: &mut Window, cx: &mut Context<AppShe
                 .items_center()
                 .gap(px(10.0))
                 .px(px(theme::SP_2))
-                .child(mascota::imagen(Pose::Cabeza, 52.0, 34.0))
+                .child(mascota::imagen(Pose::Cabeza, mascota::TAM_MENU.0, mascota::TAM_MENU.1))
                 .child(
                     div()
                         .text_size(px(20.0))

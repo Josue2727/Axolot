@@ -481,6 +481,8 @@ impl Focusable for AppShell {
 
 impl Render for AppShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Extra: tiempos de arranque (solo la primera vez).
+        crate::arranque::al_dibujar(window);
         // Backend-Events anwenden (Poll 1×/Frame — Spec-Architektur).
         self.apply_events(cx);
 

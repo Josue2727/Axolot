@@ -66,20 +66,30 @@ pub fn leer(texto: &str) -> Vec<(Duration, Origen)> {
 }
 
 /// La grabación completa de esta sesión: el video más nuevo de la carpeta que no sea un
-/// clip, escrito desde que empezó.
+/// clip (ver [`crate::clips::Reconocer`]), escrito desde que empezó.
 pub fn grabacion_de(carpeta: &Path, desde: SystemTime) -> Option<PathBuf> {
+    grabacion_entre(carpeta, desde, &crate::clips::Reconocer::ahora())
+}
+
+/// [`grabacion_de`] con los clips reconocidos por `clips`.
+pub fn grabacion_entre(
+    carpeta: &Path,
+    desde: SystemTime,
+    clips: &crate::clips::Reconocer,
+) -> Option<PathBuf> {
     std::fs::read_dir(carpeta)
         .ok()?
         .flatten()
         .filter_map(|e| {
             let p = e.path();
             let m = e.metadata().ok()?;
-            let nombre = p.file_name()?.to_string_lossy().to_lowercase();
-            let ext = p.extension()?.to_string_lossy().to_lowercase();
             let creado = m.created().or_else(|_| m.modified()).ok()?;
-            let es_video = matches!(ext.as_str(), "mp4" | "mkv" | "mov");
             let temporal = crate::comprimir::es_temporal(&p);
-            (m.is_file() && es_video && !nombre.starts_with("clip") && !temporal && creado >= desde)
+            (m.is_file()
+                && crate::clips::es_video(&p)
+                && !clips.es_clip(&p)
+                && !temporal
+                && creado >= desde)
                 .then_some((creado, p))
         })
         .max_by_key(|(t, _)| *t)
@@ -174,16 +184,24 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("chiaki-marcas-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let desde = SystemTime::now() - Duration::from_secs(5);
-        std::fs::write(dir.join("AV1_2026-11-22_20-00-00.mp4"), b"x").unwrap();
-        std::fs::write(dir.join("Clip AV1_2026-11-22_20-05-00.mp4"), b"x").unwrap();
+        // Nombres de fábrica de OBS: la grabación con la fecha y los clips con «Replay».
+        std::fs::write(dir.join("2026-11-22 20-00-00.mkv"), b"x").unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        std::fs::write(dir.join("Replay 2026-11-22 20-05-00.mkv"), b"x").unwrap();
+        // Un clip que Axolot renombró con el juego (no empieza con el prefijo).
+        let renombrado = dir.join("Astro Bot 2026-11-22 20-06-00.mkv");
+        std::fs::write(&renombrado, b"x").unwrap();
         std::fs::write(dir.join("notas.txt"), b"x").unwrap();
-        let g = grabacion_de(&dir, desde).unwrap();
-        assert_eq!(g.file_name().unwrap(), "AV1_2026-11-22_20-00-00.mp4");
+        let clips = crate::clips::Reconocer::con("Replay", &format!("{}\n", renombrado.display()));
+        let g = grabacion_entre(&dir, desde, &clips).unwrap();
+        assert_eq!(g.file_name().unwrap(), "2026-11-22 20-00-00.mkv");
         assert_eq!(
             ruta_marcas(&g).file_name().unwrap(),
-            "AV1_2026-11-22_20-00-00 marcas.txt"
+            "2026-11-22 20-00-00 marcas.txt"
         );
-        assert!(grabacion_de(&dir, SystemTime::now() + Duration::from_secs(60)).is_none());
+        assert!(
+            grabacion_entre(&dir, SystemTime::now() + Duration::from_secs(60), &clips).is_none()
+        );
         let _ = std::fs::remove_dir_all(dir);
     }
 

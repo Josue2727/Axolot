@@ -92,18 +92,20 @@ OBS Studio is free and does the heavy lifting: recording, the clip buffer and st
 only tells it what to do. **OBS is optional:** without it Axolot plays normally, and the
 recording options stay hidden behind a «Download OBS» button.
 
-1. **Scenes are ready for you.** The first time, Axolot adds a scene collection to your OBS
-   profile with a **Game Capture** of `axolot.exe`, including its audio. Since the menu and
+1. **Scenes are ready for you.** The first time, Axolot adds one scene to the scene collection
+   you have open in OBS, with a **Game Capture** of `axolot.exe`, including its audio. It uses
+   your active profile and collection and doesn't touch your other scenes. Since the menu and
    notices live in a separate window that is excluded from capture, your recording and your
    stream only show the game.
 2. **Remote control.** Axolot controls OBS through **obs-websocket**, which is built into
    OBS 28 and newer. It turns it on for you and keeps the password in OBS's own settings.
-3. **Clips.** F9 saves OBS's replay buffer: the last 5 minutes are kept in memory, not on disk.
-   Axolot then cuts the length you picked.
+3. **Clips.** F9 saves OBS's replay buffer: Axolot turns it on in your active profile and keeps
+   the last 5 minutes in memory, not on disk. Axolot then cuts the length you picked.
 4. **Chapters.** Each clip and each automatic reaction adds a chapter marker to the recording,
    with OBS 30.2+ and Hybrid MP4.
-5. **Your folders.** Recordings go where your OBS profile says. TikTok and YouTube versions go to
-   folders next to it.
+5. **Your folders.** Recordings and clips go where your OBS profile says (your Videos folder by
+   default), with OBS's own file names and format. You can pick another folder for clips in
+   Settings. TikTok and YouTube versions go to folders next to it.
 6. **Streaming.** The platform and stream key are set up in OBS; Axolot never sees your key.
 
 > We looked into writing a native OBS plugin. For now obs-websocket does everything a plugin
@@ -201,8 +203,9 @@ or a front-panel port.
 
 **Recording without filling your disk**
 - By default only clips are saved, and they live in memory until you press F9.
-- «Record every session» saves the whole session in AV1, about 12 GB per hour. Axolot can
-  re-compress it when you stop and delete old sessions after a set number of days.
+- «Record every session» saves the whole session with your OBS settings (several GB per hour).
+  Axolot can re-compress it with your graphics card when you stop (AV1, or HEVC if it can't do
+  AV1) and delete old sessions after a set number of days.
 
 ## Themes and languages
 
