@@ -175,24 +175,56 @@ fn real_main(args: Args) -> ExitCode {
     }
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn hay_capturadora() -> bool {
     chiaki_captura::hay_capturadora()
 }
 
-/// Linux: la capturadora todavía es solo de Windows (Media Foundation).
-#[cfg(not(windows))]
+/// Otros sistemas: no hay visor de capturadora.
+#[cfg(not(any(windows, target_os = "linux")))]
 fn hay_capturadora() -> bool {
     false
 }
 
-/// Linux: el visor de la capturadora todavía no existe (falta V4L2 + PipeWire).
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn capturadora(_argv: &[String]) -> ExitCode {
     chiaki_ui::init_tracing(false);
     tracing::error!("capture card: not available on this platform yet");
     mensaje(chiaki_i18n::t!("startup.capture_unsupported"), false);
     ExitCode::from(1)
+}
+
+/// Linux: visor de la capturadora HDMI (V4L2 + gpui). Opciones: `--ventana`, `--segundos N`,
+/// `--dispositivo <ruta o nombre>`, `--audio <nombre de la entrada>`.
+#[cfg(target_os = "linux")]
+fn capturadora(argv: &[String]) -> ExitCode {
+    let tiene = |f: &str| argv.iter().any(|a| a == f);
+    let valor = |f: &str| {
+        argv.iter()
+            .position(|a| a == f)
+            .and_then(|i| argv.get(i + 1))
+            .filter(|v| !v.starts_with("--"))
+            .cloned()
+    };
+    chiaki_ui::init_tracing(false);
+    let op = chiaki_captura::linux::app::Opciones {
+        segundos: valor("--segundos").and_then(|s| s.parse().ok()),
+        ventana: tiene("--ventana"),
+        dispositivo: valor("--dispositivo"),
+        audio: valor("--audio"),
+        sin_obs: tiene("--sin-obs"),
+    };
+    match chiaki_captura::linux::app::correr(op) {
+        Ok(informe) => {
+            tracing::info!("capture card: {}", informe.resumen());
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            tracing::error!("capture card: {e}");
+            mensaje(&chiaki_i18n::t!("startup.capture_failed", error = e), false);
+            ExitCode::from(1)
+        }
+    }
 }
 
 /// Visor de la capturadora HDMI con grabación, clips (F9), TikTok y Discord.
