@@ -61,8 +61,6 @@ const PASO: u32 = 4;
 const TURNOS: usize = 3;
 /// Lo más que se espera a la GPU para saber si un fotograma es repetido (si no, es distinto).
 const ESPERA_GPU: Duration = Duration::from_millis(20);
-/// Hz del monitor que hacen falta por cada imagen por segundo que se va a mostrar.
-const MARGEN: f64 = 0.9;
 /// Cada cuánto se vuelven a mirar los Hz del monitor.
 const REPASO_HZ: Duration = Duration::from_secs(2);
 
@@ -132,13 +130,9 @@ pub fn tolerancia(muestras: u64) -> u64 {
     (muestras / 5000).max(8)
 }
 
-/// ¿Tiene el monitor (`hz`) lugar para el doble de imágenes que `fps`? Sin datos, sí.
-pub fn cabe(hz: Option<u32>, fps: Option<f64>) -> bool {
-    match (hz, fps) {
-        (Some(hz), Some(fps)) => f64::from(hz) >= fps * 2.0 * MARGEN,
-        _ => true,
-    }
-}
+/// ¿Tiene el monitor (`hz`) lugar para el doble de imágenes que `fps`? Sin datos, sí. La
+/// comparte con la fluidez del visor de la capturadora.
+pub use chiaki_amf::ritmo::cabe;
 
 /// FRC y sus texturas para un tamaño de video.
 struct Trabajo {

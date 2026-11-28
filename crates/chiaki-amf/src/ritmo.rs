@@ -13,6 +13,19 @@ use std::time::{Duration, Instant};
 const MINIMO: Duration = Duration::from_millis(8);
 const MAXIMO: Duration = Duration::from_millis(50);
 
+/// Hz del monitor que hacen falta por cada imagen por segundo que se va a mostrar.
+const MARGEN_HZ: f64 = 0.9;
+
+/// ¿Caben las intermedias en el monitor? Con ellas se muestran el doble de imágenes: a 60 fps
+/// hacen falta ~108 Hz (120 Hz o más). Si no caben, el monitor las tiraría o cortaría la imagen
+/// y se vería peor que sin ellas. Sin dato (Hz o fps desconocidos) se intenta.
+pub fn cabe(hz: Option<u32>, fps: Option<f64>) -> bool {
+    match (hz, fps) {
+        (Some(hz), Some(fps)) => f64::from(hz) >= fps * 2.0 * MARGEN_HZ,
+        _ => true,
+    }
+}
+
 /// Qué hacer con un fotograma distinto que acaba de llegar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Paso {
@@ -68,6 +81,18 @@ impl Ritmo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn caben_las_intermedias() {
+        assert!(cabe(Some(60), Some(30.0)));
+        assert!(!cabe(Some(60), Some(60.0)));
+        assert!(!cabe(Some(100), Some(60.0)));
+        assert!(cabe(Some(120), Some(60.0)));
+        assert!(cabe(Some(144), Some(60.0)));
+        assert!(cabe(Some(165), Some(60.0)));
+        assert!(cabe(None, Some(60.0)));
+        assert!(cabe(Some(60), None));
+    }
 
     #[test]
     fn ritmo_a_30_y_60_y_cortes() {
