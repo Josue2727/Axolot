@@ -6,19 +6,30 @@ edition = "2024"
 license.workspace = true
 description = "Jugar la PS5 por una capturadora HDMI USB: visor de baja latencia con grabación, clips y Discord"
 
-# Por ahora solo Windows (Media Foundation + D3D11 + WASAPI): en Linux el crate queda vacío
-# (ver `#![cfg(windows)]` en lib.rs). La versión de Linux (V4L2 + PipeWire/ALSA) va aparte.
-[target.'cfg(windows)'.dependencies]
+# Común a Windows y Linux: la lógica pura (formato.rs, menu.rs) y lo que comparten los dos visores.
+[dependencies]
 chiaki-i18n.workspace = true
+chiaki-plus.workspace = true
+chiaki-settings.workspace = true
+tracing.workspace = true
+
+# Linux: captura con V4L2 (ioctl directos con libc: la API del kernel es estable y lo que hace
+# falta es poco), ventana de gpui (el parche de vendor/gpui dibuja el NV12 en la GPU), audio con
+# cpal (el mismo crate que usa chiaki-media) y MJPEG con el FFmpeg que ya carga chiaki-media.
+[target.'cfg(target_os = "linux")'.dependencies]
+gpui = "0.2.2"
+libc = "0.2"
+cpal = "0.15"
+chiaki-media.workspace = true
+
+# Windows: Media Foundation + D3D11 + WASAPI.
+[target.'cfg(windows)'.dependencies]
 chiaki-amf = { path = "../chiaki-amf" }
 # Extra: elegir la GPU, RTX Video y HDR.
 chiaki-nvidia.workspace = true
-chiaki-plus.workspace = true
-chiaki-settings.workspace = true
 chiaki-core.workspace = true
 chiaki-input.workspace = true
 serde_json.workspace = true
-tracing.workspace = true
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Devices_DeviceAndDriverInstallation",
