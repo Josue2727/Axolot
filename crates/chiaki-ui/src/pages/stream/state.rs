@@ -37,7 +37,6 @@ use crate::components::ToastData;
 use chiaki_i18n::t;
 use chiaki_core::controller::ControllerState;
 use chiaki_core::discovery::DiscoveryHostState;
-use chiaki_input::gamepad::apply_deadzone;
 use chiaki_input::{combine_states, Key as InKey, KeyboardMapper};
 use chiaki_render::gpu_sink::{GpuSink, GpuSinkConfig, GpuSinkHandle, SinkZoom};
 use crate::backend::sessions::GPUI_WINDOW_TITLE;
@@ -705,7 +704,7 @@ impl StreamUiState {
         }
 
         self.update_stats();
-        self.send_controller_state();
+        self.send_controller_state(window.is_window_active());
     }
 
     fn tick_fake(&mut self) {
@@ -1149,8 +1148,9 @@ impl StreamUiState {
     /// — nur bei Änderung und mit ~120-Hz-Deckel senden (C++:
     /// `SendFeedbackState` nur bei State-Änderung). Die Stick-Deadzone
     /// (settings/stick_deadzone, 0 = aus wie im C++-Client) wird live aus
-    /// den Settings gelesen und auf den kombinierten State angewendet.
-    fn send_controller_state(&mut self) {
+    /// den Settings gelesen. Extra: se aplica en cada mando con su asignación
+    /// (`ControllerHandle::estados`), con la zona muerta propia del mando si la tiene.
+    fn send_controller_state(&mut self, ventana_activa: bool) {
         let Some(session) = self.backend.sessions().active() else { return };
         if !session.is_running() {
             return;
@@ -1163,11 +1163,22 @@ impl StreamUiState {
         if chiaki_input::atajos::tomar_captura() && self.stage == Stage::Streaming {
             crate::plus::avisar(t!("stream.capture_hint"));
         }
-        let mando = self.backend.controllers().active_controller_state();
+        // Extra: cada mando con su asignación (Ajustes › Control › «Configurar controles…»);
+        // el menú rápido sigue con lo que lee el mando tal cual.
+        let (zona, en_segundo_plano) = {
+            let s = self.backend.settings().lock().unwrap_or_else(|e| e.into_inner());
+            (s.stick_deadzone().clamp(0, 50) as u8, s.allow_joystick_background_events())
+        };
+        let (mando, asignado) = if ventana_activa || en_segundo_plano {
+            self.backend.controllers().estados(zona)
+        } else {
+            // Extra: «Control en segundo plano» apagado y la ventana detrás: nada del mando.
+            (ControllerState::default(), ControllerState::default())
+        };
         if self.panel_open {
             let nuevo = mando.buttons & !self.panel_previo;
             self.panel_previo = mando.buttons;
-            self.panel_tragados = mando.buttons;
+            self.panel_tragados = asignado.buttons;
             // Extra: el menú rápido con el control (cruceta, ✕ usar, ○ cerrar).
             for tecla in super::menu::teclas_de_mando(nuevo) {
                 super::menu::tecla(self, tecla);
@@ -1191,7 +1202,7 @@ impl StreamUiState {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .touchpad_touch_enabled();
-        let mut mando = mando;
+        let mut mando = asignado;
         if !toques {
             chiaki_input::sin_toques(&mut mando);
         }
@@ -1208,23 +1219,6 @@ impl StreamUiState {
         // Botones con los que se cerró el panel: no llegan a la consola hasta soltarlos.
         self.panel_tragados &= state.buttons;
         state.buttons &= !self.panel_tragados;
-        let deadzone = {
-            let settings = self
-                .backend
-                .settings()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
-            settings.stick_deadzone() as f32 / 100.0
-        };
-        if deadzone > 0.0 {
-            let rescale = |v: i16| -> i16 {
-                (apply_deadzone(v as f32 / 32767.0, deadzone).clamp(-1.0, 1.0) * 32767.0) as i16
-            };
-            state.left_x = rescale(state.left_x);
-            state.left_y = rescale(state.left_y);
-            state.right_x = rescale(state.right_x);
-            state.right_y = rescale(state.right_y);
-        }
         if self.last_controller.as_ref() != Some(&state)
             && self.last_send.elapsed() >= Duration::from_millis(8)
         {

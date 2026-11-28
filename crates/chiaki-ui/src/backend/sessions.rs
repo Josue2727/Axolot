@@ -603,6 +603,14 @@ fn apply_custom_resolution(settings: &Settings, profile: &mut chiaki_settings::s
 pub fn keyboard_mapper_from_settings(settings: &Settings) -> KeyboardMapper {
     let mut mapper = KeyboardMapper::default();
     for (button, key_name) in settings.controller_mapping() {
+        // Extra: sin tecla (se borró en «Configurar controles…»): ese botón no lleva ninguna,
+        // tampoco la de fábrica.
+        if key_name.is_empty() {
+            if let Some(target) = chiaki_input::ButtonOrAxis::from_ext(button) {
+                mapper.key_map.retain(|_, t| *t != target);
+            }
+            continue;
+        }
         let (Some(key), Some(target)) = (
             chiaki_input::Key::from_qt_name(&key_name),
             chiaki_input::ButtonOrAxis::from_ext(button),
@@ -2975,6 +2983,23 @@ mod tests {
         assert_eq!(
             (info.video_profile.width, info.video_profile.height),
             (1280, 720)
+        );
+    }
+
+    #[test]
+    fn keyboard_mapper_sin_tecla() {
+        // Extra: «Configurar controles…» guarda la tecla vacía al borrar una asignación.
+        let mut settings = test_settings();
+        settings.set_controller_button_mapping(chiaki_core::controller::BUTTON_CROSS, "");
+        let mapper = keyboard_mapper_from_settings(&settings);
+        let pressed: std::collections::HashSet<chiaki_input::Key> =
+            [chiaki_input::Key::Return].into_iter().collect();
+        assert_eq!(mapper.apply_keyboard_state(&pressed).buttons, 0);
+        let pressed: std::collections::HashSet<chiaki_input::Key> =
+            [chiaki_input::Key::Backspace].into_iter().collect();
+        assert_eq!(
+            mapper.apply_keyboard_state(&pressed).buttons,
+            chiaki_core::controller::BUTTON_MOON
         );
     }
 
