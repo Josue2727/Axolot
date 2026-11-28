@@ -17,6 +17,8 @@
 #![deny(unsafe_code)]
 
 pub mod atajos;
+// Extra: asignación de controles (pantalla «Configurar controles…»).
+pub mod asignacion;
 // Extra: batería de los mandos (DualSense y SDL3).
 pub mod bateria;
 pub mod dualsense;

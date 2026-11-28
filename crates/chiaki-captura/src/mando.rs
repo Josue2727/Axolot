@@ -27,7 +27,7 @@ use chiaki_core::session::{
 use chiaki_core::takion::DisableAudioVideo;
 use chiaki_core::video::{ConnectVideoProfile, VideoFpsPreset, VideoResolutionPreset};
 use chiaki_i18n::t;
-use chiaki_input::gamepad::apply_deadzone;
+use chiaki_input::asignacion::{MapaMando, MapasMando};
 use chiaki_input::{GamepadEvent, GamepadManager, combine_states};
 use chiaki_plus::consola::{self, DiscoveryHostState};
 
@@ -119,7 +119,9 @@ impl Mando {
             consola: ajustes.as_ref().and_then(consola_registrada),
             zona_muerta: ajustes
                 .as_ref()
-                .map_or(0.0, |s| s.stick_deadzone().clamp(0, 90) as f32 / 100.0),
+                .map_or(0, |s| s.stick_deadzone().clamp(0, 50) as u8),
+            // Extra: la asignación de cada mando (Ajustes › Control › «Configurar controles…»).
+            mapas: ajustes.as_ref().map(mapas_de).unwrap_or_default(),
         };
         if !config.mandos {
             tracing::info!("plus: PC controller → PS5 disabled in Settings (the menu still works)");
@@ -131,6 +133,8 @@ impl Mando {
         if let Some(s) = &ajustes {
             chiaki_input::atajos::set_activos(s.plus_atajos_mando());
             chiaki_input::sdl::set_enderezar(s.plus_enderezar());
+            // Extra: «Botones por posición» (Ajustes › Control).
+            chiaki_input::sdl::set_botones_por_posicion(s.buttons_by_position());
         }
         drop(ajustes);
         let parar = Arc::new(AtomicBool::new(false));
@@ -222,7 +226,23 @@ struct Config {
     /// Mandar el teclado a la PS5.
     teclado: bool,
     consola: Option<Consola>,
-    zona_muerta: f32,
+    /// Zona muerta general (%), para los mandos sin una propia.
+    zona_muerta: u8,
+    mapas: MapasMando,
+}
+
+/// Extra: las asignaciones de mando guardadas (como las del stream).
+fn mapas_de(s: &chiaki_settings::Settings) -> MapasMando {
+    MapasMando {
+        por_clave: s
+            .mandos_con_asignacion()
+            .into_iter()
+            .map(|clave| {
+                let mapa = MapaMando::desde_pares(&s.asignacion_mando(&clave));
+                (clave, mapa)
+            })
+            .collect(),
+    }
 }
 
 /// Datos de la consola registrada en chiaki (las claves no salen nunca al log).
@@ -319,24 +339,22 @@ pub fn hay_actividad(e: &ControllerState) -> bool {
         || palanca(e.right_y)
 }
 
-/// Estado combinado de todos los mandos del PC, con la zona muerta de Ajustes.
-fn combinado(gp: &GamepadManager, zona: f32) -> ControllerState {
-    let estados: Vec<ControllerState> = gp
-        .devices()
-        .iter()
-        .filter_map(|(d, _)| gp.state(d))
-        .collect();
-    let mut e = combine_states(&estados);
-    if zona > 0.0 {
-        let escalar = |v: i16| -> i16 {
-            (apply_deadzone(v as f32 / 32767.0, zona).clamp(-1.0, 1.0) * 32767.0) as i16
-        };
-        e.left_x = escalar(e.left_x);
-        e.left_y = escalar(e.left_y);
-        e.right_x = escalar(e.right_x);
-        e.right_y = escalar(e.right_y);
+/// Estado combinado de todos los mandos del PC: tal cual (para el menú) y con la asignación y
+/// la zona muerta de cada uno (lo que va a la PS5).
+fn combinado(
+    gp: &GamepadManager,
+    mapas: &MapasMando,
+    zona: u8,
+) -> (ControllerState, ControllerState) {
+    let mut crudos = Vec::new();
+    let mut asignados = Vec::new();
+    for (d, info) in gp.devices() {
+        if let Some(s) = gp.state(&d) {
+            asignados.push(mapas.aplicar(&info, &s, zona));
+            crudos.push(s);
+        }
     }
-    e
+    (combine_states(&crudos), combine_states(&asignados))
 }
 
 /// Texto para el jugador cuando la sesión del mando termina. `None` = cierre normal.
@@ -548,7 +566,7 @@ fn hilo(config: Config, c: Canales) {
                 tracing::info!("plus: PC controller detected: {}", info.name);
             }
         }
-        let mut estado = combinado(&gp, config.zona_muerta);
+        let (crudo, mut estado) = combinado(&gp, &config.mapas, config.zona_muerta);
         let ahora = Instant::now();
 
         // Menú rápido: Select + RB lo abre o lo cierra; abierto, el mando lo maneja.
@@ -557,13 +575,13 @@ fn hilo(config: Config, c: Canales) {
         }
         let en_menu = c.menu.load(Ordering::Relaxed);
         if en_menu {
-            for t in lector.leer(estado.buttons, ahora) {
+            for t in lector.leer(crudo.buttons, ahora) {
                 let _ = c.teclas.send(t);
             }
             tragados = estado.buttons;
             estado = ControllerState::default();
         } else {
-            lector.leer(estado.buttons, ahora);
+            lector.leer(crudo.buttons, ahora);
             tragados &= estado.buttons;
             estado.buttons &= !tragados;
         }
