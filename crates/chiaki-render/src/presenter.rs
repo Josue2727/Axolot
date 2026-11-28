@@ -369,8 +369,6 @@ impl VideoPresenter {
 // Video-Element
 // ---------------------------------------------------------------------------
 
-/// GPUI-Element, das ein `RenderImage` flächendeckend malt und die
-/// `paint_image`-Zeit (Atlas-Upload + Szene-Insert) misst.
 /// Extra: un fotograma listo para pintar.
 #[derive(Clone)]
 pub enum Cuadro {
@@ -459,6 +457,8 @@ pub fn color_actual() -> gpui::SurfaceColor {
     }
 }
 
+/// GPUI-Element, das ein `RenderImage` flächendeckend malt und die
+/// `paint_image`-Zeit (Atlas-Upload + Szene-Insert) misst.
 pub struct VideoFrameElement {
     image: Arc<RenderImage>,
     stats: Arc<PresenterStats>,
