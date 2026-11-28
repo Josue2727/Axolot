@@ -4,8 +4,8 @@
 //! - Volumen del juego, del micrófono y de las voces de Discord: ffmpeg decodifica las pistas
 //!   y las manda por tubería (mono, 8 kHz, f32) a este proceso, que mide bloques de 100 ms.
 //!   No se escribe audio en disco.
-//! - Imagen: solo los fotogramas clave (`-skip_frame nokey`, decodificados por la GPU con
-//!   `-hwaccel d3d11va`), reducidos a 64×36: cortes de escena (`scdet`), cuánto cambia la imagen
+//! - Imagen: solo los fotogramas clave (`-skip_frame nokey`, decodificados por la GPU, ver
+//!   `revision::HWACCEL`), reducidos a 64×36: cortes de escena (`scdet`), cuánto cambia la imagen
 //!   (`mafd`, casi 0 = menú, pausa o carga), brillo medio y tramos en negro (`blackdetect`).
 //!
 //! El resultado se guarda en un `.tsv` pequeño en la carpeta de trabajo para no repetirlo.
@@ -221,7 +221,7 @@ pub fn argumentos(video: &Path, pistas: usize, av1: bool, gpu: bool) -> Vec<std:
         .map(Into::into)
         .into();
     if gpu {
-        v.extend(["-hwaccel".into(), "d3d11va".into()]);
+        v.extend(["-hwaccel".into(), super::revision::HWACCEL.into()]);
         if av1 {
             // El decodificador nativo (el de dav1d no usa la GPU).
             v.extend(["-c:v".into(), "av1".into()]);
@@ -783,7 +783,10 @@ mod tests {
             .collect();
         let j = a.join(" ");
         assert!(
-            j.contains("-hwaccel d3d11va -c:v av1 -skip_frame nokey -i g.mp4"),
+            j.contains(&format!(
+                "-hwaccel {} -c:v av1 -skip_frame nokey -i g.mp4",
+                super::super::revision::HWACCEL
+            )),
             "{j}"
         );
         assert!(j.contains("[0:a:1]aformat") && j.contains("[0:a:3]aformat"));

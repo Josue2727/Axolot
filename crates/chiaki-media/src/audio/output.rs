@@ -531,6 +531,11 @@ impl AudioOutput {
         // geschluckt (Drop-Oldest jenseits der Kapazität). Der 3×-Guard
         // liegt auf der Device-Seite (Drain-Thread).
         self.shared.decode_ring.push(samples, u64::MAX);
+        // Extra: el mutex del drenaje un instante antes de avisar. El drenaje mira «¿vacío?» y
+        // se duerme con ese mutex tomado; sin esto, un aviso que cae justo entre las dos cosas
+        // se pierde y el audio espera hasta el tick de 20 ms. Solo se cruza con ese instante:
+        // el drenaje suelta el mutex mientras trabaja.
+        drop(self.shared.drain_mx.lock().unwrap_or_else(|e| e.into_inner()));
         self.shared.drain_cv.notify_all();
     }
 

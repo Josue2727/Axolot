@@ -11,7 +11,7 @@ use std::process::{Command, Stdio};
 use crate::vertical::SinVentana;
 
 /// Argumentos de ffmpeg para quedarse con los últimos `segundos` de `entrada` (todas las
-/// pistas: imagen y los 4 audios de OBS).
+/// pistas: imagen y los audios que grabe OBS), en el mismo contenedor.
 pub fn argumentos(entrada: &Path, salida: &Path, segundos: u32) -> Vec<OsString> {
     let mut a: Vec<OsString> = ["-hide_banner", "-loglevel", "error", "-y", "-sseof"]
         .into_iter()
@@ -20,29 +20,37 @@ pub fn argumentos(entrada: &Path, salida: &Path, segundos: u32) -> Vec<OsString>
     a.push(format!("-{segundos}").into());
     a.push("-i".into());
     a.push(entrada.into());
-    for x in [
-        "-map",
-        "0",
-        "-c",
-        "copy",
-        "-avoid_negative_ts",
-        "make_zero",
-        "-movflags",
-        "+faststart",
-    ] {
+    for x in ["-map", "0", "-c", "copy", "-avoid_negative_ts", "make_zero"] {
         a.push(x.into());
+    }
+    // Solo MP4/MOV tienen el índice que se adelanta para empezar a reproducir antes.
+    let mp4 = salida
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| {
+            ["mp4", "mov", "m4v"]
+                .iter()
+                .any(|c| e.eq_ignore_ascii_case(c))
+        });
+    if mp4 {
+        a.extend(["-movflags".into(), "+faststart".into()]);
     }
     a.push(salida.into());
     a
 }
 
-/// Archivo temporal junto al clip (mismo disco: el cambio final es un renombrado).
+/// Archivo temporal junto al clip (mismo disco: el cambio final es un renombrado), con su
+/// misma extensión para que ffmpeg escriba el mismo contenedor.
 fn temporal(p: &Path) -> PathBuf {
     let base = p
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "clip".into());
-    p.with_file_name(format!("{base}.recortando.mp4"))
+    let ext = p
+        .extension()
+        .map(|e| e.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "mp4".into());
+    p.with_file_name(format!("{base}.recortando.{ext}"))
 }
 
 /// Deja en `video` solo sus últimos `segundos`.
@@ -98,7 +106,9 @@ mod tests {
 
     #[test]
     fn pide_los_ultimos_segundos_sin_recodificar() {
-        let a = argumentos(Path::new(r"D:\V\Clip.mp4"), Path::new(r"D:\V\t.mp4"), 60);
+        let dir = std::env::temp_dir();
+        let t = dir.join("t.mp4");
+        let a = argumentos(&dir.join("Replay 1.mp4"), &t, 60);
         let a: Vec<String> = a.iter().map(|x| x.to_string_lossy().into_owned()).collect();
         let i = a.iter().position(|x| x == "-sseof").unwrap();
         assert_eq!(a[i + 1], "-60");
@@ -108,7 +118,27 @@ mod tests {
         );
         assert!(a.windows(2).any(|w| w == ["-c", "copy"]));
         assert!(a.windows(2).any(|w| w == ["-map", "0"]), "todas las pistas");
-        assert_eq!(a.last().unwrap(), r"D:\V\t.mp4");
+        assert!(a.windows(2).any(|w| w == ["-movflags", "+faststart"]));
+        assert_eq!(a.last().unwrap(), &*t.to_string_lossy());
+    }
+
+    #[test]
+    fn mkv_y_flv_siguen_en_su_contenedor() {
+        let dir = std::env::temp_dir();
+        for ext in ["mkv", "flv", "ts"] {
+            let clip = dir.join(format!("Replay 1.{ext}"));
+            let tmp = temporal(&clip);
+            assert_eq!(tmp, dir.join(format!("Replay 1.recortando.{ext}")));
+            let a = argumentos(&clip, &tmp, 30);
+            assert!(
+                !a.iter().any(|x| x == "-movflags"),
+                "{ext}: -movflags es solo de MP4"
+            );
+        }
+        assert_eq!(
+            temporal(&dir.join("Replay 1.MP4")),
+            dir.join("Replay 1.recortando.MP4")
+        );
     }
 
     #[test]
