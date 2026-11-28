@@ -3,35 +3,54 @@
 //! video con Media Foundation → D3D11 (flip model, pantalla completa sin bordes, VRR) y audio
 //! con WASAPI hacia la salida predeterminada de Windows.
 //!
-//! Por ahora solo Windows: en Linux el crate queda vacío (la versión con V4L2 y PipeWire está
-//! pendiente) y `chiaki-app` avisa que la capturadora no está disponible.
-#![cfg(windows)]
+//! Linux: el mismo visor con otra base (ver `docs/CAPTURADORA-LINUX.md`): captura con V4L2,
+//! ventana de gpui que dibuja el video en la GPU y audio con cpal. Lo de Linux está en
+//! [`linux`]; [`formato`] y [`menu`] (la lógica pura) son comunes a los dos sistemas.
 
+#[cfg(windows)]
 pub mod app;
+#[cfg(windows)]
 pub mod audio;
+#[cfg(windows)]
 pub mod capa;
+#[cfg(windows)]
 pub mod diagnostico;
+#[cfg(windows)]
 pub mod dispositivo;
+#[cfg(windows)]
 pub mod fluidez;
 pub mod formato;
+#[cfg(windows)]
 pub mod foto;
+#[cfg(windows)]
 pub mod interpolar;
+#[cfg(target_os = "linux")]
+pub mod linux;
+#[cfg(windows)]
 pub mod mando;
 pub mod menu;
+#[cfg(windows)]
 pub mod opciones;
+#[cfg(windows)]
 pub mod pantalla;
 // Extra: RTX Video (NVIDIA) en el visor.
+#[cfg(windows)]
 pub mod rtx;
 // Extra: teclado → PS5 en el visor.
+#[cfg(windows)]
 pub mod teclado;
+#[cfg(windows)]
 pub mod video;
 
 use std::path::PathBuf;
+#[cfg(windows)]
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 
+#[cfg(windows)]
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
+#[cfg(windows)]
 use windows::Win32::System::Threading::{CreateEventW, SetEvent};
 
 use formato::{Modo, Sub};
@@ -79,13 +98,17 @@ pub enum EstadoVideo {
 }
 
 /// Evento de Win32 que se puede compartir entre hilos.
+#[cfg(windows)]
 pub struct Evento(pub HANDLE);
 
 // SAFETY: un HANDLE de evento es válido desde cualquier hilo del proceso.
+#[cfg(windows)]
 unsafe impl Send for Evento {}
 // SAFETY: SetEvent/WaitFor* son seguras de llamar en paralelo.
+#[cfg(windows)]
 unsafe impl Sync for Evento {}
 
+#[cfg(windows)]
 impl Evento {
     pub fn nuevo() -> windows::core::Result<Self> {
         // SAFETY: evento anónimo de reinicio automático.
@@ -98,6 +121,7 @@ impl Evento {
     }
 }
 
+#[cfg(windows)]
 impl Drop for Evento {
     fn drop(&mut self) {
         // SAFETY: handle propio, se cierra una sola vez.
@@ -106,6 +130,7 @@ impl Drop for Evento {
 }
 
 /// Estado compartido entre el hilo de video, el de audio y la ventana.
+#[cfg(windows)]
 pub struct Compartido {
     pub fotograma: Mutex<Fotograma>,
     pub estado: Mutex<EstadoVideo>,
@@ -120,6 +145,7 @@ pub struct Compartido {
     pub capturados: AtomicU64,
 }
 
+#[cfg(windows)]
 impl Compartido {
     pub fn nuevo() -> windows::core::Result<Self> {
         Ok(Compartido {
@@ -160,6 +186,13 @@ pub fn registrar(texto: &str) {
 }
 
 /// ¿Hay una capturadora conectada? (para que «Jugar PS5» elija este modo).
+#[cfg(target_os = "linux")]
+pub fn hay_capturadora() -> bool {
+    linux::v4l2::capturadora(None).is_some()
+}
+
+/// ¿Hay una capturadora conectada? (para que «Jugar PS5» elija este modo).
+#[cfg(windows)]
 pub fn hay_capturadora() -> bool {
     video::con_media_foundation(|| Ok(dispositivo::capturadora(None)?.is_some())).unwrap_or(false)
 }
