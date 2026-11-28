@@ -46,6 +46,25 @@ impl From<Bounds<ScaledPixels>> for PodBounds {
 struct SurfaceParams {
     bounds: PodBounds,
     content_mask: PodBounds,
+    // Axolot: colour conversion and picture adjustments (see `SurfaceColor`).
+    range: [f32; 4],
+    matrix: [f32; 4],
+    extra: [f32; 4],
+    adjust: [f32; 4],
+    /// 1/width, 1/height, width, height of the luma plane (zeros = unknown).
+    texel: [f32; 4],
+}
+
+/// Axolot (Linux): the textures that hold the current video frame.
+#[cfg(target_os = "linux")]
+struct VideoTextures {
+    id: u64,
+    width: u32,
+    height: u32,
+    y: gpu::Texture,
+    y_view: gpu::TextureView,
+    cb_cr: gpu::Texture,
+    cb_cr_view: gpu::TextureView,
 }
 
 #[derive(blade_macros::ShaderData)]
@@ -336,6 +355,11 @@ pub struct BladeRenderer {
     atlas_sampler: gpu::Sampler,
     #[cfg(target_os = "macos")]
     core_video_texture_cache: CVMetalTextureCache,
+    // Axolot (Linux): video frame textures and the belt used to upload them.
+    #[cfg(target_os = "linux")]
+    video: Option<VideoTextures>,
+    #[cfg(target_os = "linux")]
+    video_belt: BufferBelt,
     path_intermediate_texture: gpu::Texture,
     path_intermediate_texture_view: gpu::TextureView,
     path_intermediate_msaa_texture: Option<gpu::Texture>,
@@ -420,6 +444,14 @@ impl BladeRenderer {
             instance_belt,
             atlas,
             atlas_sampler,
+            #[cfg(target_os = "linux")]
+            video: None,
+            #[cfg(target_os = "linux")]
+            video_belt: BufferBelt::new(BufferBeltDescriptor {
+                memory: gpu::Memory::Upload,
+                min_chunk_size: 0x40_0000,
+                alignment: 0x40,
+            }),
             #[cfg(target_os = "macos")]
             core_video_texture_cache,
             path_intermediate_texture,
@@ -621,8 +653,126 @@ impl BladeRenderer {
         }
     }
 
+    /// Axolot (Linux): make sure the video textures hold `frame`, uploading it if it is new.
+    /// Must run before the main render pass starts.
+    #[cfg(target_os = "linux")]
+    fn prepare_video(&mut self, frame: &crate::SurfaceFrame) {
+        if !frame.is_valid() {
+            log::warn!("video surface: invalid NV12 frame {frame:?}");
+            return;
+        }
+        let same_size = self
+            .video
+            .as_ref()
+            .is_some_and(|v| v.width == frame.width && v.height == frame.height);
+        if !same_size {
+            self.destroy_video();
+            let chroma = gpu::Extent {
+                width: frame.width.div_ceil(2),
+                height: frame.height.div_ceil(2),
+                depth: 1,
+            };
+            let luma = gpu::Extent {
+                width: frame.width,
+                height: frame.height,
+                depth: 1,
+            };
+            let create = |gpu: &gpu::Context, name, format, size| {
+                let texture = gpu.create_texture(gpu::TextureDesc {
+                    name,
+                    format,
+                    size,
+                    array_layer_count: 1,
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: gpu::TextureDimension::D2,
+                    usage: gpu::TextureUsage::COPY | gpu::TextureUsage::RESOURCE,
+                    external: None,
+                });
+                let view = gpu.create_texture_view(
+                    texture,
+                    gpu::TextureViewDesc {
+                        name,
+                        format,
+                        dimension: gpu::ViewDimension::D2,
+                        subresources: &Default::default(),
+                    },
+                );
+                (texture, view)
+            };
+            let (y, y_view) = create(&self.gpu, "video y", gpu::TextureFormat::R8Unorm, luma);
+            let (cb_cr, cb_cr_view) =
+                create(&self.gpu, "video cbcr", gpu::TextureFormat::Rg8Unorm, chroma);
+            self.command_encoder.init_texture(y);
+            self.command_encoder.init_texture(cb_cr);
+            self.video = Some(VideoTextures {
+                // Any id but the frame's, so the upload below happens.
+                id: frame.id.wrapping_add(1),
+                width: frame.width,
+                height: frame.height,
+                y,
+                y_view,
+                cb_cr,
+                cb_cr_view,
+            });
+        }
+        let Some(video) = self.video.as_mut() else {
+            return;
+        };
+        if video.id == frame.id {
+            return;
+        }
+        let chroma_height = frame.height.div_ceil(2);
+        let y_data = self.video_belt.alloc_bytes(frame.y(), &self.gpu);
+        let cb_cr_data = self.video_belt.alloc_bytes(frame.cb_cr(), &self.gpu);
+        let mut transfers = self.command_encoder.transfer("video");
+        let piece = |texture| gpu::TexturePiece {
+            texture,
+            mip_level: 0,
+            array_layer: 0,
+            origin: [0, 0, 0],
+        };
+        transfers.copy_buffer_to_texture(
+            y_data,
+            frame.y_stride,
+            piece(video.y),
+            gpu::Extent {
+                width: frame.width,
+                height: frame.height,
+                depth: 1,
+            },
+        );
+        transfers.copy_buffer_to_texture(
+            cb_cr_data,
+            frame.cb_cr_stride,
+            piece(video.cb_cr),
+            gpu::Extent {
+                width: frame.width.div_ceil(2),
+                height: chroma_height,
+                depth: 1,
+            },
+        );
+        video.id = frame.id;
+    }
+
+    #[cfg(target_os = "linux")]
+    fn destroy_video(&mut self) {
+        if let Some(video) = self.video.take() {
+            self.wait_for_gpu();
+            self.gpu.destroy_texture_view(video.y_view);
+            self.gpu.destroy_texture_view(video.cb_cr_view);
+            self.gpu.destroy_texture(video.y);
+            self.gpu.destroy_texture(video.cb_cr);
+        }
+    }
+
     pub fn destroy(&mut self) {
         self.wait_for_gpu();
+        #[cfg(target_os = "linux")]
+        {
+            self.destroy_video();
+            self.video_belt.destroy(&self.gpu);
+        }
         self.atlas.destroy();
         self.gpu.destroy_sampler(self.atlas_sampler);
         self.instance_belt.destroy(&self.gpu);
@@ -643,6 +793,13 @@ impl BladeRenderer {
     pub fn draw(&mut self, scene: &Scene) {
         self.command_encoder.start();
         self.atlas.before_frame(&mut self.command_encoder);
+
+        // Axolot (Linux): upload the video frame before the render pass (one per window).
+        #[cfg(target_os = "linux")]
+        if let Some(surface) = scene.surfaces.last() {
+            let video_frame = surface.frame.clone();
+            self.prepare_video(&video_frame);
+        }
 
         let frame = {
             profiling::scope!("acquire frame");
@@ -817,11 +974,43 @@ impl BladeRenderer {
                     let mut _encoder = pass.with(&self.pipelines.surfaces);
 
                     for surface in surfaces {
-                        #[cfg(not(target_os = "macos"))]
+                        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
                         {
                             let _ = surface;
                             continue;
                         };
+
+                        // Axolot (Linux): the frame was uploaded by `prepare_video`.
+                        #[cfg(target_os = "linux")]
+                        {
+                            let Some(video) = self
+                                .video
+                                .as_ref()
+                                .filter(|v| v.id == surface.frame.id)
+                            else {
+                                continue;
+                            };
+                            let (w, h) = (video.width as f32, video.height as f32);
+                            _encoder.bind(
+                                0,
+                                &ShaderSurfacesData {
+                                    globals,
+                                    surface_locals: SurfaceParams {
+                                        bounds: surface.bounds.into(),
+                                        content_mask: surface.content_mask.bounds.into(),
+                                        range: surface.color.range,
+                                        matrix: surface.color.matrix,
+                                        extra: surface.color.extra,
+                                        adjust: surface.color.adjust,
+                                        texel: [1.0 / w, 1.0 / h, w, h],
+                                    },
+                                    t_y: video.y_view,
+                                    t_cb_cr: video.cb_cr_view,
+                                    s_surface: self.atlas_sampler,
+                                },
+                            );
+                            _encoder.draw(0, 4, 0, 1);
+                        }
 
                         #[cfg(target_os = "macos")]
                         {
@@ -891,6 +1080,12 @@ impl BladeRenderer {
                                     surface_locals: SurfaceParams {
                                         bounds: surface.bounds.into(),
                                         content_mask: surface.content_mask.bounds.into(),
+                                        // Full-range BT.601, no adjustments (as before).
+                                        range: [0.0, 1.0, 1.0, 0.5],
+                                        matrix: [1.402, 0.3441, 0.7141, 1.772],
+                                        extra: [0.0, 0.0, 0.299, 0.114],
+                                        adjust: [0.0, 1.0, 1.0, 0.0],
+                                        texel: [0.0; 4],
                                     },
                                     t_y,
                                     t_cb_cr,
@@ -911,6 +1106,8 @@ impl BladeRenderer {
 
         profiling::scope!("finish");
         self.instance_belt.flush(&sync_point);
+        #[cfg(target_os = "linux")]
+        self.video_belt.flush(&sync_point);
         self.atlas.after_frame(&sync_point);
 
         self.wait_for_gpu();
