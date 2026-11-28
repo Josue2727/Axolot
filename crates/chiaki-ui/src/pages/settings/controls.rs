@@ -98,7 +98,7 @@ pub(crate) fn sections(
         true,
         t!("asignacion.abrir_boton"),
         false,
-        |shell, cx| super::asignacion::abrir(shell, cx),
+        super::asignacion::abrir,
     ));
     controller.push(action_row(
         "controls-reset-mapping",

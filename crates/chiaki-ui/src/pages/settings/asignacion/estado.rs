@@ -904,11 +904,13 @@ mod tests {
         let mut p = mando();
         p.capturar(ext::CROSS, None, t0);
         // Apretar y soltar ○ (que ya es de ○): pregunta.
-        let mut s = ControllerState::default();
-        s.buttons = BUTTON_MOON;
+        let mut s = ControllerState {
+            buttons: BUTTON_MOON,
+            ..ControllerState::default()
+        };
         assert_eq!(p.cuadro(s, true, t0), Efectos::default());
         s.buttons = 0;
-        assert_eq!(p.cuadro(s, false, t0).guardar, false);
+        assert!(!p.cuadro(s, false, t0).guardar);
         assert!(p.conflicto.is_some());
         assert_eq!(p.foco, Foco::Intercambiar);
         assert_eq!(orden(&p, 1), [Foco::Intercambiar, Foco::Mover, Foco::No]);
@@ -950,8 +952,10 @@ mod tests {
         let t0 = Instant::now();
         let mut p = mando();
         p.capturar(ext::PYRAMID, None, t0);
-        let mut s = ControllerState::default();
-        s.buttons = BUTTON_DPAD_UP;
+        let s = ControllerState {
+            buttons: BUTTON_DPAD_UP,
+            ..ControllerState::default()
+        };
         p.cuadro(s, true, t0);
         // Sigue apretada al acabarse la cuenta: vale. Es de la cruceta arriba, así que pregunta.
         p.cuadro(s, true, t0 + CUENTA);
@@ -994,8 +998,10 @@ mod tests {
         let t0 = Instant::now();
         let mut p = mando();
         p.capturar(0, Some(Palanca::Izq), t0);
-        let mut s = ControllerState::default();
-        s.right_x = 30000;
+        let s = ControllerState {
+            right_x: 30000,
+            ..ControllerState::default()
+        };
         let ef = p.cuadro(s, false, t0);
         assert!(ef.guardar);
         assert!(p.captura.is_none());
