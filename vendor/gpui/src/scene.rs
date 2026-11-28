@@ -660,6 +660,99 @@ pub(crate) struct PaintSurface {
     pub content_mask: ContentMask<ScaledPixels>,
     #[cfg(target_os = "macos")]
     pub image_buffer: core_video::pixel_buffer::CVPixelBuffer,
+    // Axolot: video frame for the blade renderer on Linux (see `SurfaceFrame`).
+    #[cfg(target_os = "linux")]
+    pub frame: std::sync::Arc<SurfaceFrame>,
+    #[cfg(target_os = "linux")]
+    pub color: SurfaceColor,
+}
+
+/// Axolot patch (Linux): an NV12 video frame to draw with `Window::paint_surface`.
+///
+/// The blade renderer uploads the two planes to GPU textures (R8 for luma, RG8 for chroma) only
+/// when `id` changes, and converts to RGB in the fragment shader. One video surface per window.
+#[cfg(target_os = "linux")]
+pub struct SurfaceFrame {
+    /// Changes whenever the pixels change. The renderer skips the upload if it already has it.
+    pub id: u64,
+    /// Size of the luma plane in pixels (the chroma plane is half in each direction).
+    pub width: u32,
+    /// Height of the luma plane in pixels.
+    pub height: u32,
+    /// Both planes in one buffer: `y_stride * height` bytes of luma at the start, and
+    /// `cb_cr_stride * ((height + 1) / 2)` bytes of interleaved CbCr from `cb_cr_offset`.
+    pub data: Vec<u8>,
+    /// Bytes per row of the luma plane.
+    pub y_stride: u32,
+    /// Where the CbCr plane starts in `data`.
+    pub cb_cr_offset: usize,
+    /// Bytes per row of the CbCr plane.
+    pub cb_cr_stride: u32,
+}
+
+#[cfg(target_os = "linux")]
+impl SurfaceFrame {
+    /// Whether the planes are large enough for the declared size.
+    pub fn is_valid(&self) -> bool {
+        let chroma_width = self.width.div_ceil(2) as usize;
+        let chroma_height = self.height.div_ceil(2) as usize;
+        self.width > 0
+            && self.height > 0
+            && self.y_stride >= self.width
+            && self.cb_cr_stride as usize >= chroma_width * 2
+            && self.cb_cr_offset >= self.y_stride as usize * self.height as usize
+            && self.data.len() >= self.cb_cr_offset + self.cb_cr_stride as usize * chroma_height
+    }
+
+    /// The luma plane.
+    pub fn y(&self) -> &[u8] {
+        &self.data[..self.y_stride as usize * self.height as usize]
+    }
+
+    /// The interleaved CbCr plane.
+    pub fn cb_cr(&self) -> &[u8] {
+        let len = self.cb_cr_stride as usize * self.height.div_ceil(2) as usize;
+        &self.data[self.cb_cr_offset..self.cb_cr_offset + len]
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Debug for SurfaceFrame {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SurfaceFrame")
+            .field("id", &self.id)
+            .field("width", &self.width)
+            .field("height", &self.height)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Axolot patch (Linux): how the surface shader turns YCbCr into RGB, plus picture adjustments.
+/// The layout matches the uniforms in `shaders.wgsl`.
+#[cfg(target_os = "linux")]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SurfaceColor {
+    /// Luma offset, luma scale, chroma scale, chroma offset.
+    pub range: [f32; 4],
+    /// Matrix coefficients: Cr→R, Cb→G, Cr→G, Cb→B.
+    pub matrix: [f32; 4],
+    /// Vibrance (0 = off), sharpening strength (0 = off), Kr, Kb.
+    pub extra: [f32; 4],
+    /// Brightness (0 = unchanged), contrast (1), gamma (1), dithering (0 = off).
+    pub adjust: [f32; 4],
+}
+
+#[cfg(target_os = "linux")]
+impl Default for SurfaceColor {
+    /// Full-range BT.601 with no adjustments (what the macOS surface shader always used).
+    fn default() -> Self {
+        SurfaceColor {
+            range: [0.0, 1.0, 1.0, 0.5],
+            matrix: [1.402, 0.3441, 0.7141, 1.772],
+            extra: [0.0, 0.0, 0.299, 0.114],
+            adjust: [0.0, 1.0, 1.0, 0.0],
+        }
+    }
 }
 
 impl From<PaintSurface> for Primitive {

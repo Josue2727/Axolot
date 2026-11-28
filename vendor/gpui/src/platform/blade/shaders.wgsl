@@ -1245,23 +1245,47 @@ fn fs_poly_sprite(input: PolySpriteVarying) -> @location(0) vec4<f32> {
 }
 
 // --- surfaces --- //
+//
+// Axolot patch: the colour matrix and range come from the stream instead of being fixed, and the
+// shader can sharpen the luma and boost dull colours. Same maths as the Direct3D 11 sink on
+// Windows (crates/chiaki-render/src/gpu_sink/sys.rs).
+//
+// The sharpening is AMD FidelityFX CAS (contrast adaptive sharpening, the base of FSR 1's RCAS)
+// applied to a Catmull-Rom upscale of the luma. Based on ffx_cas.h:
+//
+// Copyright (c) 2020 Advanced Micro Devices, Inc. All rights reserved.
+// Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+// and associated documentation files (the "Software"), to deal in the Software without
+// restriction, including without limitation the rights to use, copy, modify, merge, publish,
+// distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+// Software is furnished to do so, subject to the following conditions: The above copyright
+// notice and this permission notice shall be included in all copies or substantial portions of
+// the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+// PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+// LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+// OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+// DEALINGS IN THE SOFTWARE.
 
 struct SurfaceParams {
     bounds: Bounds,
     content_mask: Bounds,
+    // Luma offset, luma scale, chroma scale, chroma offset.
+    range: vec4<f32>,
+    // Cr->R, Cb->G, Cr->G, Cb->B.
+    matrix: vec4<f32>,
+    // Vibrance, sharpening strength, Kr, Kb.
+    extra: vec4<f32>,
+    // Brightness, contrast, gamma, dithering.
+    adjust: vec4<f32>,
+    // 1/width, 1/height, width, height of the luma plane (zeros = unknown).
+    texel: vec4<f32>,
 }
 
 var<uniform> surface_locals: SurfaceParams;
 var t_y: texture_2d<f32>;
 var t_cb_cr: texture_2d<f32>;
 var s_surface: sampler;
-
-const ycbcr_to_RGB = mat4x4<f32>(
-    vec4<f32>( 1.0000f,  1.0000f,  1.0000f, 0.0),
-    vec4<f32>( 0.0000f, -0.3441f,  1.7720f, 0.0),
-    vec4<f32>( 1.4020f, -0.7141f,  0.0000f, 0.0),
-    vec4<f32>(-0.7010f,  0.5291f, -0.8860f, 1.0),
-);
 
 struct SurfaceVarying {
     @builtin(position) position: vec4<f32>,
@@ -1280,6 +1304,83 @@ fn vs_surface(@builtin(vertex_index) vertex_id: u32) -> SurfaceVarying {
     return out;
 }
 
+fn surface_luma(p: vec2<f32>) -> f32 {
+    return textureSampleLevel(t_y, s_surface, p, 0.0).r;
+}
+
+// Catmull-Rom with 9 bilinear taps.
+fn surface_luma_catmull_rom(uv: vec2<f32>, texel: vec2<f32>) -> f32 {
+    let pos = uv / texel;
+    let t1 = floor(pos - 0.5) + 0.5;
+    let f = pos - t1;
+    let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    let w3 = f * f * (-0.5 + 0.5 * f);
+    let w12 = w1 + w2;
+    let p0 = (t1 - 1.0) * texel;
+    let p3 = (t1 + 2.0) * texel;
+    let p12 = (t1 + w2 / w12) * texel;
+    var r = 0.0;
+    r += surface_luma(vec2<f32>(p0.x, p0.y)) * w0.x * w0.y;
+    r += surface_luma(vec2<f32>(p12.x, p0.y)) * w12.x * w0.y;
+    r += surface_luma(vec2<f32>(p3.x, p0.y)) * w3.x * w0.y;
+    r += surface_luma(vec2<f32>(p0.x, p12.y)) * w0.x * w12.y;
+    r += surface_luma(vec2<f32>(p12.x, p12.y)) * w12.x * w12.y;
+    r += surface_luma(vec2<f32>(p3.x, p12.y)) * w3.x * w12.y;
+    r += surface_luma(vec2<f32>(p0.x, p3.y)) * w0.x * w3.y;
+    r += surface_luma(vec2<f32>(p12.x, p3.y)) * w12.x * w3.y;
+    r += surface_luma(vec2<f32>(p3.x, p3.y)) * w3.x * w3.y;
+    return r;
+}
+
+// Luma sharpened with CAS: the less headroom to 0 or 1, the less it sharpens.
+fn surface_luma_sharp(uv: vec2<f32>, texel: vec2<f32>, strength: f32) -> f32 {
+    let c = surface_luma_catmull_rom(uv, texel);
+    let n = surface_luma(uv + vec2<f32>(0.0, -texel.y));
+    let s = surface_luma(uv + vec2<f32>(0.0, texel.y));
+    let w = surface_luma(uv + vec2<f32>(-texel.x, 0.0));
+    let e = surface_luma(uv + vec2<f32>(texel.x, 0.0));
+    let mn = min(c, min(min(n, s), min(e, w)));
+    let mx = max(c, max(max(n, s), max(e, w)));
+    let amp = sqrt(saturate(min(mn, 1.0 - mx) / max(mx, 0.00001)));
+    let weight = amp * (-1.0 / mix(8.0, 5.0, strength));
+    let y = saturate((c + weight * (n + s + e + w)) / (1.0 + 4.0 * weight));
+    // Catmull-Rom can overshoot: keep it within its neighbours.
+    return clamp(y, mn, mx);
+}
+
+fn surface_rgb(y: f32, c: vec2<f32>, pos: vec2<f32>) -> vec3<f32> {
+    let range = surface_locals.range;
+    let m = surface_locals.matrix;
+    let extra = surface_locals.extra;
+    let adjust = surface_locals.adjust;
+    let yy = (y - range.x) * range.y;
+    let uv = (c - range.w) * range.z;
+    var rgb = saturate(vec3<f32>(
+        yy + m.x * uv.y,
+        yy - m.y * uv.x - m.z * uv.y,
+        yy + m.w * uv.x,
+    ));
+    if (extra.x > 0.0) {
+        // Vibrance: boosts dull colours more than the ones that are already intense.
+        let l = dot(rgb, vec3<f32>(extra.z, 1.0 - extra.z - extra.w, extra.w));
+        let s = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
+        rgb = saturate(mix(vec3<f32>(l), rgb, 1.0 + extra.x * (1.0 - s)));
+    }
+    // Brightness and contrast around mid grey, then gamma (1 = unchanged).
+    rgb = saturate((rgb - 0.5) * adjust.y + 0.5 + adjust.x);
+    if (abs(adjust.z - 1.0) > 0.001 && adjust.z > 0.0) {
+        rgb = pow(rgb, vec3<f32>(1.0 / adjust.z));
+    }
+    if (adjust.w > 0.0) {
+        // Half a level of noise hides the banding of 8-bit output.
+        let n = fract(52.9829189 * fract(dot(pos, vec2<f32>(0.06711056, 0.00583715))));
+        rgb += (n - 0.5) / 255.0;
+    }
+    return rgb;
+}
+
 @fragment
 fn fs_surface(input: SurfaceVarying) -> @location(0) vec4<f32> {
     // Alpha clip after using the derivatives.
@@ -1287,10 +1388,16 @@ fn fs_surface(input: SurfaceVarying) -> @location(0) vec4<f32> {
         return vec4<f32>(0.0);
     }
 
-    let y_cb_cr = vec4<f32>(
-        textureSampleLevel(t_y, s_surface, input.texture_position, 0.0).r,
-        textureSampleLevel(t_cb_cr, s_surface, input.texture_position, 0.0).rg,
-        1.0);
-
-    return ycbcr_to_RGB * y_cb_cr;
+    let uv = input.texture_position;
+    let texel = surface_locals.texel.xy;
+    var y = 0.0;
+    if (surface_locals.extra.y > 0.0 && texel.x > 0.0) {
+        y = surface_luma_sharp(uv, texel, surface_locals.extra.y);
+    } else {
+        y = surface_luma(uv);
+    }
+    // 4:2:0 chroma of H.264/HEVC is sited on even luma columns ("left"), half a luma pixel to
+    // the left of where bilinear sampling assumes it.
+    let c = textureSampleLevel(t_cb_cr, s_surface, uv + vec2<f32>(0.5 * texel.x, 0.0), 0.0).rg;
+    return vec4<f32>(surface_rgb(y, c, input.position.xy), 1.0);
 }

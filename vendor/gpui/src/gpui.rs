@@ -3,6 +3,9 @@
 #![allow(clippy::type_complexity)] // Not useful, GPUI makes heavy use of callbacks
 #![allow(clippy::collapsible_else_if)] // False positives in platform specific code
 #![allow(unused_mut)] // False positives in platform specific code
+// Axolot: as a path dependency this crate is no longer built with capped lints, so the
+// warnings of upstream code would show up in every build of the workspace.
+#![allow(warnings)]
 
 extern crate self as gpui;
 
