@@ -22,6 +22,8 @@ pub mod arranque;
 pub mod backend;
 // Extra: aviso de batería baja de los mandos.
 mod bateria;
+// Extra: la pantalla no se apaga mientras se juega solo con el mando.
+mod despierta;
 pub mod components;
 // Extra: tipo de consola (PS5, PS4, Xbox) con íconos genéricos.
 pub mod consola;

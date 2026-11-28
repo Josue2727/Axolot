@@ -40,6 +40,12 @@ windows.workspace = true
 # Linux: interfaces de red para el descubrimiento (getifaddrs). rust-lang/libc, MIT o Apache-2.0.
 libc = "0.2"
 
+# Extra (Linux): que la pantalla no se apague mientras se juega con el mando
+# (org.freedesktop.ScreenSaver, ver despierta.rs). gpui ya trae zbus 5 por ashpd: mismo crate,
+# sin dependencias nuevas en Cargo.lock. dbus2/zbus, MIT.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+
 # gpui-Testsimulation (TestAppContext/VisualTestContext) — nur für Tests,
 # ändert den Produktions-Build nicht (Features sind target-gegate).
 [dev-dependencies]
