@@ -18,6 +18,7 @@ use gpui::{AsyncApp, Context, WeakEntity};
 use super::{action_row, info_row, Section};
 use crate::app::AppShell;
 use crate::components::{ToastData, ToastKind};
+use crate::pages::inicio_xbox;
 
 /// Cada inicio de sesión nuevo sube el número: el anterior deja de sondear.
 static INTENTO: AtomicU64 = AtomicU64::new(0);
@@ -252,10 +253,10 @@ fn jugar(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
             match resultado.map(|lista| elegir(&lista).cloned()) {
                 // Como la tarjeta de Inicio: si no está encendida, primero la orden de
                 // encender (así se sabe si en realidad está apagada del todo).
-                Ok(Some(c)) => crate::pages::inicio_xbox::jugar(shell, &c, cx),
+                Ok(Some(c)) => inicio_xbox::jugar(shell, &c, cx),
                 Ok(None) => shell.push_toast(
                     ToastData::new(ToastKind::Warn, t!("settings.extras.section_xbox"))
-                        .message(t!("settings.extras.xbox_no_console_on"))
+                        .message(t!("settings.extras.xbox_no_consoles"))
                         .timeout(Duration::from_secs(12)),
                     cx,
                 ),
@@ -267,19 +268,32 @@ fn jugar(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
     .detach();
 }
 
-/// Primero una encendida; si no, una en espera (la sesión la despierta).
+/// La primera encendida; si no, la primera en suspensión (salvo las que no respondieron a la
+/// orden de encender); si no, la primera, que [`inicio_xbox::jugar`] intenta encender.
 fn elegir(lista: &[Consola]) -> Option<&Consola> {
+    elegir_con(lista, inicio_xbox::no_respondio)
+}
+
+fn elegir_con(lista: &[Consola], no_respondio: impl Fn(&str) -> bool) -> Option<&Consola> {
     lista
         .iter()
         .find(|c| c.estado == Encendido::Encendida)
-        .or_else(|| lista.iter().find(|c| c.estado == Encendido::Reposo))
+        .or_else(|| {
+            lista
+                .iter()
+                .find(|c| c.estado == Encendido::Reposo && !no_respondio(&c.id))
+        })
+        .or_else(|| lista.first())
 }
 
 fn linea_de(c: &Consola) -> String {
     let estado = match &c.estado {
         Encendido::Encendida => t!("settings.extras.xbox_state_on").to_owned(),
-        Encendido::Reposo => t!("settings.extras.xbox_state_standby").to_owned(),
-        Encendido::Apagada => t!("settings.extras.xbox_state_off").to_owned(),
+        // El servidor la da en reposo, pero no recibió la orden de encender: apagada del todo.
+        Encendido::Reposo if !inicio_xbox::no_respondio(&c.id) => {
+            t!("settings.extras.xbox_state_standby").to_owned()
+        }
+        Encendido::Reposo | Encendido::Apagada => t!("settings.extras.xbox_state_off").to_owned(),
         Encendido::Otro(s) => s.clone(),
     };
     let mut linea = format!("{} · {} · {estado}", c.nombre, c.modelo());
@@ -315,4 +329,37 @@ pub(crate) fn avisar_error(shell: &mut AppShell, cx: &mut Context<AppShell>, e: 
             .timeout(Duration::from_secs(12)),
         cx,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn consola(id: &str, estado: Encendido) -> Consola {
+        Consola {
+            nombre: id.into(),
+            id: id.into(),
+            estado,
+            tipo: "XboxOne".into(),
+            wifi: false,
+        }
+    }
+
+    #[test]
+    fn elige_la_que_mejor_se_puede_abrir() {
+        let nadie = |_: &str| false;
+        let apagada = consola("a", Encendido::Apagada);
+        let reposo = consola("r", Encendido::Reposo);
+        let encendida = consola("e", Encendido::Encendida);
+
+        let lista = [apagada.clone(), reposo.clone(), encendida.clone()];
+        assert_eq!(elegir_con(&lista, nadie).unwrap().id, "e");
+        let lista = [apagada.clone(), reposo.clone()];
+        assert_eq!(elegir_con(&lista, nadie).unwrap().id, "r");
+        // La que no respondió a la orden de encender ya no gana por estar «en reposo».
+        assert_eq!(elegir_con(&lista, |id: &str| id == "r").unwrap().id, "a");
+        // Solo apagadas: la primera, que se intenta encender.
+        assert_eq!(elegir_con(&[apagada], nadie).unwrap().id, "a");
+        assert!(elegir_con(&[], nadie).is_none());
+    }
 }

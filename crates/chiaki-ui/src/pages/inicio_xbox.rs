@@ -50,7 +50,7 @@ static NO_RESPONDIERON: Mutex<Vec<(String, Instant)>> = Mutex::new(Vec::new());
 /// Cuánto se cree que una Xbox que no respondió sigue apagada, aunque el servidor diga otra cosa.
 const OLVIDAR_APAGADA: Duration = Duration::from_secs(30 * 60);
 
-fn no_respondio(id: &str) -> bool {
+pub(crate) fn no_respondio(id: &str) -> bool {
     let mut v = NO_RESPONDIERON.lock().unwrap_or_else(|e| e.into_inner());
     v.retain(|(_, t)| t.elapsed() < OLVIDAR_APAGADA);
     v.iter().any(|(i, _)| i == id)
