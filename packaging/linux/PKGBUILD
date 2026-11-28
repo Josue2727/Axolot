@@ -67,4 +67,6 @@ package() {
     "$pkgdir/usr/share/icons/hicolor/512x512/apps/io.github.Josue2727.Axolot.png"
   install -Dm644 packaging/linux/60-axolot.conf "$pkgdir/usr/lib/sysctl.d/60-axolot.conf"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 crates/chiaki-ui/assets/fonts/Inter-OFL.txt "$pkgdir/usr/share/licenses/$pkgname/inter-license"
+  install -Dm644 crates/chiaki-ui/assets/fonts/Rubik-OFL.txt "$pkgdir/usr/share/licenses/$pkgname/rubik-license"
 }

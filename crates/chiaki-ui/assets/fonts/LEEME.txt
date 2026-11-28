@@ -1,0 +1,13 @@
+Fuentes de la interfaz (como la maqueta del rediseño): Inter para el texto y Rubik para los títulos.
+
+- Inter 4.1 (https://github.com/rsms/inter, release v4.1): Regular, Medium, SemiBold y Bold, de
+  extras/ttf del zip oficial. Licencia: SIL Open Font License 1.1 (Inter-OFL.txt).
+- Rubik (https://github.com/google/fonts/tree/main/ofl/rubik, Rubik[wght].ttf): SemiBold (600) y
+  Bold (700) sacadas de la variable con `fonttools varLib.instancer --update-name-table`.
+  Licencia: SIL Open Font License 1.1 (Rubik-OFL.txt).
+
+Las dos están recortadas con `fonttools subset` a los caracteres latinos, signos y flechas
+(U+0020-007E, U+00A0-024F, U+0300-036F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-218F,
+U+2190-21FF y algunos símbolos), con todas sus funciones tipográficas. El japonés y el chino
+siguen con las fuentes del sistema. Ninguna de las dos licencias reserva el nombre de la fuente,
+así que las versiones recortadas conservan el suyo.

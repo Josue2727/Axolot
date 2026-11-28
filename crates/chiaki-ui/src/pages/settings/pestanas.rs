@@ -325,13 +325,16 @@ fn modos(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
         div()
             .id(("ajustes-modo", i))
             .tab_index(0)
-            .flex_1()
-            .min_w(px(180.0))
+            // Como en la maqueta: `flex: 1 1 240px`, 18×20 de relleno y esquinas de 16.
+            .flex_grow()
+            .flex_basis(px(240.0))
+            .min_w(px(200.0))
             .flex()
             .flex_col()
-            .gap_1()
-            .p(px(theme::SP_4))
-            .rounded(px(theme::RADIUS_MD))
+            .gap(px(theme::SP_2))
+            .px(px(20.0))
+            .py(px(18.0))
+            .rounded(px(theme::RADIUS_LG))
             .cursor_pointer()
             .bg(if elegido {
                 theme::surface2()
@@ -342,7 +345,7 @@ fn modos(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
             .border_color(if elegido {
                 theme::accent()
             } else {
-                theme::surface2()
+                theme::hairline()
             })
             .hover(|s| s.border_color(theme::accent_soft()))
             .focus(|s| s.border_color(theme::accent()))
@@ -362,35 +365,39 @@ fn modos(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
                 div()
                     .flex()
                     .items_center()
+                    .justify_between()
                     .gap_2()
                     .child(
                         div()
-                            .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
+                            .text_size(px(17.0))
+                            .font_weight(FontWeight(700.0))
                             .text_color(theme::text_primary())
                             .child(m.nombre()),
                     )
+                    // «Para tu PC», en turquesa con texto oscuro (la maqueta).
                     .when(m == Modo::Equilibrado, |el| {
                         el.child(
                             div()
-                                .px(px(6.0))
+                                .px(px(10.0))
+                                .py(px(3.0))
                                 .rounded_full()
-                                .bg(theme::accent())
-                                .text_size(px(11.0))
-                                .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                .text_color(theme::accent_text())
+                                .bg(theme::info())
+                                .text_size(px(theme::SIZE_CAPTION))
+                                .font_weight(FontWeight(700.0))
+                                .text_color(theme::bg())
                                 .child(t!("ajustes.recomendado")),
                         )
                     }),
             )
             .child(
                 div()
-                    .text_size(px(theme::SIZE_CAPTION))
                     .text_color(theme::text_secondary())
                     .child(m.resumen()),
             )
             .child(
                 div()
-                    .text_size(px(theme::SIZE_CAPTION))
+                    .text_size(px(13.0))
+                    .font_weight(FontWeight(600.0))
                     .text_color(theme::accent_soft())
                     .child(m.linea()),
             )
@@ -398,6 +405,7 @@ fn modos(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
     });
     let tarjetas: Vec<AnyElement> = tarjetas.collect();
     let mut sec = Section::new(t!("ajustes.modo"));
+    sec.suelta();
     sec.push(custom_row(
         t!("ajustes.modo"),
         Some(t!("ajustes.modo_desc")),
@@ -417,13 +425,7 @@ fn modos(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
                         t!("ajustes.modo_a_mano")
                     }),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(theme::SP_3))
-                    .children(tarjetas),
-            )
+            .child(div().flex().flex_wrap().gap(px(14.0)).children(tarjetas))
             .into_any_element(),
     ));
     sec
@@ -517,17 +519,101 @@ fn capturadoras(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
 // Cuentas
 // ---------------------------------------------------------------------------
 
-fn pastilla(s: &'static str, color: gpui::Hsla) -> gpui::Div {
+/// El estado de una cuenta, como en la maqueta: una píldora de 28 px con el color suave de
+/// fondo y un punto («Conectada», en turquesa) o gris («Sin cuenta»).
+fn pastilla(s: &'static str, color: gpui::Hsla, punto: bool) -> gpui::Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(theme::SP_2))
+        .h(px(28.0))
+        .px(px(theme::SP_3))
+        .rounded_full()
+        .bg(if punto {
+            color.opacity(0.12)
+        } else {
+            theme::surface2()
+        })
+        .text_size(px(13.0))
+        .font_weight(FontWeight(700.0))
+        .text_color(color)
+        .when(punto, |el| el.child(div().size(px(8.0)).rounded_full().bg(color)))
+        .child(s)
+}
+
+/// «En pruebas»: la etiqueta amarilla con texto oscuro de la maqueta.
+fn en_pruebas() -> gpui::Div {
     div()
         .px(px(8.0))
         .py(px(2.0))
         .rounded_full()
+        .bg(theme::etiqueta())
+        .text_size(px(11.0))
+        .font_weight(FontWeight(700.0))
+        .text_color(theme::etiqueta_texto())
+        .child(t!("ajustes.en_pruebas").to_uppercase())
+}
+
+/// Extra (como la maqueta): la tarjeta de una cuenta (22 de relleno, esquinas de 18).
+fn tarjeta_cuenta() -> gpui::Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(theme::SP_4))
+        .p(px(22.0))
+        .rounded(px(18.0))
+        .bg(theme::surface())
         .border_1()
-        .border_color(color)
-        .text_size(px(theme::SIZE_CAPTION))
-        .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-        .text_color(color)
-        .child(s)
+        .border_color(theme::hairline())
+}
+
+/// Extra (como la maqueta): la cuenta con la que se entró, en un recuadro: el círculo, el
+/// nombre y el resumen a la izquierda y los botones a la derecha.
+fn fila_cuenta(
+    circulo: gpui::Div,
+    nombre: String,
+    resumen: String,
+    botones: gpui::Div,
+) -> gpui::Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .justify_between()
+        .gap(px(theme::SP_3))
+        .px(px(theme::SP_4))
+        .py(px(14.0))
+        .rounded(px(14.0))
+        .bg(theme::surface2())
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(theme::SP_3))
+                .min_w_0()
+                .child(circulo)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .min_w_0()
+                        .child(
+                            div()
+                                .font_weight(FontWeight(700.0))
+                                .text_color(theme::text_primary())
+                                .child(nombre),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(13.0))
+                                .text_color(theme::text_secondary())
+                                .child(resumen),
+                        ),
+                ),
+        )
+        .child(botones)
 }
 
 /// La cabecera de una tarjeta de cuenta: nombre, para qué sirve y si está conectada.
@@ -535,11 +621,12 @@ fn cabecera(
     titulo: &'static str,
     desc: &'static str,
     conectada: bool,
-    en_pruebas: bool,
+    pruebas: bool,
 ) -> gpui::Div {
     div()
         .flex()
-        .items_start()
+        .flex_wrap()
+        .items_center()
         .justify_between()
         .gap(px(theme::SP_3))
         .child(
@@ -554,26 +641,19 @@ fn cabecera(
                         .gap_2()
                         .child(
                             div()
-                                .text_size(px(theme::SIZE_HEADLINE))
-                                .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
+                                .text_size(px(17.0))
+                                .font_weight(FontWeight(700.0))
                                 .text_color(theme::text_primary())
                                 .child(titulo),
                         )
-                        .when(en_pruebas, |el| {
-                            el.child(pastilla(t!("ajustes.en_pruebas"), theme::warn()))
-                        }),
+                        .when(pruebas, |el| el.child(en_pruebas())),
                 )
-                .child(
-                    div()
-                        .text_size(px(theme::SIZE_CAPTION))
-                        .text_color(theme::text_secondary())
-                        .child(desc),
-                ),
+                .child(div().text_color(theme::text_secondary()).child(desc)),
         )
         .child(if conectada {
-            pastilla(t!("ajustes.conectada"), theme::success())
+            pastilla(t!("ajustes.conectada"), theme::info(), true)
         } else {
-            pastilla(t!("ajustes.sin_cuenta"), theme::text_secondary())
+            pastilla(t!("ajustes.sin_cuenta"), theme::text_secondary(), false)
         })
 }
 
@@ -642,7 +722,7 @@ fn cuentas(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Vec<Section> {
             nombres = nombres_ps.join(", ")
         )
     };
-    let mut ps = div().flex().flex_col().gap(px(theme::SP_3)).child(cabecera(
+    let mut ps = tarjeta_cuenta().child(cabecera(
         "PlayStation Network",
         t!("ajustes.psn_para"),
         conectada_ps,
@@ -650,44 +730,27 @@ fn cuentas(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Vec<Section> {
     ));
     if conectada_ps {
         let etiqueta = t!("ajustes.cuenta_ps");
-        ps = ps
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(theme::SP_3))
-                    .child(circulo("PS".to_owned()))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .child(div().text_color(theme::text_primary()).child(etiqueta))
-                            .child(
-                                div()
-                                    .text_size(px(theme::SIZE_CAPTION))
-                                    .text_color(theme::text_secondary())
-                                    .child(resumen_ps.clone()),
-                            ),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(theme::SP_2))
-                    .child(
-                        Button::new("cuentas-ps-cambiar", t!("ajustes.cambiar_cuenta"))
-                            .variant(ButtonVariant::Ghost)
-                            .on_click(cx.listener(|shell, _, _, _| entrar_ps(shell))),
-                    )
-                    .child(
-                        Button::new("cuentas-ps-salir", t!("settings.psn.sign_out"))
-                            .variant(ButtonVariant::Ghost)
-                            .on_click(
-                                cx.listener(|shell, _, _, cx| super::psn::cerrar_sesion(shell, cx)),
-                            ),
-                    ),
-            );
+        ps = ps.child(fila_cuenta(
+            circulo("PS".to_owned()),
+            etiqueta.to_owned(),
+            resumen_ps.clone(),
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(theme::SP_2))
+                .child(
+                    Button::new("cuentas-ps-cambiar", t!("ajustes.cambiar_cuenta"))
+                        .variant(ButtonVariant::Ghost)
+                        .on_click(cx.listener(|shell, _, _, _| entrar_ps(shell))),
+                )
+                .child(
+                    Button::new("cuentas-ps-salir", t!("settings.psn.sign_out"))
+                        .variant(ButtonVariant::Ghost)
+                        .on_click(
+                            cx.listener(|shell, _, _, cx| super::psn::cerrar_sesion(shell, cx)),
+                        ),
+                ),
+        ));
         // «Detalles avanzados»: el ID de cuenta (oculto hasta pedirlo; nunca en modo streamer).
         let flecha = if detalles {
             icons::paths::CHEVRON_DOWN
@@ -795,6 +858,8 @@ fn cuentas(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Vec<Section> {
             .child(t!("ajustes.alguien_mas")),
     );
     let mut sec_ps = Section::new(t!("ajustes.cuentas"));
+    // Cada cuenta ya es una tarjeta (como en la maqueta).
+    sec_ps.suelta();
     sec_ps.push(custom_row(
         "PlayStation Network",
         Some(t!("ajustes.psn_para")),
@@ -805,7 +870,7 @@ fn cuentas(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Vec<Section> {
 
     // Microsoft (Xbox), en pruebas. La cuenta es la misma para todos los perfiles.
     let xbox = crate::pages::settings::xbox::conectado();
-    let mut ms = div().flex().flex_col().gap(px(theme::SP_3)).child(cabecera(
+    let mut ms = tarjeta_cuenta().child(cabecera(
         "Microsoft (Xbox)",
         t!("ajustes.xbox_para"),
         xbox,
@@ -833,50 +898,34 @@ fn cuentas(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Vec<Section> {
                     .join(", ")
             )
         };
-        ms = ms
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(theme::SP_3))
-                    .child(circulo(if streamer {
-                        "XB".to_owned()
-                    } else {
-                        iniciales(&gamertag)
-                    }))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .child(div().text_color(theme::text_primary()).child(gamertag))
-                            .child(
-                                div()
-                                    .text_size(px(theme::SIZE_CAPTION))
-                                    .text_color(theme::text_secondary())
-                                    .child(resumen),
-                            ),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(theme::SP_2))
-                    .child(
-                        Button::new("cuentas-xbox-actualizar", t!("ajustes.actualizar_consolas"))
-                            .variant(ButtonVariant::Ghost)
-                            .on_click(cx.listener(|shell, _, _, cx| {
-                                crate::pages::settings::xbox::ver_consolas(shell, cx)
-                            })),
-                    )
-                    .child(
-                        Button::new("cuentas-xbox-salir", t!("settings.psn.sign_out"))
-                            .variant(ButtonVariant::Ghost)
-                            .on_click(cx.listener(|shell, _, _, cx| {
-                                crate::pages::settings::xbox::cerrar_sesion(shell, cx)
-                            })),
-                    ),
-            );
+        let inicial = if streamer {
+            "XB".to_owned()
+        } else {
+            iniciales(&gamertag)
+        };
+        ms = ms.child(fila_cuenta(
+            circulo(inicial),
+            gamertag,
+            resumen,
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(theme::SP_2))
+                .child(
+                    Button::new("cuentas-xbox-actualizar", t!("ajustes.actualizar_consolas"))
+                        .variant(ButtonVariant::Ghost)
+                        .on_click(cx.listener(|shell, _, _, cx| {
+                            crate::pages::settings::xbox::ver_consolas(shell, cx)
+                        })),
+                )
+                .child(
+                    Button::new("cuentas-xbox-salir", t!("settings.psn.sign_out"))
+                        .variant(ButtonVariant::Ghost)
+                        .on_click(cx.listener(|shell, _, _, cx| {
+                            crate::pages::settings::xbox::cerrar_sesion(shell, cx)
+                        })),
+                ),
+        ));
     } else {
         ms = ms
             .child(

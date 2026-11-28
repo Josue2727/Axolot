@@ -40,7 +40,7 @@
 .f-centro-a{fill:#2A2068}.s-centro-a{stroke:#2A2068}.c-centro-a{stop-color:#2A2068}.fl-centro-a{flood-color:#2A2068}
 .f-centro-b{fill:#120C2A}.s-centro-b{stroke:#120C2A}.c-centro-b{stop-color:#120C2A}.fl-centro-b{flood-color:#120C2A}
 .f-luz{fill:#FF8CC0}.s-luz{stroke:#FF8CC0}.c-luz{stop-color:#FF8CC0}.fl-luz{flood-color:#FF8CC0}
-.f-luz-halo{fill:#CD1F6B}.s-luz-halo{stroke:#CD1F6B}.c-luz-halo{stop-color:#CD1F6B}.fl-luz-halo{flood-color:#CD1F6B}
+.f-luz-halo{fill:#FF4F9A}.s-luz-halo{stroke:#FF4F9A}.c-luz-halo{stop-color:#FF4F9A}.fl-luz-halo{flood-color:#FF4F9A}
 .f-acento{fill:#FF8CC0}.s-acento{stroke:#FF8CC0}.c-acento{stop-color:#FF8CC0}.fl-acento{flood-color:#FF8CC0}
 </style>
 <defs>

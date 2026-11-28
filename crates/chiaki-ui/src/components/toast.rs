@@ -100,7 +100,7 @@ impl RenderOnce for ToastView {
             .rounded(px(theme::RADIUS_MD))
             .bg(theme::glass())
             .border_1()
-            .border_color(theme::OUTLINE)
+            .border_color(theme::outline())
             .p(px(theme::SP_3))
             .gap_1()
             .shadow(vec![gpui::BoxShadow {

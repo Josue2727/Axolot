@@ -160,12 +160,15 @@ impl RenderOnce for Select {
                     .justify_between()
                     .w(px(width))
                     .gap_2()
-                    .px(px(theme::SP_3))
-                    .py(px(theme::SP_2))
-                    .rounded(px(theme::RADIUS_SM))
+                    // Extra: como en la maqueta: 38 px de alto, esquinas de 10, el borde de los
+                    // botones y la letra en seminegrita.
+                    .px(px(14.0))
+                    .h(px(38.0))
+                    .rounded(px(theme::RADIUS_MD))
                     .bg(theme::surface2())
                     .border_1()
-                    .border_color(if open { theme::accent() } else { theme::HAIRLINE })
+                    .border_color(if open { theme::accent() } else { theme::outline() })
+                    .font_weight(gpui::FontWeight(theme::WEIGHT_TITLE))
                     .text_color(if self.disabled {
                         theme::text_disabled()
                     } else {
@@ -242,7 +245,7 @@ impl RenderOnce for Select {
                         .rounded(px(theme::RADIUS_MD))
                         .bg(theme::surface())
                         .border_1()
-                        .border_color(theme::OUTLINE)
+                        .border_color(theme::outline())
                         .shadow(vec![gpui::BoxShadow {
                             color: gpui::black().opacity(0.24),
                             offset: gpui::point(px(0.0), px(2.0)),

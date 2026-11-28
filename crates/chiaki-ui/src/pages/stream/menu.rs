@@ -1127,7 +1127,7 @@ fn fila_vista(f: &Fila, i: usize, elegida: bool, titulo: bool) -> AnyElement {
                     .px(px(theme::SP_1))
                     .rounded(px(theme::RADIUS_SM))
                     .border_1()
-                    .border_color(theme::OUTLINE)
+                    .border_color(theme::outline())
                     .text_size(px(10.0))
                     .text_color(theme::text_secondary())
                     .child(f.tecla),
@@ -1273,7 +1273,7 @@ pub(super) fn view(v: Vista, snap: &StreamSnapshot) -> AnyElement {
         .gap(px(2.0))
         .pt(px(theme::SP_2))
         .border_t_1()
-        .border_color(theme::HAIRLINE)
+        .border_color(theme::hairline())
         .text_size(px(theme::SIZE_CAPTION))
         .text_color(theme::text_secondary())
         .child(t!("stream.menu.hint_keys"))
@@ -1295,7 +1295,7 @@ pub(super) fn view(v: Vista, snap: &StreamSnapshot) -> AnyElement {
         .rounded(px(theme::RADIUS_LG))
         .bg(theme::glass())
         .border_1()
-        .border_color(theme::OUTLINE)
+        .border_color(theme::outline())
         .shadow(vec![gpui::BoxShadow {
             color: gpui::black().opacity(0.32),
             offset: gpui::point(px(0.0), px(4.0)),

@@ -11,3 +11,6 @@ packaging/linux/* text eol=lf
 # Flujos de video de prueba: binarios, sin tocar los finales de línea.
 *.h264 binary
 *.h265 binary
+
+# Fuentes de la interfaz (Inter y Rubik, dentro del exe): binarias.
+*.ttf binary

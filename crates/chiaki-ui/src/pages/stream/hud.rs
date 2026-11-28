@@ -145,7 +145,7 @@ pub(super) fn stat_badge(label: &str, value: String) -> gpui::AnyElement {
         .rounded(px(theme::RADIUS_SM))
         .bg(gpui::black().opacity(0.35))
         .border_1()
-        .border_color(theme::HAIRLINE)
+        .border_color(theme::hairline())
         .child(
             div()
                 .text_size(px(theme::SIZE_CAPTION))

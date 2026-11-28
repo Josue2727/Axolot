@@ -115,6 +115,8 @@ modules:
       - install -Dm644 packaging/linux/io.github.Josue2727.Axolot.metainfo.xml /app/share/metainfo/io.github.Josue2727.Axolot.metainfo.xml
       - install -Dm644 crates/chiaki-ui/assets/logo.png /app/share/icons/hicolor/512x512/apps/io.github.Josue2727.Axolot.png
       - install -Dm644 LICENSE /app/share/licenses/io.github.Josue2727.Axolot/LICENSE
+      - install -Dm644 crates/chiaki-ui/assets/fonts/Inter-OFL.txt /app/share/licenses/io.github.Josue2727.Axolot/inter-license
+      - install -Dm644 crates/chiaki-ui/assets/fonts/Rubik-OFL.txt /app/share/licenses/io.github.Josue2727.Axolot/rubik-license
     sources:
       - type: dir
         path: ../..

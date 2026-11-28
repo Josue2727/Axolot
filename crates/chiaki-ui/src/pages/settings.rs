@@ -49,7 +49,7 @@ use gpui::{
 
 use crate::app::AppShell;
 use crate::components::{
-    Button, ButtonVariant, Card, EmptyState, SectionLabel, Select, SelectOption, Slider, TextField,
+    Button, ButtonVariant, EmptyState, SectionLabel, Select, SelectOption, Slider, TextField,
     ToastData, ToastKind, Toggle,
 };
 use crate::icons;
@@ -310,11 +310,18 @@ impl SRow {
 pub(crate) struct Section {
     title: &'static str,
     rows: Vec<SRow>,
+    /// Extra: sin tarjeta alrededor (los modos, que ya son tarjetas).
+    suelta: bool,
 }
 
 impl Section {
     pub(crate) fn new(title: &'static str) -> Self {
-        Self { title, rows: Vec::new() }
+        Self { title, rows: Vec::new(), suelta: false }
+    }
+
+    /// Extra: la sección va sin tarjeta alrededor (ver [`tarjeta_seccion`]).
+    pub(crate) fn suelta(&mut self) {
+        self.suelta = true;
     }
 
     pub(crate) fn push(&mut self, row: SRow) {
@@ -349,21 +356,23 @@ fn row_text(label: &str, subtitle: Option<&str>) -> (gpui::Div, String) {
         search.push(' ');
         search.push_str(sub);
     }
+    // Extra (como la maqueta): el nombre en seminegrita y la explicación de 13 px.
     let mut col = div()
         .flex()
         .flex_col()
-        .gap_1()
+        .gap(px(2.0))
         .min_w_0()
         .child(
             div()
                 .text_size(px(theme::SIZE_BODY))
+                .font_weight(gpui::FontWeight(theme::WEIGHT_TITLE))
                 .text_color(theme::text_primary())
                 .child(label.to_string()),
         );
     if let Some(sub) = subtitle {
         col = col.child(
             div()
-                .text_size(px(theme::SIZE_CAPTION))
+                .text_size(px(13.0))
                 .text_color(theme::text_secondary())
                 .child(sub.to_string()),
         );
@@ -909,9 +918,12 @@ pub fn page(
         }
         let filas = section.rows.len();
         hits += filas;
-        let mut card = Card::new(ElementId::Name(id.into())).child(SectionLabel::new(section.title));
-        card.extend(section.rows.into_iter().map(|row| row.element));
-        let card = card.into_any_element();
+        let card = tarjeta_seccion(
+            id,
+            section.title,
+            section.rows.into_iter().map(|row| row.element).collect(),
+            section.suelta,
+        );
         if searching {
             por_pestana[tab].push(card);
         } else if basica {
@@ -937,10 +949,9 @@ pub fn page(
             rendered.extend(cards);
         }
     } else {
-        if !basicas.is_empty() {
-            rendered.push(SectionLabel::new(t!("ajustes.lo_basico")).into_any_element());
-            rendered.extend(basicas);
-        }
+        // Extra (como la maqueta): cada sección lleva su propio título, así que «Lo básico»
+        // ya no va encima.
+        rendered.extend(basicas);
         if filas_avanzadas > 0 {
             rendered.push(boton_avanzadas(avanzadas_abiertas, filas_avanzadas));
             if avanzadas_abiertas {
@@ -954,7 +965,48 @@ pub fn page(
     ))
 }
 
-/// Extra: el botón que abre y cierra «Opciones avanzadas · N opciones».
+/// Extra (como la maqueta): el título de la sección (Rubik, 18 px) y debajo una tarjeta con
+/// las filas separadas por una línea fina. Las secciones sueltas (los modos) van sin tarjeta.
+fn tarjeta_seccion(
+    id: String,
+    titulo: &'static str,
+    filas: Vec<gpui::AnyElement>,
+    suelta: bool,
+) -> gpui::AnyElement {
+    use gpui::prelude::FluentBuilder as _;
+    let n = filas.len();
+    let cuerpo: gpui::AnyElement = if suelta {
+        div().flex().flex_col().gap(px(theme::SP_3)).children(filas).into_any_element()
+    } else {
+        div()
+            .id(ElementId::Name(id.into()))
+            .flex()
+            .flex_col()
+            .rounded(px(theme::RADIUS_LG))
+            .bg(theme::surface())
+            .border_1()
+            .border_color(theme::hairline())
+            .children(filas.into_iter().enumerate().map(|(i, fila)| {
+                div()
+                    .px(px(20.0))
+                    .py(px(theme::SP_4))
+                    .when(i + 1 < n, |el| el.border_b_1().border_color(theme::hairline()))
+                    .child(fila)
+                    .into_any_element()
+            }))
+            .into_any_element()
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(theme::SP_3))
+        .child(crate::components::titulo_seccion(titulo))
+        .child(cuerpo)
+        .into_any_element()
+}
+
+/// Extra: el botón que abre y cierra «Opciones avanzadas (N)», como en la maqueta: una
+/// tarjeta a lo ancho con la flecha a la derecha.
 fn boton_avanzadas(abiertas: bool, filas: usize) -> gpui::AnyElement {
     let flecha = if abiertas {
         icons::paths::CHEVRON_DOWN
@@ -966,24 +1018,26 @@ fn boton_avanzadas(abiertas: bool, filas: usize) -> gpui::AnyElement {
         .tab_index(0)
         .flex()
         .items_center()
-        .gap_2()
-        .px(px(theme::SP_4))
-        .py(px(theme::SP_3))
-        .rounded(px(theme::RADIUS_MD))
+        .justify_between()
+        .gap(px(theme::SP_3))
+        .px(px(20.0))
+        .py(px(theme::SP_4))
+        .rounded(px(theme::RADIUS_LG))
         .bg(theme::surface())
-        .border_2()
-        .border_color(gpui::transparent_black())
+        .border_1()
+        .border_color(theme::hairline())
         .cursor_pointer()
         .hover(|s| s.bg(theme::surface2()))
-        .focus(|s| s.border_color(theme::accent()))
+        .focus(|s| s.border_2().border_color(theme::accent()))
         .on_click(|_, _w, cx| mutate_state(cx, |s| s.avanzadas = !s.avanzadas))
-        .child(icons::icon(flecha, 16.0, theme::text_secondary()))
         .child(
             div()
+                .text_size(px(15.0))
                 .font_weight(gpui::FontWeight(theme::WEIGHT_HEADLINE))
                 .text_color(theme::text_primary())
                 .child(t!("ajustes.avanzadas", n = filas)),
         )
+        .child(icons::icon(flecha, 18.0, theme::text_secondary()))
         .into_any_element()
 }
 
@@ -1002,7 +1056,18 @@ fn build_children(
     let searching = !needle.is_empty();
 
     let mut children: Vec<gpui::AnyElement> = Vec::new();
-    children.push(page_header(shell, t!("settings.title"), None, window, cx));
+    // Extra (como la maqueta): el título con su subtítulo a la izquierda y el buscador a la
+    // derecha, en una sola fila. Buscando, el subtítulo dice cuántas opciones hay.
+    let subtitulo = if searching {
+        if hits == 1 {
+            t!("settings.results_one", query = search.trim())
+        } else {
+            t!("settings.results_many", n = hits, query = search.trim())
+        }
+    } else {
+        t!("ajustes.subtitulo").to_owned()
+    };
+    let titulo = page_header(shell, t!("settings.title"), Some(&subtitulo), window, cx);
 
     // Kopfzeile: Suchfeld + Treffer-Zählung bzw. aktive Kategorie.
     let search_focus = cx
@@ -1018,16 +1083,16 @@ fn build_children(
             window.defer(cx, move |window, _cx| fh.focus(window));
         }
     }
-    let mut top = div()
+    let mut buscar = div()
         .flex()
         .items_center()
-        .justify_between()
-        .gap(px(theme::SP_4))
+        .gap(px(10.0))
         .child(
             TextField::new("settings-search")
+                .icono(icons::paths::SEARCH)
                 .value(search.clone())
                 .placeholder(t!("settings.search_placeholder"))
-                .width(360.0)
+                .width(300.0)
                 .focus_handle(search_focus.clone().unwrap_or_else(|| cx.focus_handle()))
                 .on_change(|v: &gpui::SharedString, _w, cx| {
                     let v: String = (&**v).to_string();
@@ -1035,59 +1100,41 @@ fn build_children(
                 }),
         );
     if searching {
-        top = top
-            .child(
-                div()
-                    .text_size(px(theme::SIZE_CAPTION))
-                    .text_color(theme::text_secondary())
-                    .child(if hits == 1 {
-                        t!("settings.results_one", query = search.trim())
-                    } else {
-                        t!("settings.results_many", n = hits, query = search.trim())
-                    }),
-            )
-            .child(
-                Button::new("settings-search-clear", t!("settings.clear")).on_click(|_, _w, cx| {
-                    mutate_state(cx, |s| s.search = String::new());
-                }),
-            );
-    } else {
-        top = top.child(
-            div()
-                .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::text_secondary())
-                .child(t!("ajustes.subtitulo")),
+        buscar = buscar.child(
+            Button::new("settings-search-clear", t!("settings.clear")).on_click(|_, _w, cx| {
+                mutate_state(cx, |s| s.search = String::new());
+            }),
         );
     }
-    children.push(top.into_any_element());
+    children.push(
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap(px(theme::SP_4))
+            .child(titulo)
+            .child(buscar)
+            .into_any_element(),
+    );
 
     // Extra (rediseño): las pestañas arriba, en fila (Tab, flechas o el mando para moverse).
     let pestanas_fila: Vec<gpui::AnyElement> = (0..pestanas::PESTANAS.len())
         .filter(|i| pestanas::visible(*i))
         .map(|i| {
             let active = !searching && i == category;
+            // Como en la maqueta: texto de 15 px subrayado (3 px de rosa en la elegida).
             div()
                 .id(ElementId::Name(format!("ajustes-pestana-{i}").into()))
                 .tab_index(0)
-                .px(px(theme::SP_3))
-                .py(px(theme::SP_2))
-                .rounded(px(theme::RADIUS_SM))
-                .border_2()
-                .border_color(gpui::transparent_black())
-                .text_size(px(theme::SIZE_BODY))
-                .font_weight(gpui::FontWeight(if active {
-                    theme::WEIGHT_HEADLINE
-                } else {
-                    theme::WEIGHT_BODY
-                }))
+                .pb(px(10.0))
+                .border_b(px(3.0))
+                .border_color(if active { theme::accent() } else { gpui::transparent_black() })
+                .text_size(px(15.0))
+                .font_weight(gpui::FontWeight(if active { 600.0 } else { 500.0 }))
                 .text_color(if active { theme::text_primary() } else { theme::text_secondary() })
-                .bg(if active {
-                    theme::accent().opacity(0.16)
-                } else {
-                    gpui::transparent_black()
-                })
-                .hover(|s| s.bg(theme::surface2()))
-                .focus(|s| s.border_color(theme::accent()))
+                .hover(|s| s.text_color(theme::text_primary()))
+                .focus(|s| s.border_color(theme::accent_soft()).text_color(theme::text_primary()))
                 .cursor_pointer()
                 .child(pestanas::nombre(i))
                 .on_click(cx.listener(move |_, _ev, _window, cx| {
@@ -1129,10 +1176,10 @@ fn build_children(
         div()
             .flex()
             .flex_wrap()
-            .gap_1()
-            .pb(px(theme::SP_2))
+            .gap_x(px(26.0))
+            .gap_y(px(6.0))
             .border_b_1()
-            .border_color(theme::HAIRLINE)
+            .border_color(theme::hairline())
             .children(pestanas_fila)
             .into_any_element(),
     );
@@ -1231,7 +1278,7 @@ fn key_capture_overlay(
                 .rounded(px(theme::RADIUS_LG))
                 .bg(theme::surface2())
                 .border_1()
-                .border_color(theme::OUTLINE)
+                .border_color(theme::outline())
                 .p(px(theme::SP_4))
                 .child(
                     div()

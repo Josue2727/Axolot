@@ -43,6 +43,10 @@ pub fn avatar(p: &Perfil, lado: f32) -> gpui::Div {
         },
         perfiles::Icono::Ajolote(pose) => ajolote(*pose),
     };
+    // El color del aro es el del ajolote del perfil (lo elige cada uno); el fondo, ese mismo
+    // color pero muy oscuro, como en la maqueta.
+    let aro: gpui::Hsla = gpui::rgb(pelaje.halo).into();
+    let fondo = gpui::Hsla { s: aro.s * 0.5, l: 0.13, a: 1.0, ..aro };
     div()
         .flex_none()
         .flex()
@@ -51,10 +55,9 @@ pub fn avatar(p: &Perfil, lado: f32) -> gpui::Div {
         .size(px(lado))
         .rounded_full()
         .overflow_hidden()
-        .bg(theme::surface2())
-        .border_2()
-        // El color del aro es el del ajolote del perfil (lo elige cada uno).
-        .border_color(gpui::rgb(pelaje.halo))
+        .bg(fondo)
+        .border(px(if lado >= 100.0 { 4.0 } else { 2.0 }))
+        .border_color(aro)
         .when(p.invitado, |el| el.opacity(0.85))
         .child(dentro)
 }
@@ -228,7 +231,7 @@ fn menu_perfiles(
         .rounded(px(12.0))
         .bg(theme::surface())
         .border_1()
-        .border_color(theme::OUTLINE)
+        .border_color(theme::outline())
         .shadow_lg()
         .on_mouse_down_out(cx.listener(|shell, _, _, cx| {
             shell.menu_perfil = false;
@@ -287,7 +290,7 @@ fn menu_perfiles(
     }
     let foco_admin = shell.focos_menu_perfil.de(otros.len(), cx);
     menu = menu
-        .child(div().h(px(1.0)).my(px(4.0)).bg(theme::OUTLINE))
+        .child(div().h(px(1.0)).my(px(4.0)).bg(theme::outline()))
         .child(
             div()
                 .id("barra-administrar-perfiles")
@@ -350,7 +353,7 @@ pub fn barra(shell: &mut AppShell, _window: &mut Window, cx: &mut Context<AppShe
         .pb(px(theme::SP_4))
         .bg(theme::sidebar())
         .border_r_1()
-        .border_color(theme::HAIRLINE)
+        .border_color(theme::hairline())
         .child(
             div()
                 .flex()
@@ -361,12 +364,13 @@ pub fn barra(shell: &mut AppShell, _window: &mut Window, cx: &mut Context<AppShe
                 .child(
                     div()
                         .text_size(px(20.0))
+                        .font_family(theme::FONT_DISPLAY)
                         .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                         .text_color(theme::text_primary())
                         .child("Axolot"),
                 ),
         )
-        .child(div().flex().flex_col().gap(px(4.0)).children(secciones));
+        .child(div().flex().flex_col().gap(px(2.0)).children(secciones));
 
     if mostrar_recientes && !recientes.is_empty() {
         col = col.child(
@@ -410,7 +414,7 @@ pub fn barra(shell: &mut AppShell, _window: &mut Window, cx: &mut Context<AppShe
         .border_color(if abierto {
             theme::accent()
         } else {
-            theme::HAIRLINE
+            theme::hairline()
         })
         .bg(theme::surface())
         .cursor_pointer()
@@ -463,21 +467,24 @@ pub fn barra(shell: &mut AppShell, _window: &mut Window, cx: &mut Context<AppShe
         .child(
             div()
                 .id("barra-big-picture")
+                // Como en la maqueta: un botón de 44 px, centrado, con el fondo de las tarjetas y
+                // la tele en rosa.
                 .flex()
                 .items_center()
+                .justify_center()
                 .gap(px(10.0))
                 .w_full()
+                .h(px(44.0))
                 .mt(px(theme::SP_2))
-                .px(px(10.0))
-                .py(px(8.0))
                 .rounded(px(12.0))
                 .border_1()
-                .border_color(theme::HAIRLINE)
+                .border_color(theme::outline())
+                .bg(theme::surface())
                 .cursor_pointer()
                 .tab_index(0)
                 .hover(|s| s.bg(theme::surface2()))
                 .focus(|s| s.border_2().border_color(theme::accent()))
-                .child(icons::icon(icons::paths::MAXIMIZE_BP, 18.0, theme::text_secondary()))
+                .child(icons::icon(icons::paths::MAXIMIZE_BP, 18.0, theme::accent_soft()))
                 .child(
                     div()
                         .font_weight(FontWeight(600.0))

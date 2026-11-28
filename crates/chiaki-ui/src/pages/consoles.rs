@@ -220,7 +220,7 @@ fn filter_chip(
             theme::text_primary(),
         )
     } else {
-        (gpui::transparent_black(), theme::OUTLINE, theme::text_secondary())
+        (gpui::transparent_black(), theme::outline(), theme::text_secondary())
     };
     div()
         .id(("console-filter", i))

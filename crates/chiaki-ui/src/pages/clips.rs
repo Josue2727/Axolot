@@ -15,7 +15,7 @@ use crate::theme;
 
 pub fn page(
     shell: &mut AppShell,
-    _window: &mut Window,
+    window: &mut Window,
     cx: &mut Context<AppShell>,
 ) -> impl IntoElement {
     let clips = clips_recientes::lista(shell, cx);
@@ -43,6 +43,7 @@ pub fn page(
                 .child(
                     div()
                         .text_size(px(28.0))
+                        .font_family(theme::FONT_DISPLAY)
                         .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                         .text_color(theme::text_primary())
                         .child(t!("clips.titulo")),
@@ -78,7 +79,6 @@ pub fn page(
         )
         .into_any_element()];
 
-    let ancho = 240.0;
     if clips.is_empty() {
         hijos.push(
             Card::new("clips-vacio")
@@ -89,20 +89,17 @@ pub fn page(
                 ))
                 .into_any_element(),
         );
-        hijos.push(pista_f9(ancho));
+        hijos.push(div().w(px(240.0)).child(pista_f9()).into_any_element());
     } else {
         hijos.push(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap(px(14.0))
+            crate::pages::portada::cuadricula_clips(window)
                 .children(
                     clips
                         .iter()
                         .enumerate()
-                        .map(|(i, c)| miniatura_clip(("clips-clip", i), c, ancho, cx)),
+                        .map(|(i, c)| miniatura_clip(("clips-clip", i), c, cx)),
                 )
-                .child(pista_f9(ancho))
+                .child(pista_f9())
                 .into_any_element(),
         );
     }

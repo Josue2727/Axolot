@@ -102,7 +102,7 @@ pub fn insignia_consola(tipo: TipoConsola) -> gpui::Div {
         .rounded(px(theme::RADIUS_SM))
         .bg(theme::surface2())
         .border_1()
-        .border_color(theme::HAIRLINE)
+        .border_color(theme::hairline())
         .child(icono_consola(tipo, 14.0, theme::accent_soft()))
         .child(
             div()
