@@ -409,14 +409,9 @@ impl Decoder {
         }
 
         // C: chiaki_codec_av_codec_id — H265/HDR → AV_CODEC_ID_H265, sonst H264.
-        let av_codec_id = if codec.is_h265() {
-            sys::AV_CODEC_ID_HEVC
-        } else {
-            sys::AV_CODEC_ID_H264
-        };
-
+        // Extra: por nombre, porque los números de AVCodecID cambian entre versiones de FFmpeg.
         unsafe {
-            let av_codec = (api.avcodec_find_decoder)(av_codec_id);
+            let av_codec = ffmpeg::decodificador(api, codec.is_h265());
             if av_codec.is_null() {
                 tracing::error!("{} Codec not available", codec);
                 return Err(ChiakiError::Unknown);
@@ -959,7 +954,10 @@ impl Decoder {
         if !time_base.is_valid() {
             time_base = sys::AVRational::new(1, 1_000_000);
         }
-        let mut pts = frame.best_effort_timestamp;
+        // Extra: estos campos cambian de sitio según la versión de FFmpeg (AVFrameOffsets).
+        let lay = *self.lib.frame();
+        let cuadro: *const sys::AVFrame = frame;
+        let mut pts = lay.best_effort_timestamp(cuadro);
         if pts == sys::AV_NOPTS_VALUE {
             pts = frame.pts;
         }
@@ -967,24 +965,25 @@ impl Decoder {
             pts = 0;
         }
         let pts_secs = time_base.q2d() * pts as f64;
-        let duration = if frame.duration > 0 {
-            time_base.q2d() * frame.duration as f64
+        let frame_duration = lay.duration(cuadro);
+        let duration = if frame_duration > 0 {
+            time_base.q2d() * frame_duration as f64
         } else {
             self.timing.duration_secs()
         };
 
         // Extra: colorimetría del stream para el renderizador GPU (BT.709 en HD).
-        let mut color = crate::colorimetria::desde_ffmpeg(frame.colorspace, frame.color_range, height);
-        color.pq = crate::colorimetria::es_pq(frame.color_trc); // Extra: HDR10
+        let mut color = crate::colorimetria::desde_ffmpeg(lay.colorspace(cuadro), lay.color_range(cuadro), height);
+        color.pq = crate::colorimetria::es_pq(lay.color_trc(cuadro)); // Extra: HDR10
         if crate::colorimetria::anotar(color) {
             tracing::info!(
                 "plus: video {}, {} range{} (colorspace {}, range {}, trc {})",
                 color.matriz.nombre(),
                 if color.completo { "full" } else { "TV" },
                 if color.pq { ", HDR10 (PQ)" } else { "" },
-                frame.colorspace,
-                frame.color_range,
-                frame.color_trc
+                lay.colorspace(cuadro),
+                lay.color_range(cuadro),
+                lay.color_trc(cuadro)
             );
         }
 
