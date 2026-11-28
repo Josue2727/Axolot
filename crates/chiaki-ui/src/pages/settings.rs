@@ -22,6 +22,8 @@
 //! Display-/Placebo-Feintuning-Rows die v1-Dialoge `DisplaySettingsDialog.qml`
 //! / `PlaceboSettingsDialog.qml`).
 
+// Extra: «Configurar controles…» (Ajustes › Control), pantalla propia.
+pub(crate) mod asignacion;
 mod audio;
 mod consoles;
 mod controls;
@@ -239,6 +241,9 @@ pub(crate) fn commit_setting_and_state(
 }
 
 /// Toast aus einem Komponenten-Callback heraus.
+// Extra: sin uso desde que Control abre «Configurar controles…» (desde una fila de acción hay
+// que usar `shell.push_toast`: esto vuelve a entrar en el shell).
+#[allow(dead_code)]
 pub(crate) fn push_toast(
     cx: &mut App,
     kind: ToastKind,
@@ -319,6 +324,22 @@ impl Section {
 
     fn is_empty(&self) -> bool {
         self.rows.is_empty()
+    }
+
+    /// Extra (Linux): cuántas filas hay, para marcar un tramo con [`Section::solo_windows`].
+    pub(crate) fn filas(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// Extra (Linux): las filas desde `desde` solo existen en Windows (dependen del sink de
+    /// D3D11, de un driver de Windows o del visor de la capturadora). En Windows no cambia nada;
+    /// en Linux no se muestran ni salen en la búsqueda, y la sección desaparece si queda vacía.
+    pub(crate) fn solo_windows(&mut self, desde: usize) {
+        if !cfg!(windows) {
+            for fila in self.rows.iter_mut().skip(desde) {
+                fila.visible = false;
+            }
+        }
     }
 }
 
@@ -1048,6 +1069,10 @@ fn build_children(
     // Key-Capture-Overlay (Controls → Key Mapping).
     if let Some(button) = key_capture {
         children.push(key_capture_overlay(button, window, cx).into_any_element());
+    }
+    // Extra: «Configurar controles…», encima de todo lo de Ajustes.
+    if let Some(capa) = asignacion::capa(shell, window, cx) {
+        children.push(capa);
     }
 
     children

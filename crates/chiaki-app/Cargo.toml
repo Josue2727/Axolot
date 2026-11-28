@@ -42,20 +42,36 @@ windows.workspace = true
 [build-dependencies]
 winresource = "0.1"
 
-# BORRADOR SIN PROBAR (port a Linux): paquete .deb con cargo-deb (`cargo deb -p chiaki-app`).
-# FFmpeg 7.1 va aparte en /usr/lib/axolot (Debian 13 trae 7.1, pero Ubuntu 24.04 trae 6.1): antes
-# hay que construirlo en packaging/linux/ffmpeg (como en el PKGBUILD). El resto sale de la distro.
+# Paquete .deb con cargo-deb (packaging/linux/deb.sh). Lo que el ejecutable enlaza sale de
+# $auto; lo que carga en tiempo de ejecución (Wayland, Vulkan, Opus, VA-API y FFmpeg 7.1) va a
+# mano. SDL3 es solo recomendado: Ubuntu 24.04 no lo trae y sin él los mandos van por gilrs.
 [package.metadata.deb]
 name = "axolot"
-maintainer = "Josue2727"
+maintainer = "Josue2727 <94129464+Josue2727@users.noreply.github.com>"
 extended-description = "Remote Play for PS5 and PS4, written in Rust."
 section = "games"
 priority = "optional"
-depends = "$auto, libopus0, libsdl3-0"
-recommends = "v4l2loopback-dkms, obs-studio"
+depends = "$auto, libwayland-client0, libvulkan1, libopus0, libva2, libva-drm2, libavcodec61, libavutil59, libswscale8"
+recommends = "libsdl3-0, mesa-vulkan-drivers, fonts-noto-cjk, xdg-desktop-portal"
+suggests = "obs-studio, v4l2loopback-dkms"
 assets = [
     ["target/release/axolot", "usr/bin/", "755"],
     ["../../packaging/linux/io.github.Josue2727.Axolot.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/linux/io.github.Josue2727.Axolot.metainfo.xml", "usr/share/metainfo/", "644"],
     ["../chiaki-ui/assets/logo.png", "usr/share/icons/hicolor/512x512/apps/io.github.Josue2727.Axolot.png", "644"],
-    ["../../packaging/linux/ffmpeg/lib/axolot/*", "usr/lib/axolot/", "644"],
+    ["../../packaging/linux/60-axolot.conf", "usr/lib/sysctl.d/", "644"],
+]
+
+# `deb.sh --ffmpeg`: el mismo paquete con su FFmpeg 7.1 en /usr/lib/axolot, para las distros que
+# no lo traen (Ubuntu 24.04, o las que ya van por FFmpeg 8).
+[package.metadata.deb.variants.ffmpeg]
+name = "axolot"
+depends = "$auto, libwayland-client0, libvulkan1, libopus0, libva2, libva-drm2"
+assets = [
+    ["target/release/axolot", "usr/bin/", "755"],
+    ["../../packaging/linux/io.github.Josue2727.Axolot.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/linux/io.github.Josue2727.Axolot.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["../chiaki-ui/assets/logo.png", "usr/share/icons/hicolor/512x512/apps/io.github.Josue2727.Axolot.png", "644"],
+    ["../../packaging/linux/60-axolot.conf", "usr/lib/sysctl.d/", "644"],
+    ["../../target/ffmpeg-deb/usr/lib/axolot/*", "usr/lib/axolot/", "644"],
 ]

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 296" width="400" height="296">
+<!-- Axolot: cuerpos de mando genéricos para «Configurar controles…» (siluetas propias, sin logos
+     ni símbolos de ninguna marca). Plantilla: los colores salen de las clases del estilo
+     «colores» (f- relleno, s- trazo, c- parada de degradado), que la app pone según el tema
+     (crates/chiaki-ui/src/pages/settings/asignacion/dibujo.rs). Solo se dibuja el cuerpo y los
+     huecos: los botones, las palancas y los gatillos los pone la app encima (se iluminan y se
+     pueden tocar). Lo que se muestra lo elige el último <use>: #simbolos (mando con panel táctil
+     grande), #simbolos-barra (con barra de luz arriba) o #letras (palancas desplazadas). -->
+<style id="colores">
+.f-cuerpo{fill:#2A2155}.s-cuerpo{stroke:#2A2155}.c-cuerpo{stop-color:#2A2155}.fl-cuerpo{flood-color:#2A2155}
+.f-cuerpo-2{fill:#161130}.s-cuerpo-2{stroke:#161130}.c-cuerpo-2{stop-color:#161130}.fl-cuerpo-2{flood-color:#161130}
+.f-hueco{fill:#100C25}.s-hueco{stroke:#100C25}.c-hueco{stop-color:#100C25}.fl-hueco{flood-color:#100C25}
+.f-borde{fill:#9286B3}.s-borde{stroke:#9286B3}.c-borde{stop-color:#9286B3}.fl-borde{flood-color:#9286B3}
+.f-luz{fill:#FF8CC0}.s-luz{stroke:#FF8CC0}.c-luz{stop-color:#FF8CC0}.fl-luz{flood-color:#FF8CC0}
+.f-sombra{fill:#08061A}.s-sombra{stroke:#08061A}.c-sombra{stop-color:#08061A}.fl-sombra{flood-color:#08061A}
+</style>
+<defs>
+<filter id="difuso" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+<linearGradient id="g-cuerpo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="c-cuerpo"/><stop offset="1" class="c-cuerpo-2"/></linearGradient>
+
+<!-- Mando con panel táctil grande y brillo a los lados del panel. -->
+<g id="simbolos" stroke-linejoin="round">
+<ellipse cx="200" cy="284" rx="170" ry="8" class="f-sombra" opacity="0.5" filter="url(#difuso)"/>
+<rect x="64" y="38" width="56" height="30" rx="12" class="f-cuerpo-2 s-borde" stroke-width="1.5"/>
+<rect x="280" y="38" width="56" height="30" rx="12" class="f-cuerpo-2 s-borde" stroke-width="1.5"/>
+<path d="M110 78 L290 78 C330 78 352 88 362 114 C375 148 392 214 388 250 C385 276 360 288 340 276 C322 266 305 236 285 220 C270 210 255 208 240 208 L160 208 C145 208 130 210 115 220 C95 236 78 266 60 276 C40 288 15 276 12 250 C8 214 25 148 38 114 C48 88 70 78 110 78 Z" fill="url(#g-cuerpo)" class="s-borde" stroke-width="2"/>
+<rect x="146" y="82" width="108" height="64" rx="12" class="f-hueco s-borde" stroke-width="1" stroke-opacity="0.5"/>
+<path d="M144 92 C140 108 140 124 146 140" fill="none" class="s-luz" stroke-width="2.5" stroke-linecap="round"/>
+<path d="M256 92 C260 108 260 124 254 140" fill="none" class="s-luz" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="95" cy="140" r="34" class="f-hueco" opacity="0.7"/>
+<circle cx="305" cy="140" r="36" class="f-hueco" opacity="0.7"/>
+<circle cx="148" cy="188" r="28" class="f-hueco s-borde" stroke-width="1" stroke-opacity="0.5"/>
+<circle cx="252" cy="188" r="28" class="f-hueco s-borde" stroke-width="1" stroke-opacity="0.5"/>
+</g>
+
+<!-- Mando con barra de luz arriba y panel táctil más chico. -->
+<g id="simbolos-barra" stroke-linejoin="round">
+<ellipse cx="200" cy="282" rx="166" ry="8" class="f-sombra" opacity="0.5" filter="url(#difuso)"/>
+<rect x="64" y="38" width="56" height="30" rx="10" class="f-cuerpo-2 s-borde" stroke-width="1.5"/>
+<rect x="280" y="38" width="56" height="30" rx="10" class="f-cuerpo-2 s-borde" stroke-width="1.5"/>
+<path d="M105 80 L295 80 C335 80 350 90 358 112 C372 150 390 215 384 252 C380 278 352 286 336 272 C318 256 300 228 280 214 L120 214 C100 228 82 256 64 272 C48 286 20 278 16 252 C10 215 28 150 42 112 C50 90 65 80 105 80 Z" fill="url(#g-cuerpo)" class="s-borde" stroke-width="2"/>
+<rect x="158" y="75" width="84" height="7" rx="3.5" class="f-luz"/>
+<rect x="150" y="86" width="100" height="56" rx="8" class="f-hueco s-borde" stroke-width="1" stroke-opacity="0.5"/>
+<circle cx="95" cy="140" r="34" class="f-hueco" opacity="0.7"/>
+<circle cx="305" cy="140" r="36" class="f-hueco" opacity="0.7"/>
+<circle cx="150" cy="190" r="28" class="f-hueco s-borde" stroke-width="1" stroke-opacity="0.5"/>
+<circle cx="250" cy="190" r="28" class="f-hueco s-borde" stroke-width="1" stroke-opacity="0.5"/>
+</g>
+
+<!-- Mando con letras: palanca izquierda arriba y cruceta abajo. -->
+<g id="letras" stroke-linejoin="round">
+<ellipse cx="200" cy="282" rx="170" ry="8" class="f-sombra" opacity="0.5" filter="url(#difuso)"/>
+<path d="M64 70 C66 52 86 40 104 40 L118 40 C124 40 126 46 124 52 L118 70 Z" class="f-cuerpo-2 s-borde" stroke-width="1.5"/>
+<path d="M336 70 C334 52 314 40 296 40 L282 40 C276 40 274 46 276 52 L282 70 Z" class="f-cuerpo-2 s-borde" stroke-width="1.5"/>
+<path d="M120 84 C150 76 170 82 200 82 C230 82 250 76 280 84 C330 90 350 100 362 130 C378 170 392 230 380 258 C370 280 344 284 328 268 C312 252 300 232 276 222 C250 214 150 214 124 222 C100 232 88 252 72 268 C56 284 30 280 20 258 C8 230 22 170 38 130 C50 100 70 90 120 84 Z" fill="url(#g-cuerpo)" class="s-borde" stroke-width="2"/>
+<circle cx="200" cy="108" r="17" class="f-hueco s-borde" stroke-width="1" stroke-opacity="0.5"/>
+<circle cx="100" cy="142" r="28" class="f-hueco s-borde" stroke-width="1" stroke-opacity="0.5"/>
+<circle cx="250" cy="192" r="28" class="f-hueco s-borde" stroke-width="1" stroke-opacity="0.5"/>
+<circle cx="150" cy="192" r="32" class="f-hueco" opacity="0.7"/>
+<circle cx="300" cy="142" r="36" class="f-hueco" opacity="0.7"/>
+</g>
+</defs>
+<use href="#simbolos"/>
+</svg>

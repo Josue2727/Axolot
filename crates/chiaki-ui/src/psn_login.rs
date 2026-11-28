@@ -91,6 +91,7 @@ pub struct PsnLoginResult {
 /// `Ok(PsnLoginResult)`, sonst mit `Err` (Abbruch durch Fensterschließen →
 /// [`ChiakiError::Canceled`], HTTP-Fehler → `HttpNonok`/`Network`,
 /// ungültiger Redirect-Code → `InvalidData`).
+#[cfg(windows)]
 pub fn start_psn_login(on_complete: impl FnOnce(ChiakiResult<PsnLoginResult>) + Send + 'static) {
     let spawned = std::thread::Builder::new()
         .name("psn-login".to_owned())
@@ -104,15 +105,6 @@ pub fn start_psn_login(on_complete: impl FnOnce(ChiakiResult<PsnLoginResult>) + 
         // nur bei OOM relevant.)
         tracing::error!("psn_login: could not spawn login thread: {e}");
     }
-}
-
-/// Linux: todavía sin ventana de inicio de sesión. wry necesita ahí webkit2gtk y un hilo de GTK
-/// (en Flatpak, el runtime de GNOME); la otra opción es abrir el navegador del sistema y pegar
-/// la URL de redirección. Falta decidir cuál.
-#[cfg(not(windows))]
-fn run_login_flow() -> ChiakiResult<PsnLoginResult> {
-    tracing::warn!("psn_login: the PSN login window is not available on this platform yet");
-    Err(ChiakiError::Unknown)
 }
 
 /// Der Ablauf auf dem Login-Thread: Fenster + WebView, auf den Redirect-
@@ -387,10 +379,28 @@ pub fn start_psn_login_for_settings(
     settings: std::sync::Arc<std::sync::Mutex<chiaki_settings::settings::Settings>>,
     events: crate::backend::events::UiEventSender,
 ) {
+    // Linux: sin WebView. La UI abre el navegador del sistema y pide la dirección de
+    // redirección (ver `abrir_dialogo_navegador`).
+    #[cfg(not(windows))]
+    {
+        let _ = settings;
+        events.send(crate::backend::events::UiEvent::PsnNavegador { abrir: true });
+    }
+    #[cfg(windows)]
+    start_psn_login(move |result| aplicar_resultado(result, &settings, &events));
+}
+
+/// Guarda los tokens y el ID de cuenta de un inicio de sesión terminado y avisa a la UI con un
+/// toast. Corre en el hilo del login, nunca en el de gpui.
+fn aplicar_resultado(
+    result: ChiakiResult<PsnLoginResult>,
+    settings: &std::sync::Arc<std::sync::Mutex<chiaki_settings::settings::Settings>>,
+    events: &crate::backend::events::UiEventSender,
+) {
     use crate::backend::events::UiEvent;
     use crate::components::{ToastData, ToastKind};
 
-    start_psn_login(move |result| {
+    {
         let r = match result {
             Ok(r) => r,
             Err(ChiakiError::Canceled) => {
@@ -457,7 +467,121 @@ pub fn start_psn_login_for_settings(
                 ));
             }
         }
-    });
+    }
+}
+
+/// Lo que hay en el portapapeles no sirve como dirección de redirección de PSN.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorPegado {
+    /// No es la dirección `…/remoteplay/redirect`.
+    NoEsRedireccion,
+    /// Es la dirección, pero no trae `code` (inicio de sesión sin terminar).
+    SinCodigo,
+}
+
+/// Saca el código de autorización de la dirección que el navegador deja al terminar el inicio
+/// de sesión ([`psn_auth::PSN_REDIRECT_PAGE`]`?code=…`), tal como se copia de la barra de
+/// direcciones (con o sin `https://`, con espacios alrededor).
+pub fn codigo_de_redireccion(pegado: &str) -> Result<String, ErrorPegado> {
+    let texto = pegado.trim();
+    let esperado = psn_auth::PSN_REDIRECT_PAGE.trim_start_matches("https://");
+    let resto = texto.strip_prefix("https://").unwrap_or(texto);
+    if !resto.starts_with(esperado) || texto.contains(char::is_whitespace) {
+        return Err(ErrorPegado::NoEsRedireccion);
+    }
+    match url_query_param(texto, "code") {
+        Some(code) if !code.is_empty() => Ok(code),
+        _ => Err(ErrorPegado::SinCodigo),
+    }
+}
+
+/// Linux: inicio de sesión con el navegador del sistema. Abre la página de PSN y muestra un
+/// diálogo con los pasos; al terminar, el navegador queda en una página en blanco cuya dirección
+/// trae el código. La persona la copia y pulsa «Pegar dirección»: se lee del portapapeles y se
+/// cambia por los tokens en un hilo aparte (desde ahí, igual que en Windows).
+#[cfg(not(windows))]
+pub(crate) fn abrir_dialogo_navegador(
+    shell: &mut crate::app::AppShell,
+    abrir_navegador: bool,
+    cx: &mut gpui::Context<crate::app::AppShell>,
+) {
+    use crate::backend::events::UiEvent;
+    use crate::components::{ButtonVariant, Dialog, DialogButton, ToastData, ToastKind};
+    use chiaki_i18n::t;
+
+    let url = match chiaki_remote::holepunch::HolepunchSession::generate_client_device_uid() {
+        Ok(duid) => encode_url_spaces(&psn_auth::psn_login_url(&duid)),
+        Err(err) => {
+            tracing::error!("psn_login: could not generate the device UID: {err}");
+            shell.push_toast(
+                ToastData::new(ToastKind::Danger, t!("psn.login_failed")).message(err.to_string()),
+                cx,
+            );
+            return;
+        }
+    };
+    if abrir_navegador {
+        tracing::info!("psn_login: opening the PSN sign-in page in the system browser");
+        cx.open_url(&url);
+    }
+
+    let settings = shell.backend.settings().clone();
+    let events = shell.backend.event_sender();
+    let reabrir = events.clone();
+    let dialog = Dialog::new("psn-navegador", t!("psn.browser_title"), t!("psn.browser_body"))
+        .button(DialogButton::new(t!("common.cancel"), ButtonVariant::Ghost))
+        .button(DialogButton::new(t!("psn.browser_copy_link"), ButtonVariant::Ghost).action(
+            move |_window, cx| {
+                // Por si el navegador no se abrió solo: el enlace queda en el portapapeles.
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string(url.clone()));
+                reabrir.send(UiEvent::Toast(ToastData::new(
+                    ToastKind::Info,
+                    t!("psn.browser_link_copied"),
+                )));
+                reabrir.send(UiEvent::PsnNavegador { abrir: false });
+            },
+        ))
+        .button(DialogButton::new(t!("psn.browser_paste"), ButtonVariant::Primary).action(
+            move |_window, cx| {
+                let pegado = cx.read_from_clipboard().and_then(|item| item.text());
+                match codigo_de_redireccion(pegado.as_deref().unwrap_or_default()) {
+                    Ok(code) => {
+                        let settings = settings.clone();
+                        let events = events.clone();
+                        let hilo = std::thread::Builder::new().name("psn-login".to_owned()).spawn(
+                            move || {
+                                let result =
+                                    psn_auth::exchange_authorization_code(&code).map(|t| {
+                                        PsnLoginResult {
+                                            access_token: t.access_token,
+                                            refresh_token: t.refresh_token,
+                                            expires_in: t.expires_in,
+                                        }
+                                    });
+                                aplicar_resultado(result, &settings, &events);
+                            },
+                        );
+                        if let Err(e) = hilo {
+                            tracing::error!("psn_login: could not spawn login thread: {e}");
+                        }
+                    }
+                    Err(error) => {
+                        tracing::warn!("psn_login: no PSN redirect address in the clipboard ({error:?})");
+                        let detalle = match error {
+                            ErrorPegado::NoEsRedireccion => t!("psn.browser_not_redirect"),
+                            ErrorPegado::SinCodigo => t!("psn.browser_no_code"),
+                        };
+                        events.send(UiEvent::Toast(
+                            ToastData::new(ToastKind::Warn, t!("psn.browser_paste_failed"))
+                                .message(detalle),
+                        ));
+                        // El botón cerró el diálogo: vuelve a salir para reintentar.
+                        events.send(UiEvent::PsnNavegador { abrir: false });
+                    }
+                }
+            },
+        ));
+    shell.push_dialog(dialog, cx);
 }
 
 /// Unix-Sekunden → „YYYY-MM-DD HH:MM UTC“ (Anzeige-String für
@@ -488,6 +612,30 @@ pub fn format_unix_utc(unix_secs: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn codigo_de_la_direccion_pegada() {
+        let base = psn_auth::PSN_REDIRECT_PAGE;
+        assert_eq!(codigo_de_redireccion(&format!("{base}?code=AbC123&cid=x")).as_deref(), Ok("AbC123"));
+        // Con espacios alrededor y sin el esquema (según el navegador).
+        assert_eq!(
+            codigo_de_redireccion(&format!("  {}?code=zz9\n", base.trim_start_matches("https://"))).as_deref(),
+            Ok("zz9")
+        );
+        assert_eq!(codigo_de_redireccion(&format!("{base}?error=access_denied")), Err(ErrorPegado::SinCodigo));
+        assert_eq!(codigo_de_redireccion(&format!("{base}?code=")), Err(ErrorPegado::SinCodigo));
+        assert_eq!(codigo_de_redireccion(""), Err(ErrorPegado::NoEsRedireccion));
+        assert_eq!(codigo_de_redireccion("hola, esto es otro texto"), Err(ErrorPegado::NoEsRedireccion));
+        // Otra página con un `code` no vale, ni la dirección dentro de otro texto.
+        assert_eq!(
+            codigo_de_redireccion("https://example.com/remoteplay/redirect?code=abc"),
+            Err(ErrorPegado::NoEsRedireccion)
+        );
+        assert_eq!(
+            codigo_de_redireccion(&format!("mira {base}?code=abc")),
+            Err(ErrorPegado::NoEsRedireccion)
+        );
+    }
     use chiaki_remote::psn_auth::{PSN_REDIRECT_PAGE, psn_login_url};
 
     #[test]

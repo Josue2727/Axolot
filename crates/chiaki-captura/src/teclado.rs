@@ -38,6 +38,10 @@ impl Teclado {
         };
         t.mapa.clear();
         for (boton, nombre) in mapa {
+            // Extra: sin tecla (se borró en «Configurar controles…»).
+            if nombre.is_empty() {
+                continue;
+            }
             let (Some(tecla), Some(destino)) =
                 (Key::from_qt_name(&nombre), ButtonOrAxis::from_ext(boton))
             else {

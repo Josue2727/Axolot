@@ -5,3 +5,4 @@
 [language]
 name = "Español (Latinoamérica)"
 auto = "Automático (idioma de Windows)"
+auto_system = "Automático (idioma del sistema)"

@@ -303,6 +303,10 @@ mod tests {
             return;
         }
         let err = CamFeed::open(config(1280, 720, CamResolution::Stream)).err().expect("muss fehlen");
-        assert!(err.contains("OBS Virtual Camera") || err.contains("Kamera"), "{err}");
+        // Linux: el mensaje habla de v4l2loopback en vez de la cámara de OBS.
+        assert!(
+            err.contains("OBS Virtual Camera") || err.contains("Kamera") || err.contains("v4l2loopback"),
+            "{err}"
+        );
     }
 }
