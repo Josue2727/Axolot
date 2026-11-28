@@ -77,7 +77,9 @@ abre con cpal, igual que el audio de Remote Play. Con `--audio <nombre>` se elig
 
 Lo que entra va a una cola corta (20 ms antes de sonar, 60 ms de tope) y la salida
 predeterminada la vacía; si la cola pasa del tope se tira lo más viejo, para que el sonido no
-se vaya atrasando respecto a la imagen. Entrada y salida van a la misma frecuencia (48 kHz
+se vaya atrasando respecto a la imagen. Se piden bloques de 10 ms a la tarjeta; si no los da o
+falla con ellos, se usan los suyos (25 ms es lo normal en ALSA) y la cola se estira lo justo
+para que quepan. Entrada y salida van a la misma frecuencia (48 kHz
 cuando la capturadora la da), así que no hay remuestreo. M silencia y + y − cambian el volumen,
 con la misma curva que en Windows.
 
@@ -85,14 +87,32 @@ Con PipeWire, cpal entra por su puente de ALSA. Si PipeWire tiene tomada la tarj
 capturadora (por ejemplo, porque es la entrada elegida en los ajustes de sonido), abrirla
 directamente puede dar «ocupado»: en ese caso sirve `--audio pipewire`.
 
+## Menú, teclas y grabación
+
+El menú rápido (Tab) usa `menu.rs` tal cual: las mismas filas en el mismo orden, las mismas
+teclas (flechas, Enter, Esc, ← → para ajustar), no se cierra al elegir y tiene su botón de
+cerrar; también va con el ratón. En Linux se quitan las filas de lo que todavía no hay (ver
+abajo). Las teclas sueltas son las de Windows: F9 clip, F2 colores, F4 estadísticas, F5 nitidez
+(AMD CAS, en el mismo sombreador que Remote Play), F11 o Alt+Enter pantalla completa, M
+silencio, + − volumen, F1 ayuda, Ctrl+Q salir.
+
+Grabar, los clips y el directo van por OBS con `chiaki_plus::grabacion`, lo mismo que en
+Windows y en Remote Play, con la escena de la capturadora. Sin OBS instalado esas filas
+avisan «OBS apagado» y el resto funciona igual. `--sin-obs` no lo abre (para pruebas).
+
+Se abre desde Inicio («Jugar por capturadora») y desde Ajustes → Extras, como en Windows.
+
 ## Qué hay y qué no
 
 Hecho en Linux: video (YUYV, NV12, MJPEG), audio con volumen y silencio, avisos de señal,
-estadísticas (F4), colores (F2) y pantalla completa (F11).
+menú rápido, clips y grabación por OBS, nitidez, estadísticas, colores y pantalla completa.
 
 Solo en Windows, por ahora:
 
 - Fluidez AMD (AMF FRC) y RTX Video: dependen de los drivers de Windows.
 - Captura de pantalla (F12) al portapapeles.
 - Mando y teclado del PC hacia la PS5 por Remote Play sin video.
-- Modo streamer («Ya vuelvo» cuando se cae la señal).
+- Modo streamer («Ya vuelvo» cuando se cae la señal) y modo limpio (F3).
+- Las opciones del visor en Ajustes (siempre encima, escalado entero), Discord y guardar los
+  ajustes del visor entre sesiones (volumen, colores, nitidez).
+- El menú con el mando (Select + RB).

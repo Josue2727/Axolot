@@ -212,6 +212,7 @@ fn capturadora(argv: &[String]) -> ExitCode {
         ventana: tiene("--ventana"),
         dispositivo: valor("--dispositivo"),
         audio: valor("--audio"),
+        sin_obs: tiene("--sin-obs"),
     };
     match chiaki_captura::linux::app::correr(op) {
         Ok(informe) => {

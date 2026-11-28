@@ -198,3 +198,7 @@ desconecto = "The PS5 disconnected the controller: press a button to reconnect i
 login = "The PS5 didn't accept the controller ({detalle}). Make sure no other Remote Play is open (phone, PS-WRAP) and the PS5 isn't choosing a user. Press a button to try again"
 corte = "The controller connection dropped ({razon}). Press a button to reconnect it"
 corte_detalle = "The controller connection dropped ({razon}): {detalle}. Press a button to reconnect it"
+
+[capture.linux]
+pie = "↑↓ choose · ←→ adjust · Enter select · Esc close · Tab: menu"
+ayuda = "Tab: menu · F9 clip · F2 colors · F4 stats · F5 sharpening · F11 full screen · M mute · + − volume · Ctrl+Q quit"
