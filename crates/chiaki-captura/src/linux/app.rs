@@ -4,24 +4,31 @@
 //!
 //! Es un proceso aparte, como en Windows (`axolot --capturadora`), con una sola ventana de
 //! gpui: el video se pinta con `paint_surface` (NV12 a la GPU, ver `docs/VIDEO-GPU-LINUX.md`) y
-//! encima van los avisos, las estadísticas y el menú, como elementos normales de gpui.
+//! encima van los avisos, las estadísticas y el menú rápido, como elementos normales de gpui.
 //!
 //! La ventana se repinta en cada refresco de pantalla (`request_animation_frame`) y siempre con
 //! el fotograma más nuevo: el hilo de video no hace cola.
+//!
+//! El menú (Tab) usa la misma lógica que en Windows ([`crate::menu`]): mismas filas, mismas
+//! teclas, no se cierra al elegir y tiene su botón de cerrar. Solo salen las filas que
+//! funcionan en Linux.
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use chiaki_i18n::t;
+use chiaki_plus::grabacion::{self, Grabacion};
 use gpui::{
     App, Application, Bounds, Context, Element, ElementId, FocusHandle, GlobalElementId,
-    InspectorElementId, IntoElement, KeyDownEvent, LayoutId, Pixels, Point, Render, Size, Style,
-    TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, rgba, size,
+    InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton, Pixels, Point, Render,
+    Size, Style, TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb,
+    rgba, size,
 };
 
 use super::Compartido;
 use crate::formato::{self, Matriz, Rango};
+use crate::menu::{self, Accion, Fila, Menu, TeclaMenu};
 use crate::{EstadoVideo, bloquear};
 
 /// Opciones de la línea de órdenes (`axolot --capturadora …`).
@@ -35,6 +42,8 @@ pub struct Opciones {
     pub dispositivo: Option<String>,
     /// Entrada de audio a usar (parte de su nombre en ALSA) en vez de la de la capturadora.
     pub audio: Option<String>,
+    /// No abrir OBS ni ofrecer clips y grabación (para pruebas).
+    pub sin_obs: bool,
 }
 
 /// Lo que pasó en la sesión, para el log.
@@ -71,7 +80,6 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             .spawn(move || super::hilo_video(&comp, dispositivo.as_deref()))
             .map_err(|e| e.to_string())?
     };
-
     let audio = {
         let comp = Arc::clone(&comp);
         let preferida = op.audio.clone();
@@ -80,6 +88,23 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             .spawn(move || super::audio::hilo_audio(&comp, preferida.as_deref()))
             .map_err(|e| e.to_string())?
     };
+
+    // Grabación de la partida y clips (F9) con OBS, como en Windows y en Remote Play. Sin OBS
+    // instalado el visor funciona igual, sin esas filas activas.
+    let grabar: Option<&'static Grabacion> =
+        (!op.sin_obs && chiaki_plus::obs::instalado()).then(|| {
+            let config = chiaki_settings::Settings::open(None)
+                .ok()
+                .as_ref()
+                .map(grabacion::config_de)
+                .unwrap_or_default();
+            // Vive lo que el proceso, como en Windows.
+            let g: &'static Grabacion = Box::leak(Box::new(Grabacion::con_escena(
+                chiaki_plus::obs::ESCENA_CAPTURADORA,
+            )));
+            g.sesion_iniciada(config);
+            g
+        });
 
     let informe = Arc::new(std::sync::Mutex::new(Informe::default()));
     {
@@ -103,7 +128,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     if !op.ventana {
                         window.toggle_fullscreen();
                     }
-                    let visor = cx.new(|cx| Visor::nuevo(comp, informe, op, cx));
+                    let visor = cx.new(|cx| Visor::nuevo(comp, informe, op, grabar, cx));
                     let foco = visor.read(cx).foco.clone();
                     window.focus(&foco);
                     visor
@@ -121,6 +146,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     comp.parar.store(true, Ordering::Relaxed);
     let _ = video.join();
     let _ = audio.join();
+    if let Some(g) = grabar {
+        g.sesion_terminada();
+        g.salir(Duration::from_secs(6));
+    }
     let mut informe = bloquear(&informe).clone();
     informe.capturados = comp.capturados.load(Ordering::Relaxed);
     informe.segundos = inicio.elapsed().as_secs_f64();
@@ -145,8 +174,30 @@ fn color_inicial(sub: formato::Sub) -> usize {
         .unwrap_or(0)
 }
 
-/// La conversión de color para el sombreador: de la matriz 3×4 de [`formato::yuv_a_rgb`] a los
-/// uniformes de `gpui::SurfaceColor` (ver `shaders.wgsl`).
+/// Niveles de nitidez AMD FidelityFX CAS (F5), como en Windows: clave del nombre y fuerza para
+/// el sombreador (0 = apagada; «suave» es la fuerza mínima, que en el sombreador tiene que ser
+/// mayor que cero para que se active).
+const NITIDEZ: [(&str, f32); 4] = [
+    ("capture.nitidez.apagada", 0.0),
+    ("capture.nitidez.suave", 0.01),
+    ("capture.nitidez.media", 0.5),
+    ("capture.nitidez.fuerte", 1.0),
+];
+/// Nivel con el que empieza: se nota sin exagerar.
+const NITIDEZ_INICIAL: usize = 2;
+
+/// Nuevo nivel de nitidez tras una acción del menú o del teclado.
+fn nivel_nitidez(actual: usize, accion: Accion) -> usize {
+    let ultimo = NITIDEZ.len() - 1;
+    match accion {
+        Accion::NitidezMas => (actual + 1).min(ultimo),
+        Accion::NitidezMenos => actual.saturating_sub(1),
+        _ => (actual + 1) % (ultimo + 1),
+    }
+}
+
+/// La conversión de color para el sombreador: de la matriz y el rango de [`crate::formato`] a
+/// los uniformes de `gpui::SurfaceColor` (ver `shaders.wgsl`).
 fn color_para_gpu(m: Matriz, r: Rango, nitidez: f32) -> gpui::SurfaceColor {
     let (kr, kb) = match m {
         Matriz::Bt601 => (0.299_f32, 0.114_f32),
@@ -179,18 +230,79 @@ fn cambiar_volumen(actual: u32, subir: bool) -> u32 {
     }
 }
 
+/// Las filas del menú que funcionan en Linux. Lo demás es de Windows por ahora: la captura de
+/// pantalla, el modo streamer, el mando del PC hacia la PS5, la fluidez AMD y RTX Video.
+fn disponible(a: Accion) -> bool {
+    matches!(
+        a,
+        Accion::Clip
+            | Accion::ClipDe(_)
+            | Accion::Grabar
+            | Accion::Directo
+            | Accion::Grabaciones
+            | Accion::Colores
+            | Accion::Nitidez
+            | Accion::Sonido
+            | Accion::Estadisticas
+            | Accion::PantallaCompleta
+            | Accion::Salir
+    )
+}
+
+/// Tecla de gpui → tecla del menú (las mismas que en Windows).
+fn tecla_de_menu(tecla: &str) -> Option<TeclaMenu> {
+    Some(match tecla {
+        "up" => TeclaMenu::Arriba,
+        "down" => TeclaMenu::Abajo,
+        "left" => TeclaMenu::Izquierda,
+        "right" => TeclaMenu::Derecha,
+        "enter" | "space" => TeclaMenu::Aceptar,
+        "escape" | "backspace" => TeclaMenu::Cerrar,
+        "tab" => TeclaMenu::Alternar,
+        _ => return None,
+    })
+}
+
+/// Tecla de gpui → acción del visor (las mismas que en Windows; F3, F6, F7, F8 y F12 son de
+/// funciones que en Linux todavía no están).
+fn accion_de_tecla(tecla: &str, ctrl: bool, alt: bool, completa: bool) -> Option<Accion> {
+    Some(match tecla {
+        "f9" => Accion::Clip,
+        "f4" => Accion::Estadisticas,
+        "f5" => Accion::Nitidez,
+        "+" | "=" => Accion::VolumenMas,
+        "-" => Accion::VolumenMenos,
+        "f11" => Accion::PantallaCompleta,
+        "enter" if alt => Accion::PantallaCompleta,
+        "escape" if completa => Accion::QuitarPantallaCompleta,
+        "f2" => Accion::Colores,
+        "m" if !ctrl && !alt => Accion::Sonido,
+        "f1" => Accion::Ayuda,
+        "q" | "w" if ctrl => Accion::Salir,
+        _ => return None,
+    })
+}
+
+/// Tiempo para confirmar «Transmitir en directo» (pulsarlo otra vez).
+const CONFIRMAR_DIRECTO: Duration = Duration::from_secs(5);
+
 /// La vista del visor.
 pub struct Visor {
     comp: Arc<Compartido>,
     informe: Arc<std::sync::Mutex<Informe>>,
     op: Opciones,
+    grabar: Option<&'static Grabacion>,
     pub foco: FocusHandle,
     inicio: Instant,
+    menu: Menu,
     /// Índice en [`formato::COLORES`].
     color: usize,
     /// El color lo eligió la persona con F2 (ya no se cambia solo al cambiar de modo).
     color_elegido: bool,
+    /// Índice en [`NITIDEZ`].
+    nitidez: usize,
     estadisticas: bool,
+    confirmar_directo: Option<Instant>,
     /// Aviso pasajero (texto, hasta cuándo).
     aviso: Option<(String, Instant)>,
     /// Para medir los fotogramas por segundo en pantalla y de la capturadora.
@@ -205,6 +317,7 @@ impl Visor {
         comp: Arc<Compartido>,
         informe: Arc<std::sync::Mutex<Informe>>,
         op: Opciones,
+        grabar: Option<&'static Grabacion>,
         cx: &mut Context<Self>,
     ) -> Self {
         let ahora = Instant::now();
@@ -212,11 +325,15 @@ impl Visor {
             comp,
             informe,
             op,
+            grabar,
             foco: cx.focus_handle(),
             inicio: ahora,
+            menu: Menu::default(),
             color: 0,
             color_elegido: false,
+            nitidez: NITIDEZ_INICIAL,
             estadisticas: false,
+            confirmar_directo: None,
             aviso: None,
             ultimo_id: 0,
             mostrados: 0,
@@ -229,42 +346,208 @@ impl Visor {
         self.aviso = Some((texto.into(), Instant::now() + Duration::from_secs(3)));
     }
 
+    /// Lo que muestra el menú rápido.
+    fn datos(&self, completa: bool) -> menu::Datos {
+        let (m, r) = color_de(self.color);
+        let carpeta = self
+            .grabar
+            .and_then(Grabacion::carpeta)
+            .unwrap_or_else(chiaki_plus::carpetas::videos_del_usuario);
+        menu::Datos {
+            clips: self.grabar.is_some(),
+            grabando: self.grabar.and_then(Grabacion::grabando),
+            directo: self.grabar.and_then(Grabacion::directo).map(|d| d.texto()),
+            confirmar_directo: self.confirmando_directo(),
+            carpeta: carpeta
+                .file_name()
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+            streamer: false,
+            mando: menu::EstadoMando::Apagado,
+            colores: formato::nombre_color(m, r).to_string(),
+            nitidez: chiaki_i18n::t(NITIDEZ[self.nitidez].0).to_owned(),
+            fluidez: String::new(),
+            rtx_vsr: String::new(),
+            rtx_hdr: String::new(),
+            nvidia: false,
+            silencio: self.comp.silencio.load(Ordering::Relaxed),
+            volumen: self.comp.volumen.load(Ordering::Relaxed),
+            estadisticas: self.estadisticas,
+            completa,
+        }
+    }
+
+    fn confirmando_directo(&self) -> bool {
+        self.confirmar_directo
+            .is_some_and(|t| t.elapsed() < CONFIRMAR_DIRECTO)
+    }
+
+    /// Las filas de la página abierta, sin las que en Linux no hacen nada.
+    fn filas(&self, completa: bool) -> Vec<Fila> {
+        menu::filas_de(self.menu.pagina, &self.datos(completa))
+            .into_iter()
+            .filter(|f| disponible(f.accion))
+            .collect()
+    }
+
     fn tecla(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
-        match k.key.as_str() {
-            "f11" => window.toggle_fullscreen(),
-            "enter" if k.modifiers.alt => window.toggle_fullscreen(),
-            "escape" if window.is_fullscreen() => window.toggle_fullscreen(),
-            "f2" => {
+        let (ctrl, alt) = (k.modifiers.control, k.modifiers.alt);
+        let completa = window.is_fullscreen();
+        // Con el menú abierto sus teclas mandan; Tab lo abre y lo cierra siempre.
+        let del_menu = tecla_de_menu(k.key.as_str())
+            .filter(|t| !ctrl && !alt && (self.menu.abierto || *t == TeclaMenu::Alternar));
+        if let Some(t) = del_menu {
+            let filas = self.filas(completa);
+            if let Some(accion) = self.menu.tecla(t, &filas) {
+                self.ejecutar(accion, true, window, cx);
+            }
+        } else if let Some(accion) = accion_de_tecla(k.key.as_str(), ctrl, alt, completa) {
+            self.ejecutar(accion, false, window, cx);
+        } else {
+            return;
+        }
+        cx.notify();
+    }
+
+    /// Hace lo que pide una acción, venga del teclado o del menú.
+    fn ejecutar(
+        &mut self,
+        accion: Accion,
+        desde_menu: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match accion {
+            // F9: pregunta cuántos segundos; F9 otra vez (o Enter) guarda lo elegido.
+            Accion::Clip => match (self.grabar, self.menu.duracion_elegida()) {
+                (None, _) => {
+                    self.avisar(t!("capture.menu.obs_apagado"));
+                    self.menu.cerrar();
+                }
+                (Some(g), Some(s)) => {
+                    g.guardar_clip_de(s);
+                    self.menu.clip_guardado(s);
+                }
+                (Some(_), None) => self.menu.abrir_clip(),
+            },
+            Accion::ClipDe(s) => {
+                if let Some(g) = self.grabar {
+                    g.guardar_clip_de(s);
+                }
+                self.menu.clip_guardado(s);
+            }
+            Accion::Grabar => match self.grabar {
+                Some(g) => g.alternar_grabacion(),
+                None => self.avisar(t!("capture.menu.obs_apagado")),
+            },
+            Accion::Directo => match self.grabar {
+                Some(g) => {
+                    let en_marcha = g.directo().is_some();
+                    if self.confirmando_directo() {
+                        self.confirmar_directo = None;
+                        g.alternar_directo();
+                        self.avisar(if en_marcha {
+                            t!("capture.aviso.directo_parando")
+                        } else {
+                            t!("capture.aviso.directo_empezando")
+                        });
+                    } else {
+                        self.confirmar_directo = Some(Instant::now());
+                        self.avisar(if en_marcha {
+                            t!("capture.aviso.directo_confirmar_parar")
+                        } else {
+                            t!("capture.aviso.directo_confirmar_empezar")
+                        });
+                    }
+                }
+                None => self.avisar(t!("capture.menu.obs_apagado")),
+            },
+            Accion::Grabaciones => {
+                let carpeta = self
+                    .grabar
+                    .and_then(Grabacion::carpeta)
+                    .unwrap_or_else(chiaki_plus::carpetas::videos_del_usuario);
+                match grabacion::abrir_carpeta(&carpeta) {
+                    Ok(()) => {
+                        self.avisar(t!("capture.aviso.grabaciones", carpeta = carpeta.display()));
+                    }
+                    Err(e) => {
+                        tracing::warn!("capture: could not open {}: {e}", carpeta.display());
+                        self.avisar(t!(
+                            "capture.aviso.grabaciones_error",
+                            carpeta = carpeta.display()
+                        ));
+                    }
+                }
+            }
+            Accion::Colores => {
                 self.color = (self.color + 1) % formato::COLORES.len();
                 self.color_elegido = true;
                 let (m, r) = color_de(self.color);
-                self.avisar(format!(
-                    "{}: {}",
-                    t!("capture.menu.colores"),
-                    formato::nombre_color(m, r)
-                ));
+                if !desde_menu {
+                    self.avisar(format!(
+                        "{}: {}",
+                        t!("capture.menu.colores"),
+                        formato::nombre_color(m, r)
+                    ));
+                }
             }
-            "f4" => self.estadisticas = !self.estadisticas,
-            "m" if !k.modifiers.control && !k.modifiers.alt => {
+            Accion::Nitidez | Accion::NitidezMas | Accion::NitidezMenos => {
+                self.nitidez = nivel_nitidez(self.nitidez, accion);
+                if !desde_menu {
+                    let nivel = chiaki_i18n::t(NITIDEZ[self.nitidez].0);
+                    self.avisar(t!("capture.nitidez.aviso", nivel = nivel));
+                }
+            }
+            Accion::Sonido => {
                 let silencio = !self.comp.silencio.load(Ordering::Relaxed);
                 self.comp.silencio.store(silencio, Ordering::Relaxed);
-                self.avisar(if silencio {
-                    t!("capture.aviso.audio_silenciado")
-                } else {
-                    t!("capture.aviso.audio_activado")
-                });
+                if !desde_menu {
+                    self.avisar(if silencio {
+                        t!("capture.aviso.audio_silenciado")
+                    } else {
+                        t!("capture.aviso.audio_activado")
+                    });
+                }
             }
-            "+" | "=" | "-" => {
+            Accion::VolumenMas | Accion::VolumenMenos => {
                 let actual = self.comp.volumen.load(Ordering::Relaxed);
-                let nuevo = cambiar_volumen(actual, k.key != "-");
+                let nuevo = cambiar_volumen(actual, accion == Accion::VolumenMas);
                 self.comp.volumen.store(nuevo, Ordering::Relaxed);
-                self.avisar(t!("capture.aviso.volumen", n = nuevo));
+                if !desde_menu {
+                    self.avisar(t!("capture.aviso.volumen", n = nuevo));
+                }
             }
-            "q" | "w" if k.modifiers.control => cx.quit(),
-            _ => return,
+            Accion::Estadisticas => {
+                self.estadisticas = !self.estadisticas;
+                if !desde_menu {
+                    self.avisar(if self.estadisticas {
+                        t!("capture.aviso.estadisticas_visibles")
+                    } else {
+                        t!("capture.aviso.estadisticas_ocultas")
+                    });
+                }
+            }
+            Accion::PantallaCompleta => window.toggle_fullscreen(),
+            Accion::QuitarPantallaCompleta => {
+                if window.is_fullscreen() {
+                    window.toggle_fullscreen();
+                }
+            }
+            Accion::Ayuda => self.avisar(t!("capture.linux.ayuda")),
+            Accion::Salir => cx.quit(),
+            // Solo en Windows por ahora (ver `disponible`).
+            Accion::Captura
+            | Accion::Streamer
+            | Accion::Mando
+            | Accion::Fluidez
+            | Accion::RtxVsr
+            | Accion::RtxHdr
+            | Accion::Limpio => {}
         }
-        cx.notify();
+        if desde_menu && menu::cierra_al_elegir(accion) {
+            self.menu.cerrar();
+        }
     }
 
     /// Cuenta fotogramas y, una vez por segundo, calcula los fps.
@@ -284,6 +567,118 @@ impl Visor {
             self.medida = (Instant::now(), self.mostrados, capturados);
         }
     }
+
+    /// El menú rápido: título, botón de cerrar, filas y pie.
+    fn dibujar_menu(&self, completa: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let filas = self.filas(completa);
+        let sel = self.menu.sel.min(filas.len().saturating_sub(1));
+        // El pie de Windows habla del mando y de F12; aquí va el de teclado.
+        let pie = match self.menu.pagina {
+            menu::Pagina::Principal => t!("capture.linux.pie"),
+            pagina => menu::pie(pagina),
+        };
+        let cabecera = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .text_size(px(22.0))
+                            .child(menu::titulo(self.menu.pagina)),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(13.0))
+                            .text_color(rgb(0xa0a0b0))
+                            .child(t!("capture.menu.privado")),
+                    ),
+            )
+            .child(
+                div()
+                    .id("menu-cerrar")
+                    .w(px(36.0))
+                    .h(px(36.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .text_size(px(22.0))
+                    .hover(|s| s.bg(rgba(0xffffff20)))
+                    .child("×")
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|visor, _ev, _window, cx| {
+                            visor.menu.cerrar();
+                            cx.notify();
+                        }),
+                    ),
+            );
+        let lista = filas.into_iter().enumerate().map(|(i, fila)| {
+            let accion = fila.accion;
+            div()
+                .id(("menu-fila", i))
+                .flex()
+                .items_center()
+                .gap_3()
+                .px_3()
+                .py_2()
+                .rounded_md()
+                .cursor_pointer()
+                .when(i == sel, |d| d.bg(rgba(0xff4f9a60)))
+                .hover(|s| s.bg(rgba(0xffffff18)))
+                .child(div().flex_1().child(fila.texto))
+                .child(div().text_color(rgb(0xd0d0e0)).child(fila.valor))
+                .child(
+                    div()
+                        .w(px(76.0))
+                        .flex_none()
+                        .whitespace_nowrap()
+                        .text_size(px(13.0))
+                        .text_color(rgb(0x9090a0))
+                        .child(fila.tecla),
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |visor, _ev, window, cx| {
+                        visor.menu.sel = i;
+                        visor.ejecutar(accion, true, window, cx);
+                        cx.notify();
+                    }),
+                )
+        });
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .w(px(600.0))
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .p_5()
+                    .rounded_xl()
+                    .bg(rgba(0x14142af0))
+                    .border_1()
+                    .border_color(rgba(0xffffff30))
+                    .text_size(px(17.0))
+                    .child(cabecera)
+                    .child(div().flex().flex_col().gap_1().children(lista))
+                    .child(
+                        div()
+                            .text_size(px(13.0))
+                            .text_color(rgb(0x9090a0))
+                            .children(pie.lines().map(|l| div().child(l.to_owned()))),
+                    ),
+            )
+    }
 }
 
 impl Render for Visor {
@@ -297,6 +692,10 @@ impl Render for Visor {
         {
             cx.quit();
         }
+        // Lo que OBS tenga que decir (no arrancó, se cortó la grabación…).
+        if let Some(aviso) = self.grabar.and_then(|g| g.avisos().into_iter().next_back()) {
+            self.avisar(aviso.texto);
+        }
 
         let superficie = bloquear(&self.comp.superficie).clone();
         self.medir(superficie.as_ref().map(|s| s.id));
@@ -305,10 +704,10 @@ impl Render for Visor {
             let mut informe = bloquear(&self.informe);
             informe.mostrados = self.mostrados;
             if let EstadoVideo::Capturando { modo, .. } = &estado {
+                informe.modo = Some(modo.describir());
                 if !self.color_elegido {
                     self.color = color_inicial(modo.sub);
                 }
-                informe.modo = Some(modo.describir());
             }
         }
 
@@ -328,6 +727,7 @@ impl Render for Visor {
         };
 
         let (matriz, rango) = color_de(self.color);
+        let completa = window.is_fullscreen();
         let mut raiz = div()
             .id("visor")
             .track_focus(&self.foco)
@@ -339,10 +739,10 @@ impl Render for Visor {
         if let Some(superficie) = superficie {
             raiz = raiz.child(Video {
                 superficie,
-                color: color_para_gpu(matriz, rango, 0.0),
+                color: color_para_gpu(matriz, rango, NITIDEZ[self.nitidez].1),
             });
         }
-        if let Some(texto) = mensaje {
+        if let Some(texto) = mensaje.filter(|_| !self.menu.abierto) {
             raiz = raiz.child(
                 div()
                     .absolute()
@@ -392,6 +792,9 @@ impl Render for Visor {
                     .text_size(px(14.0))
                     .children(lineas.into_iter().map(|l| div().child(l))),
             );
+        }
+        if self.menu.abierto {
+            raiz = raiz.child(self.dibujar_menu(completa, cx));
         }
         if let Some((texto, hasta)) = &self.aviso {
             if Instant::now() < *hasta {
@@ -555,5 +958,105 @@ mod pruebas {
                 }
             }
         }
+    }
+
+    #[test]
+    fn teclas_como_en_windows() {
+        assert_eq!(
+            accion_de_tecla("f9", false, false, false),
+            Some(Accion::Clip)
+        );
+        assert_eq!(
+            accion_de_tecla("f5", false, false, false),
+            Some(Accion::Nitidez)
+        );
+        assert_eq!(
+            accion_de_tecla("=", false, false, false),
+            Some(Accion::VolumenMas)
+        );
+        assert_eq!(
+            accion_de_tecla("-", false, false, false),
+            Some(Accion::VolumenMenos)
+        );
+        assert_eq!(
+            accion_de_tecla("enter", false, true, false),
+            Some(Accion::PantallaCompleta)
+        );
+        assert_eq!(accion_de_tecla("enter", false, false, false), None);
+        assert_eq!(
+            accion_de_tecla("escape", false, false, true),
+            Some(Accion::QuitarPantallaCompleta)
+        );
+        assert_eq!(accion_de_tecla("escape", false, false, false), None);
+        assert_eq!(
+            accion_de_tecla("q", true, false, false),
+            Some(Accion::Salir)
+        );
+        assert_eq!(accion_de_tecla("q", false, false, false), None);
+        assert_eq!(
+            accion_de_tecla("m", false, false, false),
+            Some(Accion::Sonido)
+        );
+        assert_eq!(tecla_de_menu("tab"), Some(TeclaMenu::Alternar));
+        assert_eq!(tecla_de_menu("left"), Some(TeclaMenu::Izquierda));
+        assert_eq!(tecla_de_menu("space"), Some(TeclaMenu::Aceptar));
+        assert_eq!(tecla_de_menu("f9"), None);
+    }
+
+    #[test]
+    fn nitidez_y_volumen() {
+        assert_eq!(nivel_nitidez(3, Accion::Nitidez), 0);
+        assert_eq!(nivel_nitidez(0, Accion::Nitidez), 1);
+        assert_eq!(nivel_nitidez(3, Accion::NitidezMas), 3);
+        assert_eq!(nivel_nitidez(0, Accion::NitidezMenos), 0);
+        // «Suave» tiene que activar el sombreador (fuerza mayor que cero).
+        assert!(NITIDEZ[1].1 > 0.0 && NITIDEZ[0].1 == 0.0);
+        assert_eq!(cambiar_volumen(98, true), 100);
+        assert_eq!(cambiar_volumen(3, false), 0);
+    }
+
+    /// En el menú solo quedan las filas que hacen algo en Linux, y siguen en el mismo orden.
+    #[test]
+    fn el_menu_solo_trae_lo_que_funciona() {
+        let datos = menu::Datos {
+            clips: true,
+            grabando: Some(false),
+            directo: None,
+            confirmar_directo: false,
+            carpeta: "Videos".into(),
+            streamer: false,
+            mando: menu::EstadoMando::Apagado,
+            colores: String::new(),
+            nitidez: String::new(),
+            fluidez: String::new(),
+            rtx_vsr: String::new(),
+            rtx_hdr: String::new(),
+            nvidia: false,
+            silencio: false,
+            volumen: 100,
+            estadisticas: false,
+            completa: false,
+        };
+        let acciones: Vec<Accion> = menu::filas(&datos)
+            .into_iter()
+            .map(|f| f.accion)
+            .filter(|a| disponible(*a))
+            .collect();
+        assert_eq!(
+            acciones,
+            [
+                Accion::Clip,
+                Accion::Grabar,
+                Accion::Directo,
+                Accion::Grabaciones,
+                Accion::Colores,
+                Accion::Nitidez,
+                Accion::Sonido,
+                Accion::Estadisticas,
+                Accion::PantallaCompleta,
+                Accion::Salir,
+            ]
+        );
+        assert!(!disponible(Accion::Captura) && !disponible(Accion::Fluidez));
     }
 }

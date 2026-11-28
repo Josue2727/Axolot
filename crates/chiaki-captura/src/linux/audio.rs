@@ -28,6 +28,10 @@ const FRECUENCIA: u32 = 48_000;
 const COLA_NORMAL_MS: usize = 20;
 /// Tope de la cola: por encima se tira lo más viejo (60 ms).
 const COLA_TOPE_MS: usize = 60;
+/// Bloque que se pide a la entrada y a la salida (10 ms a 48 kHz) si lo admiten.
+const BLOQUE: u32 = 480;
+/// Lo más que la cola se estira por el tamaño de los bloques (50 ms por bloque).
+const BLOQUE_TOPE_MS: usize = 50;
 
 /// Cola de muestras estéreo (f32 intercaladas) entre la entrada y la salida.
 pub struct Cola {
@@ -35,6 +39,11 @@ pub struct Cola {
     /// Muestras (no pares) que se dejan acumular antes de sonar.
     normal: usize,
     tope: usize,
+    /// El bloque más grande que ha entrado o salido de una vez. Si la tarjeta trabaja con
+    /// bloques grandes (25 ms es lo normal en ALSA sin pedir otra cosa), la cola tiene que dar
+    /// para ellos: si no, se pasa la vida vaciándose y desbordándose.
+    bloque: usize,
+    bloque_tope: usize,
     /// Esperando a llenarse (al empezar o después de quedarse vacía).
     llenando: bool,
     pub tiradas: u64,
@@ -49,6 +58,8 @@ impl Cola {
             muestras: VecDeque::with_capacity(por_ms * COLA_TOPE_MS * 2),
             normal: por_ms * COLA_NORMAL_MS,
             tope: por_ms * COLA_TOPE_MS,
+            bloque: 0,
+            bloque_tope: por_ms * BLOQUE_TOPE_MS,
             llenando: true,
             tiradas: 0,
             sonadas: 0,
@@ -57,9 +68,11 @@ impl Cola {
 
     /// Mete muestras estéreo. Si se pasa del tope, tira las más viejas hasta lo normal.
     pub fn meter(&mut self, estereo: impl Iterator<Item = f32>) {
+        let antes = self.muestras.len();
         self.muestras.extend(estereo);
-        if self.muestras.len() > self.tope {
-            let sobran = (self.muestras.len() - self.normal) & !1;
+        self.visto(self.muestras.len() - antes);
+        if self.muestras.len() > self.tope() {
+            let sobran = (self.muestras.len() - self.normal()) & !1;
             self.muestras.drain(..sobran);
             self.tiradas += sobran as u64;
         }
@@ -67,11 +80,14 @@ impl Cola {
 
     /// Llena `salida` (estéreo) con lo que haya, por `ganancia`; lo que falte, silencio.
     pub fn sacar(&mut self, salida: &mut [f32], ganancia: f32) {
-        if self.llenando && self.muestras.len() < self.normal {
+        self.visto(salida.len());
+        if self.llenando && self.muestras.len() < self.normal() {
             salida.fill(0.0);
             return;
         }
         self.llenando = false;
+        // Se queda corta: después se vuelve a acumular un poco para no ir a trompicones.
+        let corta = self.muestras.len() < salida.len();
         for m in salida.iter_mut() {
             *m = match self.muestras.pop_front() {
                 Some(v) => {
@@ -81,14 +97,35 @@ impl Cola {
                 None => 0.0,
             };
         }
-        if self.muestras.is_empty() {
-            // Se vació: se vuelve a acumular un poco para no ir a trompicones.
-            self.llenando = true;
-        }
+        self.llenando = corta;
+    }
+
+    fn visto(&mut self, bloque: usize) {
+        self.bloque = self.bloque.max(bloque.min(self.bloque_tope));
+    }
+
+    /// Lo que se acumula antes de sonar: 20 ms o un bloque, lo que sea más.
+    fn normal(&self) -> usize {
+        self.normal.max(self.bloque)
+    }
+
+    /// El tope: 60 ms o lo normal más dos bloques, lo que sea más.
+    fn tope(&self) -> usize {
+        self.tope.max(self.normal() + 2 * self.bloque)
     }
 
     pub fn largo(&self) -> usize {
         self.muestras.len()
+    }
+}
+
+/// Bloques de 10 ms si la tarjeta los admite; si no, los suyos.
+fn bloque_de(admite: &cpal::SupportedBufferSize) -> cpal::BufferSize {
+    match admite {
+        cpal::SupportedBufferSize::Range { min, max } if (*min..=*max).contains(&BLOQUE) => {
+            cpal::BufferSize::Fixed(BLOQUE)
+        }
+        _ => cpal::BufferSize::Default,
     }
 }
 
@@ -168,14 +205,20 @@ fn buscada(preferida: Option<&str>, video: Option<&PathBuf>) -> Option<String> {
 /// sonando hasta que `comp.parar` se pone. Si algo falla o se desconecta, lo vuelve a intentar.
 pub fn hilo_audio(comp: &Compartido, preferida: Option<&str>) {
     let mut ultimo_estado = String::new();
+    // Se empieza pidiendo bloques cortos; si algo falla, se sigue con los de la tarjeta (hay
+    // controladores que aceptan el tamaño y luego no lo sostienen).
+    let mut bloques_cortos = true;
     while !comp.parado() {
         let video = bloquear(&comp.video).clone();
         let estado = match buscada(preferida, video.as_ref()) {
             None if video.is_none() => String::new(),
             None => "no sound card found for the capture card".to_owned(),
-            Some(buscada) => match sonar(comp, &buscada) {
+            Some(buscada) => match sonar(comp, &buscada, bloques_cortos) {
                 Ok(()) => String::new(),
-                Err(e) => e,
+                Err(e) => {
+                    bloques_cortos = false;
+                    e
+                }
             },
         };
         if estado != ultimo_estado && !estado.is_empty() {
@@ -195,7 +238,7 @@ fn esperar(comp: &Compartido, cuanto: Duration) {
 }
 
 /// Abre entrada y salida y espera hasta que haya que parar o alguna de las dos falle.
-fn sonar(comp: &Compartido, buscada: &str) -> Result<(), String> {
+fn sonar(comp: &Compartido, buscada: &str, bloques_cortos: bool) -> Result<(), String> {
     let host = cpal::default_host();
     let entradas: Vec<cpal::Device> = host.input_devices().map_err(|e| e.to_string())?.collect();
     let nombres: Vec<String> = entradas
@@ -227,6 +270,16 @@ fn sonar(comp: &Compartido, buscada: &str) -> Result<(), String> {
         .map(|c| c.with_sample_rate(cpal::SampleRate(FRECUENCIA)))
         .or_else(|| entrada.default_input_config().ok())
         .ok_or("the audio input has no usable format")?;
+    let (bloque_entrada, bloque_salida) = if bloques_cortos {
+        (
+            bloque_de(config_entrada.buffer_size()),
+            salida
+                .default_output_config()
+                .map_or(cpal::BufferSize::Default, |c| bloque_de(c.buffer_size())),
+        )
+    } else {
+        (cpal::BufferSize::Default, cpal::BufferSize::Default)
+    };
     let frecuencia = config_entrada.sample_rate().0;
     let canales = usize::from(config_entrada.channels());
 
@@ -234,7 +287,7 @@ fn sonar(comp: &Compartido, buscada: &str) -> Result<(), String> {
     let config_salida = cpal::StreamConfig {
         channels: 2,
         sample_rate: cpal::SampleRate(frecuencia),
-        buffer_size: cpal::BufferSize::Default,
+        buffer_size: bloque_salida,
     };
 
     let cola = Arc::new(Mutex::new(Cola::nueva(frecuencia)));
@@ -242,13 +295,18 @@ fn sonar(comp: &Compartido, buscada: &str) -> Result<(), String> {
     let al_fallar = |fallo: &Arc<AtomicBool>, que: &'static str| {
         let fallo = Arc::clone(fallo);
         move |e: cpal::StreamError| {
-            tracing::warn!("capture audio: {que} stream error: {e}");
-            fallo.store(true, Ordering::Relaxed);
+            // Un flujo roto repite el error hasta que se cierra: basta con el primero.
+            if !fallo.swap(true, Ordering::Relaxed) {
+                tracing::warn!("capture audio: {que} stream error: {e}");
+            }
         }
     };
 
     let formato = config_entrada.sample_format();
-    let config: cpal::StreamConfig = config_entrada.into();
+    let config = cpal::StreamConfig {
+        buffer_size: bloque_entrada,
+        ..config_entrada.into()
+    };
     macro_rules! entrada_de {
         ($tipo:ty, $a_f32:expr) => {{
             let cola = Arc::clone(&cola);
@@ -298,7 +356,7 @@ fn sonar(comp: &Compartido, buscada: &str) -> Result<(), String> {
     flujo_entrada.play().map_err(|e| e.to_string())?;
     flujo_salida.play().map_err(|e| e.to_string())?;
     tracing::info!(
-        "capture audio: \"{elegido}\" -> \"{}\" at {frecuencia} Hz, {canales} ch ({formato:?})",
+        "capture audio: \"{elegido}\" -> \"{}\" at {frecuencia} Hz, {canales} ch ({formato:?}, blocks {bloque_entrada:?} in, {bloque_salida:?} out)",
         salida.name().unwrap_or_default()
     );
     *bloquear(&comp.audio_estado) = String::new();
@@ -344,9 +402,11 @@ mod pruebas {
             "suena, con la ganancia aplicada"
         );
         // Si se pasa del tope, vuelve a lo normal tirando lo más viejo.
-        cola.meter(std::iter::repeat_n(0.1, 6000));
+        for _ in 0..5 {
+            cola.meter(std::iter::repeat_n(0.1, 960));
+        }
         assert_eq!(cola.largo(), 1920);
-        assert!(cola.tiradas > 0 && cola.tiradas % 2 == 0);
+        assert!(cola.tiradas > 0 && cola.tiradas.is_multiple_of(2));
         // Al vaciarse rellena con silencio y vuelve a esperar.
         let mut grande = vec![1.0f32; 4000];
         cola.sacar(&mut grande, 1.0);
@@ -355,6 +415,29 @@ mod pruebas {
         cola.meter(std::iter::repeat_n(0.3, 100));
         cola.sacar(&mut salida, 1.0);
         assert!(salida.iter().all(|m| *m == 0.0));
+    }
+
+    /// Con bloques de 25 ms (lo normal en ALSA) la cola se estira: ni tira ni se corta, aunque
+    /// lleguen dos bloques seguidos antes de que salga uno.
+    #[test]
+    fn la_cola_aguanta_bloques_grandes() {
+        let mut cola = Cola::nueva(48_000);
+        let mut salida = vec![0.0f32; 2400];
+        cola.meter(std::iter::repeat_n(0.5, 2400));
+        cola.sacar(&mut salida, 1.0);
+        assert!(
+            salida.iter().all(|m| *m == 0.5),
+            "un bloque basta para empezar"
+        );
+        for _ in 0..50 {
+            cola.meter(std::iter::repeat_n(0.5, 2400));
+            cola.meter(std::iter::repeat_n(0.5, 2400));
+            cola.sacar(&mut salida, 1.0);
+            assert!(salida.iter().all(|m| *m == 0.5));
+            cola.sacar(&mut salida, 1.0);
+            assert!(salida.iter().all(|m| *m == 0.5));
+        }
+        assert_eq!(cola.tiradas, 0);
     }
 
     #[test]
