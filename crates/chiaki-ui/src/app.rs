@@ -390,6 +390,8 @@ impl Focusable for AppShell {
 
 impl Render for AppShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Extra: tiempos de arranque (solo la primera vez).
+        crate::arranque::al_dibujar(window);
         // Backend-Events anwenden (Poll 1×/Frame — Spec-Architektur).
         self.apply_events(cx);
 
@@ -631,7 +633,7 @@ impl AppShell {
                     .mb(px(theme::SP_6))
                     // Extra: la cabeza del ajolote con el gorrito, en SVG con los colores del
                     // tema (crate::mascota). El logo con baldosa a 36 px casi no se veía.
-                    .child(crate::mascota::imagen(crate::mascota::Pose::Cabeza, 64.0, 42.0))
+                    .child(crate::mascota::imagen(crate::mascota::Pose::Cabeza, crate::mascota::TAM_MENU.0, crate::mascota::TAM_MENU.1))
                     .child(
                         div()
                             .flex()

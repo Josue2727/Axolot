@@ -1376,6 +1376,7 @@ dependencies = [
 name = "chiaki-ui"
 version = "1.1.0"
 dependencies = [
+ "chiaki-captura",
  "chiaki-core",
  "chiaki-equipo",
  "chiaki-i18n",
