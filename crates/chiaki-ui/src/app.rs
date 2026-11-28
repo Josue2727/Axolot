@@ -108,7 +108,8 @@ impl AppShell {
             let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
             crate::theme::usar(&s.plus_tema());
             crate::mascota::usar(&s.plus_ajolote());
-            crate::fondos::usar(&s.plus_fondo());
+            crate::fondos::desde_ajustes(&s);
+            crate::mascota::en_pantallas_fijar(s.plus_inicio_ajolote());
         }
         let rail_focus = (0..Route::nav_items().len()).map(|_| crate::components::foco(cx)).collect();
         // FAKE-Stream-Smoke (StreamView-Agent): mit `CHIAKI_UI_FAKE_STREAM=1`

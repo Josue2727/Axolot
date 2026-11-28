@@ -720,22 +720,25 @@ pub fn administrar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
 
 /// Lo que depende del perfil y se leyó antes: se vuelve a leer.
 fn aplicar(shell: &mut AppShell, nombre: &str, despues: Despues, cx: &mut Context<AppShell>) {
-    let (tema, ajolote, fondo, visible) = {
+    let (tema, ajolote, visible) = {
         let s = shell
             .backend
             .settings()
             .lock()
             .unwrap_or_else(|p| p.into_inner());
-        (
-            s.plus_tema(),
-            s.plus_ajolote(),
-            s.plus_fondo(),
-            perfil_actual(&s).visible,
-        )
+        (s.plus_tema(), s.plus_ajolote(), perfil_actual(&s).visible)
     };
     crate::theme::usar(&tema);
     mascota::usar(&ajolote);
-    crate::fondos::usar(&fondo);
+    {
+        let s = shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        crate::fondos::desde_ajustes(&s);
+        mascota::en_pantallas_fijar(s.plus_inicio_ajolote());
+    }
     // La cuenta de PSN es del perfil: fuera las consolas de la anterior.
     shell.backend.psn().apply_devices(Vec::new());
     shell.backend.psn().refresh_tokens_if_needed(

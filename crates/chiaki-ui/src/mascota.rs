@@ -190,6 +190,19 @@ impl Pose {
 /// Color elegido en `plus/ajolote` (índice en [`PELAJES`]); `usize::MAX` = el del tema.
 static ELEGIDO: AtomicUsize = AtomicUsize::new(usize::MAX);
 
+/// Extra: ¿el ajolote sale en las pantallas vacías y de carga? (`plus/inicio_ajolote`).
+static EN_PANTALLAS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// ¿Se dibuja el ajolote grande en las pantallas vacías y de carga?
+pub fn en_pantallas() -> bool {
+    EN_PANTALLAS.load(Ordering::Relaxed)
+}
+
+/// Lo cambia Ajustes › Apariencia (y se lee al abrir y al cambiar de perfil).
+pub fn en_pantallas_fijar(si: bool) {
+    EN_PANTALLAS.store(si, Ordering::Relaxed);
+}
+
 /// Valor del selector para «Según el tema» (en el INI queda vacío).
 pub const SEGUN_TEMA: &str = "tema";
 

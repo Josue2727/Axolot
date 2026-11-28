@@ -266,8 +266,7 @@ pub fn leer_orden(texto: &str) -> Vec<String> {
         .collect()
 }
 
-/// El orden listo para guardar (lo usa Apariencia, en la fase de personalizar).
-#[cfg(test)]
+/// El orden listo para guardar (lo usa Ajustes › Apariencia).
 pub fn escribir_orden(ids: &[String]) -> String {
     lista_ini::escribir(ids.iter().map(|id| [id.as_str()]))
 }

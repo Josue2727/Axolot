@@ -1376,6 +1376,8 @@ impl Settings {
     // Axolot: color del ajolote (id de chiaki_ui::mascota::PELAJES; vacío = el del tema).
     acc_string!(plus_ajolote, set_plus_ajolote, "plus/ajolote");
     acc_string!(plus_fondo, set_plus_fondo, "plus/fondo");
+    // Extra: «Tu imagen…» de Inicio: el nombre de su copia en `fondos/` (ver chiaki_ui::fondos).
+    acc_string!(plus_fondo_propio, set_plus_fondo_propio, "plus/fondo_propio");
     // Axolot: idioma (código de chiaki_i18n, p. ej. `es-419`; vacío o `auto` = el de Windows).
     acc_string!(plus_idioma, set_plus_idioma, "plus/idioma");
     acc_float!(plus_nitidez, set_plus_nitidez, "plus/nitidez", 0.2);

@@ -174,6 +174,7 @@ pub(crate) fn propias(i: usize, shell: &mut AppShell, cx: &mut Context<AppShell>
         Some("stream") => vec![modos(shell, cx)],
         Some("capturadora") => vec![capturadoras(shell, cx)],
         Some("cuentas") => cuentas(shell, cx),
+        Some("apariencia") => super::personalizar::sections(shell, cx),
         _ => Vec::new(),
     }
 }

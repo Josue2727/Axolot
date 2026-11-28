@@ -546,7 +546,9 @@ fn vacio(cx: &mut Context<AppShell>) -> AnyElement {
                 .items_center()
                 .gap(px(theme::SP_6))
                 .p(px(theme::SP_4))
-                .child(mascota::imagen(Pose::Cuerpo, mascota::TAM_INICIO.0, mascota::TAM_INICIO.1))
+                .when(mascota::en_pantallas(), |el| {
+                    el.child(mascota::imagen(Pose::Cuerpo, mascota::TAM_INICIO.0, mascota::TAM_INICIO.1))
+                })
                 .child(
                     div()
                         .flex()

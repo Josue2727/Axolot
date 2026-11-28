@@ -1496,11 +1496,13 @@ fn paso_listo(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement {
                     .items_center()
                     .gap_4()
                     .py(px(theme::SP_6))
-                    .child(crate::mascota::imagen(
-                        crate::mascota::Pose::Cuerpo,
-                        120.0,
-                        120.0,
-                    ))
+                    .when(crate::mascota::en_pantallas(), |el| {
+                        el.child(crate::mascota::imagen(
+                            crate::mascota::Pose::Cuerpo,
+                            120.0,
+                            120.0,
+                        ))
+                    })
                     .child(titulo(t!("agregar.vinculando", nombre = nombre)))
                     .child(secundario(t!("agregar.vinculando_desc")))
                     .into_any_element();
@@ -1593,11 +1595,13 @@ fn paso_listo(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement {
         .items_center()
         .gap_4()
         .py(px(theme::SP_5))
-        .child(crate::mascota::imagen(
-            crate::mascota::Pose::Cuerpo,
-            120.0,
-            120.0,
-        ))
+        .when(crate::mascota::en_pantallas(), |el| {
+            el.child(crate::mascota::imagen(
+                crate::mascota::Pose::Cuerpo,
+                120.0,
+                120.0,
+            ))
+        })
         .child(titulo(t!("agregar.lista", nombre = nombre)))
         .child(secundario(if clase == Clase::Captura {
             t!("agregar.lista_captura_desc")
