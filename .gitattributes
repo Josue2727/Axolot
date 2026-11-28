@@ -1,3 +1,13 @@
 # Language statistics: these are data/generated files, not hand-written code.
 crates/chiaki-core/tests/fec_test_cases.inl linguist-generated=true
 crates/chiaki-core/src/rpcrypt/rpcrypt_tables.rs linguist-generated=true
+
+# Linux: estos archivos se ejecutan o se leen en Linux tal cual (también desde un `git archive`
+# hecho en Windows): siempre con finales LF.
+*.sh text eol=lf
+PKGBUILD text eol=lf
+packaging/linux/* text eol=lf
+
+# Flujos de video de prueba: binarios, sin tocar los finales de línea.
+*.h264 binary
+*.h265 binary

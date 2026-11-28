@@ -1363,8 +1363,9 @@ fn now_us32() -> u32 {
 // PushHapticsFrame aus streamsession.cpp
 // ---------------------------------------------------------------------------
 
-// Linux: misma API, todavía sin salida (ver el archivo).
+// Linux: misma API, con el audio de SDL3 (FFI: única excepción a deny(unsafe_code) aquí).
 #[cfg(not(windows))]
+#[allow(unsafe_code)]
 #[path = "linux/haptics.rs"]
 pub mod haptics;
 

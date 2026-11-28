@@ -5,3 +5,4 @@
 [language]
 name = "日本語"
 auto = "自動（Windowsの言語）"
+auto_system = "自動（システムの言語）"

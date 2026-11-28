@@ -237,6 +237,10 @@ impl gpui::AssetSource for IconAssets {
         if let Some(svg) = crate::mascota::cargar(path).or_else(|| crate::consola::cargar(path)) {
             return Ok(Some(Cow::Owned(svg)));
         }
+        // Extra: el dibujo del mando de «Configurar controles…».
+        if let Some(svg) = crate::pages::settings::asignacion::cargar_svg(path) {
+            return Ok(Some(Cow::Owned(svg)));
+        }
         Ok(None)
     }
 
