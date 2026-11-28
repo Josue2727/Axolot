@@ -25,6 +25,11 @@ const URL_XCCS: &str = "https://xccs.xboxlive.com";
 const ESPERA_ENCENDIDO: Duration = Duration::from_secs(90);
 /// Cada cuánto preguntar si ya se encendió.
 const SONDEO: Duration = Duration::from_secs(3);
+/// Una consola en «Suspensión» sigue conectada a Xbox Live y recibe la orden en segundos. Si
+/// la lista la sigue dando en reposo y en este tiempo no la recibió, está apagada del todo: el
+/// servidor guarda el último estado (pasa con «Ahorro de energía», al apagarla manteniendo el
+/// botón o al desenchufarla).
+const ENTREGA_EN_REPOSO: Duration = Duration::from_secs(30);
 
 /// Autorización para `xccs` (`XBL3.0 x=<uhs>;<token>`). `Debug` no la muestra.
 #[derive(Clone)]
@@ -134,7 +139,7 @@ pub fn encender(
         token,
         stream,
         consola,
-        (ESPERA_ENCENDIDO, SONDEO),
+        (ESPERA_ENCENDIDO, SONDEO, ENTREGA_EN_REPOSO),
         parar,
     )
 }
@@ -193,13 +198,14 @@ fn estado_en(base: &str, token: &TokenWeb, consola: &str, op_id: &str) -> Result
     leer_estado(&r.cuerpo)
 }
 
-/// [`encender`] contra otro servidor y con otros tiempos (`plazo`, `cada`), para las pruebas.
+/// [`encender`] contra otro servidor y con otros tiempos (`plazo`, `cada` y `entrega`, ver
+/// [`ENTREGA_EN_REPOSO`]), para las pruebas.
 fn encender_en(
     base: &str,
     token: &TokenWeb,
     stream: &TokenStream,
     consola: &str,
-    (plazo, cada): (Duration, Duration),
+    (plazo, cada, entrega): (Duration, Duration, Duration),
     parar: &dyn Fn() -> bool,
 ) -> Result<()> {
     let inicio = Instant::now();
@@ -263,10 +269,21 @@ fn encender_en(
                     );
                 }
                 // En suspensión también sirve si ya recibió la orden: la sesión termina de
-                // despertarla.
+                // despertarla. Si no se puede saber cómo va la orden, también: la sesión la
+                // despierta igual (como antes de mandar la orden en reposo).
                 match estado {
                     Some(Encendido::Encendida) => return Ok(()),
-                    Some(Encendido::Reposo) if entregada => return Ok(()),
+                    Some(Encendido::Reposo) if entregada || !pendiente => return Ok(()),
+                    // En reposo según la lista, pero la orden sigue sin llegar: apagada del
+                    // todo (solo si se sabe cómo va la orden).
+                    Some(Encendido::Reposo) if pendiente && inicio.elapsed() > entrega => {
+                        tracing::warn!(
+                            "xbox: the console is listed in standby but didn't get the power on \
+                             command in {} s: it looks fully off (stale state on the server)",
+                            entrega.as_secs()
+                        );
+                        return Err(Error::Espera(Esperando::Encendido));
+                    }
                     _ => {}
                 }
                 anterior = estado;
@@ -411,7 +428,11 @@ mod pruebas {
         }
     }
 
-    const RAPIDO: (Duration, Duration) = (Duration::from_secs(5), Duration::from_millis(10));
+    const RAPIDO: (Duration, Duration, Duration) = (
+        Duration::from_secs(5),
+        Duration::from_millis(10),
+        Duration::from_secs(5),
+    );
 
     #[test]
     fn la_orden_va_como_la_de_la_app_de_xbox() {
@@ -560,7 +581,11 @@ mod pruebas {
     fn si_no_se_enciende_se_rinde_a_tiempo() {
         let (servidor, _) = encendiendo(1000, "Pending");
         let s = stream(&servidor);
-        let plazo = (Duration::from_millis(200), Duration::from_millis(10));
+        let plazo = (
+            Duration::from_millis(200),
+            Duration::from_millis(10),
+            Duration::from_secs(5),
+        );
         let e = encender_en(
             &servidor.url,
             &token(),
@@ -580,6 +605,85 @@ mod pruebas {
             &|| true,
         );
         assert!(matches!(parar, Err(Error::Cancelado)));
+    }
+
+    /// La lista da la consola en reposo (`ConnectedStandby`) todo el tiempo y la orden queda
+    /// como `op`.
+    fn en_reposo(op: &'static str) -> Servidor {
+        Servidor::nuevo(move |p: &Pedido| match p.ruta.as_str() {
+            "/commands" => (200, recibida("ConnectedStandby")),
+            "/opStatus" => (200, op_status(op, "null")),
+            "/v6/servers/home" => (200, lista("ConnectedStandby")),
+            _ => (404, String::new()),
+        })
+    }
+
+    #[test]
+    fn en_reposo_de_verdad_recibe_la_orden_y_sigue() {
+        let servidor = en_reposo("Succeeded");
+        let s = stream(&servidor);
+        encender_en(
+            &servidor.url,
+            &token(),
+            &s,
+            "F4000000000000A1",
+            RAPIDO,
+            &|| false,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn en_reposo_sin_saber_como_va_la_orden_sigue_con_la_sesion() {
+        // `/opStatus` no contesta: no se puede saber si llegó, así que no se la da por apagada.
+        let servidor = Servidor::nuevo(|p: &Pedido| match p.ruta.as_str() {
+            "/commands" => (200, recibida("ConnectedStandby")),
+            "/v6/servers/home" => (200, lista("ConnectedStandby")),
+            _ => (500, String::new()),
+        });
+        let s = stream(&servidor);
+        let tiempos = (
+            Duration::from_secs(5),
+            Duration::from_millis(10),
+            Duration::from_millis(1),
+        );
+        encender_en(
+            &servidor.url,
+            &token(),
+            &s,
+            "F4000000000000A1",
+            tiempos,
+            &|| false,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn en_reposo_segun_el_servidor_pero_apagada_corta_pronto() {
+        // El servidor la sigue dando en reposo, pero la orden nunca le llega.
+        let servidor = en_reposo("Pending");
+        let s = stream(&servidor);
+        let tiempos = (
+            Duration::from_secs(5),
+            Duration::from_millis(10),
+            Duration::from_millis(100),
+        );
+        let inicio = Instant::now();
+        let e = encender_en(
+            &servidor.url,
+            &token(),
+            &s,
+            "F4000000000000A1",
+            tiempos,
+            &|| false,
+        )
+        .unwrap_err();
+        assert!(matches!(e, Error::Espera(Esperando::Encendido)), "{e:?}");
+        assert!(
+            inicio.elapsed() < Duration::from_secs(3),
+            "{:?}",
+            inicio.elapsed()
+        );
     }
 
     #[test]

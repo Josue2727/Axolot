@@ -16,8 +16,7 @@ use chiaki_xbox::{cuenta, guardado, Consola, CuentaGuardada, Encendido, Error, S
 use gpui::{AsyncApp, Context, WeakEntity};
 
 use super::{action_row, info_row, Section};
-use crate::app::{AppShell, Route};
-use crate::backend::events::HostId;
+use crate::app::AppShell;
 use crate::components::{ToastData, ToastKind};
 
 /// Cada inicio de sesión nuevo sube el número: el anterior deja de sondear.
@@ -251,16 +250,9 @@ fn jugar(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
         let resultado = de_fondo(cx, consolas_de_la_cuenta).await;
         let _ = this.update(cx, |shell, cx| {
             match resultado.map(|lista| elegir(&lista).cloned()) {
-                Ok(Some(c)) => {
-                    tracing::info!("xbox: opening the stream ({})", c.modelo());
-                    shell.navigate(
-                        Route::Stream(HostId::Xbox {
-                            id: c.id,
-                            nombre: c.nombre,
-                        }),
-                        cx,
-                    );
-                }
+                // Como la tarjeta de Inicio: si no está encendida, primero la orden de
+                // encender (así se sabe si en realidad está apagada del todo).
+                Ok(Some(c)) => crate::pages::inicio_xbox::jugar(shell, &c, cx),
                 Ok(None) => shell.push_toast(
                     ToastData::new(ToastKind::Warn, t!("settings.extras.section_xbox"))
                         .message(t!("settings.extras.xbox_no_console_on"))

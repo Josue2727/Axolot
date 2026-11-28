@@ -2,7 +2,9 @@
 //!
 //! La lista sale de la API de Xbox, así que se pide en el fondo al abrir Inicio y se guarda
 //! unos minutos. Los errores de la lista solo van al log: los avisos están en Ajustes → Extras
-//! → Xbox. Una Xbox apagada se enciende por internet al elegirla ([`encender_y_jugar`]).
+//! → Xbox. Una Xbox apagada o en reposo se enciende por internet al elegirla
+//! ([`encender_y_jugar`]); si el servidor la da en reposo pero no recibe la orden, está apagada
+//! del todo y la tarjeta lo dice ([`NO_RESPONDIERON`]).
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -39,6 +41,29 @@ static CACHE: Mutex<Cache> = Mutex::new(Cache {
 /// La Xbox que se está encendiendo (`serverId` y nombre): la tarjeta dice «Encendiendo…» y no
 /// se pide dos veces.
 static ENCENDIENDO: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+/// Xbox que el servidor da en reposo pero no recibieron la orden de encender: están apagadas
+/// del todo (el servidor guarda el último estado). Su tarjeta dice «Apagada» hasta que se
+/// encienda o pase [`OLVIDAR_APAGADA`].
+static NO_RESPONDIERON: Mutex<Vec<(String, Instant)>> = Mutex::new(Vec::new());
+
+/// Cuánto se cree que una Xbox que no respondió sigue apagada, aunque el servidor diga otra cosa.
+const OLVIDAR_APAGADA: Duration = Duration::from_secs(30 * 60);
+
+fn no_respondio(id: &str) -> bool {
+    let mut v = NO_RESPONDIERON.lock().unwrap_or_else(|e| e.into_inner());
+    v.retain(|(_, t)| t.elapsed() < OLVIDAR_APAGADA);
+    v.iter().any(|(i, _)| i == id)
+}
+
+/// Anota (o borra, con `si = false`) que la Xbox `id` no respondió a la orden de encender.
+fn anotar_no_respondio(id: &str, si: bool) {
+    let mut v = NO_RESPONDIERON.lock().unwrap_or_else(|e| e.into_inner());
+    v.retain(|(i, _)| i != id);
+    if si {
+        v.push((id.to_owned(), Instant::now()));
+    }
+}
 
 fn encendiendo(id: &str) -> bool {
     ENCENDIENDO
@@ -99,24 +124,32 @@ fn tipo(c: &Consola) -> TipoConsola {
     }
 }
 
-/// Encendida = lista, en suspensión = en reposo (la sesión la despierta), si no, sin conexión.
+/// Encendida = lista, en suspensión = en reposo, apagada = apagada (también la que el servidor
+/// da en reposo pero no respondió a la orden de encender); lo demás, sin conexión.
 fn estado(c: &Consola) -> (StatusKind, &'static str) {
+    estado_con(c, no_respondio(&c.id))
+}
+
+fn estado_con(c: &Consola, no_respondio: bool) -> (StatusKind, &'static str) {
     match c.estado {
         Encendido::Encendida => (StatusKind::Ready, t!("common.status.ready")),
-        Encendido::Reposo => (StatusKind::Standby, t!("common.status.standby")),
-        Encendido::Apagada | Encendido::Otro(_) => {
-            (StatusKind::Offline, t!("common.status.offline"))
+        Encendido::Reposo if !no_respondio => (StatusKind::Standby, t!("common.status.standby")),
+        Encendido::Reposo | Encendido::Apagada => {
+            (StatusKind::Offline, t!("settings.extras.xbox_state_off"))
         }
+        Encendido::Otro(_) => (StatusKind::Offline, t!("common.status.offline")),
     }
 }
 
-/// Abre el stream (en reposo, la sesión la despierta); si está apagada, primero la enciende.
-fn jugar(shell: &mut AppShell, c: &Consola, cx: &mut Context<AppShell>) {
-    if estado(c).0 == StatusKind::Offline {
+/// Abre el stream de una Xbox encendida. Si no, primero manda la orden de encender, también en
+/// reposo (como la app de Xbox): una consola en suspensión la recibe en segundos y así se sabe
+/// enseguida si en realidad está apagada del todo, en vez de esperar a que la sesión se rinda.
+pub(crate) fn jugar(shell: &mut AppShell, c: &Consola, cx: &mut Context<AppShell>) {
+    if c.estado != Encendido::Encendida {
         encender_y_jugar(shell, c, cx);
         return;
     }
-    tracing::info!("xbox: opening the stream from Home ({})", c.modelo());
+    tracing::info!("xbox: opening the stream ({})", c.modelo());
     abrir(shell, &c.id, &c.nombre, cx);
 }
 
@@ -130,9 +163,9 @@ fn abrir(shell: &mut AppShell, id: &str, nombre: &str, cx: &mut Context<AppShell
     );
 }
 
-/// Enciende por internet una Xbox apagada (como la app de Xbox), espera hasta que Remote Play
-/// la vea lista y abre el stream si se sigue en Inicio. Sin modo «Suspensión» no despierta: lo
-/// explica el aviso del final.
+/// Enciende por internet una Xbox apagada o en reposo (como la app de Xbox), espera hasta que
+/// Remote Play la vea lista y abre el stream si se sigue en la misma pantalla. Sin modo
+/// «Suspensión» no despierta: lo explica el aviso del final y la tarjeta pasa a «Apagada».
 fn encender_y_jugar(shell: &mut AppShell, c: &Consola, cx: &mut Context<AppShell>) {
     {
         let mut e = ENCENDIENDO.lock().unwrap_or_else(|e| e.into_inner());
@@ -148,7 +181,12 @@ fn encender_y_jugar(shell: &mut AppShell, c: &Consola, cx: &mut Context<AppShell
         }
         *e = Some((c.id.clone(), c.nombre.clone()));
     }
-    tracing::info!("xbox: turning the console on from Home ({})", c.modelo());
+    tracing::info!(
+        "xbox: turning the console on before the stream ({}, listed as {})",
+        c.modelo(),
+        c.estado.nombre()
+    );
+    let ruta = shell.route.clone();
     shell.push_toast(
         ToastData::new(ToastKind::Info, t!("settings.extras.section_xbox"))
             .message(t!("home.xbox_waking_toast", name = c.nombre)),
@@ -164,11 +202,12 @@ fn encender_y_jugar(shell: &mut AppShell, c: &Consola, cx: &mut Context<AppShell
                 .await
         };
         *ENCENDIENDO.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        anotar_no_respondio(&id, matches!(&resultado, Err(e) if no_desperto(e)));
         // La lista vieja dice «apagada».
         olvidar();
         let _ = this.update(cx, |shell, cx| {
             match resultado {
-                Ok(()) if shell.route == Route::Home => abrir(shell, &id, &nombre, cx),
+                Ok(()) if shell.route == ruta => abrir(shell, &id, &nombre, cx),
                 Ok(()) => shell.push_toast(
                     ToastData::new(ToastKind::Success, t!("settings.extras.section_xbox"))
                         .message(t!("home.xbox_ready", name = nombre))
@@ -328,6 +367,26 @@ mod tests {
             estado(&consola("XboxOne", Encendido::Otro("x".into()))).0,
             StatusKind::Offline
         );
+    }
+
+    #[test]
+    fn en_reposo_pero_sin_responder_es_apagada() {
+        let c = consola("XboxOne", Encendido::Reposo);
+        assert_eq!(estado_con(&c, false).0, StatusKind::Standby);
+        let (kind, texto) = estado_con(&c, true);
+        assert_eq!(kind, StatusKind::Offline);
+        assert_eq!(texto, t!("settings.extras.xbox_state_off"));
+        // Encendida de verdad gana aunque antes no hubiera respondido.
+        let c = consola("XboxOne", Encendido::Encendida);
+        assert_eq!(estado_con(&c, true).0, StatusKind::Ready);
+
+        // Otra id que la del resto de las pruebas: el registro es global.
+        let id = "F4000000000099";
+        assert!(!no_respondio(id));
+        anotar_no_respondio(id, true);
+        assert!(no_respondio(id));
+        anotar_no_respondio(id, false);
+        assert!(!no_respondio(id));
     }
 
     #[test]
