@@ -20,11 +20,9 @@ game above all: **GTA VI** on PS5.
 It is a hobby project made for fun, to enjoy our games a little more. It is not a product and not
 an official app (see [Disclaimer](#disclaimer)).
 
-<p align="center">
-  <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase.mp4"><img src="docs/media/showcase.webp" alt="A quick look at Axolot: the new Home, capture-card viewer, quick menu, and clips with sound and subtitles" width="85%"></a>
-  <br><sub>Click to watch the full showcase video.</sub>
-  <br><sub><a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase.mp4">English</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-es.mp4">Español</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-de.mp4">Deutsch</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-fr.mp4">Français</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-ja.mp4">日本語</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-pt-BR.mp4">Português</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-zh-CN.mp4">简体中文</a></sub>
-</p>
+https://github.com/user-attachments/assets/ab2a9ca6-6ba3-4acb-b3a1-a9e3d42d5e38
+
+<p align="center"><sub>The video in each language (1080p, 60 fps): <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase.mp4">English</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-es.mp4">Español</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-de.mp4">Deutsch</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-fr.mp4">Français</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-ja.mp4">日本語</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-pt-BR.mp4">Português</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-zh-CN.mp4">简体中文</a></sub></p>
 
 ## Contents
 
