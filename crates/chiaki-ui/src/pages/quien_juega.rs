@@ -1,13 +1,9 @@
-//! Extra (rediseño): «¿Quién juega?». Elegir perfil (con su PIN, si tiene), «Hola, X» mientras
-//! se abre, crear uno nuevo (nombre, color del ajolote, PIN y de dónde copiar los ajustes),
-//! editarlo o borrarlo, y el invitado («Solo capturadora»). Se dibuja a pantalla completa
-//! mientras `shell.quien_juega` esté puesto; la lógica (PIN, metadatos y cambiar de perfil) está
-//! en `crate::perfiles`.
+//! Extra (rediseño): «¿Quién juega?». Elegir perfil, «Hola, X» mientras se abre, crear uno
+//! nuevo (nombre, color del ajolote y de dónde copiar los ajustes), editarlo o borrarlo, y el
+//! invitado («Solo capturadora»). Se dibuja a pantalla completa mientras `shell.quien_juega`
+//! esté puesto; la lógica (metadatos y cambiar de perfil) está en `crate::perfiles`.
 //!
-//! El PIN es un cerrojo de casa, no una contraseña: solo se guardan su sal y su hash
-//! (PBKDF2-HMAC-SHA256) y, tras varios intentos fallidos, hay que esperar un rato.
-
-use std::time::{Duration, Instant};
+//! Sin PIN: se entra directo a cualquier perfil (la consola ya pide el suyo, si tiene).
 
 use chiaki_i18n::t;
 use gpui::{
@@ -21,31 +17,13 @@ use crate::barra::avatar;
 use crate::components::{Button, ButtonVariant, Dialog, DialogButton, Focos, TextField, Toggle};
 use crate::icons;
 use crate::mascota::{self, Pose};
-use crate::perfiles::{self, Borrador, Icono, Perfil, LARGO_PIN};
+use crate::perfiles::{self, Borrador, Icono, Perfil};
 use crate::theme;
-
-/// Intentos fallidos seguidos antes de tener que esperar.
-const INTENTOS: u32 = 5;
-/// Lo que hay que esperar después.
-const ESPERA: Duration = Duration::from_secs(30);
-
-/// Para qué se pide el PIN.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Para {
-    Entrar,
-    Editar,
-    Borrar,
-}
 
 /// Qué pantalla se ve.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Vista {
     Elegir,
-    /// El PIN de `nombre`.
-    Pin {
-        nombre: String,
-        para: Para,
-    },
     /// Entrando a `nombre` (`listo` = ya se abrió).
     Hola {
         nombre: String,
@@ -53,22 +31,13 @@ pub enum Vista {
     },
     /// Crear o editar (el borrador está en [`Estado::borrador`]).
     Formulario,
-    /// Elegir el PIN del formulario (`primero` = el que ya se escribió una vez).
-    PinNuevo {
-        primero: Option<String>,
-    },
     Administrar,
 }
 
 pub struct Estado {
     pub vista: Vista,
-    /// Lo que se lleva escrito del PIN (nunca se guarda ni se muestra).
-    pin: String,
+    /// Lo que está mal en el formulario (el nombre).
     error: Option<&'static str>,
-    fallos: u32,
-    espera_hasta: Option<Instant>,
-    /// Abierto al arrancar con un perfil con PIN: hasta escribirlo (o elegir otro) no se cierra.
-    pub bloqueado: bool,
     pub borrador: Borrador,
     /// El formulario se abrió desde «Administrar perfiles» (Atrás vuelve ahí).
     desde_administrar: bool,
@@ -84,14 +53,10 @@ pub struct Estado {
 }
 
 impl Estado {
-    fn new(vista: Vista, bloqueado: bool, cx: &mut Context<AppShell>) -> Self {
+    fn new(vista: Vista, cx: &mut Context<AppShell>) -> Self {
         Self {
             vista,
-            pin: String::new(),
             error: None,
-            fallos: 0,
-            espera_hasta: None,
-            bloqueado,
             borrador: Borrador::default(),
             desde_administrar: false,
             resumenes: None,
@@ -109,16 +74,12 @@ const FOCO_PERFIL: usize = 0;
 const FOCO_AGREGAR: usize = 60;
 const FOCO_ADMINISTRAR: usize = 61;
 const FOCO_PREGUNTAR: usize = 62;
-const FOCO_TECLA: usize = 100;
-const FOCO_PIN_SALIR: usize = 120;
 const FOCO_IR: usize = 130;
 const FOCO_OTRO: usize = 131;
 const FOCO_COLOR: usize = 140;
 const FOCO_ICONO: usize = 150;
 const FOCO_ICONO_IMAGEN: usize = 153;
 const FOCO_ICONO_QUITAR: usize = 154;
-const FOCO_CON_PIN: usize = 160;
-const FOCO_CAMBIAR_PIN: usize = 161;
 const FOCO_COPIAR: usize = 162;
 const FOCO_DE_CERO: usize = 163;
 const FOCO_GUARDAR: usize = 164;
@@ -128,11 +89,6 @@ const FOCO_ADMIN_INVITADO: usize = 171;
 const FOCO_ADMIN_LISTO: usize = 172;
 const FOCO_ADMIN_FILA: usize = 200;
 
-/// Las teclas del teclado numérico, en orden de lectura (`""` = hueco).
-const TECLAS: [&str; 12] = [
-    "1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "borrar",
-];
-
 // ---------------------------------------------------------------------------
 // Abrir, cerrar y moverse
 // ---------------------------------------------------------------------------
@@ -140,29 +96,18 @@ const TECLAS: [&str; 12] = [
 /// Abre «¿Quién juega?» en `vista`.
 pub fn abrir(shell: &mut AppShell, vista: Vista, cx: &mut Context<AppShell>) {
     shell.menu_perfil = false;
-    shell.quien_juega = Some(Estado::new(vista, false, cx));
+    shell.quien_juega = Some(Estado::new(vista, cx));
     cx.notify();
 }
 
-/// Al arrancar: con PIN en el perfil que se abre, se pide; si no, «¿Quién juega?» solo si se
-/// pidió preguntar y hay más de un perfil.
-pub fn al_arrancar(s: &chiaki_settings::Settings) -> Option<(Vista, bool)> {
-    let actual = perfiles::perfil_actual(s);
-    if actual.con_pin {
-        return Some((
-            Vista::Pin {
-                nombre: actual.nombre,
-                para: Para::Entrar,
-            },
-            true,
-        ));
-    }
-    (s.plus_preguntar_perfil() && perfiles::lista(s).len() > 1).then_some((Vista::Elegir, false))
+/// Al arrancar: «¿Quién juega?» solo si se pidió preguntar y hay más de un perfil.
+pub fn al_arrancar(s: &chiaki_settings::Settings) -> Option<Vista> {
+    (s.plus_preguntar_perfil() && perfiles::lista(s).len() > 1).then_some(Vista::Elegir)
 }
 
-/// El estado para abrir en `vista` al arrancar (`bloqueado`: ver [`al_arrancar`]).
-pub fn al_arrancar_en(vista: Vista, bloqueado: bool, cx: &mut Context<AppShell>) -> Estado {
-    Estado::new(vista, bloqueado, cx)
+/// El estado para abrir en `vista` al arrancar (ver [`al_arrancar`]).
+pub fn al_arrancar_en(vista: Vista, cx: &mut Context<AppShell>) -> Estado {
+    Estado::new(vista, cx)
 }
 
 /// «¿Juega alguien más en casa?» (Ajustes › Cuentas): directo a «Nuevo perfil».
@@ -171,7 +116,7 @@ pub fn nuevo_perfil(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     nuevo(shell, false, cx);
 }
 
-/// Desde el menú del botón de perfil: entra a `p` (con su PIN, si tiene).
+/// Desde el menú del botón de perfil: entra a `p`.
 pub fn desde_menu(shell: &mut AppShell, p: &Perfil, cx: &mut Context<AppShell>) {
     abrir(shell, Vista::Elegir, cx);
     elegir(shell, p, cx);
@@ -180,7 +125,6 @@ pub fn desde_menu(shell: &mut AppShell, p: &Perfil, cx: &mut Context<AppShell>) 
 fn ir(shell: &mut AppShell, vista: Vista, cx: &mut Context<AppShell>) {
     if let Some(e) = shell.quien_juega.as_mut() {
         e.vista = vista;
-        e.pin.clear();
         e.error = None;
         e.enfocar = true;
     }
@@ -192,22 +136,13 @@ fn cerrar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     cx.notify();
 }
 
-fn bloqueado(shell: &AppShell) -> bool {
-    shell.quien_juega.as_ref().is_some_and(|e| e.bloqueado)
-}
-
 /// Esc, ○ o «Atrás».
 pub fn atras(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     let Some(e) = shell.quien_juega.as_ref() else {
         return;
     };
     match e.vista.clone() {
-        Vista::Elegir if e.bloqueado => {}
         Vista::Elegir => cerrar(shell, cx),
-        Vista::Pin {
-            para: Para::Entrar, ..
-        } => ir(shell, Vista::Elegir, cx),
-        Vista::Pin { .. } => ir(shell, Vista::Administrar, cx),
         Vista::Hola { listo: true, .. } => cerrar(shell, cx),
         Vista::Hola { listo: false, .. } => {}
         Vista::Formulario => {
@@ -226,47 +161,18 @@ pub fn atras(shell: &mut AppShell, cx: &mut Context<AppShell>) {
             );
             ir(shell, vuelve, cx)
         }
-        Vista::PinNuevo { .. } => {
-            // Sin PIN nuevo, «Pedir PIN» vuelve a como estaba.
-            if let Some(e) = shell.quien_juega.as_mut() {
-                if e.borrador.hash.is_empty() {
-                    e.borrador.con_pin = e.borrador.tenia_pin;
-                }
-            }
-            ir(shell, Vista::Formulario, cx)
-        }
         Vista::Administrar => ir(shell, Vista::Elegir, cx),
     }
 }
 
-/// Hace falta el PIN de `p` para entrar o tocarlo (el abierto, ya desbloqueado, no lo pide).
-fn necesita_pin(shell: &AppShell, p: &Perfil) -> bool {
-    p.con_pin && (p.nombre != perfiles::actual() || bloqueado(shell))
-}
-
 /// Elegir un perfil en la cuadrícula (o en el menú).
 fn elegir(shell: &mut AppShell, p: &Perfil, cx: &mut Context<AppShell>) {
-    if necesita_pin(shell, p) {
-        ir(
-            shell,
-            Vista::Pin {
-                nombre: p.nombre.clone(),
-                para: Para::Entrar,
-            },
-            cx,
-        );
-    } else {
-        entrar(shell, &p.nombre, cx);
-    }
+    entrar(shell, &p.nombre, cx);
 }
 
 /// Entra a `nombre`: si ya está abierto, solo saluda; si no, lo abre (el «Hola» espera).
 fn entrar(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>) {
     let listo = nombre == perfiles::actual();
-    if let Some(e) = shell.quien_juega.as_mut() {
-        e.bloqueado = false;
-        e.fallos = 0;
-    }
     ir(
         shell,
         Vista::Hola {
@@ -303,173 +209,6 @@ pub(crate) fn no_se_abrio(shell: &mut AppShell, cx: &mut Context<AppShell>) {
         .is_some_and(|e| matches!(e.vista, Vista::Hola { listo: false, .. }))
     {
         ir(shell, Vista::Elegir, cx);
-    }
-}
-
-// ---------------------------------------------------------------------------
-// El PIN
-// ---------------------------------------------------------------------------
-
-/// Segundos que faltan para poder probar otra vez (0 = ya se puede).
-fn espera(e: &Estado) -> u64 {
-    e.espera_hasta
-        .map(|t| t.saturating_duration_since(Instant::now()))
-        .filter(|d| !d.is_zero())
-        .map_or(0, |d| d.as_secs() + 1)
-}
-
-/// Una tecla del teclado numérico (`"0"`–`"9"` o `"borrar"`).
-fn pulsar(shell: &mut AppShell, tecla: &str, cx: &mut Context<AppShell>) {
-    let Some(e) = shell.quien_juega.as_mut() else {
-        return;
-    };
-    if espera(e) > 0 {
-        return;
-    }
-    if tecla == "borrar" {
-        e.pin.pop();
-    } else if tecla.len() == 1 && tecla.chars().all(|c| c.is_ascii_digit()) {
-        if e.pin.len() < LARGO_PIN {
-            e.pin.push_str(tecla);
-            e.error = None;
-        }
-    } else {
-        return;
-    }
-    let completo = e.pin.len() == LARGO_PIN;
-    cx.notify();
-    if completo {
-        comprobar(shell, cx);
-    }
-}
-
-/// Con el PIN completo: entra, sigue o avisa.
-fn comprobar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
-    let Some(e) = shell.quien_juega.as_mut() else {
-        return;
-    };
-    let pin = std::mem::take(&mut e.pin);
-    match e.vista.clone() {
-        Vista::Pin { nombre, para } => {
-            let bien = {
-                let s = shell
-                    .backend
-                    .settings()
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner());
-                perfiles::meta_de(&s, &nombre).is_some_and(|m| perfiles::pin_correcto(&m, &pin))
-            };
-            let Some(e) = shell.quien_juega.as_mut() else {
-                return;
-            };
-            if !bien {
-                e.fallos += 1;
-                e.error = Some(t!("perfiles.pin_mal"));
-                if e.fallos >= INTENTOS {
-                    e.fallos = 0;
-                    e.espera_hasta = Some(Instant::now() + ESPERA);
-                    tracing::info!("profiles: too many wrong PIN attempts, waiting");
-                    esperar(cx);
-                }
-                cx.notify();
-                return;
-            }
-            e.fallos = 0;
-            match para {
-                Para::Entrar => entrar(shell, &nombre, cx),
-                Para::Editar => editar(shell, &nombre, cx),
-                Para::Borrar => {
-                    ir(shell, Vista::Administrar, cx);
-                    confirmar_borrar(shell, &nombre, cx);
-                }
-            }
-        }
-        Vista::PinNuevo { primero: None } => {
-            e.vista = Vista::PinNuevo { primero: Some(pin) };
-            e.error = None;
-            e.enfocar = true;
-            cx.notify();
-        }
-        Vista::PinNuevo {
-            primero: Some(primero),
-        } => {
-            if primero == pin {
-                let (sal, hash) = perfiles::nuevo_pin(&pin);
-                e.borrador.con_pin = true;
-                e.borrador.sal = sal;
-                e.borrador.hash = hash;
-                ir(shell, Vista::Formulario, cx);
-                // Con el PIN elegido, se sigue con lo que se estaba guardando.
-                guardar(shell, cx);
-            } else {
-                e.vista = Vista::PinNuevo { primero: None };
-                e.error = Some(t!("perfiles.pin_no_coincide"));
-                e.enfocar = true;
-                cx.notify();
-            }
-        }
-        _ => {}
-    }
-}
-
-/// Redibuja cuando termina la espera.
-fn esperar(cx: &mut Context<AppShell>) {
-    cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
-        cx.background_executor().timer(ESPERA).await;
-        let _ = this.update(cx, |_, cx| cx.notify());
-    })
-    .detach();
-}
-
-/// Teclas de «¿Quién juega?» (las llama el shell antes que las suyas). En los teclados
-/// numéricos: los números, Retroceso y ↑ ↓ en columnas.
-pub fn tecla(
-    shell: &mut AppShell,
-    tecla: &str,
-    window: &mut Window,
-    cx: &mut Context<AppShell>,
-) -> bool {
-    let Some(e) = shell.quien_juega.as_ref() else {
-        return false;
-    };
-    if !matches!(e.vista, Vista::Pin { .. } | Vista::PinNuevo { .. }) {
-        return false;
-    }
-    match tecla {
-        "backspace" => {
-            pulsar(shell, "borrar", cx);
-            true
-        }
-        k if k.len() == 1 && k.chars().all(|c| c.is_ascii_digit()) => {
-            pulsar(shell, k, cx);
-            true
-        }
-        "up" | "down" => {
-            let Some(e) = shell.quien_juega.as_mut() else {
-                return false;
-            };
-            let Some(i) = e.focos.enfocado(window) else {
-                return false;
-            };
-            let Some(i) = i.checked_sub(FOCO_TECLA).filter(|i| *i < TECLAS.len()) else {
-                return false;
-            };
-            let j = if tecla == "up" {
-                i.checked_sub(3)
-            } else {
-                Some(i + 3).filter(|j| *j < TECLAS.len())
-            };
-            match j {
-                // Debajo del 0 está «Elegir otro perfil».
-                None if tecla == "down" => e.focos.de(FOCO_PIN_SALIR, cx).focus(window),
-                None => {}
-                // El hueco de la izquierda del 0: al 0.
-                Some(9) => e.focos.de(FOCO_TECLA + 10, cx).focus(window),
-                Some(j) => e.focos.de(FOCO_TECLA + j, cx).focus(window),
-            }
-            true
-        }
-        _ => false,
     }
 }
 
@@ -520,8 +259,6 @@ fn editar(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>) {
             editando: Some(p.nombre.clone()),
             nombre: p.visible.clone(),
             color: p.color,
-            con_pin: p.con_pin,
-            tenia_pin: p.con_pin,
             invitado: p.invitado,
             // Una imagen que ya no está: el de siempre (así se ve cuál queda).
             icono: match p.icono.imagen() {
@@ -560,18 +297,10 @@ fn guardar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
             return;
         }
     };
-    // Con «Pedir PIN» y sin PIN todavía (o el que tenía): primero se elige.
-    if b.con_pin && b.hash.is_empty() && !b.tenia_pin {
-        ir(shell, Vista::PinNuevo { primero: None }, cx);
-        return;
-    }
     match b.editando.clone() {
         None => match perfiles::crear(shell, &nombre, &b) {
             Ok(()) => {
                 tracing::info!("profiles: profile created");
-                if let Some(e) = shell.quien_juega.as_mut() {
-                    e.bloqueado = false;
-                }
                 ir(
                     shell,
                     Vista::Hola {
@@ -655,7 +384,7 @@ fn nuevo_invitado(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     }
 }
 
-/// «Borrar» (con el PIN ya escrito, si tenía): primero se confirma.
+/// «Borrar»: primero se confirma.
 fn confirmar_borrar(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>) {
     let visible = {
         let s = shell
@@ -687,33 +416,11 @@ fn confirmar_borrar(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShel
 }
 
 fn pedir_borrar(shell: &mut AppShell, p: &Perfil, cx: &mut Context<AppShell>) {
-    if necesita_pin(shell, p) {
-        ir(
-            shell,
-            Vista::Pin {
-                nombre: p.nombre.clone(),
-                para: Para::Borrar,
-            },
-            cx,
-        );
-    } else {
-        confirmar_borrar(shell, &p.nombre, cx);
-    }
+    confirmar_borrar(shell, &p.nombre, cx);
 }
 
 fn pedir_editar(shell: &mut AppShell, p: &Perfil, cx: &mut Context<AppShell>) {
-    if necesita_pin(shell, p) {
-        ir(
-            shell,
-            Vista::Pin {
-                nombre: p.nombre.clone(),
-                para: Para::Editar,
-            },
-            cx,
-        );
-    } else {
-        editar(shell, &p.nombre, cx);
-    }
+    editar(shell, &p.nombre, cx);
 }
 
 // ---------------------------------------------------------------------------
@@ -833,10 +540,8 @@ pub fn capa(shell: &mut AppShell, window: &mut Window, cx: &mut Context<AppShell
     };
     let cuerpo = match &vista {
         Vista::Elegir => vista_elegir(shell, cx),
-        Vista::Pin { nombre, para } => vista_pin(shell, nombre, *para, cx),
         Vista::Hola { nombre, listo } => vista_hola(shell, nombre, *listo, cx),
         Vista::Formulario => vista_formulario(shell, cx),
-        Vista::PinNuevo { primero } => vista_pin_nuevo(shell, primero.is_some(), cx),
         Vista::Administrar => vista_administrar(shell, cx),
     };
     if let Some(e) = shell.quien_juega.as_mut() {
@@ -894,7 +599,6 @@ fn foco_inicial(e: &mut Estado, cx: &mut Context<AppShell>) -> FocusHandle {
             let i = e.indice_actual;
             e.focos.de(FOCO_PERFIL + i, cx)
         }
-        Vista::Pin { .. } | Vista::PinNuevo { .. } => e.focos.de(FOCO_TECLA, cx),
         Vista::Hola { listo: true, .. } => e.focos.de(FOCO_IR, cx),
         Vista::Hola { listo: false, .. } => e.focos.de(FOCO_OTRO, cx),
         Vista::Formulario => e.foco_nombre.clone(),
@@ -922,7 +626,6 @@ fn vista_elegir(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement 
         e.resumenes = Some(perfiles::resumenes(&lista));
     }
     e.indice_actual = lista.iter().position(|p| p.nombre == actual).unwrap_or(0);
-    let bloqueado = e.bloqueado;
     let resumenes = e.resumenes.clone().unwrap_or_default();
 
     let mut tarjetas: Vec<AnyElement> = Vec::new();
@@ -952,29 +655,17 @@ fn vista_elegir(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement 
                 .on_click(cx.listener(move |shell, _, _, cx| elegir(shell, &p2, cx)))
                 .child(avatar(p, 120.0))
                 .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_1()
-                        .max_w_full()
-                        .child(
-                            texto(p.visible.clone())
-                                .min_w_0()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_size(px(theme::SIZE_TITLE))
-                                .font_weight(FontWeight(theme::WEIGHT_TITLE))
-                                .text_color(theme::text_primary()),
-                        )
-                        .when(p.con_pin, |el| {
-                            el.child(icons::icon(
-                                icons::paths::LOCK,
-                                14.0,
-                                theme::text_secondary(),
-                            ))
-                        }),
+                    div().flex().items_center().gap_1().max_w_full().child(
+                        texto(p.visible.clone())
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_size(px(theme::SIZE_TITLE))
+                            .font_weight(FontWeight(theme::WEIGHT_TITLE))
+                            .text_color(theme::text_primary()),
+                    ),
                 )
-                .when(p.nombre == actual && !bloqueado, |el| {
+                .when(p.nombre == actual, |el| {
                     el.child(
                         texto(t!("perfiles.abierto"))
                             .text_size(px(theme::SIZE_CAPTION))
@@ -1094,93 +785,6 @@ fn fijar_preguntar(shell: &mut AppShell, v: bool, cx: &mut Context<AppShell>) {
     cx.notify();
 }
 
-/// Los puntos del PIN (llenos los que ya se escribieron).
-fn puntos(escritos: usize) -> gpui::Div {
-    div()
-        .flex()
-        .gap(px(theme::SP_3))
-        .children((0..LARGO_PIN).map(|i| {
-            div()
-                .size(px(16.0))
-                .rounded_full()
-                .border_2()
-                .border_color(theme::text_secondary())
-                .when(i < escritos, |el| {
-                    el.bg(theme::text_primary())
-                        .border_color(theme::text_primary())
-                })
-        }))
-}
-
-/// Una línea para el error o la espera (siempre ocupa su sitio: nada salta).
-fn linea_error(e: &Estado) -> gpui::Div {
-    let (s, color): (SharedString, gpui::Hsla) = if espera(e) > 0 {
-        (t!("perfiles.pin_espera").into(), theme::warn())
-    } else if let Some(error) = e.error {
-        (error.into(), theme::danger())
-    } else {
-        ("".into(), theme::text_secondary())
-    };
-    div()
-        .h(px(20.0))
-        .text_size(px(theme::SIZE_BODY))
-        .text_color(color)
-        .child(s)
-}
-
-/// El teclado numérico de 3×4 (también se escribe con el teclado; ↑ ↓ se mueven en columna).
-fn teclado(e: &mut Estado, cx: &mut Context<AppShell>) -> AnyElement {
-    let apagado = espera(e) > 0;
-    let lado = 68.0;
-    let hueco = theme::SP_3;
-    let mut teclas: Vec<AnyElement> = Vec::new();
-    for (i, k) in TECLAS.iter().enumerate() {
-        if k.is_empty() {
-            teclas.push(div().size(px(lado)).into_any_element());
-            continue;
-        }
-        let foco = e.focos.de(FOCO_TECLA + i, cx);
-        let k: &'static str = k;
-        let contenido: AnyElement = if k == "borrar" {
-            icons::icon(icons::paths::DELETE, 24.0, theme::text_primary()).into_any_element()
-        } else {
-            texto(k)
-                .text_size(px(theme::SIZE_DISPLAY))
-                .font_weight(FontWeight(theme::WEIGHT_TITLE))
-                .text_color(theme::text_primary())
-                .into_any_element()
-        };
-        teclas.push(
-            div()
-                .id(("quien-tecla", i))
-                .track_focus(&foco)
-                .size(px(lado))
-                .rounded_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(theme::surface())
-                .border_2()
-                .border_color(gpui::transparent_black())
-                .when(apagado, |el| el.opacity(0.4))
-                .when(!apagado, |el| {
-                    el.cursor_pointer().hover(|s| s.bg(theme::surface2()))
-                })
-                .focus(|s| s.border_color(theme::accent()))
-                .on_click(cx.listener(move |shell, _, _, cx| pulsar(shell, k, cx)))
-                .child(contenido)
-                .into_any_element(),
-        );
-    }
-    div()
-        .w(px(lado * 3.0 + hueco * 2.0))
-        .flex()
-        .flex_wrap()
-        .gap(px(hueco))
-        .children(teclas)
-        .into_any_element()
-}
-
 fn perfil_de(shell: &AppShell, nombre: &str) -> Option<Perfil> {
     let s = shell
         .backend
@@ -1188,96 +792,6 @@ fn perfil_de(shell: &AppShell, nombre: &str) -> Option<Perfil> {
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     perfiles::lista(&s).into_iter().find(|p| p.nombre == nombre)
-}
-
-/// «PIN de X».
-fn vista_pin(
-    shell: &mut AppShell,
-    nombre: &str,
-    para: Para,
-    cx: &mut Context<AppShell>,
-) -> AnyElement {
-    let Some(p) = perfil_de(shell, nombre) else {
-        // Se borró mientras tanto.
-        ir(shell, Vista::Elegir, cx);
-        return div().into_any_element();
-    };
-    let Some(e) = shell.quien_juega.as_mut() else {
-        return div().into_any_element();
-    };
-    let foco_salir = e.focos.de(FOCO_PIN_SALIR, cx);
-    let salir = if para == Para::Entrar {
-        t!("perfiles.elegir_otro")
-    } else {
-        t!("common.cancel")
-    };
-    let escritos = e.pin.len();
-    let error = linea_error(e);
-    div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap(px(theme::SP_4))
-        .child(avatar(&p, 96.0))
-        .child(titulo(t!("perfiles.pin_de", nombre = p.visible)).text_size(px(theme::SIZE_TITLE)))
-        .child(puntos(escritos))
-        .child(error)
-        .child(teclado(e, cx))
-        .child(
-            Button::new("quien-pin-salir", salir)
-                .variant(ButtonVariant::Ghost)
-                .focus_handle(foco_salir)
-                .on_click(cx.listener(|shell, _, _, cx| atras(shell, cx))),
-        )
-        .child(
-            secundario(t!("perfiles.pin_como"))
-                .text_size(px(theme::SIZE_CAPTION))
-                .text_center(),
-        )
-        .into_any_element()
-}
-
-/// «Elige un PIN» y «Escríbelo otra vez».
-fn vista_pin_nuevo(shell: &mut AppShell, repetir: bool, cx: &mut Context<AppShell>) -> AnyElement {
-    let Some(e) = shell.quien_juega.as_mut() else {
-        return div().into_any_element();
-    };
-    let vista_previa = Perfil {
-        nombre: String::new(),
-        visible: e.borrador.nombre.clone(),
-        color: e.borrador.color,
-        con_pin: true,
-        invitado: false,
-        icono: e.borrador.icono.clone(),
-    };
-    let foco_salir = e.focos.de(FOCO_PIN_SALIR, cx);
-    let escritos = e.pin.len();
-    let error = linea_error(e);
-    div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap(px(theme::SP_4))
-        .child(avatar(&vista_previa, 96.0))
-        .child(
-            titulo(if repetir {
-                t!("perfiles.pin_repite")
-            } else {
-                t!("perfiles.pin_elige")
-            })
-            .text_size(px(theme::SIZE_TITLE)),
-        )
-        .child(secundario(t!("perfiles.pin_elige_desc")).text_center())
-        .child(puntos(escritos))
-        .child(error)
-        .child(teclado(e, cx))
-        .child(
-            Button::new("quien-pin-nuevo-salir", t!("common.cancel"))
-                .variant(ButtonVariant::Ghost)
-                .focus_handle(foco_salir)
-                .on_click(cx.listener(|shell, _, _, cx| atras(shell, cx))),
-        )
-        .into_any_element()
 }
 
 /// «Hola, X».
@@ -1291,7 +805,6 @@ fn vista_hola(
         nombre: nombre.to_owned(),
         visible: nombre.to_owned(),
         color: perfiles::color_por_nombre(nombre),
-        con_pin: false,
         invitado: false,
         icono: perfiles::Icono::default(),
     });
@@ -1690,7 +1203,6 @@ fn vista_formulario(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElem
         perfiles::perfil_actual(&s).visible
     };
     let weak = cx.entity().downgrade();
-    let weak_pin = weak.clone();
     let Some(e) = shell.quien_juega.as_mut() else {
         return div().into_any_element();
     };
@@ -1700,14 +1212,11 @@ fn vista_formulario(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElem
         nombre: String::new(),
         visible: b.nombre.clone(),
         color: b.color,
-        con_pin: b.con_pin,
         invitado: b.invitado,
         icono: b.icono.clone(),
     };
     let muestras = colores(e, cx);
     let selector_icono = iconos(e, cx);
-    let foco_con_pin = e.focos.de(FOCO_CON_PIN, cx);
-    let foco_cambiar_pin = e.focos.de(FOCO_CAMBIAR_PIN, cx);
     let foco_copiar = e.focos.de(FOCO_COPIAR, cx);
     let foco_de_cero = e.focos.de(FOCO_DE_CERO, cx);
     let foco_guardar = e.focos.de(FOCO_GUARDAR, cx);
@@ -1774,75 +1283,6 @@ fn vista_formulario(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElem
                 ))
                 .child(selector_icono),
         );
-
-    if !b.invitado {
-        let pin_elegido = !b.hash.is_empty();
-        tarjeta = tarjeta.child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(theme::SP_2))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(theme::SP_4))
-                        .child(rotulo(
-                            t!("perfiles.pedir_pin"),
-                            Some(t!("perfiles.pedir_pin_desc")),
-                        ))
-                        .child(
-                            Toggle::new("quien-con-pin", b.con_pin)
-                                .focus_handle(foco_con_pin)
-                                .on_change(move |v, _, cx| {
-                                    let _ = weak_pin.update(cx, |shell, cx| {
-                                        if let Some(e) = shell.quien_juega.as_mut() {
-                                            e.borrador.con_pin = v;
-                                            if !v {
-                                                e.borrador.sal.clear();
-                                                e.borrador.hash.clear();
-                                            }
-                                        }
-                                        cx.notify();
-                                    });
-                                }),
-                        ),
-                )
-                .when(b.con_pin && (b.tenia_pin || pin_elegido), |el| {
-                    el.child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(theme::SP_3))
-                            .when(pin_elegido, |el| {
-                                el.child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap_1()
-                                        .text_size(px(theme::SIZE_CAPTION))
-                                        .text_color(theme::success())
-                                        .child(icons::icon(
-                                            icons::paths::CHECK,
-                                            14.0,
-                                            theme::success(),
-                                        ))
-                                        .child(t!("perfiles.pin_listo")),
-                                )
-                            })
-                            .child(
-                                Button::new("quien-cambiar-pin", t!("perfiles.cambiar_pin"))
-                                    .variant(ButtonVariant::Ghost)
-                                    .focus_handle(foco_cambiar_pin)
-                                    .on_click(cx.listener(|shell, _, _, cx| {
-                                        ir(shell, Vista::PinNuevo { primero: None }, cx)
-                                    })),
-                            ),
-                    )
-                }),
-        );
-    }
 
     if nuevo && !b.invitado {
         tarjeta = tarjeta
@@ -1975,9 +1415,6 @@ fn vista_administrar(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyEle
                     .into_any_element(),
             );
         }
-        if p.con_pin {
-            marcas.push(etiqueta(t!("barra.con_pin"), theme::warn()).into_any_element());
-        }
         if abierto {
             marcas.push(etiqueta(t!("perfiles.abierto"), theme::accent_soft()).into_any_element());
         }
@@ -2094,21 +1531,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn el_teclado_es_de_tres_por_cuatro_con_el_cero_abajo() {
-        assert_eq!(TECLAS.len(), 12);
-        assert_eq!(TECLAS[10], "0");
-        assert_eq!(TECLAS[11], "borrar");
-        assert!(TECLAS[9].is_empty());
-        let digitos: String = TECLAS.iter().filter(|k| k.len() == 1).copied().collect();
-        assert_eq!(digitos, "1234567890");
-    }
-
-    #[test]
     fn los_grupos_de_focos_no_se_pisan() {
         const { assert!(FOCO_PERFIL + 50 < FOCO_AGREGAR) };
-        const { assert!(FOCO_TECLA + TECLAS.len() <= FOCO_PIN_SALIR) };
         assert!(FOCO_COLOR + mascota::PELAJES.len() <= FOCO_ICONO);
         const { assert!(FOCO_ICONO + Icono::AJOLOTES.len() <= FOCO_ICONO_IMAGEN) };
-        const { assert!(FOCO_ICONO_QUITAR < FOCO_CON_PIN) };
+        const { assert!(FOCO_ICONO_QUITAR < FOCO_COPIAR) };
     }
 }

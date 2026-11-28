@@ -4,6 +4,9 @@
 //!
 //! En Linux la cuenta va al llavero del escritorio (Secret Service, o el portal de secretos en
 //! Flatpak) y el archivo solo marca que está ahí.
+//!
+//! Cada perfil de Axolot tiene su cuenta ([`archivo_de`]): el principal, [`ARCHIVO`]; los
+//! demás, uno con su nombre (y en el llavero, su propia entrada).
 
 use std::fmt;
 use std::path::Path;
@@ -12,8 +15,34 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
 
-/// Nombre del archivo dentro de la carpeta `data`.
+/// Nombre del archivo dentro de la carpeta `data` (la cuenta del perfil principal).
 pub const ARCHIVO: &str = "xbox-cuenta.bin";
+
+/// El archivo de la cuenta del perfil `perfil` (`""` = el principal, [`ARCHIVO`]). Lo que no
+/// sea letra, número, `-` o `_` queda como `_`, para que el nombre sirva de archivo.
+pub fn archivo_de(perfil: &str) -> String {
+    if perfil.is_empty() {
+        return ARCHIVO.to_owned();
+    }
+    let limpio: String = perfil
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("xbox-cuenta-{limpio}.bin")
+}
+
+/// Qué cuenta es, según el archivo (`xbox-cuenta` = la del principal).
+fn cual(ruta: &Path) -> String {
+    ruta.file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
 
 /// Lo que se guarda. `Debug` no muestra el token.
 #[derive(Clone, Serialize, Deserialize)]
@@ -41,14 +70,14 @@ pub fn cargar(ruta: &Path) -> Result<CuentaGuardada> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(Error::SinCuenta),
         Err(e) => return Err(Error::Guardado(e.to_string())),
     };
-    let claro = almacen::descifrar(&cifrado)?;
+    let claro = almacen::descifrar(&cifrado, &cual(ruta))?;
     serde_json::from_slice(&claro).map_err(|e| Error::Guardado(e.to_string()))
 }
 
 /// Cifra y guarda la cuenta (escribe a un temporal y lo renombra).
 pub fn guardar(ruta: &Path, cuenta: &CuentaGuardada) -> Result<()> {
     let claro = serde_json::to_vec(cuenta).map_err(|e| Error::Guardado(e.to_string()))?;
-    let cifrado = almacen::cifrar(&claro)?;
+    let cifrado = almacen::cifrar(&claro, &cual(ruta))?;
     let temporal = ruta.with_extension("tmp");
     std::fs::write(&temporal, cifrado).map_err(|e| Error::Guardado(e.to_string()))?;
     std::fs::rename(&temporal, ruta).map_err(|e| Error::Guardado(e.to_string()))
@@ -58,7 +87,7 @@ pub fn guardar(ruta: &Path, cuenta: &CuentaGuardada) -> Result<()> {
 pub fn borrar(ruta: &Path) -> Result<()> {
     match std::fs::remove_file(ruta) {
         // En Linux también sale del llavero.
-        Ok(()) => almacen::olvidar(),
+        Ok(()) => almacen::olvidar(&cual(ruta)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(Error::Guardado(e.to_string())),
     }
@@ -101,7 +130,7 @@ mod dpapi {
         datos
     }
 
-    pub fn cifrar(claro: &[u8]) -> Result<Vec<u8>> {
+    pub fn cifrar(claro: &[u8], _cual: &str) -> Result<Vec<u8>> {
         let entrada = blob(claro);
         let entropia = blob(ENTROPIA);
         let mut salida = CRYPT_INTEGER_BLOB::default();
@@ -121,7 +150,7 @@ mod dpapi {
         Ok(tomar(salida))
     }
 
-    pub fn descifrar(cifrado: &[u8]) -> Result<Vec<u8>> {
+    pub fn descifrar(cifrado: &[u8], _cual: &str) -> Result<Vec<u8>> {
         let entrada = blob(cifrado);
         let entropia = blob(ENTROPIA);
         let mut salida = CRYPT_INTEGER_BLOB::default();
@@ -142,7 +171,7 @@ mod dpapi {
     }
 
     /// Con DPAPI todo está en el archivo.
-    pub fn olvidar() -> Result<()> {
+    pub fn olvidar(_cual: &str) -> Result<()> {
         Ok(())
     }
 }
@@ -166,8 +195,16 @@ mod llavero {
         "xbox-account"
     };
 
-    fn atributos() -> Vec<(&'static str, &'static str)> {
-        vec![("application", "axolot"), ("type", TIPO)]
+    /// El tipo de la entrada de la cuenta `cual` (ver [`super::cual`]).
+    fn tipo(cual: &str) -> String {
+        match cual.strip_prefix("xbox-cuenta-") {
+            Some(perfil) => format!("{TIPO}:{perfil}"),
+            None => TIPO.to_owned(),
+        }
+    }
+
+    fn atributos(tipo: &str) -> Vec<(&str, &str)> {
+        vec![("application", "axolot"), ("type", tipo)]
     }
 
     fn error(e: oo7::Error) -> Error {
@@ -181,18 +218,20 @@ mod llavero {
         Ok(llavero)
     }
 
-    pub fn cifrar(claro: &[u8]) -> Result<Vec<u8>> {
+    pub fn cifrar(claro: &[u8], cual: &str) -> Result<Vec<u8>> {
+        let tipo = tipo(cual);
         block_on(async {
             abrir()
                 .await?
-                .create_item(ETIQUETA, &atributos(), claro, true)
+                .create_item(ETIQUETA, &atributos(&tipo), claro, true)
                 .await
                 .map_err(error)?;
             Ok(MARCA.to_vec())
         })
     }
 
-    pub fn descifrar(guardado: &[u8]) -> Result<Vec<u8>> {
+    pub fn descifrar(guardado: &[u8], cual: &str) -> Result<Vec<u8>> {
+        let tipo = tipo(cual);
         if guardado != MARCA {
             return Err(Error::Guardado(
                 "the account file is not a keyring marker".into(),
@@ -202,7 +241,7 @@ mod llavero {
             let llavero = abrir().await?;
             // Sin el secreto (llavero borrado o de otro usuario) hay que iniciar sesión otra vez.
             let item = llavero
-                .search_items(&atributos())
+                .search_items(&atributos(&tipo))
                 .await
                 .map_err(error)?
                 .into_iter()
@@ -213,8 +252,15 @@ mod llavero {
         })
     }
 
-    pub fn olvidar() -> Result<()> {
-        block_on(async { abrir().await?.delete(&atributos()).await.map_err(error) })
+    pub fn olvidar(cual: &str) -> Result<()> {
+        let tipo = tipo(cual);
+        block_on(async {
+            abrir()
+                .await?
+                .delete(&atributos(&tipo))
+                .await
+                .map_err(error)
+        })
     }
 }
 
@@ -223,19 +269,19 @@ mod llavero {
 mod sin_almacen {
     use crate::{Error, Result};
 
-    pub fn cifrar(_: &[u8]) -> Result<Vec<u8>> {
+    pub fn cifrar(_: &[u8], _: &str) -> Result<Vec<u8>> {
         Err(Error::Guardado(
             "no secure storage on this system yet".into(),
         ))
     }
 
-    pub fn descifrar(_: &[u8]) -> Result<Vec<u8>> {
+    pub fn descifrar(_: &[u8], _: &str) -> Result<Vec<u8>> {
         Err(Error::Guardado(
             "no secure storage on this system yet".into(),
         ))
     }
 
-    pub fn olvidar() -> Result<()> {
+    pub fn olvidar(_: &str) -> Result<()> {
         Ok(())
     }
 }
@@ -281,6 +327,25 @@ mod pruebas_linux {
         std::fs::write(&ruta, llavero::MARCA).unwrap();
         assert!(matches!(cargar(&ruta), Err(Error::SinCuenta)));
         std::fs::remove_dir_all(&c).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod pruebas_archivo {
+    use super::*;
+
+    #[test]
+    fn cada_perfil_tiene_su_archivo() {
+        assert_eq!(archivo_de(""), ARCHIVO);
+        assert_eq!(archivo_de("Ana"), "xbox-cuenta-Ana.bin");
+        assert_eq!(archivo_de("José"), "xbox-cuenta-José.bin");
+        // Nada que salga de la carpeta.
+        assert_eq!(archivo_de("../a b"), "xbox-cuenta-___a_b.bin");
+        assert_eq!(cual(Path::new("data/xbox-cuenta.bin")), "xbox-cuenta");
+        assert_eq!(
+            cual(Path::new("data/xbox-cuenta-Ana.bin")),
+            "xbox-cuenta-Ana"
+        );
     }
 }
 

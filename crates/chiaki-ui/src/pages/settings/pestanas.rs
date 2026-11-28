@@ -183,7 +183,9 @@ pub(crate) fn propias(i: usize, shell: &mut AppShell, cx: &mut Context<AppShell>
 // Stream: los modos
 // ---------------------------------------------------------------------------
 
-/// Los tres modos de Stream («en casa»: lo de internet queda en avanzadas).
+/// Los tres modos de Stream. Cada uno pone lo de «en casa» y lo de «fuera de casa» (por
+/// internet, un paso más liviano: la subida de la red de casa suele ser el límite); a mano,
+/// todo sigue en las opciones avanzadas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Modo {
     Calidad,
@@ -207,6 +209,16 @@ impl Modo {
             Modo::Calidad => t!("ajustes.modo_calidad_desc"),
             Modo::Equilibrado => t!("ajustes.modo_equilibrado_desc"),
             Modo::MenosRetraso => t!("ajustes.modo_menos_retraso_desc"),
+        }
+    }
+
+    /// Fuera de casa, como [`Modo::valores`]: la tasa automática y una resolución menos que en
+    /// casa (Menos retraso, 540p en HEVC, que con poca tasa se ve mejor que H.264).
+    fn valores_fuera(self) -> (ResolutionPreset, bool, u64, ResolutionPreset, u64) {
+        match self {
+            Modo::Calidad => (ResolutionPreset::P1080, true, 0, ResolutionPreset::P720, 0),
+            Modo::Equilibrado => (ResolutionPreset::P720, true, 0, ResolutionPreset::P720, 0),
+            Modo::MenosRetraso => (ResolutionPreset::P540, true, 0, ResolutionPreset::P540, 0),
         }
     }
 
@@ -239,39 +251,63 @@ impl Modo {
     }
 }
 
-/// Pone el modo en lo de «en casa» de la PS5 y la PS4. Con HDR, Calidad y Equilibrado lo
-/// conservan.
+/// El códec de un modo: con HDR puesto, Calidad y Equilibrado lo conservan.
+fn codec_de(hevc: bool, antes: Codec) -> Codec {
+    match (hevc, antes == Codec::H265Hdr) {
+        (true, true) => Codec::H265Hdr,
+        (true, false) => Codec::H265,
+        (false, _) => Codec::H264,
+    }
+}
+
+fn codec_coincide(hevc: bool, codec: Codec) -> bool {
+    match codec {
+        Codec::H265 | Codec::H265Hdr => hevc,
+        Codec::H264 => !hevc,
+    }
+}
+
+/// Pone el modo en lo de «en casa» y lo de «fuera de casa» de la PS5 y la PS4.
 pub fn aplicar_modo(s: &mut Settings, m: Modo) {
     let (res5, hevc, tasa5, res4, tasa4) = m.valores();
     s.set_resolution_local_ps5(res5);
     s.set_fps_local_ps5(FpsPreset::Fps60);
     s.set_bitrate_local_ps5(tasa5);
-    let hdr = s.codec_local_ps5() == Codec::H265Hdr;
-    s.set_codec_local_ps5(match (hevc, hdr) {
-        (true, true) => Codec::H265Hdr,
-        (true, false) => Codec::H265,
-        (false, _) => Codec::H264,
-    });
+    s.set_codec_local_ps5(codec_de(hevc, s.codec_local_ps5()));
     s.set_resolution_local_ps4(res4);
     s.set_fps_local_ps4(FpsPreset::Fps60);
     s.set_bitrate_local_ps4(tasa4);
+
+    let (res5, hevc, tasa5, res4, tasa4) = m.valores_fuera();
+    s.set_resolution_remote_ps5(res5);
+    s.set_fps_remote_ps5(FpsPreset::Fps60);
+    s.set_bitrate_remote_ps5(tasa5);
+    s.set_codec_remote_ps5(codec_de(hevc, s.codec_remote_ps5()));
+    s.set_resolution_remote_ps4(res4);
+    s.set_fps_remote_ps4(FpsPreset::Fps60);
+    s.set_bitrate_remote_ps4(tasa4);
 }
 
-/// El modo que coincide con lo que hay ahora (`None` = algo cambiado a mano).
+/// El modo que coincide con lo que hay ahora, en casa y fuera (`None` = algo cambiado a mano).
 pub fn modo_actual(s: &Settings) -> Option<Modo> {
     Modo::TODOS.into_iter().find(|m| {
         let (res5, hevc, tasa5, res4, tasa4) = m.valores();
-        let codec_ok = match s.codec_local_ps5() {
-            Codec::H265 | Codec::H265Hdr => hevc,
-            Codec::H264 => !hevc,
-        };
-        s.resolution_local_ps5() == res5
+        let en_casa = s.resolution_local_ps5() == res5
             && s.fps_local_ps5() == FpsPreset::Fps60
             && s.bitrate_local_ps5() == tasa5
-            && codec_ok
+            && codec_coincide(hevc, s.codec_local_ps5())
             && s.resolution_local_ps4() == res4
             && s.fps_local_ps4() == FpsPreset::Fps60
-            && s.bitrate_local_ps4() == tasa4
+            && s.bitrate_local_ps4() == tasa4;
+        let (res5, hevc, tasa5, res4, tasa4) = m.valores_fuera();
+        en_casa
+            && s.resolution_remote_ps5() == res5
+            && s.fps_remote_ps5() == FpsPreset::Fps60
+            && s.bitrate_remote_ps5() == tasa5
+            && codec_coincide(hevc, s.codec_remote_ps5())
+            && s.resolution_remote_ps4() == res4
+            && s.fps_remote_ps4() == FpsPreset::Fps60
+            && s.bitrate_remote_ps4() == tasa4
     })
 }
 
@@ -1038,6 +1074,14 @@ mod tests {
             assert_eq!(modo_actual(&s), Some(m));
         }
         s.set_fps_local_ps5(FpsPreset::Fps30);
+        assert_eq!(modo_actual(&s), None);
+        // Fuera de casa también: un paso más liviano, y cambiarlo a mano ya no es el modo.
+        aplicar_modo(&mut s, Modo::Equilibrado);
+        assert_eq!(s.resolution_remote_ps5(), ResolutionPreset::P720);
+        assert_eq!(s.fps_remote_ps5(), FpsPreset::Fps60);
+        aplicar_modo(&mut s, Modo::MenosRetraso);
+        assert_eq!(s.resolution_remote_ps5(), ResolutionPreset::P540);
+        s.set_resolution_remote_ps4(ResolutionPreset::P1080);
         assert_eq!(modo_actual(&s), None);
         let _ = std::fs::remove_dir_all(&base);
     }

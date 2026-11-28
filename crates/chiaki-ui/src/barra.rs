@@ -263,18 +263,6 @@ fn menu_perfiles(
                         .text_color(theme::text_primary())
                         .child(p.visible.clone()),
                 )
-                .when(p.con_pin, |el| {
-                    el.child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .text_size(px(theme::SIZE_CAPTION))
-                            .text_color(theme::warn())
-                            .child(icons::icon(icons::paths::LOCK, 12.0, theme::warn()))
-                            .child(t!("barra.con_pin")),
-                    )
-                })
                 .on_click(cx.listener(move |shell, _, _, cx| {
                     shell.menu_perfil = false;
                     crate::pages::quien_juega::desde_menu(shell, &perfil, cx);
