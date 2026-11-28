@@ -28,12 +28,11 @@ pub mod state;
 pub use state::shutdown;
 pub(crate) use state::{forward_psn_connect_state, forward_session_event, maybe_open_disconnect_dialog};
 
-use std::sync::Arc;
 
 use gpui::{
-    div, px, App, Bounds, Corners, Context, Element, ElementId, GlobalElementId,
+    div, px, App, Bounds, Context, Element, ElementId, GlobalElementId,
     InspectorElementId, InteractiveElement as _, IntoElement, KeyDownEvent, KeyUpEvent, LayoutId,
-    ParentElement as _, Pixels, Point, RenderImage, Size, StatefulInteractiveElement as _, Style,
+    ParentElement as _, Pixels, Point, Size, StatefulInteractiveElement as _, Style,
     Styled, Window,
 };
 
@@ -107,7 +106,8 @@ pub fn page(
     let image = if gpu_mode {
         None
     } else {
-        presenter.as_ref().and_then(|p| p.take_image(window))
+        // Extra (Linux): puede venir como superficie NV12 para la GPU en vez de imagen.
+        presenter.as_ref().and_then(|p| p.take_cuadro(window))
     };
 
     // -- Handler (jeweils kurz &mut cx) -------------------------------------
@@ -347,7 +347,7 @@ fn refocus(cx: &mut Context<AppShell>, window: &mut Window) {
 /// im Zoom-Modus wird statt der füllenden Skala die **Fit-Skala × Faktor**
 /// verwendet — dieselbe Mathe wie im GPU-Sink (`sys::draw_and_present`).
 struct VideoSurface {
-    image: Arc<RenderImage>,
+    image: chiaki_render::presenter::Cuadro,
     mode: ZoomMode,
     factor: f32,
 }
@@ -407,8 +407,8 @@ impl Element for VideoSurface {
         window: &mut Window,
         _cx: &mut App,
     ) {
-        let size = self.image.size(0);
-        let (iw, ih) = ((size.width.0 as f32).max(1.0), (size.height.0 as f32).max(1.0));
+        let (iw, ih) = self.image.tamano();
+        let (iw, ih) = (iw.max(1.0), ih.max(1.0));
         let (bw, bh) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
         let target = match self.mode {
             ZoomMode::Stretch => bounds,
@@ -435,6 +435,6 @@ impl Element for VideoSurface {
                 }
             }
         };
-        let _ = window.paint_image(target, Corners::default(), self.image.clone(), 0, false);
+        self.image.pintar(target, window);
     }
 }

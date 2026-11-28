@@ -1,4 +1,6 @@
 [workspace]
+# vendor/gpui es una dependencia parcheada, no un miembro.
+exclude = ["vendor"]
 resolver = "2"
 members = [
     "crates/chiaki-core",
@@ -98,6 +100,11 @@ gilrs = "0.11"
 hidapi = "2.6"
 vigem-client = "0.1"
 sysinfo = "0.32"
+
+# Extra (Linux): gpui 0.2.2 con un parche para dibujar el video dentro de su renderer (blade/Vulkan).
+# Ver docs/VIDEO-GPU-LINUX.md. Lo que cambia va tras cfg(target_os = "linux"): en Windows compila igual.
+[patch.crates-io]
+gpui = { path = "vendor/gpui" }
 
 [profile.release]
 opt-level = 3

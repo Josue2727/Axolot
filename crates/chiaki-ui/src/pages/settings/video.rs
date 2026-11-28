@@ -162,22 +162,32 @@ pub(crate) fn sections(
     // D3D11-Sink-Fenster (Zero-Copy), "cpu" den Kompatibilitäts-Pfad,
     // "auto" nur bei Zero-Copy-Kombination — wirksam beim nächsten
     // Session-Start.
-    let solo_win_video_output = rendering.filas(); // Extra (Linux): ver Section::solo_windows
     rendering.push(select_row(
         "video-output",
         t!("settings.video.video_output"),
-        Some(t!("settings.video.video_output_desc")),
+        // Extra (Linux): allí «GPU» es el renderer de gpui (Vulkan), no el sink de D3D11.
+        Some(if cfg!(windows) {
+            t!("settings.video.video_output_desc")
+        } else {
+            t!("settings.video.video_output_desc_linux")
+        }),
         "video output gpu cpu d3d11 zero copy sink salida",
         true,
         opts(&[
             ("auto", t!("settings.video.auto")),
-            ("gpu", t!("settings.video.video_output_gpu")),
+            (
+                "gpu",
+                if cfg!(windows) {
+                    t!("settings.video.video_output_gpu")
+                } else {
+                    t!("settings.video.video_output_gpu_linux")
+                },
+            ),
             ("cpu", t!("settings.video.video_output_cpu")),
         ]),
         &s.video_output(),
         |v, s| s.set_video_output(v),
     ));
-    rendering.solo_windows(solo_win_video_output);
     rendering.push(select_row(
         "video-hw-decoder",
         t!("settings.video.hw_decoder"),
