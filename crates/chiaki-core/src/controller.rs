@@ -296,8 +296,13 @@ impl ControllerState {
 }
 
 /// C: `MAX_ABS(a, b)` — `ABS(a) > ABS(b) ? a : b` (Vorzeichen des größeren Betrags gewinnt).
+///
+/// Con `unsigned_abs`: en C el `ABS` se hace en `int`, pero `i16::abs(-32768)` no cabe en
+/// `i16` (en release vuelve a dar -32768, que pierde contra 0). Con `abs`, una palanca a fondo
+/// a la izquierda o arriba (-32768, lo que da XInput) se combinaba como si estuviera en el
+/// centro y el personaje se frenaba justo al empujar del todo.
 fn max_abs(a: i16, b: i16) -> i16 {
-    if a.abs() > b.abs() {
+    if a.unsigned_abs() > b.unsigned_abs() {
         a
     } else {
         b
@@ -465,5 +470,23 @@ mod tests {
         assert_eq!(max_abs(-300, 200), -300);
         assert_eq!(max_abs(-300, -200), -300);
         assert_eq!(max_abs(0, 0), 0);
+    }
+
+    /// Palanca a fondo a la izquierda/arriba (-32768) frente a un mando quieto: tiene que ganar.
+    #[test]
+    fn max_abs_con_el_minimo_de_i16() {
+        assert_eq!(max_abs(i16::MIN, 0), i16::MIN);
+        assert_eq!(max_abs(0, i16::MIN), i16::MIN);
+        assert_eq!(max_abs(i16::MIN, i16::MAX), i16::MIN);
+        assert_eq!(max_abs(i16::MAX, -32000), i16::MAX);
+        let mut quieto = ControllerState::default();
+        let mut izquierda = ControllerState::default();
+        izquierda.left_x = i16::MIN;
+        izquierda.right_y = i16::MIN;
+        quieto.left_y = 0;
+        let out = ControllerState::or(&quieto, &izquierda);
+        assert_eq!((out.left_x, out.right_y), (i16::MIN, i16::MIN));
+        let out = ControllerState::or(&izquierda, &quieto);
+        assert_eq!((out.left_x, out.right_y), (i16::MIN, i16::MIN));
     }
 }

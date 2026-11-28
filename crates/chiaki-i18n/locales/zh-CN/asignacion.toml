@@ -1,0 +1,108 @@
+# “配置控制…”界面（设置 › 控制）。
+
+[asignacion]
+abrir = "配置控制…"
+abrir_desc = "为手柄或键盘的每个按键、摇杆和扳机分配功能，带实时预览和配置档"
+abrir_boton = "打开"
+titulo = "配置控制"
+subtitulo = "点击图上的某个部位或选择一行，然后按下你想用的按键。更改会立即保存。"
+cerrar = "关闭"
+dispositivo = "设备"
+teclado = "键盘"
+mando_sin_nombre = "手柄"
+sin_mandos = "没有连接手柄。连接一个手柄即可配置。"
+desconectado = "手柄已断开：现在显示键盘。"
+esperando = "等待中…"
+sin_asignar = "未分配"
+cancelar = "取消"
+error_guardar = "无法保存分配。"
+restablecer_pregunta = "将此设备恢复为出厂分配？"
+restablecido = "出厂分配"
+restablecer_mandos_desc = "移除所有手柄的自定义分配（键盘不变）"
+restablecer_mandos_hecho = "手柄分配已重置"
+segundo_plano_desc = "即使窗口在其他窗口后面，也继续把手柄输入发送到主机"
+por_posicion_desc = "正面按键按位置（下 = ✕）而不是按印的字母处理。只影响 A 在右边的手柄"
+vibrar = "测试震动"
+vibrando = "震动中…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "配置档"
+ninguno = "无配置档"
+nuevo = "新建"
+guardar = "保存"
+borrar = "删除"
+restablecer = "重置"
+modificado = "配置档有未保存的更改"
+sugerido = "配置档"
+nombre_titulo = "配置档名称"
+nombre_ayuda = "输入名称后按 Enter。用手柄时，按 ✕ 以建议的名称保存。"
+error_vacio = "请输入名称。"
+error_largo = "名称太长（最多 {n} 个字符）。"
+error_caracteres = "名称不能包含换行或控制字符。"
+error_repetido = "已经有同名的配置档。"
+guardado = "配置档已保存"
+creado = "已创建配置档“{nombre}”"
+borrado = "配置档已删除"
+cargado = "已载入配置档“{nombre}”"
+borrar_pregunta = "删除配置档“{nombre}”？当前分配不变。"
+
+[asignacion.grupo]
+botones = "按键"
+cruceta = "方向键"
+palancas = "摇杆"
+gatillos = "扳机和肩键"
+sistema = "系统"
+
+[asignacion.fuente]
+izq_arriba = "左摇杆 ↑"
+izq_abajo = "左摇杆 ↓"
+izq_izquierda = "左摇杆 ←"
+izq_derecha = "左摇杆 →"
+der_arriba = "右摇杆 ↑"
+der_abajo = "右摇杆 ↓"
+der_izquierda = "右摇杆 ←"
+der_derecha = "右摇杆 →"
+
+[asignacion.captura]
+titulo = "分配：{destino}"
+mando = "按下手柄上的按键，或移动摇杆或扳机。"
+teclado = "按下一个键。"
+palanca = "移动你想在这里使用的摇杆。"
+soltar = "松开即可分配 {entrada}。"
+cuenta = "{n} 秒"
+cancelar_teclado = "按 Esc 或点击外面：取消。"
+cancelar_mando = "在手柄上按下的会被分配。取消：按 Esc、点击外面，或等时间结束。"
+nada = "没有收到输入：没有更改。"
+
+[asignacion.conflicto]
+titulo = "{entrada} 已在使用"
+texto = "现在由 {otros} 使用。要用于 {destino} 吗？"
+intercambiar = "交换"
+intercambiar_ayuda = "交换：{otros} 改用 {entrada}。"
+mover = "只在这里使用"
+mover_ayuda = "只在这里使用：{otros} 变为未分配。"
+
+[asignacion.palancas]
+titulo = "摇杆"
+izquierda = "左摇杆"
+derecha = "右摇杆"
+zona = "死区"
+zona_general = "通用（{n} %）"
+porcentaje = "{n} %"
+recorrido = "行程"
+invertir = "上下反转"
+ayuda = "死区：中心附近被忽略的范围。行程：低于 100 % 更早达到最大值；高于则更平缓。按 Enter 恢复常用值。"
+
+[asignacion.vivo]
+teclado = "按下按键时，它对应的部位会亮起。"
+leyenda = "你按下的会亮起。摇杆上：灰色是实际位置，彩色是主机收到的值，标出的区域是死区。"
+
+[asignacion.ayuda]
+teclado = "键盘：↑ ↓ 或 Tab 移动 · Enter 分配 · Del 移除 · Esc 退出"
+mando = "手柄：方向键移动 · ✕ 分配 · 长按 ○ 退出"
+raton = "鼠标：点击分配 · 右键移除"

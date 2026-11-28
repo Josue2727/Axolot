@@ -89,60 +89,58 @@ pub(crate) fn sections(
     }
 
     let mut controller = Section::new(t!("settings.controls.section_controller"));
-    controller.push(inactive(action_row(
-        "controls-change-mapping",
-        t!("settings.controls.change_mapping"),
-        Some(t!("settings.controls.change_mapping_desc")),
-        "controller mapping sdl control asignacion asignación botones",
+    // Extra: la pantalla de asignación (`super::asignacion`).
+    controller.push(action_row(
+        "controls-open-mapping",
+        t!("asignacion.abrir"),
+        Some(t!("asignacion.abrir_desc")),
+        "controller mapping keyboard profiles deadzone control asignacion asignación botones perfiles teclado",
         true,
-        t!("settings.controls.start"),
+        t!("asignacion.abrir_boton"),
         false,
-        |_shell, cx| {
-            // TODO(konsolen-agent): `beginControllerMapping`-Flow gegen
-            // `backend.controllers()` verdrahten (Capture-Dialog folgt mit
-            // dem Controller-Agenten).
-            super::push_toast(
-                cx,
-                crate::components::ToastKind::Info,
-                t!("settings.controls.mapping_toast"),
-                t!("settings.controls.mapping_toast_msg"),
-            );
-        },
-    ), t!("settings.controls.mapping_reason")));
-    controller.push(inactive(action_row(
+        super::asignacion::abrir,
+    ));
+    controller.push(action_row(
         "controls-reset-mapping",
         t!("settings.controls.reset_mapping"),
-        Some(t!("settings.controls.reset_mapping_desc")),
+        Some(t!("asignacion.restablecer_mandos_desc")),
         "controller mapping reset default control restablecer asignacion asignación",
         true,
         t!("settings.controls.reset"),
-        false,
-        |_shell, cx| {
-            // TODO(konsolen-agent): wie oben — SDL-Mapping-Reset im Backend.
-            super::push_toast(
+        true,
+        |shell, cx| {
+            let kind = if super::asignacion::restablecer_mandos(&shell.backend) {
+                crate::components::ToastKind::Success
+            } else {
+                crate::components::ToastKind::Danger
+            };
+            shell.push_toast(
+                crate::components::ToastData::new(kind, t!("asignacion.restablecer_mandos_hecho")),
                 cx,
-                crate::components::ToastKind::Info,
-                t!("settings.controls.mapping_toast"),
-                t!("settings.controls.mapping_toast_msg"),
             );
         },
-    ), t!("settings.controls.mapping_reason")));
-    controller.push(inactive(toggle_row(
+    ));
+    controller.push(toggle_row(
         "controls-background-events",
         t!("settings.controls.background_events"),
-        Some(t!("settings.controls.background_events_desc")),
+        Some(t!("asignacion.segundo_plano_desc")),
         "background controller input segundo plano control",
         true,
         background_events,
-    ), t!("settings.controls.background_events_reason")));
-    controller.push(inactive(toggle_row(
+    ));
+    // Extra: vale en caliente (`chiaki_input::sdl::set_botones_por_posicion`).
+    controller.push(super::toggle_row_with(
         "controls-buttons-by-pos",
         t!("settings.controls.buttons_by_pos"),
-        Some(t!("settings.controls.buttons_by_pos_desc")),
-        "nintendo layout abxy botones posicion posición",
+        Some(t!("asignacion.por_posicion_desc")),
+        "layout abxy botones posicion posición letras",
         true,
         buttons_by_pos,
-    ), t!("settings.controls.buttons_by_pos_reason")));
+        |v, s| {
+            s.set_buttons_by_position(v);
+            chiaki_input::sdl::set_botones_por_posicion(v);
+        },
+    ));
     // chiaki-ng #894: hay juegos (GTA 6) que abren el mapa con solo apoyar el dedo.
     controller.push(toggle_row(
         "controls-touchpad-touch",

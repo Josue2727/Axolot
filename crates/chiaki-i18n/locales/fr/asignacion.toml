@@ -1,0 +1,108 @@
+# Écran « Configurer les commandes… » (Paramètres › Commandes).
+
+[asignacion]
+abrir = "Configurer les commandes…"
+abrir_desc = "Attribue chaque bouton, joystick et gâchette de la manette ou du clavier, avec un aperçu en direct et des profils"
+abrir_boton = "Ouvrir"
+titulo = "Configurer les commandes"
+subtitulo = "Clique sur une partie du dessin ou choisis une ligne, puis appuie sur ce que tu veux utiliser. Les changements sont enregistrés tout de suite."
+cerrar = "Fermer"
+dispositivo = "Appareil"
+teclado = "Clavier"
+mando_sin_nombre = "Manette"
+sin_mandos = "Aucune manette connectée. Branches-en une pour la configurer."
+desconectado = "La manette a été déconnectée : le clavier est affiché."
+esperando = "En attente…"
+sin_asignar = "Non attribué"
+cancelar = "Annuler"
+error_guardar = "Impossible d’enregistrer l’attribution."
+restablecer_pregunta = "Revenir à l’attribution d’usine de cet appareil ?"
+restablecido = "Attribution d’usine"
+restablecer_mandos_desc = "Retire l’attribution personnalisée de toutes les manettes (le clavier ne change pas)"
+restablecer_mandos_hecho = "Attribution des manettes réinitialisée"
+segundo_plano_desc = "Continue d’envoyer la manette à la console même si la fenêtre est derrière une autre"
+por_posicion_desc = "Les boutons de façade suivent leur position (en bas = ✕) et non la lettre imprimée. Ne change quelque chose que sur les manettes avec A à droite"
+vibrar = "Tester la vibration"
+vibrando = "Vibration…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profil"
+ninguno = "Aucun profil"
+nuevo = "Nouveau"
+guardar = "Enregistrer"
+borrar = "Supprimer"
+restablecer = "Réinitialiser"
+modificado = "Le profil a des changements non enregistrés"
+sugerido = "Profil"
+nombre_titulo = "Nom du profil"
+nombre_ayuda = "Tape un nom puis appuie sur Entrée. Avec la manette, ✕ l’enregistre avec le nom proposé."
+error_vacio = "Tape un nom."
+error_largo = "Le nom est trop long ({n} caractères au maximum)."
+error_caracteres = "Le nom ne peut pas contenir de retours à la ligne ni de caractères de contrôle."
+error_repetido = "Un profil porte déjà ce nom."
+guardado = "Profil enregistré"
+creado = "Profil « {nombre} » créé"
+borrado = "Profil supprimé"
+cargado = "Profil « {nombre} » chargé"
+borrar_pregunta = "Supprimer le profil « {nombre} » ? L’attribution actuelle ne change pas."
+
+[asignacion.grupo]
+botones = "Boutons"
+cruceta = "Croix directionnelle"
+palancas = "Joysticks"
+gatillos = "Gâchettes et boutons de tranche"
+sistema = "Système"
+
+[asignacion.fuente]
+izq_arriba = "Joystick gauche ↑"
+izq_abajo = "Joystick gauche ↓"
+izq_izquierda = "Joystick gauche ←"
+izq_derecha = "Joystick gauche →"
+der_arriba = "Joystick droit ↑"
+der_abajo = "Joystick droit ↓"
+der_izquierda = "Joystick droit ←"
+der_derecha = "Joystick droit →"
+
+[asignacion.captura]
+titulo = "Attribuer : {destino}"
+mando = "Appuie sur un bouton ou bouge un joystick ou une gâchette de la manette."
+teclado = "Appuie sur une touche."
+palanca = "Bouge le joystick que tu veux utiliser ici."
+soltar = "Relâche pour attribuer {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Échap ou un clic à côté : annuler."
+cancelar_mando = "Ce que tu appuies sur la manette est attribué. Pour annuler : Échap, un clic à côté ou attends la fin du temps."
+nada = "Rien reçu : rien n’a changé."
+
+[asignacion.conflicto]
+titulo = "{entrada} est déjà utilisé"
+texto = "{otros} l’utilise en ce moment. L’utiliser pour {destino} ?"
+intercambiar = "Échanger"
+intercambiar_ayuda = "Échanger : {otros} reçoit {entrada}."
+mover = "L’utiliser seulement ici"
+mover_ayuda = "L’utiliser seulement ici : {otros} reste sans attribution."
+
+[asignacion.palancas]
+titulo = "Joysticks"
+izquierda = "Joystick gauche"
+derecha = "Joystick droit"
+zona = "Zone morte"
+zona_general = "générale ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Course"
+invertir = "Inverser haut et bas"
+ayuda = "Zone morte : ce qui est ignoré autour du centre. Course : sous 100 %, le maximum arrive plus tôt ; au-dessus, c’est plus doux. Entrée remet la valeur habituelle."
+
+[asignacion.vivo]
+teclado = "Ce que donne chaque touche s’allume quand tu appuies."
+leyenda = "Ce que tu appuies s’allume. Sur les joysticks : gris, la position ; en couleur, ce que reçoit la console ; la zone marquée est la zone morte."
+
+[asignacion.ayuda]
+teclado = "Clavier : ↑ ↓ ou Tab pour bouger · Entrée attribue · Suppr retire · Échap quitte"
+mando = "Manette : croix pour bouger · ✕ attribue · maintiens ○ pour quitter"
+raton = "Souris : clic attribue · clic droit retire"
