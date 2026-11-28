@@ -32,7 +32,7 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetWindowDisplayAffinity,
-    HTTRANSPARENT, IsIconic, RegisterClassExW, SW_HIDE, SW_SHOWNOACTIVATE,
+    HTTRANSPARENT, IsIconic, IsWindow, RegisterClassExW, SW_HIDE, SW_SHOWNOACTIVATE,
     SetWindowDisplayAffinity, ShowWindow, ULW_ALPHA, UpdateLayeredWindow, WDA_EXCLUDEFROMCAPTURE,
     WDA_MONITOR, WM_NCHITTEST, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     WS_EX_TRANSPARENT, WS_POPUP,
@@ -415,6 +415,14 @@ impl Lienzo {
             &p.gris,
         );
         let mut icono = [0u16; 2];
+        // Botón ✕ (cierra el menú, igual que Tab, Esc, B o el clic derecho).
+        self.redondeado(rect(d.cerrar, e), 10.0 * e, &p.aviso);
+        self.texto_utf16(
+            menu::icono::CERRAR.encode_utf16(&mut icono),
+            &f.icono,
+            rect(d.cerrar, e),
+            &p.blanco,
+        );
         for (i, (fila, r)) in filas.iter().zip(&d.filas).enumerate() {
             let elegida = i == sel;
             if elegida {
@@ -637,6 +645,14 @@ impl Capa {
 
     /// Muestra el contenido (o esconde la capa si no hay nada). Solo redibuja si cambió algo.
     pub fn mostrar(&mut self, c: &Contenido) -> Result<()> {
+        // Cerrando el visor: su ventana (y con ella esta, que es suya) ya no existe. No es un
+        // fallo de la capa (salía «private overlay failed» en el log al cerrar).
+        // SAFETY: solo consulta si el handle sigue siendo una ventana.
+        if !unsafe { IsWindow(Some(self.dueno)) }.as_bool() {
+            self.visible = false;
+            self.ultimo = None;
+            return Ok(());
+        }
         // SAFETY: consultas sobre la ventana del visor.
         let (origen, w, h, minimizada) = unsafe {
             let mut r = RECT::default();

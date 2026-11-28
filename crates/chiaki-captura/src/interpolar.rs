@@ -9,18 +9,25 @@
 //! Las imágenes repetidas (juegos a 30 fps por una capturadora a 60) se quitan antes
 //! ([`fluidez::repetido`]). El retraso extra es medio fotograma más ~2 ms de GPU. Solo en GPUs
 //! AMD con el driver Adrenalin (amfrt64.dll); en las demás [`Fluidez::nueva`] lo explica.
+//!
+//! Las intermedias solo se muestran si caben en el monitor ([`chiaki_amf::ritmo::cabe`]: a
+//! 60 fps hacen falta ~108 Hz). Si no, se ve el video normal y el menú dice «Faltan Hz».
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
 use windows::Win32::Graphics::Direct3D11::ID3D11ShaderResourceView;
+use windows::Win32::Graphics::Gdi::{
+    DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW, GetMonitorInfoW, HMONITOR,
+    MONITOR_DEFAULTTONEAREST, MONITORINFO, MONITORINFOEXW, MonitorFromWindow,
+};
 use windows::Win32::System::Threading::{
     CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CreateWaitableTimerExW, SetWaitableTimer,
     TIMER_ALL_ACCESS,
 };
-use windows::core::Interface;
+use windows::core::{Interface, PCWSTR};
 
 use crate::Fotograma;
 use crate::fluidez::{Paso, Ritmo, muestra, repetido};
@@ -77,6 +84,47 @@ pub struct Fluidez {
     /// La primera vez el driver tarda ~8 s en compilar los shaders de FRC: se hace en otro
     /// hilo y, mientras, se ve el video normal (sin congelar la imagen).
     preparado: Arc<AtomicBool>,
+    /// Hz del monitor del visor (ver [`Fluidez::monitor`]).
+    hz: Option<u32>,
+    /// Monitor y cuándo se miraron sus Hz.
+    visto: Option<(isize, Instant)>,
+    /// Las intermedias no caben en el monitor: se ve el video normal (el menú lo dice).
+    pub sin_margen: bool,
+}
+
+/// Cada cuánto se vuelven a mirar los Hz del monitor.
+const REPASO_HZ: Duration = Duration::from_secs(2);
+
+/// Hz del modo actual de un monitor (`None` si Windows no lo dice).
+fn hz_de(mon: HMONITOR) -> Option<u32> {
+    // SAFETY: estructuras propias con su tamaño puesto; el nombre del dispositivo termina en 0.
+    unsafe {
+        let mut info = MONITORINFOEXW::default();
+        info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+        if !GetMonitorInfoW(
+            mon,
+            (&mut info as *mut MONITORINFOEXW).cast::<MONITORINFO>(),
+        )
+        .as_bool()
+        {
+            return None;
+        }
+        let mut modo = DEVMODEW {
+            dmSize: std::mem::size_of::<DEVMODEW>() as u16,
+            ..Default::default()
+        };
+        if !EnumDisplaySettingsW(
+            PCWSTR(info.szDevice.as_ptr()),
+            ENUM_CURRENT_SETTINGS,
+            &mut modo,
+        )
+        .as_bool()
+        {
+            return None;
+        }
+        // 0 y 1 significan «el predeterminado del hardware».
+        (modo.dmDisplayFrequency > 1).then_some(modo.dmDisplayFrequency)
+    }
 }
 
 /// Crea un FRC de usar y tirar en otro dispositivo para que el driver deje los shaders en su
@@ -95,7 +143,10 @@ fn calentar(listo: Arc<AtomicBool>, tam: (u32, u32)) {
                     .map_err(|e| e.to_string())
             });
             match r {
-                Ok(()) => tracing::info!("capture: AMD frame interpolation prepared in {:.1?}", t0.elapsed()),
+                Ok(()) => tracing::info!(
+                    "capture: AMD frame interpolation prepared in {:.1?}",
+                    t0.elapsed()
+                ),
                 Err(e) => tracing::warn!("capture: could not prepare AMD frame interpolation: {e}"),
             }
             listo.store(true, Ordering::Release);
@@ -133,7 +184,30 @@ impl Fluidez {
                 calentar(listo.clone(), gpu.tam_video().unwrap_or((1920, 1080)));
                 listo
             },
+            hz: None,
+            visto: None,
+            sin_margen: false,
         })
+    }
+
+    /// Mira los Hz del monitor donde está la ventana del visor (cada [`REPASO_HZ`] o al
+    /// cambiar de monitor).
+    pub fn monitor(&mut self, hwnd: HWND) {
+        // SAFETY: MonitorFromWindow acepta cualquier HWND (con uno inválido da el más cercano).
+        let mon = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+        let m = mon.0 as isize;
+        if self
+            .visto
+            .is_some_and(|(v, t)| v == m && t.elapsed() < REPASO_HZ)
+        {
+            return;
+        }
+        let hz = hz_de(mon);
+        if hz != self.hz {
+            tracing::info!("capture: monitor refresh rate {hz:?} Hz");
+        }
+        self.hz = hz;
+        self.visto = Some((m, Instant::now()));
     }
 
     /// Fotograma nuevo, ya subido a la GPU. Deja en `gpu.fuente_rgb` lo que hay que mostrar
@@ -187,28 +261,55 @@ impl Fluidez {
         if paso == Paso::Reinicio {
             frc.reiniciar();
         }
-        // SAFETY: textura BGRA del mismo dispositivo, del tamaño de FRC; mismo hilo.
-        if let Err(e) = unsafe { frc.enviar(tex.as_raw()) } {
-            tracing::warn!("capture: FRC rejected the frame: {e}");
-            self.detalle = Some(format!("Frc::enviar: {e}"));
-            self.fallo = Some(chiaki_i18n::t!("capture.fluidez.fallo").to_owned());
-            return true;
-        }
-        let Paso::Interpolar { mitad } = paso else {
-            return true;
-        };
-        match frc.intermedio() {
-            Ok(Some(t)) => {
-                // SAFETY: textura viva mientras `t`; se copia a una propia antes de soltarla.
-                if let Some(v) = unsafe { gpu.copiar_raw(t.as_raw()) } {
-                    gpu.fuente_rgb = Some(v);
-                    self.intermedias += 1;
-                    self.pendiente = Some((Instant::now() + mitad, real));
+        // SAFETY: textura BGRA del mismo dispositivo, del tamaño de FRC, ya sin enlazar como
+        // destino (ver `Gpu::a_rgb`); mismo hilo.
+        let enviado = unsafe { frc.enviar(tex.as_raw()) };
+        // Se recoge siempre la salida (si no, la cola de AMF se llena).
+        let salida = enviado.and_then(|()| frc.intermedio());
+        match (salida, paso) {
+            (Err(e), _) => {
+                tracing::warn!("capture: FRC failed: {e}");
+                self.detalle = Some(format!("Frc: {e}"));
+                self.fallo = Some(chiaki_i18n::t!("capture.fluidez.fallo").to_owned());
+            }
+            (Ok(Some(t)), Paso::Interpolar { mitad }) => {
+                // FRC sigue recibiendo todo (así vuelve al instante si cambia de monitor), pero
+                // sin Hz de sobra se muestra solo el real.
+                let cabe = chiaki_amf::ritmo::cabe(self.hz, self.ritmo.fps());
+                if cabe == self.sin_margen {
+                    tracing::info!(
+                        "capture: AMD frame interpolation {} ({:?} Hz, {:.0?} fps)",
+                        if cabe {
+                            "shown"
+                        } else {
+                            "paused: monitor Hz too low"
+                        },
+                        self.hz,
+                        self.ritmo.fps()
+                    );
+                }
+                self.sin_margen = !cabe;
+                // Sin lugar, queda solo el real (ya está en `gpu.fuente_rgb`).
+                if cabe {
+                    // SAFETY: textura viva mientras `t`; se copia a una propia antes de soltarla.
+                    match unsafe { gpu.copiar_raw(t.as_raw()) } {
+                        Some(v) => {
+                            gpu.fuente_rgb = Some(v);
+                            self.intermedias += 1;
+                            self.pendiente = Some((Instant::now() + mitad, real));
+                        }
+                        None => tracing::debug!(
+                            "capture: FRC output does not match the video size or format"
+                        ),
+                    }
                 }
             }
-            Ok(None) => {}
-            Err(e) => tracing::debug!("capture: no intermediate frame: {e}"),
+            _ => {}
         }
+        // AMF deja su estado (shaders y enlaces de cómputo) en el contexto inmediato; cada
+        // pasada del visor pone el suyo desde cero.
+        // SAFETY: contexto inmediato del visor, en su hilo.
+        unsafe { gpu.ctx.ClearState() };
         true
     }
 
@@ -239,6 +340,15 @@ impl Fluidez {
         self.ritmo.reiniciar();
         self.previa.clear();
         self.pendiente = None;
+    }
+}
+
+impl Drop for Fluidez {
+    fn drop(&mut self) {
+        tracing::info!(
+            "capture: AMD frame interpolation off after {} intermediate frames",
+            self.intermedias
+        );
     }
 }
 
@@ -326,5 +436,204 @@ mod tests {
             tiempos[tiempos.len() - 1],
             fl.intermedias
         );
+    }
+
+    /// Lee la imagen BGRA de una vista y devuelve (luma media, centro de la barra clara en x).
+    fn medir(gpu: &Gpu, vista: &ID3D11ShaderResourceView) -> (f32, Option<f32>) {
+        use windows::Win32::Graphics::Direct3D11::{
+            D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_TEXTURE2D_DESC,
+            D3D11_USAGE_STAGING, ID3D11Resource, ID3D11Texture2D,
+        };
+        // SAFETY: recursos de prueba del mismo dispositivo; lectura dentro del mapeo.
+        unsafe {
+            let recurso: ID3D11Resource = vista.GetResource().unwrap();
+            let tex: ID3D11Texture2D = recurso.cast().unwrap();
+            let mut d = D3D11_TEXTURE2D_DESC::default();
+            tex.GetDesc(&mut d);
+            let desc = D3D11_TEXTURE2D_DESC {
+                Usage: D3D11_USAGE_STAGING,
+                BindFlags: 0,
+                CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+                MiscFlags: 0,
+                ..d
+            };
+            let mut copia = None;
+            gpu.disp
+                .CreateTexture2D(&desc, None, Some(&mut copia))
+                .unwrap();
+            let copia = copia.unwrap();
+            gpu.ctx.CopyResource(&copia, &tex);
+            let mut m = D3D11_MAPPED_SUBRESOURCE::default();
+            gpu.ctx
+                .Map(&copia, 0, D3D11_MAP_READ, 0, Some(&mut m))
+                .unwrap();
+            // Fila del medio: luma media de toda la imagen (cada 8 filas) y centro de la barra.
+            let (w, h) = (d.Width as usize, d.Height as usize);
+            let px = |x: usize, y: usize| {
+                let p = m.pData.cast::<u8>().add(y * m.RowPitch as usize + x * 4);
+                // BGRA → verde como luma aproximada (la imagen es gris).
+                f32::from(*p.add(1))
+            };
+            let mut suma = 0.0;
+            let mut n = 0.0;
+            for y in (0..h).step_by(8) {
+                for x in (0..w).step_by(8) {
+                    suma += px(x, y);
+                    n += 1.0;
+                }
+            }
+            let (mut sx, mut cuenta) = (0.0, 0.0);
+            for x in 0..w {
+                if px(x, h / 2) > 140.0 {
+                    sx += x as f32;
+                    cuenta += 1.0;
+                }
+            }
+            gpu.ctx.Unmap(&copia, 0);
+            (suma / n, (cuenta > 0.0).then(|| sx / cuenta))
+        }
+    }
+
+    /// Lo que se muestra con la fluidez nunca sale negro: ni la intermedia ni el real, con una
+    /// capturadora a 60 y un juego a 30 (cada imagen dos veces) y a 60 de verdad, con un corte en
+    /// medio. La barra de la intermedia queda entre la del anterior y la del nuevo.
+    /// `cargo test -p chiaki-captura nunca_negro -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn nunca_negro_en_la_gpu() {
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        let mut fl = match Fluidez::nueva(&gpu) {
+            Ok(f) => f,
+            Err(e) => {
+                eprintln!("sin AMD en el adaptador por defecto: {e}");
+                return;
+            }
+        };
+        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        let espera = Instant::now();
+        while !fl.preparado.load(Ordering::Acquire) {
+            assert!(espera.elapsed() < Duration::from_secs(30), "no se preparó");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // Fondo 60 en YUY2 limitado ≈ 50 en RGB; la barra 220 ≈ 237.
+        let t0 = Instant::now();
+        let mut seq = 0u64;
+        let mut x_prev: Option<usize> = None;
+        let (mut medidas, mut malas) = (0, Vec::new());
+        // (fotogramas, ms entre llegadas de la capturadora, repeticiones de cada imagen, corte antes)
+        let tramos = [
+            (16u64, 16u64, 2u64, false),
+            (16, 16, 1, false),
+            (10, 16, 2, true),
+        ];
+        let mut ms = 0u64;
+        let mut x = 100usize;
+        for (n, paso_ms, rep, corte) in tramos {
+            if corte {
+                ms += 500;
+                x_prev = None;
+            }
+            for _ in 0..n {
+                x += 24;
+                for r in 0..rep {
+                    seq += 1;
+                    let f = barra(x, seq, t0 + Duration::from_millis(ms));
+                    ms += paso_ms;
+                    gpu.subir(&f).unwrap();
+                    let nuevo = fl.llega(&mut gpu, &f, mat);
+                    assert_eq!(nuevo, r == 0, "fotograma {seq}");
+                    if !nuevo {
+                        continue;
+                    }
+                    assert!(fl.fallo.is_none(), "{:?}", fl.detalle);
+                    let vista = gpu.fuente_rgb.clone().expect("algo que mostrar");
+                    let (luma, centro) = medir(&gpu, &vista);
+                    medidas += 1;
+                    let intermedia = fl.proximo().is_some();
+                    if luma < 30.0 || centro.is_none() {
+                        malas.push(format!(
+                            "seq {seq}: luma {luma:.0}, barra {centro:?}, intermedia {intermedia}"
+                        ));
+                    } else if let (true, Some(c), Some(xp)) = (intermedia, centro, x_prev) {
+                        // Centro de la barra (120 px de ancho): entre el anterior y el nuevo.
+                        let (a, b) = (xp as f32 + 60.0, x as f32 + 60.0);
+                        if !(a - 4.0..=b + 4.0).contains(&c) {
+                            malas.push(format!("seq {seq}: intermedia en {c:.0}, entre {a} y {b}"));
+                        }
+                    }
+                    // El real, a su hora.
+                    if let Some(p) = fl.proximo() {
+                        assert!(fl.toca(&mut gpu, p));
+                        let (luma, centro) = medir(&gpu, gpu.fuente_rgb.as_ref().unwrap());
+                        medidas += 1;
+                        let esperado = x as f32 + 60.0;
+                        if luma < 30.0 || centro.is_none_or(|c| (c - esperado).abs() > 2.0) {
+                            malas.push(format!(
+                                "seq {seq} (real): luma {luma:.0}, barra {centro:?}, esperado {esperado}"
+                            ));
+                        }
+                    }
+                    x_prev = Some(x);
+                }
+            }
+        }
+        eprintln!(
+            "medidas {medidas}, intermedias {}, malas {}",
+            fl.intermedias,
+            malas.len()
+        );
+        assert!(fl.intermedias >= 25, "intermedias: {}", fl.intermedias);
+        assert!(malas.is_empty(), "{malas:#?}");
+    }
+
+    /// Con 60 fps distintos en un monitor de 60 Hz no caben las intermedias: solo los reales
+    /// (nunca negros) y `sin_margen`. A 165 Hz vuelven solas.
+    /// `cargo test -p chiaki-captura sin_hz -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn sin_hz_de_sobra_solo_los_reales() {
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        let mut fl = match Fluidez::nueva(&gpu) {
+            Ok(f) => f,
+            Err(e) => {
+                eprintln!("sin AMD en el adaptador por defecto: {e}");
+                return;
+            }
+        };
+        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        let espera = Instant::now();
+        while !fl.preparado.load(Ordering::Acquire) {
+            assert!(espera.elapsed() < Duration::from_secs(30), "no se preparó");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let t0 = Instant::now();
+        let enviar = |fl: &mut Fluidez, gpu: &mut Gpu, i: u64| {
+            let x = 100 + 24 * i as usize;
+            let f = barra(x, i, t0 + Duration::from_millis(16 * i));
+            gpu.subir(&f).unwrap();
+            assert!(fl.llega(gpu, &f, mat));
+            assert!(fl.fallo.is_none(), "{:?}", fl.detalle);
+            x
+        };
+        fl.hz = Some(60);
+        for i in 0..20 {
+            let x = enviar(&mut fl, &mut gpu, i);
+            assert!(fl.proximo().is_none(), "sin intermedia pendiente ({i})");
+            let (luma, centro) = medir(&gpu, gpu.fuente_rgb.as_ref().unwrap());
+            let esperado = x as f32 + 60.0;
+            assert!(luma > 30.0, "negro en {i}");
+            assert!(
+                centro.is_some_and(|c| (c - esperado).abs() <= 2.0),
+                "{i}: {centro:?}"
+            );
+        }
+        assert!(fl.sin_margen);
+        assert_eq!(fl.intermedias, 0);
+        fl.hz = Some(165);
+        for i in 20..30 {
+            enviar(&mut fl, &mut gpu, i);
+        }
+        assert!(!fl.sin_margen);
+        assert!(fl.intermedias >= 8, "intermedias: {}", fl.intermedias);
     }
 }

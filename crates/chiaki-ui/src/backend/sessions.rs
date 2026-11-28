@@ -399,6 +399,14 @@ impl MediaSettings {
     }
 }
 
+/// Extra (Linux): ¿el video se dibuja en la GPU? Sí, salvo `settings/video_output = cpu` o la
+/// variable `AXOLOT_VIDEO=cpu`. Fuera de Linux siempre `false` (allí decide el sink de D3D11).
+pub fn video_por_gpu(video_output: &str) -> bool {
+    cfg!(target_os = "linux")
+        && !video_output.trim().eq_ignore_ascii_case("cpu")
+        && !std::env::var("AXOLOT_VIDEO").is_ok_and(|v| v.eq_ignore_ascii_case("cpu"))
+}
+
 /// `settings/hw_decoder`-String → [`HwBackend`] (Werte wie der C-Client:
 /// "auto"|"none"|"cuda"|"d3d11va"|"vulkan"; alles andere → Auto).
 pub fn hw_backend_from_setting(value: &str) -> HwBackend {
@@ -975,6 +983,9 @@ impl SessionManager {
 
         let session_id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let settings = lock(self.settings.lock());
+        // Extra (Linux): el video se dibuja en la GPU salvo que Ajustes → Video → Salida de video
+        // diga «CPU» (o AXOLOT_VIDEO=cpu, para diagnosticar). En Windows es siempre `false`.
+        let video_por_gpu = video_por_gpu(&settings.video_output());
 
         // PSN-Pfad (C++ PsnConnectionWorker::ConnectPsnConnection im
         // psn_connection_thread): Holepunch-Sequenz VOR dem Session-Start —
@@ -1152,8 +1163,11 @@ impl SessionManager {
         );
 
         // Presenter mit Stream-Auflösung (VSR-Skalierung macht der Decode-Pfad).
-        let presenter =
-            VideoPresenter::new(connect_info.video_profile.width, connect_info.video_profile.height);
+        let presenter = VideoPresenter::new_con(
+            connect_info.video_profile.width,
+            connect_info.video_profile.height,
+            video_por_gpu,
+        );
         let telemetry = StreamTelemetry::new();
         telemetry.vsr_scale.store(media.nv_vsr_scale, Ordering::Relaxed);
         let (media_tx, media_rx) = std::sync::mpsc::channel::<MediaCmd>();
@@ -2640,7 +2654,9 @@ struct MediaTimings {
                         .media_frame_us
                         .store(media_frame_ema_us.min(u32::MAX as u64) as u32, Ordering::Relaxed);
                 }
-                if t.frames % 300 == 0 {
+                // Extra: solo cuando este pase sumó el fotograma 300, 600…; con 0 fotogramas
+                // (antes del primer cuadro clave) se cumplía en cada pase y llenaba el log.
+                if t.frames > frames_before && t.frames % 300 == 0 {
                     let n = t.frames.max(1) as f64;
                     let snap = session.presenter.stats();
                     let slot_dropped = session.shared_video_slot().dropped();

@@ -738,6 +738,7 @@ fn carpeta_grabaciones(grabar: Option<&Grabacion>) -> std::path::PathBuf {
 fn texto_fluidez(activa: bool, f: Option<&Fluidez>, no: Option<&str>) -> String {
     match (activa, f, no) {
         (_, _, Some(_)) => t!("capture.fluidez.no_disponible").to_owned(),
+        (true, Some(f), None) if f.sin_margen => t!("stream.menu.no_headroom").to_owned(),
         (true, Some(f), None) => match f.fps() {
             Some(fps) => {
                 let de = fps.round() as u32;
@@ -1159,18 +1160,22 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 }
                 Evento::Raton { x, y, boton } => {
                     let (w, h) = (pantalla.tam.0 as f32, pantalla.tam.1 as f32);
-                    let fila = menu::fila_en(w, h, filas.len(), x as f32, y as f32);
+                    let bajo = menu::bajo_raton(w, h, filas.len(), x as f32, y as f32);
                     match boton {
                         Some(Boton::Derecho) => teclas_menu.push(TeclaMenu::Alternar),
-                        Some(Boton::Izquierdo) if menu_rapido.abierto => match fila {
-                            Some(i) => {
+                        // Un clic en una opción la usa y el menú sigue abierto; lo cierra su ✕
+                        // (también desde la página del clip). Fuera del panel no hace nada: así
+                        // no desaparece por un clic de más.
+                        Some(Boton::Izquierdo) if menu_rapido.abierto => match bajo {
+                            menu::BajoRaton::Fila(i) => {
                                 menu_rapido.sel = i;
                                 acciones.push((filas[i].accion, true));
                             }
-                            None => teclas_menu.push(TeclaMenu::Cerrar),
+                            menu::BajoRaton::Cerrar => menu_rapido.cerrar(),
+                            menu::BajoRaton::Panel | menu::BajoRaton::Fuera => {}
                         },
                         None if menu_rapido.abierto => {
-                            if let Some(i) = fila {
+                            if let menu::BajoRaton::Fila(i) = bajo {
                                 menu_rapido.sel = i;
                             }
                         }
@@ -1223,9 +1228,6 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         if confirmar_directo.is_some_and(|t| t.elapsed() < CONFIRMAR_DIRECTO) {
                             confirmar_directo = None;
                             g.alternar_directo();
-                            if desde_menu {
-                                menu_rapido.cerrar();
-                            }
                             toast = Some(
                                 if en_marcha {
                                     t!("capture.aviso.directo_parando")
@@ -1438,7 +1440,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     let _ = unsafe { DestroyWindow(hwnd) };
                 }
             }
-            // Elegido en el menú (clic, Enter o ✕): se cierra para seguir jugando.
+            // Elegido en el menú (clic, Enter o ✕): casi todo deja el menú abierto (ver
+            // `menu::cierra_al_elegir`); se cierra con Tab, Esc, B, clic derecho o su botón ✕.
             if desde_menu && menu_rapido.abierto && menu::cierra_al_elegir(accion) {
                 menu_rapido.cerrar();
             }
@@ -1484,6 +1487,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 let nuevo = match fluidez.as_mut() {
                     Some(fl) => {
                         let (m, r) = COLORES[cfg.color];
+                        fl.monitor(hwnd);
                         let p = fl.llega(&mut pantalla.gpu, &f, formato::yuv_a_rgb(m, r));
                         if let (Some(t), Some(k)) = (fl.proximo(), temporizador.as_ref()) {
                             k.armar(t.saturating_duration_since(Instant::now()));

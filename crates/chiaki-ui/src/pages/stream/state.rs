@@ -538,7 +538,13 @@ impl StreamUiState {
     /// synthetisches NV12-Testpattern + Fake-Telemetrie (siehe fake.rs).
     fn start_fake(&mut self) {
         tracing::info!("Stream FAKE mode active (CHIAKI_UI_FAKE_STREAM) — no real connection");
-        let presenter = VideoPresenter::new(fake::WIDTH, fake::HEIGHT);
+        // Extra (Linux): el patrón de prueba va por el mismo camino de GPU que el stream de
+        // verdad (AXOLOT_VIDEO=cpu lo manda por la CPU para comparar).
+        let presenter = VideoPresenter::new_con(
+            fake::WIDTH,
+            fake::HEIGHT,
+            crate::backend::sessions::video_por_gpu("auto"),
+        );
         let telemetry = StreamTelemetry::new();
         let stop = Arc::new(AtomicBool::new(false));
         let connected = Arc::new(AtomicBool::new(false));
