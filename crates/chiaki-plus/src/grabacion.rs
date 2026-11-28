@@ -1483,8 +1483,7 @@ fn colocar_clip(p: PathBuf, destino: Option<&std::path::Path>, avisar: &Sender<A
                         "plus.recording.clip_move_failed",
                         folder = carpeta.display(),
                         path = p.display()
-                    )
-                    .into(),
+                    ),
                     error: true,
                 });
             }
