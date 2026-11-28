@@ -255,10 +255,8 @@ pub fn idioma_automatico() -> &'static str {
 /// Lleva la nitidez al render (vale en caliente, también desde Ajustes).
 pub fn aplicar_nitidez(s: &chiaki_settings::Settings) {
     let f = fuerza_nitidez(s);
-    // Linux: el presenter de gpui todavía no aplica estos ajustes.
-    #[cfg(not(windows))]
-    let _ = f;
-    #[cfg(windows)]
+    // En Windows los aplica el sink de D3D11; en Linux, el sombreador de superficies de gpui
+    // (mismos valores: ver chiaki_render::presenter::color_actual).
     {
         chiaki_render::gpu_sink::sys::set_nitidez(f);
         chiaki_render::gpu_sink::sys::set_tearing(s.plus_tearing());
