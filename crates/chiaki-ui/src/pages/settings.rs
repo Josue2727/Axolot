@@ -22,6 +22,8 @@
 //! Display-/Placebo-Feintuning-Rows die v1-Dialoge `DisplaySettingsDialog.qml`
 //! / `PlaceboSettingsDialog.qml`).
 
+// Extra: «Configurar controles…» (Ajustes › Control), pantalla propia.
+pub(crate) mod asignacion;
 mod audio;
 mod consoles;
 mod controls;
@@ -227,6 +229,9 @@ pub(crate) fn commit_setting_and_state(
 }
 
 /// Toast aus einem Komponenten-Callback heraus.
+// Extra: sin uso desde que Control abre «Configurar controles…» (desde una fila de acción hay
+// que usar `shell.push_toast`: esto vuelve a entrar en el shell).
+#[allow(dead_code)]
 pub(crate) fn push_toast(
     cx: &mut App,
     kind: ToastKind,
@@ -1036,6 +1041,10 @@ fn build_children(
     // Key-Capture-Overlay (Controls → Key Mapping).
     if let Some(button) = key_capture {
         children.push(key_capture_overlay(button, window, cx).into_any_element());
+    }
+    // Extra: «Configurar controles…», encima de todo lo de Ajustes.
+    if let Some(capa) = asignacion::capa(shell, window, cx) {
+        children.push(capa);
     }
 
     children
