@@ -78,28 +78,7 @@ pub(crate) fn sections(
             true,
             t!("settings.psn.sign_out"),
             true,
-            |shell, cx| {
-                // Sign-out: alle vier PSN-Werte löschen (wie das C++ im
-                // Logout-Pfad) und die Status-Row per Toast-Notify auffrischen.
-                let settings = shell.backend.settings().clone();
-                let result = settings.lock().unwrap_or_else(|e| e.into_inner()).update(|s| {
-                    s.set_psn_refresh_token(String::new());
-                    s.set_psn_auth_token(String::new());
-                    s.set_psn_auth_token_expiry(String::new());
-                    s.set_psn_account_id(String::new());
-                });
-                if let Err(err) = result {
-                    tracing::warn!("Could not save PSN sign-out: {err}");
-                }
-                shell.push_toast(
-                    crate::components::ToastData::new(
-                        crate::components::ToastKind::Info,
-                        t!("settings.psn.signed_out"),
-                    )
-                    .message(t!("settings.psn.token_cleared")),
-                    cx,
-                );
-            },
+            cerrar_sesion,
         ));
     } else {
         account_section.push(action_row(
@@ -210,4 +189,27 @@ fn info_row_status(connected: bool, expiry: String, account: String) -> super::S
             )
             .into_any_element(),
     )
+}
+
+/// Sign-out: alle vier PSN-Werte löschen (wie das C++ im Logout-Pfad) und die Status-Row
+/// per Toast-Notify auffrischen. Extra: también lo usa la tarjeta de Ajustes › Cuentas.
+pub(crate) fn cerrar_sesion(shell: &mut AppShell, cx: &mut gpui::Context<AppShell>) {
+    let settings = shell.backend.settings().clone();
+    let result = settings.lock().unwrap_or_else(|e| e.into_inner()).update(|s| {
+        s.set_psn_refresh_token(String::new());
+        s.set_psn_auth_token(String::new());
+        s.set_psn_auth_token_expiry(String::new());
+        s.set_psn_account_id(String::new());
+    });
+    if let Err(err) = result {
+        tracing::warn!("Could not save PSN sign-out: {err}");
+    }
+    shell.push_toast(
+        crate::components::ToastData::new(
+            crate::components::ToastKind::Info,
+            t!("settings.psn.signed_out"),
+        )
+        .message(t!("settings.psn.token_cleared")),
+        cx,
+    );
 }

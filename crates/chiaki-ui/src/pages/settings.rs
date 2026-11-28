@@ -37,6 +37,10 @@ mod video;
 pub(crate) mod xbox;
 // Extra: opciones nuevas (Inicio, imagen, visor, mandos y clips).
 mod opciones;
+// Extra (rediseño): las pestañas, lo básico de cada una, los modos de Stream y Cuentas.
+pub(crate) mod pestanas;
+// Extra (rediseño): Apariencia › Personalizar (vista previa, temas, fondo, orden de Inicio).
+mod personalizar;
 
 use gpui::{
     div, px, App, Context, ElementId, FocusHandle, Global, IntoElement, InteractiveElement as _,
@@ -53,7 +57,8 @@ use crate::pages::{page_header, page_scaffold};
 use crate::theme;
 use chiaki_i18n::t;
 
-/// Kategorien (Reihenfolge wie QML-v2-SettingsPage, Spec §2.3).
+/// Kategorien (Reihenfolge wie QML-v2-SettingsPage, Spec §2.3). Extra (rediseño): ya no se
+/// muestran; sus secciones se reparten en las pestañas (ver [`pestanas`]).
 pub const CATEGORIES: [&str; 9] = [
     "General",
     "Video",
@@ -66,21 +71,6 @@ pub const CATEGORIES: [&str; 9] = [
     "System",
 ];
 
-/// Name visible de una categoría (los de [`CATEGORIES`] son ids internos).
-pub(crate) fn category_label(cat: &str) -> &'static str {
-    match cat {
-        "General" => t!("settings.category.general"),
-        "Video" => t!("settings.category.video"),
-        "Stream" => t!("settings.category.stream"),
-        "Audio & Latency" => t!("settings.category.audio"),
-        "Controls" => t!("settings.category.controls"),
-        "Consoles" => t!("settings.category.consoles"),
-        "PSN & Network" => t!("settings.category.psn"),
-        "Extras" => t!("settings.category.extras"),
-        _ => t!("settings.category.system"),
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Seiten-Zustand (gpui-Global; app.rs bleibt unangetastet)
 // ---------------------------------------------------------------------------
@@ -89,7 +79,7 @@ pub(crate) fn category_label(cat: &str) -> &'static str {
 pub struct SettingsUiState {
     /// Shell-Handle für Re-Render-Notifies aus Komponenten-Callbacks.
     shell: WeakEntity<AppShell>,
-    /// Aktive Kategorie (Index in [`CATEGORIES`]).
+    /// Extra (rediseño): la pestaña abierta (índice en [`pestanas::PESTANAS`]).
     pub category: usize,
     /// Suchtext (Live-Filter über alle Kategorien).
     pub search: String,
@@ -126,6 +116,11 @@ pub struct SettingsUiState {
     /// Virtual-Cam-Status (OBS-Filter registriert?) — einmalig pro
     /// Settings-Besuch geprüft (Registry), nicht pro Frame.
     pub virtualcam_available: Option<bool>,
+    /// Extra: «Opciones avanzadas» abiertas en la pestaña de ahora.
+    pub avanzadas: bool,
+    /// Extra: Cuentas › PlayStation › «Detalles avanzados» y el ID de cuenta a la vista.
+    pub detalles_psn: bool,
+    pub mostrar_id_psn: bool,
 }
 
 impl Global for SettingsUiState {}
@@ -136,7 +131,7 @@ impl SettingsUiState {
             shell,
             category: 0,
             search: String::new(),
-            search_focus: cx.focus_handle(),
+            search_focus: crate::components::foco(cx),
             open_select: None,
             key_capture: None,
             capture_focus: cx.focus_handle(),
@@ -144,20 +139,36 @@ impl SettingsUiState {
             advanced_open: false,
             manual_ip: String::new(),
             manual_mac: String::new(),
-            manual_focus: cx.focus_handle(),
+            manual_focus: crate::components::foco(cx),
             renaming: None,
             rename_pending: String::new(),
-            rename_focus: cx.focus_handle(),
-            custom_width_focus: cx.focus_handle(),
-            custom_height_focus: cx.focus_handle(),
-            vsr_path_focus: cx.focus_handle(),
-            plus_app_id_focus: cx.focus_handle(),
-            plus_juego_focus: cx.focus_handle(),
+            rename_focus: crate::components::foco(cx),
+            custom_width_focus: crate::components::foco(cx),
+            custom_height_focus: crate::components::foco(cx),
+            vsr_path_focus: crate::components::foco(cx),
+            plus_app_id_focus: crate::components::foco(cx),
+            plus_juego_focus: crate::components::foco(cx),
             audio_out_devices: Vec::new(),
             audio_in_devices: Vec::new(),
             virtualcam_available: None,
+            avanzadas: false,
+            detalles_psn: false,
+            mostrar_id_psn: false,
         }
     }
+}
+
+/// Extra: abre Ajustes en la pestaña `id` (uno de [`pestanas::PESTANAS`]), sin búsqueda.
+pub(crate) fn abrir_pestana(shell: &mut AppShell, id: &str, cx: &mut Context<AppShell>) {
+    ensure_state(cx);
+    if let Some(i) = pestanas::PESTANAS.iter().position(|p| *p == id) {
+        let state = cx.global_mut::<SettingsUiState>();
+        state.category = i;
+        state.search.clear();
+        state.avanzadas = false;
+    }
+    shell.navigate(crate::app::Route::Settings, cx);
+    cx.notify();
 }
 
 /// Stellt sicher, dass der Seiten-Zustand existiert (erstes `page()`).
@@ -834,18 +845,34 @@ pub fn page(
     let needle = search.trim().to_lowercase();
     let searching = !needle.is_empty();
 
-    // Bauen + Live-Filter in einem Durchlauf: Rows behalten, die sichtbar
-    // sind und (bei Suche) matchen; leere Sektionen kollabieren. Bei Suche
-    // werden alle Kategorien durchsucht und pro Treffer-Kategorie ein
-    // Kategorien-Kopf gesetzt; gezählt werden die Row-Treffer.
-    let mut hits = 0usize;
-    let mut rendered: Vec<gpui::AnyElement> = Vec::new();
-    for (index, cat) in CATEGORIES.iter().enumerate() {
-        let active_or_searching = searching || index == category;
-        if !active_or_searching {
-            continue;
+    // Extra (rediseño): por pestañas. Cada sección de las categorías de antes va en la pestaña
+    // que dice `pestanas::ubicar`, en «Lo básico» o en «Opciones avanzadas» (plegadas). Con
+    // búsqueda se busca en todas y los resultados se agrupan por pestaña. Las filas que se
+    // quedan se cuentan como resultados; las secciones vacías no se muestran.
+    let pestana = category.min(pestanas::PESTANAS.len() - 1);
+    let avanzadas_abiertas = cx
+        .try_global::<SettingsUiState>()
+        .is_some_and(|s| s.avanzadas);
+    // (pestaña, de lo básico, orden entre las básicas, id estable, sección)
+    let mut secciones: Vec<(usize, bool, usize, String, Section)> = Vec::new();
+    let con_propias: Vec<usize> = if searching {
+        (0..pestanas::PESTANAS.len()).collect()
+    } else {
+        vec![pestana]
+    };
+    for i in con_propias {
+        for (n, sec) in pestanas::propias(i, shell, cx).into_iter().enumerate() {
+            secciones.push((i, true, 0, format!("propia-{i}-{n}"), sec));
         }
-        let cat_sections: Vec<Section> = match *cat {
+    }
+    let cats: Vec<&'static str> = if searching {
+        CATEGORIES.to_vec()
+    } else {
+        pestanas::categorias(pestana, &CATEGORIES)
+    };
+    for cat in cats {
+        let index = CATEGORIES.iter().position(|c| *c == cat).unwrap_or(0);
+        let cat_sections: Vec<Section> = match cat {
             "General" => general::sections(shell, &needle, cx),
             "Video" => video::sections(shell, &needle, cx),
             "Stream" => stream::sections(shell, &needle, cx),
@@ -857,40 +884,107 @@ pub fn page(
             "System" => system::sections(shell, &needle, cx),
             _ => Vec::new(),
         };
-
-        let mut cards: Vec<gpui::AnyElement> = Vec::new();
         // Id estable (categoría + posición): el título cambia con el idioma.
-        for (n, mut section) in cat_sections.into_iter().enumerate() {
-            section.rows.retain(|row| row.keep(&needle));
-            if section.is_empty() {
-                continue; // leere Sektion kollabiert
+        for (n, section) in cat_sections.into_iter().enumerate() {
+            let (tab, basica, orden) = pestanas::ubicar(cat, section.title);
+            if !searching && tab != pestana {
+                continue;
             }
-            hits += section.rows.len();
-            let mut card = Card::new(ElementId::Name(
-                format!("section-{index}-{n}").into(),
-            ))
-            .child(SectionLabel::new(section.title));
-            card.extend(section.rows.into_iter().map(|row| row.element));
-            cards.push(card.into_any_element());
+            secciones.push((tab, basica, orden, format!("section-{index}-{n}"), section));
         }
+    }
+    // Lo básico en el orden de la tabla (lo propio de la pestaña primero).
+    secciones.sort_by_key(|(_, basica, orden, _, _)| if *basica { *orden } else { usize::MAX });
 
-        if cards.is_empty() {
-            continue;
+    let mut hits = 0usize;
+    let mut basicas: Vec<gpui::AnyElement> = Vec::new();
+    let mut avanzadas: Vec<gpui::AnyElement> = Vec::new();
+    let mut filas_avanzadas = 0usize;
+    let mut por_pestana: Vec<Vec<gpui::AnyElement>> =
+        (0..pestanas::PESTANAS.len()).map(|_| Vec::new()).collect();
+    for (tab, basica, _, id, mut section) in secciones {
+        section.rows.retain(|row| row.keep(&needle));
+        if section.is_empty() {
+            continue; // leere Sektion kollabiert
         }
+        let filas = section.rows.len();
+        hits += filas;
+        let mut card = Card::new(ElementId::Name(id.into())).child(SectionLabel::new(section.title));
+        card.extend(section.rows.into_iter().map(|row| row.element));
+        let card = card.into_any_element();
         if searching {
+            por_pestana[tab].push(card);
+        } else if basica {
+            basicas.push(card);
+        } else {
+            filas_avanzadas += filas;
+            avanzadas.push(card);
+        }
+    }
+
+    let mut rendered: Vec<gpui::AnyElement> = Vec::new();
+    if searching {
+        for (tab, cards) in por_pestana.into_iter().enumerate() {
+            if cards.is_empty() {
+                continue;
+            }
             rendered.push(
                 div()
                     .mt(px(theme::SP_2))
-                    .child(SectionLabel::new(category_label(cat)))
+                    .child(SectionLabel::new(pestanas::nombre(tab)))
                     .into_any_element(),
             );
+            rendered.extend(cards);
         }
-        rendered.extend(cards);
+    } else {
+        if !basicas.is_empty() {
+            rendered.push(SectionLabel::new(t!("ajustes.lo_basico")).into_any_element());
+            rendered.extend(basicas);
+        }
+        if filas_avanzadas > 0 {
+            rendered.push(boton_avanzadas(avanzadas_abiertas, filas_avanzadas));
+            if avanzadas_abiertas {
+                rendered.extend(avanzadas);
+            }
+        }
     }
 
     page_scaffold(build_children(
-        shell, category, search, needle, hits, rendered, key_capture, window, cx,
+        shell, pestana, search, needle, hits, rendered, key_capture, window, cx,
     ))
+}
+
+/// Extra: el botón que abre y cierra «Opciones avanzadas · N opciones».
+fn boton_avanzadas(abiertas: bool, filas: usize) -> gpui::AnyElement {
+    let flecha = if abiertas {
+        icons::paths::CHEVRON_DOWN
+    } else {
+        icons::paths::CHEVRON_RIGHT
+    };
+    div()
+        .id("ajustes-avanzadas")
+        .tab_index(0)
+        .flex()
+        .items_center()
+        .gap_2()
+        .px(px(theme::SP_4))
+        .py(px(theme::SP_3))
+        .rounded(px(theme::RADIUS_MD))
+        .bg(theme::surface())
+        .border_2()
+        .border_color(gpui::transparent_black())
+        .cursor_pointer()
+        .hover(|s| s.bg(theme::surface2()))
+        .focus(|s| s.border_color(theme::accent()))
+        .on_click(|_, _w, cx| mutate_state(cx, |s| s.avanzadas = !s.avanzadas))
+        .child(icons::icon(flecha, 16.0, theme::text_secondary()))
+        .child(
+            div()
+                .font_weight(gpui::FontWeight(theme::WEIGHT_HEADLINE))
+                .text_color(theme::text_primary())
+                .child(t!("ajustes.avanzadas", n = filas)),
+        )
+        .into_any_element()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -962,23 +1056,30 @@ fn build_children(
             div()
                 .text_size(px(theme::SIZE_CAPTION))
                 .text_color(theme::text_secondary())
-                .child(category_label(CATEGORIES[category])),
+                .child(t!("ajustes.subtitulo")),
         );
     }
     children.push(top.into_any_element());
 
-    // Zweispaltiger Rahmen: Kategorie-Rail links, Inhalt rechts (Scrollbar).
-    let rail: Vec<gpui::AnyElement> = CATEGORIES
-        .iter()
-        .enumerate()
-        .map(|(i, cat)| {
+    // Extra (rediseño): las pestañas arriba, en fila (Tab, flechas o el mando para moverse).
+    let pestanas_fila: Vec<gpui::AnyElement> = (0..pestanas::PESTANAS.len())
+        .filter(|i| pestanas::visible(*i))
+        .map(|i| {
             let active = !searching && i == category;
             div()
-                .id(ElementId::Name(format!("cat-{i}").into()))
+                .id(ElementId::Name(format!("ajustes-pestana-{i}").into()))
+                .tab_index(0)
                 .px(px(theme::SP_3))
-                .py(px(theme::SP_2 + 2.0))
+                .py(px(theme::SP_2))
                 .rounded(px(theme::RADIUS_SM))
+                .border_2()
+                .border_color(gpui::transparent_black())
                 .text_size(px(theme::SIZE_BODY))
+                .font_weight(gpui::FontWeight(if active {
+                    theme::WEIGHT_HEADLINE
+                } else {
+                    theme::WEIGHT_BODY
+                }))
                 .text_color(if active { theme::text_primary() } else { theme::text_secondary() })
                 .bg(if active {
                     theme::accent().opacity(0.16)
@@ -986,13 +1087,15 @@ fn build_children(
                     gpui::transparent_black()
                 })
                 .hover(|s| s.bg(theme::surface2()))
+                .focus(|s| s.border_color(theme::accent()))
                 .cursor_pointer()
-                .child(category_label(cat))
+                .child(pestanas::nombre(i))
                 .on_click(cx.listener(move |_, _ev, _window, cx| {
                     let state = cx.global_mut::<SettingsUiState>();
                     state.category = i;
                     state.search = String::new();
                     state.open_select = None;
+                    state.avanzadas = false;
                     cx.notify();
                 }))
                 .into_any_element()
@@ -1025,32 +1128,23 @@ fn build_children(
     children.push(
         div()
             .flex()
-            .flex_row()
-            .gap(px(theme::SP_5))
+            .flex_wrap()
+            .gap_1()
+            .pb(px(theme::SP_2))
+            .border_b_1()
+            .border_color(theme::HAIRLINE)
+            .children(pestanas_fila)
+            .into_any_element(),
+    );
+    children.push(
+        div()
             .flex_1()
+            .flex()
+            .flex_col()
+            .min_w_0()
             .min_h_0()
-            .child(
-                div()
-                    .w(px(220.0))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(SectionLabel::new(t!("settings.title")))
-                    .children(rail),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .flex_col()
-                    .min_w_0()
-                    .min_h_0()
-                    .overflow_hidden()
-                    .border_l_1()
-                    .border_color(theme::HAIRLINE)
-                    .pl(px(theme::SP_5))
-                    .child(content),
-            )
+            .overflow_hidden()
+            .child(content)
             .into_any_element(),
     );
 

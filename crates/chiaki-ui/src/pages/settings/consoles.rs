@@ -85,8 +85,7 @@ pub(crate) fn sections(
         t!("settings.consoles.register_button"),
         false,
         |shell, cx| {
-            shell.show_regist_wizard = true;
-            cx.notify();
+            crate::pages::regist_wizard::open(shell, cx);
         },
     ));
 

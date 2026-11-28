@@ -21,6 +21,12 @@ chiaki-input.workspace = true
 chiaki-plus.workspace = true
 # Extra: Xbox Remote Play.
 chiaki-xbox.workspace = true
+# Extra: PIN de los perfiles (PBKDF2-HMAC-SHA256, con sal).
+hmac.workspace = true
+sha2.workspace = true
+# Extra: la imagen propia de un perfil (recortar y reducir una PNG, JPG o WebP). Es el mismo
+# crate y versión que ya usan gpui y chiaki-render: no suma nada a Cargo.lock.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -35,6 +41,8 @@ gpui = "0.2.2"
 wry = "0.44"
 # Win32-Host-Fenster des PSN-Logins (Features im Workspace definiert).
 windows.workspace = true
+# Extra: saber si hay una capturadora conectada (fila de Inicio y Big Picture).
+chiaki-captura.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 # Linux: interfaces de red para el descubrimiento (getifaddrs). rust-lang/libc, MIT o Apache-2.0.
@@ -45,6 +53,8 @@ libc = "0.2"
 # sin dependencias nuevas en Cargo.lock. dbus2/zbus, MIT.
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+# Extra: las capturadoras conectadas también en Linux (V4L2), para Inicio y «Agregar consola».
+chiaki-captura.workspace = true
 
 # gpui-Testsimulation (TestAppContext/VisualTestContext) — nur für Tests,
 # ändert den Produktions-Build nicht (Features sind target-gegate).

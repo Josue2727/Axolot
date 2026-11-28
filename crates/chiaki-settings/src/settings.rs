@@ -1376,6 +1376,8 @@ impl Settings {
     // Axolot: color del ajolote (id de chiaki_ui::mascota::PELAJES; vacío = el del tema).
     acc_string!(plus_ajolote, set_plus_ajolote, "plus/ajolote");
     acc_string!(plus_fondo, set_plus_fondo, "plus/fondo");
+    // Extra: «Tu imagen…» de Inicio: el nombre de su copia en `fondos/` (ver chiaki_ui::fondos).
+    acc_string!(plus_fondo_propio, set_plus_fondo_propio, "plus/fondo_propio");
     // Axolot: idioma (código de chiaki_i18n, p. ej. `es-419`; vacío o `auto` = el de Windows).
     acc_string!(plus_idioma, set_plus_idioma, "plus/idioma");
     acc_float!(plus_nitidez, set_plus_nitidez, "plus/nitidez", 0.2);
@@ -1434,6 +1436,22 @@ impl Settings {
     acc_string!(plus_clips_carpeta, set_plus_clips_carpeta, "plus/clips_carpeta");
     acc_bool!(plus_clip_nombre, set_plus_clip_nombre, "plus/clip_nombre", false);
     acc_int!(plus_clips_retencion, set_plus_clips_retencion, "plus/clips_retencion", 0);
+
+    // -- Extra: Inicio rediseñado (portada, orden, principal y recientes) ------------------
+    // Ids de los dispositivos de Inicio en el orden elegido, separados por `~` (ver
+    // `chiaki_ui::dispositivos`). Los que no estén en la lista van detrás.
+    acc_string!(plus_inicio_orden, set_plus_inicio_orden, "plus/inicio_orden");
+    // El dispositivo principal (sale en la portada); vacío = el primero de la fila.
+    acc_string!(plus_inicio_principal, set_plus_inicio_principal, "plus/inicio_principal");
+    acc_bool!(plus_inicio_portada, set_plus_inicio_portada, "plus/inicio_portada", true);
+    // El ajolote en las pantallas vacías y de carga.
+    acc_bool!(plus_inicio_ajolote, set_plus_inicio_ajolote, "plus/inicio_ajolote", true);
+    // Tamaño de las tarjetas de Inicio: "s", "m" (o vacío) o "l".
+    acc_string!(plus_inicio_tamano, set_plus_inicio_tamano, "plus/inicio_tamano");
+    // Lo último que jugaste, para la barra lateral (ver `chiaki_ui::recientes`).
+    acc_string!(plus_recientes, set_plus_recientes, "plus/recientes");
+    // La capturadora elegida en «Agregar consola» (su nombre; vacío = la primera que se vea).
+    acc_string!(plus_captura_dispositivo, set_plus_captura_dispositivo, "plus/captura_dispositivo");
 
     /// Escribe un valor tal cual (importación desde PS-WRAP: mismas claves
     /// QSettings que el C++, así que se copian 1:1).
@@ -1801,6 +1819,41 @@ impl Settings {
         &self.profiles
     }
 
+    /// Extra: color, PIN (solo su sal y su hash, nunca el PIN) y nombre visible de cada perfil,
+    /// para «¿Quién juega?». Va en la INI base, la que comparten todos los perfiles; el formato
+    /// lo decide `chiaki_ui::perfiles`.
+    pub fn plus_perfiles(&self) -> String {
+        self.base_store().string_or("plus/perfiles", "")
+    }
+
+    pub fn set_plus_perfiles(&mut self, value: String) {
+        self.base_store_mut().set_value("plus/perfiles", Value::Str(value));
+    }
+
+    /// Extra: el perfil con el que abre Axolot (`""` = el principal). Solo lo escribe el
+    /// selector de perfiles nuevo: un `current_profile` viejo, que nunca hizo nada, no cambia
+    /// de perfil a nadie al actualizar. `None` = nunca se eligió.
+    pub fn plus_perfil_activo(&self) -> Option<String> {
+        let base = self.base_store();
+        base.contains("plus/perfil_activo")
+            .then(|| base.string_or("plus/perfil_activo", ""))
+    }
+
+    pub fn set_plus_perfil_activo(&mut self, profile: String) {
+        self.base_store_mut()
+            .set_value("plus/perfil_activo", Value::Str(profile));
+    }
+
+    /// Extra: al abrir, preguntar «¿Quién juega?» (en la INI base: vale para todos).
+    pub fn plus_preguntar_perfil(&self) -> bool {
+        self.base_store().bool_or("plus/preguntar_perfil", false)
+    }
+
+    pub fn set_plus_preguntar_perfil(&mut self, value: bool) {
+        self.base_store_mut()
+            .set_value("plus/preguntar_perfil", Value::Bool(value));
+    }
+
     /// `GetCurrentProfile()` (aus der Basis-INI).
     pub fn current_profile(&self) -> String {
         self.base_store().string_or("settings/current_profile", "")
@@ -1843,6 +1896,35 @@ impl Settings {
         self.load_hidden_hosts();
         self.load_manual_hosts();
         self.load_controller_mappings();
+        Ok(())
+    }
+
+    /// Extra: prepara `profiles/<destino>.ini` para un perfil nuevo y lo suma a la lista de
+    /// perfiles. Con `copiar`, lleva los ajustes de este perfil (video, audio, controles,
+    /// tema…) sin lo que es de la persona: la cuenta de PSN, las consolas (registradas,
+    /// ocultas y manuales), la lista de perfiles y lo reciente de Inicio. Sin `copiar`, empieza
+    /// de cero (también si quedó un archivo de un perfil borrado con ese nombre). Escribe el
+    /// archivo del perfil nuevo; la lista se guarda con el próximo `save()`.
+    pub fn plus_crear_perfil(&mut self, destino: &str, copiar: bool) -> Result<()> {
+        let path = self.profile_file(destino);
+        let nuevo = if copiar {
+            IniStore::from_entries(
+                self.store
+                    .entries()
+                    .iter()
+                    .filter(|(k, _)| !es_personal(k))
+                    .cloned()
+                    .collect(),
+            )
+        } else {
+            IniStore::new()
+        };
+        std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
+        std::fs::write(&path, nuevo.to_ini_string())?;
+        if !self.profiles.iter().any(|p| p == destino) {
+            self.profiles.push(destino.to_owned());
+            self.save_profiles();
+        }
         Ok(())
     }
 
@@ -2377,6 +2459,34 @@ impl Settings {
         }
         self.placebo.remove("placebo_settings/frame_mixer");
     }
+}
+
+/// Extra: ¿la clave `k` es de la persona (cuenta, consolas, perfiles, lo reciente)? No se copia
+/// a un perfil nuevo (ver [`Settings::plus_crear_perfil`]).
+fn es_personal(k: &str) -> bool {
+    const PREFIJOS: [&str; 5] = [
+        "registered_hosts/",
+        "hidden_hosts/",
+        "manual_hosts/",
+        "profiles/",
+        "settings/psn_",
+    ];
+    const CLAVES: [&str; 13] = [
+        "settings/current_profile",
+        "settings/profile_name",
+        "settings/this_profile",
+        "plus/perfiles",
+        "plus/perfil_activo",
+        "plus/preguntar_perfil",
+        "plus/recientes",
+        "plus/ultima_id",
+        "plus/ultima_nombre",
+        "plus/ultima_hora",
+        "plus/inicio_orden",
+        "plus/inicio_principal",
+        "plus/fondo_propio",
+    ];
+    PREFIJOS.iter().any(|p| k.starts_with(p)) || CLAVES.contains(&k)
 }
 
 fn with_ini_suffix(filepath: &Path) -> PathBuf {

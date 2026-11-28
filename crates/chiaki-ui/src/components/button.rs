@@ -136,6 +136,11 @@ impl RenderOnce for Button {
                         handler(ev, window, cx)
                     }))
             })
+            // Extra: sin un foco propio, igual se llega con Tab, las flechas o el mando (antes
+            // ningún botón era una parada de tabulación).
+            .when(self.focus.is_none() && !self.disabled, |el| {
+                el.tab_index(0).focus(move |s| s.border_2().border_color(theme::accent()))
+            })
             .when_some(self.focus, |el, fh| {
                 el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
             })
@@ -220,6 +225,9 @@ impl RenderOnce for IconButton {
             .active(move |s| s.opacity(motion::PRESS_OPACITY))
             .when_some(self.on_click, |el, handler| {
                 el.on_click(move |ev, window, cx| handler(ev, window, cx))
+            })
+            .when(self.focus.is_none(), |el| {
+                el.tab_index(0).focus(move |s| s.border_2().border_color(theme::accent()))
             })
             .when_some(self.focus, |el, fh| {
                 el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))

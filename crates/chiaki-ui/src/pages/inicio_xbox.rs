@@ -65,7 +65,7 @@ fn anotar_no_respondio(id: &str, si: bool) {
     }
 }
 
-fn encendiendo(id: &str) -> bool {
+pub(crate) fn encendiendo(id: &str) -> bool {
     ENCENDIENDO
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -116,7 +116,7 @@ pub(crate) fn consolas(cx: &mut Context<AppShell>) -> Vec<Consola> {
 }
 
 /// Series X/S o One (One, One S, One X y lo que no se conozca).
-fn tipo(c: &Consola) -> TipoConsola {
+pub(crate) fn tipo(c: &Consola) -> TipoConsola {
     if c.tipo.starts_with("XboxSeries") {
         TipoConsola::XboxSeries
     } else {
@@ -126,7 +126,7 @@ fn tipo(c: &Consola) -> TipoConsola {
 
 /// Encendida = lista, en suspensión = en reposo, apagada = apagada (también la que el servidor
 /// da en reposo pero no respondió a la orden de encender); lo demás, sin conexión.
-fn estado(c: &Consola) -> (StatusKind, &'static str) {
+pub(crate) fn estado(c: &Consola) -> (StatusKind, &'static str) {
     estado_con(c, no_respondio(&c.id))
 }
 
@@ -245,6 +245,9 @@ fn no_desperto(e: &Error) -> bool {
 
 /// Tarjeta de una Xbox, con el mismo tamaño y estilo que las de PlayStation (`console_tile`):
 /// dibujo, estado, modelo, nombre y conexión. Clic o Enter abre el stream.
+// Extra (rediseño): Inicio ya muestra las Xbox en su fila (`crate::dispositivos`); esta tarjeta
+// queda para quien la quiera usar en otra pantalla.
+#[allow(dead_code)]
 pub(crate) fn tarjeta(
     i: usize,
     c: &Consola,
