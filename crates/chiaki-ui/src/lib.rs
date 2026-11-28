@@ -112,6 +112,7 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
                 // Linux: el identificador con el que el escritorio une la ventana con su
                 // .desktop (icono y nombre en el dock y en Alt+Tab).
                 app_id: (!cfg!(windows)).then(|| "io.github.Josue2727.Axolot".to_owned()),
+                window_decorations: ventana_linux::marco_pedido(),
                 ..Default::default()
             },
             |window, cx| {

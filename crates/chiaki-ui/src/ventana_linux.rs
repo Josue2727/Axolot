@@ -219,3 +219,44 @@ fn bordes() -> Vec<AnyElement> {
         .into_any_element(),
     ]
 }
+
+/// Qué marco pedir al abrir la ventana. gpui 0.2.2 pide marco del servidor y, si el compositor
+/// no sabe ponerlo (GNOME), se queda creyendo que lo tiene: la ventana sale sin marco y
+/// [`con_barra`] no se entera. Por eso en GNOME sobre Wayland se pide el del cliente desde el
+/// principio. En los demás escritorios (y en X11, donde lo pone el gestor de ventanas) no se
+/// pide nada y queda el del escritorio.
+pub(crate) fn marco_pedido() -> Option<gpui::WindowDecorations> {
+    if cfg!(windows) {
+        return None;
+    }
+    let escritorio = std::env::var("XDG_CURRENT_DESKTOP").ok();
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty());
+    pide_marco_propio(escritorio.as_deref(), wayland).then_some(gpui::WindowDecorations::Client)
+}
+
+/// GNOME (también «ubuntu:GNOME» o «GNOME-Classic:GNOME») en una sesión de Wayland.
+fn pide_marco_propio(escritorio: Option<&str>, wayland: bool) -> bool {
+    wayland
+        && escritorio.is_some_and(|e| {
+            e.split(':')
+                .any(|parte| parte.to_ascii_lowercase().starts_with("gnome"))
+        })
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::pide_marco_propio;
+
+    #[test]
+    fn solo_gnome_en_wayland_pide_marco_propio() {
+        assert!(pide_marco_propio(Some("GNOME"), true));
+        assert!(pide_marco_propio(Some("ubuntu:GNOME"), true));
+        assert!(pide_marco_propio(Some("GNOME-Classic:GNOME"), true));
+        // En X11 el marco lo pone el gestor de ventanas.
+        assert!(!pide_marco_propio(Some("GNOME"), false));
+        // KDE, sway y compañía ponen el suyo.
+        assert!(!pide_marco_propio(Some("KDE"), true));
+        assert!(!pide_marco_propio(Some("sway"), true));
+        assert!(!pide_marco_propio(None, true));
+    }
+}
