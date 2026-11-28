@@ -189,6 +189,7 @@ fn gen_key_stream_raw(
 // ---------------------------------------------------------------------------
 
 /// Multiplication in GF(2^128) as used by GCM (bit-reflected byte order).
+/// One bit at a time: the fallback without PCLMULQDQ and the reference for the tests.
 fn ghash_mul(x: &[u8; 16], y: &[u8; 16]) -> [u8; 16] {
     let mut z = [0u8; 16];
     let mut v = *y;
@@ -218,7 +219,24 @@ fn ghash_mul(x: &[u8; 16], y: &[u8; 16]) -> [u8; 16] {
 }
 
 /// GHASH over whole or partial data with zero padding.
-fn ghash(h: &[u8; 16], mut y: [u8; 16], data: &[u8]) -> [u8; 16] {
+///
+/// Every received packet goes through here (its GMAC), so on CPUs with carry-less
+/// multiplication (every x86-64 CPU since about 2010) it uses PCLMULQDQ: same result, about
+/// two orders of magnitude faster than one bit at a time (see `measure_gmac_per_packet`).
+fn ghash(h: &[u8; 16], y: [u8; 16], data: &[u8]) -> [u8; 16] {
+    #[cfg(target_arch = "x86_64")]
+    if std::arch::is_x86_feature_detected!("pclmulqdq") {
+        // The only unsafe code here: calling a `#[target_feature]` function, which is sound
+        // once the CPU is known to have the feature. Inside it everything is safe Rust.
+        // SAFETY: the CPU has PCLMULQDQ (checked just above) and SSE2 (x86-64 baseline).
+        #[allow(unsafe_code)]
+        return unsafe { clmul::ghash(h, y, data) };
+    }
+    ghash_bits(h, y, data)
+}
+
+/// [`ghash`] one bit at a time with [`ghash_mul`].
+fn ghash_bits(h: &[u8; 16], mut y: [u8; 16], data: &[u8]) -> [u8; 16] {
     for chunk in data.chunks(16) {
         for i in 0..chunk.len() {
             y[i] ^= chunk[i];
@@ -226,6 +244,88 @@ fn ghash(h: &[u8; 16], mut y: [u8; 16], data: &[u8]) -> [u8; 16] {
         y = ghash_mul(&y, h);
     }
     y
+}
+
+/// GHASH with carry-less multiplication, after Intel's white paper «Intel Carry-Less
+/// Multiplication Instruction and its Usage for Computing the GCM Mode» (Gueron and Kounavis,
+/// rev. 2.02, 2014), function `gfmul`. Blocks go into the registers byte-reversed, as the paper
+/// does with PSHUFB.
+#[cfg(target_arch = "x86_64")]
+mod clmul {
+    use std::arch::x86_64::*;
+
+    #[target_feature(enable = "pclmulqdq")]
+    pub(super) fn ghash(h: &[u8; 16], y: [u8; 16], data: &[u8]) -> [u8; 16] {
+        let h = load(h);
+        let mut y = load(&y);
+        let (blocks, rest) = data.as_chunks::<16>();
+        for b in blocks {
+            y = gfmul(_mm_xor_si128(y, load(b)), h);
+        }
+        if !rest.is_empty() {
+            let mut b = [0u8; 16];
+            b[..rest.len()].copy_from_slice(rest);
+            y = gfmul(_mm_xor_si128(y, load(&b)), h);
+        }
+        store(y)
+    }
+
+    /// The block as a 128-bit number with byte 0 on top.
+    #[target_feature(enable = "pclmulqdq")]
+    fn load(b: &[u8; 16]) -> __m128i {
+        let v = u128::from_be_bytes(*b);
+        _mm_set_epi64x((v >> 64) as i64, v as i64)
+    }
+
+    #[target_feature(enable = "pclmulqdq")]
+    fn store(x: __m128i) -> [u8; 16] {
+        let lo = _mm_cvtsi128_si64(x) as u64;
+        let hi = _mm_cvtsi128_si64(_mm_srli_si128::<8>(x)) as u64;
+        ((u128::from(hi) << 64) | u128::from(lo)).to_be_bytes()
+    }
+
+    /// a·b in GF(2^128) modulo x^128 + x^7 + x^2 + x + 1, both bit-reflected.
+    #[target_feature(enable = "pclmulqdq")]
+    fn gfmul(a: __m128i, b: __m128i) -> __m128i {
+        // 256-bit carry-less product <tmp6:tmp3>.
+        let mut tmp3 = _mm_clmulepi64_si128::<0x00>(a, b);
+        let mut tmp4 = _mm_clmulepi64_si128::<0x10>(a, b);
+        let mut tmp5 = _mm_clmulepi64_si128::<0x01>(a, b);
+        let mut tmp6 = _mm_clmulepi64_si128::<0x11>(a, b);
+        tmp4 = _mm_xor_si128(tmp4, tmp5);
+        tmp5 = _mm_slli_si128::<8>(tmp4);
+        tmp4 = _mm_srli_si128::<8>(tmp4);
+        tmp3 = _mm_xor_si128(tmp3, tmp5);
+        tmp6 = _mm_xor_si128(tmp6, tmp4);
+        // Shift it left by one bit (the inputs are bit-reflected).
+        let mut tmp7 = _mm_srli_epi32::<31>(tmp3);
+        let mut tmp8 = _mm_srli_epi32::<31>(tmp6);
+        tmp3 = _mm_slli_epi32::<1>(tmp3);
+        tmp6 = _mm_slli_epi32::<1>(tmp6);
+        let mut tmp9 = _mm_srli_si128::<12>(tmp7);
+        tmp8 = _mm_slli_si128::<4>(tmp8);
+        tmp7 = _mm_slli_si128::<4>(tmp7);
+        tmp3 = _mm_or_si128(tmp3, tmp7);
+        tmp6 = _mm_or_si128(tmp6, tmp8);
+        tmp6 = _mm_or_si128(tmp6, tmp9);
+        // Reduce.
+        tmp7 = _mm_slli_epi32::<31>(tmp3);
+        tmp8 = _mm_slli_epi32::<30>(tmp3);
+        tmp9 = _mm_slli_epi32::<25>(tmp3);
+        tmp7 = _mm_xor_si128(tmp7, tmp8);
+        tmp7 = _mm_xor_si128(tmp7, tmp9);
+        tmp8 = _mm_srli_si128::<4>(tmp7);
+        tmp7 = _mm_slli_si128::<12>(tmp7);
+        tmp3 = _mm_xor_si128(tmp3, tmp7);
+        let mut tmp2 = _mm_srli_epi32::<1>(tmp3);
+        tmp4 = _mm_srli_epi32::<2>(tmp3);
+        tmp5 = _mm_srli_epi32::<7>(tmp3);
+        tmp2 = _mm_xor_si128(tmp2, tmp4);
+        tmp2 = _mm_xor_si128(tmp2, tmp5);
+        tmp2 = _mm_xor_si128(tmp2, tmp8);
+        tmp3 = _mm_xor_si128(tmp3, tmp2);
+        _mm_xor_si128(tmp6, tmp3)
+    }
 }
 
 /// Compute the 4-byte GMAC tag for `aad` under `key` with the 16-byte `iv`.
@@ -249,14 +349,11 @@ fn gcm_gmac_tag(
     j0_data[24..32].copy_from_slice(&((iv.len() as u64) * 8).to_be_bytes());
     let j0 = ghash(&h, [0u8; 16], &j0_data);
 
-    // S = GHASH_H(aad || pad || [len(aad)]_64 || [0]_64) (plaintext is empty).
-    let mut s_data = Vec::with_capacity(aad.len() + 16);
-    s_data.extend_from_slice(aad);
-    let pad = (16 - (aad.len() % 16)) % 16;
-    s_data.resize(aad.len() + pad, 0);
-    s_data.extend_from_slice(&((aad.len() as u64) * 8).to_be_bytes());
-    s_data.extend_from_slice(&0u64.to_be_bytes());
-    let s = ghash(&h, [0u8; 16], &s_data);
+    // S = GHASH_H(aad || pad || [len(aad)]_64 || [0]_64) (plaintext is empty). `ghash` pads
+    // the last partial block with zeros, so the packet is hashed in place, then the lengths.
+    let mut len_block = [0u8; 16];
+    len_block[..8].copy_from_slice(&((aad.len() as u64) * 8).to_be_bytes());
+    let s = ghash(&h, ghash(&h, [0u8; 16], aad), &len_block);
 
     // tag = E_K(J0) XOR S, truncated
     let mut ej0 = aes::Block::from(j0);
@@ -876,6 +973,84 @@ mod tests {
         assert_eq!(pos, 0x1b0000000);
         let pos = state.request_pos(0x00000000, true);
         assert_eq!(pos, 0x200000000);
+    }
+
+    /// The original GMAC (one bit at a time, packet copied into a Vec), kept to compare
+    /// results and speed.
+    fn gcm_gmac_tag_bits(key: &[u8; 16], iv: &[u8; 16], aad: &[u8]) -> [u8; GMAC_SIZE] {
+        let cipher = Aes128::new_from_slice(key).unwrap();
+        let mut h_block = aes::Block::default();
+        cipher.encrypt_block(&mut h_block);
+        let h: [u8; 16] = h_block.into();
+        let mut j0_data = [0u8; 32];
+        j0_data[..16].copy_from_slice(iv);
+        j0_data[24..32].copy_from_slice(&128u64.to_be_bytes());
+        let j0 = ghash_bits(&h, [0u8; 16], &j0_data);
+        let mut s_data = aad.to_vec();
+        s_data.resize(aad.len().div_ceil(16) * 16, 0);
+        s_data.extend_from_slice(&((aad.len() as u64) * 8).to_be_bytes());
+        s_data.extend_from_slice(&0u64.to_be_bytes());
+        let s = ghash_bits(&h, [0u8; 16], &s_data);
+        let mut ej0 = aes::Block::from(j0);
+        cipher.encrypt_block(&mut ej0);
+        std::array::from_fn(|i| ej0[i] ^ s[i])
+    }
+
+    /// The fast GHASH and the GMAC built on it give exactly what the bit-by-bit reference
+    /// gives, for every length (partial last blocks too) and random keys and data.
+    #[test]
+    fn ghash_matches_bit_by_bit() {
+        use rand::{Rng, RngCore, SeedableRng};
+        let mut rng = rand::rngs::StdRng::seed_from_u64(0x4d41_4321);
+        let mut data = vec![0u8; 1600];
+        for len in (0..=96).chain([1024, 1439, 1440, 1441, 1600]) {
+            for _ in 0..8 {
+                let mut h = [0u8; 16];
+                let mut y = [0u8; 16];
+                rng.fill_bytes(&mut h);
+                if rng.gen_bool(0.5) {
+                    rng.fill_bytes(&mut y);
+                }
+                rng.fill_bytes(&mut data[..len]);
+                let aad = &data[..len];
+                assert_eq!(ghash(&h, y, aad), ghash_bits(&h, y, aad), "len {len}");
+                let (mut key, mut iv) = ([0u8; 16], [0u8; 16]);
+                rng.fill_bytes(&mut key);
+                rng.fill_bytes(&mut iv);
+                assert_eq!(
+                    gcm_gmac_tag(&key, &iv, aad).unwrap(),
+                    gcm_gmac_tag_bits(&key, &iv, aad),
+                    "len {len}"
+                );
+            }
+        }
+        // Edge values: all zeros, all ones, only the top or bottom bit.
+        for h in [[0u8; 16], [0xff; 16], [0x80; 16], [0x01; 16]] {
+            for d in [[0u8; 16], [0xff; 16], [0x80; 16], [0x01; 16]] {
+                assert_eq!(ghash(&h, [0; 16], &d), ghash_bits(&h, [0; 16], &d));
+            }
+        }
+    }
+
+    /// Time per packet. `cargo test --release -p chiaki-core --lib measure_gmac -- --ignored
+    /// --nocapture`
+    #[test]
+    #[ignore = "measurement"]
+    fn measure_gmac_per_packet() {
+        use std::hint::black_box;
+        use std::time::Instant;
+        let (key, iv) = ([7u8; 16], [9u8; 16]);
+        let packet = vec![0x5au8; 1440];
+        let per = |n: u32, f: &dyn Fn() -> [u8; GMAC_SIZE]| {
+            let t = Instant::now();
+            for _ in 0..n {
+                black_box(f());
+            }
+            t.elapsed().as_secs_f64() * 1e6 / f64::from(n)
+        };
+        let before = per(2_000, &|| gcm_gmac_tag_bits(&key, &iv, black_box(&packet)));
+        let after = per(200_000, &|| gcm_gmac_tag(&key, &iv, black_box(&packet)).unwrap());
+        println!("gmac, 1440-byte packet: bit by bit {before:.2} us, now {after:.3} us");
     }
 
     #[test]

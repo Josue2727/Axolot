@@ -33,7 +33,7 @@
 use std::collections::HashMap;
 use std::fmt::Display;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 
 include!(concat!(env!("OUT_DIR"), "/idiomas.rs"));
 
@@ -44,24 +44,39 @@ pub const BASE: &str = "en";
 /// pueden ir a medias: lo que falte sale en inglés.
 pub const COMPLETOS: [&str; 6] = ["es-419", "de", "fr", "ja", "pt-BR", "zh-CN"];
 
-/// Un idioma cargado.
+/// Un idioma disponible. Sus textos se leen la primera vez que se piden: al abrir Axolot solo
+/// se lee el idioma en uso (y el inglés si a ese le faltara algo), no los siete.
 #[derive(Debug)]
 pub struct Idioma {
     /// Código BCP 47 (nombre del archivo).
     pub id: &'static str,
     /// Nombre en su propio idioma (`[language] name`).
     pub nombre: String,
-    textos: HashMap<String, String>,
+    partes: &'static [(&'static str, &'static str)],
+    textos: OnceLock<HashMap<String, String>>,
 }
 
 impl Idioma {
+    /// Los textos del idioma (se leen la primera vez). Un archivo roto no tumba la app: el
+    /// idioma queda vacío y todo sale en inglés.
+    fn textos(&self) -> &HashMap<String, String> {
+        self.textos
+            .get_or_init(|| match cargar(self.id, self.partes) {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("translations: {e}");
+                    HashMap::new()
+                }
+            })
+    }
+
     fn texto(&self, clave: &str) -> Option<&str> {
-        self.textos.get(clave).map(String::as_str)
+        self.textos().get(clave).map(String::as_str)
     }
 
     /// Todas las claves (para las pruebas y para quien traduce).
     pub fn claves(&self) -> impl Iterator<Item = &str> {
-        self.textos.keys().map(String::as_str)
+        self.textos().keys().map(String::as_str)
     }
 }
 
@@ -85,7 +100,7 @@ fn aplanar(prefijo: &str, tabla: &toml::Table, salida: &mut HashMap<String, Stri
     }
 }
 
-fn cargar(id: &'static str, partes: &[(&str, &str)]) -> Result<Idioma, String> {
+fn cargar(id: &str, partes: &[(&str, &str)]) -> Result<HashMap<String, String>, String> {
     let mut textos = HashMap::new();
     for (archivo, texto) in partes {
         let tabla: toml::Table = texto
@@ -100,23 +115,29 @@ fn cargar(id: &'static str, partes: &[(&str, &str)]) -> Result<Idioma, String> {
         }
         textos.extend(nuevos);
     }
-    let nombre = textos
-        .get("language.name")
-        .cloned()
-        .unwrap_or_else(|| id.to_owned());
-    Ok(Idioma { id, nombre, textos })
+    Ok(textos)
+}
+
+/// `[language] name` sin leer el idioma entero: solo el archivo (pequeño) que tiene esa tabla.
+fn nombre_de(id: &str, partes: &[(&str, &str)]) -> String {
+    partes
+        .iter()
+        .filter(|(_, texto)| texto.contains("[language]"))
+        .find_map(|(_, texto)| {
+            let tabla: toml::Table = texto.parse().ok()?;
+            Some(tabla.get("language")?.get("name")?.as_str()?.to_owned())
+        })
+        .unwrap_or_else(|| id.to_owned())
 }
 
 static IDIOMAS: LazyLock<Vec<Idioma>> = LazyLock::new(|| {
     let mut v: Vec<Idioma> = ARCHIVOS
         .iter()
-        .filter_map(|(id, t)| match cargar(id, t) {
-            Ok(i) => Some(i),
-            Err(e) => {
-                // Un archivo roto no tumba la app: se queda en inglés.
-                eprintln!("translations: {e}");
-                None
-            }
+        .map(|(id, partes)| Idioma {
+            id,
+            nombre: nombre_de(id, partes),
+            partes,
+            textos: OnceLock::new(),
         })
         .collect();
     // El inglés primero (el de respaldo).
@@ -315,6 +336,12 @@ mod tests {
         );
         assert_eq!(idiomas()[0].id, BASE);
         for i in idiomas() {
+            // Los textos se leen al pedirlos y un archivo roto deja el idioma vacío: aquí sí falla.
+            if let Err(e) = cargar(i.id, i.partes) {
+                panic!("{e}");
+            }
+            assert_ne!(i.nombre, i.id, "{}: falta [language] name", i.id);
+            assert_eq!(Some(i.nombre.as_str()), i.texto("language.name"));
             assert!(
                 i.texto("language.name").is_some(),
                 "{}: falta [language] name",
