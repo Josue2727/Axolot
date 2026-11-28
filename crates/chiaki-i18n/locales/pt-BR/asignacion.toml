@@ -1,0 +1,108 @@
+# Tela “Configurar controles…” (Ajustes › Controle).
+
+[asignacion]
+abrir = "Configurar controles…"
+abrir_desc = "Atribua cada botão, analógico e gatilho do controle ou do teclado, com visualização ao vivo e perfis"
+abrir_boton = "Abrir"
+titulo = "Configurar controles"
+subtitulo = "Clique em uma parte do desenho ou escolha uma linha e aperte o que você quer usar. As mudanças são salvas na hora."
+cerrar = "Fechar"
+dispositivo = "Dispositivo"
+teclado = "Teclado"
+mando_sin_nombre = "Controle"
+sin_mandos = "Nenhum controle conectado. Conecte um para configurá-lo."
+desconectado = "O controle foi desconectado: agora aparece o teclado."
+esperando = "Aguardando…"
+sin_asignar = "Sem atribuição"
+cancelar = "Cancelar"
+error_guardar = "Não foi possível salvar a atribuição."
+restablecer_pregunta = "Voltar à atribuição de fábrica deste dispositivo?"
+restablecido = "Atribuição de fábrica"
+restablecer_mandos_desc = "Remove a atribuição própria de todos os controles (o teclado não muda)"
+restablecer_mandos_hecho = "Atribuição dos controles restaurada"
+segundo_plano_desc = "Continua mandando o controle para o console mesmo com a janela atrás de outra"
+por_posicion_desc = "Os botões frontais seguem a posição (embaixo = ✕), não a letra impressa. Só muda algo em controles com o A à direita"
+vibrar = "Testar vibração"
+vibrando = "Vibrando…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Perfil"
+ninguno = "Sem perfil"
+nuevo = "Novo"
+guardar = "Salvar"
+borrar = "Apagar"
+restablecer = "Restaurar"
+modificado = "O perfil tem mudanças não salvas"
+sugerido = "Perfil"
+nombre_titulo = "Nome do perfil"
+nombre_ayuda = "Digite um nome e aperte Enter. Com o controle, ✕ salva com o nome sugerido."
+error_vacio = "Digite um nome."
+error_largo = "O nome é longo demais (no máximo {n} caracteres)."
+error_caracteres = "O nome não pode ter quebras de linha nem caracteres de controle."
+error_repetido = "Já existe um perfil com esse nome."
+guardado = "Perfil salvo"
+creado = "Perfil “{nombre}” criado"
+borrado = "Perfil apagado"
+cargado = "Perfil “{nombre}” carregado"
+borrar_pregunta = "Apagar o perfil “{nombre}”? A atribuição atual não muda."
+
+[asignacion.grupo]
+botones = "Botões"
+cruceta = "Direcional"
+palancas = "Analógicos"
+gatillos = "Gatilhos e botões superiores"
+sistema = "Sistema"
+
+[asignacion.fuente]
+izq_arriba = "Analógico esq. ↑"
+izq_abajo = "Analógico esq. ↓"
+izq_izquierda = "Analógico esq. ←"
+izq_derecha = "Analógico esq. →"
+der_arriba = "Analógico dir. ↑"
+der_abajo = "Analógico dir. ↓"
+der_izquierda = "Analógico dir. ←"
+der_derecha = "Analógico dir. →"
+
+[asignacion.captura]
+titulo = "Atribuir: {destino}"
+mando = "Aperte um botão ou mova um analógico ou gatilho do controle."
+teclado = "Aperte uma tecla."
+palanca = "Mova o analógico que você quer usar aqui."
+soltar = "Solte para atribuir {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Esc ou um clique fora: cancelar."
+cancelar_mando = "O que você apertar no controle é atribuído. Para cancelar: Esc, um clique fora ou espere o tempo acabar."
+nada = "Nada chegou: nada mudou."
+
+[asignacion.conflicto]
+titulo = "{entrada} já está em uso"
+texto = "Agora {otros} usa isso. Usar para {destino}?"
+intercambiar = "Trocar"
+intercambiar_ayuda = "Trocar: {otros} fica com {entrada}."
+mover = "Usar só aqui"
+mover_ayuda = "Usar só aqui: {otros} fica sem atribuição."
+
+[asignacion.palancas]
+titulo = "Analógicos"
+izquierda = "Analógico esquerdo"
+derecha = "Analógico direito"
+zona = "Zona morta"
+zona_general = "geral ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Curso"
+invertir = "Inverter cima e baixo"
+ayuda = "Zona morta: o que é ignorado em volta do centro. Curso: abaixo de 100 % chega ao máximo antes; acima, fica mais suave. Enter volta ao valor de sempre."
+
+[asignacion.vivo]
+teclado = "O que cada tecla dá acende quando você aperta."
+leyenda = "O que você aperta acende. Nos analógicos: cinza é onde está, colorido é o que o console recebe, a área marcada é a zona morta."
+
+[asignacion.ayuda]
+teclado = "Teclado: ↑ ↓ ou Tab para mover · Enter atribui · Del remove · Esc sai"
+mando = "Controle: direcional para mover · ✕ atribui · segure ○ para sair"
+raton = "Mouse: clique atribui · clique direito remove"
