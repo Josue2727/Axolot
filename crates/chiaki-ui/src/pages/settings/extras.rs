@@ -444,7 +444,6 @@ pub(crate) fn sections(
     ));
 
     let mut imagen = Section::new(t!("settings.extras.section_image"));
-    let solo_win_plus_upscaler = imagen.filas(); // Extra (Linux): ver Section::solo_windows
     imagen.push(select_row(
         "plus-upscaler",
         t!("settings.extras.sharpening"),
@@ -502,6 +501,9 @@ pub(crate) fn sections(
             crate::plus::aplicar_nitidez(s);
         },
     ));
+    // Extra (Linux): tearing y rendimiento son del sink de D3D11 y de Windows; la nitidez y la
+    // viveza de arriba sí existen en Linux (sombreador de gpui).
+    let solo_win_plus_upscaler = imagen.filas();
     imagen.push(toggle_row(
         "plus-tearing",
         t!("settings.extras.tearing"),
@@ -557,9 +559,7 @@ pub(crate) fn sections(
     mando.solo_windows(solo_win_plus_mando_remoto);
 
     // Extra: opciones nuevas, cada una con su interruptor.
-    let solo_win_imagen = imagen.filas(); // Extra (Linux): brillo, contraste y gamma van en el sink
     super::opciones::imagen(shell, &mut imagen);
-    imagen.solo_windows(solo_win_imagen);
     super::opciones::mando(shell, &mut mando);
     super::opciones::clips(shell, &mut grabacion);
     let inicio = super::opciones::inicio(shell);

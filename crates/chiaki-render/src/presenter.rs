@@ -143,6 +143,13 @@ pub struct VideoPresenter {
 struct PresenterInner {
     width: u32,
     height: u32,
+    /// Extra (Linux): el video se dibuja en la GPU dentro del renderer de gpui (ver
+    /// `docs/VIDEO-GPU-LINUX.md`); los fotogramas NV12 no se convierten a BGRA en la CPU.
+    gpu: bool,
+    #[cfg(target_os = "linux")]
+    cola_gpu: Mutex<Option<Arc<gpui::SurfaceFrame>>>,
+    #[cfg(target_os = "linux")]
+    anterior_gpu: Mutex<Option<Arc<gpui::SurfaceFrame>>>,
     queue: Mutex<Option<Arc<RenderImage>>>,
     previous: Mutex<Option<Arc<RenderImage>>>,
     /// Wiederverwendbare BGRA-Buffer (groß, Page-Commit-teuer — 16 MB @4K
@@ -154,10 +161,25 @@ struct PresenterInner {
 impl VideoPresenter {
     /// Neuer Presenter für eine feste Videoauflösung.
     pub fn new(width: u32, height: u32) -> Self {
+        Self::new_con(width, height, false)
+    }
+
+    /// Extra (Linux): como [`VideoPresenter::new`], eligiendo si el video va por la GPU. Fuera
+    /// de Linux `gpu` no tiene efecto: siempre es el camino por CPU de siempre.
+    pub fn new_con(width: u32, height: u32, gpu: bool) -> Self {
+        let gpu = gpu && cfg!(target_os = "linux");
+        if gpu {
+            tracing::info!("Video presenter: NV12 drawn by the GPU inside the gpui renderer");
+        }
         Self {
             inner: Arc::new(PresenterInner {
                 width,
                 height,
+                gpu,
+                #[cfg(target_os = "linux")]
+                cola_gpu: Mutex::new(None),
+                #[cfg(target_os = "linux")]
+                anterior_gpu: Mutex::new(None),
                 queue: Mutex::new(None),
                 previous: Mutex::new(None),
                 pool: Mutex::new(Vec::new()),
@@ -178,6 +200,24 @@ impl VideoPresenter {
     /// Render-Thread zu stehlen (FPS-Drops bei Bewegung).
     pub fn set_frame(&self, frame: NV12Frame) {
         self.inner.stats.frames_generated.fetch_add(1, Ordering::Relaxed);
+
+        // Extra (Linux): por GPU el fotograma NV12 se entrega tal cual, sin pasar a BGRA.
+        #[cfg(target_os = "linux")]
+        let frame = if self.inner.gpu {
+            match superficie_de(frame) {
+                Ok(superficie) => {
+                    let mut cola = self.inner.cola_gpu.lock().unwrap();
+                    if cola.replace(Arc::new(superficie)).is_some() {
+                        self.inner.stats.frames_dropped.fetch_add(1, Ordering::Relaxed);
+                    }
+                    return;
+                }
+                // Un fotograma raro (planos cortos): ese va por la CPU.
+                Err(frame) => frame,
+            }
+        } else {
+            frame
+        };
 
         let alloc_start = Instant::now();
         let mut bgra = self
@@ -262,6 +302,30 @@ impl VideoPresenter {
         Some(image)
     }
 
+    /// Extra (Linux): ¿el video va por la GPU?
+    pub fn usa_gpu(&self) -> bool {
+        self.inner.gpu
+    }
+
+    /// Extra: el fotograma más reciente para pintar, venga por la GPU (Linux) o como imagen
+    /// de gpui (el camino por CPU, también el de reserva en Linux). Hilo de gpui.
+    pub fn take_cuadro(&self, window: &mut Window) -> Option<Cuadro> {
+        #[cfg(target_os = "linux")]
+        if self.inner.gpu {
+            let nuevo = self.inner.cola_gpu.lock().unwrap().take();
+            let mut anterior = self.inner.anterior_gpu.lock().unwrap();
+            if let Some(nuevo) = nuevo {
+                self.inner.stats.frames_presented.fetch_add(1, Ordering::Relaxed);
+                *anterior = Some(nuevo);
+            }
+            if let Some(superficie) = anterior.clone() {
+                return Some(Cuadro::Superficie(superficie));
+            }
+            // Todavía no llegó ninguno por GPU: puede haber uno de reserva por CPU.
+        }
+        self.take_image(window).map(Cuadro::Imagen)
+    }
+
     /// Element, das `image` in den GPUI-Frame malt (inkl. Upload-Messung).
     pub fn video_element(&self, image: Arc<RenderImage>) -> VideoFrameElement {
         VideoFrameElement {
@@ -307,6 +371,94 @@ impl VideoPresenter {
 
 /// GPUI-Element, das ein `RenderImage` flächendeckend malt und die
 /// `paint_image`-Zeit (Atlas-Upload + Szene-Insert) misst.
+/// Extra: un fotograma listo para pintar.
+#[derive(Clone)]
+pub enum Cuadro {
+    /// Imagen BGRA de gpui (camino por CPU).
+    Imagen(Arc<RenderImage>),
+    /// Linux: NV12 que el renderer de gpui sube a la GPU y convierte en su sombreador.
+    #[cfg(target_os = "linux")]
+    Superficie(Arc<gpui::SurfaceFrame>),
+}
+
+impl Cuadro {
+    /// Ancho y alto del video en píxeles.
+    pub fn tamano(&self) -> (f32, f32) {
+        match self {
+            Cuadro::Imagen(imagen) => {
+                let t = imagen.size(0);
+                (t.width.0 as f32, t.height.0 as f32)
+            }
+            #[cfg(target_os = "linux")]
+            Cuadro::Superficie(s) => (s.width as f32, s.height as f32),
+        }
+    }
+
+    /// Lo pinta en `destino` (hilo de gpui, fase de pintado).
+    pub fn pintar(&self, destino: Bounds<Pixels>, window: &mut Window) {
+        match self {
+            Cuadro::Imagen(imagen) => {
+                let _ = window.paint_image(destino, Corners::default(), imagen.clone(), 0, false);
+            }
+            #[cfg(target_os = "linux")]
+            Cuadro::Superficie(s) => window.paint_surface(destino, s.clone(), color_actual()),
+        }
+    }
+}
+
+/// Linux: un fotograma NV12 como superficie de gpui, sin copiar los planos. Devuelve el
+/// fotograma si sus planos no cuadran con su tamaño.
+#[cfg(target_os = "linux")]
+fn superficie_de(frame: NV12Frame) -> std::result::Result<gpui::SurfaceFrame, NV12Frame> {
+    static SIGUIENTE: AtomicU64 = AtomicU64::new(1);
+    let (Ok(y_stride), Ok(cb_cr_stride)) =
+        (u32::try_from(frame.y_stride), u32::try_from(frame.uv_stride))
+    else {
+        return Err(frame);
+    };
+    let cb_cr_offset = frame.y_stride * frame.height as usize;
+    let superficie = gpui::SurfaceFrame {
+        id: SIGUIENTE.fetch_add(1, Ordering::Relaxed),
+        width: frame.width,
+        height: frame.height,
+        data: frame.data,
+        y_stride,
+        cb_cr_offset,
+        cb_cr_stride,
+    };
+    if superficie.is_valid() {
+        Ok(superficie)
+    } else {
+        let gpui::SurfaceFrame { width, height, data, .. } = superficie;
+        Err(NV12Frame {
+            width,
+            height,
+            y_stride: y_stride as usize,
+            uv_stride: cb_cr_stride as usize,
+            data,
+        })
+    }
+}
+
+/// Linux: la conversión de color del stream y los ajustes de imagen en uso (viveza, nitidez,
+/// brillo, contraste, gamma), en el formato del sombreador de superficies de gpui. Son los
+/// mismos valores que usa el sink de Direct3D 11 en Windows.
+#[cfg(target_os = "linux")]
+pub fn color_actual() -> gpui::SurfaceColor {
+    use crate::gpu_sink::sys;
+    let c = chiaki_media::colorimetria::actual();
+    let (rango, matriz) = chiaki_media::colorimetria::coeficientes(c);
+    let (kr, kb) = c.matriz.kr_kb();
+    let (brillo, contraste, gamma) = sys::ajuste();
+    gpui::SurfaceColor {
+        range: rango,
+        matrix: matriz,
+        extra: [sys::viveza(), sys::nitidez(), kr, kb],
+        // Tramado siempre: evita las bandas al cuantizar a 8 bits.
+        adjust: [brillo, contraste, gamma, 1.0],
+    }
+}
+
 pub struct VideoFrameElement {
     image: Arc<RenderImage>,
     stats: Arc<PresenterStats>,
@@ -374,5 +526,68 @@ impl Element for VideoFrameElement {
         if let Err(err) = result {
             warn!("paint_image failed: {err}");
         }
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    /// Fuera de Linux pedir GPU no cambia nada: siempre el camino por CPU.
+    #[test]
+    fn la_gpu_solo_existe_en_linux() {
+        assert!(!VideoPresenter::new(1280, 720).usa_gpu());
+        assert_eq!(VideoPresenter::new_con(1280, 720, true).usa_gpu(), cfg!(target_os = "linux"));
+        assert!(!VideoPresenter::new_con(1280, 720, false).usa_gpu());
+    }
+
+    /// Linux: el fotograma NV12 pasa a superficie sin copiar los planos, con el croma donde
+    /// termina la luma.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn nv12_a_superficie_sin_copiar() {
+        let mut frame = NV12Frame::with_strides(64, 36, 80, 96).unwrap();
+        frame.data[0] = 7;
+        let puntero = frame.data.as_ptr();
+        let s = superficie_de(frame).expect("valid frame");
+        assert!(s.is_valid());
+        assert_eq!((s.width, s.height, s.y_stride, s.cb_cr_stride), (64, 36, 80, 96));
+        assert_eq!(s.cb_cr_offset, 80 * 36);
+        assert_eq!(s.data.as_ptr(), puntero, "the planes are moved, not copied");
+        assert_eq!(s.y().len(), 80 * 36);
+        assert_eq!(s.cb_cr().len(), 96 * 18);
+        // Cada fotograma lleva un id distinto: así el renderer sabe cuándo subirlo.
+        let otro = superficie_de(NV12Frame::new(64, 36).unwrap()).unwrap();
+        assert_ne!(otro.id, s.id);
+    }
+
+    /// Linux: un fotograma con los planos cortos no va a la GPU; se devuelve para la CPU.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn un_fotograma_cortado_vuelve_para_la_cpu() {
+        let mut frame = NV12Frame::new(64, 36).unwrap();
+        frame.data.truncate(100);
+        let devuelto = superficie_de(frame).expect_err("truncated planes");
+        assert_eq!((devuelto.width, devuelto.height, devuelto.data.len()), (64, 36, 100));
+    }
+
+    /// Linux: los ajustes de imagen llegan al sombreador con los mismos valores que en Windows.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn color_con_los_ajustes_en_uso() {
+        use crate::gpu_sink::sys;
+        sys::set_viveza(0.25);
+        sys::set_nitidez(0.5);
+        sys::set_ajuste(0.1, 1.2, 0.9);
+        let c = color_actual();
+        assert_eq!(c.extra[0], 0.25);
+        assert_eq!(c.extra[1], 0.5);
+        assert_eq!(&c.adjust[..3], &[0.1, 1.2, 0.9]);
+        // Kr + Kb < 1 y los coeficientes de la matriz son positivos (el signo va en el sombreador).
+        assert!(c.extra[2] > 0.0 && c.extra[3] > 0.0 && c.extra[2] + c.extra[3] < 1.0);
+        assert!(c.matrix.iter().all(|m| *m > 0.0));
+        sys::set_viveza(0.0);
+        sys::set_nitidez(0.0);
+        sys::set_ajuste(0.0, 1.0, 1.0);
     }
 }
