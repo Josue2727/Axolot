@@ -99,17 +99,19 @@ OBS Studio es gratis y hace el trabajo pesado: grabar, guardar los clips y trans
 solo le dice qué hacer. **OBS es opcional:** sin él, Axolot se juega normal, y las opciones de
 grabar no aparecen; en su lugar sale un botón «Descargar OBS».
 
-1. **Escenas listas.** La primera vez, Axolot agrega a tu perfil de OBS una colección de escenas
-   con una **Captura de juego** de `axolot.exe`, con su audio. El menú y los avisos van en una
-   ventana aparte que no se captura, así que en la grabación y en el directo solo sale el juego.
+1. **Escenas listas.** La primera vez, Axolot agrega una escena a la colección que tengas abierta
+   en OBS, con una **Captura de juego** de `axolot.exe` y su audio. Usa tu perfil y tu colección
+   activos y no toca tus otras escenas. El menú y los avisos van en una ventana aparte que no se
+   captura, así que en la grabación y en el directo solo sale el juego.
 2. **Control remoto.** Axolot maneja OBS por **obs-websocket**, que viene incluido desde OBS 28.
    Lo activa por ti y guarda la contraseña en la configuración del propio OBS.
-3. **Clips.** F9 guarda el búfer de repetición de OBS: los últimos 5 minutos se guardan en
-   memoria, no en disco. Luego Axolot recorta lo que elegiste.
+3. **Clips.** F9 guarda el búfer de repetición de OBS: Axolot lo enciende en tu perfil activo y
+   guarda los últimos 5 minutos en memoria, no en disco. Luego Axolot recorta lo que elegiste.
 4. **Capítulos.** Cada clip y cada reacción automática agregan un capítulo a la grabación (con
    OBS 30.2 o más nuevo y Hybrid MP4).
-5. **Tus carpetas.** Las grabaciones van donde diga tu perfil de OBS, y las versiones para
-   TikTok y YouTube, a carpetas al lado.
+5. **Tus carpetas.** Las grabaciones y los clips van donde diga tu perfil de OBS (de entrada,
+   tu carpeta Videos), con los nombres y el formato de OBS. Para los clips puedes elegir otra
+   carpeta en Ajustes. Las versiones para TikTok y YouTube van a carpetas al lado.
 6. **Directo.** La plataforma y la clave de transmisión se configuran en OBS; Axolot nunca ve tu
    clave.
 
@@ -209,8 +211,9 @@ un hub ni a los puertos del frente.
 
 **Grabar sin llenar el disco**
 - De entrada solo se guardan clips, que viven en memoria hasta que presionas F9.
-- «Grabar siempre que juegue» guarda la partida entera en AV1, unos 12 GB por hora. Axolot
-  puede recomprimirla al terminar y borrar las partidas viejas después de los días que elijas.
+- «Grabar siempre que juegue» guarda la partida entera con tus ajustes de OBS (varios GB por
+  hora). Axolot puede recomprimirla al terminar con la tarjeta gráfica (en AV1 o, si no puede,
+  en HEVC) y borrar las partidas viejas después de los días que elijas.
 
 ## Temas e idiomas
 

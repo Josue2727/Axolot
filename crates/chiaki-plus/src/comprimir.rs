@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Partida completa más ligera. OBS graba la partida y el búfer de clips con el mismo
 //! codificador, así que no admite dos calidades: la partida se graba igual y, al terminar,
-//! un proceso aparte (`axolot.exe --comprimir <video> <calidad> [pid]`) la recodifica en AV1
-//! por hardware (AMD AMF, QVBR: calidad constante con tope de bitrate) y reemplaza el
-//! original. Los clips de 30 s, los resúmenes y las versiones TikTok/YouTube no se tocan:
-//! quedan en la calidad original.
+//! un proceso aparte (`axolot.exe --comprimir <video> <calidad> [pid]`) la recodifica por
+//! hardware con la GPU en uso (ver [`crate::codificador`]: AV1 o, si la GPU no puede, HEVC;
+//! calidad constante con tope de bitrate) y reemplaza el original, en su mismo contenedor
+//! (MP4, MOV o MKV). Los clips de 30 s, los resúmenes y las versiones TikTok/YouTube no se
+//! tocan: quedan en la calidad original.
 //!
-//! El original solo se reemplaza si la copia dura lo mismo y ocupa menos.
+//! El original solo se reemplaza si la copia dura lo mismo y ocupa menos; si ningún
+//! codificador funciona, se queda como estaba.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -44,7 +46,10 @@ pub(crate) const ESPERA_RESUMEN: Duration = Duration::from_secs(3 * 3600);
 const TOLERANCIA_S: f64 = 2.0;
 /// Temporales de una compresión cortada (apagado, cierre forzado) más viejos que esto se borran.
 const TEMPORAL_ABANDONADO: Duration = Duration::from_secs(3600);
-const SUFIJO_TEMPORAL: &str = ".comprimiendo.mp4";
+/// Lo que lleva el nombre de la copia en curso: `partida.comprimiendo.mkv`.
+const MARCA_TEMPORAL: &str = ".comprimiendo.";
+/// Contenedores que se comprimen (FLV y MPEG-TS no admiten bien AV1/HEVC: se dejan).
+const CONTENEDORES: [&str; 4] = ["mp4", "mov", "m4v", "mkv"];
 /// CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS.
 const SIN_VENTANA_BAJA: u32 = 0x0800_0000 | 0x0000_4000;
 
@@ -59,26 +64,52 @@ pub fn calidad_de(v: i64) -> u32 {
 
 /// ¿Es el temporal de una compresión en curso?
 pub fn es_temporal(p: &Path) -> bool {
-    p.file_name().is_some_and(|n| {
-        n.to_string_lossy()
-            .to_lowercase()
-            .ends_with(SUFIJO_TEMPORAL)
-    })
+    let Some(stem) = p.file_stem().map(|n| n.to_string_lossy().to_lowercase()) else {
+        return false;
+    };
+    crate::clips::es_video(p) && format!("{stem}.").ends_with(MARCA_TEMPORAL)
 }
 
-/// `partida.mp4` → `partida.comprimiendo.mp4` (misma carpeta: luego se renombra encima).
+/// ¿Está en un contenedor que se puede comprimir?
+pub fn se_puede_comprimir(p: &Path) -> bool {
+    p.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| CONTENEDORES.iter().any(|c| e.eq_ignore_ascii_case(c)))
+}
+
+/// `partida.mkv` → `partida.comprimiendo.mkv` (misma carpeta y mismo contenedor: luego se
+/// renombra encima).
 pub fn ruta_temporal(video: &Path) -> PathBuf {
     let base = video
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
-    video.with_file_name(format!("{base}{SUFIJO_TEMPORAL}"))
+    let ext = video
+        .extension()
+        .map(|e| e.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "mp4".into());
+    video.with_file_name(format!("{base}{MARCA_TEMPORAL}{ext}"))
+}
+
+/// ¿MP4/MOV? (HEVC ahí va con la etiqueta `hvc1`, la que piden los reproductores de Apple).
+fn es_mp4(p: &Path) -> bool {
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        ["mp4", "mov", "m4v"]
+            .iter()
+            .any(|c| e.eq_ignore_ascii_case(c))
+    })
 }
 
 /// Argumentos de ffmpeg: vídeo en AV1 por hardware con calidad constante y todas las pistas de
 /// audio copiadas tal cual (juego, micrófono, Discord…).
 pub fn argumentos_ffmpeg(entrada: &Path, salida: &Path, calidad: u32) -> Vec<OsString> {
-    argumentos_ffmpeg_con(entrada, salida, calidad, crate::codificador::gpu())
+    argumentos_ffmpeg_con(
+        entrada,
+        salida,
+        calidad,
+        crate::codificador::gpu(),
+        crate::codificador::Codec::Av1,
+    )
 }
 
 /// Extra: como [`argumentos_ffmpeg`] con la GPU indicada: AV1 NVENC con NVIDIA, AV1 AMF (QVBR)
@@ -89,6 +120,7 @@ pub fn argumentos_ffmpeg_con(
     salida: &Path,
     calidad: u32,
     gpu: crate::codificador::Gpu,
+    codec: crate::codificador::Codec,
 ) -> Vec<OsString> {
     let mut v: Vec<OsString> = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i"]
         .map(OsString::from)
@@ -99,8 +131,11 @@ pub fn argumentos_ffmpeg_con(
     for a in ["-map", "0:v:0", "-map", "0:a?", "-map_metadata", "0"] {
         v.push(a.into());
     }
-    for a in crate::codificador::av1_calidad(gpu, calidad, &tope, &buf) {
+    for a in crate::codificador::con_calidad(codec, gpu, calidad, &tope, &buf) {
         v.push(a.into());
+    }
+    if codec == crate::codificador::Codec::Hevc && es_mp4(salida) {
+        v.extend(["-tag:v".into(), "hvc1".into()]);
     }
     for a in ["-g", "120", "-c:a", "copy", "-metadata"] {
         v.push(a.into());
@@ -244,6 +279,12 @@ fn copiar_fechas(de: &Path, a: &Path) -> std::io::Result<()> {
 
 /// Comprime la partida y reemplaza el original. Devuelve (bytes antes, bytes después).
 pub fn comprimir(video: &Path, calidad: u32) -> Result<(u64, u64), String> {
+    if !se_puede_comprimir(video) {
+        return Err(format!(
+            "{}: only MP4, MOV and MKV recordings are compressed: leaving it as is",
+            video.display()
+        ));
+    }
     let ff = ffmpeg().ok_or("ffmpeg not found")?;
     if let Some(c) = video.parent() {
         limpiar_abandonados(c);
@@ -275,26 +316,42 @@ pub fn comprimir(video: &Path, calidad: u32) -> Result<(u64, u64), String> {
     use crate::linux::CommandExt;
     #[cfg(windows)]
     use std::os::windows::process::CommandExt;
-    let salida = Command::new(&ff)
-        .args(argumentos_ffmpeg(video, &tmp, calidad))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .creation_flags(SIN_VENTANA_BAJA)
-        .output();
-    match salida {
-        Ok(o) if o.status.success() => {}
-        Ok(o) => {
-            let e = String::from_utf8_lossy(&o.stderr);
-            // El runtime de AMF escribe ruido de onnxruntime: el error es la última línea útil.
-            let e = e
-                .lines()
-                .rev()
-                .find(|l| !l.contains("onnxruntime") && !l.starts_with("core "))
-                .unwrap_or("no details");
-            return fallo(format!("ffmpeg failed: {e}"));
+    // AV1 y, si la GPU no lo codifica (o no hay codificador por hardware), HEVC.
+    let gpu = crate::codificador::gpu();
+    let mut error = String::new();
+    let mut hecho = false;
+    for codec in crate::codificador::COMPRESIONES {
+        let salida = Command::new(&ff)
+            .args(argumentos_ffmpeg_con(video, &tmp, calidad, gpu, codec))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .creation_flags(SIN_VENTANA_BAJA)
+            .output();
+        let nombre = codec.codificador(gpu);
+        match salida {
+            Ok(o) if o.status.success() => {
+                tracing::info!("plus: recording compressed with {nombre}");
+                hecho = true;
+                break;
+            }
+            Ok(o) => {
+                let e = String::from_utf8_lossy(&o.stderr);
+                // El runtime de AMF escribe ruido de onnxruntime: el error es la última línea útil.
+                let e = e
+                    .lines()
+                    .rev()
+                    .find(|l| !l.contains("onnxruntime") && !l.starts_with("core "))
+                    .unwrap_or("no details");
+                tracing::info!("plus: {nombre} failed: {e}");
+                error = format!("ffmpeg failed with {nombre}: {e}");
+                let _ = std::fs::remove_file(&tmp);
+            }
+            Err(e) => return fallo(format!("could not run ffmpeg: {e}")),
         }
-        Err(e) => return fallo(format!("could not run ffmpeg: {e}")),
+    }
+    if !hecho {
+        return fallo(format!("{error} (no hardware encoder worked)"));
     }
 
     let despues = std::fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
@@ -378,14 +435,12 @@ mod tests {
 
     #[test]
     fn argumentos_y_rutas() {
-        let v = Path::new(r"D:\Videos\OBS\Grabaciones\AV1_2026-11-23_20-28-33.mp4");
-        let t = ruta_temporal(v);
-        assert_eq!(
-            t,
-            Path::new(r"D:\Videos\OBS\Grabaciones\AV1_2026-11-23_20-28-33.comprimiendo.mp4")
-        );
-        assert!(es_temporal(&t) && !es_temporal(v));
-        let a: Vec<String> = argumentos_ffmpeg(v, &t, 20)
+        let dir = std::env::temp_dir().join("Vídeos de prueba");
+        let v = dir.join("2026-11-23 20-28-33.mp4");
+        let t = ruta_temporal(&v);
+        assert_eq!(t, dir.join("2026-11-23 20-28-33.comprimiendo.mp4"));
+        assert!(es_temporal(&t) && !es_temporal(&v));
+        let a: Vec<String> = argumentos_ffmpeg(&v, &t, 20)
             .iter()
             .map(|x| x.to_string_lossy().into_owned())
             .collect();
@@ -400,8 +455,50 @@ mod tests {
     }
 
     #[test]
+    fn conserva_el_contenedor() {
+        use crate::codificador::{Codec, Gpu};
+        let dir = std::env::temp_dir();
+        let mkv = dir.join("partida 1.mkv");
+        let t = ruta_temporal(&mkv);
+        assert_eq!(t, dir.join("partida 1.comprimiendo.mkv"));
+        assert!(es_temporal(&t), "también en MKV");
+        // Las de antes (siempre .comprimiendo.mp4) se siguen reconociendo.
+        assert!(es_temporal(&dir.join("x.comprimiendo.mp4")));
+        assert!(!es_temporal(&dir.join("x.comprimiendo marcas.txt")));
+        assert!(!es_temporal(&dir.join("comprimiendo.mp4")));
+        assert!(se_puede_comprimir(&mkv) && se_puede_comprimir(&dir.join("a.MOV")));
+        assert!(!se_puede_comprimir(&dir.join("a.flv")) && !se_puede_comprimir(&dir.join("a.ts")));
+        let texto = |a: Vec<OsString>| {
+            a.iter()
+                .map(|x| x.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        // HEVC: en MP4 con la etiqueta hvc1; en MKV sin ella.
+        let mp4 = dir.join("a.mp4");
+        let hevc_mp4 = texto(argumentos_ffmpeg_con(
+            &mp4,
+            &ruta_temporal(&mp4),
+            20,
+            Gpu::Nvidia,
+            Codec::Hevc,
+        ));
+        assert!(hevc_mp4.contains("-c:v hevc_nvenc") && hevc_mp4.contains("-tag:v hvc1"));
+        let hevc_mkv = texto(argumentos_ffmpeg_con(&mkv, &t, 20, Gpu::Amd, Codec::Hevc));
+        assert!(hevc_mkv.contains("-c:v hevc_amf") && !hevc_mkv.contains("hvc1"));
+        let av1 = texto(argumentos_ffmpeg_con(&mkv, &t, 20, Gpu::Intel, Codec::Av1));
+        assert!(av1.contains("-c:v av1_qsv") && av1.ends_with(&*t.to_string_lossy()));
+    }
+
+    #[test]
+    fn no_toca_contenedores_que_no_sabe_comprimir() {
+        let e = comprimir(&std::env::temp_dir().join("no-existe.flv"), 20).unwrap_err();
+        assert!(e.contains("leaving it as is"), "{e}");
+    }
+
+    #[test]
     fn ida_y_vuelta_de_argumentos() {
-        let v = Path::new(r"D:\x\AV1 partida.mp4");
+        let v = &std::env::temp_dir().join("Mi partida ñ.mp4");
         let s = |a: Vec<OsString>| -> Vec<String> {
             a.iter()
                 .skip(1)

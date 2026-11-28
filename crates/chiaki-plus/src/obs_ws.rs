@@ -23,6 +23,15 @@ const ESPERA: Duration = Duration::from_secs(3);
 pub const YA_EN_MARCHA: i64 = 500;
 /// Código de obs-websocket: la salida no estaba en marcha.
 pub const NO_EN_MARCHA: i64 = 501;
+/// Código de obs-websocket: OBS aún está cargando (obs-websocket 5.3+).
+pub const NO_LISTO: i64 = 207;
+/// Código de obs-websocket: no existe (escena, fuente…).
+pub const NO_EXISTE: i64 = 600;
+/// Código de obs-websocket: ya existe.
+pub const YA_EXISTE: i64 = 601;
+/// Código de obs-websocket: el recurso no está disponible (p. ej. el búfer de repetición
+/// apagado en los ajustes de OBS).
+pub const NO_DISPONIBLE: i64 = 604;
 
 /// Ajustes de `plugin_config\obs-websocket\config.json`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -293,6 +302,58 @@ pub fn con<T>(mut f: impl FnMut(&mut Obs) -> Result<T, Fallo>) -> Result<T, Fall
 /// Olvida la conexión (OBS cerrado).
 pub fn soltar() {
     *CONEXION.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// Tras abrir OBS: espera como mucho `limite` a que obs-websocket conteste con las escenas ya
+/// cargadas. `false` si no llegó (apagado, con otra contraseña o OBS tardó demasiado).
+pub fn esperar(limite: Duration) -> bool {
+    let inicio = Instant::now();
+    loop {
+        match con(|o| o.pedir("GetSceneList", None)) {
+            Ok(_) => return true,
+            // Respondió que no: no va a cambiar esperando (salvo «aún cargando»).
+            Err(e) if e.codigo.is_some_and(|c| c != NO_LISTO) => return true,
+            Err(_) if inicio.elapsed() >= limite => return false,
+            Err(_) => std::thread::sleep(Duration::from_millis(500)),
+        }
+    }
+}
+
+/// Servidor de obs-websocket de pega para las pruebas, sin contraseña, en `127.0.0.1`:
+/// contesta cada petición con lo que diga `responder(tipo, datos)` → `(código, respuesta)`
+/// (100 = bien). Atiende una conexión.
+#[cfg(test)]
+pub(crate) fn servidor_de_prueba(
+    mut responder: impl FnMut(&str, &Json) -> (i64, Json) + Send + 'static,
+) -> u16 {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let puerto = l.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (tcp, _) = l.accept().unwrap();
+        let mut ws = tungstenite::accept(tcp).unwrap();
+        let enviar = |ws: &mut WebSocket<TcpStream>, v: Json| {
+            ws.send(Message::text(v.to_string())).unwrap();
+        };
+        enviar(&mut ws, json!({"op": 0, "d": {"rpcVersion": 1}}));
+        let _identificar = ws.read();
+        enviar(&mut ws, json!({"op": 2, "d": {"negotiatedRpcVersion": 1}}));
+        loop {
+            let Ok(Message::Text(t)) = ws.read() else {
+                return;
+            };
+            let m: Json = serde_json::from_str(t.as_str()).unwrap();
+            let d = &m["d"];
+            let tipo = d["requestType"].as_str().unwrap_or_default();
+            let (codigo, datos) = responder(tipo, &d["requestData"]);
+            let mut r = json!({"op": 7, "d": {"requestType": tipo, "requestId": d["requestId"],
+                "requestStatus": {"result": codigo == 100, "code": codigo}}});
+            if !datos.is_null() {
+                r["d"]["responseData"] = datos;
+            }
+            enviar(&mut ws, r);
+        }
+    });
+    puerto
 }
 
 #[cfg(test)]

@@ -14,6 +14,7 @@ use chiaki_i18n::t;
 
 use crate::marcas::{self, Origen};
 use crate::obs::{self, Accion, Escena, Perfil, Via, ESCENA_CHIAKI};
+use crate::obs_ws;
 use crate::recorte;
 use crate::vertical::{self, Audio, Destino, Encuadre};
 
@@ -53,7 +54,7 @@ pub fn idioma_de(s: &str) -> &'static str {
 impl Default for Config {
     fn default() -> Self {
         Config {
-            // Solo clips: las partidas completas llenaban el disco (300 GB en un mes).
+            // Solo clips: las partidas completas llenan el disco enseguida.
             grabar_siempre: false,
             clips: true,
             vertical: true,
@@ -91,8 +92,11 @@ enum Orden {
 
 /// Tras un corte, cuánto esperar antes de parar la grabación (por si reconecta).
 const GRACIA: Duration = Duration::from_secs(8);
-const ESPERA_CLIP: Duration = Duration::from_secs(15);
-/// Tasa aproximada del perfil «Grabacion AV1» (para estimar minutos de disco).
+/// Lo que puede tardar OBS en escribir el clip: 5 min de búfer son ~1 GB, y en un disco lento,
+/// USB o de red tarda bastante más que en un SSD.
+const ESPERA_CLIP: Duration = Duration::from_secs(45);
+/// Tasa alta de una grabación de partida (para estimar por lo bajo los minutos de disco: cada
+/// perfil de OBS graba con la suya).
 const MBPS_GRABACION: f64 = 28.0;
 /// Lo que guarda el búfer de repetición de OBS (en RAM, no en disco): el clip más largo.
 pub const BUFER_SEGUNDOS: u32 = 300;
@@ -157,16 +161,83 @@ pub struct Grabacion {
 const REFRESCO_ESTADO: Duration = Duration::from_secs(3);
 
 /// Ruta del último clip escrito según el registro de OBS
-/// (`Wrote replay buffer to 'D:/…/Clip AV1_….mp4'`).
+/// (`Wrote replay buffer to 'E:/Videos/Replay 2026-01-02 10-00-00.mp4'`). El texto no se
+/// traduce, así que vale con OBS en cualquier idioma y con cualquier nombre o contenedor.
 pub fn ultimo_clip_del_log(log: &str) -> Option<PathBuf> {
-    let marca = "Wrote replay buffer to '";
-    let i = log.rfind(marca)? + marca.len();
-    let fin = log[i..].find('\'')?;
-    Some(PathBuf::from(log[i..i + fin].replace('/', r"\")))
+    const MARCA: &str = "Wrote replay buffer to '";
+    log.lines().rev().find_map(|l| obs::ruta_en_linea(l, MARCA))
 }
 
 fn log_actual() -> String {
     obs::registro()
+}
+
+/// Último clip que OBS terminó de guardar: por obs-websocket (`GetLastReplayBufferReplay` solo
+/// da la ruta cuando el archivo ya está cerrado) o, sin él, de su registro.
+fn ultimo_clip() -> Option<PathBuf> {
+    match obs_ws::con(|o| o.pedir("GetLastReplayBufferReplay", None)) {
+        Ok(r) => r
+            .get("savedReplayPath")
+            .and_then(serde_json::Value::as_str)
+            .filter(|s| !s.is_empty())
+            .map(|s| obs::ruta_de_obs(s.to_owned())),
+        Err(_) => ultimo_clip_del_log(&log_actual()),
+    }
+}
+
+/// ¿`v` es un archivo escrito desde `desde`? (para no tomar una grabación vieja).
+fn escrito_desde(v: &std::path::Path, desde: SystemTime) -> bool {
+    std::fs::metadata(v)
+        .and_then(|m| m.modified())
+        .is_ok_and(|t| t >= desde)
+}
+
+/// La grabación de esta sesión: la que OBS apuntó en su registro (si sigue ahí y es de esta
+/// sesión) o, si no, el video más nuevo de su carpeta que no sea un clip.
+fn grabacion_actual(carpeta: Option<&std::path::Path>, desde: SystemTime) -> Option<PathBuf> {
+    obs::grabacion_del_registro(&log_actual())
+        .filter(|v| escrito_desde(v, desde))
+        .or_else(|| marcas::grabacion_de(carpeta?, desde))
+}
+
+/// ¿Ya se avisó en esta ejecución de que la escena no se pudo añadir? (una vez basta).
+static AVISO_ESCENA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Aviso (una vez por ejecución) de que la escena de Axolot no está en OBS y no se pudo crear:
+/// sin él, OBS grabaría la escena que tuviera puesta sin que se note.
+fn avisar_escena(avisar: &Sender<Aviso>, e: &Escena, error: &str) {
+    tracing::warn!("plus: could not add scene '{}' to OBS: {error}", e.nombre);
+    if !AVISO_ESCENA.swap(true, Ordering::Relaxed) {
+        let _ = avisar.send(Aviso {
+            texto: t!("plus.recording.scene_not_added", error = error),
+            error: true,
+        });
+    }
+}
+
+/// Con OBS recién abierto por Axolot: en cuanto obs-websocket conteste, crea la escena en la
+/// colección activa (si no la tenía) y la pone. En un hilo: OBS tarda unos segundos en cargar.
+fn escena_al_abrir(e: Escena, avisar: Sender<Aviso>) {
+    let r = std::thread::Builder::new()
+        .name("plus-escena-obs".into())
+        .spawn(move || {
+            if !obs_ws::esperar(ESPERA_OBS) {
+                // Fuera de Windows Axolot no crea la escena: no hay nada que avisar.
+                if cfg!(windows) {
+                    avisar_escena(&avisar, &e, t!("plus.obs_ws.not_connected"));
+                } else {
+                    tracing::debug!("plus: obs-websocket did not answer");
+                }
+                return;
+            }
+            match obs::asegurar_escena_en_vivo(&e) {
+                Ok(_) => obs::cambiar_escena(&e),
+                Err(f) => avisar_escena(&avisar, &e, &f.to_string()),
+            }
+        });
+    if let Err(err) = r {
+        tracing::warn!("plus: could not start the OBS scene thread: {err}");
+    }
 }
 
 struct Estado {
@@ -262,26 +333,13 @@ impl Estado {
             });
         }
         self.perfil = obs::perfil();
+        self.revisar_carpeta();
         if obs::corriendo() {
             // Escenas instaladas cuando el exe era chiaki.exe.
             obs::ventana_al_dia_en_vivo(&self.escena);
         }
         if !obs::corriendo() {
-            if c.clips {
-                self.preparar_bufer();
-            }
-            self.preparar_directo();
-            if !obs::escena_instalada(&self.escena) {
-                match obs::instalar(&self.escena) {
-                    Ok(r) => tracing::info!(
-                        "plus: scene '{}' added to OBS (backup {:?})",
-                        self.escena.nombre,
-                        r
-                    ),
-                    Err(e) => tracing::warn!("plus: could not add the scene to OBS: {e}"),
-                }
-            }
-            match obs::abrir(&self.escena, c.grabar_siempre, c.clips) {
+            match self.abrir_obs(c.grabar_siempre) {
                 Ok(()) => {
                     self.obs_mio = true;
                     self.grabacion_mia = c.grabar_siempre;
@@ -317,6 +375,7 @@ impl Estado {
             tracing::info!("plus: taking over the OBS that chiaki opened: {s:?}");
         }
         // La escena primero: la grabación empieza ya con la imagen de chiaki.
+        self.escena_en_vivo();
         obs::cambiar_escena(&self.escena);
         if s.grabando {
             obs::reanudar_si_en_pausa(self.perfil.as_ref());
@@ -354,7 +413,70 @@ impl Estado {
         self.perfil
             .as_ref()
             .and_then(|p| p.segundos_bufer)
-            .unwrap_or(CLIP_POR_DEFECTO)
+            .unwrap_or(obs::BUFER_DE_FABRICA)
+    }
+
+    /// Abre OBS (cerrado) para esta sesión: con el búfer y el directo preparados, la escena
+    /// puesta al día y, si la colección activa no la tiene, creada en cuanto OBS conteste.
+    fn abrir_obs(&mut self, grabar: bool) -> Result<(), String> {
+        let clips = self.config.clips;
+        if clips {
+            self.preparar_bufer();
+        }
+        self.preparar_directo();
+        match obs::poner_al_dia(&self.escena) {
+            Ok(Some(r)) => tracing::info!(
+                "plus: scene '{}' updated in OBS (backup {})",
+                self.escena.nombre,
+                r.display()
+            ),
+            Ok(None) => {}
+            Err(e) => tracing::warn!("plus: could not update the OBS scene collection: {e}"),
+        }
+        let faltaba = !obs::escena_en_coleccion(&self.escena);
+        obs::abrir(&self.escena, grabar, clips)?;
+        if faltaba {
+            escena_al_abrir(self.escena, self.avisar.clone());
+        }
+        Ok(())
+    }
+
+    /// Con OBS abierto: crea la escena si la colección activa no la tiene (sin obs-websocket no
+    /// se puede, y OBS sigue en la escena que tenga).
+    fn escena_en_vivo(&self) {
+        match obs::asegurar_escena_en_vivo(&self.escena) {
+            Ok(_) => {}
+            // Sin obs-websocket no se sabe si está: solo se avisa si el archivo de la colección
+            // tampoco la tiene.
+            Err(f) if f.codigo.is_none() && obs::escena_en_coleccion(&self.escena) => {
+                tracing::debug!("plus: scene not checked: {f}")
+            }
+            Err(f) => avisar_escena(&self.avisar, &self.escena, &f.to_string()),
+        }
+    }
+
+    /// La carpeta de grabación del perfil de OBS tiene que existir (si no, OBS no graba ni
+    /// guarda clips). Se crea si se puede; si no (disco desconectado, sin permiso), aviso.
+    fn revisar_carpeta(&self) {
+        let Some(c) = self.perfil.as_ref().and_then(|p| p.carpeta.as_deref()) else {
+            return;
+        };
+        if c.is_dir() {
+            return;
+        }
+        match std::fs::create_dir_all(c) {
+            Ok(()) => tracing::info!("plus: created the OBS recording folder {}", c.display()),
+            Err(e) => {
+                tracing::warn!(
+                    "plus: OBS recording folder {} unavailable: {e}",
+                    c.display()
+                );
+                self.avisar(
+                    t!("plus.recording.folder_unavailable", folder = c.display()),
+                    true,
+                );
+            }
+        }
     }
 
     /// Con OBS cerrado: que el búfer guarde hasta [`BUFER_SEGUNDOS`] (OBS lo lee al abrir).
@@ -400,16 +522,7 @@ impl Estado {
         if obs::corriendo() {
             obs::ventana_al_dia_en_vivo(&self.escena);
         } else {
-            if self.config.clips {
-                self.preparar_bufer();
-            }
-            self.preparar_directo();
-            if !obs::escena_instalada(&self.escena) {
-                if let Err(e) = obs::instalar(&self.escena) {
-                    tracing::warn!("plus: could not add the scene to OBS: {e}");
-                }
-            }
-            match obs::abrir(&self.escena, false, self.config.clips) {
+            match self.abrir_obs(false) {
                 Ok(()) => {
                     self.obs_mio = true;
                     self.bufer_mio = self.config.clips;
@@ -449,6 +562,7 @@ impl Estado {
         }
         match plataforma {
             Ok(Some(p)) => {
+                self.escena_en_vivo();
                 obs::cambiar_escena(&self.escena);
                 let v = self.ordenar(Accion::IniciarDirecto);
                 if !v.llego() {
@@ -540,10 +654,8 @@ impl Estado {
     /// Grabación de una sesión anterior que sigue en marcha: las marcas cuentan desde que
     /// se creó su archivo.
     fn retomar_grabacion(&mut self) {
-        let Some(carpeta) = self.perfil.as_ref().and_then(|p| p.carpeta.clone()) else {
-            return;
-        };
-        let creado = marcas::grabacion_de(&carpeta, SystemTime::UNIX_EPOCH)
+        let carpeta = self.perfil.as_ref().and_then(|p| p.carpeta.clone());
+        let creado = grabacion_actual(carpeta.as_deref(), SystemTime::UNIX_EPOCH)
             .and_then(|v| std::fs::metadata(v).ok())
             .and_then(|m| m.created().ok());
         if let Some(c) = creado {
@@ -579,12 +691,10 @@ impl Estado {
         let Some(desde) = desde else {
             return;
         };
-        let Some(carpeta) = self.perfil.as_ref().and_then(|p| p.carpeta.clone()) else {
-            return;
-        };
+        let carpeta = self.perfil.as_ref().and_then(|p| p.carpeta.clone());
         let antes = Duration::from_secs(CLIP_POR_DEFECTO.into()) / 2;
         let desde = desde - Duration::from_secs(10);
-        match marcas::grabacion_de(&carpeta, desde) {
+        match grabacion_actual(carpeta.as_deref(), desde) {
             Some(video) => {
                 crate::retencion::apuntar(&video);
                 // El resumen, los momentos y la compresión leen el original: cada uno espera
@@ -781,11 +891,7 @@ impl Estado {
             self.perfil = obs::perfil();
         }
         if !obs::corriendo() {
-            if self.config.clips {
-                self.preparar_bufer();
-            }
-            self.preparar_directo();
-            match obs::abrir(&self.escena, true, self.config.clips) {
+            match self.abrir_obs(true) {
                 Ok(()) => {
                     self.obs_mio = true;
                     self.grabacion_mia = true;
@@ -832,12 +938,26 @@ impl Estado {
             self.perfil = obs::perfil();
         }
         if !obs::salidas().bufer {
-            self.avisar(t!("plus.recording.clips_buffer_off"), true);
+            // Apagado (o se cayó): se intenta encender. El clip de ahora ya no se puede (el
+            // búfer empieza vacío), pero los siguientes sí.
+            let encendido = self.perfil.as_ref().is_some_and(|p| p.bufer_posible)
+                && matches!(
+                    self.ordenar(Accion::IniciarBufer),
+                    Via::Websocket | Via::Atajo
+                );
+            self.avisar(
+                if encendido {
+                    t!("plus.recording.clips_buffer_started")
+                } else {
+                    t!("plus.recording.clips_buffer_off")
+                },
+                true,
+            );
             return;
         }
         // En pausa OBS no guarda clips («Cannot save replays while paused»).
         obs::reanudar_si_en_pausa(self.perfil.as_ref());
-        let previo = ultimo_clip_del_log(&log_actual());
+        let previo = ultimo_clip();
         match self.ordenar(Accion::GuardarClip) {
             v @ (Via::SinAtajo | Via::Rechazada) => {
                 let e = v.explicar(t!("plus.recording.action_save_buffer"));
@@ -874,7 +994,7 @@ impl Estado {
         let Some((desde, previo, origen, segundos)) = self.clip.clone() else {
             return;
         };
-        let nuevo = ultimo_clip_del_log(&log_actual()).filter(|p| Some(p) != previo.as_ref());
+        let nuevo = ultimo_clip().filter(|p| Some(p) != previo.as_ref());
         if let Some(p) = nuevo {
             self.clip = None;
             // Extra: sonido, carpeta y nombre con el juego (Ajustes → Extras → Grabación).
@@ -911,8 +1031,17 @@ impl Estado {
                 std::thread::spawn(move || {
                     // OBS termina de cerrar el archivo justo después de anunciarlo.
                     std::thread::sleep(Duration::from_secs(2));
-                    let p = colocar_clip(p, destino.as_deref());
-                    if let Some(s) = recortar {
+                    let p = colocar_clip(p, destino.as_deref(), &tx);
+                    // Sin ffmpeg el clip se queda entero y sin versiones: un solo aviso claro.
+                    let hay_ffmpeg = vertical::ffmpeg().is_some();
+                    if !hay_ffmpeg {
+                        tracing::warn!("plus: {}", vertical::NO_HAY_FFMPEG);
+                        let _ = tx.send(Aviso {
+                            texto: t!("plus.recording.ffmpeg_missing").into(),
+                            error: true,
+                        });
+                    }
+                    if let Some(s) = recortar.filter(|_| hay_ffmpeg) {
                         match recorte::ultimos(&p, s) {
                             Ok(()) => tracing::info!(
                                 "plus: clip trimmed to the last {}",
@@ -933,7 +1062,7 @@ impl Estado {
                     } else {
                         p
                     };
-                    if !vertical {
+                    if !vertical || !hay_ffmpeg {
                         return;
                     }
                     let srt = subs
@@ -983,9 +1112,10 @@ impl Estado {
                 );
                 // Extra: aunque no haya nada más que hacerle, se mueve o renombra (y se apunta
                 // para borrarlo por antigüedad).
+                let tx = self.avisar.clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_secs(2));
-                    colocar_clip(p, destino.as_deref());
+                    colocar_clip(p, destino.as_deref(), &tx);
                 });
             }
         } else if desde.elapsed() >= ESPERA_CLIP {
@@ -993,7 +1123,13 @@ impl Estado {
             if self.clip_bloqueado {
                 self.avisar(obs::aviso_admin(), true);
             } else {
-                self.avisar(t!("plus.recording.clip_timeout"), true);
+                self.avisar(
+                    t!(
+                        "plus.recording.clip_timeout",
+                        seconds = ESPERA_CLIP.as_secs()
+                    ),
+                    true,
+                );
             }
         }
     }
@@ -1294,16 +1430,13 @@ fn aviso_versiones(vertical: bool, youtube: bool, subtitulos: bool) -> Aviso {
     Aviso { texto, error }
 }
 
-/// Vídeo más reciente de una carpeta (la partida en curso o el último clip).
+/// Vídeo más reciente de una carpeta (la partida en curso o el último clip), en cualquiera de
+/// los contenedores de OBS.
 pub fn ultimo_video(carpeta: &std::path::Path) -> Option<PathBuf> {
     std::fs::read_dir(carpeta)
         .ok()?
         .flatten()
-        .filter(|e| {
-            e.path()
-                .extension()
-                .is_some_and(|x| x.eq_ignore_ascii_case("mp4") || x.eq_ignore_ascii_case("mkv"))
-        })
+        .filter(|e| crate::clips::es_video(&e.path()))
         .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
         .max_by_key(|(t, _)| *t)
         .map(|(_, p)| p)
@@ -1313,6 +1446,8 @@ pub fn ultimo_video(carpeta: &std::path::Path) -> Option<PathBuf> {
 /// pasa por el portal). Sin seleccionar el video: eso pide D-Bus (`FileManager1.ShowItems`).
 #[cfg(not(windows))]
 pub fn abrir_carpeta(carpeta: &std::path::Path) -> std::io::Result<()> {
+    // Si falta se crea; si no se puede (disco desconectado, sin permiso) el error llega a la UI.
+    std::fs::create_dir_all(carpeta)?;
     std::process::Command::new("xdg-open")
         .arg(carpeta)
         .spawn()
@@ -1323,6 +1458,9 @@ pub fn abrir_carpeta(carpeta: &std::path::Path) -> std::io::Result<()> {
 #[cfg(windows)]
 pub fn abrir_carpeta(carpeta: &std::path::Path) -> std::io::Result<()> {
     use std::os::windows::process::CommandExt;
+    // El Explorador, con una carpeta que no existe, abre Documentos sin avisar: se crea si falta
+    // y, si no se puede (disco desconectado, sin permiso), el error llega a la UI.
+    std::fs::create_dir_all(carpeta)?;
     let mut c = std::process::Command::new("explorer.exe");
     match ultimo_video(carpeta) {
         // El Explorador quiere `/select,"ruta"` tal cual (con comillas solo en la ruta).
@@ -1332,17 +1470,32 @@ pub fn abrir_carpeta(carpeta: &std::path::Path) -> std::io::Result<()> {
     c.spawn().map(drop)
 }
 
-/// `Clip AV1_x.mp4` → `Clip AV1_x (reacción).mp4` (reintenta mientras OBS lo suelta).
-/// Extra: mueve/renombra el clip si hace falta y lo apunta como clip de Axolot.
-fn colocar_clip(p: PathBuf, destino: Option<&std::path::Path>) -> PathBuf {
+/// Extra: mueve o renombra el clip según los ajustes y lo apunta como clip de Axolot. Si no se pudo (carpeta sin permiso,
+/// disco lleno o desconectado), avisa: el clip se queda donde lo dejó OBS.
+fn colocar_clip(p: PathBuf, destino: Option<&std::path::Path>, avisar: &Sender<Aviso>) -> PathBuf {
     let p = match destino {
-        Some(d) => crate::clips::colocar(&p, d),
+        Some(d) => {
+            let quedo = crate::clips::colocar(&p, d);
+            if quedo == p && d != p.as_path() {
+                let carpeta = d.parent().unwrap_or(d);
+                let _ = avisar.send(Aviso {
+                    texto: t!(
+                        "plus.recording.clip_move_failed",
+                        folder = carpeta.display(),
+                        path = p.display()
+                    ),
+                    error: true,
+                });
+            }
+            quedo
+        }
         None => p,
     };
     crate::clips::apuntar(&p);
     p
 }
 
+/// `Replay 1.mkv` → `Replay 1 (reacción).mkv` (reintenta mientras OBS lo suelta).
 fn renombrar_reaccion(p: &std::path::Path) -> PathBuf {
     let nuevo = nombre_reaccion(p);
     for _ in 0..5 {
@@ -1386,21 +1539,40 @@ mod tests {
 
     #[test]
     fn nombra_los_clips_automaticos() {
+        let dir = std::env::temp_dir().join("Mis vídeos");
         assert_eq!(
-            nombre_reaccion(std::path::Path::new(r"D:\V\Clip AV1_1.mp4")),
-            PathBuf::from(r"D:\V\Clip AV1_1 (reacción).mp4")
+            nombre_reaccion(&dir.join("Replay 2026-01-02 10-00-00.mkv")),
+            dir.join("Replay 2026-01-02 10-00-00 (reacción).mkv")
+        );
+        assert_eq!(
+            nombre_reaccion(&dir.join("sin extensión")),
+            dir.join("sin extensión (reacción)")
         );
     }
 
     #[test]
     fn encuentra_el_ultimo_clip_en_el_registro() {
-        let log = "19:49:48.113: [ffmpeg muxer: 'Replay Buffer'] Wrote replay buffer to 'D:/Videos/OBS/Grabaciones/Clip AV1_1.mp4'\n\
-                   20:10:06.000: [ffmpeg muxer: 'Replay Buffer'] Wrote replay buffer to 'D:/Videos/OBS/Grabaciones/Clip AV1_2.mp4'\n";
+        // El nombre de la salida va traducido según el idioma de OBS; la frase, no.
+        let log = "19:49:48.113: [ffmpeg muxer: 'Replay Buffer'] Wrote replay buffer to 'E:/Vídeos/Replay 2026-01-02 19-49-48.mp4'\n\
+                   20:10:06.000: [ffmpeg muxer: 'Búfer de repetición'] Wrote replay buffer to 'E:/Vídeos/Tom's clips 🎮/Replay 2026-01-02 20-10-06.mkv'\r\n\
+                   20:10:07.000: ==== Replay Buffer Stop ================================================\n";
+        let r = ultimo_clip_del_log(log).unwrap();
+        assert_eq!(r.file_name().unwrap(), "Replay 2026-01-02 20-10-06.mkv");
         assert_eq!(
-            ultimo_clip_del_log(log),
-            Some(PathBuf::from(r"D:\Videos\OBS\Grabaciones\Clip AV1_2.mp4"))
+            r.parent().and_then(|p| p.file_name()).unwrap(),
+            "Tom's clips 🎮"
         );
+        #[cfg(windows)]
+        assert_eq!(
+            r,
+            PathBuf::from(r"E:\Vídeos\Tom's clips 🎮\Replay 2026-01-02 20-10-06.mkv")
+        );
+        // Ruta de red (UNC) tal como la escribe OBS.
+        let unc =
+            ultimo_clip_del_log("Wrote replay buffer to '//nas/clips/Replay 1.mp4'\n").unwrap();
+        assert_eq!(unc.file_name().unwrap(), "Replay 1.mp4");
         assert_eq!(ultimo_clip_del_log("nada"), None);
+        assert_eq!(ultimo_clip_del_log("Wrote replay buffer to '"), None);
     }
 
     #[test]
@@ -1424,10 +1596,10 @@ mod tests {
         assert_eq!(ultimo_video(&dir), None);
         std::fs::write(dir.join("viejo.mp4"), b"a").unwrap();
         std::thread::sleep(Duration::from_millis(20));
-        std::fs::write(dir.join("Clip nuevo.mp4"), b"b").unwrap();
+        std::fs::write(dir.join("Replay nuevo.mov"), b"b").unwrap();
         std::thread::sleep(Duration::from_millis(20));
         std::fs::write(dir.join("marcas.txt"), b"c").unwrap();
-        assert_eq!(ultimo_video(&dir), Some(dir.join("Clip nuevo.mp4")));
+        assert_eq!(ultimo_video(&dir), Some(dir.join("Replay nuevo.mov")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
