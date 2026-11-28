@@ -32,7 +32,7 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetWindowDisplayAffinity,
-    HTTRANSPARENT, IsIconic, RegisterClassExW, SW_HIDE, SW_SHOWNOACTIVATE,
+    HTTRANSPARENT, IsIconic, IsWindow, RegisterClassExW, SW_HIDE, SW_SHOWNOACTIVATE,
     SetWindowDisplayAffinity, ShowWindow, ULW_ALPHA, UpdateLayeredWindow, WDA_EXCLUDEFROMCAPTURE,
     WDA_MONITOR, WM_NCHITTEST, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
     WS_EX_TRANSPARENT, WS_POPUP,
@@ -645,6 +645,14 @@ impl Capa {
 
     /// Muestra el contenido (o esconde la capa si no hay nada). Solo redibuja si cambió algo.
     pub fn mostrar(&mut self, c: &Contenido) -> Result<()> {
+        // Cerrando el visor: su ventana (y con ella esta, que es suya) ya no existe. No es un
+        // fallo de la capa (salía «private overlay failed» en el log al cerrar).
+        // SAFETY: solo consulta si el handle sigue siendo una ventana.
+        if !unsafe { IsWindow(Some(self.dueno)) }.as_bool() {
+            self.visible = false;
+            self.ultimo = None;
+            return Ok(());
+        }
         // SAFETY: consultas sobre la ventana del visor.
         let (origen, w, h, minimizada) = unsafe {
             let mut r = RECT::default();
