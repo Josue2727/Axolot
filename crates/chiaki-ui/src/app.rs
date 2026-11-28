@@ -444,7 +444,10 @@ impl AppShell {
                     let acciones = self.mando.procesar(&ev);
                     let asignando = cx
                         .try_global::<pages::settings::SettingsUiState>()
-                        .is_some_and(|s| s.key_capture.is_some());
+                        .is_some_and(|s| s.key_capture.is_some())
+                        // Extra: tampoco con «Configurar controles…» abierto (L1/R1 no cambian de
+                        // sección mientras se captura un botón).
+                        || pages::settings::asignacion::abierta(cx);
                     if !matches!(self.route, Route::Stream(_)) && !asignando {
                         self.mando_pendiente.extend(acciones);
                     }
