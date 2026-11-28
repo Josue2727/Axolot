@@ -288,6 +288,101 @@ pub fn tf(clave: &'static str, args: &[(&str, &dyn Display)]) -> String {
     s
 }
 
+/// Un texto ya traducido (un aviso para el usuario) en inglés, para el log: los logs van siempre
+/// en inglés. Busca la clave que lo produjo en el idioma actual, también con `{marcadores}`
+/// (lo que ocupaban se pasa al inglés igual, por si era otro texto traducido). Si no lo
+/// reconoce, lo devuelve tal cual.
+pub fn al_ingles(texto: &str) -> std::borrow::Cow<'_, str> {
+    al_ingles_desde(actual(), texto, 2)
+}
+
+fn al_ingles_desde<'a>(idioma: &Idioma, texto: &'a str, hondo: u8) -> std::borrow::Cow<'a, str> {
+    use std::borrow::Cow;
+    if idioma.id == BASE || texto.is_empty() {
+        return Cow::Borrowed(texto);
+    }
+    let textos = idioma.textos();
+    // Primero el texto exacto; después las plantillas (en orden de clave, para que el
+    // resultado no dependa del orden del HashMap).
+    if let Some(clave) = textos
+        .iter()
+        .filter(|(_, v)| v.as_str() == texto)
+        .map(|(k, _)| k)
+        .min()
+    {
+        if let Some(en) = base().texto(clave) {
+            return Cow::Owned(en.to_owned());
+        }
+    }
+    let mut plantillas: Vec<(&String, &String)> =
+        textos.iter().filter(|(_, v)| v.contains('{')).collect();
+    plantillas.sort_unstable_by_key(|(k, _)| k.as_str());
+    for (clave, plantilla) in plantillas {
+        let Some(valores) = encajar(plantilla, texto) else {
+            continue;
+        };
+        let Some(en) = base().texto(clave) else {
+            continue;
+        };
+        let mut s = en.to_owned();
+        for (nombre, valor) in valores {
+            let valor = if hondo > 0 {
+                al_ingles_desde(idioma, valor, hondo - 1)
+            } else {
+                Cow::Borrowed(valor)
+            };
+            s = s.replace(&format!("{{{nombre}}}"), &valor);
+        }
+        return Cow::Owned(s);
+    }
+    Cow::Borrowed(texto)
+}
+
+/// Si `texto` sale de `plantilla` («Clips: {error}»), lo que ocupa cada marcador. Exige algo de
+/// texto fijo (una plantilla que es solo «{x}» encajaría con todo).
+fn encajar<'a>(plantilla: &str, texto: &'a str) -> Option<Vec<(String, &'a str)>> {
+    // Trozos: fijo, marcador, fijo, marcador, …, fijo.
+    let mut fijos = Vec::new();
+    let mut nombres = Vec::new();
+    let mut resto = plantilla;
+    while let Some(a) = resto.find('{') {
+        let b = a + resto[a..].find('}')?;
+        fijos.push(&resto[..a]);
+        nombres.push(resto[a + 1..b].to_owned());
+        resto = &resto[b + 1..];
+    }
+    fijos.push(resto);
+    if fijos
+        .iter()
+        .map(|f| f.trim().chars().count())
+        .sum::<usize>()
+        < 3
+    {
+        return None;
+    }
+    let mut pos = texto.strip_prefix(fijos[0])?;
+    let mut valores = Vec::with_capacity(nombres.len());
+    for (i, nombre) in nombres.into_iter().enumerate() {
+        let siguiente = fijos[i + 1];
+        let ultimo = i + 2 == fijos.len();
+        let fin = if ultimo {
+            // El último fijo tiene que cerrar el texto.
+            if !pos.ends_with(siguiente) {
+                return None;
+            }
+            pos.len() - siguiente.len()
+        } else if siguiente.is_empty() {
+            // Dos marcadores seguidos: no se puede saber dónde corta.
+            return None;
+        } else {
+            pos.find(siguiente)?
+        };
+        valores.push((nombre, &pos[..fin]));
+        pos = &pos[fin + siguiente.len()..];
+    }
+    pos.is_empty().then_some(valores)
+}
+
 /// `t!("clave")` → `&'static str`; `t!("clave", n = 3, nombre = x)` → `String`.
 #[macro_export]
 macro_rules! t {
@@ -303,6 +398,54 @@ macro_rules! t {
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+
+    fn espanol() -> &'static Idioma {
+        idiomas().iter().find(|i| i.id == "es-419").unwrap()
+    }
+
+    #[test]
+    fn avisos_al_ingles_para_el_log() {
+        let es = espanol();
+        // Texto exacto.
+        assert_eq!(
+            al_ingles_desde(es, "Clips: OBS no está abierto", 2),
+            "Clips: OBS isn't open"
+        );
+        // Plantilla con un marcador que también estaba traducido.
+        let es_error =
+            "No se pudo agregar la escena de Axolot a OBS (Clips: OBS no está abierto). \
+                        Activa obs-websocket en OBS › Herramientas o agrega tú una Captura de \
+                        juego de axolot.exe";
+        assert_eq!(
+            al_ingles_desde(es, es_error, 2),
+            "Axolot's scene couldn't be added to OBS (Clips: OBS isn't open). Turn on \
+             obs-websocket in OBS › Tools, or add a Game Capture of axolot.exe yourself"
+        );
+        // Lo que no viene de una clave queda igual, y en inglés no se toca nada.
+        assert_eq!(
+            al_ingles_desde(es, "timeout (os error 10060)", 2),
+            "timeout (os error 10060)"
+        );
+        assert_eq!(
+            al_ingles_desde(base(), "Clips: OBS isn't open", 2),
+            "Clips: OBS isn't open"
+        );
+    }
+
+    #[test]
+    fn encajar_plantillas() {
+        let v = encajar("Clips: {error}", "Clips: sin disco").unwrap();
+        assert_eq!(v, vec![("error".to_owned(), "sin disco")]);
+        let v = encajar("De {a} a {b} fps", "De 30 a 60 fps").unwrap();
+        assert_eq!(v, vec![("a".to_owned(), "30"), ("b".to_owned(), "60")]);
+        assert!(encajar("De {a} a {b} fps", "De 30 a 60 Hz").is_none());
+        assert!(encajar("Clips: {error}", "Otro: x").is_none());
+        // Sin texto fijo suficiente no encaja (encajaría con todo).
+        assert!(encajar("{a}", "lo que sea").is_none());
+        assert!(encajar("{a} ({b})", "x (y)").is_none());
+        // Dos marcadores seguidos: ambiguo.
+        assert!(encajar("Hola {a}{b} mundo", "Hola xy mundo").is_none());
+    }
 
     #[test]
     fn idioma_de_linux() {
@@ -377,7 +520,10 @@ mod tests {
             }
         }
         for c in COMPLETOS {
-            assert!(idiomas().iter().any(|i| i.id == c), "falta la carpeta locales/{c}");
+            assert!(
+                idiomas().iter().any(|i| i.id == c),
+                "falta la carpeta locales/{c}"
+            );
         }
     }
 

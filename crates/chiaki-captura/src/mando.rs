@@ -532,10 +532,12 @@ fn bit_de_cruceta(t: TeclaMenu) -> Option<u32> {
 
 fn hilo(config: Config, c: Canales) {
     let avisar = |texto: &str, error: bool| {
+        // El aviso va en el idioma del usuario; el log, en inglés.
+        let log = chiaki_i18n::al_ingles(texto);
         if error {
-            tracing::warn!("plus: controller: {texto}");
+            tracing::warn!("plus: controller: {log}");
         } else {
-            tracing::info!("plus: controller: {texto}");
+            tracing::info!("plus: controller: {log}");
         }
         let _ = c.avisos.send(AvisoMando {
             texto: texto.to_owned(),
