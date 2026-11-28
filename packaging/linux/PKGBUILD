@@ -1,6 +1,6 @@
 # Paquete de Arch / CachyOS construido desde el código. Desde la raíz del repo:
 #
-#   git archive --prefix=axolot-1.0.0/ -o packaging/linux/axolot-1.0.0.tar.gz HEAD
+#   git archive --prefix=axolot-$pkgver/ -o packaging/linux/axolot-$pkgver.tar.gz HEAD   # pkgver de abajo
 #   cd packaging/linux && makepkg -si
 #
 # Mientras el repo sea privado no va al AUR: se construye en local o se publica en un
