@@ -7,10 +7,11 @@
 //! algo que no se ve). Al jugar, el stream va encima como siempre y al terminar se vuelve aquí.
 
 use chiaki_i18n::t;
+use chiaki_plus::miniaturas::Medida;
 use gpui::{
-    div, img, prelude::FluentBuilder as _, px, AnyElement, Context, FontWeight,
-    InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _,
-    StatefulInteractiveElement as _, Styled, StyledImage as _, Window,
+    div, img, linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px, relative,
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, ObjectFit,
+    ParentElement as _, StatefulInteractiveElement as _, Styled, StyledImage as _, Window,
 };
 
 use crate::app::{AppShell, Route};
@@ -206,6 +207,18 @@ pub fn capa(shell: &mut AppShell, window: &mut Window, cx: &mut Context<AppShell
     if let Some(e) = shell.big_picture.as_mut() {
         e.enfocar = false;
     }
+    // Como en la maqueta: en Consolas, de fondo lo último que se jugó en la que tiene el foco
+    // (ver `crate::miniaturas`); en las otras pestañas (o sin clips), el fondo del tema.
+    let del_juego = if matches!(PESTANAS.get(pestana).copied(), Some("clips" | "ajustes")) {
+        None
+    } else {
+        shell
+            .big_picture
+            .as_ref()
+            .and_then(|e| e.elegido.clone())
+            .or_else(|| dispositivos::todos(shell, cx).first().map(|d| d.id.clone()))
+            .and_then(|id| crate::miniaturas::de_dispositivo(&id, Medida::Portada, shell, cx))
+    };
 
     // Arriba: el ajolote, las pestañas entre L1 y R1, y la batería del mando.
     let pestanas: Vec<AnyElement> = (0..PESTANAS.len())
@@ -320,7 +333,45 @@ pub fn capa(shell: &mut AppShell, window: &mut Window, cx: &mut Context<AppShell
         .flex_col()
         .overflow_hidden()
         .bg(theme::bg());
-    if let Some((imagen, opacidad)) = crate::fondos::imagen() {
+    if let Some(ruta) = del_juego {
+        // Oscuro abajo (donde van las tarjetas y las pistas) y casi nada arriba: 97 % → 70 % a
+        // los 45 % → 25 %. gpui pone dos colores por degradado, así que van dos, uno encima del
+        // otro.
+        capa = capa
+            .child(
+                img(ruta)
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .object_fit(ObjectFit::Cover),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .h(relative(0.45))
+                    .bg(linear_gradient(
+                        0.0,
+                        linear_color_stop(theme::bg().opacity(0.97), 0.0),
+                        linear_color_stop(theme::bg().opacity(0.70), 1.0),
+                    )),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .top_0()
+                    .bottom(relative(0.45))
+                    .bg(linear_gradient(
+                        0.0,
+                        linear_color_stop(theme::bg().opacity(0.70), 0.0),
+                        linear_color_stop(theme::bg().opacity(0.25), 1.0),
+                    )),
+            );
+    } else if let Some((imagen, opacidad)) = crate::fondos::imagen() {
         capa = capa.child(
             img(imagen)
                 .absolute()
