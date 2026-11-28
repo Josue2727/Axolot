@@ -57,13 +57,13 @@ fn vista_previa(todos: &[Dispositivo]) -> Section {
     let principal = todos.first();
     let mut fondo = div()
         .relative()
-        .h(px(200.0))
+        .h(px(300.0))
         .w_full()
-        .rounded(px(theme::RADIUS_LG))
+        .rounded(px(18.0))
         .overflow_hidden()
         .bg(theme::bg())
         .border_1()
-        .border_color(theme::HAIRLINE);
+        .border_color(theme::hairline());
     if let Some((imagen, opacidad)) = crate::fondos::imagen() {
         fondo = fondo.child(
             img(imagen)
@@ -96,28 +96,37 @@ fn vista_previa(todos: &[Dispositivo]) -> Section {
             div()
                 .flex()
                 .items_center()
-                .gap_1()
-                .px(px(8.0))
-                .py(px(4.0))
-                .rounded(px(theme::RADIUS_SM))
+                .gap(px(theme::SP_2))
+                .h(px(36.0))
+                .px(px(14.0))
+                .rounded(px(12.0))
                 .bg(theme::surface())
-                .border_1()
+                .border_2()
                 .border_color(if i == 0 {
                     theme::accent()
                 } else {
-                    theme::HAIRLINE
+                    theme::hairline()
                 })
-                .text_size(px(theme::SIZE_CAPTION))
+                .font_weight(FontWeight(600.0))
                 .text_color(theme::text_primary())
                 .child(crate::pages::portada::icono(d, 14.0))
                 .child(d.nombre())
                 .into_any_element()
         })
         .collect();
+    // Como en la maqueta: el velo oscuro a la izquierda para que se lea el texto.
+    let velo = div()
+        .absolute()
+        .inset_0()
+        .bg(gpui::linear_gradient(
+            90.0,
+            gpui::linear_color_stop(theme::sidebar().opacity(0.9), 0.35),
+            gpui::linear_color_stop(theme::sidebar().opacity(0.0), 0.8),
+        ));
     let panel = div()
         .absolute()
-        .left(px(theme::SP_4))
-        .bottom(px(theme::SP_4))
+        .left(px(30.0))
+        .bottom(px(26.0))
         .right(px(theme::SP_4))
         .flex()
         .flex_col()
@@ -135,7 +144,9 @@ fn vista_previa(todos: &[Dispositivo]) -> Section {
         )
         .child(
             div()
-                .text_size(px(theme::SIZE_TITLE))
+                .text_size(px(40.0))
+                .line_height(px(40.0))
+                .font_family(theme::FONT_DISPLAY)
                 .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                 .text_color(theme::text_primary())
                 .child(nombre),
@@ -159,19 +170,20 @@ fn vista_previa(todos: &[Dispositivo]) -> Section {
                         .rounded(px(theme::RADIUS_MD))
                         .bg(theme::accent())
                         .text_color(theme::accent_text())
-                        .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                        .text_size(px(theme::SIZE_CAPTION))
+                        .font_weight(FontWeight(700.0))
+                        .text_size(px(16.0))
                         .child(boton),
                 )
                 .children(chips),
         );
     let mut sec = Section::new(t!("personalizar.previa"));
+    sec.suelta();
     sec.push(custom_row(
         t!("personalizar.previa"),
         None,
         "vista previa preview inicio home",
         true,
-        fondo.child(panel).into_any_element(),
+        fondo.child(velo).child(panel).into_any_element(),
     ));
     sec
 }
@@ -189,21 +201,24 @@ fn temas(cx: &mut Context<AppShell>) -> Section {
         .map(|(i, p)| {
             let id = p.id;
             let elegido = id == actual;
+            // Como en la maqueta: una tarjeta con la muestra (barra · superficie con el acento ·
+            // color suave) y el nombre debajo.
             div()
                 .id(("personalizar-tema", i))
                 .tab_index(0)
-                .w(px(132.0))
+                .min_w_0()
                 .flex()
                 .flex_col()
-                .gap_1()
-                .p(px(6.0))
-                .rounded(px(theme::RADIUS_MD))
+                .gap(px(theme::SP_2))
+                .p(px(theme::SP_2))
+                .rounded(px(14.0))
+                .bg(theme::surface())
                 .cursor_pointer()
                 .border_2()
                 .border_color(if elegido {
                     theme::accent()
                 } else {
-                    gpui::transparent_black()
+                    theme::hairline()
                 })
                 .hover(|s| s.bg(theme::surface2()))
                 .focus(|s| s.border_color(theme::text_primary()))
@@ -214,37 +229,33 @@ fn temas(cx: &mut Context<AppShell>) -> Section {
                 // La muestra va con los colores de ese tema (no los del tema en uso).
                 .child(
                     div()
-                        .h(px(56.0))
-                        .rounded(px(theme::RADIUS_SM))
+                        .h(px(54.0))
+                        .rounded(px(9.0))
                         .overflow_hidden()
                         .bg(p.bg)
                         .flex()
-                        .child(div().w(px(22.0)).h_full().bg(p.sidebar))
+                        .child(div().flex_1().h_full().bg(p.sidebar))
                         .child(
                             div()
-                                .flex_1()
+                                .flex_none()
+                                .w(gpui::relative(0.5))
+                                .h_full()
                                 .flex()
-                                .flex_col()
+                                .items_center()
                                 .justify_center()
-                                .gap(px(4.0))
-                                .p(px(6.0))
-                                .child(
-                                    div()
-                                        .h(px(8.0))
-                                        .w(px(60.0))
-                                        .rounded(px(3.0))
-                                        .bg(p.text_primary),
-                                )
-                                .child(div().h(px(14.0)).w(px(40.0)).rounded(px(4.0)).bg(p.accent))
-                                .child(div().h(px(8.0)).w_full().rounded(px(3.0)).bg(p.surface2)),
-                        ),
+                                .bg(p.surface2)
+                                .child(div().w(px(34.0)).h(px(16.0)).rounded(px(5.0)).bg(p.accent)),
+                        )
+                        .child(div().flex_1().h_full().bg(p.accent_soft)),
                 )
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .gap_1()
-                        .text_size(px(theme::SIZE_CAPTION))
+                        .px(px(4.0))
+                        .pb(px(2.0))
+                        .font_weight(FontWeight(600.0))
                         .text_color(if elegido {
                             theme::text_primary()
                         } else {
@@ -262,7 +273,9 @@ fn temas(cx: &mut Context<AppShell>) -> Section {
         .iter()
         .find(|p| p.id == actual)
         .map_or("", |p| p.nombre_visible());
+    let columnas = crate::pages::columnas(crate::pages::ancho_contenido_anotado(), 150.0, 12.0);
     let mut sec = Section::new(t!("personalizar.tema"));
+    sec.suelta();
     sec.push(custom_row(
         t!("settings.extras.theme"),
         Some(t!("settings.extras.theme_desc")),
@@ -278,7 +291,7 @@ fn temas(cx: &mut Context<AppShell>) -> Section {
                     .text_color(theme::text_secondary())
                     .child(t!("personalizar.tema_resumen", n = lista.len(), nombre = nombre)),
             )
-            .child(div().flex().flex_wrap().gap(px(theme::SP_2)).children(muestras))
+            .child(div().grid().grid_cols(columnas).gap(px(12.0)).children(muestras))
             .into_any_element(),
     ));
     sec
@@ -304,7 +317,7 @@ fn fondos(cx: &mut Context<AppShell>) -> Section {
             .overflow_hidden()
             .bg(theme::bg())
             .border_1()
-            .border_color(theme::HAIRLINE)
+            .border_color(theme::hairline())
             .flex()
             .items_center()
             .justify_center();

@@ -25,6 +25,8 @@ pub struct TextField {
     width_px: f32,
     focus: Option<FocusHandle>,
     on_change: Option<Box<dyn Fn(&SharedString, &mut Window, &mut App) + 'static>>,
+    /// Extra: un ícono a la izquierda (la lupa de los buscadores de la maqueta).
+    icono: Option<&'static str>,
 }
 
 impl TextField {
@@ -38,7 +40,14 @@ impl TextField {
             width_px: 220.0,
             focus: None,
             on_change: None,
+            icono: None,
         }
+    }
+
+    /// Extra: un ícono (de [`crate::icons::paths`]) a la izquierda, en gris.
+    pub fn icono(mut self, ruta: &'static str) -> Self {
+        self.icono = Some(ruta);
+        self
     }
 
     pub fn value(mut self, value: impl Into<SharedString>) -> Self {
@@ -110,16 +119,25 @@ impl RenderOnce for TextField {
             .whitespace_nowrap()
             .w(px(self.width_px))
             .px(px(theme::SP_3))
-            .py(px(theme::SP_2))
-            .rounded(px(theme::RADIUS_SM))
-            .bg(theme::surface2())
+            // Extra: como los campos de la maqueta: 40 px, esquinas de 10, el fondo de las
+            // tarjetas y el borde de los botones.
+            .h(px(40.0))
+            .rounded(px(theme::RADIUS_MD))
+            .bg(theme::surface())
             .border_1()
-            .border_color(if focused { theme::accent() } else { theme::HAIRLINE })
+            .border_color(if focused { theme::accent() } else { theme::outline() })
             .text_size(px(theme::SIZE_BODY))
             .text_color(if value.is_empty() {
                 theme::text_disabled()
             } else {
                 theme::text_primary()
+            })
+            .when_some(self.icono, |el, ruta| {
+                el.gap(px(theme::SP_2)).child(
+                    div()
+                        .flex_none()
+                        .child(crate::icons::icon(ruta, 16.0, theme::text_secondary())),
+                )
             })
             .when(value.is_empty(), |el| el.child(self.placeholder.clone()))
             .when(!value.is_empty(), |el| el.child(display));

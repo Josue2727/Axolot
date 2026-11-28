@@ -221,7 +221,7 @@ fn opcion(
         .border_color(if elegida {
             theme::accent()
         } else {
-            theme::HAIRLINE
+            theme::hairline()
         })
         .cursor_pointer()
         .hover(|s| s.border_color(theme::accent()))
@@ -267,7 +267,7 @@ fn muestra(p: &theme::Paleta) -> gpui::Div {
         .rounded(px(theme::RADIUS_SM))
         .overflow_hidden()
         .border_1()
-        .border_color(theme::HAIRLINE)
+        .border_color(theme::hairline())
         .child(div().flex_1().bg(p.bg))
         .child(div().w(px(12.0)).bg(p.surface2))
         .child(div().w(px(12.0)).bg(p.accent))
@@ -606,7 +606,7 @@ pub fn capa(shell: &mut AppShell, paso: u8, cx: &mut Context<AppShell>) -> gpui:
                 .rounded(px(theme::RADIUS_LG))
                 .bg(theme::surface())
                 .border_1()
-                .border_color(theme::OUTLINE)
+                .border_color(theme::outline())
                 .child(
                     div()
                         .flex()
@@ -634,6 +634,7 @@ pub fn capa(shell: &mut AppShell, paso: u8, cx: &mut Context<AppShell>) -> gpui:
                                 .child(
                                     texto(titulo)
                                         .text_size(px(theme::SIZE_DISPLAY))
+                                        .font_family(theme::FONT_DISPLAY)
                                         .font_weight(FontWeight(theme::WEIGHT_DISPLAY)),
                                 )
                                 .child(texto(detalle).text_color(theme::text_secondary())),

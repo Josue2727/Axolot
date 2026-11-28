@@ -23,7 +23,7 @@ mod toast;
 mod toggle;
 
 pub use button::{Button, ButtonVariant, ClickHandler, IconButton};
-pub use misc::{Card, EmptyState, GlassPanel, SectionLabel, StatusBadge, StatusKind};
+pub use misc::{titulo_seccion, Card, EmptyState, GlassPanel, SectionLabel, StatusBadge, StatusKind};
 pub use modal::{Dialog, DialogButton, DialogView, ModalLayer};
 pub use select::{Select, SelectOption};
 pub use slider::Slider;

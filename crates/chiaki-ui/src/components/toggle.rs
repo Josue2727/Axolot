@@ -50,27 +50,31 @@ impl RenderOnce for Toggle {
         } else if self.checked {
             theme::accent()
         } else {
-            theme::surface2()
+            // Extra: apagado, un riel más claro que las tarjetas (en la maqueta, `#3A3070`).
+            let s = theme::surface2();
+            gpui::Hsla { l: (s.l + 0.12).min(1.0), ..s }
         };
         // Extra: encendido, el botón va del color del texto sobre el acento (los acentos claros
         // llevan texto oscuro).
         let knob = match (self.checked, self.disabled) {
             (true, false) => theme::accent_text(),
             (true, true) => gpui::white(),
-            (false, _) => theme::text_secondary(),
+            (false, _) => theme::text_primary(),
         };
         let checked = self.checked;
         let disabled = self.disabled;
 
         div()
             .id(self.id)
-            .w(px(40.0))
-            .h(px(22.0))
-            .rounded(px(11.0))
+            // Extra: 48×28 con el botón de 20, como en la maqueta. El borde (transparente) solo
+            // se ve con el foco.
+            .w(px(48.0))
+            .h(px(28.0))
+            .rounded(px(14.0))
             .bg(track)
-            .border_1()
-            .border_color(theme::OUTLINE)
-            .p_1()
+            .border_2()
+            .border_color(gpui::transparent_black())
+            .p(px(2.0))
             .flex()
             .items_center()
             .when(checked, |el| el.justify_end())
@@ -90,6 +94,6 @@ impl RenderOnce for Toggle {
             .when_some(self.focus, |el, fh| {
                 el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
             })
-            .child(div().size(px(14.0)).rounded_full().bg(knob))
+            .child(div().size(px(20.0)).rounded_full().bg(knob))
     }
 }

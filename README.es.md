@@ -312,6 +312,9 @@ Axolot se apoya en el trabajo de otros, que hicieron lo difícil:
 - [OBS Studio](https://obsproject.com/) y obs-websocket, [FFmpeg](https://ffmpeg.org/),
   [SDL](https://libsdl.org/), [Opus](https://opus-codec.org/) y
   [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (no se incluye).
+- Las tipografías [Inter](https://github.com/rsms/inter) y
+  [Rubik](https://github.com/googlefonts/rubik) (SIL Open Font License 1.1, en
+  `crates/chiaki-ui/assets/fonts`).
 
 **Licencia:** GNU AGPL v3 (ver [LICENSE](LICENSE)). El código
 portado de chiaki-ng conserva su aviso `AGPL-3.0-only-OpenSSL`. Axolot es una versión modificada

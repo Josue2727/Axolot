@@ -161,7 +161,7 @@ impl RenderOnce for ModalLayer {
                     .rounded(px(theme::RADIUS_LG))
                     .bg(theme::surface())
                     .border_1()
-                    .border_color(theme::OUTLINE)
+                    .border_color(theme::outline())
                     .p(px(theme::SP_6))
                     .shadow(vec![gpui::BoxShadow {
                         color: gpui::black().opacity(0.24),

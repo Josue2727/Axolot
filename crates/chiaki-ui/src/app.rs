@@ -575,6 +575,9 @@ impl Render for AppShell {
             }
         });
 
+        // Extra: el ancho de la ventana, para las cuadrículas de las páginas.
+        crate::pages::anotar_ventana(window);
+
         // Extra: lo que pidió el mando, fuera de este update (ver `usar_mando`).
         if !self.mando_pendiente.is_empty() {
             let acciones = std::mem::take(&mut self.mando_pendiente);

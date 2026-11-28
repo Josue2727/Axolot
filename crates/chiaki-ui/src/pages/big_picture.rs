@@ -150,18 +150,17 @@ fn nombre_pestana(i: usize) -> &'static str {
 /// Un botón del mando dibujado («L1», «✕»…).
 fn tecla_mando(s: &'static str) -> gpui::Div {
     div()
-        .min_w(px(30.0))
-        .h(px(30.0))
-        .px(px(6.0))
-        .rounded(px(theme::RADIUS_SM))
-        .border_1()
-        .border_color(theme::OUTLINE)
-        .bg(theme::surface())
+        .min_w(px(34.0))
+        .h(px(32.0))
+        .px(px(10.0))
+        .rounded(px(8.0))
+        .border_2()
+        .border_color(theme::text_secondary())
         .flex()
         .items_center()
         .justify_center()
-        .text_size(px(theme::SIZE_CAPTION))
-        .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
+        .text_size(px(16.0))
+        .font_weight(FontWeight(700.0))
         .text_color(theme::text_secondary())
         .child(s)
 }
@@ -224,24 +223,24 @@ pub fn capa(shell: &mut AppShell, window: &mut Window, cx: &mut Context<AppShell
     let pestanas: Vec<AnyElement> = (0..PESTANAS.len())
         .map(|i| {
             let activa = i == pestana;
+            // Como en la maqueta: 24 px, subrayada de rosa la de ahora.
             div()
                 .id(("bp-pestana", i))
-                .px(px(theme::SP_4))
-                .py(px(theme::SP_2))
-                .rounded_full()
-                .cursor_pointer()
-                .text_size(px(theme::SIZE_TITLE))
-                .font_weight(FontWeight(if activa {
-                    theme::WEIGHT_DISPLAY
+                .pb(px(6.0))
+                .border_b(px(4.0))
+                .border_color(if activa {
+                    theme::accent()
                 } else {
-                    theme::WEIGHT_BODY
-                }))
+                    gpui::transparent_black()
+                })
+                .cursor_pointer()
+                .text_size(px(24.0))
+                .font_weight(FontWeight(if activa { 700.0 } else { 600.0 }))
                 .text_color(if activa {
                     theme::text_primary()
                 } else {
                     theme::text_secondary()
                 })
-                .when(activa, |el| el.bg(theme::surface2()))
                 .hover(|s| s.text_color(theme::text_primary()))
                 .on_click(cx.listener(move |shell, _, _, cx| {
                     if let Some(e) = shell.big_picture.as_mut() {
@@ -267,13 +266,14 @@ pub fn capa(shell: &mut AppShell, window: &mut Window, cx: &mut Context<AppShell
                 .when(crate::mascota::en_pantallas(), |el| {
                     el.child(crate::mascota::imagen(
                         crate::mascota::Pose::Cabeza,
-                        52.0,
-                        34.0,
+                        84.0,
+                        56.0,
                     ))
                 })
                 .child(
                     div()
-                        .text_size(px(theme::SIZE_TITLE))
+                        .text_size(px(32.0))
+                        .font_family(theme::FONT_DISPLAY)
                         .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                         .text_color(theme::text_primary())
                         .child("Axolot"),
@@ -284,6 +284,7 @@ pub fn capa(shell: &mut AppShell, window: &mut Window, cx: &mut Context<AppShell
                 .flex()
                 .items_center()
                 .gap(px(theme::SP_2))
+                .gap(px(28.0))
                 .child(tecla_mando("L1"))
                 .children(pestanas)
                 .child(tecla_mando("R1")),
@@ -293,7 +294,7 @@ pub fn capa(shell: &mut AppShell, window: &mut Window, cx: &mut Context<AppShell
                 .min_w(px(160.0))
                 .flex()
                 .justify_end()
-                .text_size(px(theme::SIZE_CAPTION))
+                .text_size(px(20.0))
                 .text_color(theme::text_secondary())
                 .child(crate::bateria::lista().unwrap_or_default()),
         );
@@ -464,7 +465,7 @@ fn consolas(
             .rounded(px(theme::RADIUS_LG))
             .border_2()
             .border_dashed()
-            .border_color(theme::OUTLINE)
+            .border_color(theme::outline())
             .cursor_pointer()
             .focus(|s| s.border_color(theme::accent()).bg(theme::surface()))
             .hover(|s| s.bg(theme::surface()))
@@ -506,40 +507,60 @@ fn portada(d: &Dispositivo, modo_streamer: bool) -> AnyElement {
                 .flex()
                 .items_center()
                 .gap(px(theme::SP_2))
+                .gap(px(theme::SP_3))
                 .child(
                     div()
-                        .px(px(10.0))
-                        .py(px(3.0))
+                        .flex()
+                        .items_center()
+                        .gap(px(10.0))
+                        .h(px(40.0))
+                        .px(px(18.0))
                         .rounded_full()
-                        .bg(theme::surface2())
-                        .text_size(px(theme::SIZE_CAPTION))
-                        .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                        .text_color(if d.listo() {
-                            theme::success()
-                        } else {
-                            theme::warn()
-                        })
+                        .bg(theme::glass())
+                        .border_1()
+                        .border_color(theme::outline())
+                        .text_size(px(20.0))
+                        .font_weight(FontWeight(600.0))
+                        .text_color(theme::text_primary())
+                        .child(div().size(px(12.0)).rounded_full().bg(d.estado().0.color()))
                         .child(estado),
                 )
+                // El modelo, en la etiqueta amarilla (como en la maqueta).
                 .when(!modelo.is_empty(), |el| {
                     el.child(
                         div()
-                            .text_size(px(theme::SIZE_CAPTION))
-                            .text_color(theme::text_secondary())
+                            .flex()
+                            .items_center()
+                            .h(px(40.0))
+                            .px(px(18.0))
+                            .rounded_full()
+                            .bg(theme::etiqueta())
+                            .text_size(px(20.0))
+                            .font_weight(FontWeight(700.0))
+                            .text_color(theme::etiqueta_texto())
                             .child(modelo),
                     )
                 }),
         )
         .child(
             div()
-                .text_size(px(56.0))
+                .text_size(px(112.0))
+                .line_height(px(112.0))
+                .font_family(theme::FONT_DISPLAY)
                 .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                 .text_color(theme::text_primary())
                 .child(d.nombre()),
         )
         .child(
             div()
-                .text_size(px(theme::SIZE_TITLE))
+                .text_size(px(30.0))
+                .font_weight(FontWeight(500.0))
+                .text_color(theme::text_primary())
+                .child(d.linea()),
+        )
+        .child(
+            div()
+                .text_size(px(20.0))
                 .text_color(theme::text_secondary())
                 .child(d.detalle(modo_streamer)),
         )
@@ -567,6 +588,7 @@ fn vacio() -> AnyElement {
                 .child(
                     div()
                         .text_size(px(theme::SIZE_DISPLAY))
+                        .font_family(theme::FONT_DISPLAY)
                         .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                         .text_color(theme::text_primary())
                         .child(t!("bigpicture.sin_consolas")),
@@ -593,7 +615,8 @@ fn tarjeta(
     } else {
         (280.0, 300.0)
     };
-    let (_, estado) = d.estado();
+    let (de_estado, estado) = d.estado();
+    let punto = de_estado.color();
     let usar = d.clone();
     div()
         .id(("bp-tarjeta", i))
@@ -603,18 +626,17 @@ fn tarjeta(
         .flex_none()
         .flex()
         .flex_col()
-        .items_center()
-        .justify_center()
-        .gap(px(theme::SP_3))
-        .p(px(theme::SP_4))
-        .rounded(px(theme::RADIUS_LG))
+        .items_start()
+        .justify_between()
+        .p(px(26.0))
+        .rounded(px(24.0))
         .cursor_pointer()
         .bg(if con_foco {
-            theme::surface2()
+            theme::surface2().opacity(0.95)
         } else {
-            theme::surface()
+            theme::surface().opacity(0.85)
         })
-        .border_2()
+        .border(px(4.0))
         .border_color(if con_foco {
             theme::accent()
         } else {
@@ -623,27 +645,42 @@ fn tarjeta(
         .focus(|s| s.border_color(theme::accent()))
         .hover(|s| s.bg(theme::surface2()))
         .on_click(cx.listener(move |shell, _, _, cx| usar.usar(shell, cx)))
-        .child(crate::pages::portada::dibujo(d, lado * 0.5, alto * 0.45))
         .child(
             div()
-                .text_size(px(if con_foco {
-                    theme::SIZE_TITLE
-                } else {
-                    theme::SIZE_HEADLINE
-                }))
-                .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                .text_color(theme::text_primary())
-                .child(d.nombre()),
+                .size(px(84.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(18.0))
+                .bg(theme::surface2())
+                .child(crate::pages::portada::icono(d, 50.0)),
         )
         .child(
             div()
-                .text_size(px(theme::SIZE_CAPTION))
-                .text_color(if d.listo() {
-                    theme::success()
-                } else {
-                    theme::text_secondary()
-                })
-                .child(estado),
+                .flex()
+                .flex_col()
+                .gap(px(6.0))
+                .min_w_0()
+                .max_w_full()
+                .child(
+                    div()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_size(px(28.0))
+                        .font_weight(FontWeight(700.0))
+                        .text_color(theme::text_primary())
+                        .child(d.nombre()),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(theme::SP_2))
+                        .text_size(px(20.0))
+                        .text_color(theme::text_secondary())
+                        .child(div().size(px(10.0)).rounded_full().bg(punto))
+                        .child(estado),
+                ),
         )
         .into_any_element()
 }
@@ -681,6 +718,7 @@ fn clips(
                     .child(
                         div()
                             .text_size(px(theme::SIZE_DISPLAY))
+                            .font_family(theme::FONT_DISPLAY)
                             .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                             .text_color(theme::text_primary())
                             .child(t!("bigpicture.sin_clips")),
@@ -799,6 +837,7 @@ fn ajustes(
                         .child(
                             div()
                                 .text_size(px(theme::SIZE_TITLE))
+                                .font_family(theme::FONT_DISPLAY)
                                 .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                                 .text_color(theme::text_primary())
                                 .child(m.nombre()),

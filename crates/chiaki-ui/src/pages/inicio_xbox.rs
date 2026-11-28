@@ -281,7 +281,7 @@ pub(crate) fn tarjeta(
                 .rounded(px(theme::RADIUS_LG))
                 .bg(theme::surface())
                 .border_1()
-                .border_color(theme::HAIRLINE)
+                .border_color(theme::hairline())
                 .cursor_pointer()
                 .hover(|s| s.bg(theme::surface2()))
                 .track_focus(&focus)

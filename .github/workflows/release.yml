@@ -115,6 +115,9 @@ jobs:
           Copy-Item ffmpeg/ffmpeg-7.1.1-full_build-shared/LICENSE "$dir/licenses/ffmpeg-license"
           Copy-Item sdl3/LICENSE.txt "$dir/licenses/sdl3-license"
           Copy-Item opus/COPYING "$dir/licenses/opus-license"
+          # Inter and Rubik are embedded in the exe (SIL OFL 1.1: the license goes along).
+          Copy-Item crates/chiaki-ui/assets/fonts/Inter-OFL.txt "$dir/licenses/inter-license"
+          Copy-Item crates/chiaki-ui/assets/fonts/Rubik-OFL.txt "$dir/licenses/rubik-license"
           Get-ChildItem $dir -Recurse | Select-Object FullName, Length | Format-Table | Out-String | Out-Host
 
       # Warning-only: a GUI smoke on a runner without a real display is best effort; the zip

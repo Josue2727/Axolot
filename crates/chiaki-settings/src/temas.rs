@@ -54,13 +54,15 @@ pub struct Comunidad {
 /// ≥ 4,5:1; en Azulejo, el diseño original, es negro, como sus botones de siempre.
 #[rustfmt::skip]
 pub const TEMAS: &[Tema] = &[
-    // Atardecer de Florida: noche índigo, rosa ajolote y naranja (la marca de Axolot).
+    // Atardecer de Florida: noche índigo, rosa ajolote y amarillo (la marca de Axolot). Los
+    // colores son los de la maqueta del rediseño: el rosa con texto oscuro y el amarillo de las
+    // etiquetas y «En reposo».
     Tema {
         id: "vice", nombre: "theme.vice",
         bg: 0x0D0A1F, sidebar: 0x08061A, surface: 0x161130, surface2: 0x211947,
-        accent: 0xCD1F6B, accent_text: 0xF3EEFF, accent_soft: 0xFF8CC0,
+        accent: 0xFF4F9A, accent_text: 0x0D0A1F, accent_soft: 0xFF8CC0,
         text_primary: 0xF3EEFF, text_secondary: 0xB6A9D6, text_disabled: 0x6E6390,
-        success: 0x3DD68C, warn: 0xFF9F45, danger: 0xFF5C6C, info: 0x22D3EE,
+        success: 0x3DD68C, warn: 0xFFD36E, danger: 0xFF5C6C, info: 0x22D3EE,
         ajolote: "rosa", comunidad: None,
     },
     // El diseño original de chiaki-rust (navy y azul).

@@ -111,13 +111,14 @@ fn pastilla(punto: Option<gpui::Hsla>, texto: String, acento: bool) -> gpui::Div
         .rounded_full()
         .text_size(px(13.0))
         .font_weight(FontWeight(if acento { 700.0 } else { 600.0 }))
+        // El modelo va en una etiqueta amarilla con texto oscuro, como en la maqueta.
         .when(acento, |el| {
-            el.bg(theme::accent()).text_color(theme::accent_text())
+            el.bg(theme::etiqueta()).text_color(theme::etiqueta_texto())
         })
         .when(!acento, |el| {
             el.bg(theme::glass())
                 .border_1()
-                .border_color(theme::OUTLINE)
+                .border_color(theme::outline())
                 .text_color(theme::text_primary())
         })
         .children(punto.map(|c| div().size(px(8.0)).rounded_full().bg(c)))
@@ -170,12 +171,12 @@ fn portada(
         .id("inicio-portada")
         .relative()
         .w_full()
-        .min_h(px(360.0))
+        .min_h(px(420.0))
         .overflow_hidden()
         .rounded(px(20.0))
         .bg(theme::surface())
         .border_1()
-        .border_color(theme::HAIRLINE)
+        .border_color(theme::hairline())
         .flex()
         .items_end()
         .child(detras)
@@ -191,8 +192,8 @@ fn portada(
                 .w(relative(0.42))
                 .bg(linear_gradient(
                     90.0,
-                    linear_color_stop(theme::bg().opacity(0.94), 0.0),
-                    linear_color_stop(theme::bg().opacity(0.78), 1.0),
+                    linear_color_stop(theme::sidebar().opacity(0.94), 0.0),
+                    linear_color_stop(theme::sidebar().opacity(0.78), 1.0),
                 )),
         )
         .child(
@@ -204,8 +205,8 @@ fn portada(
                 .right_0()
                 .bg(linear_gradient(
                     90.0,
-                    linear_color_stop(theme::bg().opacity(0.78), 0.0),
-                    linear_color_stop(theme::bg().opacity(0.12), 0.62),
+                    linear_color_stop(theme::sidebar().opacity(0.78), 0.0),
+                    linear_color_stop(theme::sidebar().opacity(0.12), 0.62),
                 )),
         )
         .child(
@@ -229,6 +230,7 @@ fn portada(
                     div()
                         .text_size(px(60.0))
                         .line_height(px(60.0))
+                        .font_family(theme::FONT_DISPLAY)
                         .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                         .text_color(theme::text_primary())
                         .child(d.nombre()),
@@ -300,7 +302,7 @@ fn portada(
                                 .rounded(px(14.0))
                                 .bg(theme::glass())
                                 .border_1()
-                                .border_color(theme::OUTLINE)
+                                .border_color(theme::outline())
                                 .cursor_pointer()
                                 .hover(|s| s.bg(theme::surface2()))
                                 .tab_index(0)
@@ -340,8 +342,10 @@ fn tarjeta(
         .flex()
         .items_center()
         .gap(px(14.0))
-        .w(px(tamano.ancho()))
-        .flex_none()
+        // Como en la maqueta: parten del ancho elegido y crecen hasta llenar la fila.
+        .flex_grow()
+        .flex_basis(px(tamano.ancho()))
+        .min_w(px(tamano.ancho()))
         .px(px(theme::SP_4))
         .py(px(14.0))
         .rounded(px(theme::RADIUS_LG))
@@ -354,7 +358,7 @@ fn tarjeta(
         .border_color(if elegida {
             theme::accent()
         } else {
-            theme::HAIRLINE
+            theme::hairline()
         })
         .cursor_pointer()
         .hover(|s| s.bg(theme::surface2()))
@@ -459,16 +463,18 @@ fn titulo_seccion(
 }
 
 /// La miniatura de un clip (sin cuadros: un marco con su ícono). Clic lo abre.
+///
+/// Ocupa la celda de la cuadrícula que la contiene (ver [`cuadricula_clips`]).
 pub fn miniatura_clip(
     id: (&'static str, usize),
     c: &Clip,
-    ancho: f32,
     cx: &mut Context<AppShell>,
 ) -> AnyElement {
-    miniatura_clip_con(id, c, ancho, None, cx)
+    miniatura(id, c, None, None, cx)
 }
 
-/// Lo mismo, con un foco propio (para enfocarla desde el código, como en Big Picture).
+/// Lo mismo, de un ancho fijo y con un foco propio (para enfocarla desde el código, como en
+/// Big Picture).
 pub fn miniatura_clip_con(
     id: (&'static str, usize),
     c: &Clip,
@@ -476,27 +482,43 @@ pub fn miniatura_clip_con(
     foco: Option<gpui::FocusHandle>,
     cx: &mut Context<AppShell>,
 ) -> AnyElement {
+    miniatura(id, c, Some(ancho), foco, cx)
+}
+
+/// Extra: la cuadrícula de clips de la maqueta (`repeat(auto-fill, minmax(220px, 1fr))`,
+/// 14 px entre una y otra): tantas columnas como quepan, todas del mismo ancho.
+pub fn cuadricula_clips(window: &Window) -> gpui::Div {
+    let n = crate::pages::columnas(crate::pages::ancho_contenido(window), 220.0, 14.0);
+    div().grid().grid_cols(n).gap(px(14.0))
+}
+
+fn miniatura(
+    id: (&'static str, usize),
+    c: &Clip,
+    ancho: Option<f32>,
+    foco: Option<gpui::FocusHandle>,
+    cx: &mut Context<AppShell>,
+) -> AnyElement {
     let ruta = c.ruta.clone();
-    let alto = ancho * 9.0 / 16.0;
     let cuadro = crate::miniaturas::de(c, Medida::Miniatura, cx);
     let con_cuadro = cuadro.is_some();
+    let marco = crate::pages::proporcion(div(), 16.0 / 9.0);
     div()
         .id(id)
         .flex()
         .flex_col()
         .gap(px(theme::SP_2))
-        .w(px(ancho))
-        .flex_none()
+        .min_w_0()
+        .when_some(ancho, |el, a| el.w(px(a)).flex_none())
         .rounded(px(12.0))
         .cursor_pointer()
         .tab_index(0)
         .when_some(foco, |el, f| el.track_focus(&f))
         .focus(|s| s.border_2().border_color(theme::accent()))
         .child(
-            div()
+            marco
                 .relative()
                 .w_full()
-                .h(px(alto))
                 .rounded(px(12.0))
                 .overflow_hidden()
                 .bg(linear_gradient(
@@ -505,7 +527,7 @@ pub fn miniatura_clip_con(
                     linear_color_stop(theme::surface(), 1.0),
                 ))
                 .border_1()
-                .border_color(theme::HAIRLINE)
+                .border_color(theme::hairline())
                 .hover(|s| s.border_color(theme::accent()))
                 .flex()
                 .items_center()
@@ -545,8 +567,8 @@ pub fn miniatura_clip_con(
                             .px(px(8.0))
                             .py(px(2.0))
                             .rounded(px(6.0))
-                            .bg(theme::accent())
-                            .text_color(theme::accent_text())
+                            .bg(theme::etiqueta())
+                            .text_color(theme::etiqueta_texto())
                             .text_size(px(theme::SIZE_CAPTION))
                             .font_weight(FontWeight(700.0))
                             .child(t!("clips.vertical")),
@@ -586,12 +608,11 @@ pub fn miniatura_clip_con(
         .into_any_element()
 }
 
-/// La tarjeta «F9 guarda un clip».
-pub fn pista_f9(ancho: f32) -> AnyElement {
-    div()
-        .w(px(ancho))
-        .h(px(ancho * 9.0 / 16.0))
-        .flex_none()
+/// La tarjeta «F9 guarda un clip» (16:9, del ancho de su celda).
+pub fn pista_f9() -> AnyElement {
+    crate::pages::proporcion(div(), 16.0 / 9.0)
+        .w_full()
+        .min_w_0()
         .flex()
         .flex_col()
         .items_center()
@@ -601,7 +622,7 @@ pub fn pista_f9(ancho: f32) -> AnyElement {
         .rounded(px(12.0))
         .border_1()
         .border_dashed()
-        .border_color(theme::OUTLINE)
+        .border_color(theme::outline())
         .text_color(theme::text_secondary())
         .child(icons::icon(
             icons::paths::SCISSORS,
@@ -643,6 +664,7 @@ fn vacio(cx: &mut Context<AppShell>) -> AnyElement {
                         .child(
                             div()
                                 .text_size(px(theme::SIZE_DISPLAY))
+                                .font_family(theme::FONT_DISPLAY)
                                 .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                                 .text_color(theme::text_primary())
                                 .child(t!("inicio.vacio_titulo")),
@@ -763,6 +785,7 @@ pub fn page(
                     .child(
                         div()
                             .text_size(px(28.0))
+                            .font_family(theme::FONT_DISPLAY)
                             .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                             .text_color(theme::text_primary())
                             .child(t!("inicio.titulo")),
@@ -778,6 +801,7 @@ pub fn page(
                     .when(con_buscador, |el| {
                         el.child(
                             crate::components::TextField::new("inicio-buscar")
+                                .icono(icons::paths::SEARCH)
                                 .placeholder(t!("inicio.buscar"))
                                 .value(shell.home_search.clone())
                                 .width(260.0)
@@ -790,6 +814,7 @@ pub fn page(
                     })
                     .child(
                         Button::new("inicio-agregar", t!("inicio.agregar_consola"))
+                            .icono(icons::paths::PLUS)
                             .variant(ButtonVariant::Ghost)
                             .on_click(cx.listener(|shell, _, _, cx| agregar_consola(shell, cx))),
                     ),
@@ -860,12 +885,11 @@ pub fn page(
 
     if con_clips {
         let clips = clips_recientes::lista(shell, cx);
-        let ancho = 220.0;
-        let mut fila = div().flex().flex_wrap().gap(px(14.0));
+        let mut fila = cuadricula_clips(window);
         for (i, c) in clips.iter().take(CLIPS_EN_INICIO).enumerate() {
-            fila = fila.child(miniatura_clip(("inicio-clip", i), c, ancho, cx));
+            fila = fila.child(miniatura_clip(("inicio-clip", i), c, cx));
         }
-        fila = fila.child(pista_f9(ancho));
+        fila = fila.child(pista_f9());
         hijos.push(
             div()
                 .flex()
@@ -904,7 +928,7 @@ fn sugerencia_captura(cx: &mut Context<AppShell>) -> AnyElement {
         .rounded(px(theme::RADIUS_LG))
         .bg(theme::surface())
         .border_1()
-        .border_color(theme::HAIRLINE)
+        .border_color(theme::hairline())
         .child(icons::icon(
             icons::paths::CAPTURA,
             22.0,

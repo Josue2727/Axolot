@@ -100,7 +100,7 @@ pub fn pin_view(snap: &super::state::StreamSnapshot) -> gpui::AnyElement {
                 .border_color(if filled.is_some() {
                     theme::accent()
                 } else {
-                    theme::OUTLINE
+                    theme::outline()
                 })
                 .text_size(px(theme::SIZE_TITLE))
                 .font_weight(gpui::FontWeight(theme::WEIGHT_TITLE))

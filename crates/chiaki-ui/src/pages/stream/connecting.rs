@@ -42,6 +42,7 @@ pub fn view(
         .child(
             div()
                 .text_size(px(theme::SIZE_DISPLAY))
+                .font_family(theme::FONT_DISPLAY)
                 .font_weight(gpui::FontWeight(theme::WEIGHT_DISPLAY))
                 .text_color(theme::text_primary())
                 .child(chiaki_i18n::t!("stream.connecting_to", name = snap.host_label)),
@@ -108,9 +109,9 @@ fn station_row(index: usize, label: &str, state: StageState) -> gpui::AnyElement
         .bg(theme::surface())
         .border_1()
         .border_color(if state == StageState::Active {
-            theme::OUTLINE
+            theme::outline()
         } else {
-            theme::HAIRLINE
+            theme::hairline()
         })
         .child(div().size(px(10.0)).rounded_full().bg(dot_color))
         .child(

@@ -76,6 +76,23 @@ pub use app::{AppShell, Route};
 /// `profile` entspricht dem `--profile <name>`-Argument der C++-GUI
 /// (QCommandLineOption "profile" in gui/src/main.cpp): Nicht-leere Namen
 /// laden `profiles/<name>.ini` statt `settings.ini` (Steam-Launch-Options).
+/// Extra: Inter (el texto) y Rubik (los títulos), como en la maqueta. Van dentro del exe,
+/// recortadas a los caracteres latinos (el japonés y el chino siguen con las del sistema); las
+/// dos con licencia SIL OFL 1.1 (ver `assets/fonts/LEEME.txt`).
+fn cargar_fuentes(cx: &mut gpui::App) {
+    let fuentes: Vec<std::borrow::Cow<'static, [u8]>> = vec![
+        include_bytes!("../assets/fonts/Inter-Regular.ttf").as_slice().into(),
+        include_bytes!("../assets/fonts/Inter-Medium.ttf").as_slice().into(),
+        include_bytes!("../assets/fonts/Inter-SemiBold.ttf").as_slice().into(),
+        include_bytes!("../assets/fonts/Inter-Bold.ttf").as_slice().into(),
+        include_bytes!("../assets/fonts/Rubik-SemiBold.ttf").as_slice().into(),
+        include_bytes!("../assets/fonts/Rubik-Bold.ttf").as_slice().into(),
+    ];
+    if let Err(e) = cx.text_system().add_fonts(fuentes) {
+        tracing::warn!("fonts: could not load Inter and Rubik, using the system font: {e}");
+    }
+}
+
 pub fn run(profile: Option<String>) -> gpui::Result<()> {
     // Extra: sin `--profile`, el perfil que se eligió la última vez en el selector (si sigue
     // existiendo). Solo lee la INI base.
@@ -142,6 +159,9 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
             }
         })
         .detach();
+
+        cargar_fuentes(cx);
+        arranque::fase("fonts");
 
         // AppShell-Entity zuerst (Handle für die Event-Loop), dann Fenster.
         let shell: gpui::Entity<AppShell> = cx.new(|cx| AppShell::new(backend.clone(), cx));

@@ -32,6 +32,16 @@ impl RenderOnce for SectionLabel {
     }
 }
 
+/// Extra: el título de una sección, como en la maqueta (Rubik, 18 px, seminegrita).
+pub fn titulo_seccion(texto: impl Into<gpui::SharedString>) -> gpui::Div {
+    div()
+        .text_size(px(18.0))
+        .font_family(theme::FONT_DISPLAY)
+        .font_weight(gpui::FontWeight(theme::WEIGHT_TITLE))
+        .text_color(theme::text_primary())
+        .child(texto.into())
+}
+
 /// Konsolen-/Session-Status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StatusKind {
@@ -98,7 +108,7 @@ impl RenderOnce for StatusBadge {
             .rounded(px(theme::RADIUS_SM))
             .bg(gpui::black().opacity(0.25))
             .border_1()
-            .border_color(theme::HAIRLINE)
+            .border_color(theme::hairline())
             .child(div().size(px(8.0)).rounded_full().bg(color))
             .child(
                 div()
@@ -167,7 +177,7 @@ impl RenderOnce for Card {
             .rounded(px(radius))
             .bg(theme::surface())
             .border_1()
-            .border_color(theme::HAIRLINE)
+            .border_color(theme::hairline())
             .p(px(theme::SP_5))
             .children(self.children);
         let clicable = self.on_click.is_some() && self.focus.is_none();
@@ -224,7 +234,7 @@ impl RenderOnce for GlassPanel {
             .rounded(px(theme::RADIUS_LG))
             .bg(theme::glass())
             .border_1()
-            .border_color(theme::OUTLINE)
+            .border_color(theme::outline())
             .p(px(theme::SP_4))
             .children(self.children)
     }

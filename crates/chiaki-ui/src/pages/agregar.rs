@@ -343,6 +343,7 @@ fn texto(s: impl Into<SharedString>) -> gpui::Div {
 fn titulo(s: impl Into<SharedString>) -> gpui::Div {
     texto(s)
         .text_size(px(theme::SIZE_DISPLAY))
+        .font_family(theme::FONT_DISPLAY)
         .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
 }
 
@@ -525,6 +526,7 @@ pub fn capa(shell: &mut AppShell, window: &mut Window, cx: &mut Context<AppShell
                                 .child(
                                     texto(titulo_capa)
                                         .text_size(px(26.0))
+                                        .font_family(theme::FONT_DISPLAY)
                                         .font_weight(FontWeight(theme::WEIGHT_DISPLAY)),
                                 ),
                         )
@@ -616,6 +618,7 @@ fn paso_que(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement {
                         .child(
                             texto(clase.nombre())
                                 .text_size(px(18.0))
+                                .font_family(theme::FONT_DISPLAY)
                                 .font_weight(FontWeight(theme::WEIGHT_DISPLAY)),
                         )
                         .child(secundario(clase.nota())),
@@ -671,7 +674,11 @@ fn tarjeta_sesion(nombre: String, boton: Button) -> AnyElement {
                         .flex()
                         .flex_col()
                         .gap(px(2.0))
-                        .child(texto(nombre).font_weight(FontWeight(theme::WEIGHT_DISPLAY)))
+                        .child(
+                            texto(nombre)
+                                .font_family(theme::FONT_DISPLAY)
+                                .font_weight(FontWeight(theme::WEIGHT_DISPLAY)),
+                        )
                         .child(
                             texto(t!("agregar.cuenta_lista"))
                                 .text_color(theme::success())
@@ -881,7 +888,11 @@ fn fila(
                 .flex()
                 .flex_col()
                 .gap(px(2.0))
-                .child(texto(nombre).font_weight(FontWeight(theme::WEIGHT_DISPLAY)))
+                .child(
+                    texto(nombre)
+                        .font_family(theme::FONT_DISPLAY)
+                        .font_weight(FontWeight(theme::WEIGHT_DISPLAY)),
+                )
                 .child(secundario(detalle)),
         )
         .children(estado.map(|(kind, label)| {
@@ -1283,6 +1294,7 @@ fn casillas(shell: &mut AppShell, window: &mut Window, cx: &mut Context<AppShell
                     theme::outline()
                 })
                 .text_size(px(26.0))
+                .font_family(theme::FONT_DISPLAY)
                 .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                 .children(digitos.get(i).map(|d| d.to_string()))
         }))
@@ -1329,6 +1341,7 @@ fn paso_codigo(
                         .items_center()
                         .justify_center()
                         .text_color(theme::accent_soft())
+                        .font_family(theme::FONT_DISPLAY)
                         .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                         .text_size(px(theme::SIZE_BODY))
                         .child((i + 1).to_string()),
@@ -1683,6 +1696,7 @@ fn fallo(
                 .child(
                     texto(titulo_fallo)
                         .text_size(px(theme::SIZE_TITLE))
+                        .font_family(theme::FONT_DISPLAY)
                         .font_weight(FontWeight(theme::WEIGHT_DISPLAY)),
                 ),
         )

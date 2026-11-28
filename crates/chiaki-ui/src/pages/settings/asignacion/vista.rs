@@ -60,7 +60,7 @@ fn boton(
         .border_color(if enfocado {
             theme::accent_soft()
         } else {
-            theme::HAIRLINE
+            theme::hairline()
         })
         .when(!desactivado, |el| {
             el.cursor_pointer()
@@ -292,7 +292,7 @@ fn chip_elegible(
         } else if elegido {
             theme::accent()
         } else {
-            theme::HAIRLINE
+            theme::hairline()
         })
         .hover(|s| s.border_color(theme::accent_soft()))
         .on_click(move |_: &ClickEvent, w: &mut Window, cx: &mut App| super::elegir(este, w, cx))
@@ -485,7 +485,7 @@ fn izquierda(p: &Pantalla, por_posicion: bool, salida: &ControllerState) -> AnyE
                 .rounded(px(theme::RADIUS_LG))
                 .bg(theme::surface())
                 .border_1()
-                .border_color(theme::HAIRLINE)
+                .border_color(theme::hairline())
                 .child(dibujo::dibujo(&datos, ANCHO_DIBUJO))
                 .child(texto(
                     if p.es_teclado() {
@@ -514,7 +514,7 @@ fn paso(id: String, signo: &'static str, foco: Foco, subir: bool) -> AnyElement 
         .rounded(px(theme::RADIUS_SM))
         .bg(theme::surface2())
         .border_1()
-        .border_color(theme::HAIRLINE)
+        .border_color(theme::hairline())
         .cursor_pointer()
         .hover(|s| s.border_color(theme::accent_soft()))
         .text_color(theme::text_primary())
@@ -564,7 +564,7 @@ fn palancas(p: &Pantalla, mm: &a::MapaMando) -> AnyElement {
         .rounded(px(theme::RADIUS_LG))
         .bg(theme::surface())
         .border_1()
-        .border_color(theme::HAIRLINE)
+        .border_color(theme::hairline())
         .child(SectionLabel::new(t!("asignacion.palancas.titulo")));
     for (pal, nombre, id) in [
         (Palanca::Izq, t!("asignacion.palancas.izquierda"), "izq"),
@@ -717,7 +717,7 @@ fn fila(
                 .rounded(px(theme::RADIUS_SM))
                 .bg(theme::surface2())
                 .border_1()
-                .border_color(theme::HAIRLINE)
+                .border_color(theme::hairline())
                 .child(cont)
                 .into_any_element()
         }
@@ -863,7 +863,7 @@ fn tarjeta() -> gpui::Div {
         .rounded(px(theme::RADIUS_LG))
         .bg(theme::surface2())
         .border_1()
-        .border_color(theme::OUTLINE)
+        .border_color(theme::outline())
 }
 
 /// La captura en curso: arriba, sin tapar el dibujo (se ve lo que se aprieta).

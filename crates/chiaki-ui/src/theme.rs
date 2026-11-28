@@ -189,10 +189,20 @@ pub fn warn() -> Hsla { actual().warn }
 pub fn danger() -> Hsla { actual().danger }
 /// Info.
 pub fn info() -> Hsla { actual().info }
-/// [`HAIRLINE`]
-pub fn hairline() -> Hsla { HAIRLINE }
-/// [`OUTLINE`]
-pub fn outline() -> Hsla { OUTLINE }
+/// Extra: la línea fina de los bordes, del color del tema (en la maqueta es `surface2`). El
+/// blanco translúcido de [`HAIRLINE`] se veía gris sobre los temas de color.
+pub fn hairline() -> Hsla { surface2() }
+/// Extra: el borde de los campos, botones secundarios y píldoras: un poco más claro que
+/// [`hairline`] (en Vice da `#2D2261`; la maqueta usa `#2E2560`).
+pub fn outline() -> Hsla {
+    let s = surface2();
+    Hsla { l: (s.l + 0.07).min(1.0), ..s }
+}
+/// Extra: las etiquetas chicas (el modelo de la consola, «Vertical»): amarillas con texto
+/// oscuro en la maqueta, que es el color de aviso del tema.
+pub fn etiqueta() -> Hsla { warn() }
+/// Texto sobre [`etiqueta`].
+pub fn etiqueta_texto() -> Hsla { bg() }
 /// Glas — BG @ 78 % — HUD-/Overlay-Layer.
 pub fn glass() -> Hsla { Hsla { a: 0.78, ..bg() } }
 /// Dim-Backdrop für Modals (BG @ 60 %).
@@ -236,11 +246,14 @@ pub const WEIGHT_CAPTION: f32 = 500.0;
 pub const FOCUS_RING_WIDTH: f32 = 2.0;
 pub const FOCUS_RING_OFFSET: f32 = 4.0;
 
-/// Schriftfamilie: Segoe UI Variable → Inter → System (Windows-Default).
-/// Extra: «Segoe UI Variable» no existe como familia en DirectWrite (solo «… Text»,
-/// «… Display» y «… Small»), así que gpui siempre caía a «Segoe UI» y lo anotaba como error
-/// cinco veces por arranque. Se pide directo la que de verdad se usa: mismo aspecto.
-pub const FONT_FAMILY: &str = "Segoe UI";
+/// Extra: la letra del texto, Inter, como en la maqueta del rediseño. Va dentro del exe (ver
+/// `crate::cargar_fuentes` y `assets/fonts`), así que no depende de lo que tenga el equipo; si
+/// no se pudiera cargar, gpui usa la del sistema.
+pub const FONT_FAMILY: &str = "Inter";
+
+/// Extra: la letra de los títulos (la marca, el título de cada página, las secciones y los
+/// nombres grandes), Rubik, como en la maqueta. También va dentro del exe.
+pub const FONT_DISPLAY: &str = "Rubik";
 
 // ---------------------------------------------------------------------------
 // Status-Badge-Farben (Konsolen-Status; von StatusBadge/Home genutzt)

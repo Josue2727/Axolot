@@ -56,7 +56,7 @@ pub(crate) fn con_barra(
         .items_center()
         .bg(theme::bg())
         .border_b_1()
-        .border_color(theme::OUTLINE)
+        .border_color(theme::outline())
         .child(
             // Zona de arrastre: mover, doble clic para maximizar y el menú de la ventana.
             div()

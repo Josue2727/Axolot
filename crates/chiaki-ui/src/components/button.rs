@@ -31,11 +31,13 @@ pub enum ButtonVariant {
 /// Interne Farb-Auswahl (pub(crate) für Tests).
 pub(crate) fn variant_colors(variant: ButtonVariant, disabled: bool) -> (Hsla, Hsla, Hsla) {
     if disabled {
-        return (theme::surface2(), theme::text_disabled(), theme::HAIRLINE);
+        return (theme::surface2(), theme::text_disabled(), theme::hairline());
     }
     match variant {
         ButtonVariant::Primary => (theme::accent(), theme::accent_text(), gpui::black().opacity(0.2)),
-        ButtonVariant::Ghost => (gpui::transparent_black(), theme::text_primary(), theme::HAIRLINE),
+        // Extra: como los botones secundarios de la maqueta: el fondo de las tarjetas y un borde
+        // un poco más claro (antes era transparente y casi no se veía).
+        ButtonVariant::Ghost => (theme::surface(), theme::text_primary(), theme::outline()),
         ButtonVariant::Danger => (theme::danger(), gpui::black(), gpui::black().opacity(0.2)),
     }
 }
@@ -50,6 +52,8 @@ pub struct Button {
     disabled: bool,
     full_width: bool,
     focus: Option<FocusHandle>,
+    /// Extra: un ícono antes del texto (como «+ Agregar consola» en la maqueta).
+    icono: Option<&'static str>,
 }
 
 impl Button {
@@ -62,7 +66,14 @@ impl Button {
             disabled: false,
             full_width: false,
             focus: None,
+            icono: None,
         }
+    }
+
+    /// Extra: un ícono (de [`crate::icons::paths`]) antes del texto, del color del texto.
+    pub fn icono(mut self, ruta: &'static str) -> Self {
+        self.icono = Some(ruta);
+        self
     }
 
     pub fn variant(mut self, variant: ButtonVariant) -> Self {
@@ -112,10 +123,11 @@ impl RenderOnce for Button {
             .whitespace_nowrap()
             .rounded(px(theme::RADIUS_MD))
             .px(px(theme::SP_4))
-            .py(px(theme::SP_2))
+            // Extra: 40 px de alto y la letra en seminegrita, como en la maqueta.
+            .h(px(40.0))
             .min_w(px(96.0))
             .text_size(px(theme::SIZE_BODY))
-            .font_weight(FontWeight(theme::WEIGHT_BODY))
+            .font_weight(FontWeight(theme::WEIGHT_TITLE))
             .cursor_pointer()
             .when(self.full_width, |el| el.w_full())
             .when(self.disabled, |el| {
@@ -144,6 +156,7 @@ impl RenderOnce for Button {
             .when_some(self.focus, |el, fh| {
                 el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
             })
+            .when_some(self.icono, |el, ruta| el.child(crate::icons::icon(ruta, 16.0, fg)))
             .child(self.label)
     }
 }

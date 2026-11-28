@@ -139,7 +139,7 @@ impl RenderOnce for Slider {
                     .rounded_full()
                     .bg(theme::surface2())
                     .border_1()
-                    .border_color(theme::HAIRLINE)
+                    .border_color(theme::hairline())
                     .when(!disabled, |el| {
                         el.cursor_pointer()
                             .on_mouse_down(gpui::MouseButton::Left, move |event, window, cx| {

@@ -54,7 +54,9 @@ pub(crate) fn page_header(
         .gap_1()
         .child(
             div()
-                .text_size(px(theme::SIZE_HERO))
+                // Extra: 28 px, como el título de cada página en la maqueta.
+                .text_size(px(28.0))
+                .font_family(theme::FONT_DISPLAY)
                 .font_weight(gpui::FontWeight(theme::WEIGHT_DISPLAY))
                 .text_color(theme::text_primary())
                 .child(title.to_string()),
@@ -63,6 +65,52 @@ pub(crate) fn page_header(
             div().text_size(px(theme::SIZE_BODY)).text_color(theme::text_secondary()).child(s.to_string())
         }))
         .into_any_element()
+}
+
+/// Extra: el margen a los lados de cada página (el de la maqueta: 28 arriba, 36 a los lados y
+/// 44 abajo).
+pub(crate) const MARGEN_X: f32 = 36.0;
+
+/// Extra: el ancho de la ventana del último cuadro (ver [`anotar_ventana`]); 1280 hasta el
+/// primero.
+static ANCHO_VENTANA: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x44A0_0000);
+
+/// Extra: anota el ancho de la ventana (lo llama la ventana principal en cada cuadro).
+pub(crate) fn anotar_ventana(window: &gpui::Window) {
+    let ancho = f32::from(window.viewport_size().width);
+    ANCHO_VENTANA.store(ancho.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Extra: el ancho que le queda al contenido de una página (la ventana menos la barra y los
+/// márgenes), para armar cuadrículas como las de la maqueta.
+pub(crate) fn ancho_contenido(window: &gpui::Window) -> f32 {
+    f32::from(window.viewport_size().width) - crate::barra::ANCHO - 2.0 * MARGEN_X
+}
+
+/// Extra: lo mismo, con el ancho anotado en el último cuadro (para las secciones de Ajustes,
+/// que no reciben la ventana).
+pub(crate) fn ancho_contenido_anotado() -> f32 {
+    let ancho = f32::from_bits(ANCHO_VENTANA.load(std::sync::atomic::Ordering::Relaxed));
+    ancho - crate::barra::ANCHO - 2.0 * MARGEN_X
+}
+
+/// Extra: cuántas columnas de al menos `minimo` caben en `disponible` con `hueco` entre ellas
+/// (lo que hace `repeat(auto-fill, minmax(minimo, 1fr))` en la maqueta). Siempre al menos una.
+pub(crate) fn columnas(disponible: f32, minimo: f32, hueco: f32) -> u16 {
+    let n = ((disponible + hueco) / (minimo + hueco)).floor();
+    if n.is_finite() && n >= 1.0 {
+        n.min(u16::MAX as f32) as u16
+    } else {
+        1
+    }
+}
+
+/// Extra: fija la proporción ancho/alto de `el` (16:9 en las miniaturas); el alto sale del
+/// ancho que le toque.
+pub(crate) fn proporcion(mut el: gpui::Div, ancho_sobre_alto: f32) -> gpui::Div {
+    use gpui::Styled as _;
+    el.style().aspect_ratio = Some(ancho_sobre_alto);
+    el
 }
 
 /// Standard-Seitenrahmen: Padding + vertikale Anordnung; bei Überlauf
@@ -85,8 +133,29 @@ pub(crate) fn page_scaffold(children: Vec<gpui::AnyElement>) -> gpui::AnyElement
                 .flex()
                 .flex_col()
                 .gap(px(theme::SP_5))
-                .p(px(theme::SP_6))
+                .pt(px(28.0))
+                .px(px(MARGEN_X))
+                .pb(px(44.0))
                 .children(children),
         )
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::columnas;
+
+    /// Como `repeat(auto-fill, minmax(220px, 1fr))` con 14 px entre columnas.
+    #[test]
+    fn caben_las_columnas_de_la_maqueta() {
+        assert_eq!(columnas(220.0, 220.0, 14.0), 1);
+        assert_eq!(columnas(453.0, 220.0, 14.0), 1);
+        assert_eq!(columnas(454.0, 220.0, 14.0), 2);
+        // La maqueta a 1440 de ancho: 1440 − 232 de barra − 72 de márgenes.
+        assert_eq!(columnas(1136.0, 220.0, 14.0), 4);
+        // Nunca menos de una, aunque la ventana sea muy angosta o el ancho no sirva.
+        assert_eq!(columnas(10.0, 220.0, 14.0), 1);
+        assert_eq!(columnas(-50.0, 220.0, 14.0), 1);
+        assert_eq!(columnas(f32::NAN, 220.0, 14.0), 1);
+    }
 }
