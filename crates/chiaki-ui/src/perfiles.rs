@@ -6,16 +6,30 @@
 //! color y si es el invitado) va en `plus/perfiles` de la INI base, que comparten todos, como
 //! una lista de [`crate::lista_ini`]: `nombre + visible + color + sal + hash + tipo`. La sal y
 //! el hash son los del PIN opcional; el PIN nunca se guarda.
+//!
+//! El PIN es un candado de casa (para que un niño no entre al perfil de otro), no una
+//! contraseña: son 4 números. Se guarda como PBKDF2-HMAC-SHA256 con sal aleatoria de 16 bytes
+//! y [`VUELTAS`] vueltas (`"<vueltas>$<hash en hexadecimal>"`), con `hmac` y `sha2`, que ya
+//! usa el resto de Axolot. La pantalla está en `pages::quien_juega`.
 
 use std::sync::Mutex;
 
 use chiaki_i18n::t;
 use gpui::{AsyncApp, Context, WeakEntity};
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
 
 use crate::app::{AppShell, Route};
 use crate::components::{ToastData, ToastKind};
 use crate::lista_ini;
 use crate::mascota::{self, Pelaje};
+
+/// Cuántos números tiene el PIN.
+pub const LARGO_PIN: usize = 4;
+/// Vueltas de PBKDF2 para los PIN nuevos (las de cada PIN se guardan con su hash).
+pub const VUELTAS: u32 = 100_000;
+/// Largo máximo del nombre visible de un perfil (en letras).
+pub const LARGO_NOMBRE: usize = 24;
 
 /// Lo guardado de un perfil.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -68,7 +82,6 @@ pub fn leer_meta(texto: &str) -> Vec<Meta> {
         .collect()
 }
 
-#[cfg(test)]
 pub fn escribir_meta(lista: &[Meta]) -> String {
     lista_ini::escribir(lista.iter().map(|m| {
         [
@@ -131,6 +144,295 @@ pub fn lista(s: &chiaki_settings::Settings) -> Vec<Perfil> {
     lista_de(s.profiles(), &leer_meta(&s.plus_perfiles()))
 }
 
+/// Lo guardado de `nombre`, si hay algo.
+pub fn meta_de(s: &chiaki_settings::Settings, nombre: &str) -> Option<Meta> {
+    leer_meta(&s.plus_perfiles())
+        .into_iter()
+        .find(|m| m.nombre == nombre)
+}
+
+/// Cambia lo guardado de `nombre` (lo crea si no estaba). Hay que guardar los ajustes después.
+fn cambiar_meta(s: &mut chiaki_settings::Settings, nombre: &str, f: impl FnOnce(&mut Meta)) {
+    let mut lista = leer_meta(&s.plus_perfiles());
+    let i = match lista.iter().position(|m| m.nombre == nombre) {
+        Some(i) => i,
+        None => {
+            lista.push(Meta {
+                nombre: nombre.to_owned(),
+                ..Meta::default()
+            });
+            lista.len() - 1
+        }
+    };
+    f(&mut lista[i]);
+    s.set_plus_perfiles(escribir_meta(&lista));
+}
+
+/// ¿El perfil abierto es el invitado?
+pub fn es_invitado(s: &chiaki_settings::Settings) -> bool {
+    perfil_actual(s).invitado
+}
+
+// ---------------------------------------------------------------------------
+// El PIN
+// ---------------------------------------------------------------------------
+
+/// PBKDF2-HMAC-SHA256 con una salida de 32 bytes (RFC 8018, un solo bloque).
+fn pbkdf2_sha256(clave: &[u8], sal: &[u8], vueltas: u32) -> [u8; 32] {
+    let prf = Hmac::<Sha256>::new_from_slice(clave).expect("HMAC acepta claves de cualquier largo");
+    let mut mac = prf.clone();
+    mac.update(sal);
+    mac.update(&1u32.to_be_bytes());
+    let mut u = [0u8; 32];
+    u.copy_from_slice(&mac.finalize().into_bytes());
+    let mut t = u;
+    for _ in 1..vueltas {
+        let mut mac = prf.clone();
+        mac.update(&u);
+        u.copy_from_slice(&mac.finalize().into_bytes());
+        for (a, b) in t.iter_mut().zip(u.iter()) {
+            *a ^= b;
+        }
+    }
+    t
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn de_hex(s: &str) -> Option<Vec<u8>> {
+    if !s.len().is_multiple_of(2) || !s.is_ascii() {
+        return None;
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok())
+        .collect()
+}
+
+fn hash_pin(pin: &str, sal: &[u8], vueltas: u32) -> String {
+    format!(
+        "{vueltas}${}",
+        hex(&pbkdf2_sha256(pin.as_bytes(), sal, vueltas))
+    )
+}
+
+/// Sal (en hexadecimal) y hash de un PIN nuevo.
+pub fn nuevo_pin(pin: &str) -> (String, String) {
+    let mut sal = [0u8; 16];
+    chiaki_core::random::random_bytes(&mut sal);
+    (hex(&sal), hash_pin(pin, &sal, VUELTAS))
+}
+
+/// ¿`pin` es el de este perfil? (Sin PIN guardado, o guardado mal, nunca.)
+pub fn pin_correcto(m: &Meta, pin: &str) -> bool {
+    let Some(sal) = de_hex(&m.sal) else {
+        return false;
+    };
+    let Some((vueltas, _)) = m.hash.split_once('$') else {
+        return false;
+    };
+    let Ok(vueltas) = vueltas.parse::<u32>() else {
+        return false;
+    };
+    if vueltas == 0 || sal.is_empty() {
+        return false;
+    }
+    let calculado = hash_pin(pin, &sal, vueltas);
+    // Comparación en tiempo constante (mismo largo: mismas vueltas y 64 cifras).
+    calculado.len() == m.hash.len()
+        && calculado
+            .bytes()
+            .zip(m.hash.bytes())
+            .fold(0u8, |d, (a, b)| d | (a ^ b))
+            == 0
+}
+
+// ---------------------------------------------------------------------------
+// Crear, editar y borrar
+// ---------------------------------------------------------------------------
+
+/// Lo que se está escribiendo en «Nuevo perfil» o «Editar perfil».
+#[derive(Clone, Debug, Default)]
+pub struct Borrador {
+    /// `None` = perfil nuevo; `Some(nombre)` = editar ese (`""` = el principal).
+    pub editando: Option<String>,
+    /// El nombre visible.
+    pub nombre: String,
+    pub color: &'static str,
+    /// «Pedir PIN para entrar».
+    pub con_pin: bool,
+    /// Ya tenía PIN al abrir el formulario.
+    pub tenia_pin: bool,
+    /// Sal y hash del PIN nuevo (vacíos = no se eligió uno).
+    pub sal: String,
+    pub hash: String,
+    /// Empezar con los ajustes del perfil abierto (si no, de cero).
+    pub copiar: bool,
+    pub invitado: bool,
+}
+
+/// El nombre, limpio, si se puede usar: no vacío, no muy largo y sin chocar con otro perfil
+/// (ni por el nombre visible ni por el archivo, que cambia lo que no es letra o número por
+/// `_`). Al editar, el propio perfil no cuenta.
+pub fn validar_nombre(
+    nombre: &str,
+    editando: Option<&str>,
+    lista: &[Perfil],
+) -> Result<String, &'static str> {
+    let nombre = nombre.trim();
+    if nombre.is_empty() {
+        return Err(t!("perfiles.falta_nombre"));
+    }
+    if nombre.chars().count() > LARGO_NOMBRE {
+        return Err(t!("perfiles.nombre_largo"));
+    }
+    let archivo =
+        |n: &str| chiaki_settings::app_paths::settings_file_in(std::path::Path::new(""), n);
+    let choca = lista
+        .iter()
+        .filter(|p| Some(p.nombre.as_str()) != editando)
+        .any(|p| {
+            p.visible.to_lowercase() == nombre.to_lowercase()
+                || (editando.is_none()
+                    && !p.nombre.is_empty()
+                    && archivo(&p.nombre) == archivo(nombre))
+        });
+    if choca {
+        return Err(t!("perfiles.nombre_usado"));
+    }
+    Ok(nombre.to_owned())
+}
+
+/// Crea el perfil `nombre` (sin abrirlo): su INI (con los ajustes del abierto o de cero) y lo
+/// que se muestra de él.
+pub fn crear(shell: &mut AppShell, nombre: &str, b: &Borrador) -> Result<(), String> {
+    let mut s = shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    s.plus_crear_perfil(nombre, b.copiar && !b.invitado)
+        .map_err(|e| e.to_string())?;
+    cambiar_meta(&mut s, nombre, |m| {
+        m.visible = nombre.to_owned();
+        m.color = b.color.to_owned();
+        if b.con_pin && !b.invitado {
+            m.sal = b.sal.clone();
+            m.hash = b.hash.clone();
+        } else {
+            m.sal.clear();
+            m.hash.clear();
+        }
+        m.tipo = if b.invitado {
+            TIPO_INVITADO.to_owned()
+        } else {
+            String::new()
+        };
+    });
+    s.save().map_err(|e| e.to_string())
+}
+
+/// Guarda lo editado de `editando`: nombre visible, color y PIN (el archivo no cambia de
+/// nombre).
+pub fn editar(
+    shell: &mut AppShell,
+    editando: &str,
+    nombre: &str,
+    b: &Borrador,
+) -> Result<(), String> {
+    let mut s = shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner());
+    cambiar_meta(&mut s, editando, |m| {
+        m.visible = nombre.to_owned();
+        m.color = b.color.to_owned();
+        if !b.con_pin {
+            m.sal.clear();
+            m.hash.clear();
+        } else if !b.hash.is_empty() {
+            m.sal = b.sal.clone();
+            m.hash = b.hash.clone();
+        }
+    });
+    s.save().map_err(|e| e.to_string())
+}
+
+/// Borra el perfil `nombre` (ni el principal ni el abierto): sus consolas y su cuenta salen de
+/// su INI, deja la lista y se olvida lo que se mostraba de él.
+pub fn borrar(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>) {
+    if nombre.is_empty() || nombre == actual() {
+        return;
+    }
+    let r = {
+        let mut s = shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        s.delete_profile(nombre).and_then(|()| {
+            let lista: Vec<Meta> = leer_meta(&s.plus_perfiles())
+                .into_iter()
+                .filter(|m| m.nombre != nombre)
+                .collect();
+            s.set_plus_perfiles(escribir_meta(&lista));
+            if s.plus_perfil_activo().as_deref() == Some(nombre) {
+                s.set_plus_perfil_activo(String::new());
+            }
+            s.save()
+        })
+    };
+    match r {
+        Ok(()) => {
+            tracing::info!("profiles: profile deleted");
+            shell.push_toast(
+                ToastData::new(ToastKind::Success, t!("perfiles.borrado")),
+                cx,
+            );
+        }
+        Err(e) => {
+            tracing::warn!("profiles: could not delete the profile: {e}");
+            shell.push_toast(
+                ToastData::new(ToastKind::Danger, t!("perfiles.no_se_borro"))
+                    .message(e.to_string()),
+                cx,
+            );
+        }
+    }
+    cx.notify();
+}
+
+/// Lo que tiene un perfil, para las etiquetas de «¿Quién juega?».
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Resumen {
+    /// Tiene cuenta de PlayStation o alguna PlayStation vinculada.
+    pub playstation: bool,
+}
+
+pub fn resumen(s: &chiaki_settings::Settings) -> Resumen {
+    Resumen {
+        playstation: !s.psn_account_id().is_empty() || !s.registered_hosts().is_empty(),
+    }
+}
+
+/// El resumen de cada perfil (lee su INI; uno que no se puede leer, vacío).
+pub fn resumenes(lista: &[Perfil]) -> Vec<(String, Resumen)> {
+    lista
+        .iter()
+        .map(|p| {
+            let r = chiaki_settings::Settings::open(
+                (!p.nombre.is_empty()).then_some(p.nombre.as_str()),
+            )
+            .map(|s| resumen(&s))
+            .unwrap_or_default();
+            (p.nombre.clone(), r)
+        })
+        .collect()
+}
+
 /// El perfil abierto ahora (`""` = el principal).
 static ACTUAL: Mutex<String> = Mutex::new(String::new());
 
@@ -171,16 +473,26 @@ pub fn al_abrir(pedido: Option<&str>, base: &chiaki_settings::Settings) -> Optio
         .filter(|p| !p.is_empty() && base.profiles().iter().any(|x| x == p))
 }
 
+/// Qué hacer al terminar de cambiar de perfil.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Despues {
+    /// Saludar («Hola, X» en «¿Quién juega?», o un aviso si no está abierto).
+    Hola,
+    /// Abrir «Agregar consola» (un perfil recién creado).
+    Vincular,
+}
+
 /// Cambia al perfil `nombre` sin reiniciar: abre sus ajustes en segundo plano (y le aplica los
 /// recomendados de este PC si es nuevo), los pone en lugar de los actuales y vuelve a aplicar
 /// tema, ajolote, fondo y la cuenta de PSN. Durante un stream no se puede.
-pub fn cambiar_a(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>) {
+pub fn cambiar_a(shell: &mut AppShell, nombre: &str, despues: Despues, cx: &mut Context<AppShell>) {
     if matches!(shell.route, Route::Stream(_)) {
         shell.push_toast(
             ToastData::new(ToastKind::Warn, t!("perfiles.no_ahora"))
                 .message(t!("perfiles.no_ahora_desc")),
             cx,
         );
+        crate::pages::quien_juega::no_se_abrio(shell, cx);
         return;
     }
     if nombre == actual() {
@@ -196,6 +508,7 @@ pub fn cambiar_a(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>)
     };
     if !existe {
         tracing::warn!("profiles: the profile to switch to does not exist anymore");
+        crate::pages::quien_juega::no_se_abrio(shell, cx);
         return;
     }
     let nombre = nombre.to_owned();
@@ -222,6 +535,7 @@ pub fn cambiar_a(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>)
             Ok(nuevo) => {
                 if matches!(shell.route, Route::Stream(_)) {
                     // Empezó un stream mientras tanto: no se cambia nada.
+                    crate::pages::quien_juega::no_se_abrio(shell, cx);
                     return;
                 }
                 *shell
@@ -230,7 +544,7 @@ pub fn cambiar_a(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>)
                     .lock()
                     .unwrap_or_else(|p| p.into_inner()) = nuevo;
                 fijar_actual(&nombre);
-                aplicar(shell, cx);
+                aplicar(shell, &nombre, despues, cx);
             }
             Err(e) => {
                 tracing::warn!("profiles: could not open the profile: {e}");
@@ -239,19 +553,20 @@ pub fn cambiar_a(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>)
                         .message(e.to_string()),
                     cx,
                 );
+                crate::pages::quien_juega::no_se_abrio(shell, cx);
             }
         });
     })
     .detach();
 }
 
-/// «Administrar perfiles»: por ahora, los perfiles de Ajustes › Sistema.
+/// «Administrar perfiles» (en «¿Quién juega?»).
 pub fn administrar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
-    crate::pages::settings::abrir_categoria(shell, "System", cx);
+    crate::pages::quien_juega::abrir(shell, crate::pages::quien_juega::Vista::Administrar, cx);
 }
 
 /// Lo que depende del perfil y se leyó antes: se vuelve a leer.
-fn aplicar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
+fn aplicar(shell: &mut AppShell, nombre: &str, despues: Despues, cx: &mut Context<AppShell>) {
     let (tema, ajolote, fondo, visible) = {
         let s = shell
             .backend
@@ -280,10 +595,21 @@ fn aplicar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     shell.show_regist_wizard = false;
     shell.menu_perfil = false;
     shell.navigate(Route::Home, cx);
-    shell.push_toast(
-        ToastData::new(ToastKind::Success, t!("perfiles.hola", nombre = visible)),
-        cx,
-    );
+    match despues {
+        // Con «¿Quién juega?» abierto, saluda ahí; si no, con un aviso.
+        Despues::Hola => {
+            if !crate::pages::quien_juega::abierto(shell, nombre) {
+                shell.push_toast(
+                    ToastData::new(ToastKind::Success, t!("perfiles.hola", nombre = visible)),
+                    cx,
+                );
+            }
+        }
+        Despues::Vincular => {
+            shell.quien_juega = None;
+            crate::pages::regist_wizard::open(shell, cx);
+        }
+    }
     cx.notify();
 }
 
@@ -362,5 +688,83 @@ mod tests {
         assert!(mascota::PELAJES
             .iter()
             .any(|p| p.id == color_por_nombre("Sam")));
+    }
+
+    #[test]
+    fn pbkdf2_da_los_vectores_conocidos() {
+        // PBKDF2-HMAC-SHA256, P = "password", S = "salt", 32 bytes (los mismos valores que da
+        // `Rfc2898DeriveBytes.Pbkdf2` de .NET).
+        let casos = [
+            (
+                1,
+                "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b",
+            ),
+            (
+                2,
+                "ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43",
+            ),
+            (
+                4096,
+                "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a",
+            ),
+        ];
+        for (vueltas, esperado) in casos {
+            assert_eq!(hex(&pbkdf2_sha256(b"password", b"salt", vueltas)), esperado);
+        }
+    }
+
+    #[test]
+    fn el_pin_se_guarda_con_sal_y_sin_el_pin() {
+        let (sal, hash) = nuevo_pin("1234");
+        assert_eq!(sal.len(), 32);
+        assert!(!hash.contains("1234"));
+        assert!(hash.starts_with(&format!("{VUELTAS}$")));
+        let m = Meta {
+            sal: sal.clone(),
+            hash: hash.clone(),
+            ..Default::default()
+        };
+        assert!(pin_correcto(&m, "1234"));
+        assert!(!pin_correcto(&m, "1243"));
+        assert!(!pin_correcto(&m, ""));
+        // Mismo PIN, otra sal: otro hash.
+        let (sal2, hash2) = nuevo_pin("1234");
+        assert_ne!((sal, hash), (sal2, hash2));
+    }
+
+    #[test]
+    fn un_pin_guardado_mal_nunca_entra() {
+        let sin = Meta::default();
+        assert!(!pin_correcto(&sin, "1234"));
+        let raro = Meta {
+            sal: "zz".into(),
+            hash: "sin-vueltas".into(),
+            ..Default::default()
+        };
+        assert!(!pin_correcto(&raro, "1234"));
+        let cero = Meta {
+            sal: "00ff".into(),
+            hash: format!("0${}", "0".repeat(64)),
+            ..Default::default()
+        };
+        assert!(!pin_correcto(&cero, "1234"));
+    }
+
+    #[test]
+    fn los_nombres_no_chocan() {
+        let lista = lista_de(&["Leo".to_owned(), "José".to_owned()], &[]);
+        assert_eq!(validar_nombre("  Sam ", None, &lista), Ok("Sam".to_owned()));
+        assert!(validar_nombre("   ", None, &lista).is_err());
+        assert!(validar_nombre(&"a".repeat(LARGO_NOMBRE + 1), None, &lista).is_err());
+        assert!(validar_nombre("leo", None, &lista).is_err());
+        // Mismo archivo: «José» y «Josó» terminan los dos en profiles/Jos_.ini.
+        assert!(validar_nombre("Josó", None, &lista).is_err());
+        // El principal se llama «Principal»: ese nombre está tomado.
+        assert!(validar_nombre(t!("perfiles.principal"), None, &lista).is_err());
+        // Al editar, el propio nombre sí vale.
+        assert_eq!(
+            validar_nombre("Leo", Some("Leo"), &lista),
+            Ok("Leo".to_owned())
+        );
     }
 }

@@ -40,9 +40,14 @@ pub enum Clase {
 }
 
 impl Clase {
-    /// Lo que se ofrece en «Qué conectas» (la capturadora, solo donde hay visor).
-    pub fn ofrecidas() -> Vec<Clase> {
-        let mut v = vec![Clase::Ps5, Clase::Ps4, Clase::Xbox];
+    /// Lo que se ofrece en «Qué conectas» (la capturadora, solo donde hay visor; al perfil de
+    /// invitado, solo la capturadora).
+    pub fn ofrecidas(invitado: bool) -> Vec<Clase> {
+        let mut v = if invitado {
+            Vec::new()
+        } else {
+            vec![Clase::Ps5, Clase::Ps4, Clase::Xbox]
+        };
         if cfg!(windows) {
             v.push(Clase::Captura);
         }
@@ -567,7 +572,14 @@ fn foco_inicial(shell: &mut AppShell, paso: Paso, cx: &mut Context<AppShell>) ->
 // ---------------------------------------------------------------------------
 
 fn paso_que(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement {
-    let tarjetas: Vec<AnyElement> = Clase::ofrecidas()
+    let invitado = crate::perfiles::es_invitado(
+        &shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()),
+    );
+    let tarjetas: Vec<AnyElement> = Clase::ofrecidas(invitado)
         .into_iter()
         .enumerate()
         .map(|(i, clase)| {
