@@ -39,9 +39,9 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="1.0.0" date="2026-11-27">
+    <release version="1.1.0" date="2026-11-27">
       <description>
-        <p>First release with Linux support.</p>
+        <p>First build for Linux (testing).</p>
       </description>
     </release>
   </releases>
