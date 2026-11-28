@@ -243,6 +243,15 @@ pub fn fuerza_nitidez(s: &chiaki_settings::Settings) -> f32 {
     }
 }
 
+/// Texto de la opción «Automático» del idioma: en Windows nombra a Windows; en Linux, al sistema.
+pub fn idioma_automatico() -> &'static str {
+    if cfg!(windows) {
+        chiaki_i18n::t!("language.auto")
+    } else {
+        chiaki_i18n::t!("language.auto_system")
+    }
+}
+
 /// Lleva la nitidez al render (vale en caliente, también desde Ajustes).
 pub fn aplicar_nitidez(s: &chiaki_settings::Settings) {
     let f = fuerza_nitidez(s);

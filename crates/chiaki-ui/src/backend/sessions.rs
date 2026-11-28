@@ -402,13 +402,7 @@ impl MediaSettings {
 /// `settings/hw_decoder`-String → [`HwBackend`] (Werte wie der C-Client:
 /// "auto"|"none"|"cuda"|"d3d11va"|"vulkan"; alles andere → Auto).
 pub fn hw_backend_from_setting(value: &str) -> HwBackend {
-    match value.trim().to_ascii_lowercase().as_str() {
-        "none" => HwBackend::None,
-        "cuda" => HwBackend::Cuda,
-        "d3d11va" => HwBackend::D3D11Va,
-        "vulkan" => HwBackend::Vulkan,
-        _ => HwBackend::Auto,
-    }
+    HwBackend::from_setting(value)
 }
 
 // ---------------------------------------------------------------------------
@@ -3081,6 +3075,7 @@ mod tests {
         assert_eq!(hw_backend_from_setting("CUDA"), HwBackend::Cuda);
         assert_eq!(hw_backend_from_setting("d3d11va"), HwBackend::D3D11Va);
         assert_eq!(hw_backend_from_setting("vulkan"), HwBackend::Vulkan);
+        assert_eq!(hw_backend_from_setting("vaapi"), HwBackend::Vaapi);
         assert_eq!(hw_backend_from_setting("quatsch"), HwBackend::Auto);
     }
 

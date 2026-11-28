@@ -1,0 +1,95 @@
+name: Linux
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Compila, prueba y abre la app en cada distro de destino, dentro de su contenedor oficial.
+  # Los pasos son scripts de packaging/linux, así que se repiten igual en una máquina propia.
+  test:
+    name: ${{ matrix.distro }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: Arch
+            image: archlinux:latest
+          - distro: Debian 13
+            image: debian:13
+          - distro: Ubuntu 24.04
+            image: ubuntu:24.04
+          - distro: Fedora
+            image: fedora:latest
+    container:
+      image: ${{ matrix.image }}
+    env:
+      CARGO_TERM_COLOR: always
+      # Sin información de depuración: los contenedores del CI tienen poco disco.
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+    steps:
+      # git tiene que estar antes del checkout para que deje un repo de verdad.
+      - name: Install git
+        run: |
+          if command -v pacman >/dev/null; then pacman -Sy --noconfirm --needed git
+          elif command -v dnf >/dev/null; then dnf install -y -q git
+          else apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install build dependencies
+        run: sh packaging/linux/deps.sh --humo
+
+      # rust-toolchain.toml fija el canal; rustup lo instala al primer uso.
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+            sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Show toolchain
+        run: rustup show && rustup component add clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.image }}
+
+      # El cargador pide FFmpeg 7.1 (libavcodec.so.61). Solo Debian 13 lo trae: en las demás se
+      # construye el mismo FFmpeg mínimo que llevan los paquetes.
+      - name: Provision FFmpeg 7.1
+        run: |
+          if ldconfig -p | grep -q 'libavcodec\.so\.61'; then
+            echo "FFmpeg 7.1 from the distribution"
+          else
+            sh packaging/linux/ffmpeg.sh "$PWD/target/ffmpeg-src" /usr "$PWD/target/ffmpeg-ci"
+            echo "CHIAKI_FFMPEG_DIR=$PWD/target/ffmpeg-ci/usr/lib/axolot" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build
+        run: cargo build --workspace --locked
+
+      # chiaki-xbox queda fuera hasta que su cripto (str0m) funcione en Linux.
+      - name: Test
+        run: cargo test --workspace --locked --exclude chiaki-xbox
+
+      # Los avisos se ven en el log pero no hacen fallar el job (igual que en Windows).
+      - name: Clippy
+        run: cargo clippy --workspace --locked --all-targets -- -A clippy::not_unsafe_ptr_arg_deref
+
+      - name: Smoke test (Xvfb + software Vulkan)
+        run: sh packaging/linux/humo.sh target/debug/axolot

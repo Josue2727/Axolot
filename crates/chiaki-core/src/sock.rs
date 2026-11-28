@@ -190,10 +190,49 @@ fn set_dont_fragment_socket<S: std::os::windows::io::AsRawSocket>(
     set_dont_fragment_raw(sock.as_raw_socket() as usize, ipv6, on)
 }
 
-#[cfg(not(windows))]
+/// Linux: no existe `IP_DONTFRAG`; el bit DF se pide con `IP_MTU_DISCOVER` (`IP_PMTUDISC_DO`
+/// lo pone siempre, `IP_PMTUDISC_DONT` nunca), igual que hace chiaki en C (lib/src/sock.c).
+/// Sin esto Takion no podía abrir su socket y Remote Play no conectaba en Linux.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[allow(unsafe_code)]
+fn set_dont_fragment_socket<S: std::os::fd::AsRawFd>(
+    sock: &S,
+    ipv6: bool,
+    on: bool,
+) -> ChiakiResult<()> {
+    let (level, optname, value): (libc::c_int, libc::c_int, libc::c_int) = if ipv6 {
+        (
+            libc::IPPROTO_IPV6,
+            libc::IPV6_MTU_DISCOVER,
+            if on { libc::IPV6_PMTUDISC_DO } else { libc::IPV6_PMTUDISC_DONT },
+        )
+    } else {
+        (
+            libc::IPPROTO_IP,
+            libc::IP_MTU_DISCOVER,
+            if on { libc::IP_PMTUDISC_DO } else { libc::IP_PMTUDISC_DONT },
+        )
+    };
+    // SAFETY: `sock` mantiene abierto el descriptor durante la llamada y `value` es un
+    // c_int válido del tamaño que se indica.
+    let r = unsafe {
+        libc::setsockopt(
+            sock.as_raw_fd(),
+            level,
+            optname,
+            std::ptr::addr_of!(value).cast(),
+            std::mem::size_of::<libc::c_int>() as libc::socklen_t,
+        )
+    };
+    if r != 0 {
+        return Err(io_err("IP_MTU_DISCOVER", io::Error::last_os_error()));
+    }
+    Ok(())
+}
+
+#[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
 fn set_dont_fragment_socket<S>(_sock: &S, _ipv6: bool, _on: bool) -> ChiakiResult<()> {
-    // Nur der Windows-Pfad wird unterstützt (Zielplattform des Ports).
-    tracing::warn!("sock: IP_DONTFRAG is only implemented on Windows");
+    tracing::warn!("sock: IP_DONTFRAG is not implemented on this platform");
     Err(ChiakiError::Unknown)
 }
 
@@ -315,7 +354,8 @@ mod tests {
         let local = sock.local_addr().unwrap();
         assert!(local.is_ipv4());
         assert_ne!(local.port(), 0);
-        // SO_RCVBUF wurde übernommen (Windows setzt exakt, andere OS ggf. verdoppeln)
+        // SO_RCVBUF wurde übernommen (Windows setzt exakt; Linux verdoppelt, kappt aber bei
+        // net.core.rmem_max — Standard 212992, also 425984).
         assert!(recv_buffer_size(&sock).unwrap() >= 262_144);
         assert_eq!(sock.read_timeout().unwrap(), Some(Duration::from_millis(100)));
         assert!(SockRef::from(&sock).broadcast().unwrap());
@@ -366,11 +406,44 @@ mod tests {
         assert!(recv_buffer_size(&sock).unwrap() >= 131_072);
         set_read_timeout(&sock, Some(Duration::from_millis(5))).unwrap();
         set_write_timeout(&sock, None).unwrap();
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         {
             set_dont_fragment(&sock, true).unwrap();
             set_dont_fragment(&sock, false).unwrap();
         }
+    }
+
+    /// Linux: el modo de descubrimiento de MTU del socket cambia con `set_dont_fragment`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[allow(unsafe_code)]
+    fn dont_fragment_en_linux_pone_el_bit() {
+        let a = create_udp_socket(any_v4(), &UdpSocketOptions::default()).unwrap();
+        let fd = std::os::fd::AsRawFd::as_raw_fd(&a);
+        let modo = |fd| {
+            let mut v: libc::c_int = -1;
+            let mut len = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+            // SAFETY: `v` y `len` describen un c_int válido para getsockopt.
+            let r = unsafe {
+                libc::getsockopt(
+                    fd,
+                    libc::IPPROTO_IP,
+                    libc::IP_MTU_DISCOVER,
+                    std::ptr::addr_of_mut!(v).cast(),
+                    &mut len,
+                )
+            };
+            assert_eq!(r, 0);
+            v
+        };
+        set_dont_fragment(&a, true).unwrap();
+        assert_eq!(modo(fd), libc::IP_PMTUDISC_DO);
+        set_dont_fragment(&a, false).unwrap();
+        assert_eq!(modo(fd), libc::IP_PMTUDISC_DONT);
+        // Y al crearlo con la opción, como hace Takion.
+        let opts = UdpSocketOptions { dont_fragment: true, ..Default::default() };
+        let c = create_udp_socket(any_v4(), &opts).unwrap();
+        assert_eq!(modo(std::os::fd::AsRawFd::as_raw_fd(&c)), libc::IP_PMTUDISC_DO);
     }
 
     #[cfg(windows)]

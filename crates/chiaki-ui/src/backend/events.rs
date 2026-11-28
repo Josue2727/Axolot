@@ -71,6 +71,9 @@ pub enum UiEvent {
     /// PSN-Remote-Flow: Geräteliste / Verbindungsfortschritt
     /// ([`super::psn`], Port der C++-PSN-Flows im qmlbackend.cpp).
     Psn(PsnUiEvent),
+    /// Extra (Linux): mostrar el inicio de sesión de PSN con el navegador del sistema
+    /// (`psn_login::abrir_dialogo_navegador`). `abrir`: abrir también la página.
+    PsnNavegador { abrir: bool },
 }
 
 /// Ereignisinhalt des Registrierungs-Flows.

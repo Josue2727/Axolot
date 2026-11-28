@@ -5,3 +5,4 @@
 [language]
 name = "简体中文"
 auto = "自动（Windows 语言）"
+auto_system = "自动（系统语言）"

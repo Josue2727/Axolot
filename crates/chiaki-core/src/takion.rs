@@ -2207,7 +2207,9 @@ fn wait_with_packets<'a>(
 mod pruebas_plus {
     use super::*;
 
-    /// Extra (plus): Windows acepta el búfer grande del socket de video.
+    /// Extra (plus): Windows acepta el búfer grande del socket de video. Linux lo recorta a
+    /// `net.core.rmem_max` (212992 de fábrica: el socket queda con 425984 bytes, el doble) salvo
+    /// que el sistema suba ese límite; los paquetes de Axolot instalan un sysctl.d que lo sube.
     #[test]
     fn socket_de_video_con_bufer_de_4_mb() {
         let opts = sock::UdpSocketOptions {
@@ -2215,7 +2217,17 @@ mod pruebas_plus {
             ..Default::default()
         };
         let s = sock::create_udp_socket("127.0.0.1:0".parse().unwrap(), &opts).unwrap();
+        #[cfg(windows)]
         assert!(sock::recv_buffer_size(&s).unwrap() >= TAKION_SOCK_RCVBUF);
+        #[cfg(target_os = "linux")]
+        {
+            let tope: usize = std::fs::read_to_string("/proc/sys/net/core/rmem_max")
+                .ok()
+                .and_then(|t| t.trim().parse().ok())
+                .unwrap_or(212_992);
+            let esperado = TAKION_SOCK_RCVBUF.min(tope);
+            assert!(sock::recv_buffer_size(&s).unwrap() >= esperado);
+        }
         // El valor del protocolo sigue siendo el original.
         assert_eq!(TAKION_A_RWND, 0x19000);
         prioridad_alta_del_hilo();

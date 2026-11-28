@@ -162,6 +162,7 @@ pub(crate) fn sections(
     // D3D11-Sink-Fenster (Zero-Copy), "cpu" den Kompatibilitäts-Pfad,
     // "auto" nur bei Zero-Copy-Kombination — wirksam beim nächsten
     // Session-Start.
+    let solo_win_video_output = rendering.filas(); // Extra (Linux): ver Section::solo_windows
     rendering.push(select_row(
         "video-output",
         t!("settings.video.video_output"),
@@ -176,19 +177,31 @@ pub(crate) fn sections(
         &s.video_output(),
         |v, s| s.set_video_output(v),
     ));
+    rendering.solo_windows(solo_win_video_output);
     rendering.push(select_row(
         "video-hw-decoder",
         t!("settings.video.hw_decoder"),
         Some(t!("settings.video.hw_decoder_desc")),
         "nvdec cuda d3d11 vaapi hardware decoder decodificador",
         true,
-        opts(&[
-            ("auto", t!("settings.video.auto")),
-            ("cuda", "NVDEC (CUDA)"),
-            ("d3d11va", "D3D11VA"),
-            ("vulkan", "Vulkan Video"),
-            ("none", t!("settings.video.hw_decoder_none")),
-        ]),
+        // Extra (Linux): VA-API en lugar de D3D11VA.
+        if cfg!(windows) {
+            opts(&[
+                ("auto", t!("settings.video.auto")),
+                ("cuda", "NVDEC (CUDA)"),
+                ("d3d11va", "D3D11VA"),
+                ("vulkan", "Vulkan Video"),
+                ("none", t!("settings.video.hw_decoder_none")),
+            ])
+        } else {
+            opts(&[
+                ("auto", t!("settings.video.auto")),
+                ("vaapi", "VA-API"),
+                ("cuda", "NVDEC (CUDA)"),
+                ("vulkan", "Vulkan Video"),
+                ("none", t!("settings.video.hw_decoder_none")),
+            ])
+        },
         &s.hw_decoder(),
         |v, s| s.set_hardware_decoder(v.to_string()),
     ));
@@ -211,6 +224,7 @@ pub(crate) fn sections(
     // wirksam beim Session-Start). Aus = Present(0) ohne Sync (niedrigste
     // Latenz); an = SyncInterval 1 — der Inhaltswechsel rückt auf Vblank-
     // Grenzen (gleichmäßige Kadenz, +bis 1 Refresh-Intervall Latenz).
+    let solo_win_video_vsync = rendering.filas(); // Extra (Linux): ver Section::solo_windows
     rendering.push(toggle_row(
         "video-vsync",
         t!("settings.video.vsync"),
@@ -231,6 +245,7 @@ pub(crate) fn sections(
         true,
         s.frame_pacing(),
     ));
+    rendering.solo_windows(solo_win_video_vsync);
     rendering.push(inactive(
         select_row(
             "video-render-backend",
@@ -583,8 +598,13 @@ pub(crate) fn sections(
     ));
     virtualcam.push(toggle_row_with(
         "video-virtualcam-autostart",
-        t!("settings.video.autostart"),
-        Some(t!("settings.video.autostart_desc")),
+        // Extra (Linux): el arranque es el de la sesión (autostart XDG), no el de Windows.
+        if cfg!(windows) { t!("settings.video.autostart") } else { t!("settings.video.autostart_session") },
+        Some(if cfg!(windows) {
+            t!("settings.video.autostart_desc")
+        } else {
+            t!("settings.video.autostart_session_desc")
+        }),
         "virtual camera autostart windows headless background inicio camara cámara sin ventana",
         true,
         s.virtualcam_autostart(),
@@ -766,6 +786,15 @@ pub(crate) fn sections(
         ft_display_reason,
     ));
 
+    // Extra (Linux): las mejoras de imagen (RTX Video, AMD, Maxine) viven en el sink de D3D11.
+    // En Linux la sección queda en una nota hasta que haya un sink por GPU.
+    vsr_section.solo_windows(0);
+    if !cfg!(windows) {
+        vsr_section.push(super::info_row(
+            t!("settings.video.linux_enhance_note"),
+            "linux rtx vsr hdr amd fsr upscale escalado mejoras imagen",
+        ));
+    }
     sections.extend([window, rendering, vsr_section, virtualcam, overlay, display]);
 
     // Rendering-Fine-Tuning (libplacebo) — nur beim Custom-Preset sichtbar
