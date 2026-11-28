@@ -4,10 +4,11 @@
 //! (o ✕) juega y △ abre las opciones.
 
 use chiaki_i18n::t;
+use chiaki_plus::miniaturas::Medida;
 use gpui::{
-    div, linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px, AnyElement, Context,
-    FontWeight, InteractiveElement as _, IntoElement, MouseButton, ParentElement as _,
-    StatefulInteractiveElement as _, Styled, Window,
+    div, img, linear_color_stop, linear_gradient, prelude::FluentBuilder as _, px, relative,
+    AnyElement, Context, FontWeight, InteractiveElement as _, IntoElement, MouseButton, ObjectFit,
+    ParentElement as _, StatefulInteractiveElement as _, Styled, StyledImage as _, Window,
 };
 
 use crate::app::{AppShell, Route};
@@ -123,11 +124,48 @@ fn pastilla(punto: Option<gpui::Hsla>, texto: String, acento: bool) -> gpui::Div
         .child(texto)
 }
 
-fn portada(d: &Dispositivo, modo_streamer: bool, cx: &mut Context<AppShell>) -> AnyElement {
+/// La portada: lo último que se jugó en `d` de fondo (un cuadro de su último clip o
+/// grabación, ver [`crate::miniaturas`]) o, si todavía no hay, su dibujo grande a la derecha.
+fn portada(
+    d: &Dispositivo,
+    fondo: Option<std::path::PathBuf>,
+    modo_streamer: bool,
+    cx: &mut Context<AppShell>,
+) -> AnyElement {
     let (estado, etiqueta) = d.estado();
     let boton = d.boton();
     let usar = d.clone();
     let opciones = d.clone();
+    let dibujo_grande = {
+        let d = d.clone();
+        move || {
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .right(px(theme::SP_6))
+                .flex()
+                .items_center()
+                .child(dibujo(&d, 240.0, 330.0))
+                .into_any_element()
+        }
+    };
+    let detras = match fondo {
+        Some(ruta) => {
+            let si_falla = dibujo_grande.clone();
+            div()
+                .absolute()
+                .inset_0()
+                .child(
+                    img(ruta)
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                        .with_fallback(si_falla),
+                )
+                .into_any_element()
+        }
+        None => dibujo_grande(),
+    };
     div()
         .id("inicio-portada")
         .relative()
@@ -140,23 +178,36 @@ fn portada(d: &Dispositivo, modo_streamer: bool, cx: &mut Context<AppShell>) -> 
         .border_color(theme::HAIRLINE)
         .flex()
         .items_end()
-        // El dibujo, grande a la derecha.
+        .child(detras)
+        // Para que el texto se lea sobre la imagen: oscuro a la izquierda, casi nada a la
+        // derecha (como en la maqueta: 94 % → 78 % a los 42 % → 12 % a los 78 %; gpui pone dos
+        // colores por degradado, así que van dos, uno al lado del otro).
         .child(
             div()
                 .absolute()
                 .top_0()
                 .bottom_0()
-                .right(px(theme::SP_6))
-                .flex()
-                .items_center()
-                .child(dibujo(d, 240.0, 330.0)),
+                .left_0()
+                .w(relative(0.42))
+                .bg(linear_gradient(
+                    90.0,
+                    linear_color_stop(theme::bg().opacity(0.94), 0.0),
+                    linear_color_stop(theme::bg().opacity(0.78), 1.0),
+                )),
         )
-        // Para que el texto se lea sobre el dibujo.
-        .child(div().absolute().inset_0().bg(linear_gradient(
-            90.0,
-            linear_color_stop(theme::bg().opacity(0.94), 0.0),
-            linear_color_stop(theme::bg().opacity(0.10), 0.85),
-        )))
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left(relative(0.42))
+                .right_0()
+                .bg(linear_gradient(
+                    90.0,
+                    linear_color_stop(theme::bg().opacity(0.78), 0.0),
+                    linear_color_stop(theme::bg().opacity(0.12), 0.62),
+                )),
+        )
         .child(
             div()
                 .relative()
@@ -176,8 +227,8 @@ fn portada(d: &Dispositivo, modo_streamer: bool, cx: &mut Context<AppShell>) -> 
                 )
                 .child(
                     div()
-                        .text_size(px(52.0))
-                        .line_height(px(56.0))
+                        .text_size(px(60.0))
+                        .line_height(px(60.0))
                         .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
                         .text_color(theme::text_primary())
                         .child(d.nombre()),
@@ -427,6 +478,8 @@ pub fn miniatura_clip_con(
 ) -> AnyElement {
     let ruta = c.ruta.clone();
     let alto = ancho * 9.0 / 16.0;
+    let cuadro = crate::miniaturas::de(c, Medida::Miniatura, cx);
+    let con_cuadro = cuadro.is_some();
     div()
         .id(id)
         .flex()
@@ -457,16 +510,32 @@ pub fn miniatura_clip_con(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(
-                    div()
-                        .size(px(44.0))
-                        .rounded_full()
-                        .bg(theme::glass())
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(icons::icon(icons::paths::PLAY, 20.0, theme::text_primary())),
-                )
+                .when_some(cuadro, |el, cuadro| {
+                    el.child(
+                        img(cuadro)
+                            .absolute()
+                            .inset_0()
+                            .size_full()
+                            // Los verticales, enteros (con bandas); los demás llenan el marco.
+                            .object_fit(if c.vertical {
+                                ObjectFit::Contain
+                            } else {
+                                ObjectFit::Cover
+                            }),
+                    )
+                })
+                .when(!con_cuadro, |el| {
+                    el.child(
+                        div()
+                            .size(px(44.0))
+                            .rounded_full()
+                            .bg(theme::glass())
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(icons::icon(icons::paths::PLAY, 20.0, theme::text_primary())),
+                    )
+                })
                 .when(c.vertical, |el| {
                     el.child(
                         div()
@@ -559,7 +628,11 @@ fn vacio(cx: &mut Context<AppShell>) -> AnyElement {
                 .gap(px(theme::SP_6))
                 .p(px(theme::SP_4))
                 .when(mascota::en_pantallas(), |el| {
-                    el.child(mascota::imagen(Pose::Cuerpo, mascota::TAM_INICIO.0, mascota::TAM_INICIO.1))
+                    el.child(mascota::imagen(
+                        Pose::Cuerpo,
+                        mascota::TAM_INICIO.0,
+                        mascota::TAM_INICIO.1,
+                    ))
                 })
                 .child(
                     div()
@@ -738,7 +811,9 @@ pub fn page(
         );
     } else {
         if con_portada {
-            hijos.push(portada(&lista[elegido], modo_streamer, cx));
+            let fondo =
+                crate::miniaturas::de_dispositivo(&lista[elegido].id, Medida::Portada, shell, cx);
+            hijos.push(portada(&lista[elegido], fondo, modo_streamer, cx));
         }
         hijos.push(
             div()

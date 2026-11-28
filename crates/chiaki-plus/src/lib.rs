@@ -26,6 +26,7 @@ pub mod importar;
 #[cfg(not(windows))]
 mod linux;
 pub mod marcas;
+pub mod miniaturas;
 pub mod momentos;
 pub mod obs;
 pub mod obs_ws;
