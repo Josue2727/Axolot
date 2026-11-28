@@ -7,7 +7,7 @@
 
 use gpui::{div, px, Context, FontWeight, IntoElement, ParentElement as _, Styled, Window};
 
-use crate::app::{AppShell, Route};
+use crate::app::AppShell;
 use crate::components::{Button, ButtonVariant, Card, SectionLabel};
 use crate::icons;
 use crate::pages::regist_wizard;
@@ -110,7 +110,6 @@ pub fn page(
                             .variant(ButtonVariant::Primary)
                             .on_click(cx.listener(|shell, _ev, _window, cx| {
                                 regist_wizard::open(shell, cx);
-                                shell.navigate(Route::Consoles, cx);
                             })),
                     ),
             )

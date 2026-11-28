@@ -31,6 +31,32 @@ pub use text_field::TextField;
 pub use toast::{ToastData, ToastId, ToastKind, ToastView};
 pub use toggle::Toggle;
 
+/// Extra: un foco que es parada de tabulación (Tab, las flechas y el mando llegan a él). Los de
+/// `cx.focus_handle()` solos no lo son en gpui 0.2.2, así que nunca se alcanzaban con el teclado.
+pub fn foco(cx: &mut gpui::App) -> gpui::FocusHandle {
+    cx.focus_handle().tab_stop(true)
+}
+
+/// Extra: focos estables para una lista que cambia de largo (tarjetas, filas): crecen según
+/// hagan falta y nunca se crean de nuevo en cada cuadro.
+#[derive(Default)]
+pub struct Focos(Vec<gpui::FocusHandle>);
+
+impl Focos {
+    /// El foco número `i` (lo crea si todavía no existe).
+    pub fn de(&mut self, i: usize, cx: &mut gpui::App) -> gpui::FocusHandle {
+        while self.0.len() <= i {
+            self.0.push(foco(cx));
+        }
+        self.0[i].clone()
+    }
+
+    /// El índice del foco que tiene el foco ahora, si es uno de estos.
+    pub fn enfocado(&self, window: &gpui::Window) -> Option<usize> {
+        self.0.iter().position(|f| f.is_focused(window))
+    }
+}
+
 #[cfg(test)]
 pub(crate) mod test_support {
     /// Farb-Logik der Button-Varianten (aus button.rs, für Tokentests).

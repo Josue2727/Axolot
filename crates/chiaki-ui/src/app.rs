@@ -9,8 +9,8 @@
 use std::time::Duration;
 
 use gpui::{
-    div, px, App, Context, FocusHandle, Focusable, FontWeight, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Render, StatefulInteractiveElement as _, Styled,
+    div, px, App, Context, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
+    KeyDownEvent, ParentElement as _, Render, Styled,
     StyledImage as _, Window,
     prelude::FluentBuilder as _,
 };
@@ -31,6 +31,8 @@ use crate::theme;
 pub enum Route {
     Home,
     Consoles,
+    /// Extra: los últimos clips (sección de la barra lateral).
+    Clips,
     Settings,
     Info,
     /// Stream-Ansicht zu einem Host (Connecting-Sequence/HUD).
@@ -43,8 +45,9 @@ impl Route {
         [
             (Route::Home, icons::paths::HOME, chiaki_i18n::t!("nav.home")),
             (Route::Consoles, icons::paths::CONSOLE, chiaki_i18n::t!("nav.consoles")),
+            // Extra: Clips en la barra; «Acerca de» pasó abajo del todo (ver `crate::barra`).
+            (Route::Clips, icons::paths::FILM, chiaki_i18n::t!("barra.clips")),
             (Route::Settings, icons::paths::SETTINGS, chiaki_i18n::t!("nav.settings")),
-            (Route::Info, icons::paths::INFO, chiaki_i18n::t!("nav.about")),
         ]
     }
 }
@@ -79,6 +82,24 @@ pub struct AppShell {
     pub home_search_focus: FocusHandle,
     /// Extra: paso de la bienvenida abierta (`None` = cerrada; ver `pages::bienvenida`).
     pub bienvenida: Option<u8>,
+    /// Extra: lo que está en la portada de Inicio (id de `crate::dispositivos`; `None` = lo
+    /// principal).
+    pub inicio_sel: Option<String>,
+    /// Extra: focos de las tarjetas de Inicio.
+    pub focos_inicio: crate::components::Focos,
+    /// Extra: «Ahora no» a la sugerencia de hacer principal la capturadora (hasta cerrar).
+    pub sugerencia_captura_vista: bool,
+    /// Extra: el menú del botón de perfil está abierto.
+    pub menu_perfil: bool,
+    pub foco_perfil: FocusHandle,
+    pub focos_menu_perfil: crate::components::Focos,
+    /// Extra: «¿Quién juega?» abierto (ver `pages::quien_juega`).
+    pub quien_juega: Option<pages::quien_juega::Estado>,
+    /// Extra: Big Picture abierto (ver `pages::big_picture`).
+    pub big_picture: Option<pages::big_picture::Estado>,
+    /// Extra: moverse con el mando fuera del stream (ver `crate::navegacion_mando`).
+    mando: crate::navegacion_mando::Mando,
+    mando_pendiente: Vec<crate::navegacion_mando::Accion>,
 }
 
 impl AppShell {
@@ -89,9 +110,10 @@ impl AppShell {
             let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
             crate::theme::usar(&s.plus_tema());
             crate::mascota::usar(&s.plus_ajolote());
-            crate::fondos::usar(&s.plus_fondo());
+            crate::fondos::desde_ajustes(&s);
+            crate::mascota::en_pantallas_fijar(s.plus_inicio_ajolote());
         }
-        let rail_focus = (0..Route::nav_items().len()).map(|_| cx.focus_handle()).collect();
+        let rail_focus = (0..Route::nav_items().len()).map(|_| crate::components::foco(cx)).collect();
         // FAKE-Stream-Smoke (StreamView-Agent): mit `CHIAKI_UI_FAKE_STREAM=1`
         // startet die App direkt in der Stream-Ansicht (Testpattern ohne
         // Konsole) —`=pin` fordert zusätzlich eine Fake-Login-PIN an. Ohne
@@ -110,6 +132,17 @@ impl AppShell {
                 crate::plus::consola_al_abrir(&s)
             };
             pedida.map(Route::Stream).unwrap_or(Route::Home)
+        };
+        // Extra: si el perfil que se abre tiene PIN, se pide antes que nada (también con
+        // `--conectar`: entonces se queda en Inicio); si no, «¿Quién juega?» cuando se pidió.
+        let al_abrir_perfil = {
+            let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
+            pages::quien_juega::al_arrancar(&s)
+        };
+        let initial_route = if al_abrir_perfil.as_ref().is_some_and(|(_, bloqueado)| *bloqueado) {
+            Route::Home
+        } else {
+            initial_route
         };
         // Extra: la primera vez pide idioma, estilo y cómo juegas (no si arranca jugando).
         let bienvenida = {
@@ -130,11 +163,26 @@ impl AppShell {
             shell_focus: cx.focus_handle(),
             rail_focus,
             home_search: String::new(),
-            home_search_focus: cx.focus_handle(),
+            home_search_focus: crate::components::foco(cx),
             bienvenida,
+            inicio_sel: None,
+            focos_inicio: Default::default(),
+            sugerencia_captura_vista: false,
+            menu_perfil: false,
+            foco_perfil: crate::components::foco(cx),
+            focos_menu_perfil: Default::default(),
+            quien_juega: None,
+            big_picture: None,
+            mando: Default::default(),
+            mando_pendiente: Vec::new(),
         };
         // Extra: aviso (sin bloquear) si algún tema de la comunidad no se cargó entero.
         crate::temas_comunidad::avisar(&mut shell, &temas, cx);
+        if let Some((vista, bloqueado)) = al_abrir_perfil {
+            if bloqueado || (!matches!(shell.route, Route::Stream(_)) && shell.bienvenida.is_none()) {
+                shell.quien_juega = Some(pages::quien_juega::al_arrancar_en(vista, bloqueado, cx));
+            }
+        }
         shell
     }
 
@@ -245,8 +293,25 @@ impl AppShell {
     /// Esc = Zurück/Kontext abbrechen (Spec §1.3): Dialog zu → Stream
     /// (laufender Stream): Trennen-Bestätigung statt hartem Rausnavigieren
     /// (StreamView-Agent) → Route nach Home.
-    pub fn handle_escape(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+    pub fn handle_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.pop_dialog_if_open(cx) {
+            return;
+        }
+        // Extra: en «¿Quién juega?», Esc es «Atrás» (bloqueado por el PIN, no se cierra).
+        if self.quien_juega.is_some() && !matches!(self.route, Route::Stream(_)) {
+            pages::quien_juega::atras(self, cx);
+            return;
+        }
+        // Extra: en «Agregar consola», Esc es «Atrás» (desde el primer paso, cerrar).
+        if self.show_regist_wizard && !matches!(self.route, Route::Stream(_)) {
+            pages::agregar::atras(self, cx);
+            return;
+        }
+        // Extra: primero se cierra el menú de perfiles (y el foco vuelve a su botón).
+        if self.menu_perfil {
+            self.menu_perfil = false;
+            self.foco_perfil.focus(window);
+            cx.notify();
             return;
         }
         if pages::stream::maybe_open_disconnect_dialog(self, cx) {
@@ -269,6 +334,20 @@ impl AppShell {
 
     /// Tab/Shift-Tab: gpui-Fokuszyklus.
     fn handle_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // Extra: en «¿Quién juega?», los números y las flechas del teclado del PIN.
+        if self.quien_juega.is_some()
+            && !matches!(self.route, Route::Stream(_))
+            && pages::quien_juega::tecla(self, event.keystroke.key.as_ref(), window, cx)
+        {
+            return;
+        }
+        // Extra: Big Picture: pestañas (Q/E, Re Pág/Av Pág), opciones (O) y salir (Esc).
+        if self.big_picture.is_some()
+            && !matches!(self.route, Route::Stream(_))
+            && pages::big_picture::tecla(self, event.keystroke.key.as_ref(), window, cx)
+        {
+            return;
+        }
         // Extra: con la bienvenida abierta, flechas, Enter y Esc son suyos.
         if self.bienvenida.is_some()
             && pages::bienvenida::tecla(self, event.keystroke.key.as_ref(), cx)
@@ -284,7 +363,76 @@ impl AppShell {
                 }
             }
             "escape" => self.handle_escape(window, cx),
+            // Extra: las flechas (y la cruceta del mando) mueven el foco, fuera del stream. Los
+            // selectores y deslizadores usan ← y → antes, y no llegan hasta aquí.
+            "up" | "left" if !matches!(self.route, Route::Stream(_)) => window.focus_prev(),
+            "down" | "right" if !matches!(self.route, Route::Stream(_)) => window.focus_next(),
             _ => {}
+        }
+    }
+
+    /// Extra: hace lo que pidió el mando (ver `crate::navegacion_mando`). Las flechas, ✕ y ○
+    /// llegan como teclas, así valen igual que el teclado en cada pantalla. Se llama con
+    /// `window.defer`, fuera del update del shell (las teclas vuelven a entrar en él).
+    fn usar_mando(
+        shell: gpui::WeakEntity<Self>,
+        acciones: Vec<crate::navegacion_mando::Accion>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        use crate::navegacion_mando::Accion;
+        // Con la ventana de atrás (jugando en otra, o con el visor de la capturadora delante),
+        // el mando no es para Axolot.
+        if !window.is_window_active() {
+            return;
+        }
+        for accion in acciones {
+            let en_stream = shell
+                .update(cx, |s, _| matches!(s.route, Route::Stream(_)))
+                .unwrap_or(true);
+            if en_stream {
+                return;
+            }
+            if let Some(tecla) = accion.tecla() {
+                if !crate::navegacion_mando::enviar_tecla(window, cx, tecla) {
+                    tracing::debug!("controller: could not send the key {tecla}");
+                }
+                continue;
+            }
+            let _ = shell.update(cx, |shell, cx| match accion {
+                Accion::Opciones
+                    if shell.big_picture.is_some()
+                        && !shell.has_dialog()
+                        && !shell.show_regist_wizard
+                        && shell.quien_juega.is_none() =>
+                {
+                    pages::big_picture::opciones(shell, window, cx)
+                }
+                Accion::Anterior | Accion::Siguiente
+                    if shell.big_picture.is_some()
+                        && !shell.has_dialog()
+                        && !shell.show_regist_wizard
+                        && shell.quien_juega.is_none() =>
+                {
+                    let paso = if accion == Accion::Anterior { -1 } else { 1 };
+                    pages::big_picture::cambiar_pestana(shell, paso, cx)
+                }
+                Accion::Opciones
+                    if shell.route == Route::Home && !shell.has_dialog() && !shell.show_regist_wizard && shell.quien_juega.is_none() =>
+                {
+                    pages::portada::opciones_elegido(shell, cx)
+                }
+                Accion::Anterior | Accion::Siguiente
+                    if !shell.has_dialog() && !shell.show_regist_wizard && shell.quien_juega.is_none() =>
+                {
+                    let items = Route::nav_items();
+                    let n = items.len();
+                    let i = items.iter().position(|(r, _, _)| *r == shell.route).unwrap_or(0);
+                    let j = if accion == Accion::Anterior { (i + n - 1) % n } else { (i + 1) % n };
+                    shell.navigate(items[j].0.clone(), cx);
+                }
+                _ => {}
+            });
         }
     }
 
@@ -322,6 +470,18 @@ impl AppShell {
                     // Extra: jugar solo con el mando cuenta como actividad (la pantalla no se
                     // apaga en medio del stream).
                     crate::despierta::mando(&ev, matches!(self.route, Route::Stream(_)));
+                    // Extra: fuera del stream, el mando también mueve por la interfaz (salvo
+                    // mientras Ajustes espera un botón para asignarlo).
+                    let acciones = self.mando.procesar(&ev);
+                    let asignando = cx
+                        .try_global::<pages::settings::SettingsUiState>()
+                        .is_some_and(|s| s.key_capture.is_some())
+                        // Extra: tampoco con «Configurar controles…» abierto (L1/R1 no cambian de
+                        // sección mientras se captura un botón).
+                        || pages::settings::asignacion::abierta(cx);
+                    if !matches!(self.route, Route::Stream(_)) && !asignando {
+                        self.mando_pendiente.extend(acciones);
+                    }
                     // Controller-Badges rendern bei Bedarf neu.
                     cx.notify();
                 }
@@ -428,25 +588,44 @@ impl Render for AppShell {
             }
         });
 
+        // Extra: lo que pidió el mando, fuera de este update (ver `usar_mando`).
+        if !self.mando_pendiente.is_empty() {
+            let acciones = std::mem::take(&mut self.mando_pendiente);
+            let shell = cx.entity().downgrade();
+            window.defer(cx, move |window, cx| Self::usar_mando(shell, acciones, window, cx));
+        }
+
         // NavRail (Spec §1.2: schmale Icon-Rail links) — im Stream entfällt
         // sie (StreamView-Agent): Video/HUD laufen fensterfüllend (Spec §2.4
         // „Connecting-Sequence im Vollbild“/C++-Fullscreen-Stream).
-        let nav: gpui::AnyElement = if matches!(self.route, Route::Stream(_)) {
+        // Extra: «Agregar consola» va a pantalla completa y sin nada debajo (así Tab, las
+        // flechas y el mando no se van a la página de atrás).
+        let agregando = self.show_regist_wizard && !matches!(self.route, Route::Stream(_));
+        // Extra: «¿Quién juega?» tapa todo (también «Agregar consola»), menos el stream.
+        let quien = self.quien_juega.is_some() && !matches!(self.route, Route::Stream(_));
+        // Extra: Big Picture va en lugar de la barra y la página (debajo del asistente).
+        let bp = self.big_picture.is_some() && !matches!(self.route, Route::Stream(_)) && !agregando;
+        let nav: gpui::AnyElement = if matches!(self.route, Route::Stream(_)) || agregando || quien || bp {
             div().into_any_element()
         } else {
-            self.render_nav_rail(window, cx)
+            crate::barra::barra(self, window, cx)
         };
 
         // Aktive Seite.
         let route = self.route.clone();
         let content: gpui::AnyElement = match route {
-            Route::Home => pages::home::page(self, window, cx).into_any_element(),
+            _ if quien => div().into_any_element(),
+            _ if agregando => pages::agregar::capa(self, window, cx),
+            _ if bp => pages::big_picture::capa(self, window, cx),
+            Route::Home => pages::portada::page(self, window, cx).into_any_element(),
+            Route::Clips => pages::clips::page(self, window, cx).into_any_element(),
             Route::Consoles => pages::consoles::page(self, window, cx).into_any_element(),
             Route::Settings => pages::settings::page(self, window, cx).into_any_element(),
             Route::Info => pages::info::page(self, window, cx).into_any_element(),
             Route::Stream(host) => pages::stream::page(self, host, window, cx).into_any_element(),
         };
 
+        let capa_quien = quien.then(|| pages::quien_juega::capa(self, window, cx));
         // Extra: bienvenida del primer arranque, encima de la página (debajo de avisos y diálogos).
         let bienvenida = self
             .bienvenida
@@ -546,6 +725,7 @@ impl Render for AppShell {
                     ),
             )
             .children(bienvenida)
+            .children(capa_quien)
             .child(
                 div()
                     .absolute()
@@ -559,128 +739,6 @@ impl Render for AppShell {
             .children(modal);
         // Extra (Linux): en GNOME (Wayland) el marco de la ventana lo dibuja la app.
         crate::ventana_linux::con_barra(raiz, window, cx)
-    }
-}
-
-impl AppShell {
-    /// Sidebar (ui-v3-Prototyp): Logo-Block, Pill-Navigation, unten das
-    /// „Play Anywhere“-Branding mit Version.
-    fn render_nav_rail(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let items = Route::nav_items();
-        let buttons: Vec<gpui::AnyElement> = items
-            .into_iter()
-            .enumerate()
-            .map(|(i, (route, icon, label))| {
-                let active = self.route == route;
-                let focus = self.rail_focus[i].clone();
-                let row = div()
-                    .id(("rail", i))
-                    .flex()
-                    .items_center()
-                    .gap(px(theme::SP_3))
-                    .w_full()
-                    .px(px(theme::SP_3))
-                    .h(px(40.0))
-                    .rounded(px(theme::RADIUS_MD))
-                    // Extra: la sección activa va sobre el acento, con su color de texto (y sin
-                    // cambiar al pasar el ratón, que la dejaría sobre `surface2`).
-                    .text_color(if active { theme::accent_text() } else { theme::text_secondary() })
-                    .cursor_pointer()
-                    .when(!active, |el| {
-                        el.hover(|s| s.bg(theme::surface2()).text_color(theme::text_primary()))
-                    })
-                    .child(icons::icon(
-                        icon,
-                        18.0,
-                        if active { theme::accent_text() } else { theme::text_secondary() },
-                    ))
-                    .child(
-                        div()
-                            .text_size(px(theme::SIZE_BODY))
-                            .font_weight(FontWeight(if active { 600.0 } else { 400.0 }))
-                            .child(label),
-                    );
-                let row = if active {
-                    row.bg(theme::accent())
-                } else {
-                    row
-                };
-                row.id(("rail", i))
-                    .track_focus(&focus)
-                    .on_click(cx.listener(move |shell, _ev, _window, cx| {
-                        shell.navigate(route.clone(), cx);
-                    }))
-                    .into_any_element()
-            })
-            .collect();
-
-        div()
-            .w(px(220.0))
-            .h_full()
-            .flex_none()
-            .flex()
-            .flex_col()
-            .px(px(theme::SP_4))
-            .pt(px(theme::SP_5))
-            .pb(px(theme::SP_4))
-            .bg(theme::sidebar())
-            .border_r_1()
-            .border_color(theme::HAIRLINE)
-            // Logo-Block.
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(theme::SP_2))
-                    .px(px(theme::SP_2))
-                    .mb(px(theme::SP_6))
-                    // Extra: la cabeza del ajolote con el gorrito, en SVG con los colores del
-                    // tema (crate::mascota). El logo con baldosa a 36 px casi no se veía.
-                    .child(crate::mascota::imagen(crate::mascota::Pose::Cabeza, crate::mascota::TAM_MENU.0, crate::mascota::TAM_MENU.1))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_0()
-                            .child(
-                                div()
-                                    .text_size(px(20.0))
-                                    .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
-                                    .text_color(theme::accent_soft())
-                                    .child("AXOLOT"),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(theme::SIZE_CAPTION))
-                                    .text_color(theme::text_secondary())
-                                    .child(chiaki_i18n::t!("app.tagline")),
-                            ),
-                    ),
-            )
-            .child(div().flex().flex_col().gap_1().children(buttons))
-            .child(div().flex_1())
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .px(px(theme::SP_2))
-                    .child(
-                        div()
-                            .text_size(px(theme::SIZE_BODY))
-                            .font_weight(FontWeight(theme::WEIGHT_TITLE))
-                            .text_color(theme::text_primary())
-                            .child(chiaki_i18n::t!("app.play_anywhere")),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(theme::SIZE_CAPTION))
-                            // Extra: text_secondary (text_disabled casi no se leía).
-                            .text_color(theme::text_secondary())
-                            .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
-                    ),
-            )
-            .into_any_element()
     }
 }
 

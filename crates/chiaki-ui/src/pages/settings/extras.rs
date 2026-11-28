@@ -73,7 +73,8 @@ pub(crate) fn sections(
         t!("settings.extras.theme"),
         Some(t!("settings.extras.theme_desc")),
         "tema color colores apariencia theme paleta vice azulejo colour palette appearance comunidad community",
-        true,
+        // Extra (rediseño): se elige en Apariencia, con vista previa.
+        false,
         crate::theme::paletas()
             .iter()
             .map(|p| SelectOption::new(p.id, p.etiqueta()))
@@ -138,7 +139,8 @@ pub(crate) fn sections(
         t!("settings.extras.background"),
         Some(t!("settings.extras.background_desc")),
         "fondo inicio imagen pantalla wallpaper background home tema theme atardecer xochimilco neon olas pantano baldosa",
-        true,
+        // Extra (rediseño): se elige en Apariencia (también «Tu imagen…»).
+        false,
         crate::fondos::FONDOS
             .iter()
             .map(|f| SelectOption::new(f.id, chiaki_i18n::t(f.nombre)))

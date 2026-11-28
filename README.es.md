@@ -217,11 +217,16 @@ un hub ni a los puertos del frente.
 
 ## Temas e idiomas
 
-En **Ajustes → Extras → Apariencia**:
+En **Ajustes → Apariencia**, con una vista previa de Inicio:
 - **Tema de color:** *Vice* (atardecer, el de por defecto), *Azulejo* (el azul original),
   *Xochimilco* (jade), *Neón* (violeta) y *Grafito* (naranja). Se cambian al momento.
 - **Fondo de Inicio:** las ondas suaves, seis escenas (atardecer, Xochimilco de noche, ciudad
-  neón, olas, pantano, azulejos) o ninguno.
+  neón, olas, pantano, azulejos), ninguno o **Tu imagen…** (una PNG o JPG de tu PC, con los
+  mismos límites que el fondo de un tema de la comunidad).
+- El orden de las tarjetas de Inicio (y cuál va primero), qué se ve en Inicio y el tamaño de
+  las tarjetas.
+
+En **Ajustes → Extras → Apariencia**:
 - **Idioma:** automático (sigue al de Windows), English, Español (Latinoamérica), Deutsch,
   Français, 日本語, Português (Brasil) o 简体中文.
 

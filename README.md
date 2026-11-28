@@ -209,12 +209,18 @@ or a front-panel port.
 
 ## Themes and languages
 
-**Settings → Extras → Appearance**:
+**Settings → Appearance**, with a live preview of Home:
 
 - **Color theme:** *Vice* (sunset, the default), *Azulejo* (the original blue), *Xochimilco*
   (jade), *Neón* (violet) and *Grafito* (orange). They change instantly.
 - **Home background:** the soft swoosh, six scenes (sunset, Xochimilco at night, neon city,
-  waves, swamp, tiles) or none.
+  waves, swamp, tiles), none or **Your image…** (a PNG or JPG from your PC, with the same
+  limits as a community theme's background).
+- The order of the Home cards (and which one comes first), what shows on Home and the card
+  size.
+
+**Settings → Extras → Appearance**:
+
 - **Language:** automatic (follows Windows), English, Español (Latinoamérica), Deutsch,
   Français, 日本語, Português (Brasil) or 简体中文.
 

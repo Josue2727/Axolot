@@ -1,0 +1,1044 @@
+//! Extra (rediseño): las pestañas de Ajustes (Stream, Imagen, Control, Audio, Capturadora,
+//! Clips y OBS, Cuentas y Apariencia), lo básico de cada una y lo que solo tienen ellas: los
+//! modos de Stream, las tarjetas de Cuentas y las capturadoras conectadas.
+//!
+//! Las secciones siguen saliendo de las categorías de antes (`general`, `video`…); aquí solo se
+//! decide en qué pestaña va cada una y si es de «Lo básico» o de «Opciones avanzadas». Una
+//! sección que no está en [`UBICACION`] va a la pestaña de su categoría, en avanzadas: así no se
+//! pierde ninguna opción, solo cambia de sitio.
+
+use chiaki_i18n::t;
+use chiaki_settings::settings::{Codec, FpsPreset, ResolutionPreset, Settings};
+use gpui::{
+    div, prelude::FluentBuilder as _, px, AnyElement, Context, FontWeight, InteractiveElement as _,
+    IntoElement, ParentElement as _, SharedString, StatefulInteractiveElement as _, Styled,
+};
+
+use crate::app::AppShell;
+use crate::components::{Button, ButtonVariant, Dialog, DialogButton, ToastData, ToastKind};
+use crate::icons;
+use crate::theme;
+
+use super::{custom_row, mutate_state, Section, SettingsUiState};
+
+/// Las pestañas, en orden (ids internos).
+pub const PESTANAS: [&str; 8] = [
+    "stream",
+    "imagen",
+    "control",
+    "audio",
+    "capturadora",
+    "clips",
+    "cuentas",
+    "apariencia",
+];
+
+pub(crate) fn nombre(i: usize) -> &'static str {
+    match PESTANAS.get(i).copied().unwrap_or("stream") {
+        "stream" => t!("ajustes.stream"),
+        "imagen" => t!("ajustes.imagen"),
+        "control" => t!("ajustes.control"),
+        "audio" => t!("ajustes.audio"),
+        "capturadora" => t!("ajustes.capturadora"),
+        "clips" => t!("ajustes.clips"),
+        "cuentas" => t!("ajustes.cuentas"),
+        _ => t!("ajustes.apariencia"),
+    }
+}
+
+/// ¿Se muestra la pestaña `i`? La capturadora, solo donde hay visor (Windows y Linux).
+pub(crate) fn visible(i: usize) -> bool {
+    cfg!(any(windows, target_os = "linux")) || PESTANAS.get(i).copied() != Some("capturadora")
+}
+
+fn indice(id: &str) -> usize {
+    PESTANAS.iter().position(|p| *p == id).unwrap_or(0)
+}
+
+/// La pestaña de cada categoría de antes (para lo que no está en [`UBICACION`]).
+pub(crate) fn de_categoria(cat: &str) -> usize {
+    indice(match cat {
+        "General" | "Stream" => "stream",
+        "Video" => "imagen",
+        "Audio & Latency" => "audio",
+        "Controls" => "control",
+        "Consoles" | "PSN & Network" => "cuentas",
+        _ => "apariencia",
+    })
+}
+
+/// Dónde va cada sección: (categoría de antes, clave del título, pestaña, de lo básico).
+const UBICACION: &[(&str, &str, &str, bool)] = &[
+    ("Stream", "settings.stream.section_target", "stream", true),
+    ("Stream", "settings.stream.section_local", "stream", true),
+    // «Ajustado a esta PC», debajo de lo básico (como en la maqueta).
+    ("Stream", "settings.stream.section_pc", "stream", true),
+    (
+        "General",
+        "settings.general.section_diagnostics",
+        "apariencia",
+        false,
+    ),
+    (
+        "PSN & Network",
+        "settings.psn.section_holepunch",
+        "stream",
+        false,
+    ),
+    ("System", "settings.system.section_steam", "stream", false),
+    (
+        "System",
+        "settings.system.section_profiles",
+        "cuentas",
+        false,
+    ),
+    ("Video", "settings.video.section_window", "imagen", true),
+    ("Video", "settings.video.section_virtualcam", "clips", false),
+    ("Extras", "settings.extras.section_image", "imagen", true),
+    (
+        "Controls",
+        "settings.controls.section_controller",
+        "control",
+        true,
+    ),
+    (
+        "Controls",
+        "settings.controls.section_haptics",
+        "control",
+        true,
+    ),
+    (
+        "Extras",
+        "settings.extras.section_controller",
+        "control",
+        false,
+    ),
+    (
+        "Audio & Latency",
+        "settings.audio.section_devices",
+        "audio",
+        true,
+    ),
+    (
+        "Audio & Latency",
+        "settings.audio.section_audio",
+        "audio",
+        true,
+    ),
+    (
+        "Extras",
+        "settings.extras.section_viewer",
+        "capturadora",
+        true,
+    ),
+    ("Extras", "settings.extras.section_recording", "clips", true),
+    ("Extras", "settings.extras.section_discord", "clips", false),
+    ("Extras", "settings.extras.section_xbox", "cuentas", false),
+    (
+        "Extras",
+        "settings.extras.section_appearance",
+        "apariencia",
+        true,
+    ),
+    ("Extras", "settings.extras.section_home", "apariencia", true),
+];
+
+/// La pestaña de una sección (por su categoría y su título ya traducido), si es de lo básico y
+/// su orden entre las básicas (el de la tabla; lo propio de cada pestaña va antes, con 0).
+pub(crate) fn ubicar(cat: &str, titulo: &str) -> (usize, bool, usize) {
+    UBICACION
+        .iter()
+        .enumerate()
+        .find(|(_, (c, clave, _, _))| *c == cat && chiaki_i18n::t(clave) == titulo)
+        .map(|(n, (_, _, p, basica))| (indice(p), *basica, n + 1))
+        .unwrap_or((de_categoria(cat), false, usize::MAX))
+}
+
+/// Las categorías de antes que ponen algo en la pestaña `i`.
+pub(crate) fn categorias(i: usize, todas: &[&'static str]) -> Vec<&'static str> {
+    todas
+        .iter()
+        .copied()
+        .filter(|cat| {
+            de_categoria(cat) == i
+                || UBICACION
+                    .iter()
+                    .any(|(c, _, p, _)| c == cat && indice(p) == i)
+        })
+        .collect()
+}
+
+/// Lo que solo tiene la pestaña `i`, antes de sus secciones de siempre (todo de lo básico).
+pub(crate) fn propias(i: usize, shell: &mut AppShell, cx: &mut Context<AppShell>) -> Vec<Section> {
+    match PESTANAS.get(i).copied() {
+        Some("stream") => vec![modos(shell, cx)],
+        Some("capturadora") => vec![capturadoras(shell, cx)],
+        Some("cuentas") => cuentas(shell, cx),
+        Some("apariencia") => super::personalizar::sections(shell, cx),
+        _ => Vec::new(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Stream: los modos
+// ---------------------------------------------------------------------------
+
+/// Los tres modos de Stream («en casa»: lo de internet queda en avanzadas).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Modo {
+    Calidad,
+    Equilibrado,
+    MenosRetraso,
+}
+
+impl Modo {
+    pub const TODOS: [Modo; 3] = [Modo::Calidad, Modo::Equilibrado, Modo::MenosRetraso];
+
+    pub(crate) fn nombre(self) -> &'static str {
+        match self {
+            Modo::Calidad => t!("ajustes.modo_calidad"),
+            Modo::Equilibrado => t!("ajustes.modo_equilibrado"),
+            Modo::MenosRetraso => t!("ajustes.modo_menos_retraso"),
+        }
+    }
+
+    pub(crate) fn resumen(self) -> &'static str {
+        match self {
+            Modo::Calidad => t!("ajustes.modo_calidad_desc"),
+            Modo::Equilibrado => t!("ajustes.modo_equilibrado_desc"),
+            Modo::MenosRetraso => t!("ajustes.modo_menos_retraso_desc"),
+        }
+    }
+
+    /// (resolución PS5, códec PS5 es HEVC, tasa PS5 en kbps (0 = automática), resolución PS4,
+    /// tasa PS4). Siempre 60 fps.
+    fn valores(self) -> (ResolutionPreset, bool, u64, ResolutionPreset, u64) {
+        match self {
+            Modo::Calidad => (
+                ResolutionPreset::P1080,
+                true,
+                30_000,
+                ResolutionPreset::P720,
+                15_000,
+            ),
+            Modo::Equilibrado => (ResolutionPreset::P1080, true, 0, ResolutionPreset::P720, 0),
+            Modo::MenosRetraso => (ResolutionPreset::P720, false, 0, ResolutionPreset::P540, 0),
+        }
+    }
+
+    /// Lo que se ve en la tarjeta («1080p · 60 fps · HEVC»).
+    pub(crate) fn linea(self) -> String {
+        let (res, hevc, _, _, _) = self.valores();
+        let res = match res {
+            ResolutionPreset::P1080 => "1080p",
+            ResolutionPreset::P720 => "720p",
+            ResolutionPreset::P540 => "540p",
+            _ => "360p",
+        };
+        format!("{res} · 60 fps · {}", if hevc { "HEVC" } else { "H.264" })
+    }
+}
+
+/// Pone el modo en lo de «en casa» de la PS5 y la PS4. Con HDR, Calidad y Equilibrado lo
+/// conservan.
+pub fn aplicar_modo(s: &mut Settings, m: Modo) {
+    let (res5, hevc, tasa5, res4, tasa4) = m.valores();
+    s.set_resolution_local_ps5(res5);
+    s.set_fps_local_ps5(FpsPreset::Fps60);
+    s.set_bitrate_local_ps5(tasa5);
+    let hdr = s.codec_local_ps5() == Codec::H265Hdr;
+    s.set_codec_local_ps5(match (hevc, hdr) {
+        (true, true) => Codec::H265Hdr,
+        (true, false) => Codec::H265,
+        (false, _) => Codec::H264,
+    });
+    s.set_resolution_local_ps4(res4);
+    s.set_fps_local_ps4(FpsPreset::Fps60);
+    s.set_bitrate_local_ps4(tasa4);
+}
+
+/// El modo que coincide con lo que hay ahora (`None` = algo cambiado a mano).
+pub fn modo_actual(s: &Settings) -> Option<Modo> {
+    Modo::TODOS.into_iter().find(|m| {
+        let (res5, hevc, tasa5, res4, tasa4) = m.valores();
+        let codec_ok = match s.codec_local_ps5() {
+            Codec::H265 | Codec::H265Hdr => hevc,
+            Codec::H264 => !hevc,
+        };
+        s.resolution_local_ps5() == res5
+            && s.fps_local_ps5() == FpsPreset::Fps60
+            && s.bitrate_local_ps5() == tasa5
+            && codec_ok
+            && s.resolution_local_ps4() == res4
+            && s.fps_local_ps4() == FpsPreset::Fps60
+            && s.bitrate_local_ps4() == tasa4
+    })
+}
+
+fn modos(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
+    let actual = {
+        let s = shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        modo_actual(&s)
+    };
+    let tarjetas = Modo::TODOS.into_iter().enumerate().map(|(i, m)| {
+        let elegido = actual == Some(m);
+        div()
+            .id(("ajustes-modo", i))
+            .tab_index(0)
+            .flex_1()
+            .min_w(px(180.0))
+            .flex()
+            .flex_col()
+            .gap_1()
+            .p(px(theme::SP_4))
+            .rounded(px(theme::RADIUS_MD))
+            .cursor_pointer()
+            .bg(if elegido {
+                theme::surface2()
+            } else {
+                theme::surface()
+            })
+            .border_2()
+            .border_color(if elegido {
+                theme::accent()
+            } else {
+                theme::surface2()
+            })
+            .hover(|s| s.border_color(theme::accent_soft()))
+            .focus(|s| s.border_color(theme::accent()))
+            .on_click(cx.listener(move |shell, _, _, cx| {
+                let r = shell
+                    .backend
+                    .settings()
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .update(|s| aplicar_modo(s, m));
+                if let Err(e) = r {
+                    tracing::warn!("settings: could not save the stream mode: {e}");
+                }
+                cx.notify();
+            }))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
+                            .text_color(theme::text_primary())
+                            .child(m.nombre()),
+                    )
+                    .when(m == Modo::Equilibrado, |el| {
+                        el.child(
+                            div()
+                                .px(px(6.0))
+                                .rounded_full()
+                                .bg(theme::accent())
+                                .text_size(px(11.0))
+                                .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
+                                .text_color(theme::accent_text())
+                                .child(t!("ajustes.recomendado")),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .text_size(px(theme::SIZE_CAPTION))
+                    .text_color(theme::text_secondary())
+                    .child(m.resumen()),
+            )
+            .child(
+                div()
+                    .text_size(px(theme::SIZE_CAPTION))
+                    .text_color(theme::accent_soft())
+                    .child(m.linea()),
+            )
+            .into_any_element()
+    });
+    let tarjetas: Vec<AnyElement> = tarjetas.collect();
+    let mut sec = Section::new(t!("ajustes.modo"));
+    sec.push(custom_row(
+        t!("ajustes.modo"),
+        Some(t!("ajustes.modo_desc")),
+        "modo calidad equilibrado retraso latencia quality balanced latency preset mode",
+        true,
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(theme::SP_3))
+            .child(
+                div()
+                    .text_size(px(theme::SIZE_CAPTION))
+                    .text_color(theme::text_secondary())
+                    .child(if actual.is_some() {
+                        t!("ajustes.modo_desc")
+                    } else {
+                        t!("ajustes.modo_a_mano")
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(theme::SP_3))
+                    .children(tarjetas),
+            )
+            .into_any_element(),
+    ));
+    sec
+}
+
+// ---------------------------------------------------------------------------
+// Capturadora
+// ---------------------------------------------------------------------------
+
+fn capturadoras(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
+    let todas = crate::capturadora::todas(cx);
+    let preferida = shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .plus_captura_dispositivo();
+    let usada = crate::capturadora::elegir(&todas, &preferida);
+    let mut sec = Section::new(t!("ajustes.capturadoras"));
+    if todas.is_empty() {
+        sec.push(super::info_row(
+            t!("agregar.ninguna_captura"),
+            "capturadora capture card hdmi usb",
+        ));
+    }
+    for (i, nombre) in todas.iter().enumerate() {
+        let en_uso = usada.as_deref() == Some(nombre.as_str());
+        let nombre_boton = nombre.clone();
+        let control: AnyElement = if en_uso {
+            div()
+                .flex()
+                .items_center()
+                .gap_1()
+                .text_size(px(theme::SIZE_CAPTION))
+                .text_color(theme::success())
+                .child(icons::icon(icons::paths::CHECK, 14.0, theme::success()))
+                .child(t!("ajustes.en_uso"))
+                .into_any_element()
+        } else {
+            Button::new(("ajustes-capturadora", i), t!("agregar.usar_esta"))
+                .variant(ButtonVariant::Ghost)
+                .on_click(cx.listener(move |shell, _, _, cx| {
+                    crate::capturadora::preferir(shell.backend.settings(), &nombre_boton, cx);
+                }))
+                .into_any_element()
+        };
+        sec.push(custom_row(
+            nombre,
+            None,
+            "capturadora capture card hdmi usb dispositivo device",
+            true,
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(theme::SP_4))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(icons::icon(
+                            icons::paths::CAPTURA,
+                            16.0,
+                            theme::text_secondary(),
+                        ))
+                        .child(
+                            div()
+                                .text_color(theme::text_primary())
+                                .child(nombre.clone()),
+                        ),
+                )
+                .child(control)
+                .into_any_element(),
+        ));
+    }
+    sec.push(super::action_row(
+        "ajustes-abrir-visor",
+        t!("ajustes.abrir_visor"),
+        Some(t!("ajustes.abrir_visor_desc")),
+        "capturadora capture card visor viewer abrir open",
+        true,
+        t!("ajustes.abrir"),
+        false,
+        crate::capturadora::abrir,
+    ));
+    sec
+}
+
+// ---------------------------------------------------------------------------
+// Cuentas
+// ---------------------------------------------------------------------------
+
+fn pastilla(s: &'static str, color: gpui::Hsla) -> gpui::Div {
+    div()
+        .px(px(8.0))
+        .py(px(2.0))
+        .rounded_full()
+        .border_1()
+        .border_color(color)
+        .text_size(px(theme::SIZE_CAPTION))
+        .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
+        .text_color(color)
+        .child(s)
+}
+
+/// La cabecera de una tarjeta de cuenta: nombre, para qué sirve y si está conectada.
+fn cabecera(
+    titulo: &'static str,
+    desc: &'static str,
+    conectada: bool,
+    en_pruebas: bool,
+) -> gpui::Div {
+    div()
+        .flex()
+        .items_start()
+        .justify_between()
+        .gap(px(theme::SP_3))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .text_size(px(theme::SIZE_HEADLINE))
+                                .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
+                                .text_color(theme::text_primary())
+                                .child(titulo),
+                        )
+                        .when(en_pruebas, |el| {
+                            el.child(pastilla(t!("ajustes.en_pruebas"), theme::warn()))
+                        }),
+                )
+                .child(
+                    div()
+                        .text_size(px(theme::SIZE_CAPTION))
+                        .text_color(theme::text_secondary())
+                        .child(desc),
+                ),
+        )
+        .child(if conectada {
+            pastilla(t!("ajustes.conectada"), theme::success())
+        } else {
+            pastilla(t!("ajustes.sin_cuenta"), theme::text_secondary())
+        })
+}
+
+/// Las iniciales para el círculo de la cuenta («TU»).
+fn iniciales(nombre: &str) -> String {
+    nombre
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .take(2)
+        .collect::<String>()
+        .to_uppercase()
+}
+
+fn circulo(texto: String) -> gpui::Div {
+    div()
+        .flex_none()
+        .size(px(40.0))
+        .rounded_full()
+        .bg(theme::surface2())
+        .flex()
+        .items_center()
+        .justify_center()
+        .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
+        .text_color(theme::accent_soft())
+        .child(texto)
+}
+
+fn cuentas(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Vec<Section> {
+    let (conectada_ps, id_ps, streamer, vinculadas) = {
+        let s = shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        let conectada = !s.psn_refresh_token().is_empty() && !s.psn_account_id().is_empty();
+        let vinculadas: Vec<(String, bool, chiaki_settings::hosts::HostMac)> = s
+            .registered_hosts()
+            .into_iter()
+            .map(|h| (h.server_nickname.clone(), h.target.is_ps5(), h.server_mac))
+            .collect();
+        (conectada, s.psn_account_id(), s.streamer_mode(), vinculadas)
+    };
+    let (detalles, mostrar_id) = cx
+        .try_global::<SettingsUiState>()
+        .map(|e| (e.detalles_psn, e.mostrar_id_psn))
+        .unwrap_or_default();
+    let invitado = {
+        let s = shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        crate::perfiles::es_invitado(&s)
+    };
+
+    // PlayStation Network.
+    let nombres_ps: Vec<&str> = vinculadas.iter().map(|(n, _, _)| n.as_str()).collect();
+    let resumen_ps = if nombres_ps.is_empty() {
+        t!("ajustes.sin_consolas").to_owned()
+    } else if streamer {
+        // En modo streamer, sin los nombres de las consolas.
+        t!("ajustes.consolas_n", n = nombres_ps.len())
+    } else {
+        t!(
+            "ajustes.consolas_vinculadas",
+            nombres = nombres_ps.join(", ")
+        )
+    };
+    let mut ps = div().flex().flex_col().gap(px(theme::SP_3)).child(cabecera(
+        "PlayStation Network",
+        t!("ajustes.psn_para"),
+        conectada_ps,
+        false,
+    ));
+    if conectada_ps {
+        let etiqueta = t!("ajustes.cuenta_ps");
+        ps = ps
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(theme::SP_3))
+                    .child(circulo("PS".to_owned()))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(div().text_color(theme::text_primary()).child(etiqueta))
+                            .child(
+                                div()
+                                    .text_size(px(theme::SIZE_CAPTION))
+                                    .text_color(theme::text_secondary())
+                                    .child(resumen_ps.clone()),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(theme::SP_2))
+                    .child(
+                        Button::new("cuentas-ps-cambiar", t!("ajustes.cambiar_cuenta"))
+                            .variant(ButtonVariant::Ghost)
+                            .on_click(cx.listener(|shell, _, _, _| entrar_ps(shell))),
+                    )
+                    .child(
+                        Button::new("cuentas-ps-salir", t!("settings.psn.sign_out"))
+                            .variant(ButtonVariant::Ghost)
+                            .on_click(
+                                cx.listener(|shell, _, _, cx| super::psn::cerrar_sesion(shell, cx)),
+                            ),
+                    ),
+            );
+        // «Detalles avanzados»: el ID de cuenta (oculto hasta pedirlo; nunca en modo streamer).
+        let flecha = if detalles {
+            icons::paths::CHEVRON_DOWN
+        } else {
+            icons::paths::CHEVRON_RIGHT
+        };
+        ps = ps.child(
+            div()
+                .id("cuentas-ps-detalles")
+                .tab_index(0)
+                .flex()
+                .items_center()
+                .gap_1()
+                .cursor_pointer()
+                .rounded(px(theme::RADIUS_SM))
+                .border_2()
+                .border_color(gpui::transparent_black())
+                .focus(|s| s.border_color(theme::accent()))
+                .text_size(px(theme::SIZE_CAPTION))
+                .text_color(theme::text_secondary())
+                .on_click(|_, _, cx| mutate_state(cx, |s| s.detalles_psn = !s.detalles_psn))
+                .child(icons::icon(flecha, 14.0, theme::text_secondary()))
+                .child(t!("ajustes.detalles_avanzados")),
+        );
+        if detalles {
+            let id_visible: SharedString = if streamer {
+                t!("settings.psn.account_hidden").into()
+            } else if mostrar_id {
+                id_ps.clone().into()
+            } else {
+                "••••••••••••".into()
+            };
+            ps = ps.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(theme::SP_3))
+                    .p(px(theme::SP_3))
+                    .rounded(px(theme::RADIUS_MD))
+                    .bg(theme::surface2())
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(
+                                div()
+                                    .text_size(px(theme::SIZE_CAPTION))
+                                    .text_color(theme::text_secondary())
+                                    .child(t!("regist.account_id")),
+                            )
+                            .child(div().text_color(theme::text_primary()).child(id_visible)),
+                    )
+                    .when(!streamer, |el| {
+                        el.child(
+                            Button::new(
+                                "cuentas-ps-mostrar-id",
+                                if mostrar_id {
+                                    t!("ajustes.ocultar")
+                                } else {
+                                    t!("ajustes.mostrar")
+                                },
+                            )
+                            .variant(ButtonVariant::Ghost)
+                            .on_click(|_, _, cx| {
+                                mutate_state(cx, |s| s.mostrar_id_psn = !s.mostrar_id_psn)
+                            }),
+                        )
+                    }),
+            );
+        }
+    } else {
+        ps = ps
+            .child(
+                Button::new("cuentas-ps-entrar", t!("ajustes.entrar_ps"))
+                    .variant(ButtonVariant::Primary)
+                    .disabled(invitado)
+                    .on_click(cx.listener(|shell, _, _, _| entrar_ps(shell))),
+            )
+            .child(
+                div()
+                    .text_size(px(theme::SIZE_CAPTION))
+                    .text_color(theme::text_secondary())
+                    .child(if invitado {
+                        t!("ajustes.invitado_sin_cuentas")
+                    } else {
+                        t!("ajustes.sin_cuenta_ps_desc")
+                    }),
+            );
+    }
+    ps = ps.child(
+        div()
+            .id("cuentas-otro-perfil")
+            .tab_index(0)
+            .cursor_pointer()
+            .rounded(px(theme::RADIUS_SM))
+            .border_2()
+            .border_color(gpui::transparent_black())
+            .focus(|s| s.border_color(theme::accent()))
+            .text_size(px(theme::SIZE_CAPTION))
+            .text_color(theme::accent_soft())
+            .on_click(
+                cx.listener(|shell, _, _, cx| crate::pages::quien_juega::nuevo_perfil(shell, cx)),
+            )
+            .child(t!("ajustes.alguien_mas")),
+    );
+    let mut sec_ps = Section::new(t!("ajustes.cuentas"));
+    sec_ps.push(custom_row(
+        "PlayStation Network",
+        Some(t!("ajustes.psn_para")),
+        "psn playstation cuenta account sesion sesión login",
+        true,
+        ps.into_any_element(),
+    ));
+
+    // Microsoft (Xbox), en pruebas. La cuenta es la misma para todos los perfiles.
+    let xbox = crate::pages::settings::xbox::conectado();
+    let mut ms = div().flex().flex_col().gap(px(theme::SP_3)).child(cabecera(
+        "Microsoft (Xbox)",
+        t!("ajustes.xbox_para"),
+        xbox,
+        true,
+    ));
+    if xbox {
+        let gamertag = if streamer {
+            t!("settings.extras.xbox_signed_in_anon").to_owned()
+        } else {
+            crate::pages::settings::xbox::gamertag()
+                .unwrap_or_else(|| t!("settings.extras.xbox_signed_in_anon").to_owned())
+        };
+        let consolas = crate::pages::inicio_xbox::consolas(cx);
+        let resumen = if consolas.is_empty() {
+            t!("settings.extras.xbox_no_consoles").to_owned()
+        } else if streamer {
+            t!("ajustes.consolas_n", n = consolas.len())
+        } else {
+            t!(
+                "ajustes.xbox_en_tu_cuenta",
+                nombres = consolas
+                    .iter()
+                    .map(|c| c.nombre.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        };
+        ms = ms
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(theme::SP_3))
+                    .child(circulo(if streamer {
+                        "XB".to_owned()
+                    } else {
+                        iniciales(&gamertag)
+                    }))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .child(div().text_color(theme::text_primary()).child(gamertag))
+                            .child(
+                                div()
+                                    .text_size(px(theme::SIZE_CAPTION))
+                                    .text_color(theme::text_secondary())
+                                    .child(resumen),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(theme::SP_2))
+                    .child(
+                        Button::new("cuentas-xbox-actualizar", t!("ajustes.actualizar_consolas"))
+                            .variant(ButtonVariant::Ghost)
+                            .on_click(cx.listener(|shell, _, _, cx| {
+                                crate::pages::settings::xbox::ver_consolas(shell, cx)
+                            })),
+                    )
+                    .child(
+                        Button::new("cuentas-xbox-salir", t!("settings.psn.sign_out"))
+                            .variant(ButtonVariant::Ghost)
+                            .on_click(cx.listener(|shell, _, _, cx| {
+                                crate::pages::settings::xbox::cerrar_sesion(shell, cx)
+                            })),
+                    ),
+            );
+    } else {
+        ms = ms
+            .child(
+                Button::new("cuentas-xbox-entrar", t!("ajustes.entrar_xbox"))
+                    .variant(ButtonVariant::Primary)
+                    .disabled(invitado)
+                    .on_click(cx.listener(|shell, _, _, cx| {
+                        crate::pages::settings::xbox::iniciar_sesion(shell, cx)
+                    })),
+            )
+            .child(
+                div()
+                    .text_size(px(theme::SIZE_CAPTION))
+                    .text_color(theme::text_secondary())
+                    .child(t!("ajustes.xbox_como")),
+            );
+    }
+    ms = ms.child(
+        div()
+            .text_size(px(theme::SIZE_CAPTION))
+            .text_color(theme::text_secondary())
+            .child(t!("ajustes.xbox_compartida")),
+    );
+    sec_ps.push(custom_row(
+        "Microsoft Xbox",
+        Some(t!("ajustes.xbox_para")),
+        "microsoft xbox cuenta account gamertag sesion sesión login",
+        true,
+        ms.into_any_element(),
+    ));
+
+    // Consolas vinculadas.
+    let mut sec_vinculadas = Section::new(t!("ajustes.vinculadas"));
+    for (i, (nombre, ps5, mac)) in vinculadas.into_iter().enumerate() {
+        let modelo = if ps5 { "PS5" } else { "PS4" };
+        let nombre_dialogo = nombre.clone();
+        sec_vinculadas.push(custom_row(
+            &nombre,
+            Some(modelo),
+            "consola console vinculada registered desvincular unlink",
+            true,
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(theme::SP_4))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .text_color(theme::text_primary())
+                                .child(nombre.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(theme::SIZE_CAPTION))
+                                .text_color(theme::text_secondary())
+                                .child(modelo),
+                        ),
+                )
+                .child(
+                    Button::new(("cuentas-desvincular", i), t!("ajustes.desvincular"))
+                        .variant(ButtonVariant::Ghost)
+                        .on_click(cx.listener(move |shell, _, _, cx| {
+                            confirmar_desvincular(shell, nombre_dialogo.clone(), mac, cx)
+                        })),
+                )
+                .into_any_element(),
+        ));
+    }
+    sec_vinculadas.push(custom_row(
+        t!("ajustes.falta_alguna"),
+        None,
+        "agregar consola add console vincular",
+        true,
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(theme::SP_4))
+            .child(
+                div()
+                    .text_color(theme::text_secondary())
+                    .child(t!("ajustes.falta_alguna")),
+            )
+            .child(
+                Button::new("cuentas-agregar", t!("agregar.titulo"))
+                    .variant(ButtonVariant::Primary)
+                    .on_click(
+                        cx.listener(|shell, _, _, cx| crate::pages::regist_wizard::open(shell, cx)),
+                    ),
+            )
+            .into_any_element(),
+    ));
+    sec_vinculadas.push(super::info_row(
+        t!("ajustes.cuentas_en_esta_pc"),
+        "cuenta account guardar save pc",
+    ));
+    vec![sec_ps, sec_vinculadas]
+}
+
+fn entrar_ps(shell: &mut AppShell) {
+    crate::psn_login::start_psn_login_for_settings(
+        shell.backend.settings().clone(),
+        shell.backend.event_sender(),
+    );
+}
+
+fn confirmar_desvincular(
+    shell: &mut AppShell,
+    nombre: String,
+    mac: chiaki_settings::hosts::HostMac,
+    cx: &mut Context<AppShell>,
+) {
+    let weak = cx.entity().downgrade();
+    let dialogo = Dialog::new(
+        "cuentas-desvincular",
+        t!("ajustes.desvincular_titulo", nombre = nombre),
+        t!("ajustes.desvincular_desc"),
+    )
+    .button(DialogButton::new(t!("common.cancel"), ButtonVariant::Ghost))
+    .button(
+        DialogButton::new(t!("ajustes.desvincular"), ButtonVariant::Danger).action(move |_, cx| {
+            let _ = weak.update(cx, |shell, cx| {
+                let r = shell
+                    .backend
+                    .settings()
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .update(|s| s.remove_registered_host(mac));
+                match r {
+                    Ok(()) => {
+                        tracing::info!("settings: console unlinked");
+                        shell.push_toast(
+                            ToastData::new(ToastKind::Success, t!("ajustes.desvinculada")),
+                            cx,
+                        );
+                    }
+                    Err(e) => tracing::warn!("settings: could not unlink the console: {e}"),
+                }
+                cx.notify();
+            });
+        }),
+    );
+    shell.push_dialog(dialogo, cx);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cada_categoria_tiene_su_pestana() {
+        for cat in super::super::CATEGORIES {
+            assert!(de_categoria(cat) < PESTANAS.len());
+        }
+        // Lo de la tabla apunta a pestañas que existen y a categorías de antes.
+        for (cat, _, p, _) in UBICACION {
+            assert!(PESTANAS.contains(p), "{p}");
+            assert!(super::super::CATEGORIES.contains(cat), "{cat}");
+        }
+    }
+
+    #[test]
+    fn cada_pestana_recibe_algo() {
+        for (i, id) in PESTANAS.iter().enumerate() {
+            let cats = categorias(i, &super::super::CATEGORIES);
+            // Capturadora solo tiene el visor (de Extras) y sus propias tarjetas.
+            assert!(!cats.is_empty(), "{id}");
+            // En Windows y en Linux se ven todas (en otros, todas menos la capturadora).
+            assert_eq!(
+                visible(i),
+                cfg!(any(windows, target_os = "linux")) || *id != "capturadora",
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn los_modos_se_reconocen() {
+        let base = std::env::temp_dir().join(format!("axolot-modos-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let mut s = Settings::open_at(chiaki_settings::settings::SettingsPaths {
+            base: base.clone(),
+            settings: base.join("settings.ini"),
+            default_settings: base.join("settings.ini"),
+            placebo: base.join("placebo_render_params.ini"),
+        })
+        .unwrap();
+        for m in Modo::TODOS {
+            aplicar_modo(&mut s, m);
+            assert_eq!(modo_actual(&s), Some(m));
+        }
+        s.set_fps_local_ps5(FpsPreset::Fps30);
+        assert_eq!(modo_actual(&s), None);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

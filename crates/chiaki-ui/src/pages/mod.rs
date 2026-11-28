@@ -9,14 +9,24 @@
 //! Seiten erhalten das AppShell-Model direkt und bauen Elemente über die
 //! Komponenten (`crate::components`) mit `cx.listener(...)`-Callbacks.
 
+// Extra (rediseño): «Agregar consola», el asistente que pregunta primero qué conectas.
+pub(crate) mod agregar;
+// Extra (rediseño): «¿Quién juega?»: elegir perfil, PIN, crear, editar y borrar.
+pub(crate) mod quien_juega;
+// Extra (rediseño): Big Picture (pantalla completa para la tele, con el mando).
+pub(crate) mod big_picture;
 // Extra: bienvenida del primer arranque (idioma, estilo y cómo juegas).
 pub(crate) mod bienvenida;
+// Extra: la sección Clips de la barra lateral.
+pub(crate) mod clips;
 pub mod consoles;
 pub mod home;
 // Extra: última sesión, «Al abrir Axolot», despertar al abrir y acceso a Clips.
 pub(crate) mod inicio;
 pub(crate) mod inicio_xbox;
 pub mod info;
+// Extra: Inicio rediseñado (portada, fila de dispositivos y clips).
+pub(crate) mod portada;
 pub mod regist_wizard;
 pub mod settings;
 pub mod stream;

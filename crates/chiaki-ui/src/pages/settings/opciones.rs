@@ -19,8 +19,6 @@ use crate::components::{SelectOption, ToastData, ToastKind};
 struct Valores {
     al_abrir: String,
     despertar: bool,
-    ultima: bool,
-    clips_inicio: bool,
     brillo: f64,
     contraste: f64,
     gamma: f64,
@@ -47,8 +45,6 @@ fn valores(shell: &AppShell) -> Valores {
     Valores {
         al_abrir: s.plus_al_abrir(),
         despertar: s.plus_despertar_al_abrir(),
-        ultima: s.plus_inicio_ultima(),
-        clips_inicio: s.plus_inicio_clips(),
         brillo: s.plus_brillo().clamp(-0.5, 0.5),
         contraste: s.plus_contraste().clamp(0.5, 1.5),
         gamma: s.plus_gamma().clamp(0.5, 2.0),
@@ -110,24 +106,6 @@ pub(super) fn inicio(shell: &AppShell) -> Section {
         true,
         v.despertar,
         |on, s| s.set_plus_despertar_al_abrir(on),
-    ));
-    sec.push(toggle_row_with(
-        "plus-inicio-ultima",
-        t!("settings.extras.home_last_session"),
-        Some(t!("settings.extras.home_last_session_desc")),
-        "ultima última sesion sesión last session volver a jugar play again inicio home historial",
-        true,
-        v.ultima,
-        |on, s| s.set_plus_inicio_ultima(on),
-    ));
-    sec.push(toggle_row_with(
-        "plus-inicio-clips",
-        t!("settings.extras.home_clips"),
-        Some(t!("settings.extras.home_clips_desc")),
-        "clips carpeta folder inicio home acceso shortcut grabaciones recordings",
-        true,
-        v.clips_inicio,
-        |on, s| s.set_plus_inicio_clips(on),
     ));
     sec
 }

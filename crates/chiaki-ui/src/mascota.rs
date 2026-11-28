@@ -153,15 +153,18 @@ pub enum Pose {
     Cuerpo,
     /// La cabeza con el gorrito (barra lateral, muestras de color).
     Cabeza,
+    /// La cabeza sola, sin el gorrito (uno de los íconos de perfil).
+    SinGorro,
 }
 
 impl Pose {
-    pub const TODAS: [Pose; 2] = [Pose::Cuerpo, Pose::Cabeza];
+    pub const TODAS: [Pose; 3] = [Pose::Cuerpo, Pose::Cabeza, Pose::SinGorro];
 
-    fn id(self) -> &'static str {
+    pub(crate) fn id(self) -> &'static str {
         match self {
             Pose::Cuerpo => "cuerpo",
             Pose::Cabeza => "cabeza",
+            Pose::SinGorro => "sin-gorro",
         }
     }
 
@@ -170,6 +173,7 @@ impl Pose {
         match self {
             Pose::Cuerpo => "cuerpo",
             Pose::Cabeza => "cabeza-gorro",
+            Pose::SinGorro => "cabeza",
         }
     }
 
@@ -178,12 +182,26 @@ impl Pose {
         match self {
             Pose::Cuerpo => "80 46 896 990",
             Pose::Cabeza => "-552 -452 1104 726",
+            Pose::SinGorro => "-552 -421 1104 695",
         }
     }
 }
 
 /// Color elegido en `plus/ajolote` (índice en [`PELAJES`]); `usize::MAX` = el del tema.
 static ELEGIDO: AtomicUsize = AtomicUsize::new(usize::MAX);
+
+/// Extra: ¿el ajolote sale en las pantallas vacías y de carga? (`plus/inicio_ajolote`).
+static EN_PANTALLAS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// ¿Se dibuja el ajolote grande en las pantallas vacías y de carga?
+pub fn en_pantallas() -> bool {
+    EN_PANTALLAS.load(Ordering::Relaxed)
+}
+
+/// Lo cambia Ajustes › Apariencia (y se lee al abrir y al cambiar de perfil).
+pub fn en_pantallas_fijar(si: bool) {
+    EN_PANTALLAS.store(si, Ordering::Relaxed);
+}
 
 /// Valor del selector para «Según el tema» (en el INI queda vacío).
 pub const SEGUN_TEMA: &str = "tema";
@@ -254,10 +272,10 @@ pub fn ruta(pose: Pose, tema: &Tema, pelaje: &Pelaje, ancho: f32, alto: f32) -> 
     )
 }
 
-/// Caja del ajolote del menú (la cabeza) y del de Inicio (el cuerpo), en px. Se precargan al
-/// abrir (ver `precargar_primera_pantalla`).
-pub const TAM_MENU: (f32, f32) = (64.0, 42.0);
-pub const TAM_INICIO: (f32, f32) = (190.0, 170.0);
+/// Caja del ajolote del menú (la cabeza, en la barra lateral) y del de Inicio (el cuerpo, con Inicio
+/// vacío), en px. Se precargan al abrir (ver `precargar_primera_pantalla`).
+pub const TAM_MENU: (f32, f32) = (52.0, 34.0);
+pub const TAM_INICIO: (f32, f32) = (150.0, 150.0);
 
 /// El ajolote del tema en uso (y del color elegido), en una caja de `ancho × alto` px.
 pub fn imagen(pose: Pose, ancho: f32, alto: f32) -> gpui::Img {
@@ -432,6 +450,7 @@ mod tests {
                     let (w, h) = match pose {
                         Pose::Cuerpo => (190, 210),
                         Pose::Cabeza => (128, 84),
+                        Pose::SinGorro => (128, 81),
                     };
                     let px = rasterizar(&svg(pose, t, p, w, h), 2.0);
                     assert_eq!((px.width(), px.height()), (w * 2, h * 2));

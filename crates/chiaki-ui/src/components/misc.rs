@@ -170,12 +170,19 @@ impl RenderOnce for Card {
             .border_color(theme::HAIRLINE)
             .p(px(theme::SP_5))
             .children(self.children);
+        let clicable = self.on_click.is_some() && self.focus.is_none();
         let card = match self.on_click {
             Some(handler) => card
                 .cursor_pointer()
                 .hover(|s| s.bg(theme::surface2()))
                 .on_click(move |ev, window, cx| handler(ev, window, cx)),
             None => card,
+        };
+        // Extra: una tarjeta que se puede pulsar también se alcanza con el teclado.
+        let card = if clicable {
+            card.tab_index(0).focus(|s| s.border_2().border_color(theme::accent()))
+        } else {
+            card
         };
         match self.focus {
             Some(fh) => card.track_focus(&fh).focus(|s| s.border_2().border_color(theme::accent())),

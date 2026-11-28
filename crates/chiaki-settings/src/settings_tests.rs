@@ -671,3 +671,47 @@ fn constants_match_lib() {
     assert_eq!(SETTINGS_VERSION, 2);
     assert_eq!(CHIAKI_LOG_ALL, 0x1F);
 }
+
+#[test]
+fn plus_crear_perfil_copia_los_ajustes_sin_lo_personal() {
+    let base = temp_base("plus-crear-perfil");
+    let mut s = Settings::open_at(test_paths(&base)).unwrap();
+    s.set_plus_tema("noche".into());
+    s.set_psn_account_id("cuenta".into());
+    s.set_psn_auth_token("ficha".into());
+    s.add_registered_host(sample_host());
+    s.set_plus_recientes("algo".into());
+    s.save().unwrap();
+
+    s.plus_crear_perfil("Leo", true).unwrap();
+    s.plus_crear_perfil("Sam", false).unwrap();
+    s.plus_crear_perfil("Leo", true).unwrap(); // sin duplicados
+    s.save().unwrap();
+    assert_eq!(s.profiles(), ["Leo", "Sam"]);
+
+    let abrir = |nombre: &str| {
+        Settings::open_at(SettingsPaths {
+            base: base.clone(),
+            settings: app_paths::settings_file_in(&base, nombre),
+            default_settings: base.join("settings.ini"),
+            placebo: base.join("placebo_render_params.ini"),
+        })
+        .unwrap()
+    };
+    let leo = abrir("Leo");
+    assert_eq!(leo.plus_tema(), "noche");
+    assert!(leo.psn_account_id().is_empty());
+    assert!(leo.psn_auth_token().is_empty());
+    assert!(leo.registered_hosts().is_empty());
+    assert!(leo.plus_recientes().is_empty());
+    // La lista de perfiles sigue en la INI base, no en la del perfil.
+    let ini = std::fs::read_to_string(app_paths::settings_file_in(&base, "Leo")).unwrap();
+    assert!(!ini.contains("profiles"));
+    assert!(!ini.contains("psn_"));
+
+    let sam = abrir("Sam");
+    assert_ne!(sam.plus_tema(), "noche");
+    assert!(sam.registered_hosts().is_empty());
+
+    let _ = std::fs::remove_dir_all(&base);
+}
