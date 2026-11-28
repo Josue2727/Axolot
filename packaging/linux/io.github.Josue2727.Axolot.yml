@@ -26,6 +26,8 @@ finish-args:
   - --device=all
   # Sonido del stream y el micrófono (cpal → ALSA → PipeWire o PulseAudio).
   - --socket=pulseaudio
+  # Que la pantalla no se apague mientras se juega solo con el mando (Inhibit del salvapantallas).
+  - --talk-name=org.freedesktop.ScreenSaver
   # Discord Rich Presence: el socket del Discord nativo y el del Discord en Flatpak.
   - --filesystem=xdg-run/discord-ipc-0
   - --filesystem=xdg-run/app/com.discordapp.Discord:create

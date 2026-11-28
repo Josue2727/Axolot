@@ -30,6 +30,8 @@ mod bateria;
 mod capturadora;
 // Extra: los últimos clips (Inicio y la sección Clips).
 mod clips_recientes;
+// Extra: la pantalla no se apaga mientras se juega solo con el mando.
+mod despierta;
 pub mod components;
 // Extra: tipo de consola (PS5, PS4, Xbox) con íconos genéricos.
 pub mod consola;

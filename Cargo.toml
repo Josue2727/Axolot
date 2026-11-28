@@ -76,6 +76,8 @@ base64 = "0.22"
 windows = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_System_Threading",
+    # Extra: que la pantalla no se apague mientras se juega con el mando (chiaki-ui/despierta.rs).
+    "Win32_System_Power",
     "Win32_System_SystemInformation",
     "Win32_System_LibraryLoader",
     "Win32_NetworkManagement_IpHelper",
