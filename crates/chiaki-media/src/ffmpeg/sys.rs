@@ -407,53 +407,6 @@ impl AVFrameOffsets {
     }
 }
 
-#[cfg(test)]
-mod pruebas_offsets {
-    use super::*;
-    use std::mem::offset_of;
-
-    /// La tabla de FFmpeg 7.1 tiene que coincidir con la estructura transcrita, y lo que el
-    /// decodificador lee directamente de la estructura tiene que estar donde dicen las
-    /// cabeceras de las tres versiones (medido con `offsetof`).
-    #[test]
-    fn la_tabla_de_7_1_es_la_de_la_estructura() {
-        let t = AVFrameOffsets::AVUTIL_59;
-        assert_eq!(t.color_range, offset_of!(AVFrame, color_range));
-        assert_eq!(t.color_primaries, offset_of!(AVFrame, color_primaries));
-        assert_eq!(t.color_trc, offset_of!(AVFrame, color_trc));
-        assert_eq!(t.colorspace, offset_of!(AVFrame, colorspace));
-        assert_eq!(t.best_effort_timestamp, offset_of!(AVFrame, best_effort_timestamp));
-        assert_eq!(t.hw_frames_ctx, offset_of!(AVFrame, hw_frames_ctx));
-        assert_eq!(t.duration, offset_of!(AVFrame, duration));
-        // Iguales en FFmpeg 7.1, 8 y 9.
-        assert_eq!(offset_of!(AVFrame, linesize), 64);
-        assert_eq!(offset_of!(AVFrame, width), 104);
-        assert_eq!(offset_of!(AVFrame, height), 108);
-        assert_eq!(offset_of!(AVFrame, format), 116);
-        assert_eq!(offset_of!(AVFrame, pts), 136);
-        assert_eq!(offset_of!(AVCodecContext, time_base), 84);
-        assert_eq!(offset_of!(AVCodecContext, pkt_timebase), 92);
-        assert_eq!(offset_of!(AVCodecContext, framerate), 100);
-        assert_eq!(offset_of!(AVCodecContext, hw_device_ctx), 560);
-        assert_eq!(offset_of!(AVPacket, pts), 8);
-        assert_eq!(offset_of!(AVPacket, dts), 16);
-        assert_eq!(offset_of!(AVPacket, data), 24);
-        assert_eq!(offset_of!(AVPacket, size), 32);
-        assert_eq!(offset_of!(AVPacket, duration), 64);
-        assert_eq!(offset_of!(AVPacket, time_base), 96);
-        assert_eq!(offset_of!(AVHWDeviceContext, hwctx), 16);
-    }
-
-    #[test]
-    fn versiones_conocidas() {
-        assert_eq!(AVFrameOffsets::para_avutil(59), Some(AVFrameOffsets::AVUTIL_59));
-        assert_eq!(AVFrameOffsets::para_avutil(60), Some(AVFrameOffsets::AVUTIL_60));
-        assert_eq!(AVFrameOffsets::para_avutil(61), Some(AVFrameOffsets::AVUTIL_60));
-        assert_eq!(AVFrameOffsets::para_avutil(58), None);
-        assert_eq!(AVFrameOffsets::para_avutil(62), None);
-    }
-}
-
 // ---------------------------------------------------------------------------
 // AVCodecContext — bis inkl. `hw_device_ctx` transkribiert (View, siehe oben)
 // ---------------------------------------------------------------------------
@@ -850,4 +803,51 @@ pub struct Api {
     pub sws_get_context: FnSwsGetContext,
     pub sws_scale: FnSwsScale,
     pub sws_free_context: FnSwsFreeContext,
+}
+
+#[cfg(test)]
+mod pruebas_offsets {
+    use super::*;
+    use std::mem::offset_of;
+
+    /// La tabla de FFmpeg 7.1 tiene que coincidir con la estructura transcrita, y lo que el
+    /// decodificador lee directamente de la estructura tiene que estar donde dicen las
+    /// cabeceras de las tres versiones (medido con `offsetof`).
+    #[test]
+    fn la_tabla_de_7_1_es_la_de_la_estructura() {
+        let t = AVFrameOffsets::AVUTIL_59;
+        assert_eq!(t.color_range, offset_of!(AVFrame, color_range));
+        assert_eq!(t.color_primaries, offset_of!(AVFrame, color_primaries));
+        assert_eq!(t.color_trc, offset_of!(AVFrame, color_trc));
+        assert_eq!(t.colorspace, offset_of!(AVFrame, colorspace));
+        assert_eq!(t.best_effort_timestamp, offset_of!(AVFrame, best_effort_timestamp));
+        assert_eq!(t.hw_frames_ctx, offset_of!(AVFrame, hw_frames_ctx));
+        assert_eq!(t.duration, offset_of!(AVFrame, duration));
+        // Iguales en FFmpeg 7.1, 8 y 9.
+        assert_eq!(offset_of!(AVFrame, linesize), 64);
+        assert_eq!(offset_of!(AVFrame, width), 104);
+        assert_eq!(offset_of!(AVFrame, height), 108);
+        assert_eq!(offset_of!(AVFrame, format), 116);
+        assert_eq!(offset_of!(AVFrame, pts), 136);
+        assert_eq!(offset_of!(AVCodecContext, time_base), 84);
+        assert_eq!(offset_of!(AVCodecContext, pkt_timebase), 92);
+        assert_eq!(offset_of!(AVCodecContext, framerate), 100);
+        assert_eq!(offset_of!(AVCodecContext, hw_device_ctx), 560);
+        assert_eq!(offset_of!(AVPacket, pts), 8);
+        assert_eq!(offset_of!(AVPacket, dts), 16);
+        assert_eq!(offset_of!(AVPacket, data), 24);
+        assert_eq!(offset_of!(AVPacket, size), 32);
+        assert_eq!(offset_of!(AVPacket, duration), 64);
+        assert_eq!(offset_of!(AVPacket, time_base), 96);
+        assert_eq!(offset_of!(AVHWDeviceContext, hwctx), 16);
+    }
+
+    #[test]
+    fn versiones_conocidas() {
+        assert_eq!(AVFrameOffsets::para_avutil(59), Some(AVFrameOffsets::AVUTIL_59));
+        assert_eq!(AVFrameOffsets::para_avutil(60), Some(AVFrameOffsets::AVUTIL_60));
+        assert_eq!(AVFrameOffsets::para_avutil(61), Some(AVFrameOffsets::AVUTIL_60));
+        assert_eq!(AVFrameOffsets::para_avutil(58), None);
+        assert_eq!(AVFrameOffsets::para_avutil(62), None);
+    }
 }
