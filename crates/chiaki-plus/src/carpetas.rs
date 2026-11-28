@@ -3,6 +3,9 @@
 //! perfil). Si esa carpeta se llama «Grabaciones» (o «Recordings»), las demás van a su lado:
 //! `…\OBS\Grabaciones` → `…\OBS\TikTok`, `…\OBS\YouTube`, `…\OBS\Redes`. Si no, van dentro de
 //! ella. Sin perfil de OBS se usa `Vídeos` del usuario, que es lo que OBS trae de fábrica.
+//!
+//! Ninguna ruta es fija: todas salen del perfil activo de OBS, de lo que el usuario eligió en
+//! Ajustes o de la carpeta de videos del sistema.
 
 use std::path::{Path, PathBuf};
 
@@ -48,10 +51,29 @@ pub fn base_de(grabaciones: &Path) -> PathBuf {
     }
 }
 
+/// Donde van los clips: la carpeta que eligió el usuario en Ajustes (si eligió una) o la de
+/// grabación de OBS.
+pub fn clips(elegida: Option<&Path>) -> PathBuf {
+    elegida
+        .filter(|c| !c.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(grabaciones)
+}
+
+/// ¿Se puede guardar en `carpeta`? La crea si falta y prueba a escribir un archivo vacío (que
+/// borra). Falla con el disco desconectado o lleno, sin permiso, o si es un archivo.
+pub fn escribible(carpeta: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(carpeta)?;
+    let prueba = carpeta.join(format!(".axolot-prueba-{}", std::process::id()));
+    std::fs::write(&prueba, b"")?;
+    let _ = std::fs::remove_file(&prueba);
+    Ok(())
+}
+
 /// Linux: la carpeta de videos de `user-dirs.dirs` (la que cada idioma llama distinto, como
 /// «Vídeos»), si no `~/Videos`.
 #[cfg(not(windows))]
-fn videos_del_usuario() -> PathBuf {
+pub fn videos_del_usuario() -> PathBuf {
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
@@ -78,9 +100,28 @@ fn videos_de_user_dirs(texto: &str, home: &std::path::Path) -> Option<PathBuf> {
     (ruta.is_absolute() && ruta != home).then_some(ruta)
 }
 
+/// Windows: la carpeta Videos del usuario según el sistema (la misma que usa OBS de fábrica),
+/// aunque se haya movido a otro disco o la redirija OneDrive. Si falla, `%USERPROFILE%\Videos`.
 #[cfg(windows)]
-fn videos_del_usuario() -> PathBuf {
-    PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join("Videos")
+pub fn videos_del_usuario() -> PathBuf {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{FOLDERID_Videos, SHGetKnownFolderPath, KNOWN_FOLDER_FLAG};
+    // SAFETY: la cadena la reserva el shell y se libera con CoTaskMemFree tras copiarla.
+    let sistema = unsafe {
+        SHGetKnownFolderPath(&FOLDERID_Videos, KNOWN_FOLDER_FLAG(0), None)
+            .ok()
+            .and_then(|p| {
+                let s = p.to_string().ok();
+                CoTaskMemFree(Some(p.0 as *const _));
+                s
+            })
+    };
+    sistema
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("USERPROFILE").unwrap_or_default()).join("Videos")
+        })
 }
 
 #[cfg(test)]
@@ -97,22 +138,51 @@ mod tests {
         assert_eq!(videos_de_user_dirs("", &home), None);
     }
 
+    /// Raíz del disco de la carpeta temporal (`C:\` o `/`): las rutas de prueba se arman desde
+    /// ahí para valer en cualquier sistema.
+    fn raiz() -> PathBuf {
+        let t = std::env::temp_dir();
+        t.ancestors().last().unwrap_or(&t).to_path_buf()
+    }
+
     #[test]
     fn junto_a_grabaciones_o_dentro() {
+        let videos = raiz().join("Datos").join("Vídeos de prueba");
         assert_eq!(
-            base_de(crate::ruta(r"D:\Videos\OBS\Grabaciones").as_path()),
-            crate::ruta(r"D:\Videos\OBS").as_path()
+            base_de(&videos.join("OBS").join("Grabaciones")),
+            videos.join("OBS")
         );
-        assert_eq!(
-            base_de(crate::ruta(r"C:\Users\ana\Videos\Recordings").as_path()),
-            crate::ruta(r"C:\Users\ana\Videos").as_path()
-        );
-        assert_eq!(
-            base_de(crate::ruta(r"C:\Users\ana\Videos").as_path()),
-            crate::ruta(r"C:\Users\ana\Videos").as_path()
-        );
+        assert_eq!(base_de(&videos.join("Recordings")), videos);
+        assert_eq!(base_de(&videos), videos);
         // En la raíz de un disco no se sube más.
-        let raiz = if cfg!(windows) { r"E:\Grabaciones" } else { "/Grabaciones" };
-        assert_eq!(base_de(Path::new(raiz)), Path::new(raiz));
+        let en_raiz = raiz().join("Grabaciones");
+        assert_eq!(base_de(&en_raiz), en_raiz);
+    }
+
+    #[test]
+    fn carpeta_de_clips_elegida_o_de_obs() {
+        let elegida = std::env::temp_dir().join("Clips elegidos 🎮");
+        assert_eq!(clips(Some(&elegida)), elegida);
+        assert_eq!(clips(Some(Path::new(""))), clips(None));
+    }
+
+    #[test]
+    fn comprueba_si_se_puede_escribir() {
+        let dir = std::env::temp_dir().join(format!("axolot-escribible-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // La crea si falta (también con espacios y tildes).
+        let nueva = dir.join("sub carpeta ñ");
+        assert!(escribible(&nueva).is_ok());
+        assert_eq!(
+            std::fs::read_dir(&nueva).unwrap().count(),
+            0,
+            "no deja basura"
+        );
+        // Un archivo no sirve de carpeta.
+        let archivo = dir.join("archivo");
+        std::fs::write(&archivo, b"x").unwrap();
+        assert!(escribible(&archivo).is_err());
+        assert!(escribible(&archivo.join("dentro")).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

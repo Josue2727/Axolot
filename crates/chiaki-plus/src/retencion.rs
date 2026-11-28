@@ -24,25 +24,27 @@ pub fn apuntar(video: &Path) {
     let _ = writeln!(f, "{}", video.display());
 }
 
-/// ¿Es una partida completa (no clip, resumen ni vertical)?
-pub fn es_partida(p: &Path) -> bool {
+/// ¿Es una partida completa (no clip, resumen ni vertical)? Los clips se reconocen por la
+/// lista de Axolot y el prefijo del perfil de OBS, no por un nombre fijo.
+pub fn es_partida(p: &Path, clips: &crate::clips::Reconocer) -> bool {
     let nombre = p
         .file_name()
         .map(|n| n.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    let ext = p
-        .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
-        .unwrap_or_default();
-    matches!(ext.as_str(), "mp4" | "mkv" | "mov")
-        && !nombre.starts_with("clip")
+    crate::clips::es_video(p)
+        && !clips.es_clip(p)
         && !nombre.contains("resumen")
         && !nombre.contains("vertical")
         && !crate::comprimir::es_temporal(p)
 }
 
 /// Grabaciones apuntadas que existen, son partidas completas y tienen más de `dias`.
-pub fn caducadas(texto: &str, dias: u32, ahora: SystemTime) -> Vec<PathBuf> {
+pub fn caducadas(
+    texto: &str,
+    dias: u32,
+    ahora: SystemTime,
+    clips: &crate::clips::Reconocer,
+) -> Vec<PathBuf> {
     if dias == 0 {
         return Vec::new();
     }
@@ -52,7 +54,7 @@ pub fn caducadas(texto: &str, dias: u32, ahora: SystemTime) -> Vec<PathBuf> {
         .map(str::trim)
         .filter(|l| !l.is_empty())
         .map(PathBuf::from)
-        .filter(|p| es_partida(p))
+        .filter(|p| es_partida(p, clips))
         .filter(|p| {
             std::fs::metadata(p)
                 .and_then(|m| m.modified())
@@ -198,7 +200,12 @@ impl AnchoCompat for std::ffi::OsStr {
 /// Aplica la retención. Devuelve (cuántas, bytes) enviadas a la Papelera.
 pub fn aplicar(dias: u32) -> Result<(usize, u64), String> {
     let texto = std::fs::read_to_string(lista()).unwrap_or_default();
-    let viejas = caducadas(&texto, dias, SystemTime::now());
+    let viejas = caducadas(
+        &texto,
+        dias,
+        SystemTime::now(),
+        &crate::clips::Reconocer::ahora(),
+    );
     if viejas.is_empty() {
         return Ok((0, 0));
     }
@@ -216,13 +223,8 @@ pub fn aplicar(dias: u32) -> Result<(usize, u64), String> {
             .filter(|m| m.is_file()),
     );
     a_la_papelera(&rutas)?;
-    // La lista se queda con las que siguen existiendo.
-    let quedan: String = texto
-        .lines()
-        .filter(|l| Path::new(l.trim()).is_file())
-        .map(|l| format!("{}\n", l.trim()))
-        .collect();
-    let _ = std::fs::write(lista(), quedan);
+    // La lista se queda con las que siguen existiendo (y las de discos desconectados ahora).
+    let _ = std::fs::write(lista(), crate::clips::lista_sin_borrados(&texto));
     for v in &viejas {
         tracing::info!("plus: retention: moved to the Recycle Bin {}", v.display());
     }
@@ -245,27 +247,49 @@ mod tests {
 
     #[test]
     fn papelera_de_linux() {
-        assert_eq!(escapar_url("/home/j/Vídeos/AV1 x.mp4".as_bytes()), "/home/j/V%C3%ADdeos/AV1%20x.mp4");
-        assert_eq!(nombre_en_papelera(Path::new("AV1_x.mp4"), 1), PathBuf::from("AV1_x.mp4"));
-        assert_eq!(nombre_en_papelera(Path::new("AV1_x.mp4"), 2), PathBuf::from("AV1_x.2.mp4"));
+        assert_eq!(
+            escapar_url("/home/ana/Vídeos/partida 1.mkv".as_bytes()),
+            "/home/ana/V%C3%ADdeos/partida%201.mkv"
+        );
+        assert_eq!(
+            nombre_en_papelera(Path::new("partida_1.mkv"), 1),
+            PathBuf::from("partida_1.mkv")
+        );
+        assert_eq!(
+            nombre_en_papelera(Path::new("partida_1.mkv"), 2),
+            PathBuf::from("partida_1.2.mkv")
+        );
         assert_eq!(nombre_en_papelera(Path::new("sin"), 3), PathBuf::from("sin.3"));
     }
 
     #[test]
     fn solo_partidas_completas() {
-        assert!(es_partida(crate::ruta(r"D:\V\AV1_2026-11-22_20-00-00.mp4").as_path()));
-        assert!(!es_partida(crate::ruta(r"D:\V\Clip AV1_2026-11-22_20-00-00.mp4").as_path()));
-        assert!(!es_partida(crate::ruta(r"D:\V\AV1_x resumen.mp4").as_path()));
-        assert!(!es_partida(crate::ruta(r"D:\T\Clip AV1_x vertical.mp4").as_path()));
-        assert!(!es_partida(crate::ruta(r"D:\V\AV1_x marcas.txt").as_path()));
+        let v = std::env::temp_dir().join("Vídeos");
+        let clips = crate::clips::Reconocer::con("Replay", "");
+        // Formato de fábrica de OBS, en cualquier contenedor.
+        assert!(es_partida(&v.join("2026-11-22 20-00-00.mkv"), &clips));
+        assert!(es_partida(&v.join("2026-11-22 20-00-00.mp4"), &clips));
+        assert!(!es_partida(
+            &v.join("Replay 2026-11-22 20-00-00.mp4"),
+            &clips
+        ));
+        assert!(!es_partida(
+            &v.join("2026-11-22 20-00-00 resumen.mp4"),
+            &clips
+        ));
+        assert!(!es_partida(&v.join("Replay x vertical.mp4"), &clips));
+        assert!(!es_partida(
+            &v.join("2026-11-22 20-00-00 marcas.txt"),
+            &clips
+        ));
     }
 
     #[test]
     fn caducan_solo_las_viejas_apuntadas() {
         let dir = std::env::temp_dir().join(format!("chiaki-retencion-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let vieja = dir.join("AV1_vieja.mp4");
-        let clip = dir.join("Clip AV1_vieja.mp4");
+        let vieja = dir.join("2026-01-02 10-00-00.mkv");
+        let clip = dir.join("Replay 2026-01-02 10-05-00.mkv");
         std::fs::write(&vieja, b"x").unwrap();
         std::fs::write(&clip, b"x").unwrap();
         let texto = format!(
@@ -275,9 +299,16 @@ mod tests {
             dir.join("no-existe.mp4").display()
         );
         let en_40_dias = SystemTime::now() + Duration::from_secs(40 * 86_400);
-        assert_eq!(caducadas(&texto, 30, en_40_dias), vec![vieja.clone()]);
-        assert!(caducadas(&texto, 30, SystemTime::now()).is_empty());
-        assert!(caducadas(&texto, 0, en_40_dias).is_empty());
+        let c = crate::clips::Reconocer::con("Replay", "");
+        assert_eq!(caducadas(&texto, 30, en_40_dias, &c), vec![vieja.clone()]);
+        assert!(caducadas(&texto, 30, SystemTime::now(), &c).is_empty());
+        assert!(caducadas(&texto, 0, en_40_dias, &c).is_empty());
+        // Un clip que Axolot apuntó, aunque no lleve el prefijo, tampoco se borra.
+        let renombrado = dir.join("Astro Bot 2026-01-02 10-06-00.mkv");
+        std::fs::write(&renombrado, b"x").unwrap();
+        let c = crate::clips::Reconocer::con("Replay", &format!("{}\n", renombrado.display()));
+        let t = format!("{}\n", renombrado.display());
+        assert!(caducadas(&t, 30, en_40_dias, &c).is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 }

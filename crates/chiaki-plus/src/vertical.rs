@@ -7,8 +7,9 @@
 //! - YouTube (16:9): subido a 2560×1440, porque YouTube da más calidad a los videos 1440p que
 //!   a los 1080p.
 //!
-//! Al ampliar se enfoca con CAS (la misma nitidez AMD del visor). Usa el ffmpeg que ya hay en
-//! el equipo (ShareX) y el codificador H.264 de la Radeon (AMF); si falla, libx264.
+//! Al ampliar se enfoca con CAS (la misma nitidez AMD del visor). Usa el ffmpeg que haya en
+//! el equipo (ver [`ffmpeg`]) y el codificador H.264 de la GPU en uso (ver
+//! [`crate::codificador`]); si falla, libx264.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -76,10 +77,17 @@ impl Audio {
 
 #[cfg(windows)]
 const FFMPEG: &str = "ffmpeg.exe";
+/// Error (en inglés, para el registro) cuando no hay ffmpeg.
+#[cfg(windows)]
+pub const NO_HAY_FFMPEG: &str =
+    "ffmpeg not found (put it next to axolot.exe or in the PATH; for example 'winget install Gyan.FFmpeg')";
 #[cfg(not(windows))]
 const FFMPEG: &str = "ffmpeg";
+/// Error (en inglés, para el registro) cuando no hay ffmpeg.
+#[cfg(not(windows))]
+pub const NO_HAY_FFMPEG: &str = "ffmpeg not found (install it from your distribution)";
 
-/// ffmpeg del PATH o el que traen ShareX / File Converter.
+/// ffmpeg junto al exe, en el PATH o donde lo dejan instaladores conocidos.
 pub fn ffmpeg() -> Option<PathBuf> {
     // Junto al exe primero (la versión portátil puede traerlo), luego el PATH y programas
     // conocidos que lo instalan.
@@ -95,15 +103,43 @@ pub fn ffmpeg() -> Option<PathBuf> {
             .map(|d| d.join(FFMPEG))
             .find(|f| f.is_file())
     });
-    en_path.or_else(|| {
-        [
-            r"C:\Program Files\ShareX\ffmpeg.exe",
-            r"C:\Program Files\File Converter\ffmpeg.exe",
-        ]
-        .into_iter()
-        .map(PathBuf::from)
-        .find(|p| p.is_file())
-    })
+    en_path.or_else(|| conocidos().into_iter().find(|p| p.is_file()))
+}
+
+/// Windows: sitios donde lo dejan programas e instaladores conocidos, armados con las
+/// carpetas del sistema (no siempre están en `C:`): ShareX, File Converter, los enlaces de
+/// winget (si Axolot se abrió antes de instalarlo, su PATH aún no los ve), Scoop y Chocolatey.
+#[cfg(windows)]
+fn conocidos() -> Vec<PathBuf> {
+    let var = |n: &str| std::env::var_os(n).map(PathBuf::from);
+    let mut v = Vec::new();
+    for programas in ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"] {
+        if let Some(p) = var(programas) {
+            v.push(p.join("ShareX").join(FFMPEG));
+            v.push(p.join("File Converter").join(FFMPEG));
+        }
+    }
+    if let Some(l) = var("LOCALAPPDATA") {
+        v.push(
+            l.join("Microsoft")
+                .join("WinGet")
+                .join("Links")
+                .join(FFMPEG),
+        );
+    }
+    if let Some(u) = var("USERPROFILE") {
+        v.push(u.join("scoop").join("shims").join(FFMPEG));
+    }
+    if let Some(d) = var("ProgramData") {
+        v.push(d.join("chocolatey").join("bin").join(FFMPEG));
+    }
+    v
+}
+
+/// Linux: el del PATH basta (paquete de la distribución o del Flatpak).
+#[cfg(not(windows))]
+fn conocidos() -> Vec<PathBuf> {
+    Vec::new()
 }
 
 /// Grafo de filtros de video; la salida se llama `[v]`.
@@ -415,9 +451,7 @@ fn convertir_en(
     subtitulos: Option<&Path>,
     carpeta: &Path,
 ) -> Result<PathBuf, String> {
-    let ff = ffmpeg().ok_or(
-        "ffmpeg not found (it comes with ShareX, or install it with 'winget install Gyan.FFmpeg')",
-    )?;
+    let ff = ffmpeg().ok_or(NO_HAY_FFMPEG)?;
     if !entrada.is_file() {
         return Err(format!("{} does not exist", entrada.display()));
     }
@@ -457,7 +491,7 @@ fn convertir_en(
                     .unwrap_or("ffmpeg failed")
                     .to_owned();
                 if !en_silencio && hardware {
-                    eprintln!("(the Radeon encoder failed; retrying with libx264)");
+                    eprintln!("(the hardware encoder failed; retrying with libx264)");
                 }
             }
             Err(e) => return Err(format!("could not run ffmpeg: {e}")),
@@ -521,9 +555,12 @@ mod tests {
 
     #[test]
     fn argumentos_completos() {
-        let ent = &crate::ruta(r"D:\v\Clip AV1_1.mp4");
-        let sal = salida_para(ent, crate::ruta(r"D:\t").as_path());
-        assert_eq!(sal, crate::ruta(r"D:\t\Clip AV1_1 vertical.mp4").as_path());
+        let dir = std::env::temp_dir();
+        let ent = &dir.join("v").join("Replay 1.mkv");
+        let tiktok = dir.join("t");
+        let sal = salida_para(ent, &tiktok);
+        // Las versiones para redes son siempre MP4, venga el clip en el contenedor que venga.
+        assert_eq!(sal, tiktok.join("Replay 1 vertical.mp4"));
         let hw = texto(&argumentos(
             ent,
             &sal,
@@ -577,12 +614,11 @@ mod tests {
 
     #[test]
     fn version_para_youtube() {
-        let ent = &crate::ruta(r"D:\v\Clip AV1_1 (reacción).mp4");
-        let sal = salida_de(ent, crate::ruta(r"D:\YouTube").as_path(), Destino::Youtube.sufijo());
-        assert_eq!(
-            sal,
-            crate::ruta(r"D:\YouTube\Clip AV1_1 (reacción) youtube.mp4").as_path()
-        );
+        let dir = std::env::temp_dir();
+        let ent = &dir.join("v").join("Replay 1 (reacción).mp4");
+        let yt = dir.join("YouTube");
+        let sal = salida_de(ent, &yt, Destino::Youtube.sufijo());
+        assert_eq!(sal, yt.join("Replay 1 (reacción) youtube.mp4"));
         let hw = texto(&argumentos_para(
             ent,
             &sal,
