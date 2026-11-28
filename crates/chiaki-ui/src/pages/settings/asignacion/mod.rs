@@ -25,7 +25,6 @@ mod vista;
 
 pub(crate) use dibujo::cargar as cargar_svg;
 
-use std::sync::Mutex;
 use std::time::Instant;
 
 use chiaki_i18n::t;
@@ -36,30 +35,6 @@ use crate::app::AppShell;
 use crate::backend::Backend;
 
 use estado::{Efectos, Entrada, Foco, Mapa, Nombrando, Pantalla, Paso, Sel};
-
-/// Hasta cuándo dura la captura en curso (para [`captura_activa`]).
-static CAPTURA_HASTA: Mutex<Option<Instant>> = Mutex::new(None);
-
-/// La pantalla está esperando una entrada: lo que se apriete en el mando es para ella. La
-/// navegación con el mando no debería hacer nada mientras tanto (tampoco cambiar de sección).
-/// Se apaga sola al acabarse la cuenta, aunque la pantalla no se vuelva a dibujar.
-// La consulta la navegación con el mando del shell (cuando la hay).
-#[allow(dead_code)]
-pub fn captura_activa() -> bool {
-    CAPTURA_HASTA
-        .lock()
-        .map(|g| g.is_some_and(|t| Instant::now() < t))
-        .unwrap_or(false)
-}
-
-fn marcar_captura(p: Option<&Pantalla>) {
-    let hasta = p
-        .and_then(|p| p.captura.as_ref())
-        .map(|c| c.desde + estado::CUENTA);
-    if let Ok(mut g) = CAPTURA_HASTA.lock() {
-        *g = hasta;
-    }
-}
 
 pub(crate) struct AsignacionUi {
     pantalla: Option<Pantalla>,
@@ -147,7 +122,6 @@ fn cerrar(backend: &Backend, ui: &mut AsignacionUi) {
             backend.controllers().vibrar(id, 0, 0, 0);
         }
     }
-    marcar_captura(None);
 }
 
 /// Guarda lo que pidan los efectos y lo pone en uso.
@@ -206,7 +180,6 @@ fn aplicar(ef: Efectos, backend: &Backend, ui: &mut AsignacionUi) {
                 .set_mapas(crate::backend::controllers::mapas_desde_ajustes(&s));
         }
     }
-    marcar_captura(ui.pantalla.as_ref());
 }
 
 /// El teclado va a `keymap/*` como siempre (vacío = sin tecla), con los mismos nombres que la
@@ -680,7 +653,9 @@ fn cuadro(backend: &Backend, ui: &mut AsignacionUi, ventana_activa: bool) {
     }
 }
 
-/// Si la pantalla está abierta.
+/// Si la pantalla está abierta. Mientras lo está, el mando es para ella (se mueve por su
+/// cuenta y captura lo que se apriete): la navegación del shell con el mando no debería hacer
+/// nada, tampoco cambiar de sección.
 pub(crate) fn abierta(cx: &App) -> bool {
     cx.try_global::<AsignacionUi>()
         .is_some_and(|u| u.pantalla.is_some())
