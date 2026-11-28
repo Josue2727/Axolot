@@ -39,6 +39,8 @@ pub(crate) mod xbox;
 mod opciones;
 // Extra (rediseño): las pestañas, lo básico de cada una, los modos de Stream y Cuentas.
 pub(crate) mod pestanas;
+// Extra (rediseño): Apariencia › Personalizar (vista previa, temas, fondo, orden de Inicio).
+mod personalizar;
 
 use gpui::{
     div, px, App, Context, ElementId, FocusHandle, Global, IntoElement, InteractiveElement as _,
