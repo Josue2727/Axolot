@@ -273,10 +273,12 @@ struct Estado {
 impl Estado {
     fn avisar(&self, texto: impl Into<String>, error: bool) {
         let texto = texto.into();
+        // El aviso va en el idioma del usuario; el log, en inglés.
+        let log = chiaki_i18n::al_ingles(&texto);
         if error {
-            tracing::warn!("plus: {texto}");
+            tracing::warn!("plus: {log}");
         } else {
-            tracing::info!("plus: {texto}");
+            tracing::info!("plus: {log}");
         }
         let _ = self.avisar.send(Aviso { texto, error });
     }
