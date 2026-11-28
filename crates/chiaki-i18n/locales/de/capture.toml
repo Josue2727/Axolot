@@ -199,3 +199,7 @@ desconecto = "Die PS5 hat den Controller getrennt: Drück eine Taste, um ihn neu
 login = "Die PS5 hat den Controller nicht akzeptiert ({detalle}). Stell sicher, dass kein anderes Remote Play offen ist (Handy, PS-WRAP) und die PS5 nicht gerade einen Benutzer auswählt. Drück eine Taste, um es erneut zu versuchen"
 corte = "Die Controller-Verbindung ist abgebrochen ({razon}). Drück eine Taste, um ihn neu zu verbinden"
 corte_detalle = "Die Controller-Verbindung ist abgebrochen ({razon}): {detalle}. Drück eine Taste, um ihn neu zu verbinden"
+
+[capture.linux]
+pie = "↑↓ wählen · ←→ anpassen · Enter auswählen · Esc schließen · Tab: Menü"
+ayuda = "Tab: Menü · F9 Clip · F2 Farben · F4 Statistiken · F5 Schärfe · F11 Vollbild · M stumm · + − Lautstärke · Strg+Q beenden"

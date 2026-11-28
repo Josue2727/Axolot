@@ -266,18 +266,21 @@ pub(crate) fn sections(
         |v, s| s.set_plus_vertical_audio(v.to_string()),
     ));
 
-    let solo_win_plus_capturadora = grabacion.filas(); // Extra (Linux): ver Section::solo_windows
     grabacion.push(action_row(
         "plus-capturadora",
         t!("settings.extras.capture_card"),
-        Some(t!("settings.extras.capture_card_desc")),
+        // El visor de Linux tiene menos funciones: su descripción no promete las que faltan.
+        Some(if cfg!(windows) {
+            t!("settings.extras.capture_card_desc")
+        } else {
+            t!("settings.extras.capture_card_desc_linux")
+        }),
         "capturadora hdmi cable captura usb ms2130 capture card viewer visor",
         true,
         t!("settings.extras.open"),
         false,
         abrir_capturadora,
     ));
-    grabacion.solo_windows(solo_win_plus_capturadora);
 
     grabacion.push(toggle_row(
         "plus-subtitulos",
@@ -566,7 +569,9 @@ pub(crate) fn sections(
     super::opciones::clips(shell, &mut grabacion);
     let inicio = super::opciones::inicio(shell);
     let mut visor = super::opciones::visor(shell);
-    visor.solo_windows(0); // Extra (Linux): todavía no hay visor de capturadora
+    // Extra (Linux): el visor de Linux todavía no tiene estas opciones (siempre encima, escalado
+    // entero, formato de la captura de F12).
+    visor.solo_windows(0);
     // Extra: Xbox Remote Play (en pruebas).
     vec![
         inicio,

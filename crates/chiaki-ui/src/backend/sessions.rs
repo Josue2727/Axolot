@@ -73,7 +73,7 @@ use std::collections::VecDeque;
 
 use chiaki_core::audio::AudioHeader;
 use chiaki_core::controller::ControllerState;
-use chiaki_core::discovery::DiscoveryHostState;
+use chiaki_core::discovery::{DiscoveryHost, DiscoveryHostState};
 use chiaki_core::error::ChiakiResult;
 use chiaki_core::regist::{Regist, RegistEvent, RegistInfo};
 use chiaki_core::session::{ConnectInfo, Session, SessionCallbacks, SessionEvent, VideoFrame};
@@ -973,13 +973,21 @@ impl SessionManager {
     /// Startet eine Session (blocking — von `start_session` in einem Thread
     /// gerufen): Session-Threads + Media-Thread laufen im Hintergrund; Events
     /// kommen über den UiEvent-Stream.
-    pub fn connect(&self, request: ConnectRequest) -> ChiakiResult<ActiveSession> {
+    pub fn connect(&self, mut request: ConnectRequest) -> ChiakiResult<ActiveSession> {
         self.stop_current();
 
         // Wake vor Session-Start (C++ connectToHost-Standby-Zweig): meldet
         // Discovery den Host im Standby, wird er aufgeweckt und auf Ready
         // gewartet, bevor die Session-Anfrage losläuft.
-        self.wake_before_session(&request);
+        // Extra (chiaki-ng #913): si la consola despertó con otra IP, se conecta a la nueva.
+        if let Some(nueva) = self.wake_before_session(&request) {
+            tracing::info!(
+                "Console address changed: {} -> {} (same console, new address after waking)",
+                request.host,
+                nueva,
+            );
+            request.host = nueva;
+        }
 
         let session_id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let settings = lock(self.settings.lock());
@@ -1347,7 +1355,11 @@ impl SessionManager {
     /// Läuft auf dem Connect-Thread (non-blocking für die UI); Abbruch während
     /// der Wartephase ist wie der blockierende DNS-Teil von `Session::new`
     /// nicht vorgesehen — das Stop-Flag existiert erst nach dem `Session::new`.
-    fn wake_before_session(&self, request: &ConnectRequest) {
+    ///
+    /// Extra (chiaki-ng #913): la consola se reconoce por su MAC y su tipo
+    /// ([`consola_en_discovery`]), no por su dirección: al despertar del reposo
+    /// puede recibir otra IP por DHCP. Devuelve la dirección nueva si cambió.
+    fn wake_before_session(&self, request: &ConnectRequest) -> Option<String> {
         const WAKEUP_WAIT: Duration = Duration::from_secs(WAKEUP_WAIT_SECONDS);
         // chiaki-ng e5f4491d/cc40aea1: el wakeup es un solo paquete UDP; se reenvía
         // a la consola que se espera cada segundo hasta que despierte.
@@ -1355,58 +1367,56 @@ impl SessionManager {
         // Nur registrierte Hosts tragen einen gültigen Regist-Key — ohne ihn
         // gibt es kein Wakeup-Credential (wake() würde InvalidData liefern).
         if request.regist_key == [0; 16] {
-            return;
+            return None;
         }
-        let state = self
-            .discovery
-            .hosts()
-            .into_iter()
-            .find(|h| h.host_addr == request.host)
-            .map(|h| h.state);
-        if state != Some(DiscoveryHostState::Standby) {
-            return;
+        // Die neue Adresse, falls sie sich geändert hat.
+        let nueva = |h: DiscoveryHost| (h.host_addr != request.host).then_some(h.host_addr);
+        let consola = consola_en_discovery(self.discovery.hosts(), request)?;
+        match consola.state {
+            // Ya despierta (quizá con otra IP desde que se eligió).
+            DiscoveryHostState::Ready => return nueva(consola),
+            DiscoveryHostState::Standby => {}
+            _ => return None,
         }
+        // El wakeup va a la dirección donde la consola está ahora.
+        let mut destino = consola.host_addr;
         tracing::info!(
             "Console {} is in standby — waking it before session start (waiting up to {} s)",
-            request.host,
+            destino,
             WAKEUP_WAIT.as_secs(),
         );
-        if let Err(err) = self.discovery.wake(&request.host, &request.regist_key, request.ps5) {
+        if let Err(err) = self.discovery.wake(&destino, &request.regist_key, request.ps5) {
             tracing::warn!("Wakeup before session start failed: {err} — trying anyway");
-            return;
+            return None;
         }
         let started = std::time::Instant::now();
         let mut last_wakeup = started;
         loop {
-            let state = self
-                .discovery
-                .hosts()
-                .into_iter()
-                .find(|h| h.host_addr == request.host)
-                .map(|h| h.state);
-            match state {
-                Some(DiscoveryHostState::Ready) => {
+            match consola_en_discovery(self.discovery.hosts(), request) {
+                Some(h) if h.state == DiscoveryHostState::Ready => {
                     tracing::info!(
                         "Console {} is ready (after {} ms) — starting session",
-                        request.host,
+                        h.host_addr,
                         started.elapsed().as_millis(),
                     );
-                    return;
+                    return nueva(h);
                 }
+                // Sigue en reposo: los reenvíos van a su dirección de ahora.
+                Some(h) => destino = h.host_addr,
                 // Host aus der Discovery-Liste gefallen (weckt gerade auf) →
                 // weiter warten, das Ready-Paket kommt nach dem Wakeup.
-                _ => {}
+                None => {}
             }
             if started.elapsed() >= WAKEUP_WAIT {
                 tracing::info!(
                     "Wakeup not confirmed — trying to connect to {} anyway",
                     request.host,
                 );
-                return;
+                return None;
             }
             if last_wakeup.elapsed() >= WAKEUP_RESEND {
                 last_wakeup = std::time::Instant::now();
-                if let Err(err) = self.discovery.wake(&request.host, &request.regist_key, request.ps5) {
+                if let Err(err) = self.discovery.wake(&destino, &request.regist_key, request.ps5) {
                     tracing::warn!("Resending wakeup failed: {err}");
                 }
             }
@@ -2869,10 +2879,97 @@ pub fn haptics_rumble_fallback(
     chiaki_input::rumble::haptics_rumble(buf, mul, div)
 }
 
+/// Extra (chiaki-ng #913): la consola de `request` en la lista de discovery. Una registrada
+/// se reconoce por su MAC (el `host-id` de discovery) y su tipo (PS4/PS5), no por su
+/// dirección: al despertar del reposo puede recibir otra IP por DHCP. Las demás, por su
+/// dirección. Si sale dos veces (la dirección vieja aún en la lista y la nueva), gana la que
+/// está lista.
+pub(crate) fn consola_en_discovery(
+    hosts: Vec<DiscoveryHost>,
+    request: &ConnectRequest,
+) -> Option<DiscoveryHost> {
+    let es_ella = |h: &DiscoveryHost| match &request.host_id {
+        HostId::Registered { mac } => {
+            h.is_ps5() == request.ps5
+                && crate::pages::home::mac_from_host_id(h.host_id.as_deref().unwrap_or(""))
+                    .as_ref()
+                    == Some(mac)
+        }
+        _ => h.host_addr == request.host,
+    };
+    hosts
+        .into_iter()
+        .filter(es_ella)
+        .max_by_key(|h| h.state == DiscoveryHostState::Ready)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::backend::tests::test_settings;
+
+    /// Extra (chiaki-ng #913): una consola en la lista de discovery.
+    fn visto(addr: &str, mac: &str, ps5: bool, state: DiscoveryHostState) -> DiscoveryHost {
+        DiscoveryHost {
+            state,
+            host_addr: addr.to_owned(),
+            host_id: Some(mac.to_owned()),
+            device_discovery_protocol_version: Some(
+                if ps5 {
+                    chiaki_core::discovery::DISCOVERY_PROTOCOL_VERSION_PS5
+                } else {
+                    chiaki_core::discovery::DISCOVERY_PROTOCOL_VERSION_PS4
+                }
+                .to_owned(),
+            ),
+            ..Default::default()
+        }
+    }
+
+    fn registrada(addr: &str) -> ConnectRequest {
+        let host = RegisteredHost {
+            target: chiaki_settings::hosts::Target::Ps5One,
+            server_mac: chiaki_settings::hosts::HostMac::new([0xAA, 0xBB, 0xCC, 0x11, 0x22, 0x33]),
+            rp_regist_key: [7u8; 16],
+            ..Default::default()
+        };
+        ConnectRequest::from_registered(&host, addr.to_owned(), LinkQuality::Local)
+    }
+
+    #[test]
+    fn la_consola_se_reconoce_por_su_mac_aunque_cambie_de_ip() {
+        use DiscoveryHostState::{Ready, Standby};
+        let req = registrada("192.168.1.20");
+        // Despertó con otra IP: se encuentra igual, en su dirección nueva.
+        let hosts = vec![
+            visto("192.168.1.99", "001122334455", true, Ready),
+            visto("192.168.1.31", "AABBCC112233", true, Ready),
+        ];
+        assert_eq!(consola_en_discovery(hosts, &req).unwrap().host_addr, "192.168.1.31");
+        // La dirección vieja sigue en la lista (en reposo) y la nueva ya está lista: la lista.
+        let hosts = vec![
+            visto("192.168.1.31", "AABBCC112233", true, Ready),
+            visto("192.168.1.20", "AABBCC112233", true, Standby),
+        ];
+        let h = consola_en_discovery(hosts, &req).unwrap();
+        assert_eq!((h.host_addr.as_str(), h.state), ("192.168.1.31", Ready));
+        // Misma MAC pero otro tipo de consola (PS4): no es ella.
+        let hosts = vec![visto("192.168.1.31", "AABBCC112233", false, Ready)];
+        assert!(consola_en_discovery(hosts, &req).is_none());
+        // Otra consola en la dirección vieja: no es ella.
+        let hosts = vec![visto("192.168.1.20", "001122334455", true, Ready)];
+        assert!(consola_en_discovery(hosts, &req).is_none());
+    }
+
+    #[test]
+    fn sin_registro_se_reconoce_por_la_direccion() {
+        let req = ConnectRequest::from_address("192.168.1.20".into(), true, LinkQuality::Local);
+        let hosts = vec![
+            visto("192.168.1.31", "AABBCC112233", true, DiscoveryHostState::Ready),
+            visto("192.168.1.20", "001122334455", true, DiscoveryHostState::Standby),
+        ];
+        assert_eq!(consola_en_discovery(hosts, &req).unwrap().host_addr, "192.168.1.20");
+    }
 
     #[test]
     fn connect_request_from_registered_uebernimmt_keys() {
