@@ -69,10 +69,26 @@ propio de los paquetes ya lo incluye (`packaging/linux/ffmpeg.sh`).
 El MJPEG empieza con colores BT.601 de rango completo (es JPEG); YUYV y NV12, con BT.709
 limitado. F2 cambia entre los cuatro, como en Windows.
 
+## Audio
+
+Una capturadora HDMI USB es también una tarjeta de sonido. Se encuentra por el mismo aparato USB
+que el video (`/sys/class/video4linux/videoN/device/../*/sound/cardM`), no por el nombre, y se
+abre con cpal, igual que el audio de Remote Play. Con `--audio <nombre>` se elige otra entrada.
+
+Lo que entra va a una cola corta (20 ms antes de sonar, 60 ms de tope) y la salida
+predeterminada la vacía; si la cola pasa del tope se tira lo más viejo, para que el sonido no
+se vaya atrasando respecto a la imagen. Entrada y salida van a la misma frecuencia (48 kHz
+cuando la capturadora la da), así que no hay remuestreo. M silencia y + y − cambian el volumen,
+con la misma curva que en Windows.
+
+Con PipeWire, cpal entra por su puente de ALSA. Si PipeWire tiene tomada la tarjeta de la
+capturadora (por ejemplo, porque es la entrada elegida en los ajustes de sonido), abrirla
+directamente puede dar «ocupado»: en ese caso sirve `--audio pipewire`.
+
 ## Qué hay y qué no
 
-Hecho en Linux: video (YUYV, NV12, MJPEG), avisos de señal, estadísticas (F4), colores (F2),
-pantalla completa (F11), y lo que digan las fases siguientes de este documento.
+Hecho en Linux: video (YUYV, NV12, MJPEG), audio con volumen y silencio, avisos de señal,
+estadísticas (F4), colores (F2) y pantalla completa (F11).
 
 Solo en Windows, por ahora:
 

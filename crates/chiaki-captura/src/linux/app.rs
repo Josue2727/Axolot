@@ -33,6 +33,8 @@ pub struct Opciones {
     pub ventana: bool,
     /// Ruta (`/dev/video2`) o parte del nombre de la capturadora si hay varias.
     pub dispositivo: Option<String>,
+    /// Entrada de audio a usar (parte de su nombre en ALSA) en vez de la de la capturadora.
+    pub audio: Option<String>,
 }
 
 /// Lo que pasó en la sesión, para el log.
@@ -67,6 +69,15 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         std::thread::Builder::new()
             .name("captura-video".into())
             .spawn(move || super::hilo_video(&comp, dispositivo.as_deref()))
+            .map_err(|e| e.to_string())?
+    };
+
+    let audio = {
+        let comp = Arc::clone(&comp);
+        let preferida = op.audio.clone();
+        std::thread::Builder::new()
+            .name("captura-audio".into())
+            .spawn(move || super::audio::hilo_audio(&comp, preferida.as_deref()))
             .map_err(|e| e.to_string())?
     };
 
@@ -109,6 +120,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
 
     comp.parar.store(true, Ordering::Relaxed);
     let _ = video.join();
+    let _ = audio.join();
     let mut informe = bloquear(&informe).clone();
     informe.capturados = comp.capturados.load(Ordering::Relaxed);
     informe.segundos = inicio.elapsed().as_secs_f64();
@@ -155,6 +167,15 @@ fn color_para_gpu(m: Matriz, r: Rango, nitidez: f32) -> gpui::SurfaceColor {
         ],
         extra: [0.0, nitidez, kr, kb],
         adjust: [0.0, 1.0, 1.0, 1.0],
+    }
+}
+
+/// Sube o baja el volumen un 5 %, entre 0 y 100 (el mismo paso que en Windows).
+fn cambiar_volumen(actual: u32, subir: bool) -> u32 {
+    if subir {
+        (actual + 5).min(100)
+    } else {
+        actual.saturating_sub(5)
     }
 }
 
@@ -225,6 +246,21 @@ impl Visor {
                 ));
             }
             "f4" => self.estadisticas = !self.estadisticas,
+            "m" if !k.modifiers.control && !k.modifiers.alt => {
+                let silencio = !self.comp.silencio.load(Ordering::Relaxed);
+                self.comp.silencio.store(silencio, Ordering::Relaxed);
+                self.avisar(if silencio {
+                    t!("capture.aviso.audio_silenciado")
+                } else {
+                    t!("capture.aviso.audio_activado")
+                });
+            }
+            "+" | "=" | "-" => {
+                let actual = self.comp.volumen.load(Ordering::Relaxed);
+                let nuevo = cambiar_volumen(actual, k.key != "-");
+                self.comp.volumen.store(nuevo, Ordering::Relaxed);
+                self.avisar(t!("capture.aviso.volumen", n = nuevo));
+            }
             "q" | "w" if k.modifiers.control => cx.quit(),
             _ => return,
         }
