@@ -1897,6 +1897,35 @@ impl Settings {
         Ok(())
     }
 
+    /// Extra: prepara `profiles/<destino>.ini` para un perfil nuevo y lo suma a la lista de
+    /// perfiles. Con `copiar`, lleva los ajustes de este perfil (video, audio, controles,
+    /// tema…) sin lo que es de la persona: la cuenta de PSN, las consolas (registradas,
+    /// ocultas y manuales), la lista de perfiles y lo reciente de Inicio. Sin `copiar`, empieza
+    /// de cero (también si quedó un archivo de un perfil borrado con ese nombre). Escribe el
+    /// archivo del perfil nuevo; la lista se guarda con el próximo `save()`.
+    pub fn plus_crear_perfil(&mut self, destino: &str, copiar: bool) -> Result<()> {
+        let path = self.profile_file(destino);
+        let nuevo = if copiar {
+            IniStore::from_entries(
+                self.store
+                    .entries()
+                    .iter()
+                    .filter(|(k, _)| !es_personal(k))
+                    .cloned()
+                    .collect(),
+            )
+        } else {
+            IniStore::new()
+        };
+        std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
+        std::fs::write(&path, nuevo.to_ini_string())?;
+        if !self.profiles.iter().any(|p| p == destino) {
+            self.profiles.push(destino.to_owned());
+            self.save_profiles();
+        }
+        Ok(())
+    }
+
     // ------------------------------------------------------------------
     // Placebo (placebo_render_params.ini, Sektion placebo_settings)
     // ------------------------------------------------------------------
@@ -2428,6 +2457,34 @@ impl Settings {
         }
         self.placebo.remove("placebo_settings/frame_mixer");
     }
+}
+
+/// Extra: ¿la clave `k` es de la persona (cuenta, consolas, perfiles, lo reciente)? No se copia
+/// a un perfil nuevo (ver [`Settings::plus_crear_perfil`]).
+fn es_personal(k: &str) -> bool {
+    const PREFIJOS: [&str; 5] = [
+        "registered_hosts/",
+        "hidden_hosts/",
+        "manual_hosts/",
+        "profiles/",
+        "settings/psn_",
+    ];
+    const CLAVES: [&str; 13] = [
+        "settings/current_profile",
+        "settings/profile_name",
+        "settings/this_profile",
+        "plus/perfiles",
+        "plus/perfil_activo",
+        "plus/preguntar_perfil",
+        "plus/recientes",
+        "plus/ultima_id",
+        "plus/ultima_nombre",
+        "plus/ultima_hora",
+        "plus/inicio_orden",
+        "plus/inicio_principal",
+        "plus/fondo_propio",
+    ];
+    PREFIJOS.iter().any(|p| k.starts_with(p)) || CLAVES.contains(&k)
 }
 
 fn with_ini_suffix(filepath: &Path) -> PathBuf {
