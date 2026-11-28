@@ -207,15 +207,6 @@ impl Settings {
             })
             .collect()
     }
-
-    /// `keymap/<nombre>` = `tecla` (nombre de Qt; vacío = sin tecla).
-    pub fn set_keymap_por_nombre(&mut self, nombre: &str, tecla: &str) {
-        if nombre.is_empty() || nombre.contains('/') {
-            return;
-        }
-        self.store
-            .set_value(&format!("keymap/{nombre}"), Value::Str(tecla.to_owned()));
-    }
 }
 
 #[cfg(test)]
@@ -333,7 +324,8 @@ mod tests {
         // Un settings.ini de una versión anterior, con teclas cambiadas a mano.
         std::fs::write(
             base.join("settings.ini"),
-            "[keymap]\ncross=Space\npyramid=Q\nl2=\"=\"\n\n[settings]\nstick_deadzone=15\n",
+            "[keymap]\ncross=Space\npyramid=Q\nl2=\"=\"\nd-pad_left=A\nleft_stick_right=D\n\n\
+             [settings]\nstick_deadzone=15\n",
         )
         .unwrap();
         let mut s = reabrir(&base);
@@ -342,6 +334,8 @@ mod tests {
         assert_eq!(tecla(buttons::CROSS), "Space");
         assert_eq!(tecla(buttons::PYRAMID), "Q");
         assert_eq!(tecla(buttons::ANALOG_L2), "=");
+        assert_eq!(tecla(buttons::DPAD_LEFT), "A");
+        assert_eq!(tecla(buttons::EXT_ANALOG_STICK_LEFT_X_UP), "D");
         assert_eq!(
             tecla(buttons::MOON),
             "Backspace",
@@ -354,14 +348,16 @@ mod tests {
             guardado,
             vec![
                 ("cross".to_owned(), "Space".to_owned()),
+                ("d-pad_left".to_owned(), "A".to_owned()),
                 ("l2".to_owned(), "=".to_owned()),
+                ("left_stick_right".to_owned(), "D".to_owned()),
                 ("pyramid".to_owned(), "Q".to_owned()),
             ]
         );
         // La pantalla nueva: quitar la tecla de Share y poner otra en ○.
         s.update(|s| {
-            s.set_keymap_por_nombre("share", "");
-            s.set_keymap_por_nombre("moon", "E");
+            s.set_controller_button_mapping(buttons::SHARE, "");
+            s.set_controller_button_mapping(buttons::MOON, "E");
         })
         .unwrap();
         let s2 = reabrir(&base);
