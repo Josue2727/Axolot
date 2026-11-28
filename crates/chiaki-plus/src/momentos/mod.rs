@@ -65,23 +65,21 @@ pub(crate) fn info(ff: &Path, p: &Path) -> String {
         .unwrap_or_default()
 }
 
-/// ¿Es una partida completa? (no un clip, ni el resumen, ni una compresión a medias).
-pub fn es_partida(p: &Path) -> bool {
+/// ¿Es una partida completa? (no un clip, ni el resumen, ni una compresión a medias). Los
+/// clips se reconocen con [`crate::clips::Reconocer`], no por un nombre fijo.
+pub fn es_partida(p: &Path, clips: &crate::clips::Reconocer) -> bool {
     let Some(nombre) = p.file_name().map(|n| n.to_string_lossy().to_lowercase()) else {
         return false;
     };
-    let ext = p
-        .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
-        .unwrap_or_default();
-    matches!(ext.as_str(), "mp4" | "mkv" | "mov")
-        && !nombre.starts_with("clip")
+    crate::clips::es_video(p)
+        && !clips.es_clip(p)
         && !nombre.ends_with(" resumen.mp4")
         && !crate::comprimir::es_temporal(p)
 }
 
 /// Partidas de las rutas dadas (archivos o carpetas), ordenadas por nombre.
 pub fn partidas(rutas: &[PathBuf]) -> Vec<PathBuf> {
+    let clips = crate::clips::Reconocer::ahora();
     let mut v = Vec::new();
     for r in rutas {
         if r.is_dir() {
@@ -89,7 +87,7 @@ pub fn partidas(rutas: &[PathBuf]) -> Vec<PathBuf> {
                 v.extend(
                     d.flatten()
                         .map(|e| e.path())
-                        .filter(|p| p.is_file() && es_partida(p)),
+                        .filter(|p| p.is_file() && es_partida(p, &clips)),
                 );
             }
         } else if r.is_file() {
@@ -113,18 +111,39 @@ pub fn marcas_de(video: &Path) -> Vec<(f64, Origen)> {
         .unwrap_or_default()
 }
 
-/// Inicio de la grabación según su nombre (`…AV1_2026-11-24_18-45-01…`), en segundos
-/// desde una fecha fija (solo sirve para restar).
+/// Fecha y hora escritas en el nombre (`2026-11-24 18-45-01`, el formato de fábrica de OBS,
+/// o con `_`, `T` o `.` entre las partes, en cualquier lugar del nombre), en segundos desde
+/// una fecha fija (solo sirve para restar). `None` si el nombre no trae fecha.
 pub fn hora_del_nombre(nombre: &str) -> Option<i64> {
-    let i = nombre.find("20")?;
-    let s = nombre.get(i..i + 19)?;
-    let b = s.as_bytes();
-    if b.get(4) != Some(&b'-') || b.get(10) != Some(&b'_') {
+    let b = nombre.as_bytes();
+    (0..b.len()).find_map(|i| fecha_en(b.get(i..i + 19)?))
+}
+
+/// `AAAA-MM-DD hh-mm-ss` (con separadores flexibles) al principio de `b`.
+fn fecha_en(b: &[u8]) -> Option<i64> {
+    let digitos = |a: usize, z: usize| -> Option<i64> {
+        let s = b.get(a..z)?;
+        s.iter().all(u8::is_ascii_digit).then_some(())?;
+        std::str::from_utf8(s).ok()?.parse().ok()
+    };
+    let sep = |i: usize, validos: &[u8]| b.get(i).is_some_and(|c| validos.contains(c));
+    let fecha = sep(4, b"-_.") && sep(7, b"-_.");
+    let medio = sep(10, b" _T-.");
+    let hora = sep(13, b"-_.") && sep(16, b"-_.");
+    if !(fecha && medio && hora) {
         return None;
     }
-    let n = |a: usize, z: usize| s.get(a..z)?.parse::<i64>().ok();
-    let (y, mo, d) = (n(0, 4)?, n(5, 7)?, n(8, 10)?);
-    let (h, mi, se) = (n(11, 13)?, n(14, 16)?, n(17, 19)?);
+    let (y, mo, d) = (digitos(0, 4)?, digitos(5, 7)?, digitos(8, 10)?);
+    let (h, mi, se) = (digitos(11, 13)?, digitos(14, 16)?, digitos(17, 19)?);
+    let valida = (1970..=9999).contains(&y)
+        && (1..=12).contains(&mo)
+        && (1..=31).contains(&d)
+        && h < 24
+        && mi < 60
+        && se < 61;
+    if !valida {
+        return None;
+    }
     // Días desde 1970 (algoritmo de Howard Hinnant).
     let (y2, m2) = if mo <= 2 {
         (y - 1, mo + 9)
@@ -139,26 +158,51 @@ pub fn hora_del_nombre(nombre: &str) -> Option<i64> {
     Some(dias * 86_400 + h * 3600 + mi * 60 + se)
 }
 
-/// Clips ya guardados (`Clip AV1_<hora>.mp4`) que caen dentro de esta grabación:
-/// `(nombre, inicio, fin)` en segundos de la grabación.
+/// Segundos (desde 1970) de una hora del sistema de archivos.
+fn segundos(t: std::io::Result<std::time::SystemTime>) -> Option<i64> {
+    let d = t.ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+    i64::try_from(d.as_secs()).ok()
+}
+
+/// Cuándo empezó la grabación y cuándo terminó de guardarse el clip, en la misma escala: por
+/// la fecha de los nombres si los dos la traen, y si no por las horas de los archivos
+/// (creación del video, última escritura del clip).
+fn horas(video: &Path, clip: &Path) -> Option<(i64, i64)> {
+    let nombre = |p: &Path| hora_del_nombre(&p.file_name()?.to_string_lossy());
+    if let (Some(a), Some(b)) = (nombre(video), nombre(clip)) {
+        return Some((a, b));
+    }
+    let v = std::fs::metadata(video).ok()?;
+    let c = std::fs::metadata(clip).ok()?;
+    Some((
+        segundos(v.created()).or_else(|| segundos(v.modified()))?,
+        segundos(c.modified())?,
+    ))
+}
+
+/// Clips ya guardados (los de la lista de Axolot o con el prefijo de clips de OBS) que caen
+/// dentro de esta grabación: `(nombre, inicio, fin)` en segundos de la grabación.
 pub fn clips_existentes(ff: &Path, video: &Path, duracion: f64) -> Vec<(String, f64, f64)> {
+    clips_entre(ff, video, duracion, &crate::clips::Reconocer::ahora())
+}
+
+fn clips_entre(
+    ff: &Path,
+    video: &Path,
+    duracion: f64,
+    clips: &crate::clips::Reconocer,
+) -> Vec<(String, f64, f64)> {
     let Some(carpeta) = video.parent() else {
-        return Vec::new();
-    };
-    let Some(inicio) = video
-        .file_name()
-        .and_then(|n| hora_del_nombre(&n.to_string_lossy()))
-    else {
         return Vec::new();
     };
     let mut v = Vec::new();
     for e in std::fs::read_dir(carpeta).into_iter().flatten().flatten() {
         let p = e.path();
         let nombre = e.file_name().to_string_lossy().into_owned();
-        if !nombre.to_lowercase().starts_with("clip") || !nombre.ends_with(".mp4") {
+        if p == video || !crate::clips::es_video(&p) || !clips.es_clip(&p) {
             continue;
         }
-        let Some(guardado) = hora_del_nombre(&nombre) else {
+        let Some((inicio, guardado)) = horas(video, &p) else {
             continue;
         };
         let fin = (guardado - inicio) as f64;
@@ -448,7 +492,7 @@ pub fn clips_hechos(salida: &Path, video: &Path) -> usize {
 /// Punto de entrada de `axolot --momentos …` (lo que va detrás de `--momentos`).
 pub fn ejecutar(args: &[String]) -> Result<(), String> {
     let o = leer_opciones(args)?;
-    let ff = crate::vertical::ffmpeg().ok_or("ffmpeg not found (it comes with ShareX)")?;
+    let ff = crate::vertical::ffmpeg().ok_or(crate::vertical::NO_HAY_FFMPEG)?;
     let mut reg = Registro::nuevo(&o.trabajo);
     reg.decir(&format!("axolot --momentos {}", args.join(" ")));
     if let Some(pid) = o.tras {
@@ -523,28 +567,84 @@ mod tests {
 
     #[test]
     fn reconoce_las_partidas() {
-        let g = Path::new(r"D:\Videos\Grabaciones");
-        assert!(es_partida(&g.join("AV1_2026-11-24_18-45-01.mp4")));
+        let g = std::env::temp_dir().join("Grabaciones");
+        let c = crate::clips::Reconocer::con("Replay", "");
+        assert!(es_partida(&g.join("2026-11-24 18-45-01.mkv"), &c));
+        assert!(es_partida(&g.join("2026-11-24 18-45-01.mp4"), &c));
         assert!(!es_partida(
-            &g.join("Clip AV1_2026-11-24_18-45-45 (reacción).mp4")
+            &g.join("Replay 2026-11-24 18-45-45 (reacción).mp4"),
+            &c
         ));
-        assert!(!es_partida(&g.join("AV1_2026-11-23_19-40-21 resumen.mp4")));
+        assert!(!es_partida(&g.join("2026-11-23 19-40-21 resumen.mp4"), &c));
         assert!(!es_partida(
-            &g.join("AV1_2026-11-25_11-28-12.comprimiendo.mp4")
+            &g.join("2026-11-25 11-28-12.comprimiendo.mp4"),
+            &c
         ));
-        assert!(!es_partida(&g.join("AV1_2026-11-23_19-40-21 marcas.txt")));
+        assert!(!es_partida(&g.join("2026-11-23 19-40-21 marcas.txt"), &c));
+    }
+
+    #[test]
+    fn clips_de_la_partida_con_cualquier_nombre() {
+        let dir =
+            std::env::temp_dir().join(format!("axolot-momentos-clips-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("2026-11-24 18-45-01.mkv");
+        std::fs::write(&video, b"x").unwrap();
+        // Con fecha en el nombre (prefijo de fábrica) y uno movido por Axolot con otro nombre.
+        std::fs::write(dir.join("Replay 2026-11-24 18-50-01.mkv"), b"x").unwrap();
+        let movido = dir.join("Astro Bot 2026-11-24 18-55-01.mp4");
+        std::fs::write(&movido, b"x").unwrap();
+        std::fs::write(dir.join("Replay 2026-11-25 10-00-00.mkv"), b"x").unwrap();
+        let c = crate::clips::Reconocer::con("Replay", &format!("{}\n", movido.display()));
+        // Sin ffmpeg (ruta que no existe) la duración de cada clip es 30 s.
+        let ff = dir.join("no-hay-ffmpeg");
+        let v = clips_entre(&ff, &video, 3600.0, &c);
+        let fines: Vec<f64> = v.iter().map(|x| x.2).collect();
+        assert_eq!(fines, [300.0, 600.0], "{v:?}");
+        // Nombres sin fecha: por la hora de los archivos (recién escritos: dentro de la partida).
+        let sin = dir.join("partida.mkv");
+        std::fs::write(&sin, b"x").unwrap();
+        let replay = dir.join("Replay.mkv");
+        std::fs::write(&replay, b"x").unwrap();
+        let ahora = std::time::SystemTime::now();
+        std::fs::File::options()
+            .write(true)
+            .open(&replay)
+            .unwrap()
+            .set_modified(ahora + Duration::from_secs(120))
+            .unwrap();
+        let v = clips_entre(&ff, &sin, 3600.0, &c);
+        assert_eq!(v.len(), 1, "{v:?}");
+        assert_eq!(v[0].0, "Replay.mkv");
+        assert!((110.0..=130.0).contains(&v[0].2), "{v:?}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn horas_y_nombres() {
-        let a = hora_del_nombre("AV1_2026-11-24_18-45-01.mp4").unwrap();
-        let b = hora_del_nombre("Clip AV1_2026-11-24_19-31-11 (reacción).mp4").unwrap();
+        // Formato de fábrica de OBS (con espacio) y otros habituales.
+        let a = hora_del_nombre("2026-11-24 18-45-01.mkv").unwrap();
+        let b = hora_del_nombre("Replay 2026-11-24 19-31-11 (reacción).mp4").unwrap();
         assert_eq!(b - a, 46 * 60 + 10);
+        assert_eq!(hora_del_nombre("partida_2026-11-24_18-45-01.mp4"), Some(a));
+        assert_eq!(hora_del_nombre("Juego 2026.11.24T18.45.01.mov"), Some(a));
+        // Un número que empieza con 20 antes de la fecha no la tapa.
+        assert_eq!(
+            hora_del_nombre("1920x1080 2026-11-24 18-45-01.mp4"),
+            Some(a)
+        );
+        assert_eq!(
+            hora_del_nombre("Vídeo ñ 🎮 2026-11-24 18-45-01.mp4"),
+            Some(a)
+        );
         // Cruza la medianoche y el cambio de mes.
-        let c = hora_del_nombre("AV1_2026-11-30_23-59-59.mp4").unwrap();
-        let d = hora_del_nombre("Clip AV1_2026-12-01_00-00-09.mp4").unwrap();
+        let c = hora_del_nombre("2026-11-30 23-59-59.mp4").unwrap();
+        let d = hora_del_nombre("Replay 2026-12-01 00-00-09.mp4").unwrap();
         assert_eq!(d - c, 10);
         assert_eq!(hora_del_nombre("sin fecha.mp4"), None);
+        assert_eq!(hora_del_nombre("2026-13-40 99-99-99.mp4"), None);
+        assert_eq!(hora_del_nombre(""), None);
         assert_eq!(hms(3723.4), "1:02:03");
         assert_eq!(leer_hms("1:02:03.5"), Some(3723.5));
         assert_eq!(leer_hms("02:03"), Some(123.0));
@@ -554,10 +654,10 @@ mod tests {
     #[test]
     fn opciones() {
         let a = |v: &[&str]| leer_opciones(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
-        let o = a(&["--candidatos", "60", "--paralelo", "5", "D:\\x.mp4"]).unwrap();
+        let o = a(&["--candidatos", "60", "--paralelo", "5", "partida 1.mp4"]).unwrap();
         assert_eq!(o.accion, Accion::Analizar);
         assert_eq!((o.candidatos, o.paralelo), (60, 2));
-        assert_eq!(o.rutas, vec![PathBuf::from("D:\\x.mp4")]);
+        assert_eq!(o.rutas, vec![PathBuf::from("partida 1.mp4")]);
         assert!(o.trabajo.ends_with("axolot-momentos"));
         assert_eq!(a(&["--cortar", "plan.tsv"]).unwrap().accion, Accion::Cortar);
         assert!(a(&[]).is_err() && a(&["--nada", "x"]).is_err());
@@ -566,21 +666,17 @@ mod tests {
 
     #[test]
     fn proceso_aparte_tras_el_resumen() {
-        let v = argumentos_aparte(
-            Path::new(r"D:\G\AV1_2026-11-26_21-00-00.mp4"),
-            Some(42),
-            Path::new(r"D:\Redes\2026-11-26"),
-        );
+        let dir = std::env::temp_dir();
+        let partida = dir.join("Mis vídeos").join("2026-11-26 21-00-00.mkv");
+        let redes = dir.join("Redes").join("2026-11-26");
+        let v = argumentos_aparte(&partida, Some(42), &redes);
         let s: Vec<String> = v.iter().map(|a| a.to_string_lossy().into_owned()).collect();
         assert_eq!(s[0], "--momentos");
         let o = leer_opciones(&s[1..]).unwrap();
         assert_eq!(o.accion, Accion::Auto);
         assert_eq!(o.tras, Some(42));
-        assert_eq!(o.salida, PathBuf::from(r"D:\Redes\2026-11-26"));
-        assert_eq!(
-            o.rutas,
-            vec![PathBuf::from(r"D:\G\AV1_2026-11-26_21-00-00.mp4")]
-        );
+        assert_eq!(o.salida, redes);
+        assert_eq!(o.rutas, vec![partida]);
         let sin = argumentos_aparte(Path::new("x.mp4"), None, Path::new("r"));
         assert_eq!(
             leer_opciones(

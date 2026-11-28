@@ -254,6 +254,11 @@ pub fn ruta(pose: Pose, tema: &Tema, pelaje: &Pelaje, ancho: f32, alto: f32) -> 
     )
 }
 
+/// Caja del ajolote del menú (la cabeza, en la barra lateral) y del de Inicio (el cuerpo, con Inicio
+/// vacío), en px. Se precargan al abrir (ver `precargar_primera_pantalla`).
+pub const TAM_MENU: (f32, f32) = (52.0, 34.0);
+pub const TAM_INICIO: (f32, f32) = (150.0, 150.0);
+
 /// El ajolote del tema en uso (y del color elegido), en una caja de `ancho × alto` px.
 pub fn imagen(pose: Pose, ancho: f32, alto: f32) -> gpui::Img {
     imagen_de(pose, tema_actual(), ancho, alto)

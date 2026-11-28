@@ -44,11 +44,7 @@ static ESTADO: Mutex<Estado> = Mutex::new(Estado {
 
 /// La carpeta de clips: la elegida en Ajustes, la de grabación de OBS o la de Videos.
 pub(crate) fn carpeta(elegida: &str) -> PathBuf {
-    if elegida.trim().is_empty() {
-        chiaki_plus::carpetas::grabaciones()
-    } else {
-        PathBuf::from(elegida.trim())
-    }
+    chiaki_plus::carpetas::clips(Some(Path::new(elegida.trim())))
 }
 
 fn es_video(p: &Path) -> bool {
