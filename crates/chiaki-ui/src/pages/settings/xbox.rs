@@ -6,7 +6,7 @@
 //! `backend::xbox`; aquí solo los botones y los avisos. Los pedidos corren en el ejecutor de
 //! fondo de gpui.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -49,6 +49,15 @@ fn recordar(gamertag: Option<String>) {
 /// mostrarla.
 pub(crate) fn cuenta_vencida() {
     recordar(None);
+}
+
+/// Se cambió de perfil, y cada uno tiene su cuenta: se vuelve a leer la del nuevo, Inicio
+/// pide sus consolas y un inicio de sesión a medias se corta (si no, guardaría la cuenta en
+/// el perfil nuevo).
+pub(crate) fn al_cambiar_de_perfil() {
+    INTENTO.fetch_add(1, Ordering::SeqCst);
+    *GAMERTAG.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    crate::pages::inicio_xbox::olvidar();
 }
 
 /// Hay una cuenta de Xbox guardada.
@@ -149,6 +158,9 @@ async fn flujo_de_inicio(
     this: &WeakEntity<AppShell>,
     cx: &mut AsyncApp,
 ) -> Result<Option<String>, Error> {
+    // La cuenta es del perfil donde se empezó (cambiar de perfil corta el intento, pero entre
+    // la última mirada y el guardado puede pasar un pedido).
+    let destino = ruta();
     let codigo = de_fondo(cx, cuenta::pedir_codigo).await?;
     let url = codigo.url_con_codigo();
     let user_code = codigo.user_code.clone();
@@ -178,7 +190,10 @@ async fn flujo_de_inicio(
         let c = codigo.clone();
         match de_fondo(cx, move || cuenta::sondear(&c)).await {
             Ok(Sondeo::Listo(token)) => {
-                break de_fondo(cx, move || guardar_cuenta(&token)).await.map(Some);
+                let destino = destino.clone();
+                break de_fondo(cx, move || guardar_cuenta(&destino, &token))
+                    .await
+                    .map(Some);
             }
             Ok(Sondeo::Esperar) => {}
             Ok(Sondeo::MasLento) => intervalo += Duration::from_secs(5),
@@ -193,17 +208,20 @@ async fn flujo_de_inicio(
     resultado
 }
 
-/// Saca el gamertag y guarda la cuenta cifrada (bloquea: va en el ejecutor de fondo).
-fn guardar_cuenta(token: &cuenta::TokenUsuario) -> Result<String, Error> {
+/// Saca el gamertag y guarda la cuenta cifrada en `destino` (bloquea: va en el ejecutor de
+/// fondo). Si mientras tanto se cambió de perfil, no se muestra en el nuevo.
+fn guardar_cuenta(destino: &Path, token: &cuenta::TokenUsuario) -> Result<String, Error> {
     let gamertag = cuenta::gamertag_de(token)?;
     guardado::guardar(
-        &ruta(),
+        destino,
         &CuentaGuardada {
             refresh_token: token.refresh_token.clone(),
             gamertag: gamertag.clone(),
         },
     )?;
-    recordar(Some(gamertag.clone()));
+    if destino == ruta() {
+        recordar(Some(gamertag.clone()));
+    }
     Ok(gamertag)
 }
 

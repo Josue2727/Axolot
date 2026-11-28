@@ -31,9 +31,14 @@ use chiaki_xbox::{
 
 use super::sessions::{ConnectRequest, MediaSettings, SessionShared};
 
-/// La cuenta cifrada en `data/`.
+/// La cuenta cifrada del perfil abierto en `data/` (cada perfil tiene la suya, como la de PSN).
 pub fn ruta_cuenta() -> PathBuf {
-    app_paths::base_path().join(guardado::ARCHIVO)
+    ruta_cuenta_de(&crate::perfiles::actual())
+}
+
+/// La cuenta cifrada del perfil `perfil` (`""` = el principal).
+pub fn ruta_cuenta_de(perfil: &str) -> PathBuf {
+    app_paths::base_path().join(guardado::archivo_de(perfil))
 }
 
 /// Refresca la cuenta guardada con Microsoft (y guarda el refresh token nuevo). Con

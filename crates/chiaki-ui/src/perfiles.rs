@@ -4,21 +4,16 @@
 //! Cada perfil es su propio `profiles/<nombre>.ini` (consolas, cuentas y ajustes); el
 //! principal es `settings.ini` (nombre vacío). Lo que se muestra de cada uno (nombre visible,
 //! color y si es el invitado) va en `plus/perfiles` de la INI base, que comparten todos, como
-//! una lista de [`crate::lista_ini`]: `nombre + visible + color + sal + hash + tipo + icono`. La sal
-//! y el hash son los del PIN opcional; el PIN nunca se guarda. El ícono es una pose del ajolote o
-//! el nombre de la copia de una imagen propia (ver [`crate::avatares`]).
-//!
-//! El PIN es un candado de casa (para que un niño no entre al perfil de otro), no una
-//! contraseña: son 4 números. Se guarda como PBKDF2-HMAC-SHA256 con sal aleatoria de 16 bytes
-//! y [`VUELTAS`] vueltas (`"<vueltas>$<hash en hexadecimal>"`), con `hmac` y `sha2`, que ya
-//! usa el resto de Axolot. La pantalla está en `pages::quien_juega`.
+//! una lista de [`crate::lista_ini`]: `nombre + visible + color + "" + "" + tipo + icono`. Las
+//! dos columnas vacías eran las de un PIN que ya no existe: siguen ahí para que lo guardado antes
+//! se lea igual (y lo que tengan se ignora). El ícono es una pose del ajolote o el nombre de la
+//! copia de una imagen propia (ver [`crate::avatares`]). La pantalla está en
+//! `pages::quien_juega`.
 
 use std::sync::Mutex;
 
 use chiaki_i18n::t;
 use gpui::{AsyncApp, Context, WeakEntity};
-use hmac::{Hmac, Mac};
-use sha2::Sha256;
 
 use crate::app::{AppShell, Route};
 use crate::components::{ToastData, ToastKind};
@@ -27,10 +22,6 @@ use crate::lista_ini;
 use crate::mascota::{self, Pelaje, Pose};
 use crate::recientes;
 
-/// Cuántos números tiene el PIN.
-pub const LARGO_PIN: usize = 4;
-/// Vueltas de PBKDF2 para los PIN nuevos (las de cada PIN se guardan con su hash).
-pub const VUELTAS: u32 = 100_000;
 /// Largo máximo del nombre visible de un perfil (en letras).
 pub const LARGO_NOMBRE: usize = 24;
 
@@ -43,9 +34,6 @@ pub struct Meta {
     pub visible: String,
     /// Id de [`mascota::PELAJES`] (vacío = uno según el nombre).
     pub color: String,
-    /// Sal y hash del PIN, en hexadecimal (vacíos = sin PIN).
-    pub sal: String,
-    pub hash: String,
     /// `"invitado"` para el perfil de invitado.
     pub tipo: String,
     /// El ícono (ver [`Icono::leer`]; vacío = el ajolote con gorrito).
@@ -58,7 +46,6 @@ pub struct Perfil {
     pub nombre: String,
     pub visible: String,
     pub color: &'static str,
-    pub con_pin: bool,
     pub invitado: bool,
     pub icono: Icono,
 }
@@ -159,9 +146,8 @@ pub fn leer_meta(texto: &str) -> Vec<Meta> {
                 nombre: c.next()?,
                 visible: c.next().unwrap_or_default(),
                 color: c.next().unwrap_or_default(),
-                sal: c.next().unwrap_or_default(),
-                hash: c.next().unwrap_or_default(),
-                tipo: c.next().unwrap_or_default(),
+                // Las dos del PIN de antes, que no se usan.
+                tipo: c.nth(2).unwrap_or_default(),
                 icono: c.next().unwrap_or_default(),
             })
         })
@@ -174,8 +160,8 @@ pub fn escribir_meta(lista: &[Meta]) -> String {
             m.nombre.as_str(),
             m.visible.as_str(),
             m.color.as_str(),
-            m.sal.as_str(),
-            m.hash.as_str(),
+            "",
+            "",
             m.tipo.as_str(),
             m.icono.as_str(),
         ]
@@ -217,7 +203,6 @@ pub fn lista_de(profiles: &[String], meta: &[Meta]) -> Vec<Perfil> {
                 .unwrap_or_else(|| color_por_nombre(&nombre));
             let icono = m.map(|m| Icono::leer(&m.icono)).unwrap_or_default();
             Perfil {
-                con_pin: m.is_some_and(|m| !m.hash.is_empty()),
                 icono,
                 nombre,
                 visible,
@@ -231,13 +216,6 @@ pub fn lista_de(profiles: &[String], meta: &[Meta]) -> Vec<Perfil> {
 /// Los perfiles según los ajustes.
 pub fn lista(s: &chiaki_settings::Settings) -> Vec<Perfil> {
     lista_de(s.profiles(), &leer_meta(&s.plus_perfiles()))
-}
-
-/// Lo guardado de `nombre`, si hay algo.
-pub fn meta_de(s: &chiaki_settings::Settings, nombre: &str) -> Option<Meta> {
-    leer_meta(&s.plus_perfiles())
-        .into_iter()
-        .find(|m| m.nombre == nombre)
 }
 
 /// Cambia lo guardado de `nombre` (lo crea si no estaba). Hay que guardar los ajustes después.
@@ -263,82 +241,6 @@ pub fn es_invitado(s: &chiaki_settings::Settings) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// El PIN
-// ---------------------------------------------------------------------------
-
-/// PBKDF2-HMAC-SHA256 con una salida de 32 bytes (RFC 8018, un solo bloque).
-fn pbkdf2_sha256(clave: &[u8], sal: &[u8], vueltas: u32) -> [u8; 32] {
-    let prf = Hmac::<Sha256>::new_from_slice(clave).expect("HMAC acepta claves de cualquier largo");
-    let mut mac = prf.clone();
-    mac.update(sal);
-    mac.update(&1u32.to_be_bytes());
-    let mut u = [0u8; 32];
-    u.copy_from_slice(&mac.finalize().into_bytes());
-    let mut t = u;
-    for _ in 1..vueltas {
-        let mut mac = prf.clone();
-        mac.update(&u);
-        u.copy_from_slice(&mac.finalize().into_bytes());
-        for (a, b) in t.iter_mut().zip(u.iter()) {
-            *a ^= b;
-        }
-    }
-    t
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
-}
-
-fn de_hex(s: &str) -> Option<Vec<u8>> {
-    if !s.len().is_multiple_of(2) || !s.is_ascii() {
-        return None;
-    }
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok())
-        .collect()
-}
-
-fn hash_pin(pin: &str, sal: &[u8], vueltas: u32) -> String {
-    format!(
-        "{vueltas}${}",
-        hex(&pbkdf2_sha256(pin.as_bytes(), sal, vueltas))
-    )
-}
-
-/// Sal (en hexadecimal) y hash de un PIN nuevo.
-pub fn nuevo_pin(pin: &str) -> (String, String) {
-    let mut sal = [0u8; 16];
-    chiaki_core::random::random_bytes(&mut sal);
-    (hex(&sal), hash_pin(pin, &sal, VUELTAS))
-}
-
-/// ¿`pin` es el de este perfil? (Sin PIN guardado, o guardado mal, nunca.)
-pub fn pin_correcto(m: &Meta, pin: &str) -> bool {
-    let Some(sal) = de_hex(&m.sal) else {
-        return false;
-    };
-    let Some((vueltas, _)) = m.hash.split_once('$') else {
-        return false;
-    };
-    let Ok(vueltas) = vueltas.parse::<u32>() else {
-        return false;
-    };
-    if vueltas == 0 || sal.is_empty() {
-        return false;
-    }
-    let calculado = hash_pin(pin, &sal, vueltas);
-    // Comparación en tiempo constante (mismo largo: mismas vueltas y 64 cifras).
-    calculado.len() == m.hash.len()
-        && calculado
-            .bytes()
-            .zip(m.hash.bytes())
-            .fold(0u8, |d, (a, b)| d | (a ^ b))
-            == 0
-}
-
-// ---------------------------------------------------------------------------
 // Crear, editar y borrar
 // ---------------------------------------------------------------------------
 
@@ -350,13 +252,6 @@ pub struct Borrador {
     /// El nombre visible.
     pub nombre: String,
     pub color: &'static str,
-    /// «Pedir PIN para entrar».
-    pub con_pin: bool,
-    /// Ya tenía PIN al abrir el formulario.
-    pub tenia_pin: bool,
-    /// Sal y hash del PIN nuevo (vacíos = no se eligió uno).
-    pub sal: String,
-    pub hash: String,
     /// Empezar con los ajustes del perfil abierto (si no, de cero).
     pub copiar: bool,
     pub invitado: bool,
@@ -409,13 +304,6 @@ pub fn crear(shell: &mut AppShell, nombre: &str, b: &Borrador) -> Result<(), Str
         m.visible = nombre.to_owned();
         m.color = b.color.to_owned();
         m.icono = b.icono.valor();
-        if b.con_pin && !b.invitado {
-            m.sal = b.sal.clone();
-            m.hash = b.hash.clone();
-        } else {
-            m.sal.clear();
-            m.hash.clear();
-        }
         m.tipo = if b.invitado {
             TIPO_INVITADO.to_owned()
         } else {
@@ -427,7 +315,7 @@ pub fn crear(shell: &mut AppShell, nombre: &str, b: &Borrador) -> Result<(), Str
     Ok(())
 }
 
-/// Guarda lo editado de `editando`: nombre visible, color y PIN (el archivo no cambia de
+/// Guarda lo editado de `editando`: nombre visible, color e ícono (el archivo no cambia de
 /// nombre).
 pub fn editar(
     shell: &mut AppShell,
@@ -444,13 +332,6 @@ pub fn editar(
         m.visible = nombre.to_owned();
         m.color = b.color.to_owned();
         m.icono = b.icono.valor();
-        if !b.con_pin {
-            m.sal.clear();
-            m.hash.clear();
-        } else if !b.hash.is_empty() {
-            m.sal = b.sal.clone();
-            m.hash = b.hash.clone();
-        }
     });
     s.save().map_err(|e| e.to_string())?;
     limpiar_avatares(&s);
@@ -487,6 +368,11 @@ pub fn borrar(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>) {
     };
     match r {
         Ok(()) => {
+            // Su cuenta de Xbox se va con él.
+            let ruta = crate::backend::xbox::ruta_cuenta_de(nombre);
+            if let Err(e) = chiaki_xbox::guardado::borrar(&ruta) {
+                tracing::warn!("profiles: could not delete the profile's Xbox account: {e}");
+            }
             tracing::info!("profiles: profile deleted");
             shell.push_toast(
                 ToastData::new(ToastKind::Success, t!("perfiles.borrado")),
@@ -610,7 +496,6 @@ pub fn perfil_actual(s: &chiaki_settings::Settings) -> Perfil {
             },
             color: color_por_nombre(&actual),
             nombre: actual,
-            con_pin: false,
             invitado: false,
             icono: Icono::default(),
         })
@@ -739,6 +624,17 @@ fn aplicar(shell: &mut AppShell, nombre: &str, despues: Despues, cx: &mut Contex
         crate::fondos::desde_ajustes(&s);
         mascota::en_pantallas_fijar(s.plus_inicio_ajolote());
     }
+    // Cada perfil tiene su idioma.
+    {
+        let s = shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        chiaki_i18n::usar(&s.plus_idioma());
+    }
+    // La cuenta de Xbox también es del perfil.
+    crate::pages::settings::xbox::al_cambiar_de_perfil();
     // La cuenta de PSN es del perfil: fuera las consolas de la anterior.
     shell.backend.psn().apply_devices(Vec::new());
     shell.backend.psn().refresh_tokens_if_needed(
@@ -785,8 +681,6 @@ mod tests {
             Meta {
                 nombre: "Leo y Sam".into(),
                 color: "azul".into(),
-                sal: "00ff".into(),
-                hash: "abcd".into(),
                 ..Default::default()
             },
             Meta {
@@ -796,6 +690,23 @@ mod tests {
             },
         ];
         assert_eq!(leer_meta(&escribir_meta(&lista)), lista);
+    }
+
+    #[test]
+    fn lo_del_pin_de_antes_se_ignora() {
+        // Guardado cuando había PIN (sal y hash en las columnas 4 y 5): lo demás se lee igual.
+        let antes =
+            lista_ini::escribir([["Leo", "", "azul", "00ff", "1$abcd", TIPO_INVITADO, "cuerpo"]]);
+        let m = leer_meta(&antes);
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0].nombre, "Leo");
+        assert_eq!(m[0].color, "azul");
+        assert_eq!(m[0].tipo, TIPO_INVITADO);
+        assert_eq!(m[0].icono, "cuerpo");
+        // Al guardar otra vez, esas columnas quedan vacías.
+        let despues = escribir_meta(&m);
+        assert!(!despues.contains("00ff") && !despues.contains("abcd"));
+        assert_eq!(leer_meta(&despues), m);
     }
 
     #[test]
@@ -811,7 +722,6 @@ mod tests {
             Meta {
                 nombre: "Leo".into(),
                 color: "no-existe".into(),
-                hash: "x".into(),
                 ..Default::default()
             },
             Meta {
@@ -826,7 +736,6 @@ mod tests {
         assert_eq!(l[0].color, "jade");
         // Un color que no existe: el de su nombre.
         assert_eq!(l[1].color, color_por_nombre("Leo"));
-        assert!(l[1].con_pin && !l[0].con_pin);
         assert!(l[2].invitado);
     }
 
@@ -844,66 +753,6 @@ mod tests {
         assert!(mascota::PELAJES
             .iter()
             .any(|p| p.id == color_por_nombre("Sam")));
-    }
-
-    #[test]
-    fn pbkdf2_da_los_vectores_conocidos() {
-        // PBKDF2-HMAC-SHA256, P = "password", S = "salt", 32 bytes (los mismos valores que da
-        // `Rfc2898DeriveBytes.Pbkdf2` de .NET).
-        let casos = [
-            (
-                1,
-                "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b",
-            ),
-            (
-                2,
-                "ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43",
-            ),
-            (
-                4096,
-                "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a",
-            ),
-        ];
-        for (vueltas, esperado) in casos {
-            assert_eq!(hex(&pbkdf2_sha256(b"password", b"salt", vueltas)), esperado);
-        }
-    }
-
-    #[test]
-    fn el_pin_se_guarda_con_sal_y_sin_el_pin() {
-        let (sal, hash) = nuevo_pin("1234");
-        assert_eq!(sal.len(), 32);
-        assert!(!hash.contains("1234"));
-        assert!(hash.starts_with(&format!("{VUELTAS}$")));
-        let m = Meta {
-            sal: sal.clone(),
-            hash: hash.clone(),
-            ..Default::default()
-        };
-        assert!(pin_correcto(&m, "1234"));
-        assert!(!pin_correcto(&m, "1243"));
-        assert!(!pin_correcto(&m, ""));
-        // Mismo PIN, otra sal: otro hash.
-        let (sal2, hash2) = nuevo_pin("1234");
-        assert_ne!((sal, hash), (sal2, hash2));
-    }
-
-    #[test]
-    fn un_pin_guardado_mal_nunca_entra() {
-        let sin = Meta::default();
-        assert!(!pin_correcto(&sin, "1234"));
-        let raro = Meta {
-            sal: "zz".into(),
-            hash: "sin-vueltas".into(),
-            ..Default::default()
-        };
-        assert!(!pin_correcto(&raro, "1234"));
-        let cero = Meta {
-            sal: "00ff".into(),
-            hash: format!("0${}", "0".repeat(64)),
-            ..Default::default()
-        };
-        assert!(!pin_correcto(&cero, "1234"));
     }
 
     #[test]

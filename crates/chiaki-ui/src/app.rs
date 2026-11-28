@@ -133,16 +133,10 @@ impl AppShell {
             };
             pedida.map(Route::Stream).unwrap_or(Route::Home)
         };
-        // Extra: si el perfil que se abre tiene PIN, se pide antes que nada (también con
-        // `--conectar`: entonces se queda en Inicio); si no, «¿Quién juega?» cuando se pidió.
+        // Extra: «¿Quién juega?» al abrir, cuando se pidió.
         let al_abrir_perfil = {
             let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
             pages::quien_juega::al_arrancar(&s)
-        };
-        let initial_route = if al_abrir_perfil.as_ref().is_some_and(|(_, bloqueado)| *bloqueado) {
-            Route::Home
-        } else {
-            initial_route
         };
         // Extra: la primera vez pide idioma, estilo y cómo juegas (no si arranca jugando).
         let bienvenida = {
@@ -178,9 +172,9 @@ impl AppShell {
         };
         // Extra: aviso (sin bloquear) si algún tema de la comunidad no se cargó entero.
         crate::temas_comunidad::avisar(&mut shell, &temas, cx);
-        if let Some((vista, bloqueado)) = al_abrir_perfil {
-            if bloqueado || (!matches!(shell.route, Route::Stream(_)) && shell.bienvenida.is_none()) {
-                shell.quien_juega = Some(pages::quien_juega::al_arrancar_en(vista, bloqueado, cx));
+        if let Some(vista) = al_abrir_perfil {
+            if !matches!(shell.route, Route::Stream(_)) && shell.bienvenida.is_none() {
+                shell.quien_juega = Some(pages::quien_juega::al_arrancar_en(vista, cx));
             }
         }
         shell
@@ -297,7 +291,7 @@ impl AppShell {
         if self.pop_dialog_if_open(cx) {
             return;
         }
-        // Extra: en «¿Quién juega?», Esc es «Atrás» (bloqueado por el PIN, no se cierra).
+        // Extra: en «¿Quién juega?», Esc es «Atrás».
         if self.quien_juega.is_some() && !matches!(self.route, Route::Stream(_)) {
             pages::quien_juega::atras(self, cx);
             return;
@@ -334,13 +328,6 @@ impl AppShell {
 
     /// Tab/Shift-Tab: gpui-Fokuszyklus.
     fn handle_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        // Extra: en «¿Quién juega?», los números y las flechas del teclado del PIN.
-        if self.quien_juega.is_some()
-            && !matches!(self.route, Route::Stream(_))
-            && pages::quien_juega::tecla(self, event.keystroke.key.as_ref(), window, cx)
-        {
-            return;
-        }
         // Extra: Big Picture: pestañas (Q/E, Re Pág/Av Pág), opciones (O) y salir (Esc).
         if self.big_picture.is_some()
             && !matches!(self.route, Route::Stream(_))

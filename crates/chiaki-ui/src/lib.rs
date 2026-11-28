@@ -82,6 +82,13 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
         Err(_) => profile,
     };
     perfiles::fijar_actual(profile.as_deref().unwrap_or(""));
+    // Cada perfil tiene su idioma: `chiaki-app` puso el del principal antes de saber cuál se
+    // abre.
+    if let Some(p) = profile.as_deref().filter(|p| !p.is_empty()) {
+        if let Ok(s) = chiaki_settings::settings::Settings::open(Some(p)) {
+            chiaki_i18n::usar(&s.plus_idioma());
+        }
+    }
     // settings/log_verbose wird VOR dem tracing-Init gelesen (Peek, ohne
     // Migration): EnvFilter-Default debug statt info, wenn der Schalter an
     // ist. RUST_LOG überschreibt weiterhin alles.
