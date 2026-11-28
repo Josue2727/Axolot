@@ -315,6 +315,146 @@ pub struct AVFrame {
 }
 
 // ---------------------------------------------------------------------------
+// Extra: AVFrame según la versión de FFmpeg cargada
+// ---------------------------------------------------------------------------
+
+/// Dónde están, en bytes, los campos de `AVFrame` que cambian de sitio entre versiones.
+///
+/// FFmpeg 8 (avutil 60) quitó de `AVFrame` los campos obsoletos (`key_frame`,
+/// `interlaced_frame`, `top_field_first`, `palette_has_changed`, `pkt_pos`, `pkt_size`), así que
+/// todo lo que va detrás de `format` se movió. Lo de delante (`data`, `linesize`, `width`,
+/// `height`, `format`) y `pts` siguen igual, y también lo que usamos de `AVCodecContext`,
+/// `AVPacket`, `AVHWDeviceContext` y `AVCodecHWConfig`. Los números salen de `offsetof` con las
+/// cabeceras de FFmpeg 7.1 (Debian 13), 8.0 (runtime de Flatpak 26.08) y 9.0 (Arch); en 8 y 9
+/// son los mismos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AVFrameOffsets {
+    pub color_range: usize,
+    pub color_primaries: usize,
+    pub color_trc: usize,
+    pub colorspace: usize,
+    pub best_effort_timestamp: usize,
+    pub hw_frames_ctx: usize,
+    pub duration: usize,
+}
+
+impl AVFrameOffsets {
+    /// avutil 59 (FFmpeg 7.1): el mismo orden que la estructura [`AVFrame`] de arriba.
+    pub const AVUTIL_59: AVFrameOffsets = AVFrameOffsets {
+        color_range: 296,
+        color_primaries: 300,
+        color_trc: 304,
+        colorspace: 308,
+        best_effort_timestamp: 320,
+        hw_frames_ctx: 352,
+        duration: 432,
+    };
+    /// avutil 60 y 61 (FFmpeg 8 y 9).
+    pub const AVUTIL_60: AVFrameOffsets = AVFrameOffsets {
+        color_range: 280,
+        color_primaries: 284,
+        color_trc: 288,
+        colorspace: 292,
+        best_effort_timestamp: 304,
+        hw_frames_ctx: 328,
+        duration: 408,
+    };
+
+    /// Los de la versión mayor de libavutil dada, si el cargador la conoce.
+    pub fn para_avutil(mayor: u32) -> Option<AVFrameOffsets> {
+        match mayor {
+            59 => Some(Self::AVUTIL_59),
+            60 | 61 => Some(Self::AVUTIL_60),
+            _ => None,
+        }
+    }
+
+    /// # Safety
+    /// `frame` apunta a un `AVFrame` vivo de la versión de FFmpeg a la que corresponden estos
+    /// desplazamientos, y `T` es el tipo del campo en C.
+    unsafe fn leer<T: Copy>(frame: *const AVFrame, desplazamiento: usize) -> T {
+        frame.cast::<u8>().add(desplazamiento).cast::<T>().read_unaligned()
+    }
+
+    /// # Safety
+    /// Ver [`AVFrameOffsets::leer`].
+    pub unsafe fn color_range(&self, frame: *const AVFrame) -> c_int {
+        Self::leer(frame, self.color_range)
+    }
+
+    /// # Safety
+    /// Ver [`AVFrameOffsets::leer`].
+    pub unsafe fn color_trc(&self, frame: *const AVFrame) -> c_int {
+        Self::leer(frame, self.color_trc)
+    }
+
+    /// # Safety
+    /// Ver [`AVFrameOffsets::leer`].
+    pub unsafe fn colorspace(&self, frame: *const AVFrame) -> c_int {
+        Self::leer(frame, self.colorspace)
+    }
+
+    /// # Safety
+    /// Ver [`AVFrameOffsets::leer`].
+    pub unsafe fn best_effort_timestamp(&self, frame: *const AVFrame) -> i64 {
+        Self::leer(frame, self.best_effort_timestamp)
+    }
+
+    /// # Safety
+    /// Ver [`AVFrameOffsets::leer`].
+    pub unsafe fn duration(&self, frame: *const AVFrame) -> i64 {
+        Self::leer(frame, self.duration)
+    }
+}
+
+#[cfg(test)]
+mod pruebas_offsets {
+    use super::*;
+    use std::mem::offset_of;
+
+    /// La tabla de FFmpeg 7.1 tiene que coincidir con la estructura transcrita, y lo que el
+    /// decodificador lee directamente de la estructura tiene que estar donde dicen las
+    /// cabeceras de las tres versiones (medido con `offsetof`).
+    #[test]
+    fn la_tabla_de_7_1_es_la_de_la_estructura() {
+        let t = AVFrameOffsets::AVUTIL_59;
+        assert_eq!(t.color_range, offset_of!(AVFrame, color_range));
+        assert_eq!(t.color_primaries, offset_of!(AVFrame, color_primaries));
+        assert_eq!(t.color_trc, offset_of!(AVFrame, color_trc));
+        assert_eq!(t.colorspace, offset_of!(AVFrame, colorspace));
+        assert_eq!(t.best_effort_timestamp, offset_of!(AVFrame, best_effort_timestamp));
+        assert_eq!(t.hw_frames_ctx, offset_of!(AVFrame, hw_frames_ctx));
+        assert_eq!(t.duration, offset_of!(AVFrame, duration));
+        // Iguales en FFmpeg 7.1, 8 y 9.
+        assert_eq!(offset_of!(AVFrame, linesize), 64);
+        assert_eq!(offset_of!(AVFrame, width), 104);
+        assert_eq!(offset_of!(AVFrame, height), 108);
+        assert_eq!(offset_of!(AVFrame, format), 116);
+        assert_eq!(offset_of!(AVFrame, pts), 136);
+        assert_eq!(offset_of!(AVCodecContext, time_base), 84);
+        assert_eq!(offset_of!(AVCodecContext, pkt_timebase), 92);
+        assert_eq!(offset_of!(AVCodecContext, framerate), 100);
+        assert_eq!(offset_of!(AVCodecContext, hw_device_ctx), 560);
+        assert_eq!(offset_of!(AVPacket, pts), 8);
+        assert_eq!(offset_of!(AVPacket, dts), 16);
+        assert_eq!(offset_of!(AVPacket, data), 24);
+        assert_eq!(offset_of!(AVPacket, size), 32);
+        assert_eq!(offset_of!(AVPacket, duration), 64);
+        assert_eq!(offset_of!(AVPacket, time_base), 96);
+        assert_eq!(offset_of!(AVHWDeviceContext, hwctx), 16);
+    }
+
+    #[test]
+    fn versiones_conocidas() {
+        assert_eq!(AVFrameOffsets::para_avutil(59), Some(AVFrameOffsets::AVUTIL_59));
+        assert_eq!(AVFrameOffsets::para_avutil(60), Some(AVFrameOffsets::AVUTIL_60));
+        assert_eq!(AVFrameOffsets::para_avutil(61), Some(AVFrameOffsets::AVUTIL_60));
+        assert_eq!(AVFrameOffsets::para_avutil(58), None);
+        assert_eq!(AVFrameOffsets::para_avutil(62), None);
+    }
+}
+
+// ---------------------------------------------------------------------------
 // AVCodecContext — bis inkl. `hw_device_ctx` transkribiert (View, siehe oben)
 // ---------------------------------------------------------------------------
 
@@ -562,6 +702,8 @@ pub type VaList = *mut c_void;
 
 pub type FnAvcodecVersion = unsafe extern "system" fn() -> c_uint;
 pub type FnAvcodecFindDecoder = unsafe extern "system" fn(id: c_int) -> *const AVCodec;
+pub type FnAvcodecFindDecoderByName =
+    unsafe extern "system" fn(name: *const std::os::raw::c_char) -> *const AVCodec;
 pub type FnAvcodecAllocContext3 =
     unsafe extern "system" fn(codec: *const AVCodec) -> *mut AVCodecContext;
 pub type FnAvcodecFreeContext = unsafe extern "system" fn(ctx: *mut *mut AVCodecContext);
@@ -669,6 +811,9 @@ pub struct Api {
     // avcodec
     pub avcodec_version: FnAvcodecVersion,
     pub avcodec_find_decoder: FnAvcodecFindDecoder,
+    /// Extra: por nombre ("h264", "hevc"). Los números de `AVCodecID` no son estables entre
+    /// versiones mayores: en FFmpeg 9 el 173 ya no es HEVC.
+    pub avcodec_find_decoder_by_name: FnAvcodecFindDecoderByName,
     pub avcodec_alloc_context3: FnAvcodecAllocContext3,
     pub avcodec_free_context: FnAvcodecFreeContext,
     pub avcodec_open2: FnAvcodecOpen2,

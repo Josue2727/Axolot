@@ -33,24 +33,51 @@ use thiserror::Error;
 
 use sys::Api;
 
-/// Erwartete DLL-Majors (FFmpeg n7.1) — die Struct-Layouts in `sys` sind daran gepinnt.
-const EXPECTED_AVUTIL_MAJOR: u32 = 59;
-const EXPECTED_AVCODEC_MAJOR: u32 = 61;
-const EXPECTED_SWSCALE_MAJOR: u32 = 8;
+/// Un juego de bibliotecas de FFmpeg con el que sabe trabajar este cargador (las tres mayores
+/// tienen que coincidir). Los campos de estructuras que usamos están en el mismo sitio en las
+/// tres versiones salvo los de `AVFrame` de [`sys::AVFrameOffsets`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Abi {
+    /// Versión de FFmpeg para el log ("7.1").
+    pub ffmpeg: &'static str,
+    pub avutil: u32,
+    pub avcodec: u32,
+    pub swscale: u32,
+}
 
+/// FFmpeg 7.1: el de referencia, el que va con Axolot en Windows y en los paquetes de Linux.
+const ABI_7_1: Abi = Abi { ffmpeg: "7.1", avutil: 59, avcodec: 61, swscale: 8 };
+
+/// Windows: solo las DLL de FFmpeg 7.1 que van junto a axolot.exe.
 #[cfg(windows)]
-const DLL_AVUTIL: &str = "avutil-59.dll";
-#[cfg(windows)]
-const DLL_AVCODEC: &str = "avcodec-61.dll";
-#[cfg(windows)]
-const DLL_SWSCALE: &str = "swscale-8.dll";
-// Linux: los mismos majors (FFmpeg 7.1) por su soname.
+const ABIS: &[Abi] = &[ABI_7_1];
+/// Linux: el FFmpeg de la distro si es 7.1, 8 o 9 (por orden de preferencia: el de referencia
+/// primero).
 #[cfg(not(windows))]
-const DLL_AVUTIL: &str = "libavutil.so.59";
-#[cfg(not(windows))]
-const DLL_AVCODEC: &str = "libavcodec.so.61";
-#[cfg(not(windows))]
-const DLL_SWSCALE: &str = "libswscale.so.8";
+const ABIS: &[Abi] = &[
+    ABI_7_1,
+    Abi { ffmpeg: "8", avutil: 60, avcodec: 62, swscale: 9 },
+    Abi { ffmpeg: "9", avutil: 61, avcodec: 63, swscale: 10 },
+];
+
+impl Abi {
+    /// Nombres de archivo de avutil, avcodec y swscale (DLL en Windows, soname en Linux).
+    fn archivos(&self) -> [String; 3] {
+        if cfg!(windows) {
+            [
+                format!("avutil-{}.dll", self.avutil),
+                format!("avcodec-{}.dll", self.avcodec),
+                format!("swscale-{}.dll", self.swscale),
+            ]
+        } else {
+            [
+                format!("libavutil.so.{}", self.avutil),
+                format!("libavcodec.so.{}", self.avcodec),
+                format!("libswscale.so.{}", self.swscale),
+            ]
+        }
+    }
+}
 
 #[derive(Debug, Error)]
 pub(crate) enum LoadError {
@@ -64,6 +91,9 @@ pub(crate) enum LoadError {
         found: u32,
         expected: u32,
     },
+    /// Extra: el FFmpeg encontrado no trae el decodificador (algunas distros lo quitan).
+    #[error("it has no {0} decoder")]
+    SinDecodificador(&'static str),
 }
 
 impl From<LoadError> for ChiakiError {
@@ -73,6 +103,7 @@ impl From<LoadError> for ChiakiError {
             LoadError::NotFound { .. } => ChiakiError::Uninitialized,
             LoadError::Symbol(..) => ChiakiError::Unknown,
             LoadError::Version { .. } => ChiakiError::VersionMismatch,
+            LoadError::SinDecodificador(_) => ChiakiError::Uninitialized,
         }
     }
 }
@@ -84,12 +115,32 @@ pub struct FfmpegLib {
     _avcodec: Library,
     _swscale: Library,
     api: Api,
+    /// Extra: qué versión se cargó y dónde están los campos de `AVFrame` en ella.
+    abi: Abi,
+    frame: sys::AVFrameOffsets,
 }
 
 impl FfmpegLib {
     /// Aufgelöste FFI-Funktionen. `init()` muss vorher gelaufen sein.
     pub fn api(&self) -> &Api {
         &self.api
+    }
+
+    /// Extra: la versión de FFmpeg cargada.
+    pub fn abi(&self) -> Abi {
+        self.abi
+    }
+
+    /// Extra: desplazamientos de los campos de `AVFrame` que dependen de la versión.
+    pub fn frame(&self) -> &sys::AVFrameOffsets {
+        &self.frame
+    }
+
+    /// Extra: versión completa de libavcodec ("61.19.101").
+    pub fn version_avcodec(&self) -> String {
+        // SAFETY: consulta sin efectos sobre un símbolo ya resuelto.
+        let v = unsafe { (self.api.avcodec_version)() };
+        format!("{}.{}.{}", v >> 16, (v >> 8) & 0xff, v & 0xff)
     }
 }
 
@@ -114,78 +165,90 @@ pub fn init() -> ChiakiResult<&'static FfmpegLib> {
     Ok(FFMPEG.get().expect("just set"))
 }
 
+/// De dónde puede salir FFmpeg, en orden.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Origen {
+    /// Una carpeta concreta (se cargan las tres bibliotecas de ahí).
+    Carpeta(PathBuf, &'static str),
+    /// La búsqueda normal del sistema (PATH en Windows, el cargador dinámico en Linux).
+    Sistema,
+}
+
+/// Orden de búsqueda.
+///
+/// Windows (como siempre): junto al exe, `<exe>/ffmpeg/bin`, `CHIAKI_FFMPEG_DIR` y el PATH.
+///
+/// Linux: `CHIAKI_FFMPEG_DIR` si está puesta (para pruebas y para forzar uno), después el FFmpeg
+/// de la distro o del runtime de Flatpak, y si no hay uno que sirva, el que va con Axolot
+/// (`../lib/axolot`: `/usr/lib/axolot`, `/app/lib/axolot`) o junto al ejecutable.
+fn origenes() -> Vec<Origen> {
+    let mut v = Vec::new();
+    let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from));
+    let de_entorno = std::env::var_os("CHIAKI_FFMPEG_DIR")
+        .filter(|d| !d.is_empty())
+        .map(|d| Origen::Carpeta(PathBuf::from(d), "CHIAKI_FFMPEG_DIR"));
+    if cfg!(windows) {
+        if let Some(dir) = &exe_dir {
+            v.push(Origen::Carpeta(dir.clone(), "next to the executable"));
+            v.push(Origen::Carpeta(dir.join("ffmpeg").join("bin"), "portable layout"));
+        }
+        v.extend(de_entorno);
+        v.push(Origen::Sistema);
+    } else {
+        v.extend(de_entorno);
+        v.push(Origen::Sistema);
+        if let Some(dir) = &exe_dir {
+            v.push(Origen::Carpeta(dir.join("..").join("lib").join("axolot"), "bundled with Axolot"));
+            v.push(Origen::Carpeta(dir.clone(), "next to the executable"));
+            v.push(Origen::Carpeta(dir.join("ffmpeg").join("bin"), "portable layout"));
+        }
+    }
+    v
+}
+
 fn load() -> Result<FfmpegLib, LoadError> {
-    let dirs = candidate_dirs();
     let mut tried: Vec<String> = Vec::new();
-    let mut last_err: Option<LoadError> = None;
-
-    for dir in &dirs {
-        let result = load_from_dir(dir);
-        match result {
-            Ok(lib) => {
-                tracing::info!(
-                    "FFmpeg loaded from {}: {} + {} + {}",
-                    dir.display(),
-                    DLL_AVUTIL,
-                    DLL_AVCODEC,
-                    DLL_SWSCALE
-                );
-                return Ok(lib);
-            }
-            Err(LoadError::NotFound { .. }) => {
-                // Ordner hat nicht alle DLLs — nächster Kandidat.
-                tried.push(dir.display().to_string());
-            }
-            Err(e) => {
-                // DLL gefunden, aber kaputt/zu neu — Fehler merken, weitersuchen.
-                tracing::warn!("FFmpeg candidate {} failed: {e}", dir.display());
-                tried.push(dir.display().to_string());
-                last_err = Some(e);
+    for origen in origenes() {
+        for abi in ABIS {
+            let donde = match &origen {
+                Origen::Carpeta(dir, _) => dir.display().to_string(),
+                Origen::Sistema => "<system>".to_string(),
+            };
+            match load_abi(&origen, *abi) {
+                Ok(lib) => {
+                    let de = match &origen {
+                        Origen::Carpeta(dir, que) => format!("{} ({que})", dir.display()),
+                        Origen::Sistema => "the system libraries".to_string(),
+                    };
+                    tracing::info!(
+                        "FFmpeg {} loaded from {de}: libavcodec {}, libavutil {}, libswscale {}",
+                        abi.ffmpeg,
+                        lib.version_avcodec(),
+                        abi.avutil,
+                        abi.swscale
+                    );
+                    return Ok(lib);
+                }
+                Err(LoadError::NotFound { .. }) => {
+                    tried.push(format!("{donde} (FFmpeg {})", abi.ffmpeg));
+                }
+                Err(e) => {
+                    // Está, pero no sirve (otra versión, sin H.264 o HEVC…): se sigue buscando.
+                    tracing::warn!("FFmpeg {} from {donde} is not usable: {e}", abi.ffmpeg);
+                    tried.push(format!("{donde} (FFmpeg {}: {e})", abi.ffmpeg));
+                }
             }
         }
     }
-
-    // 4. Fallback: nackte Namen → Windows-Standard-Suche (inkl. PATH).
-    match load_bare() {
-        Ok(lib) => {
-            tracing::info!("FFmpeg loaded via system DLL search path (PATH)");
-            return Ok(lib);
-        }
-        Err(LoadError::NotFound { .. }) => tried.push("<PATH>".to_string()),
-        Err(e) => {
-            tracing::warn!("FFmpeg from PATH failed: {e}");
-            last_err = Some(e);
-        }
-    }
-
-    let _ = last_err; // NotFound ist die informativere Meldung (enthält alle Pfade)
+    let nombres: Vec<String> = ABIS.iter().map(|a| a.archivos().join("/")).collect();
     Err(LoadError::NotFound {
-        dll: format!("{DLL_AVUTIL}/{DLL_AVCODEC}/{DLL_SWSCALE}"),
+        dll: nombres.join(" or "),
         tried: tried.join(", "),
     })
 }
 
-/// Kandidaten-Ordner in der vorgeschriebenen Reihenfolge.
-fn candidate_dirs() -> Vec<PathBuf> {
-    let mut dirs = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(parent) = exe.parent() {
-            dirs.push(parent.to_path_buf());
-            dirs.push(parent.join("ffmpeg").join("bin"));
-            // Linux: el FFmpeg 7.1 que traen los paquetes (`/usr/lib/axolot`, `/app/lib/axolot`).
-            #[cfg(not(windows))]
-            dirs.push(parent.join("..").join("lib").join("axolot"));
-        }
-    }
-    if let Some(v) = std::env::var_os("CHIAKI_FFMPEG_DIR") {
-        if !v.is_empty() {
-            dirs.push(PathBuf::from(v));
-        }
-    }
-    dirs
-}
-
-fn load_from_dir(dir: &std::path::Path) -> Result<FfmpegLib, LoadError> {
+/// Carga las tres bibliotecas de una versión desde un origen y comprueba que sirven.
+fn load_abi(origen: &Origen, abi: Abi) -> Result<FfmpegLib, LoadError> {
     // LOAD_WITH_ALTERED_SEARCH_PATH: Dependent-DLLs (avcodec braucht avutil etc.)
     // werden relativ zum DLL-Ordner gesucht, nicht zum exe-Ordner — sonst lädt
     // avcodec-61.dll aus dem Referenz-Ordner nicht, wenn der exe-Ordner sie
@@ -193,58 +256,56 @@ fn load_from_dir(dir: &std::path::Path) -> Result<FfmpegLib, LoadError> {
     #[cfg(windows)]
     const LOAD_WITH_ALTERED_SEARCH_PATH: u32 = 0x0000_0008;
 
-    let try_load = |name: &str| -> Result<Library, LoadError> {
-        unsafe {
-            // SAFETY: Handle bleibt für die Prozess-Laufzeit offen (kein unload —
-            // FFmpeg hält globale Zustände wie den Log-Callback).
-            #[cfg(windows)]
-            let lib = libloading::os::windows::Library::load_with_flags(
-                dir.join(name),
-                LOAD_WITH_ALTERED_SEARCH_PATH,
-            )
-            .map(libloading::Library::from);
-            // Linux: avutil (ya cargada) resuelve la dependencia de avcodec por su soname.
-            #[cfg(not(windows))]
-            let lib = Library::new(dir.join(name));
-            lib.map_err(|_| LoadError::NotFound {
-                dll: name.into(),
-                tried: dir.display().to_string(),
-            })
+    let abrir = |nombre: &str| -> Result<Library, LoadError> {
+        let no_esta = |donde: String| LoadError::NotFound { dll: nombre.into(), tried: donde };
+        match origen {
+            Origen::Carpeta(dir, _) => {
+                // SAFETY: Handle bleibt für die Prozess-Laufzeit offen (kein unload —
+                // FFmpeg hält globale Zustände wie den Log-Callback).
+                #[cfg(windows)]
+                let lib = unsafe {
+                    libloading::os::windows::Library::load_with_flags(
+                        dir.join(nombre),
+                        LOAD_WITH_ALTERED_SEARCH_PATH,
+                    )
+                    .map(libloading::Library::from)
+                };
+                // Linux: avutil (ya cargada) resuelve la dependencia de avcodec por su soname.
+                #[cfg(not(windows))]
+                let lib = unsafe { Library::new(dir.join(nombre)) };
+                lib.map_err(|_| no_esta(dir.display().to_string()))
+            }
+            // SAFETY: igual que arriba; el nombre sin ruta usa la búsqueda del sistema.
+            Origen::Sistema => unsafe { Library::new(nombre) }.map_err(|_| no_esta("<system>".into())),
         }
     };
 
+    let [n_avutil, n_avcodec, n_swscale] = abi.archivos();
     // Reihenfolge beachten: avutil zuerst (avcodec hängt davon ab).
-    let avutil = try_load(DLL_AVUTIL)?;
-    let avcodec = try_load(DLL_AVCODEC)?;
-    let swscale = try_load(DLL_SWSCALE)?;
+    let avutil = abrir(&n_avutil)?;
+    let avcodec = abrir(&n_avcodec)?;
+    let swscale = abrir(&n_swscale)?;
     let api = resolve(&avutil, &avcodec, &swscale)?;
-    check_versions(&api)?;
+    check_versions(&api, abi)?;
+    let frame = sys::AVFrameOffsets::para_avutil(abi.avutil).ok_or(LoadError::Version {
+        dll: n_avutil,
+        found: abi.avutil,
+        expected: ABI_7_1.avutil,
+    })?;
+    // El FFmpeg de algunas distros viene sin los decodificadores del stream (por patentes).
+    for (nombre, hevc) in [("h264", false), ("hevc", true)] {
+        if decodificador(&api, hevc).is_null() {
+            return Err(LoadError::SinDecodificador(nombre));
+        }
+    }
     Ok(FfmpegLib {
         _avutil: avutil,
         _avcodec: avcodec,
         _swscale: swscale,
         api,
+        abi,
+        frame,
     })
-}
-
-fn load_bare() -> Result<FfmpegLib, LoadError> {
-    unsafe {
-        let not_found = |d: &str| LoadError::NotFound {
-            dll: d.into(),
-            tried: "PATH".into(),
-        };
-        let avutil = Library::new(DLL_AVUTIL).map_err(|_| not_found(DLL_AVUTIL))?;
-        let avcodec = Library::new(DLL_AVCODEC).map_err(|_| not_found(DLL_AVCODEC))?;
-        let swscale = Library::new(DLL_SWSCALE).map_err(|_| not_found(DLL_SWSCALE))?;
-        let api = resolve(&avutil, &avcodec, &swscale)?;
-        check_versions(&api)?;
-        Ok(FfmpegLib {
-            _avutil: avutil,
-            _avcodec: avcodec,
-            _swscale: swscale,
-            api,
-        })
-    }
 }
 
 macro_rules! sym {
@@ -263,6 +324,10 @@ fn resolve(avutil: &Library, avcodec: &Library, swscale: &Library) -> Result<Api
             avcodec_find_decoder: sym!(
                 avcodec,
                 "avcodec_find_decoder" as sys::FnAvcodecFindDecoder
+            ),
+            avcodec_find_decoder_by_name: sym!(
+                avcodec,
+                "avcodec_find_decoder_by_name" as sys::FnAvcodecFindDecoderByName
             ),
             avcodec_alloc_context3: sym!(
                 avcodec,
@@ -331,31 +396,33 @@ fn resolve(avutil: &Library, avcodec: &Library, swscale: &Library) -> Result<Api
     }
 }
 
-fn check_versions(api: &Api) -> Result<(), LoadError> {
+/// El decodificador de H.264 o de HEVC, buscado por nombre: los números de `AVCodecID` cambian
+/// entre versiones mayores de FFmpeg (en la 9, el 173 dejó de ser HEVC).
+pub(crate) fn decodificador(api: &Api, hevc: bool) -> *const sys::AVCodec {
+    let nombre: &CStr = if hevc { c"hevc" } else { c"h264" };
+    // SAFETY: cadena terminada en 0 y símbolo ya resuelto; solo consulta.
+    unsafe { (api.avcodec_find_decoder_by_name)(nombre.as_ptr()) }
+}
+
+fn check_versions(api: &Api, abi: Abi) -> Result<(), LoadError> {
     let major = |v: u32| v >> 16;
-    let avutil_major = major(unsafe { (api.avutil_version)() });
-    if avutil_major != EXPECTED_AVUTIL_MAJOR {
-        return Err(LoadError::Version {
-            dll: DLL_AVUTIL.into(),
-            found: avutil_major,
-            expected: EXPECTED_AVUTIL_MAJOR,
-        });
-    }
-    let avcodec_major = major(unsafe { (api.avcodec_version)() });
-    if avcodec_major != EXPECTED_AVCODEC_MAJOR {
-        return Err(LoadError::Version {
-            dll: DLL_AVCODEC.into(),
-            found: avcodec_major,
-            expected: EXPECTED_AVCODEC_MAJOR,
-        });
-    }
-    let swscale_major = major(unsafe { (api.swscale_version)() });
-    if swscale_major != EXPECTED_SWSCALE_MAJOR {
-        return Err(LoadError::Version {
-            dll: DLL_SWSCALE.into(),
-            found: swscale_major,
-            expected: EXPECTED_SWSCALE_MAJOR,
-        });
+    let [n_avutil, n_avcodec, n_swscale] = abi.archivos();
+    // SAFETY: consultas sin efectos sobre símbolos ya resueltos.
+    let (avutil, avcodec, swscale) = unsafe {
+        (
+            major((api.avutil_version)()),
+            major((api.avcodec_version)()),
+            major((api.swscale_version)()),
+        )
+    };
+    for (dll, found, expected) in [
+        (n_avutil, avutil, abi.avutil),
+        (n_avcodec, avcodec, abi.avcodec),
+        (n_swscale, swscale, abi.swscale),
+    ] {
+        if found != expected {
+            return Err(LoadError::Version { dll, found, expected });
+        }
     }
     Ok(())
 }
@@ -448,12 +515,17 @@ mod tests {
         setup();
         let lib = init().expect("FFmpeg DLLs müssen ladbar sein (Referenz-Binaries)");
         let api = lib.api();
+        // La versión cargada es una de las que el cargador conoce, y las tres bibliotecas
+        // son del mismo FFmpeg.
+        let abi = lib.abi();
+        assert!(ABIS.contains(&abi), "{abi:?}");
         let avcodec = unsafe { (api.avcodec_version)() };
-        assert_eq!(avcodec >> 16, EXPECTED_AVCODEC_MAJOR);
+        assert_eq!(avcodec >> 16, abi.avcodec);
         let avutil = unsafe { (api.avutil_version)() };
-        assert_eq!(avutil >> 16, EXPECTED_AVUTIL_MAJOR);
+        assert_eq!(avutil >> 16, abi.avutil);
         let swscale = unsafe { (api.swscale_version)() };
-        assert_eq!(swscale >> 16, EXPECTED_SWSCALE_MAJOR);
+        assert_eq!(swscale >> 16, abi.swscale);
+        assert_eq!(sys::AVFrameOffsets::para_avutil(abi.avutil).as_ref(), Some(lib.frame()));
     }
 
     #[test]
@@ -464,11 +536,11 @@ mod tests {
         unsafe {
             // SAFETY: reine Abfragen auf geladenen Symbolen.
             assert!(
-                !(api.avcodec_find_decoder)(sys::AV_CODEC_ID_H264).is_null(),
+                !decodificador(api, false).is_null(),
                 "H264 decoder must be available"
             );
             assert!(
-                !(api.avcodec_find_decoder)(sys::AV_CODEC_ID_HEVC).is_null(),
+                !decodificador(api, true).is_null(),
                 "HEVC decoder must be available"
             );
             assert!(
@@ -484,7 +556,7 @@ mod tests {
         let lib = init().expect("FFmpeg init");
         let api = lib.api();
         unsafe {
-            let h264 = (api.avcodec_find_decoder)(sys::AV_CODEC_ID_H264);
+            let h264 = decodificador(api, false);
             assert!(!h264.is_null());
             // Mindestens ein HW-Config-Eintrag mit HW_DEVICE_CTX-Methode muss
             // existieren (die gpl-shared-Builds haben cuda/d3d11va/vulkan).
