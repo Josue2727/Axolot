@@ -41,6 +41,16 @@ tar -xf "nv-codec-headers-$NVHDR_VER.tar.gz"
 make -C "nv-codec-headers-$NVHDR_VER" PREFIX="$trabajo/nvhdr" install >/dev/null
 
 cd "ffmpeg-$FFMPEG_VER"
+# Vulkan Video pide cabeceras de Vulkan 1.3.277 o más nuevas; Ubuntu 24.04 trae 1.3.275. Donde
+# no alcanzan, el FFmpeg sale sin Vulkan (quedan VA-API, NVDEC y software).
+if pkg-config --atleast-version=1.3.277 vulkan 2>/dev/null; then
+  vulkan="--enable-vulkan"
+  hw_vulkan=",h264_vulkan,hevc_vulkan"
+else
+  echo "ffmpeg.sh: Vulkan headers older than 1.3.277: building without Vulkan Video" >&2
+  vulkan="--disable-vulkan"
+  hw_vulkan=""
+fi
 PKG_CONFIG_PATH="$trabajo/nvhdr/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
 ./configure \
   --prefix="$prefijo" --libdir="$prefijo/lib/axolot" --shlibdir="$prefijo/lib/axolot" \
@@ -48,8 +58,8 @@ PKG_CONFIG_PATH="$trabajo/nvhdr/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PAT
   --disable-everything --disable-autodetect \
   --disable-avformat --disable-avdevice --disable-avfilter --disable-swresample --disable-postproc \
   --enable-decoder=h264,hevc,mjpeg --enable-parser=h264,hevc,mjpeg \
-  --enable-vaapi --enable-libdrm --enable-vulkan --enable-ffnvcodec --enable-nvdec \
-  --enable-hwaccel=h264_vaapi,hevc_vaapi,mjpeg_vaapi,h264_nvdec,hevc_nvdec,h264_vulkan,hevc_vulkan
+  --enable-vaapi --enable-libdrm "$vulkan" --enable-ffnvcodec --enable-nvdec \
+  --enable-hwaccel="h264_vaapi,hevc_vaapi,mjpeg_vaapi,h264_nvdec,hevc_nvdec$hw_vulkan"
 make -j"$(nproc)"
 make DESTDIR="$destdir" install
 # Solo las bibliotecas: ni cabeceras ni pkg-config.
