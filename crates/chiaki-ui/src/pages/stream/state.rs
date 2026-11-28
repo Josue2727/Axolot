@@ -1832,10 +1832,15 @@ fn matching_discovery_host(
 ) -> Option<chiaki_core::discovery::DiscoveryHost> {
     let hosts = backend.discovery().hosts();
     match host {
-        HostId::Registered { mac } => hosts.into_iter().find(|h| {
-            crate::pages::home::mac_from_host_id(h.host_id.as_deref().unwrap_or("")).as_ref()
-                == Some(mac)
-        }),
+        // Extra (chiaki-ng #913): si sale dos veces (la IP vieja aún en la lista y la nueva
+        // tras despertar), la que está lista.
+        HostId::Registered { mac } => hosts
+            .into_iter()
+            .filter(|h| {
+                crate::pages::home::mac_from_host_id(h.host_id.as_deref().unwrap_or("")).as_ref()
+                    == Some(mac)
+            })
+            .max_by_key(|h| h.state == DiscoveryHostState::Ready),
         HostId::Address { host } => hosts.into_iter().find(|h| &h.host_addr == host),
         _ => None,
     }
