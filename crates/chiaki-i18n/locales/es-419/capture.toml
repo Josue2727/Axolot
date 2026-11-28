@@ -198,3 +198,7 @@ desconecto = "La PS5 desconectó el control: presiona un botón para reconectarl
 login = "La PS5 no aceptó el control ({detalle}). Revisa que no haya otro Remote Play abierto (celular, PS-WRAP) y que la PS5 no esté eligiendo usuario. Presiona un botón para reintentar"
 corte = "Se cortó la conexión del control ({razon}). Presiona un botón para reconectarlo"
 corte_detalle = "Se cortó la conexión del control ({razon}): {detalle}. Presiona un botón para reconectarlo"
+
+[capture.linux]
+pie = "↑↓ elegir · ←→ ajustar · Enter aceptar · Esc cerrar · Tab: menú"
+ayuda = "Tab: menú · F9 clip · F2 colores · F4 estadísticas · F5 nitidez · F11 pantalla completa · M silenciar · + − volumen · Ctrl+Q salir"

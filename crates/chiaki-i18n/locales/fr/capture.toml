@@ -199,3 +199,7 @@ desconecto = "La PS5 a déconnecté la manette : appuyez sur un bouton pour la 
 login = "La PS5 n'a pas accepté la manette ({detalle}). Vérifiez qu'aucune autre Lecture à distance n'est ouverte (téléphone, PS-WRAP) et que la PS5 n'est pas sur l'écran de choix d'utilisateur. Appuyez sur un bouton pour réessayer"
 corte = "La connexion de la manette a été coupée ({razon}). Appuyez sur un bouton pour la reconnecter"
 corte_detalle = "La connexion de la manette a été coupée ({razon}) : {detalle}. Appuyez sur un bouton pour la reconnecter"
+
+[capture.linux]
+pie = "↑↓ choisir · ←→ régler · Entrée valider · Échap fermer · Tab : menu"
+ayuda = "Tab : menu · F9 clip · F2 couleurs · F4 statistiques · F5 netteté · F11 plein écran · M muet · + − volume · Ctrl+Q quitter"

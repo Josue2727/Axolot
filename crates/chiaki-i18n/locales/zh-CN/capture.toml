@@ -199,3 +199,7 @@ desconecto = "PS5 断开了手柄：请按任意按钮重新连接"
 login = "PS5 不接受该手柄（{detalle}）。请确保没有打开其他遥控游玩（手机、PS-WRAP），且 PS5 不在选择用户界面。请按任意按钮重试"
 corte = "手柄连接中断（{razon}）。请按任意按钮重新连接"
 corte_detalle = "手柄连接中断（{razon}）：{detalle}。请按任意按钮重新连接"
+
+[capture.linux]
+pie = "↑↓ 选择 · ←→ 调整 · Enter 确定 · Esc 关闭 · Tab：菜单"
+ayuda = "Tab：菜单 · F9 剪辑 · F2 颜色 · F4 统计 · F5 锐化 · F11 全屏 · M 静音 · + − 音量 · Ctrl+Q 退出"
