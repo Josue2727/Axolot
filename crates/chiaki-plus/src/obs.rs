@@ -634,6 +634,22 @@ pub fn perfil() -> Option<Perfil> {
     Some(p)
 }
 
+/// La carpeta de grabación del perfil activo, para mostrarla en los ajustes: la interfaz la
+/// pide en cada cuadro, así que se vuelve a leer de los archivos de OBS como mucho cada 2 s.
+pub fn carpeta_para_mostrar() -> Option<PathBuf> {
+    static CACHE: std::sync::Mutex<Option<(Instant, Option<PathBuf>)>> =
+        std::sync::Mutex::new(None);
+    let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    match &*c {
+        Some((cuando, carpeta)) if cuando.elapsed() < Duration::from_secs(2) => carpeta.clone(),
+        _ => {
+            let carpeta = perfil().and_then(|p| p.carpeta);
+            *c = Some((Instant::now(), carpeta.clone()));
+            carpeta
+        }
+    }
+}
+
 /// `texto` con `clave=valor` en `[seccion]`: cambia la línea si ya está, si no la añade al
 /// final de la sección (o la sección al final). Respeta BOM, saltos de línea y el resto.
 pub fn fijar_ini(texto: &str, seccion: &str, clave: &str, valor: &str) -> String {

@@ -383,7 +383,7 @@ pub(super) fn clips(shell: &AppShell, sec: &mut Section) {
     let subtitulo = if propia {
         v.carpeta.trim().to_owned()
     } else {
-        match chiaki_plus::obs::perfil().and_then(|p| p.carpeta) {
+        match chiaki_plus::obs::carpeta_para_mostrar() {
             Some(c) => t!("settings.extras.clips_folder_obs", folder = c.display()),
             None => t!("settings.extras.clips_folder_obs_unknown").to_owned(),
         }
