@@ -195,7 +195,7 @@ fn capturadora(_argv: &[String]) -> ExitCode {
 }
 
 /// Linux: visor de la capturadora HDMI (V4L2 + gpui). Opciones: `--ventana`, `--segundos N`,
-/// `--dispositivo <ruta o nombre>`.
+/// `--dispositivo <ruta o nombre>`, `--audio <nombre de la entrada>`.
 #[cfg(target_os = "linux")]
 fn capturadora(argv: &[String]) -> ExitCode {
     let tiene = |f: &str| argv.iter().any(|a| a == f);
@@ -211,6 +211,7 @@ fn capturadora(argv: &[String]) -> ExitCode {
         segundos: valor("--segundos").and_then(|s| s.parse().ok()),
         ventana: tiene("--ventana"),
         dispositivo: valor("--dispositivo"),
+        audio: valor("--audio"),
     };
     match chiaki_captura::linux::app::correr(op) {
         Ok(informe) => {

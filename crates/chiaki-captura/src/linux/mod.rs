@@ -4,9 +4,11 @@
 //!
 //! - [`v4l2`]: buscar la capturadora, sus modos y leer fotogramas.
 //! - [`convertir`]: YUYV, NV12 o MJPEG → NV12 para la GPU.
-//! - [`app`]: la ventana (gpui) y el hilo de video.
+//! - [`audio`]: el sonido de la capturadora hacia la salida predeterminada.
+//! - [`app`]: la ventana (gpui).
 
 pub mod app;
+pub mod audio;
 pub mod convertir;
 pub mod v4l2;
 
@@ -26,10 +28,14 @@ pub struct Compartido {
     pub negro: AtomicBool,
     /// Cuándo llegó el último fotograma.
     pub llegada: Mutex<Option<Instant>>,
-    pub silencio: AtomicBool,
+    /// `/dev/videoN` de la capturadora abierta (el hilo de audio busca su tarjeta de sonido).
+    pub video: Mutex<Option<std::path::PathBuf>>,
+    pub silencio: Arc<AtomicBool>,
     /// Volumen del audio de la consola, 0–100 %.
-    pub volumen: AtomicU32,
+    pub volumen: Arc<AtomicU32>,
+    /// Por qué no hay audio (vacío = todo bien o todavía no se sabe).
     pub audio_estado: Mutex<String>,
+    pub audio_activo: AtomicBool,
     pub parar: AtomicBool,
     pub capturados: AtomicU64,
 }
@@ -41,9 +47,11 @@ impl Compartido {
             estado: Mutex::new(EstadoVideo::Buscando),
             negro: AtomicBool::new(false),
             llegada: Mutex::new(None),
-            silencio: AtomicBool::new(false),
-            volumen: AtomicU32::new(100),
+            video: Mutex::new(None),
+            silencio: Arc::new(AtomicBool::new(false)),
+            volumen: Arc::new(AtomicU32::new(100)),
             audio_estado: Mutex::new(String::new()),
+            audio_activo: AtomicBool::new(false),
             parar: AtomicBool::new(false),
             capturados: AtomicU64::new(0),
         }
@@ -94,6 +102,7 @@ pub fn hilo_video(comp: &Compartido, preferida: Option<&str>) {
             }
         }
         *bloquear(&comp.superficie) = None;
+        *bloquear(&comp.video) = None;
         dormir(comp, REINTENTO);
     }
 }
@@ -138,6 +147,7 @@ fn capturar(comp: &Compartido, camara: &v4l2::Camara, secuencia: &mut u64) -> Re
         nombre: camara.nombre.clone(),
         modo,
     });
+    *bloquear(&comp.video) = Some(camara.ruta.clone());
 
     let mut ultimo = Instant::now();
     let mut fallos_seguidos = 0u32;
