@@ -375,10 +375,12 @@ fn cortar_uno(
     let entrada = revision::entrada_gpu(info);
     let mut error = String::new();
     let mut hecho = false;
+    // Si la GPU falla, todo por el procesador: también la lectura (el decodificador nativo
+    // de AV1 no tiene versión por procesador).
     for hardware in [true, false] {
         let o = Command::new(ff)
             .args(argumentos(
-                &entrada,
+                if hardware { &entrada[..] } else { &[] },
                 c,
                 pistas,
                 con_subtitulos.then_some(nombre_srt.as_str()),
