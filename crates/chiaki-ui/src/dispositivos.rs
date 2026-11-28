@@ -162,10 +162,7 @@ impl Dispositivo {
     pub fn usar(&self, shell: &mut AppShell, cx: &mut Context<AppShell>) {
         match (&self.clase, self.boton()) {
             (Clase::Ps(e), Boton::Encender) => crate::pages::inicio::encender_y_jugar(shell, e, cx),
-            (Clase::Ps(_), Boton::Vincular) => {
-                crate::pages::regist_wizard::open(shell, cx);
-                shell.navigate(crate::app::Route::Consoles, cx);
-            }
+            (Clase::Ps(e), Boton::Vincular) => crate::pages::agregar::vincular(shell, e, cx),
             // Sin conexión, igual se intenta: la PS avisa qué falta.
             (Clase::Ps(e), _) => crate::pages::home::connect_entry(shell, e, cx),
             (Clase::Xbox(c), _) => {
@@ -186,7 +183,7 @@ impl Dispositivo {
                     t!("inicio.capturadora"),
                     recientes::Clase::Captura,
                 );
-                crate::pages::settings::extras::abrir_capturadora(shell, cx);
+                crate::capturadora::abrir(shell, cx);
             }
         }
     }
@@ -218,7 +215,13 @@ pub fn todos(shell: &AppShell, cx: &mut Context<AppShell>) -> Vec<Dispositivo> {
                 clase: Clase::Xbox(c),
             }),
     );
-    if let Some(nombre) = crate::capturadora::conectada(cx) {
+    let preferida = shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .plus_captura_dispositivo();
+    if let Some(nombre) = crate::capturadora::conectada(&preferida, cx) {
         lista.push(Dispositivo {
             id: ID_CAPTURA.to_owned(),
             clase: Clase::Captura(nombre),

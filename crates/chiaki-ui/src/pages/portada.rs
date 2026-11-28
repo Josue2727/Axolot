@@ -601,10 +601,9 @@ fn vacio(cx: &mut Context<AppShell>) -> AnyElement {
         .into_any_element()
 }
 
-/// «Agregar consola» (por ahora, el asistente de registro de siempre).
+/// «Agregar consola»: el asistente nuevo, que primero pregunta qué conectas (`pages::agregar`).
 pub fn agregar_consola(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     crate::pages::regist_wizard::open(shell, cx);
-    shell.navigate(Route::Consoles, cx);
 }
 
 pub fn page(

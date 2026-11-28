@@ -56,6 +56,11 @@ pub(crate) fn conectado() -> bool {
     gamertag_guardado().is_some()
 }
 
+/// Extra (rediseño): el gamertag de la cuenta guardada, para «Agregar consola».
+pub(crate) fn gamertag() -> Option<String> {
+    gamertag_guardado()
+}
+
 pub(super) fn section() -> Section {
     let gamertag = gamertag_guardado();
     let conectado = gamertag.is_some();
@@ -113,7 +118,7 @@ async fn de_fondo<T: Send + 'static>(cx: &AsyncApp, f: impl FnOnce() -> T + Send
     cx.background_executor().spawn(async move { f() }).await
 }
 
-fn iniciar_sesion(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
+pub(crate) fn iniciar_sesion(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
     let mio = INTENTO.fetch_add(1, Ordering::SeqCst) + 1;
     cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
         let resultado = flujo_de_inicio(mio, &this, cx).await;

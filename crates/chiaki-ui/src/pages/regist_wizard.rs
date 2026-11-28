@@ -1,5 +1,5 @@
-//! Registrierungs-Wizard (ui-v2-spec §2.2): 3 Schritte — Art der Konsole →
-//! PIN / PSN → Ergebnis (Live-Log), Fortschrittsanzeige oben.
+//! Registrierungs-Zustand und -Protokoll (die Anzeige ist seit dem Rediseño
+//! `pages::agregar`, «Agregar consola»).
 //!
 //! Der Flow ist 1:1 an `qml2/components/RegistWizard.qml` +
 //! `QmlBackend::registerHost` (qmlbackend.cpp) portiert:
@@ -10,33 +10,23 @@
 //!   vorausgefüllt (C++: `accountIdField.value = Chiaki.settings.psnAccountId`).
 //! * PIN: exakt 8 Ziffern; Konsolen-PIN: leer oder 4 Ziffern.
 //! * „Registrieren“ startet `backend.sessions().regist_host()` (chiaki_core::
-//!   regist) und springt zum Ergebnis-Schritt mit Live-Log; Erfolg/Fehler
-//!   kommen über das RegistHandle + `UiEvent::Regist` (Notify in app.rs).
+//!   regist); Erfolg/Fehler kommen über das RegistHandle + `UiEvent::Regist`
+//!   (Notify in app.rs).
 //!
 //! [`WizardState`] ist zugleich der Seitenzustand-Container (CONTRACT-UI §5:
 //! „Neue Shell-Felder für Seitenzustand sind erlaubt“) — siehe Report.
 
-use gpui::{
-    div, prelude::FluentBuilder as _, px, App, Context, FocusHandle, FontWeight, IntoElement,
-    InteractiveElement as _, ParentElement as _, SharedString, StatefulInteractiveElement as _,
-    Styled, Window,
-};
+use gpui::{Context, FocusHandle};
 
 use crate::app::AppShell;
 use crate::backend::RegistRequest;
-use crate::components::{Button, ButtonVariant, Card, SectionLabel, StatusBadge, StatusKind};
-use crate::icons;
-use crate::pages::{page_header, page_scaffold};
-use crate::theme;
 use chiaki_i18n::t;
 
-/// Die 3 Wizard-Schritte (Reihenfolge bindend).
-pub fn wizard_steps() -> [&'static str; 3] {
-    [t!("regist.step_type"), t!("regist.step_auth"), t!("regist.step_result")]
-}
+/// Dirección para buscar la consola en toda la red local.
+pub const BROADCAST: &str = "255.255.255.255";
 
 /// Target-Presets des Wizards (Werte = ChiakiTarget, wie im C++-QML).
-fn target_presets() -> [(chiaki_settings::hosts::Target, &'static str, &'static str); 4] {
+pub(crate) fn target_presets() -> [(chiaki_settings::hosts::Target, &'static str, &'static str); 4] {
     [
         (
             chiaki_settings::hosts::Target::Ps4Eight,
@@ -66,20 +56,43 @@ fn target_presets() -> [(chiaki_settings::hosts::Target, &'static str, &'static 
 /// auf der AppShell (CONTRACT-UI §5), damit die Seiten keine globalen
 /// Stati brauchen; Fokus-Handles werden nie pro Frame neu erzeugt.
 pub struct WizardState {
-    /// Aktueller Schritt (0..=2).
+    /// Paso actual del asistente (índice en `pages::agregar::pasos`).
     pub step: usize,
-    /// Gewählter Konsolen-Typ (Step 1).
+    /// Gewählter Konsolen-Typ.
     pub target: chiaki_settings::hosts::Target,
     /// Ziel-Host (IP oder 255.255.255.255 für Broadcast).
     pub host: String,
-    /// PSN-Online-ID (PS4 < 7.0) bzw. Account-ID Base64 (PS4 ≥ 7.0 / PS5).
+    /// PSN-Account-ID Base64 (PS4 ≥ 7.0 / PS5).
     pub account_id: String,
+    /// Extra: PSN-Online-ID (solo PS4 < 7.0).
+    pub online_id: String,
     /// Remote-Play-PIN (8 Ziffern).
     pub pin: String,
     /// Optionaler Konsolen-Login-PIN (4 Ziffern).
     pub console_pin: String,
-    /// Laufender/beendeter Regist-Flow (Step 3).
+    /// Laufender/beendeter Regist-Flow.
     pub regist: Option<crate::backend::RegistHandle>,
+
+    // Extra (rediseño): lo que eligió en el asistente nuevo (`pages::agregar`).
+    /// Qué se agrega (`None` = todavía en «Qué conectas»).
+    pub clase: Option<crate::pages::agregar::Clase>,
+    /// Lo elegido en «Tu consola» / «Dispositivo»: la dirección de la PS, el id de la Xbox o
+    /// el nombre de la capturadora.
+    pub elegida: Option<String>,
+    /// La dirección de la consola se escribe a mano.
+    pub ip_a_mano: bool,
+    /// El ID de cuenta se escribe a mano (avanzado).
+    pub id_a_mano: bool,
+    /// Se ve el PIN de inicio de sesión de la consola.
+    pub mas_opciones: bool,
+    /// Se ven los detalles técnicos de un error.
+    pub detalles: bool,
+    /// Al dibujar, el foco va a lo primero del paso (se acaba de cambiar).
+    pub enfocar: bool,
+    /// Focos de las tarjetas, filas y botones del asistente.
+    pub focos: crate::components::Focos,
+    pub codigo_focus: FocusHandle,
+    pub online_focus: FocusHandle,
 
     // Fokus-Handles der Eingabefelder (nie pro Frame neu erzeugen).
     pub host_focus: FocusHandle,
@@ -106,11 +119,22 @@ impl WizardState {
         Self {
             step: 0,
             target: chiaki_settings::hosts::Target::Ps5One,
-            host: "255.255.255.255".into(),
+            host: BROADCAST.into(),
             account_id: String::new(),
+            online_id: String::new(),
             pin: String::new(),
             console_pin: String::new(),
             regist: None,
+            clase: None,
+            elegida: None,
+            ip_a_mano: false,
+            id_a_mano: false,
+            mas_opciones: false,
+            detalles: false,
+            enfocar: false,
+            focos: crate::components::Focos::default(),
+            codigo_focus: crate::components::foco(cx),
+            online_focus: crate::components::foco(cx),
             host_focus: crate::components::foco(cx),
             account_focus: crate::components::foco(cx),
             pin_focus: crate::components::foco(cx),
@@ -129,11 +153,19 @@ impl WizardState {
     pub(crate) fn reset(&mut self, account_id_b64: &str) {
         self.step = 0;
         self.target = chiaki_settings::hosts::Target::Ps5One;
-        self.host = "255.255.255.255".into();
+        self.host = BROADCAST.into();
         self.account_id = account_id_b64.to_string();
+        self.online_id.clear();
         self.pin.clear();
         self.console_pin.clear();
         self.regist = None;
+        self.clase = None;
+        self.elegida = None;
+        self.ip_a_mano = false;
+        self.id_a_mano = false;
+        self.mas_opciones = false;
+        self.detalles = false;
+        self.enfocar = true;
     }
 
     /// Kachel-Fokus-Handles auf n Konsolen synchronisieren (bestehende
@@ -173,551 +205,81 @@ pub fn open(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     cx.notify();
 }
 
-pub fn page(
-    shell: &mut AppShell,
-    window: &mut Window,
-    cx: &mut Context<AppShell>,
-) -> impl IntoElement {
+/// Sind die Eingaben gültig (Registrieren freischalten)?
+pub(crate) fn auth_valid(shell: &AppShell) -> bool {
     let state = &shell.regist_wizard;
-    let step = state.step;
-    let running = state.regist.as_ref().map(|r| r.snapshot().running).unwrap_or(false);
-
-    let mut children: Vec<gpui::AnyElement> = Vec::new();
-    children.push(page_header(shell, t!("consoles.register"), None, window, cx));
-
-    // StepBar (Fortschrittsanzeige, Spec §2.2): erledigt = Check,
-    // aktiv = Akzent-Kontur, kommend = dezent.
-    children.push(
-        div()
-            .flex()
-            .flex_row()
-            .gap_2()
-            .children(wizard_steps().iter().enumerate().map(|(i, step_label)| {
-                let done = i < step;
-                let active = i == step;
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .px(px(theme::SP_3))
-                    .py(px(theme::SP_2))
-                    .rounded(px(theme::RADIUS_SM))
-                    .bg(if active { theme::surface2() } else { theme::surface() })
-                    .border_1()
-                    .border_color(if active { theme::accent() } else { theme::HAIRLINE })
-                    .child(if done {
-                        icons::icon(icons::paths::CHECK, 14.0, theme::success()).into_any_element()
-                    } else {
-                        div()
-                            .text_size(px(theme::SIZE_CAPTION))
-                            .font_weight(FontWeight(theme::WEIGHT_CAPTION))
-                            .text_color(if active { theme::accent() } else { theme::text_disabled() })
-                            .child(format!("{}", i + 1))
-                            .into_any_element()
-                    })
-                    .child(
-                        div()
-                            .text_size(px(theme::SIZE_BODY))
-                            .font_weight(FontWeight(if active {
-                                theme::WEIGHT_HEADLINE
-                            } else {
-                                theme::WEIGHT_BODY
-                            }))
-                            .text_color(if active || done {
-                                theme::text_primary()
-                            } else {
-                                theme::text_secondary()
-                            })
-                            .child(step_label.to_string()),
-                    )
-            }))
-            .into_any_element(),
-    );
-
-    children.push(match step {
-        0 => step_target(shell, cx).into_any_element(),
-        1 => step_auth(shell, cx).into_any_element(),
-        _ => step_result(shell, window, cx).into_any_element(),
-    });
-
-    // Fußleiste: Abbrechen/Zurück links, Weiter/Aktionen rechts.
-    let back_label = if step == 0 { t!("common.cancel") } else { t!("regist.back") };
-    let can_continue = step == 0 || auth_valid(shell);
-    let next = match step {
-        0 => Button::new("wizard-next", t!("regist.next"))
-            .variant(ButtonVariant::Primary)
-            .on_click(cx.listener(|shell, _ev, window, cx| {
-                window.blur();
-                shell.regist_wizard.step = 1;
-                cx.notify();
-            })),
-        1 => Button::new("wizard-register", t!("regist.register"))
-            .variant(ButtonVariant::Primary)
-            .disabled(!can_continue || running)
-            .on_click(cx.listener(|shell, _ev, _window, cx| {
-                start_regist(shell, cx);
-            })),
-        _ => {
-            let label = if running { t!("regist.running") } else { t!("regist.done") };
-            Button::new("wizard-close", label)
-                .variant(ButtonVariant::Primary)
-                .on_click(cx.listener(|shell, _ev, _window, cx| {
-                    shell.show_regist_wizard = false;
-                    shell.regist_wizard.regist = None;
-                    cx.notify();
-                }))
-        }
-    };
-
-    children.push(
-        div()
-            .flex()
-            .justify_between()
-            .child(
-                Button::new("wizard-back", back_label).on_click(cx.listener(
-                    move |shell, _ev, window, cx| {
-                        window.blur();
-                        if shell.regist_wizard.step == 0 {
-                            // Abbrechen: laufenden Flow stoppen nicht (Thread
-                            // endet von selbst), Overlay nur schließen.
-                            shell.show_regist_wizard = false;
-                            shell.regist_wizard.regist = None;
-                        } else {
-                            shell.regist_wizard.step -= 1;
-                        }
-                        cx.notify();
-                    },
-                )),
-            )
-            .child(next)
-            .into_any_element(),
-    );
-
-    page_scaffold(children)
-}
-// ---------------------------------------------------------------------------
-// Schritt 1: Art der Konsole
-// ---------------------------------------------------------------------------
-
-fn step_target(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
-    let selected = shell.regist_wizard.target;
-    let host = shell.regist_wizard.host.clone();
-    let host_focus = shell.regist_wizard.host_focus.clone();
-    let weak = cx.entity().downgrade();
-
-    let mut card = Card::new("wizard-target");
-    card = card.child(SectionLabel::new(t!("regist.step_type")));
-    for (target, label, hint) in target_presets() {
-        let is_selected = selected == target;
-        let (bg, border) = if is_selected {
-            (
-                gpui::Hsla { a: 0.14, ..theme::accent() },
-                gpui::Hsla { a: 0.6, ..theme::accent() },
-            )
-        } else {
-            (theme::surface2(), theme::HAIRLINE)
-        };
-        card = card.child(
-            div()
-                .id(("wizard-target", target.as_i32() as usize))
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap_3()
-                .px(px(theme::SP_3))
-                .py(px(theme::SP_2))
-                .rounded(px(theme::RADIUS_SM))
-                .bg(bg)
-                .border_1()
-                .border_color(border)
-                .cursor_pointer()
-                .hover(|s| s.border_color(theme::OUTLINE))
-                .on_click(cx.listener(move |shell, _ev, _window, cx| {
-                    shell.regist_wizard.target = target;
-                    cx.notify();
-                }))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            div()
-                                .text_size(px(theme::SIZE_HEADLINE))
-                                .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                                .text_color(theme::text_primary())
-                                .child(label.to_string()),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(theme::SIZE_CAPTION))
-                                .text_color(theme::text_secondary())
-                                .child(hint.to_string()),
-                        ),
-                )
-                .when(is_selected, |row| {
-                    row.child(icons::icon(icons::paths::CHECK, 16.0, theme::accent()))
-                }),
-        );
-    }
-
-    card.child(
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .mt_1()
-            .child(SectionLabel::new(t!("regist.host_address")))
-            .child(
-                div()
-                    .text_size(px(theme::SIZE_CAPTION))
-                    .text_color(theme::text_secondary())
-                    .child(t!("regist.host_hint")),
-            )
-            .child(
-                crate::components::TextField::new("wizard-host")
-                    .value(host)
-                    .placeholder("255.255.255.255")
-                    .width(340.0)
-                    .focus_handle(host_focus)
-                    .on_change(wizard_text_change(
-                        &weak,
-                        |shell, value| shell.regist_wizard.host = value,
-                    )),
-            ),
-    )
+    datos_validos(state.target, &state.account_id, &state.online_id, &state.pin, &state.console_pin)
 }
 
-// ---------------------------------------------------------------------------
-// Schritt 2: PIN / PSN
-// ---------------------------------------------------------------------------
-
-fn step_auth(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Card {
-    let ps4_pre7 = shell.regist_wizard.target == chiaki_settings::hosts::Target::Ps4Eight;
-    // Live-Nachladen: Wenn das Feld leer ist, direkt aus den Settings lesen —
-    // ein parallel laufender PSN-Login schreibt die Account-ID dorthin, und
-    // der Wizard übernimmt sie beim nächsten Frame (chiaki-ng: der Login-
-    // Callback füllt das Feld im Dialog).
-    if !ps4_pre7 && shell.regist_wizard.account_id.trim().is_empty() {
-        shell.regist_wizard.account_id = shell
-            .backend
-            .settings()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .psn_account_id();
-    }
-    let state = &shell.regist_wizard;
-    let account = state.account_id.clone();
-    let pin = state.pin.clone();
-    let console_pin = state.console_pin.clone();
-    let account_focus = state.account_focus.clone();
-    let pin_focus = state.pin_focus.clone();
-    let console_pin_focus = state.console_pin_focus.clone();
-    let weak = cx.entity().downgrade();
-
-    let account_label = if ps4_pre7 {
-        t!("regist.online_id")
+/// Extra: la validación sin la shell (para probarla).
+pub(crate) fn datos_validos(
+    target: chiaki_settings::hosts::Target,
+    account_id: &str,
+    online_id: &str,
+    pin: &str,
+    console_pin: &str,
+) -> bool {
+    let pin_ok = pin.len() == 8 && pin.chars().all(|c| c.is_ascii_digit());
+    let cpin_ok = console_pin.is_empty()
+        || (console_pin.len() == 4 && console_pin.chars().all(|c| c.is_ascii_digit()));
+    let account_ok = if target == chiaki_settings::hosts::Target::Ps4Eight {
+        !online_id.trim().is_empty()
     } else {
-        t!("regist.account_id")
-    };
-    let account_hint = if ps4_pre7 {
-        t!("regist.online_id_hint")
-    } else {
-        t!("regist.account_id_hint")
-    };
-    let account_valid = if ps4_pre7 {
-        !account.trim().is_empty()
-    } else {
-        chiaki_settings::psn::account_id_to_bytes(account.trim()).is_some()
-    };
-
-    let mut card = Card::new("wizard-auth");
-    card = card.child(SectionLabel::new(t!("regist.sign_in")));
-    card = card.child(auth_row(
-        "wizard-account-row",
-        account_label,
-        account_hint,
-        crate::components::TextField::new("wizard-account")
-            .value(account.clone())
-            .placeholder(if ps4_pre7 {
-                t!("regist.online_id_placeholder")
-            } else {
-                t!("regist.account_id_placeholder")
-            })
-            .width(340.0)
-            .focus_handle(account_focus)
-            .on_change(wizard_text_change(&weak, |shell, value| {
-                shell.regist_wizard.account_id = value
-            })),
-        (!account.trim().is_empty() && !account_valid)
-            .then(|| t!("regist.account_id_invalid"))
-            .map(text_hint),
-    ));
-
-    // PSN-Sign-in direkt im Wizard (chiaki-ng RegistDialog: Login-Button
-    // neben dem Account-Feld) — ohne ihn ist ein frischer Install mit leerem
-    // Datenordner eine Sackgasse: keine Account-ID, keine Registrierung.
-    if !ps4_pre7 {
-        card = card.child(
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(
-                    crate::components::Button::new("wizard-psn-login", t!("regist.psn_login"))
-                        .on_click(cx.listener(|shell, _ev, _window, _cx| {
-                            crate::psn_login::start_psn_login_for_settings(
-                                shell.backend.settings().clone(),
-                                shell.backend.event_sender(),
-                            );
-                        })),
-                )
-                .child(
-                    div()
-                        .text_size(px(theme::SIZE_CAPTION))
-                        .text_color(theme::text_secondary())
-                        .child(t!("regist.psn_login_hint")),
-                ),
-        );
-    }
-
-    card = card.child(auth_row(
-        "wizard-pin-row",
-        t!("regist.pin"),
-        t!("regist.pin_hint"),
-        crate::components::TextField::new("wizard-pin")
-            .value(pin.clone())
-            .placeholder("12345678")
-            .width(180.0)
-            .focus_handle(pin_focus)
-            .on_change(wizard_text_change(&weak, |shell, value| {
-                // Nur Ziffern, max. 8 (PIN-Format der Konsole).
-                let filtered: String =
-                    value.chars().filter(|c| c.is_ascii_digit()).take(8).collect();
-                shell.regist_wizard.pin = filtered;
-            })),
-        (!pin.is_empty() && pin.len() != 8).then(|| t!("regist.pin_invalid")).map(text_hint),
-    ));
-
-    card.child(auth_row(
-        "wizard-cpin-row",
-        t!("regist.console_pin"),
-        t!("regist.console_pin_hint"),
-        crate::components::TextField::new("wizard-console-pin")
-            .value(console_pin.clone())
-            .placeholder("0000")
-            .width(140.0)
-            .focus_handle(console_pin_focus)
-            .on_change(wizard_text_change(&weak, |shell, value| {
-                let filtered: String =
-                    value.chars().filter(|c| c.is_ascii_digit()).take(4).collect();
-                shell.regist_wizard.console_pin = filtered;
-            })),
-        (!console_pin.is_empty() && console_pin.len() != 4)
-            .then(|| t!("regist.console_pin_invalid"))
-            .map(text_hint),
-    ))
-}
-
-/// Label links, Control rechts, Erklärzeile darunter (SettingsRow-Anordnung).
-fn auth_row(
-    id: &'static str,
-    label: &str,
-    hint: &str,
-    field: crate::components::TextField,
-    error_hint: Option<gpui::AnyElement>,
-) -> gpui::AnyElement {
-    div()
-        .id(id)
-        .flex()
-        .flex_col()
-        .gap_1()
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap_3()
-                .child(
-                    div()
-                        .text_size(px(theme::SIZE_BODY))
-                        .text_color(theme::text_primary())
-                        .child(label.to_string()),
-                )
-                .child(field),
-        )
-        .child(
-            div()
-                .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::text_secondary())
-                .child(hint.to_string()),
-        )
-        .children(error_hint)
-        .into_any_element()
-}
-
-/// Fehler-/Warnhinweis-Text (dezent rot).
-fn text_hint(message: &str) -> gpui::AnyElement {
-    div()
-        .text_size(px(theme::SIZE_CAPTION))
-        .text_color(theme::danger())
-        .child(message.to_string())
-        .into_any_element()
-}
-
-/// Sind die Step-2-Eingaben gültig (Registrieren freischalten)?
-fn auth_valid(shell: &AppShell) -> bool {
-    let state = &shell.regist_wizard;
-    let pin_ok = state.pin.len() == 8 && state.pin.chars().all(|c| c.is_ascii_digit());
-    let cpin_ok = state.console_pin.is_empty()
-        || (state.console_pin.len() == 4 && state.console_pin.chars().all(|c| c.is_ascii_digit()));
-    let account_ok = if state.target == chiaki_settings::hosts::Target::Ps4Eight {
-        !state.account_id.trim().is_empty()
-    } else {
-        chiaki_settings::psn::account_id_to_bytes(state.account_id.trim()).is_some()
+        chiaki_settings::psn::account_id_to_bytes(account_id.trim()).is_some()
     };
     pin_ok && cpin_ok && account_ok
 }
 
 /// „Registrieren“: RegistRequest bauen (1:1 wie QmlBackend::registerHost —
 /// Online-ID nur bei PS4 < 7.0, sonst Account-ID; Broadcast bei
-/// 255.255.255.255) und den Flow im Backend starten.
-fn start_regist(shell: &mut AppShell, cx: &mut Context<AppShell>) {
+/// 255.255.255.255) und den Flow im Backend starten. Extra: devuelve si empezó.
+pub(crate) fn start_regist(shell: &mut AppShell, cx: &mut Context<AppShell>) -> bool {
     let state = &shell.regist_wizard;
     let host = state.host.trim().to_string();
     if host.is_empty() {
-        return;
+        return false;
     }
-    let account = state.account_id.trim().to_string();
     let pin: u32 = state.pin.trim().parse().unwrap_or(0);
     let console_pin: u32 = state.console_pin.trim().parse().unwrap_or(0);
     let ps4_pre7 = state.target == chiaki_settings::hosts::Target::Ps4Eight;
     let (psn_online_id, psn_account_id) = if ps4_pre7 {
-        (Some(account), None)
+        (Some(state.online_id.trim().to_string()), None)
     } else {
-        (
-            None,
-            chiaki_settings::psn::account_id_to_bytes(&state.account_id.trim().to_string()),
-        )
+        (None, chiaki_settings::psn::account_id_to_bytes(state.account_id.trim()))
     };
     let request = RegistRequest {
         host: host.clone(),
         target: state.target,
-        broadcast: host == "255.255.255.255",
+        broadcast: host == BROADCAST,
         psn_online_id,
         psn_account_id,
         pin,
         console_pin,
     };
-    tracing::info!("Registration wizard: starting regist with {host}");
+    tracing::info!("Registration wizard: starting regist");
     shell.regist_wizard.regist = Some(shell.backend.sessions().regist_host(request));
-    shell.regist_wizard.step = 2;
     cx.notify();
+    true
 }
 
-// ---------------------------------------------------------------------------
-// Schritt 3: Ergebnis (Live-Log)
-// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chiaki_settings::hosts::Target;
 
-fn step_result(shell: &mut AppShell, _window: &mut Window, _cx: &mut Context<AppShell>) -> Card {
-    let snapshot = shell
-        .regist_wizard
-        .regist
-        .as_ref()
-        .map(|r| r.snapshot())
-        .unwrap_or_default();
-
-    let mut card = Card::new("wizard-result");
-    card = card.child(SectionLabel::new(t!("regist.log")));
-
-    // Live-Log (scrollbar; neue Zeilen kommen über UiEvent::Regist-Notifies).
-    let mut log = div()
-        .id("wizard-log")
-        .flex()
-        .flex_col()
-        .gap_1()
-        .overflow_y_scroll()
-        .max_h(px(280.0))
-        .p(px(theme::SP_2))
-        .rounded(px(theme::RADIUS_SM))
-        .bg(theme::surface2())
-        .border_1()
-        .border_color(theme::HAIRLINE);
-    if snapshot.lines.is_empty() {
-        log = log.child(
-            div()
-                .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::text_disabled())
-                .child(t!("regist.waiting")),
-        );
+    #[test]
+    fn el_codigo_tiene_ocho_digitos_y_el_pin_de_consola_cuatro_o_ninguno() {
+        let cuenta = "eVr/5uFEAHE=";
+        assert!(datos_validos(Target::Ps5One, cuenta, "", "12345678", ""));
+        assert!(datos_validos(Target::Ps5One, cuenta, "", "12345678", "0000"));
+        assert!(!datos_validos(Target::Ps5One, cuenta, "", "1234567", ""));
+        assert!(!datos_validos(Target::Ps5One, cuenta, "", "12345678", "123"));
+        assert!(!datos_validos(Target::Ps5One, "no-es-base64", "", "12345678", ""));
     }
-    for (i, line) in snapshot.lines.iter().enumerate() {
-        log = log.child(
-            div()
-                .id(("wizard-log-line", i))
-                .text_size(px(theme::SIZE_CAPTION))
-                .text_color(theme::text_secondary())
-                .child(line.clone()),
-        );
+
+    #[test]
+    fn una_ps4_vieja_pide_el_id_en_linea() {
+        assert!(!datos_validos(Target::Ps4Eight, "eVr/5uFEAHE=", "", "12345678", ""));
+        assert!(datos_validos(Target::Ps4Eight, "", "alguien", "12345678", ""));
     }
-    card = card.child(log);
-
-    // Statuszeile: läuft / erfolgreich (mit Host-Namen) / fehlgeschlagen.
-    card.child(match (&snapshot.result, snapshot.running) {
-        (None, true) => status_row(StatusKind::Ready, t!("regist.registering"), theme::text_primary()),
-        (Some(Ok(nickname)), _) => {
-            // Hinweis: Der Erfolg kommt zusätzlich als Backend-Toast
-            // (UiEvent::Toast) — hier die permanente Anzeige im Wizard.
-            status_row(
-                StatusKind::Ready,
-                &t!("regist.registered", name = nickname),
-                theme::success(),
-            )
-        }
-        (Some(Err(reason)), _) => status_row(StatusKind::Unregistered, reason, theme::danger()),
-        (None, false) => status_row(
-            StatusKind::Offline,
-            t!("regist.not_running"),
-            theme::text_secondary(),
-        ),
-    })
-}
-
-fn status_row(status: StatusKind, text: &str, color: gpui::Hsla) -> gpui::AnyElement {
-    div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(StatusBadge::new(status).label(""))
-        .child(
-            div()
-                .text_size(px(theme::SIZE_HEADLINE))
-                .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
-                .text_color(color)
-                .child(text.to_string()),
-        )
-        .into_any_element()
-}
-
-// ---------------------------------------------------------------------------
-// Hilfs-Funktionen
-// ---------------------------------------------------------------------------
-
-/// on_change-Brücke für Wizard-Textfelder: Das TextField-Callback bekommt
-/// kein AppShell — über die WeakEntity zurück zur Shell (Doku CONTRACT-UI §2).
-/// Mit `cx.notify()`, damit die Wert-Änderung neu rendert (das TextField
-/// erzwingt zusätzlich `window.refresh()` —Notify bleibt die saubere
-/// Entity-Verbindung).
-fn wizard_text_change(
-    weak: &gpui::WeakEntity<AppShell>,
-    f: impl Fn(&mut AppShell, String) + 'static,
-) -> Box<dyn Fn(&SharedString, &mut Window, &mut App) + 'static> {
-    let weak = weak.clone();
-    Box::new(move |value, _window, cx| {
-        let value = value.to_string();
-        let _ = weak.update(cx, |shell, cx| {
-            f(shell, value);
-            cx.notify();
-        });
-    })
 }

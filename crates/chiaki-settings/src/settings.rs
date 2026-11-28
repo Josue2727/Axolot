@@ -1448,6 +1448,8 @@ impl Settings {
     acc_string!(plus_inicio_tamano, set_plus_inicio_tamano, "plus/inicio_tamano");
     // Lo último que jugaste, para la barra lateral (ver `chiaki_ui::recientes`).
     acc_string!(plus_recientes, set_plus_recientes, "plus/recientes");
+    // La capturadora elegida en «Agregar consola» (su nombre; vacío = la primera que se vea).
+    acc_string!(plus_captura_dispositivo, set_plus_captura_dispositivo, "plus/captura_dispositivo");
 
     /// Escribe un valor tal cual (importación desde PS-WRAP: mismas claves
     /// QSettings que el C++, así que se copian 1:1).

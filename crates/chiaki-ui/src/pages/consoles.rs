@@ -1,6 +1,6 @@
 //! Konsolen (ui-v2-spec §2.2): Grid aller Konsolen (Discovery + Manuell +
-//! PSN-Remote), Filter-Chips (Alle / Bereit / Offline / PSN) und der
-//! Registrierungs-Wizard als Overlay dieser Seite.
+//! PSN-Remote), Filter-Chips (Alle / Bereit / Offline / PSN). Extra:
+//! «Registrar» abre el asistente «Agregar consola» (`pages::agregar`, a pantalla completa).
 //!
 //! Referenz: `qml2/pages/ConsolesPage.qml` — Chip-Logik auf den
 //! Host-Feldern, Klick = Verbinden, Kontextmenü identisch zur Home-Seite
@@ -69,11 +69,6 @@ pub fn page(
     window: &mut Window,
     cx: &mut Context<AppShell>,
 ) -> impl IntoElement {
-    // Wizard offen? Dann Wizard statt Liste (keine Route-Änderung nötig).
-    if shell.show_regist_wizard {
-        return regist_wizard::page(shell, window, cx).into_any_element();
-    }
-
     let filter = shell.regist_wizard.console_filter;
     let entries = console_entries(shell);
     let filtered: Vec<ConsoleEntry> = entries
