@@ -165,6 +165,12 @@ pub fn al_arrancar_en(vista: Vista, bloqueado: bool, cx: &mut Context<AppShell>)
     Estado::new(vista, bloqueado, cx)
 }
 
+/// «¿Juega alguien más en casa?» (Ajustes › Cuentas): directo a «Nuevo perfil».
+pub fn nuevo_perfil(shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    abrir(shell, Vista::Elegir, cx);
+    nuevo(shell, false, cx);
+}
+
 /// Desde el menú del botón de perfil: entra a `p` (con su PIN, si tiene).
 pub fn desde_menu(shell: &mut AppShell, p: &Perfil, cx: &mut Context<AppShell>) {
     abrir(shell, Vista::Elegir, cx);
