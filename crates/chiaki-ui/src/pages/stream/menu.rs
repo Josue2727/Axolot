@@ -569,16 +569,13 @@ pub fn primera_del_grupo(filas: &[Fila], i: usize) -> bool {
     }
 }
 
-/// ¿Se cierra el menú después de usar la acción? Sí en lo que se hace de una vez para seguir
-/// jugando (botones de la consola, clip, desconectar) y en el reposo ya confirmado; no en los
-/// interruptores y opciones, para ver el valor nuevo.
+/// ¿Se cierra el menú después de usar la acción? Casi nunca: queda abierto para ver el valor
+/// nuevo o el aviso, y se cierra con H, Esc, ○ o su botón ✕. Solo se cierra con los botones de
+/// la consola (lo que abren se maneja en la consola, y con el menú abierto la consola no recibe
+/// esas teclas), al desconectar y en el reposo ya confirmado.
 pub fn cierra_al_elegir(a: Accion, confirmado: bool) -> bool {
     match a {
-        Accion::BotonPs
-        | Accion::PanelTactil
-        | Accion::RefrescarImagen
-        | Accion::Clip
-        | Accion::Desconectar => true,
+        Accion::BotonPs | Accion::PanelTactil | Accion::Desconectar => true,
         Accion::Reposo => confirmado,
         _ => false,
     }
@@ -1789,17 +1786,13 @@ mod tests {
 
     #[test]
     fn que_cierra_el_menu() {
-        for a in [
-            Accion::BotonPs,
-            Accion::PanelTactil,
-            Accion::RefrescarImagen,
-            Accion::Clip,
-            Accion::Desconectar,
-        ] {
+        for a in [Accion::BotonPs, Accion::PanelTactil, Accion::Desconectar] {
             assert!(cierra_al_elegir(a, false), "{a:?}");
         }
-        // Interruptores y opciones: queda abierto para ver el valor nuevo.
+        // Lo demás queda abierto para ver el valor nuevo o el aviso.
         for a in [
+            Accion::RefrescarImagen,
+            Accion::Clip,
             Accion::Microfono,
             Accion::Escala,
             Accion::PantallaCompleta,

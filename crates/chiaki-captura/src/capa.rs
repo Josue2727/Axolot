@@ -415,6 +415,14 @@ impl Lienzo {
             &p.gris,
         );
         let mut icono = [0u16; 2];
+        // Botón ✕ (cierra el menú, igual que Tab, Esc, B o el clic derecho).
+        self.redondeado(rect(d.cerrar, e), 10.0 * e, &p.aviso);
+        self.texto_utf16(
+            menu::icono::CERRAR.encode_utf16(&mut icono),
+            &f.icono,
+            rect(d.cerrar, e),
+            &p.blanco,
+        );
         for (i, (fila, r)) in filas.iter().zip(&d.filas).enumerate() {
             let elegida = i == sel;
             if elegida {
