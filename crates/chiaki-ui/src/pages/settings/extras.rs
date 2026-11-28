@@ -38,10 +38,15 @@ pub(crate) fn sections(
     let resumen = s.plus_resumen();
     let momentos = s.plus_momentos_auto();
     let retencion = s.plus_retencion_dias().clamp(0, 365);
-    let whisper = chiaki_plus::subtitulos::disponible();
     // Extra: dónde corre whisper y qué haría «Automático» en esta PC.
     let whisper_dispositivo =
         chiaki_plus::subtitulos::Dispositivo::desde(&s.plus_whisper_dispositivo());
+    // Con el dispositivo de estos ajustes: `disponible()` los volvería a leer del disco en
+    // cada cuadro.
+    let whisper = chiaki_plus::subtitulos::disponible_en(
+        &chiaki_plus::subtitulos::carpeta(),
+        whisper_dispositivo,
+    );
     let whisper_auto = whisper.as_ref().map(|w| {
         let auto = chiaki_plus::subtitulos::Whisper {
             dispositivo: chiaki_plus::subtitulos::Dispositivo::Auto,

@@ -1088,7 +1088,7 @@ fn hero_card(
                         .items_center()
                         .gap(px(theme::SP_6))
                         // Extra: el ajolote con los colores del tema (antes ps5.png).
-                        .child(crate::mascota::imagen(crate::mascota::Pose::Cuerpo, 190.0, 170.0))
+                        .child(crate::mascota::imagen(crate::mascota::Pose::Cuerpo, crate::mascota::TAM_INICIO.0, crate::mascota::TAM_INICIO.1))
                         .child(
                             div()
                                 .flex()
