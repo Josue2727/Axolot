@@ -54,6 +54,7 @@ ffmpeg_missing = "未找到 FFmpeg：片段将完整保存，不会裁剪，也�
 clip_move_failed = "无法将片段移动到 {folder}，它仍保留在 {path}"
 clip_timeout = "OBS 未在 {seconds} 秒内保存片段。请检查其录像文件夹是否存在且有可用空间"
 folder_unavailable = "OBS 无法保存到 {folder}：文件夹不存在或无法写入。请在 OBS › 设置 › 输出 中更改"
+scene_not_added = "无法将 Axolot 的场景添加到 OBS（{error}）。请在 OBS › 工具 中开启 obs-websocket，或自行添加 axolot.exe 的游戏捕获"
 with_subtitles = "带字幕"
 versions_ready = "片段的 TikTok/Shorts{subs} 和 YouTube 版本已就绪，位于 {folder}"
 versions_youtube_failed = "TikTok 版本{subs}已就绪，位于 {folder}；YouTube 版本失败（详情见日志）"

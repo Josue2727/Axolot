@@ -200,22 +200,39 @@ fn grabacion_actual(carpeta: Option<&std::path::Path>, desde: SystemTime) -> Opt
         .or_else(|| marcas::grabacion_de(carpeta?, desde))
 }
 
+/// ¿Ya se avisó en esta ejecución de que la escena no se pudo añadir? (una vez basta).
+static AVISO_ESCENA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Aviso (una vez por ejecución) de que la escena de Axolot no está en OBS y no se pudo crear:
+/// sin él, OBS grabaría la escena que tuviera puesta sin que se note.
+fn avisar_escena(avisar: &Sender<Aviso>, e: &Escena, error: &str) {
+    tracing::warn!("plus: could not add scene '{}' to OBS: {error}", e.nombre);
+    if !AVISO_ESCENA.swap(true, Ordering::Relaxed) {
+        let _ = avisar.send(Aviso {
+            texto: t!("plus.recording.scene_not_added", error = error),
+            error: true,
+        });
+    }
+}
+
 /// Con OBS recién abierto por Axolot: en cuanto obs-websocket conteste, crea la escena en la
 /// colección activa (si no la tenía) y la pone. En un hilo: OBS tarda unos segundos en cargar.
-fn escena_al_abrir(e: Escena) {
+fn escena_al_abrir(e: Escena, avisar: Sender<Aviso>) {
     let r = std::thread::Builder::new()
         .name("plus-escena-obs".into())
         .spawn(move || {
             if !obs_ws::esperar(ESPERA_OBS) {
-                tracing::warn!(
-                    "plus: obs-websocket did not answer: scene '{}' not added to OBS",
-                    e.nombre
-                );
+                // Fuera de Windows Axolot no crea la escena: no hay nada que avisar.
+                if cfg!(windows) {
+                    avisar_escena(&avisar, &e, t!("plus.obs_ws.not_connected"));
+                } else {
+                    tracing::debug!("plus: obs-websocket did not answer");
+                }
                 return;
             }
             match obs::asegurar_escena_en_vivo(&e) {
                 Ok(_) => obs::cambiar_escena(&e),
-                Err(f) => tracing::warn!("plus: could not add scene '{}' to OBS: {f}", e.nombre),
+                Err(f) => avisar_escena(&avisar, &e, &f.to_string()),
             }
         });
     if let Err(err) = r {
@@ -419,7 +436,7 @@ impl Estado {
         let faltaba = !obs::escena_en_coleccion(&self.escena);
         obs::abrir(&self.escena, grabar, clips)?;
         if faltaba {
-            escena_al_abrir(self.escena);
+            escena_al_abrir(self.escena, self.avisar.clone());
         }
         Ok(())
     }
@@ -429,13 +446,12 @@ impl Estado {
     fn escena_en_vivo(&self) {
         match obs::asegurar_escena_en_vivo(&self.escena) {
             Ok(_) => {}
-            Err(f) if f.codigo.is_some() => {
-                tracing::warn!(
-                    "plus: could not add scene '{}' to OBS: {f}",
-                    self.escena.nombre
-                )
+            // Sin obs-websocket no se sabe si está: solo se avisa si el archivo de la colección
+            // tampoco la tiene.
+            Err(f) if f.codigo.is_none() && obs::escena_en_coleccion(&self.escena) => {
+                tracing::debug!("plus: scene not checked: {f}")
             }
-            Err(f) => tracing::debug!("plus: scene not checked: {f}"),
+            Err(f) => avisar_escena(&self.avisar, &self.escena, &f.to_string()),
         }
     }
 

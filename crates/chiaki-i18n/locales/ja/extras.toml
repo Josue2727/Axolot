@@ -54,6 +54,7 @@ ffmpeg_missing = "FFmpegが見つかりません：クリップはトリミン�
 clip_move_failed = "クリップを{folder}に移動できませんでした。{path}に残っています"
 clip_timeout = "OBSが{seconds}秒以内にクリップを保存しませんでした。録画フォルダーが存在し、空き容量があるか確認してください"
 folder_unavailable = "OBSは{folder}に保存できません：フォルダーが存在しないか、書き込みできません。OBSの「設定 › 出力」で変更してください"
+scene_not_added = "AxolotのシーンをOBSに追加できませんでした（{error}）。OBS › ツールでobs-websocketをオンにするか、axolot.exeのゲームキャプチャを自分で追加してください"
 with_subtitles = "字幕付き"
 versions_ready = "TikTok/Shorts用{subs}とYouTube用のクリップを{folder}に用意しました"
 versions_youtube_failed = "TikTok用{subs}を{folder}に用意しました。YouTube用は作成に失敗しました（詳細はログにあります）"

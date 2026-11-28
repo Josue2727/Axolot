@@ -54,6 +54,7 @@ ffmpeg_missing = "FFmpeg est introuvable : le clip est enregistré en entier, sa
 clip_move_failed = "Impossible de déplacer le clip vers {folder}. Il reste dans {path}"
 clip_timeout = "OBS n'a pas sauvegardé le clip en {seconds} s. Vérifiez que son dossier d'enregistrement existe et a de l'espace libre"
 folder_unavailable = "OBS ne peut pas enregistrer dans {folder} : le dossier n'existe pas ou n'est pas accessible en écriture. Changez-le dans OBS › Paramètres › Sortie"
+scene_not_added = "Impossible d'ajouter la scène d'Axolot à OBS ({error}). Activez obs-websocket dans OBS › Outils, ou ajoutez vous-même une Capture de jeu d'axolot.exe"
 with_subtitles = "avec sous-titres"
 versions_ready = "Clip prêt pour TikTok/Shorts{subs} et YouTube dans {folder}"
 versions_youtube_failed = "Version TikTok{subs} prête dans {folder} ; celle pour YouTube a échoué (détails dans le journal)"
