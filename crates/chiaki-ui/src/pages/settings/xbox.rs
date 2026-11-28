@@ -207,7 +207,7 @@ fn guardar_cuenta(token: &cuenta::TokenUsuario) -> Result<String, Error> {
     Ok(gamertag)
 }
 
-fn ver_consolas(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
+pub(crate) fn ver_consolas(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
     cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
         let resultado = de_fondo(cx, consolas_de_la_cuenta).await;
         let _ = this.update(cx, |shell, cx| {
@@ -303,7 +303,7 @@ fn linea_de(c: &Consola) -> String {
     linea
 }
 
-fn cerrar_sesion(shell: &mut AppShell, cx: &mut Context<AppShell>) {
+pub(crate) fn cerrar_sesion(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     INTENTO.fetch_add(1, Ordering::SeqCst);
     match guardado::borrar(&ruta()) {
         Ok(()) => {

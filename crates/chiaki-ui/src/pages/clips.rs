@@ -72,7 +72,7 @@ pub fn page(
                     Button::new("clips-ajustes", t!("clips.ajustes"))
                         .variant(ButtonVariant::Ghost)
                         .on_click(cx.listener(|shell, _, _, cx| {
-                            crate::pages::settings::abrir_categoria(shell, "Extras", cx)
+                            crate::pages::settings::abrir_pestana(shell, "clips", cx)
                         })),
                 ),
         )
