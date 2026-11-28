@@ -455,6 +455,35 @@ pub fn barra(shell: &mut AppShell, _window: &mut Window, cx: &mut Context<AppShe
 
     col.child(div().flex_1().min_h_0())
         .child(div().relative().w_full().child(boton).children(menu))
+        // Extra (rediseño): Big Picture (pantalla completa para la tele, con el mando).
+        .child(
+            div()
+                .id("barra-big-picture")
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .w_full()
+                .mt(px(theme::SP_2))
+                .px(px(10.0))
+                .py(px(8.0))
+                .rounded(px(12.0))
+                .border_1()
+                .border_color(theme::HAIRLINE)
+                .cursor_pointer()
+                .tab_index(0)
+                .hover(|s| s.bg(theme::surface2()))
+                .focus(|s| s.border_2().border_color(theme::accent()))
+                .child(icons::icon(icons::paths::MAXIMIZE_BP, 18.0, theme::text_secondary()))
+                .child(
+                    div()
+                        .font_weight(FontWeight(600.0))
+                        .text_color(theme::text_primary())
+                        .child(t!("bigpicture.boton")),
+                )
+                .on_click(cx.listener(|shell, _, window, cx| {
+                    crate::pages::big_picture::entrar(shell, window, cx)
+                })),
+        )
         // Extra: «Acerca de» (créditos y licencia AGPL) sigue a un clic.
         .child(
             div()
