@@ -226,7 +226,7 @@ fn menu_perfiles(
     }
     for (i, p) in otros.iter().enumerate() {
         let foco = shell.focos_menu_perfil.de(i, cx);
-        let nombre = p.nombre.clone();
+        let perfil = Perfil::clone(p);
         menu = menu.child(
             div()
                 .id(("barra-perfil", i))
@@ -263,7 +263,7 @@ fn menu_perfiles(
                 })
                 .on_click(cx.listener(move |shell, _, _, cx| {
                     shell.menu_perfil = false;
-                    perfiles::cambiar_a(shell, &nombre, cx);
+                    crate::pages::quien_juega::desde_menu(shell, &perfil, cx);
                 })),
         );
     }

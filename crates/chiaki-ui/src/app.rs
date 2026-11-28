@@ -93,6 +93,8 @@ pub struct AppShell {
     pub menu_perfil: bool,
     pub foco_perfil: FocusHandle,
     pub focos_menu_perfil: crate::components::Focos,
+    /// Extra: «¿Quién juega?» abierto (ver `pages::quien_juega`).
+    pub quien_juega: Option<pages::quien_juega::Estado>,
     /// Extra: moverse con el mando fuera del stream (ver `crate::navegacion_mando`).
     mando: crate::navegacion_mando::Mando,
     mando_pendiente: Vec<crate::navegacion_mando::Accion>,
@@ -128,6 +130,17 @@ impl AppShell {
             };
             pedida.map(Route::Stream).unwrap_or(Route::Home)
         };
+        // Extra: si el perfil que se abre tiene PIN, se pide antes que nada (también con
+        // `--conectar`: entonces se queda en Inicio); si no, «¿Quién juega?» cuando se pidió.
+        let al_abrir_perfil = {
+            let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
+            pages::quien_juega::al_arrancar(&s)
+        };
+        let initial_route = if al_abrir_perfil.as_ref().is_some_and(|(_, bloqueado)| *bloqueado) {
+            Route::Home
+        } else {
+            initial_route
+        };
         // Extra: la primera vez pide idioma, estilo y cómo juegas (no si arranca jugando).
         let bienvenida = {
             let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
@@ -155,11 +168,17 @@ impl AppShell {
             menu_perfil: false,
             foco_perfil: crate::components::foco(cx),
             focos_menu_perfil: Default::default(),
+            quien_juega: None,
             mando: Default::default(),
             mando_pendiente: Vec::new(),
         };
         // Extra: aviso (sin bloquear) si algún tema de la comunidad no se cargó entero.
         crate::temas_comunidad::avisar(&mut shell, &temas, cx);
+        if let Some((vista, bloqueado)) = al_abrir_perfil {
+            if bloqueado || (!matches!(shell.route, Route::Stream(_)) && shell.bienvenida.is_none()) {
+                shell.quien_juega = Some(pages::quien_juega::al_arrancar_en(vista, bloqueado, cx));
+            }
+        }
         shell
     }
 
@@ -274,6 +293,11 @@ impl AppShell {
         if self.pop_dialog_if_open(cx) {
             return;
         }
+        // Extra: en «¿Quién juega?», Esc es «Atrás» (bloqueado por el PIN, no se cierra).
+        if self.quien_juega.is_some() && !matches!(self.route, Route::Stream(_)) {
+            pages::quien_juega::atras(self, cx);
+            return;
+        }
         // Extra: en «Agregar consola», Esc es «Atrás» (desde el primer paso, cerrar).
         if self.show_regist_wizard && !matches!(self.route, Route::Stream(_)) {
             pages::agregar::atras(self, cx);
@@ -306,6 +330,13 @@ impl AppShell {
 
     /// Tab/Shift-Tab: gpui-Fokuszyklus.
     fn handle_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // Extra: en «¿Quién juega?», los números y las flechas del teclado del PIN.
+        if self.quien_juega.is_some()
+            && !matches!(self.route, Route::Stream(_))
+            && pages::quien_juega::tecla(self, event.keystroke.key.as_ref(), window, cx)
+        {
+            return;
+        }
         // Extra: con la bienvenida abierta, flechas, Enter y Esc son suyos.
         if self.bienvenida.is_some()
             && pages::bienvenida::tecla(self, event.keystroke.key.as_ref(), cx)
@@ -359,12 +390,12 @@ impl AppShell {
             }
             let _ = shell.update(cx, |shell, cx| match accion {
                 Accion::Opciones
-                    if shell.route == Route::Home && !shell.has_dialog() && !shell.show_regist_wizard =>
+                    if shell.route == Route::Home && !shell.has_dialog() && !shell.show_regist_wizard && shell.quien_juega.is_none() =>
                 {
                     pages::portada::opciones_elegido(shell, cx)
                 }
                 Accion::Anterior | Accion::Siguiente
-                    if !shell.has_dialog() && !shell.show_regist_wizard =>
+                    if !shell.has_dialog() && !shell.show_regist_wizard && shell.quien_juega.is_none() =>
                 {
                     let items = Route::nav_items();
                     let n = items.len();
@@ -529,7 +560,9 @@ impl Render for AppShell {
         // Extra: «Agregar consola» va a pantalla completa y sin nada debajo (así Tab, las
         // flechas y el mando no se van a la página de atrás).
         let agregando = self.show_regist_wizard && !matches!(self.route, Route::Stream(_));
-        let nav: gpui::AnyElement = if matches!(self.route, Route::Stream(_)) || agregando {
+        // Extra: «¿Quién juega?» tapa todo (también «Agregar consola»), menos el stream.
+        let quien = self.quien_juega.is_some() && !matches!(self.route, Route::Stream(_));
+        let nav: gpui::AnyElement = if matches!(self.route, Route::Stream(_)) || agregando || quien {
             div().into_any_element()
         } else {
             crate::barra::barra(self, window, cx)
@@ -538,6 +571,7 @@ impl Render for AppShell {
         // Aktive Seite.
         let route = self.route.clone();
         let content: gpui::AnyElement = match route {
+            _ if quien => div().into_any_element(),
             _ if agregando => pages::agregar::capa(self, window, cx),
             Route::Home => pages::portada::page(self, window, cx).into_any_element(),
             Route::Clips => pages::clips::page(self, window, cx).into_any_element(),
@@ -547,6 +581,7 @@ impl Render for AppShell {
             Route::Stream(host) => pages::stream::page(self, host, window, cx).into_any_element(),
         };
 
+        let capa_quien = quien.then(|| pages::quien_juega::capa(self, window, cx));
         // Extra: bienvenida del primer arranque, encima de la página (debajo de avisos y diálogos).
         let bienvenida = self
             .bienvenida
@@ -646,6 +681,7 @@ impl Render for AppShell {
                     ),
             )
             .children(bienvenida)
+            .children(capa_quien)
             .child(
                 div()
                     .absolute()

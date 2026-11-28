@@ -11,6 +11,8 @@
 
 // Extra (rediseño): «Agregar consola», el asistente que pregunta primero qué conectas.
 pub(crate) mod agregar;
+// Extra (rediseño): «¿Quién juega?»: elegir perfil, PIN, crear, editar y borrar.
+pub(crate) mod quien_juega;
 // Extra: bienvenida del primer arranque (idioma, estilo y cómo juegas).
 pub(crate) mod bienvenida;
 // Extra: la sección Clips de la barra lateral.

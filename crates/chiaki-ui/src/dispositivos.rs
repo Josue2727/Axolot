@@ -215,6 +215,17 @@ pub fn todos(shell: &AppShell, cx: &mut Context<AppShell>) -> Vec<Dispositivo> {
                 clase: Clase::Xbox(c),
             }),
     );
+    // Extra: el perfil de invitado es «solo capturadora».
+    let invitado = crate::perfiles::es_invitado(
+        &shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()),
+    );
+    if invitado {
+        lista.clear();
+    }
     let preferida = shell
         .backend
         .settings()
