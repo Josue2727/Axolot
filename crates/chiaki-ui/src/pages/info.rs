@@ -130,7 +130,8 @@ pub fn page(
                 div()
                     .text_size(px(theme::SIZE_CAPTION))
                     .text_color(theme::text_secondary())
-                    .child(t!("info.credits")),
+                    // Extra (Linux): la versión de Linux no dice «solo Windows».
+                    .child(if cfg!(windows) { t!("info.credits") } else { t!("info.credits_linux") }),
             )
             .into_any_element(),
     );

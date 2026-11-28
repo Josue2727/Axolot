@@ -461,6 +461,9 @@ impl Api {
         // Los mandos de Sony los maneja dualsense.rs por HID: que SDL no les mande informes.
         self.pista("SDL_JOYSTICK_HIDAPI_PS4", "0");
         self.pista("SDL_JOYSTICK_HIDAPI_PS5", "0");
+        // Linux: SDL_Init se queda con SIGINT y SIGTERM (los vuelve un evento de salida que aquí
+        // nadie lee) y la app ya no se cierra con `kill` ni al cerrar la sesión. Que no los toque.
+        self.pista("SDL_NO_SIGNAL_HANDLERS", "1");
         // Extra: abierto desde Steam con Steam Input, los mandos llegan como el mando virtual
         // de Steam, que SDL descarta si no se le permite (Steam suele avisarlo con la misma
         // variable; así no dependemos de ello).
@@ -551,6 +554,17 @@ impl Sdl {
         }
         let ruta = Self::ruta_dll().ok_or("cannot locate axolot.exe")?;
         if !ruta.is_file() {
+            // Linux: SDL3 casi nunca va junto al ejecutable. Se prueba la carpeta privada del
+            // paquete (`/usr/lib/axolot`, `/app/lib/axolot`) y después la del sistema por su
+            // soname, que es lo que instalan las distros (`libsdl3-0`, `sdl3`, `SDL3`).
+            #[cfg(not(windows))]
+            if std::env::var_os("CHIAKI_SDL3").is_none() {
+                let privada = ruta
+                    .parent()
+                    .map(|d| d.join("..").join("lib").join("axolot").join(NOMBRE_DLL))
+                    .filter(|p| p.is_file());
+                return Self::iniciar_con(privada.unwrap_or_else(|| PathBuf::from(NOMBRE_DLL)));
+            }
             return Err(format!("{} not found", ruta.display()));
         }
         Self::iniciar_con(ruta)
