@@ -973,6 +973,12 @@ struct Estado {
     vibrando_hasta: Option<Instant>,
     ultimo_pedido: Option<Instant>,
     transmitiendo: bool,
+    /// Ya llegó un cuadro clave (SPS o IDR). Antes no se decodifica nada (sin SPS el
+    /// decodificador solo da errores) y se pide uno cada [`ENTRE_PEDIDOS`]: la consola no
+    /// siempre empieza con uno y, sin pedirlo, el próximo llegaba a los 20–40 s (pantalla negra).
+    clave_vista: bool,
+    /// Cuadros descartados antes del primer cuadro clave (para el log).
+    antes_de_la_clave: u32,
     inicio: Instant,
     fin: Option<Fin>,
     resumen: Resumen,
@@ -1000,6 +1006,8 @@ impl Estado {
             vibrando_hasta: None,
             ultimo_pedido: None,
             transmitiendo: false,
+            clave_vista: false,
+            antes_de_la_clave: 0,
             inicio: ahora,
             fin: None,
             resumen: Resumen::default(),
@@ -1069,6 +1077,19 @@ impl Estado {
                         d.data.len()
                     );
                     receptor.etapa(Etapa::Transmitiendo);
+                }
+                if !self.clave_vista {
+                    if !clave {
+                        self.antes_de_la_clave += 1;
+                        self.pedir_clave(rtc);
+                        return;
+                    }
+                    self.clave_vista = true;
+                    tracing::info!(
+                        "xbox: first key frame after {} ms ({} frames skipped before it)",
+                        self.inicio.elapsed().as_millis(),
+                        self.antes_de_la_clave
+                    );
                 }
                 receptor.video(&d.data, clave);
             }

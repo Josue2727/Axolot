@@ -2640,7 +2640,9 @@ struct MediaTimings {
                         .media_frame_us
                         .store(media_frame_ema_us.min(u32::MAX as u64) as u32, Ordering::Relaxed);
                 }
-                if t.frames % 300 == 0 {
+                // Extra: solo cuando este pase sumó el fotograma 300, 600…; con 0 fotogramas
+                // (antes del primer cuadro clave) se cumplía en cada pase y llenaba el log.
+                if t.frames > frames_before && t.frames % 300 == 0 {
                     let n = t.frames.max(1) as f64;
                     let snap = session.presenter.stats();
                     let slot_dropped = session.shared_video_slot().dropped();
