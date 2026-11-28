@@ -46,19 +46,12 @@ pub enum Accion {
     Salir,
 }
 
-/// ¿Se cierra el menú al elegir esta acción en él (clic, Enter o ✕ en el mando)? Sí, para
-/// seguir jugando, salvo lo que se ajusta en su fila (volumen y nitidez con ← →), el clip (abre
-/// su página) y el directo (se cierra cuando se confirma).
+/// ¿Se cierra el menú al elegir esta acción en él (clic, Enter o ✕ en el mando)? Casi nunca:
+/// el menú queda abierto para ver el valor nuevo y seguir cambiando cosas, y se cierra con Tab,
+/// Esc, B, clic derecho o su botón ✕. Solo se cierra con lo que deja el visor (salir, abrir la
+/// carpeta de grabaciones) o lo esconde todo (modo limpio).
 pub fn cierra_al_elegir(a: Accion) -> bool {
-    !matches!(
-        a,
-        Accion::Clip
-            | Accion::Directo
-            | Accion::VolumenMas
-            | Accion::VolumenMenos
-            | Accion::NitidezMas
-            | Accion::NitidezMenos
-    )
+    matches!(a, Accion::Salir | Accion::Grabaciones | Accion::Limpio)
 }
 
 /// Estado del mando del PC → PS5 (ver [`crate::mando`]).
@@ -125,6 +118,8 @@ pub mod icono {
     pub const PANTALLA_COMPLETA: char = '\u{E740}';
     pub const SALIR: char = '\u{E7E8}';
     pub const AYUDA: char = '\u{E897}';
+    /// Botón ✕ que cierra el menú.
+    pub const CERRAR: char = '\u{E711}';
 }
 
 /// Una fila del menú.
@@ -426,10 +421,15 @@ impl Menu {
             .flatten()
     }
 
-    /// Se guardó un clip de `s` segundos: se recuerda y se cierra el menú.
+    /// Se guardó un clip de `s` segundos: se recuerda. Si la página del clip se abrió desde el
+    /// menú, se vuelve a él (sigue abierto); si se abrió con F9 en pleno juego, se cierra.
     pub fn clip_guardado(&mut self, s: u32) {
         self.clip = s;
-        self.cerrar();
+        if self.desde_principal {
+            self.volver();
+        } else {
+            self.cerrar();
+        }
     }
 
     pub fn cerrar(&mut self) {
@@ -508,9 +508,14 @@ pub fn escala(ancho: f32, alto: f32) -> f32 {
 pub struct Disposicion {
     pub panel: Rect,
     pub titulo: Rect,
+    /// Botón ✕ arriba a la derecha: cierra el menú.
+    pub cerrar: Rect,
     pub filas: Vec<Rect>,
     pub pie: Rect,
 }
+
+/// Lado del botón ✕ del menú.
+const LADO_CERRAR: f32 = 44.0;
 
 /// Geometría del menú para un área de `ancho`×`alto` en unidades de referencia.
 pub fn disponer(ancho: f32, alto: f32, n: usize) -> Disposicion {
@@ -523,11 +528,18 @@ pub fn disponer(ancho: f32, alto: f32, n: usize) -> Disposicion {
         w: ANCHO_PANEL,
         h,
     };
+    // El título deja sitio al botón ✕ (el texto «privado» va alineado a su derecha).
     let titulo = Rect {
         x: x + 28.0,
         y,
-        w: ANCHO_PANEL - 56.0,
+        w: ANCHO_PANEL - 56.0 - LADO_CERRAR - 8.0,
         h: ALTO_TITULO,
+    };
+    let cerrar = Rect {
+        x: x + ANCHO_PANEL - 16.0 - LADO_CERRAR,
+        y: y + (ALTO_TITULO - LADO_CERRAR) / 2.0,
+        w: LADO_CERRAR,
+        h: LADO_CERRAR,
     };
     let filas = (0..n)
         .map(|i| Rect {
@@ -546,16 +558,43 @@ pub fn disponer(ancho: f32, alto: f32, n: usize) -> Disposicion {
     Disposicion {
         panel,
         titulo,
+        cerrar,
         filas,
         pie,
     }
 }
 
-/// Fila bajo el ratón (coordenadas de la ventana en píxeles reales).
-pub fn fila_en(ancho: f32, alto: f32, n: usize, x: f32, y: f32) -> Option<usize> {
+/// Qué hay bajo el ratón en el menú abierto (coordenadas de la ventana en píxeles reales).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BajoRaton {
+    Fila(usize),
+    Cerrar,
+    /// Dentro del panel, pero en el título, el pie o un hueco.
+    Panel,
+    Fuera,
+}
+
+pub fn bajo_raton(ancho: f32, alto: f32, n: usize, x: f32, y: f32) -> BajoRaton {
     let e = escala(ancho, alto);
     let d = disponer(ancho / e, alto / e, n);
-    d.filas.iter().position(|r| r.contiene(x / e, y / e))
+    let (x, y) = (x / e, y / e);
+    if d.cerrar.contiene(x, y) {
+        BajoRaton::Cerrar
+    } else if let Some(i) = d.filas.iter().position(|r| r.contiene(x, y)) {
+        BajoRaton::Fila(i)
+    } else if d.panel.contiene(x, y) {
+        BajoRaton::Panel
+    } else {
+        BajoRaton::Fuera
+    }
+}
+
+/// Fila bajo el ratón (coordenadas de la ventana en píxeles reales).
+pub fn fila_en(ancho: f32, alto: f32, n: usize, x: f32, y: f32) -> Option<usize> {
+    match bajo_raton(ancho, alto, n, x, y) {
+        BajoRaton::Fila(i) => Some(i),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -728,27 +767,72 @@ mod tests {
     }
 
     #[test]
-    fn elegir_cierra_el_menu() {
-        // Lo que se hace de una vez cierra el menú; lo que se ajusta en la fila, no.
-        for a in [
-            Accion::Captura,
-            Accion::Grabar,
-            Accion::Colores,
-            Accion::Nitidez,
-            Accion::Sonido,
-            Accion::Mando,
-            Accion::PantallaCompleta,
-            Accion::Estadisticas,
-        ] {
-            assert!(cierra_al_elegir(a), "{a:?}");
-        }
+    fn elegir_deja_el_menu_abierto() {
+        // Las opciones dejan el menú abierto (se ve el valor nuevo); se cierra con Tab, Esc, B,
+        // clic derecho o ✕. Solo lo que deja el visor o lo esconde todo lo cierra.
         for a in [
             Accion::Clip,
+            Accion::ClipDe(30),
+            Accion::Captura,
+            Accion::Grabar,
             Accion::Directo,
-            Accion::VolumenMas,
+            Accion::Streamer,
+            Accion::Colores,
+            Accion::Nitidez,
             Accion::NitidezMenos,
+            Accion::Fluidez,
+            Accion::RtxVsr,
+            Accion::RtxHdr,
+            Accion::Sonido,
+            Accion::VolumenMas,
+            Accion::Mando,
+            Accion::PantallaCompleta,
+            Accion::QuitarPantallaCompleta,
+            Accion::Estadisticas,
+            Accion::Ayuda,
         ] {
             assert!(!cierra_al_elegir(a), "{a:?}");
+        }
+        for a in [Accion::Salir, Accion::Grabaciones, Accion::Limpio] {
+            assert!(cierra_al_elegir(a), "{a:?}");
+        }
+    }
+
+    #[test]
+    fn clip_guardado_desde_el_menu_vuelve_al_menu() {
+        let d = datos();
+        let mut m = Menu::default();
+        m.tecla(TeclaMenu::Alternar, &filas(&d));
+        m.sel = 3;
+        m.abrir_clip();
+        m.clip_guardado(60);
+        assert!(m.abierto && m.pagina == Pagina::Principal, "sigue abierto");
+        assert_eq!(m.sel, 3, "en la fila donde estaba");
+        // Con F9 en pleno juego (menú cerrado), guardar cierra.
+        m.cerrar();
+        m.abrir_clip();
+        m.clip_guardado(60);
+        assert!(!m.abierto);
+    }
+
+    #[test]
+    fn boton_cerrar_y_raton() {
+        for (w, h) in [(1920.0, 1080.0), (2560.0, 1440.0), (1280.0, 720.0)] {
+            let e = escala(w, h);
+            let d = disponer(w / e, h / e, 12);
+            // El ✕ está dentro del panel, en la franja del título, y no pisa el texto.
+            assert!(d.cerrar.x + d.cerrar.w <= d.panel.x + d.panel.w);
+            assert!(d.cerrar.y >= d.panel.y && d.cerrar.y + d.cerrar.h <= d.titulo.y + d.titulo.h);
+            assert!(d.titulo.x + d.titulo.w <= d.cerrar.x);
+            let centro = |r: Rect| ((r.x + r.w / 2.0) * e, (r.y + r.h / 2.0) * e);
+            let (x, y) = centro(d.cerrar);
+            assert_eq!(bajo_raton(w, h, 12, x, y), BajoRaton::Cerrar);
+            let (x, y) = centro(d.filas[4]);
+            assert_eq!(bajo_raton(w, h, 12, x, y), BajoRaton::Fila(4));
+            assert_eq!(fila_en(w, h, 12, x, y), Some(4));
+            let (x, y) = centro(d.pie);
+            assert_eq!(bajo_raton(w, h, 12, x, y), BajoRaton::Panel);
+            assert_eq!(bajo_raton(w, h, 12, w - 2.0, h - 2.0), BajoRaton::Fuera);
         }
     }
 
