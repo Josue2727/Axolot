@@ -21,9 +21,9 @@ Es un proyecto de hobby, hecho para disfrutar más nuestros juegos. No es un pro
 oficial (ver [Aviso legal](#aviso-legal)).
 
 <p align="center">
-  <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-es.mp4"><img src="docs/media/showcase-es.webp" alt="Un vistazo rápido a Axolot: el nuevo Inicio, visor de capturadora, menú rápido y clips con sonido y subtítulos" width="85%"></a>
+  <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-es.mp4"><img src="docs/media/showcase-es.webp" alt="Un vistazo rápido a Axolot: el nuevo Inicio, visor de capturadora, menú rápido y clips con sonido y subtítulos" width="85%"></a>
   <br><sub>Haz clic para ver el video completo.</sub>
-  <br><sub><a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase.mp4">English</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-es.mp4">Español</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-de.mp4">Deutsch</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-fr.mp4">Français</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-ja.mp4">日本語</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-pt-BR.mp4">Português</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/v1.1.0/showcase-zh-CN.mp4">简体中文</a></sub>
+  <br><sub><a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase.mp4">English</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-es.mp4">Español</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-de.mp4">Deutsch</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-fr.mp4">Français</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-ja.mp4">日本語</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-pt-BR.mp4">Português</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/showcase/showcase-zh-CN.mp4">简体中文</a></sub>
 </p>
 
 ## Contenido
