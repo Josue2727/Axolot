@@ -12,8 +12,8 @@ use std::time::{Duration, Instant};
 use chiaki_i18n::t;
 use gpui::{
     div, prelude::FluentBuilder as _, px, AnyElement, AsyncApp, Context, FocusHandle, FontWeight,
-    InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled, WeakEntity, Window,
+    InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions, SharedString,
+    StatefulInteractiveElement as _, Styled, StyledImage as _, WeakEntity, Window,
 };
 
 use crate::app::AppShell;
@@ -21,7 +21,7 @@ use crate::barra::avatar;
 use crate::components::{Button, ButtonVariant, Dialog, DialogButton, Focos, TextField, Toggle};
 use crate::icons;
 use crate::mascota::{self, Pose};
-use crate::perfiles::{self, Borrador, Perfil, LARGO_PIN};
+use crate::perfiles::{self, Borrador, Icono, Perfil, LARGO_PIN};
 use crate::theme;
 
 /// Intentos fallidos seguidos antes de tener que esperar.
@@ -76,6 +76,8 @@ pub struct Estado {
     resumenes: Option<Vec<(String, perfiles::Resumen)>>,
     /// En «Elegir», la tarjeta del perfil abierto (ahí va el foco al entrar).
     indice_actual: usize,
+    /// Se está preparando la imagen elegida para el ícono.
+    preparando: bool,
     focos: Focos,
     foco_nombre: FocusHandle,
     enfocar: bool,
@@ -95,6 +97,7 @@ impl Estado {
             resumenes: None,
             indice_actual: 0,
             focos: Focos::default(),
+            preparando: false,
             foco_nombre: crate::components::foco(cx),
             enfocar: true,
         }
@@ -111,6 +114,9 @@ const FOCO_PIN_SALIR: usize = 120;
 const FOCO_IR: usize = 130;
 const FOCO_OTRO: usize = 131;
 const FOCO_COLOR: usize = 140;
+const FOCO_ICONO: usize = 150;
+const FOCO_ICONO_IMAGEN: usize = 153;
+const FOCO_ICONO_QUITAR: usize = 154;
 const FOCO_CON_PIN: usize = 160;
 const FOCO_CAMBIAR_PIN: usize = 161;
 const FOCO_COPIAR: usize = 162;
@@ -198,8 +204,22 @@ pub fn atras(shell: &mut AppShell, cx: &mut Context<AppShell>) {
         Vista::Pin { .. } => ir(shell, Vista::Administrar, cx),
         Vista::Hola { listo: true, .. } => cerrar(shell, cx),
         Vista::Hola { listo: false, .. } => {}
-        Vista::Formulario if e.desde_administrar => ir(shell, Vista::Administrar, cx),
-        Vista::Formulario => ir(shell, Vista::Elegir, cx),
+        Vista::Formulario => {
+            // Cancelado: fuera la imagen que se eligió y no se guardó.
+            let vuelve = if e.desde_administrar {
+                Vista::Administrar
+            } else {
+                Vista::Elegir
+            };
+            perfiles::limpiar_avatares(
+                &shell
+                    .backend
+                    .settings()
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner()),
+            );
+            ir(shell, vuelve, cx)
+        }
         Vista::PinNuevo { .. } => {
             // Sin PIN nuevo, «Pedir PIN» vuelve a como estaba.
             if let Some(e) = shell.quien_juega.as_mut() {
@@ -497,6 +517,11 @@ fn editar(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>) {
             con_pin: p.con_pin,
             tenia_pin: p.con_pin,
             invitado: p.invitado,
+            // Una imagen que ya no está: el de siempre (así se ve cuál queda).
+            icono: match p.icono.imagen() {
+                Some(n) if crate::avatares::ruta(n).is_none() => Icono::default(),
+                _ => p.icono.clone(),
+            },
             ..Borrador::default()
         };
         e.desde_administrar = true;
@@ -728,7 +753,9 @@ fn etiquetas(p: &Perfil, resumen: Option<&perfiles::Resumen>, xbox: bool) -> Vec
         return v;
     }
     let ps = resumen.is_some_and(|r| r.playstation);
-    if ps {
+    // Con consolas, ya se ven debajo (con su nombre).
+    let con_consolas = resumen.is_some_and(|r| !r.consolas.is_empty());
+    if ps && !con_consolas {
         v.push(etiqueta("PlayStation", theme::text_secondary()).into_any_element());
     }
     if xbox {
@@ -738,6 +765,59 @@ fn etiquetas(p: &Perfil, resumen: Option<&perfiles::Resumen>, xbox: bool) -> Vec
         v.push(etiqueta(t!("perfiles.sin_vincular"), theme::text_disabled()).into_any_element());
     }
     v
+}
+
+/// Las consolas del perfil (ícono, nombre y modelo), como mucho `max`; las demás, «y N más».
+/// La capturadora no sale (ver [`perfiles::consolas_de_perfil`]).
+fn lista_consolas(r: Option<&perfiles::Resumen>, max: usize, centrar: bool) -> Option<AnyElement> {
+    let consolas = &r?.consolas;
+    if consolas.is_empty() {
+        return None;
+    }
+    let mut col = div()
+        .flex()
+        .flex_col()
+        .gap(px(2.0))
+        .max_w_full()
+        .when(centrar, |el| el.items_center());
+    for c in consolas.iter().take(max) {
+        col = col.child(
+            div()
+                .flex()
+                .items_center()
+                .gap_1()
+                .max_w_full()
+                .text_size(px(theme::SIZE_CAPTION))
+                .child(crate::consola::icono_consola(
+                    c.tipo,
+                    14.0,
+                    theme::accent_soft(),
+                ))
+                .child(
+                    texto(c.nombre.clone())
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_color(theme::text_secondary()),
+                )
+                // El dibujo solo no dice qué modelo es.
+                .when(c.nombre != c.tipo.nombre(), |el| {
+                    el.child(
+                        texto(c.tipo.nombre())
+                            .flex_none()
+                            .text_color(theme::text_disabled()),
+                    )
+                }),
+        );
+    }
+    if consolas.len() > max {
+        col = col.child(
+            texto(t!("perfiles.consolas_mas", n = consolas.len() - max))
+                .text_size(px(theme::SIZE_CAPTION))
+                .text_color(theme::text_disabled()),
+        );
+    }
+    Some(col.into_any_element())
 }
 
 /// Todo «¿Quién juega?», encima de la ventana.
@@ -903,6 +983,9 @@ fn vista_elegir(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement 
                         .gap_1()
                         .children(etiquetas(p, resumen, xbox)),
                 )
+                .when(!p.invitado, |el| {
+                    el.children(lista_consolas(resumen, 3, true))
+                })
                 .into_any_element(),
         );
     }
@@ -1159,6 +1242,7 @@ fn vista_pin_nuevo(shell: &mut AppShell, repetir: bool, cx: &mut Context<AppShel
         color: e.borrador.color,
         con_pin: true,
         invitado: false,
+        icono: e.borrador.icono.clone(),
     };
     let foco_salir = e.focos.de(FOCO_PIN_SALIR, cx);
     let escritos = e.pin.len();
@@ -1203,6 +1287,7 @@ fn vista_hola(
         color: perfiles::color_por_nombre(nombre),
         con_pin: false,
         invitado: false,
+        icono: perfiles::Icono::default(),
     });
     let Some(e) = shell.quien_juega.as_mut() else {
         return div().into_any_element();
@@ -1380,6 +1465,214 @@ fn colores(e: &mut Estado, cx: &mut Context<AppShell>) -> AnyElement {
         .into_any_element()
 }
 
+/// Una muestra para elegir (un círculo con su dibujo y el nombre abajo).
+fn muestra(
+    id: (&'static str, usize),
+    foco: &FocusHandle,
+    elegida: bool,
+    aro: gpui::Hsla,
+    dibujo: AnyElement,
+    nombre: impl Into<SharedString>,
+) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .track_focus(foco)
+        .cursor_pointer()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap_1()
+        .p(px(4.0))
+        .rounded(px(theme::RADIUS_MD))
+        .border_2()
+        .border_color(gpui::transparent_black())
+        .focus(|s| s.border_color(theme::accent()))
+        .child(
+            div()
+                .size(px(56.0))
+                .rounded_full()
+                .overflow_hidden()
+                .bg(theme::surface2())
+                .border_3()
+                .border_color(if elegida {
+                    aro
+                } else {
+                    gpui::transparent_black()
+                })
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(dibujo),
+        )
+        .child(
+            texto(nombre)
+                .max_w(px(88.0))
+                .text_size(px(theme::SIZE_CAPTION))
+                .text_color(if elegida {
+                    theme::text_primary()
+                } else {
+                    theme::text_secondary()
+                }),
+        )
+}
+
+/// El ícono: el ajolote (con gorrito, sin gorrito o entero con el mando, del color elegido) o
+/// una imagen propia.
+fn iconos(e: &mut Estado, cx: &mut Context<AppShell>) -> AnyElement {
+    let pelaje = mascota::buscar(e.borrador.color);
+    let tema = mascota::tema_actual();
+    let aro: gpui::Hsla = gpui::rgb(pelaje.halo).into();
+    let icono = e.borrador.icono.clone();
+    let preparando = e.preparando;
+    let mut muestras: Vec<AnyElement> = Vec::new();
+    for (i, pose) in Icono::AJOLOTES.into_iter().enumerate() {
+        let foco = e.focos.de(FOCO_ICONO + i, cx);
+        let lado = if pose == Pose::Cuerpo { 44.0 } else { 40.0 };
+        muestras.push(
+            muestra(
+                ("quien-icono", i),
+                &foco,
+                icono == Icono::Ajolote(pose),
+                aro,
+                mascota::imagen_con(pose, tema, pelaje, lado, lado).into_any_element(),
+                Icono::nombre_de(pose),
+            )
+            .on_click(cx.listener(move |shell, _, _, cx| {
+                if let Some(e) = shell.quien_juega.as_mut() {
+                    e.borrador.icono = Icono::Ajolote(pose);
+                }
+                cx.notify();
+            }))
+            .into_any_element(),
+        );
+    }
+    // «Tu imagen…»: la elegida (si sigue ahí) o el ícono de elegir un archivo.
+    let foco_imagen = e.focos.de(FOCO_ICONO_IMAGEN, cx);
+    let ruta = icono.imagen().and_then(crate::avatares::ruta);
+    let sin_imagen =
+        || icons::icon(icons::paths::FOLDER, 22.0, theme::text_secondary()).into_any_element();
+    let dibujo = match ruta.clone() {
+        Some(r) => gpui::img(r)
+            .size(px(50.0))
+            .rounded_full()
+            .object_fit(gpui::ObjectFit::Cover)
+            .with_fallback(sin_imagen)
+            .into_any_element(),
+        None => sin_imagen(),
+    };
+    let nombre = if preparando {
+        t!("perfiles.icono_preparando")
+    } else if ruta.is_some() {
+        t!("perfiles.icono_cambiar_imagen")
+    } else {
+        t!("perfiles.icono_imagen")
+    };
+    muestras.push(
+        muestra(
+            ("quien-icono", Icono::AJOLOTES.len()),
+            &foco_imagen,
+            ruta.is_some(),
+            aro,
+            dibujo,
+            nombre,
+        )
+        .on_click(cx.listener(|shell, _, _, cx| elegir_imagen(shell, cx)))
+        .into_any_element(),
+    );
+    let foco_quitar = e.focos.de(FOCO_ICONO_QUITAR, cx);
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(theme::SP_2))
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(theme::SP_3))
+                .children(muestras),
+        )
+        .when(ruta.is_some(), |el| {
+            el.child(
+                div().flex().child(
+                    Button::new("quien-icono-quitar", t!("perfiles.icono_quitar"))
+                        .variant(ButtonVariant::Ghost)
+                        .focus_handle(foco_quitar)
+                        .on_click(cx.listener(|shell, _, _, cx| {
+                            if let Some(e) = shell.quien_juega.as_mut() {
+                                e.borrador.icono = Icono::default();
+                            }
+                            cx.notify();
+                        })),
+                ),
+            )
+        })
+        .into_any_element()
+}
+
+/// «Tu imagen…»: elegir una PNG, JPG o WebP; se recorta y se guarda la copia en segundo plano.
+fn elegir_imagen(shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    if shell.quien_juega.as_ref().is_none_or(|e| e.preparando) {
+        return;
+    }
+    let rx = cx.prompt_for_paths(PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt: Some(t!("perfiles.icono_elegir").into()),
+    });
+    cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
+        let Ok(Ok(Some(mut rutas))) = rx.await else {
+            return;
+        };
+        let Some(origen) = rutas.pop() else {
+            return;
+        };
+        let _ = this.update(cx, |shell, cx| {
+            if let Some(e) = shell.quien_juega.as_mut() {
+                e.preparando = true;
+            }
+            cx.notify();
+        });
+        let hecho = cx
+            .background_executor()
+            .spawn(async move { crate::avatares::guardar(&origen) })
+            .await;
+        let _ = this.update(cx, |shell, cx| {
+            let en_formulario = shell
+                .quien_juega
+                .as_ref()
+                .is_some_and(|e| e.vista == Vista::Formulario);
+            if let Some(e) = shell.quien_juega.as_mut() {
+                e.preparando = false;
+            }
+            match hecho {
+                // Si ya se cerró el formulario, la copia no la usa nadie: se borra la próxima
+                // vez que se limpie.
+                Ok(nombre) => {
+                    if en_formulario {
+                        if let Some(e) = shell.quien_juega.as_mut() {
+                            e.borrador.icono = Icono::Imagen(nombre);
+                        }
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!("profiles: the chosen icon image can't be used ({error})");
+                    shell.push_toast(
+                        crate::components::ToastData::new(
+                            crate::components::ToastKind::Danger,
+                            t!("perfiles.icono_no_se_pudo"),
+                        )
+                        .message(error.texto()),
+                        cx,
+                    );
+                }
+            }
+            cx.notify();
+        });
+    })
+    .detach();
+}
+
 /// «Nuevo perfil» y «Editar perfil».
 fn vista_formulario(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement {
     let actual_visible = {
@@ -1403,8 +1696,10 @@ fn vista_formulario(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElem
         color: b.color,
         con_pin: b.con_pin,
         invitado: b.invitado,
+        icono: b.icono.clone(),
     };
     let muestras = colores(e, cx);
+    let selector_icono = iconos(e, cx);
     let foco_con_pin = e.focos.de(FOCO_CON_PIN, cx);
     let foco_cambiar_pin = e.focos.de(FOCO_CAMBIAR_PIN, cx);
     let foco_copiar = e.focos.de(FOCO_COPIAR, cx);
@@ -1461,6 +1756,17 @@ fn vista_formulario(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElem
                 .gap(px(theme::SP_2))
                 .child(rotulo(t!("perfiles.color"), None))
                 .child(muestras),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(theme::SP_2))
+                .child(rotulo(
+                    t!("perfiles.icono"),
+                    Some(t!("perfiles.icono_desc")),
+                ))
+                .child(selector_icono),
         );
 
     if !b.invitado {
@@ -1640,6 +1946,10 @@ fn vista_administrar(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyEle
     let Some(e) = shell.quien_juega.as_mut() else {
         return div().into_any_element();
     };
+    if e.resumenes.is_none() {
+        e.resumenes = Some(perfiles::resumenes(&lista));
+    }
+    let resumenes = e.resumenes.clone().unwrap_or_default();
 
     let mut filas: Vec<AnyElement> = Vec::new();
     for (i, p) in lista.iter().enumerate() {
@@ -1689,7 +1999,15 @@ fn vista_administrar(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyEle
                                 .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
                                 .text_color(theme::text_primary()),
                         )
-                        .child(div().flex().flex_wrap().gap_1().children(marcas)),
+                        .child(div().flex().flex_wrap().gap_1().children(marcas))
+                        .children(lista_consolas(
+                            resumenes
+                                .iter()
+                                .find(|(n, _)| *n == p.nombre)
+                                .map(|(_, r)| r),
+                            4,
+                            false,
+                        )),
                 )
                 .child(
                     Button::new(("quien-editar", i), t!("perfiles.editar"))
@@ -1783,6 +2101,8 @@ mod tests {
     fn los_grupos_de_focos_no_se_pisan() {
         const { assert!(FOCO_PERFIL + 50 < FOCO_AGREGAR) };
         const { assert!(FOCO_TECLA + TECLAS.len() <= FOCO_PIN_SALIR) };
-        assert!(FOCO_COLOR + mascota::PELAJES.len() <= FOCO_CON_PIN);
+        assert!(FOCO_COLOR + mascota::PELAJES.len() <= FOCO_ICONO);
+        const { assert!(FOCO_ICONO + Icono::AJOLOTES.len() <= FOCO_ICONO_IMAGEN) };
+        const { assert!(FOCO_ICONO_QUITAR < FOCO_CON_PIN) };
     }
 }

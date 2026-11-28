@@ -6,7 +6,7 @@ use chiaki_i18n::t;
 use gpui::{
     deferred, div, prelude::FluentBuilder as _, px, AnyElement, Context, FontWeight,
     InteractiveElement as _, IntoElement, ParentElement as _, StatefulInteractiveElement as _,
-    Styled, Window,
+    StyledImage as _, Styled, Window,
 };
 
 use crate::app::{AppShell, Route};
@@ -20,10 +20,29 @@ use crate::theme;
 /// Ancho de la barra.
 pub const ANCHO: f32 = 232.0;
 
-/// La cabeza del ajolote del perfil, en un círculo con su color.
+/// El ícono del perfil en un círculo con su color: su imagen o su ajolote. Si la imagen ya no
+/// está (o no se puede leer), el ajolote con gorrito.
 pub fn avatar(p: &Perfil, lado: f32) -> gpui::Div {
     let pelaje = p.pelaje();
     let tema = mascota::tema_actual();
+    let ajolote = move |pose: Pose| {
+        // Entero, el ajolote es más alto que ancho: un poco más grande para que se vea igual.
+        let escala = if pose == Pose::Cuerpo { 0.8 } else { 0.72 };
+        mascota::imagen_con(pose, tema, pelaje, lado * escala, lado * escala).into_any_element()
+    };
+    let dentro = match &p.icono {
+        perfiles::Icono::Imagen(nombre) => match crate::avatares::ruta(nombre) {
+            Some(ruta) => gpui::img(ruta)
+                .size(px(lado - 4.0))
+                .flex_none()
+                .rounded_full()
+                .object_fit(gpui::ObjectFit::Cover)
+                .with_fallback(move || ajolote(Pose::Cabeza))
+                .into_any_element(),
+            None => ajolote(Pose::Cabeza),
+        },
+        perfiles::Icono::Ajolote(pose) => ajolote(*pose),
+    };
     div()
         .flex_none()
         .flex()
@@ -31,18 +50,13 @@ pub fn avatar(p: &Perfil, lado: f32) -> gpui::Div {
         .justify_center()
         .size(px(lado))
         .rounded_full()
+        .overflow_hidden()
         .bg(theme::surface2())
         .border_2()
         // El color del aro es el del ajolote del perfil (lo elige cada uno).
         .border_color(gpui::rgb(pelaje.halo))
         .when(p.invitado, |el| el.opacity(0.85))
-        .child(mascota::imagen_con(
-            Pose::Cabeza,
-            tema,
-            pelaje,
-            lado * 0.72,
-            lado * 0.72,
-        ))
+        .child(dentro)
 }
 
 fn icono_reciente(r: &Reciente) -> &'static str {

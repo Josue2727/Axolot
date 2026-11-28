@@ -20,6 +20,8 @@ pub mod app;
 // Extra: tiempos de arranque en el log.
 pub mod arranque;
 pub mod backend;
+// Extra (rediseño): la imagen propia de un perfil (recortada y guardada en la carpeta de datos).
+mod avatares;
 // Extra: la barra lateral del rediseño (secciones, recientes y perfil).
 mod barra;
 // Extra: aviso de batería baja de los mandos.
