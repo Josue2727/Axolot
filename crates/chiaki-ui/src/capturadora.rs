@@ -1,9 +1,9 @@
 //! Extra: las capturadoras HDMI conectadas (para Inicio, «Agregar consola» y Big Picture).
 //!
-//! Preguntarle a Media Foundation puede tardar, así que se pregunta en segundo plano cada
-//! [`VIGENCIA`] mientras alguna pantalla lo pide, y la interfaz solo lee lo último que se supo.
-//! Cuando cambia (se conectó o se desconectó una), se redibuja. Con más de una, la elegida en
-//! «Agregar consola» (`plus/captura_dispositivo`) es la que se usa.
+//! Preguntarle a Media Foundation (o a V4L2, en Linux) puede tardar, así que se pregunta en
+//! segundo plano cada [`VIGENCIA`] mientras alguna pantalla lo pide, y la interfaz solo lee lo
+//! último que se supo. Cuando cambia (se conectó o se desconectó una), se redibuja. Con más de
+//! una, la elegida en «Agregar consola» (`plus/captura_dispositivo`) es la que se usa.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -139,8 +139,19 @@ fn buscar() -> Vec<String> {
     })
 }
 
-/// Linux: el visor de la capturadora todavía es solo de Windows.
-#[cfg(not(windows))]
+/// Linux: las de V4L2 que no parecen una cámara web (como el visor de Linux al elegir una).
+#[cfg(target_os = "linux")]
+fn buscar() -> Vec<String> {
+    use chiaki_captura::linux::v4l2;
+    v4l2::camaras()
+        .into_iter()
+        .filter(|c| v4l2::es_capturadora(&c.nombre))
+        .map(|c| c.nombre)
+        .collect()
+}
+
+/// Otros sistemas: no hay visor de capturadora.
+#[cfg(not(any(windows, target_os = "linux")))]
 fn buscar() -> Vec<String> {
     Vec::new()
 }

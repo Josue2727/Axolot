@@ -46,9 +46,9 @@ pub(crate) fn nombre(i: usize) -> &'static str {
     }
 }
 
-/// ¿Se muestra la pestaña `i`? En Linux todavía no hay visor de capturadora: sin su pestaña.
+/// ¿Se muestra la pestaña `i`? La capturadora, solo donde hay visor (Windows y Linux).
 pub(crate) fn visible(i: usize) -> bool {
-    cfg!(windows) || PESTANAS.get(i).copied() != Some("capturadora")
+    cfg!(any(windows, target_os = "linux")) || PESTANAS.get(i).copied() != Some("capturadora")
 }
 
 fn indice(id: &str) -> usize {
@@ -474,8 +474,6 @@ fn capturadoras(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
         false,
         crate::capturadora::abrir,
     ));
-    // Extra (Linux): todavía no hay visor de capturadora.
-    sec.solo_windows(0);
     sec
 }
 
@@ -1014,8 +1012,12 @@ mod tests {
             let cats = categorias(i, &super::super::CATEGORIES);
             // Capturadora solo tiene el visor (de Extras) y sus propias tarjetas.
             assert!(!cats.is_empty(), "{id}");
-            // En Windows se ven todas (en Linux, todas menos la capturadora).
-            assert_eq!(visible(i), cfg!(windows) || *id != "capturadora", "{id}");
+            // En Windows y en Linux se ven todas (en otros, todas menos la capturadora).
+            assert_eq!(
+                visible(i),
+                cfg!(any(windows, target_os = "linux")) || *id != "capturadora",
+                "{id}"
+            );
         }
     }
 

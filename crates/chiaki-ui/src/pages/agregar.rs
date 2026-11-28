@@ -48,7 +48,7 @@ impl Clase {
         } else {
             vec![Clase::Ps5, Clase::Ps4, Clase::Xbox]
         };
-        if cfg!(windows) {
+        if cfg!(any(windows, target_os = "linux")) {
             v.push(Clase::Captura);
         }
         v
