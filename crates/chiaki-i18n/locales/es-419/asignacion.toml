@@ -1,0 +1,108 @@
+# Pantalla «Configurar controles…» (Ajustes › Control).
+
+[asignacion]
+abrir = "Configurar controles…"
+abrir_desc = "Asigna cada botón, palanca y gatillo del control o del teclado, con vista en vivo y perfiles"
+abrir_boton = "Abrir"
+titulo = "Configurar controles"
+subtitulo = "Toca una parte del dibujo o elige una fila, y aprieta lo que quieres usar. Los cambios se guardan solos."
+cerrar = "Cerrar"
+dispositivo = "Dispositivo"
+teclado = "Teclado"
+mando_sin_nombre = "Control"
+sin_mandos = "No hay controles conectados. Conecta uno para configurarlo."
+desconectado = "Se desconectó el control: ahora se muestra el teclado."
+esperando = "Esperando…"
+sin_asignar = "Sin asignar"
+cancelar = "Cancelar"
+error_guardar = "No se pudo guardar la asignación."
+restablecer_pregunta = "¿Volver a la asignación de fábrica de este dispositivo?"
+restablecido = "Asignación de fábrica"
+restablecer_mandos_desc = "Quita la asignación propia de todos los controles (el teclado no cambia)"
+restablecer_mandos_hecho = "Asignación de los controles restablecida"
+segundo_plano_desc = "Sigue mandando el control a la consola aunque la ventana esté detrás de otra"
+por_posicion_desc = "Los botones de la cara van por dónde están (abajo = ✕) y no por la letra que traen. Solo cambia algo en controles con la A a la derecha"
+vibrar = "Probar vibración"
+vibrando = "Vibrando…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Perfil"
+ninguno = "Sin perfil"
+nuevo = "Nuevo"
+guardar = "Guardar"
+borrar = "Borrar"
+restablecer = "Restablecer"
+modificado = "El perfil tiene cambios sin guardar"
+sugerido = "Perfil"
+nombre_titulo = "Nombre del perfil"
+nombre_ayuda = "Escribe un nombre y aprieta Enter. Con el control, ✕ lo guarda con el nombre propuesto."
+error_vacio = "Escribe un nombre."
+error_largo = "El nombre es muy largo (máximo {n} caracteres)."
+error_caracteres = "El nombre no puede llevar saltos de línea ni caracteres de control."
+error_repetido = "Ya hay un perfil con ese nombre."
+guardado = "Perfil guardado"
+creado = "Perfil «{nombre}» creado"
+borrado = "Perfil borrado"
+cargado = "Perfil «{nombre}» cargado"
+borrar_pregunta = "¿Borrar el perfil «{nombre}»? La asignación de ahora no cambia."
+
+[asignacion.grupo]
+botones = "Botones"
+cruceta = "Cruceta"
+palancas = "Palancas"
+gatillos = "Gatillos y botones superiores"
+sistema = "Sistema"
+
+[asignacion.fuente]
+izq_arriba = "Palanca izq. ↑"
+izq_abajo = "Palanca izq. ↓"
+izq_izquierda = "Palanca izq. ←"
+izq_derecha = "Palanca izq. →"
+der_arriba = "Palanca der. ↑"
+der_abajo = "Palanca der. ↓"
+der_izquierda = "Palanca der. ←"
+der_derecha = "Palanca der. →"
+
+[asignacion.captura]
+titulo = "Asignar: {destino}"
+mando = "Aprieta un botón o mueve una palanca o un gatillo del control."
+teclado = "Aprieta una tecla."
+palanca = "Mueve la palanca que quieres usar aquí."
+soltar = "Suelta para asignar {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Esc o un clic afuera: cancelar."
+cancelar_mando = "Lo que aprietes en el control se asigna. Para cancelar: Esc, un clic afuera o espera a que se acabe el tiempo."
+nada = "No llegó nada: no cambió."
+
+[asignacion.conflicto]
+titulo = "{entrada} ya está en uso"
+texto = "Ahora la usa {otros}. ¿La quieres para {destino}?"
+intercambiar = "Intercambiar"
+intercambiar_ayuda = "Intercambiar: {otros} se queda con {entrada}."
+mover = "Usarla solo aquí"
+mover_ayuda = "Usarla solo aquí: {otros} queda sin asignar."
+
+[asignacion.palancas]
+titulo = "Palancas"
+izquierda = "Palanca izquierda"
+derecha = "Palanca derecha"
+zona = "Zona muerta"
+zona_general = "general ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Recorrido"
+invertir = "Invertir arriba y abajo"
+ayuda = "Zona muerta: lo que se ignora alrededor del centro. Recorrido: con menos de 100 % llega al máximo antes; con más, es más suave. Enter vuelve al valor de siempre."
+
+[asignacion.vivo]
+teclado = "Lo que da cada tecla se ilumina al apretarla."
+leyenda = "Se ilumina lo que aprietas. En las palancas: gris, dónde está; color, lo que recibe la consola; la zona marcada es la zona muerta."
+
+[asignacion.ayuda]
+teclado = "Teclado: ↑ ↓ o Tab para moverse · Enter asigna · Supr quita · Esc sale"
+mando = "Control: cruceta para moverse · ✕ asigna · mantén ○ para salir"
+raton = "Mouse: clic asigna · clic derecho quita"
