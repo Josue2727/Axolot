@@ -318,7 +318,10 @@ impl AppShell {
                         self.on_session_event(event, cx);
                     }
                 }
-                UiEvent::Controller(_) => {
+                UiEvent::Controller(ev) => {
+                    // Extra: jugar solo con el mando cuenta como actividad (la pantalla no se
+                    // apaga en medio del stream).
+                    crate::despierta::mando(&ev, matches!(self.route, Route::Stream(_)));
                     // Controller-Badges rendern bei Bedarf neu.
                     cx.notify();
                 }
