@@ -95,6 +95,8 @@ pub struct AppShell {
     pub focos_menu_perfil: crate::components::Focos,
     /// Extra: «¿Quién juega?» abierto (ver `pages::quien_juega`).
     pub quien_juega: Option<pages::quien_juega::Estado>,
+    /// Extra: Big Picture abierto (ver `pages::big_picture`).
+    pub big_picture: Option<pages::big_picture::Estado>,
     /// Extra: moverse con el mando fuera del stream (ver `crate::navegacion_mando`).
     mando: crate::navegacion_mando::Mando,
     mando_pendiente: Vec<crate::navegacion_mando::Accion>,
@@ -170,6 +172,7 @@ impl AppShell {
             foco_perfil: crate::components::foco(cx),
             focos_menu_perfil: Default::default(),
             quien_juega: None,
+            big_picture: None,
             mando: Default::default(),
             mando_pendiente: Vec::new(),
         };
@@ -338,6 +341,13 @@ impl AppShell {
         {
             return;
         }
+        // Extra: Big Picture: pestañas (Q/E, Re Pág/Av Pág), opciones (O) y salir (Esc).
+        if self.big_picture.is_some()
+            && !matches!(self.route, Route::Stream(_))
+            && pages::big_picture::tecla(self, event.keystroke.key.as_ref(), window, cx)
+        {
+            return;
+        }
         // Extra: con la bienvenida abierta, flechas, Enter y Esc son suyos.
         if self.bienvenida.is_some()
             && pages::bienvenida::tecla(self, event.keystroke.key.as_ref(), cx)
@@ -390,6 +400,23 @@ impl AppShell {
                 continue;
             }
             let _ = shell.update(cx, |shell, cx| match accion {
+                Accion::Opciones
+                    if shell.big_picture.is_some()
+                        && !shell.has_dialog()
+                        && !shell.show_regist_wizard
+                        && shell.quien_juega.is_none() =>
+                {
+                    pages::big_picture::opciones(shell, window, cx)
+                }
+                Accion::Anterior | Accion::Siguiente
+                    if shell.big_picture.is_some()
+                        && !shell.has_dialog()
+                        && !shell.show_regist_wizard
+                        && shell.quien_juega.is_none() =>
+                {
+                    let paso = if accion == Accion::Anterior { -1 } else { 1 };
+                    pages::big_picture::cambiar_pestana(shell, paso, cx)
+                }
                 Accion::Opciones
                     if shell.route == Route::Home && !shell.has_dialog() && !shell.show_regist_wizard && shell.quien_juega.is_none() =>
                 {
@@ -573,7 +600,9 @@ impl Render for AppShell {
         let agregando = self.show_regist_wizard && !matches!(self.route, Route::Stream(_));
         // Extra: «¿Quién juega?» tapa todo (también «Agregar consola»), menos el stream.
         let quien = self.quien_juega.is_some() && !matches!(self.route, Route::Stream(_));
-        let nav: gpui::AnyElement = if matches!(self.route, Route::Stream(_)) || agregando || quien {
+        // Extra: Big Picture va en lugar de la barra y la página (debajo del asistente).
+        let bp = self.big_picture.is_some() && !matches!(self.route, Route::Stream(_)) && !agregando;
+        let nav: gpui::AnyElement = if matches!(self.route, Route::Stream(_)) || agregando || quien || bp {
             div().into_any_element()
         } else {
             crate::barra::barra(self, window, cx)
@@ -584,6 +613,7 @@ impl Render for AppShell {
         let content: gpui::AnyElement = match route {
             _ if quien => div().into_any_element(),
             _ if agregando => pages::agregar::capa(self, window, cx),
+            _ if bp => pages::big_picture::capa(self, window, cx),
             Route::Home => pages::portada::page(self, window, cx).into_any_element(),
             Route::Clips => pages::clips::page(self, window, cx).into_any_element(),
             Route::Consoles => pages::consoles::page(self, window, cx).into_any_element(),

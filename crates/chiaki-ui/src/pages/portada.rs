@@ -414,6 +414,17 @@ pub fn miniatura_clip(
     ancho: f32,
     cx: &mut Context<AppShell>,
 ) -> AnyElement {
+    miniatura_clip_con(id, c, ancho, None, cx)
+}
+
+/// Lo mismo, con un foco propio (para enfocarla desde el código, como en Big Picture).
+pub fn miniatura_clip_con(
+    id: (&'static str, usize),
+    c: &Clip,
+    ancho: f32,
+    foco: Option<gpui::FocusHandle>,
+    cx: &mut Context<AppShell>,
+) -> AnyElement {
     let ruta = c.ruta.clone();
     let alto = ancho * 9.0 / 16.0;
     div()
@@ -426,6 +437,7 @@ pub fn miniatura_clip(
         .rounded(px(12.0))
         .cursor_pointer()
         .tab_index(0)
+        .when_some(foco, |el, f| el.track_focus(&f))
         .focus(|s| s.border_2().border_color(theme::accent()))
         .child(
             div()
