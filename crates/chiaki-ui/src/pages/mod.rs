@@ -9,6 +9,8 @@
 //! Seiten erhalten das AppShell-Model direkt und bauen Elemente über die
 //! Komponenten (`crate::components`) mit `cx.listener(...)`-Callbacks.
 
+// Extra (rediseño): «Agregar consola», el asistente que pregunta primero qué conectas.
+pub(crate) mod agregar;
 // Extra: bienvenida del primer arranque (idioma, estilo y cómo juegas).
 pub(crate) mod bienvenida;
 // Extra: la sección Clips de la barra lateral.

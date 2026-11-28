@@ -274,6 +274,11 @@ impl AppShell {
         if self.pop_dialog_if_open(cx) {
             return;
         }
+        // Extra: en «Agregar consola», Esc es «Atrás» (desde el primer paso, cerrar).
+        if self.show_regist_wizard && !matches!(self.route, Route::Stream(_)) {
+            pages::agregar::atras(self, cx);
+            return;
+        }
         // Extra: primero se cierra el menú de perfiles (y el foco vuelve a su botón).
         if self.menu_perfil {
             self.menu_perfil = false;
@@ -353,10 +358,14 @@ impl AppShell {
                 continue;
             }
             let _ = shell.update(cx, |shell, cx| match accion {
-                Accion::Opciones if shell.route == Route::Home && !shell.has_dialog() => {
+                Accion::Opciones
+                    if shell.route == Route::Home && !shell.has_dialog() && !shell.show_regist_wizard =>
+                {
                     pages::portada::opciones_elegido(shell, cx)
                 }
-                Accion::Anterior | Accion::Siguiente if !shell.has_dialog() => {
+                Accion::Anterior | Accion::Siguiente
+                    if !shell.has_dialog() && !shell.show_regist_wizard =>
+                {
                     let items = Route::nav_items();
                     let n = items.len();
                     let i = items.iter().position(|(r, _, _)| *r == shell.route).unwrap_or(0);
@@ -515,7 +524,10 @@ impl Render for AppShell {
         // NavRail (Spec §1.2: schmale Icon-Rail links) — im Stream entfällt
         // sie (StreamView-Agent): Video/HUD laufen fensterfüllend (Spec §2.4
         // „Connecting-Sequence im Vollbild“/C++-Fullscreen-Stream).
-        let nav: gpui::AnyElement = if matches!(self.route, Route::Stream(_)) {
+        // Extra: «Agregar consola» va a pantalla completa y sin nada debajo (así Tab, las
+        // flechas y el mando no se van a la página de atrás).
+        let agregando = self.show_regist_wizard && !matches!(self.route, Route::Stream(_));
+        let nav: gpui::AnyElement = if matches!(self.route, Route::Stream(_)) || agregando {
             div().into_any_element()
         } else {
             crate::barra::barra(self, window, cx)
@@ -524,6 +536,7 @@ impl Render for AppShell {
         // Aktive Seite.
         let route = self.route.clone();
         let content: gpui::AnyElement = match route {
+            _ if agregando => pages::agregar::capa(self, window, cx),
             Route::Home => pages::portada::page(self, window, cx).into_any_element(),
             Route::Clips => pages::clips::page(self, window, cx).into_any_element(),
             Route::Consoles => pages::consoles::page(self, window, cx).into_any_element(),
