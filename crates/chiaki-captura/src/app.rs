@@ -738,6 +738,7 @@ fn carpeta_grabaciones(grabar: Option<&Grabacion>) -> std::path::PathBuf {
 fn texto_fluidez(activa: bool, f: Option<&Fluidez>, no: Option<&str>) -> String {
     match (activa, f, no) {
         (_, _, Some(_)) => t!("capture.fluidez.no_disponible").to_owned(),
+        (true, Some(f), None) if f.sin_margen => t!("stream.menu.no_headroom").to_owned(),
         (true, Some(f), None) => match f.fps() {
             Some(fps) => {
                 let de = fps.round() as u32;
@@ -1486,6 +1487,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 let nuevo = match fluidez.as_mut() {
                     Some(fl) => {
                         let (m, r) = COLORES[cfg.color];
+                        fl.monitor(hwnd);
                         let p = fl.llega(&mut pantalla.gpu, &f, formato::yuv_a_rgb(m, r));
                         if let (Some(t), Some(k)) = (fl.proximo(), temporizador.as_ref()) {
                             k.armar(t.saturating_duration_since(Instant::now()));
