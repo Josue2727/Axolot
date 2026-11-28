@@ -60,8 +60,9 @@ modules:
         url: https://github.com/FFmpeg/nv-codec-headers/releases/download/n12.1.14.0/nv-codec-headers-12.1.14.0.tar.gz
         sha256: 62b30ab37e4e9be0d0c5b37b8fee4b094e38e570984d56e1135a6b6c2c164c9f
 
-  # FFmpeg 7.1 propio: el cargador de Axolot está atado a sus majors (avutil 59, avcodec 61,
-  # swscale 8) y el runtime trae FFmpeg 8. Solo decodifica el stream: H.264 y HEVC (más MJPEG
+  # FFmpeg 7.1.5 de reserva. Axolot usa primero el FFmpeg del runtime (el 8 de 26.08, con H.264
+  # y HEVC si está la extensión codecs-extra, que Flatpak instala sola con el runtime); si ese
+  # no trae los decodificadores, cae a este. Solo decodifica el stream: H.264 y HEVC (más MJPEG
   # para capturadoras), por software, VA-API, NVDEC y Vulkan Video. Mismas opciones que
   # packaging/linux/ffmpeg.sh.
   - name: ffmpeg
