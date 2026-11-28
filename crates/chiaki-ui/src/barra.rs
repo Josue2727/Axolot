@@ -133,7 +133,10 @@ fn fila_seccion(
         .into_any_element()
 }
 
-fn fila_reciente(i: usize, r: &Reciente, cx: &mut Context<AppShell>) -> AnyElement {
+fn fila_reciente(i: usize, r: &Reciente, shell: &AppShell, cx: &mut Context<AppShell>) -> AnyElement {
+    // Un cuadro de lo último que se jugó ahí (como en la maqueta); si no hay, su ícono.
+    let cuadro =
+        crate::miniaturas::de_dispositivo(&r.id, chiaki_plus::miniaturas::Medida::Miniatura, shell, cx);
     let id = r.id.clone();
     let nombre = r.nombre.clone();
     let linea = format!(
@@ -162,8 +165,21 @@ fn fila_reciente(i: usize, r: &Reciente, cx: &mut Context<AppShell>) -> AnyEleme
                 .items_center()
                 .justify_center()
                 .rounded(px(8.0))
+                .overflow_hidden()
                 .bg(theme::surface2())
-                .child(icons::icon(icono_reciente(r), 18.0, theme::accent_soft())),
+                .child(match cuadro {
+                    Some(cuadro) => {
+                        let icono = icono_reciente(r);
+                        gpui::img(cuadro)
+                            .size_full()
+                            .object_fit(gpui::ObjectFit::Cover)
+                            .with_fallback(move || {
+                                icons::icon(icono, 18.0, theme::accent_soft()).into_any_element()
+                            })
+                            .into_any_element()
+                    }
+                    None => icons::icon(icono_reciente(r), 18.0, theme::accent_soft()).into_any_element(),
+                }),
         )
         .child(
             div()
@@ -373,7 +389,7 @@ pub fn barra(shell: &mut AppShell, _window: &mut Window, cx: &mut Context<AppShe
                     recientes
                         .iter()
                         .enumerate()
-                        .map(|(i, r)| fila_reciente(i, r, cx)),
+                        .map(|(i, r)| fila_reciente(i, r, shell, cx)),
                 ),
         );
     }

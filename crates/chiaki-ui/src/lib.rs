@@ -43,6 +43,8 @@ pub mod icons;
 mod lista_ini;
 // Extra: el ajolote en SVG con los colores del tema.
 pub mod mascota;
+// Extra: un cuadro de cada clip para Inicio (miniaturas y portada).
+mod miniaturas;
 pub mod motion;
 // Extra: moverse por la interfaz con el mando.
 mod navegacion_mando;
