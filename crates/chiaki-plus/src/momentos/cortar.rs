@@ -8,7 +8,8 @@
 //!
 //! Audio de las dos: la mezcla con el juego bajando bajo tu voz y la de Discord (ducking) y
 //! volumen a −14 LUFS, con los mismos filtros que [`crate::vertical`]. Se codifica en la
-//! carpeta de trabajo (C:) y a P: solo se copian los archivos terminados.
+//! carpeta de trabajo (la temporal del sistema) y a la carpeta de salida solo se copian los
+//! archivos terminados.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -374,10 +375,12 @@ fn cortar_uno(
     let entrada = revision::entrada_gpu(info);
     let mut error = String::new();
     let mut hecho = false;
+    // Si la GPU falla, todo por el procesador: también la lectura (el decodificador nativo
+    // de AV1 no tiene versión por procesador).
     for hardware in [true, false] {
         let o = Command::new(ff)
             .args(argumentos(
-                &entrada,
+                if hardware { &entrada[..] } else { &[] },
                 c,
                 pistas,
                 con_subtitulos.then_some(nombre_srt.as_str()),
@@ -461,16 +464,20 @@ mod tests {
 
     #[test]
     fn plan_ida_y_vuelta() {
+        let g = std::env::temp_dir().join("Grabaciones");
+        let otra_carpeta = std::env::temp_dir()
+            .join("Otra carpeta")
+            .join("partida y.mkv");
         let t = format!(
-            "# comentario\n1\tAV1_x.mp4\t1:54:10\t1:54:40.5\tLa poli\n\n2\t{}\t05:00\t05:30\tOtro\n",
-            crate::ruta(r"D:\o\AV1_y.mp4").display()
+            "# comentario\n1\tpartida x.mp4\t1:54:10\t1:54:40.5\tLa poli\n\n2\t{}\t05:00\t05:30\tOtro\n",
+            otra_carpeta.display()
         );
-        let p = leer_plan(&t, crate::ruta(r"D:\g").as_path()).unwrap();
+        let p = leer_plan(&t, &g).unwrap();
         assert_eq!(p.len(), 2);
-        assert_eq!(p[0].video, crate::ruta(r"D:\g\AV1_x.mp4"));
+        assert_eq!(p[0].video, g.join("partida x.mp4"));
         assert_eq!((p[0].inicio, p[0].fin), (6850.0, 6880.5));
-        assert_eq!(p[1].video, crate::ruta(r"D:\o\AV1_y.mp4"));
-        let otra = leer_plan(&escribir_plan(&p), crate::ruta(r"D:\g").as_path()).unwrap();
+        assert_eq!(p[1].video, otra_carpeta);
+        let otra = leer_plan(&escribir_plan(&p), &g).unwrap();
         assert_eq!(otra, p);
         assert!(leer_plan("1\tx\t10\t5\tmal", Path::new("")).is_err());
         assert!(leer_plan("1\tx\t10", Path::new("")).is_err());
@@ -480,7 +487,7 @@ mod tests {
     fn arma_las_dos_versiones() {
         let c = Corte {
             n: 3,
-            video: crate::ruta(r"D:\g\AV1_x.mp4"),
+            video: PathBuf::from("partida x.mp4"),
             inicio: 100.0,
             fin: 130.0,
             titulo: "t".into(),
@@ -498,10 +505,7 @@ mod tests {
         .map(|x| x.to_string_lossy().into_owned())
         .collect();
         let j = a.join(" ");
-        assert!(j.contains(&format!(
-            "-hwaccel d3d11va -c:v av1 -ss 100.000 -t 30.000 -i {}",
-            c.video.display()
-        )));
+        assert!(j.contains("-hwaccel d3d11va -c:v av1 -ss 100.000 -t 30.000 -i partida x.mp4"));
         assert!(j.contains("[0:v]fps=60,split=2[h0][v0];[h0]setsar=1,format=yuv420p[h];[v0]crop="));
         assert!(j.contains(
             "format=yuv420p[vs];[vs]subtitles=f=03.srt:force_style='FontName=Arial Black"

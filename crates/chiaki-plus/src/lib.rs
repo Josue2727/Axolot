@@ -45,14 +45,3 @@ pub mod vertical;
 pub fn carpeta_datos() -> std::path::PathBuf {
     chiaki_settings::app_paths::base_path().to_path_buf()
 }
-
-/// Pruebas: una ruta escrita al estilo de Windows (`D:\v\x.mp4`) en la plataforma en la que
-/// corren. En Linux queda `/D/v/x.mp4`: absoluta y con las mismas carpetas.
-#[cfg(test)]
-pub(crate) fn ruta(windows: &str) -> std::path::PathBuf {
-    if cfg!(windows) {
-        windows.into()
-    } else {
-        format!("/{}", windows.replace(':', "").replace('\\', "/")).into()
-    }
-}
