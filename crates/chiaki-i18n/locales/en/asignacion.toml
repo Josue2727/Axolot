@@ -1,0 +1,108 @@
+# “Configure controls…” screen (Settings › Controls).
+
+[asignacion]
+abrir = "Configure controls…"
+abrir_desc = "Assign every button, stick and trigger of the controller or the keyboard, with a live view and profiles"
+abrir_boton = "Open"
+titulo = "Configure controls"
+subtitulo = "Click a part of the drawing or pick a row, then press what you want to use. Changes are saved right away."
+cerrar = "Close"
+dispositivo = "Device"
+teclado = "Keyboard"
+mando_sin_nombre = "Controller"
+sin_mandos = "No controllers connected. Connect one to configure it."
+desconectado = "The controller was disconnected: showing the keyboard now."
+esperando = "Waiting…"
+sin_asignar = "Not assigned"
+cancelar = "Cancel"
+error_guardar = "Could not save the mapping."
+restablecer_pregunta = "Go back to the factory mapping for this device?"
+restablecido = "Factory mapping"
+restablecer_mandos_desc = "Removes the custom mapping of every controller (the keyboard stays as it is)"
+restablecer_mandos_hecho = "Controller mapping reset"
+segundo_plano_desc = "Keeps sending the controller to the console even when the window is behind another one"
+por_posicion_desc = "Face buttons follow where they are (bottom = ✕), not the letter printed on them. Only matters on controllers with A on the right"
+vibrar = "Test vibration"
+vibrando = "Vibrating…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profile"
+ninguno = "No profile"
+nuevo = "New"
+guardar = "Save"
+borrar = "Delete"
+restablecer = "Reset"
+modificado = "The profile has unsaved changes"
+sugerido = "Profile"
+nombre_titulo = "Profile name"
+nombre_ayuda = "Type a name and press Enter. With a controller, ✕ saves it with the suggested name."
+error_vacio = "Type a name."
+error_largo = "The name is too long (at most {n} characters)."
+error_caracteres = "The name can't contain line breaks or control characters."
+error_repetido = "There is already a profile with that name."
+guardado = "Profile saved"
+creado = "Profile “{nombre}” created"
+borrado = "Profile deleted"
+cargado = "Profile “{nombre}” loaded"
+borrar_pregunta = "Delete the profile “{nombre}”? The current mapping stays as it is."
+
+[asignacion.grupo]
+botones = "Buttons"
+cruceta = "D-pad"
+palancas = "Sticks"
+gatillos = "Triggers and bumpers"
+sistema = "System"
+
+[asignacion.fuente]
+izq_arriba = "Left stick ↑"
+izq_abajo = "Left stick ↓"
+izq_izquierda = "Left stick ←"
+izq_derecha = "Left stick →"
+der_arriba = "Right stick ↑"
+der_abajo = "Right stick ↓"
+der_izquierda = "Right stick ←"
+der_derecha = "Right stick →"
+
+[asignacion.captura]
+titulo = "Assign: {destino}"
+mando = "Press a button or move a stick or trigger on the controller."
+teclado = "Press a key."
+palanca = "Move the stick you want to use here."
+soltar = "Release to assign {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Esc or a click outside: cancel."
+cancelar_mando = "Whatever you press on the controller gets assigned. To cancel: Esc, a click outside, or wait for the time to run out."
+nada = "Nothing arrived: nothing changed."
+
+[asignacion.conflicto]
+titulo = "{entrada} is already in use"
+texto = "{otros} uses it now. Use it for {destino}?"
+intercambiar = "Swap"
+intercambiar_ayuda = "Swap: {otros} gets {entrada}."
+mover = "Use it only here"
+mover_ayuda = "Use it only here: {otros} is left unassigned."
+
+[asignacion.palancas]
+titulo = "Sticks"
+izquierda = "Left stick"
+derecha = "Right stick"
+zona = "Dead zone"
+zona_general = "general ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Range"
+invertir = "Invert up and down"
+ayuda = "Dead zone: what is ignored around the center. Range: below 100 % the maximum comes sooner; above, it is softer. Enter goes back to the usual value."
+
+[asignacion.vivo]
+teclado = "What each key gives lights up when you press it."
+leyenda = "What you press lights up. On the sticks: grey is where it is, color is what the console gets, the marked area is the dead zone."
+
+[asignacion.ayuda]
+teclado = "Keyboard: ↑ ↓ or Tab to move · Enter assigns · Del removes · Esc leaves"
+mando = "Controller: D-pad to move · ✕ assigns · hold ○ to leave"
+raton = "Mouse: click assigns · right-click removes"

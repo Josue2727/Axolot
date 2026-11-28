@@ -1,0 +1,108 @@
+# Bildschirm „Steuerung einrichten…“ (Einstellungen › Steuerung).
+
+[asignacion]
+abrir = "Steuerung einrichten…"
+abrir_desc = "Jede Taste, jeden Stick und jeden Trigger von Controller oder Tastatur belegen, mit Live-Ansicht und Profilen"
+abrir_boton = "Öffnen"
+titulo = "Steuerung einrichten"
+subtitulo = "Klicke auf einen Teil der Zeichnung oder wähle eine Zeile und drücke, was du verwenden willst. Änderungen werden sofort gespeichert."
+cerrar = "Schließen"
+dispositivo = "Gerät"
+teclado = "Tastatur"
+mando_sin_nombre = "Controller"
+sin_mandos = "Kein Controller verbunden. Verbinde einen, um ihn einzurichten."
+desconectado = "Der Controller wurde getrennt: jetzt wird die Tastatur angezeigt."
+esperando = "Warte…"
+sin_asignar = "Nicht belegt"
+cancelar = "Abbrechen"
+error_guardar = "Die Belegung konnte nicht gespeichert werden."
+restablecer_pregunta = "Zur Werksbelegung dieses Geräts zurückkehren?"
+restablecido = "Werksbelegung"
+restablecer_mandos_desc = "Entfernt die eigene Belegung aller Controller (die Tastatur bleibt, wie sie ist)"
+restablecer_mandos_hecho = "Controller-Belegung zurückgesetzt"
+segundo_plano_desc = "Sendet den Controller weiter an die Konsole, auch wenn das Fenster hinter einem anderen liegt"
+por_posicion_desc = "Die Aktionstasten richten sich nach ihrer Position (unten = ✕), nicht nach dem aufgedruckten Buchstaben. Nur wichtig bei Controllern mit A rechts"
+vibrar = "Vibration testen"
+vibrando = "Vibriert…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profil"
+ninguno = "Kein Profil"
+nuevo = "Neu"
+guardar = "Speichern"
+borrar = "Löschen"
+restablecer = "Zurücksetzen"
+modificado = "Das Profil hat ungespeicherte Änderungen"
+sugerido = "Profil"
+nombre_titulo = "Profilname"
+nombre_ayuda = "Gib einen Namen ein und drücke Enter. Mit dem Controller speichert ✕ mit dem vorgeschlagenen Namen."
+error_vacio = "Gib einen Namen ein."
+error_largo = "Der Name ist zu lang (höchstens {n} Zeichen)."
+error_caracteres = "Der Name darf keine Zeilenumbrüche oder Steuerzeichen enthalten."
+error_repetido = "Es gibt schon ein Profil mit diesem Namen."
+guardado = "Profil gespeichert"
+creado = "Profil „{nombre}“ erstellt"
+borrado = "Profil gelöscht"
+cargado = "Profil „{nombre}“ geladen"
+borrar_pregunta = "Profil „{nombre}“ löschen? Die aktuelle Belegung bleibt."
+
+[asignacion.grupo]
+botones = "Tasten"
+cruceta = "Steuerkreuz"
+palancas = "Sticks"
+gatillos = "Trigger und Schultertasten"
+sistema = "System"
+
+[asignacion.fuente]
+izq_arriba = "Linker Stick ↑"
+izq_abajo = "Linker Stick ↓"
+izq_izquierda = "Linker Stick ←"
+izq_derecha = "Linker Stick →"
+der_arriba = "Rechter Stick ↑"
+der_abajo = "Rechter Stick ↓"
+der_izquierda = "Rechter Stick ←"
+der_derecha = "Rechter Stick →"
+
+[asignacion.captura]
+titulo = "Belegen: {destino}"
+mando = "Drücke eine Taste oder bewege einen Stick oder Trigger am Controller."
+teclado = "Drücke eine Taste."
+palanca = "Bewege den Stick, den du hier verwenden willst."
+soltar = "Loslassen, um {entrada} zu belegen."
+cuenta = "{n} s"
+cancelar_teclado = "Esc oder ein Klick daneben: abbrechen."
+cancelar_mando = "Was du am Controller drückst, wird belegt. Abbrechen: Esc, ein Klick daneben oder warten, bis die Zeit abläuft."
+nada = "Nichts angekommen: nichts geändert."
+
+[asignacion.conflicto]
+titulo = "{entrada} wird schon verwendet"
+texto = "Gerade nutzt es {otros}. Für {destino} verwenden?"
+intercambiar = "Tauschen"
+intercambiar_ayuda = "Tauschen: {otros} bekommt {entrada}."
+mover = "Nur hier verwenden"
+mover_ayuda = "Nur hier verwenden: {otros} bleibt unbelegt."
+
+[asignacion.palancas]
+titulo = "Sticks"
+izquierda = "Linker Stick"
+derecha = "Rechter Stick"
+zona = "Totzone"
+zona_general = "allgemein ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Weg"
+invertir = "Oben und unten tauschen"
+ayuda = "Totzone: was um die Mitte ignoriert wird. Weg: unter 100 % ist das Maximum früher erreicht, darüber ist es weicher. Enter setzt den üblichen Wert."
+
+[asignacion.vivo]
+teclado = "Was jede Taste auslöst, leuchtet beim Drücken auf."
+leyenda = "Was du drückst, leuchtet auf. Bei den Sticks: grau ist die Position, farbig das, was die Konsole bekommt, der markierte Bereich ist die Totzone."
+
+[asignacion.ayuda]
+teclado = "Tastatur: ↑ ↓ oder Tab zum Bewegen · Enter belegt · Entf entfernt · Esc verlässt"
+mando = "Controller: Steuerkreuz zum Bewegen · ✕ belegt · ○ halten zum Verlassen"
+raton = "Maus: Klick belegt · Rechtsklick entfernt"
