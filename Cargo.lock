@@ -1391,6 +1391,7 @@ dependencies = [
  "chiaki-xbox",
  "gpui",
  "hmac",
+ "image",
  "png 0.17.16",
  "resvg",
  "sha2 0.10.9",

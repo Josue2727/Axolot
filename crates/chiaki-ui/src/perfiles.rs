@@ -4,8 +4,9 @@
 //! Cada perfil es su propio `profiles/<nombre>.ini` (consolas, cuentas y ajustes); el
 //! principal es `settings.ini` (nombre vacío). Lo que se muestra de cada uno (nombre visible,
 //! color y si es el invitado) va en `plus/perfiles` de la INI base, que comparten todos, como
-//! una lista de [`crate::lista_ini`]: `nombre + visible + color + sal + hash + tipo`. La sal y
-//! el hash son los del PIN opcional; el PIN nunca se guarda.
+//! una lista de [`crate::lista_ini`]: `nombre + visible + color + sal + hash + tipo + icono`. La sal
+//! y el hash son los del PIN opcional; el PIN nunca se guarda. El ícono es una pose del ajolote o
+//! el nombre de la copia de una imagen propia (ver [`crate::avatares`]).
 //!
 //! El PIN es un candado de casa (para que un niño no entre al perfil de otro), no una
 //! contraseña: son 4 números. Se guarda como PBKDF2-HMAC-SHA256 con sal aleatoria de 16 bytes
@@ -21,8 +22,10 @@ use sha2::Sha256;
 
 use crate::app::{AppShell, Route};
 use crate::components::{ToastData, ToastKind};
+use crate::consola::TipoConsola;
 use crate::lista_ini;
-use crate::mascota::{self, Pelaje};
+use crate::mascota::{self, Pelaje, Pose};
+use crate::recientes;
 
 /// Cuántos números tiene el PIN.
 pub const LARGO_PIN: usize = 4;
@@ -45,6 +48,8 @@ pub struct Meta {
     pub hash: String,
     /// `"invitado"` para el perfil de invitado.
     pub tipo: String,
+    /// El ícono (ver [`Icono::leer`]; vacío = el ajolote con gorrito).
+    pub icono: String,
 }
 
 /// Un perfil para mostrar.
@@ -55,12 +60,92 @@ pub struct Perfil {
     pub color: &'static str,
     pub con_pin: bool,
     pub invitado: bool,
+    pub icono: Icono,
 }
 
 impl Perfil {
     pub fn pelaje(&self) -> &'static Pelaje {
         mascota::buscar(self.color)
     }
+}
+
+/// El ícono de un perfil.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Icono {
+    /// El ajolote, del color del perfil, en una de las [`Icono::AJOLOTES`].
+    Ajolote(Pose),
+    /// Su imagen: el nombre de la copia en `avatares/` (ver [`crate::avatares`]). Si falta, se
+    /// ve el ajolote con gorrito.
+    Imagen(String),
+}
+
+impl Default for Icono {
+    fn default() -> Self {
+        Icono::Ajolote(Pose::Cabeza)
+    }
+}
+
+/// Cómo empieza el valor guardado de una imagen propia (`imagen:avatar-<n>.png`).
+const ICONO_IMAGEN: &str = "imagen:";
+
+impl Icono {
+    /// Los ajolotes para elegir (con gorrito, sin gorrito y entero con el mando).
+    pub const AJOLOTES: [Pose; 3] = [Pose::Cabeza, Pose::SinGorro, Pose::Cuerpo];
+
+    /// Lo guardado en `plus/perfiles`; vacío, desconocido o una imagen con un nombre que no es
+    /// de una copia = el ajolote con gorrito.
+    pub fn leer(v: &str) -> Icono {
+        let v = v.trim();
+        if let Some(nombre) = v.strip_prefix(ICONO_IMAGEN) {
+            return if crate::avatares::es_nombre_valido(nombre) {
+                Icono::Imagen(nombre.to_owned())
+            } else {
+                Icono::default()
+            };
+        }
+        Self::AJOLOTES
+            .into_iter()
+            .find(|p| *p != Pose::Cabeza && p.id() == v)
+            .map_or_else(Icono::default, Icono::Ajolote)
+    }
+
+    /// Lo que se guarda (el de siempre, vacío).
+    pub fn valor(&self) -> String {
+        match self {
+            Icono::Ajolote(Pose::Cabeza) => String::new(),
+            Icono::Ajolote(p) => p.id().to_owned(),
+            Icono::Imagen(n) => format!("{ICONO_IMAGEN}{n}"),
+        }
+    }
+
+    /// El nombre de la copia, si es una imagen propia.
+    pub fn imagen(&self) -> Option<&str> {
+        match self {
+            Icono::Imagen(n) => Some(n),
+            Icono::Ajolote(_) => None,
+        }
+    }
+
+    /// El nombre de una pose para elegirla.
+    pub fn nombre_de(pose: Pose) -> &'static str {
+        match pose {
+            Pose::Cabeza => t!("perfiles.icono_gorro"),
+            Pose::SinGorro => t!("perfiles.icono_sin_gorro"),
+            Pose::Cuerpo => t!("perfiles.icono_mando"),
+        }
+    }
+}
+
+/// Borra las copias de imágenes que ya no usa ningún perfil (después de guardar, de borrar un
+/// perfil y al cancelar el formulario).
+pub fn limpiar_avatares(s: &chiaki_settings::Settings) {
+    let metas = leer_meta(&s.plus_perfiles());
+    let en_uso: Vec<String> = metas
+        .iter()
+        .filter_map(|m| Icono::leer(&m.icono).imagen().map(str::to_owned))
+        .collect();
+    let en_uso: Vec<&str> = en_uso.iter().map(String::as_str).collect();
+    crate::avatares::limpiar(&en_uso);
 }
 
 pub const TIPO_INVITADO: &str = "invitado";
@@ -77,6 +162,7 @@ pub fn leer_meta(texto: &str) -> Vec<Meta> {
                 sal: c.next().unwrap_or_default(),
                 hash: c.next().unwrap_or_default(),
                 tipo: c.next().unwrap_or_default(),
+                icono: c.next().unwrap_or_default(),
             })
         })
         .collect()
@@ -91,6 +177,7 @@ pub fn escribir_meta(lista: &[Meta]) -> String {
             m.sal.as_str(),
             m.hash.as_str(),
             m.tipo.as_str(),
+            m.icono.as_str(),
         ]
     }))
 }
@@ -128,8 +215,10 @@ pub fn lista_de(profiles: &[String], meta: &[Meta]) -> Vec<Perfil> {
                 .filter(|c| mascota::PELAJES.iter().any(|p| p.id == *c))
                 .map(|c| mascota::buscar(c).id)
                 .unwrap_or_else(|| color_por_nombre(&nombre));
+            let icono = m.map(|m| Icono::leer(&m.icono)).unwrap_or_default();
             Perfil {
                 con_pin: m.is_some_and(|m| !m.hash.is_empty()),
+                icono,
                 nombre,
                 visible,
                 color,
@@ -271,6 +360,7 @@ pub struct Borrador {
     /// Empezar con los ajustes del perfil abierto (si no, de cero).
     pub copiar: bool,
     pub invitado: bool,
+    pub icono: Icono,
 }
 
 /// El nombre, limpio, si se puede usar: no vacío, no muy largo y sin chocar con otro perfil
@@ -318,6 +408,7 @@ pub fn crear(shell: &mut AppShell, nombre: &str, b: &Borrador) -> Result<(), Str
     cambiar_meta(&mut s, nombre, |m| {
         m.visible = nombre.to_owned();
         m.color = b.color.to_owned();
+        m.icono = b.icono.valor();
         if b.con_pin && !b.invitado {
             m.sal = b.sal.clone();
             m.hash = b.hash.clone();
@@ -331,7 +422,9 @@ pub fn crear(shell: &mut AppShell, nombre: &str, b: &Borrador) -> Result<(), Str
             String::new()
         };
     });
-    s.save().map_err(|e| e.to_string())
+    s.save().map_err(|e| e.to_string())?;
+    limpiar_avatares(&s);
+    Ok(())
 }
 
 /// Guarda lo editado de `editando`: nombre visible, color y PIN (el archivo no cambia de
@@ -350,6 +443,7 @@ pub fn editar(
     cambiar_meta(&mut s, editando, |m| {
         m.visible = nombre.to_owned();
         m.color = b.color.to_owned();
+        m.icono = b.icono.valor();
         if !b.con_pin {
             m.sal.clear();
             m.hash.clear();
@@ -358,7 +452,9 @@ pub fn editar(
             m.hash = b.hash.clone();
         }
     });
-    s.save().map_err(|e| e.to_string())
+    s.save().map_err(|e| e.to_string())?;
+    limpiar_avatares(&s);
+    Ok(())
 }
 
 /// Borra el perfil `nombre` (ni el principal ni el abierto): sus consolas y su cuenta salen de
@@ -382,7 +478,11 @@ pub fn borrar(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>) {
             if s.plus_perfil_activo().as_deref() == Some(nombre) {
                 s.set_plus_perfil_activo(String::new());
             }
-            s.save()
+            let r = s.save();
+            if r.is_ok() {
+                limpiar_avatares(&s);
+            }
+            r
         })
     };
     match r {
@@ -405,16 +505,68 @@ pub fn borrar(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>) {
     cx.notify();
 }
 
+/// Una consola de un perfil, para su tarjeta: solo el tipo y el nombre.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConsolaDePerfil {
+    pub tipo: TipoConsola,
+    pub nombre: String,
+}
+
 /// Lo que tiene un perfil, para las etiquetas de «¿Quién juega?».
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Resumen {
     /// Tiene cuenta de PlayStation o alguna PlayStation vinculada.
     pub playstation: bool,
+    /// Sus consolas (ver [`consolas_de_perfil`]).
+    pub consolas: Vec<ConsolaDePerfil>,
 }
 
+/// De lo que hay en un perfil, lo que sale en su tarjeta: solo las PlayStation vinculadas a él.
+/// La capturadora es del equipo y la cuenta de Xbox es una para todos: saldrían en todos los
+/// perfiles. Sin nombre, el del modelo.
+pub fn consolas_de_perfil(
+    cosas: impl IntoIterator<Item = (recientes::Clase, String)>,
+) -> Vec<ConsolaDePerfil> {
+    cosas
+        .into_iter()
+        .filter_map(|(clase, nombre)| {
+            let tipo = match clase {
+                recientes::Clase::Ps5 => TipoConsola::Ps5,
+                recientes::Clase::Ps4 => TipoConsola::Ps4,
+                recientes::Clase::Xbox | recientes::Clase::Captura => return None,
+            };
+            let nombre = nombre.trim();
+            Some(ConsolaDePerfil {
+                tipo,
+                nombre: if nombre.is_empty() {
+                    tipo.nombre().to_owned()
+                } else {
+                    nombre.to_owned()
+                },
+            })
+        })
+        .collect()
+}
+
+/// El resumen de un perfil. De sus consolas solo se lee el tipo y el nombre (nada de claves),
+/// y no salen las que ocultó en Inicio.
 pub fn resumen(s: &chiaki_settings::Settings) -> Resumen {
+    let consolas = consolas_de_perfil(
+        s.registered_hosts()
+            .into_iter()
+            .filter(|h| !s.hidden_host_hidden(h.server_mac))
+            .map(|h| {
+                let clase = if h.target.is_ps5() {
+                    recientes::Clase::Ps5
+                } else {
+                    recientes::Clase::Ps4
+                };
+                (clase, h.server_nickname.clone())
+            }),
+    );
     Resumen {
         playstation: !s.psn_account_id().is_empty() || !s.registered_hosts().is_empty(),
+        consolas,
     }
 }
 
@@ -460,6 +612,7 @@ pub fn perfil_actual(s: &chiaki_settings::Settings) -> Perfil {
             nombre: actual,
             con_pin: false,
             invitado: false,
+            icono: Icono::default(),
         })
 }
 
@@ -766,5 +919,125 @@ mod tests {
             validar_nombre("Leo", Some("Leo"), &lista),
             Ok("Leo".to_owned())
         );
+    }
+
+    #[test]
+    fn el_icono_se_guarda_y_se_lee() {
+        for icono in [
+            Icono::Ajolote(Pose::Cabeza),
+            Icono::Ajolote(Pose::SinGorro),
+            Icono::Ajolote(Pose::Cuerpo),
+            Icono::Imagen("avatar-1795808891730.png".into()),
+        ] {
+            assert_eq!(Icono::leer(&icono.valor()), icono, "{icono:?}");
+        }
+        // El de siempre no ocupa nada en la INI.
+        assert_eq!(Icono::default().valor(), "");
+        // Lo raro, al ajolote con gorrito (sin error): vacío, desconocido, o una «imagen» que
+        // no es una copia de `avatares/` (no puede apuntar a otro archivo).
+        for raro in [
+            "",
+            "dragon",
+            "imagen:",
+            "imagen:../settings.ini",
+            "imagen:C:\\fotos\\yo.png",
+            "imagen:avatar-12.jpg",
+        ] {
+            assert_eq!(Icono::leer(raro), Icono::default(), "{raro}");
+        }
+        // Va en la lista con lo demás, y un perfil viejo (sin columna de ícono) tiene el de
+        // siempre.
+        let meta = vec![Meta {
+            nombre: "Leo".into(),
+            icono: Icono::Ajolote(Pose::Cuerpo).valor(),
+            ..Default::default()
+        }];
+        let l = lista_de(&["Leo".to_owned()], &meta);
+        assert_eq!(l[1].icono, Icono::Ajolote(Pose::Cuerpo));
+        assert_eq!(l[0].icono, Icono::default());
+        let vieja = lista_ini::escribir([["Sam", "Sam", "azul", "", "", ""]]);
+        assert_eq!(leer_meta(&vieja)[0].icono, "");
+        for p in Icono::AJOLOTES {
+            assert!(!Icono::nombre_de(p).starts_with("perfiles."), "{p:?}");
+        }
+    }
+
+    #[test]
+    fn la_tarjeta_solo_muestra_las_playstation_del_perfil() {
+        let cosas = vec![
+            (recientes::Clase::Ps5, "Sala".to_owned()),
+            (recientes::Clase::Captura, "Capturadora USB".to_owned()),
+            (recientes::Clase::Ps4, "  ".to_owned()),
+            (recientes::Clase::Xbox, "Cuarto".to_owned()),
+        ];
+        let consolas = consolas_de_perfil(cosas);
+        assert_eq!(
+            consolas,
+            [
+                ConsolaDePerfil {
+                    tipo: TipoConsola::Ps5,
+                    nombre: "Sala".into()
+                },
+                // Sin nombre, el del modelo.
+                ConsolaDePerfil {
+                    tipo: TipoConsola::Ps4,
+                    nombre: "PS4".into()
+                },
+            ]
+        );
+        // Ni la capturadora ni las Xbox, aunque sea lo único que hay.
+        assert!(consolas_de_perfil([
+            (recientes::Clase::Captura, "Capturadora".to_owned()),
+            (recientes::Clase::Xbox, "Xbox".to_owned()),
+        ])
+        .is_empty());
+    }
+
+    #[test]
+    fn el_resumen_lee_las_consolas_del_perfil_sin_las_ocultas() {
+        use chiaki_settings::hosts::{HiddenHost, HostMac, RegisteredHost};
+        let base = std::env::temp_dir().join(format!("axolot-resumen-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let mut s = chiaki_settings::Settings::open_at(chiaki_settings::settings::SettingsPaths {
+            settings: base.join("settings.ini"),
+            default_settings: base.join("settings.default.ini"),
+            placebo: base.join("placebo_render_params.ini"),
+            base: base.clone(),
+        })
+        .unwrap();
+        s.add_registered_host(RegisteredHost {
+            server_nickname: "Sala".into(),
+            server_mac: HostMac::new([1, 2, 3, 4, 5, 6]),
+            target: chiaki_settings::hosts::Target::Ps5One,
+            ..Default::default()
+        });
+        s.add_registered_host(RegisteredHost {
+            server_nickname: "Cuarto".into(),
+            server_mac: HostMac::new([6, 5, 4, 3, 2, 1]),
+            target: chiaki_settings::hosts::Target::Ps4Ten,
+            ..Default::default()
+        });
+        let r = resumen(&s);
+        assert!(r.playstation);
+        let mut nombres: Vec<(TipoConsola, &str)> = r
+            .consolas
+            .iter()
+            .map(|c| (c.tipo, c.nombre.as_str()))
+            .collect();
+        nombres.sort_by_key(|(_, n)| *n);
+        assert_eq!(
+            nombres,
+            [(TipoConsola::Ps4, "Cuarto"), (TipoConsola::Ps5, "Sala")]
+        );
+        // La que ocultó en Inicio no sale.
+        s.add_hidden_host(HiddenHost::new(
+            HostMac::new([6, 5, 4, 3, 2, 1]),
+            "Cuarto".into(),
+        ));
+        let r = resumen(&s);
+        assert_eq!(r.consolas.len(), 1);
+        assert_eq!(r.consolas[0].nombre, "Sala");
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

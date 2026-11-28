@@ -153,15 +153,18 @@ pub enum Pose {
     Cuerpo,
     /// La cabeza con el gorrito (barra lateral, muestras de color).
     Cabeza,
+    /// La cabeza sola, sin el gorrito (uno de los íconos de perfil).
+    SinGorro,
 }
 
 impl Pose {
-    pub const TODAS: [Pose; 2] = [Pose::Cuerpo, Pose::Cabeza];
+    pub const TODAS: [Pose; 3] = [Pose::Cuerpo, Pose::Cabeza, Pose::SinGorro];
 
-    fn id(self) -> &'static str {
+    pub(crate) fn id(self) -> &'static str {
         match self {
             Pose::Cuerpo => "cuerpo",
             Pose::Cabeza => "cabeza",
+            Pose::SinGorro => "sin-gorro",
         }
     }
 
@@ -170,6 +173,7 @@ impl Pose {
         match self {
             Pose::Cuerpo => "cuerpo",
             Pose::Cabeza => "cabeza-gorro",
+            Pose::SinGorro => "cabeza",
         }
     }
 
@@ -178,6 +182,7 @@ impl Pose {
         match self {
             Pose::Cuerpo => "80 46 896 990",
             Pose::Cabeza => "-552 -452 1104 726",
+            Pose::SinGorro => "-552 -421 1104 695",
         }
     }
 }
@@ -432,6 +437,7 @@ mod tests {
                     let (w, h) = match pose {
                         Pose::Cuerpo => (190, 210),
                         Pose::Cabeza => (128, 84),
+                        Pose::SinGorro => (128, 81),
                     };
                     let px = rasterizar(&svg(pose, t, p, w, h), 2.0);
                     assert_eq!((px.width(), px.height()), (w * 2, h * 2));
