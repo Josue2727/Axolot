@@ -479,6 +479,11 @@ impl Gpu {
             None,
             matriz,
         );
+        // La imagen va a ser la entrada de otro (AMF FRC, RTX Video): no puede quedar enlazada
+        // como destino de dibujo. Si queda, Direct3D 11 anula en silencio su enlace como entrada
+        // y FRC interpola desde nada: la intermedia salía negra (el parpadeo imagen–negro).
+        // SAFETY: contexto inmediato del visor, en su hilo.
+        unsafe { self.ctx.OMSetRenderTargets(None, None) };
         Some((o.tex.clone(), o.srv.clone()))
     }
 
