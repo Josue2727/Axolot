@@ -5,10 +5,12 @@
 //! Treiber), läuft die UI ohne den jeweiligen Teil weiter.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
 use chiaki_core::controller::ControllerState;
-use chiaki_input::{combine_states, DualSenseManager, GamepadManager};
+use chiaki_input::asignacion::{MapaMando, MapasMando};
+use chiaki_input::{combine_states, DeviceId, DualSenseManager, GamepadManager};
+use chiaki_settings::settings::Settings;
 
 use super::events::{UiEvent, UiEventSender};
 
@@ -17,6 +19,22 @@ pub struct ControllerHandle {
     gamepad: Arc<Mutex<Option<GamepadManager>>>,
     dualsense: Arc<Mutex<Option<DualSenseManager>>>,
     stop: Arc<AtomicBool>,
+    /// Extra: la asignación de cada mando (Ajustes › Control › «Configurar controles…»).
+    mapas: Arc<RwLock<MapasMando>>,
+}
+
+/// Extra: las asignaciones de mando guardadas en los ajustes.
+pub fn mapas_desde_ajustes(s: &Settings) -> MapasMando {
+    MapasMando {
+        por_clave: s
+            .mandos_con_asignacion()
+            .into_iter()
+            .map(|clave| {
+                let mapa = MapaMando::desde_pares(&s.asignacion_mando(&clave));
+                (clave, mapa)
+            })
+            .collect(),
+    }
 }
 
 impl ControllerHandle {
@@ -32,6 +50,7 @@ impl ControllerHandle {
             gamepad: Arc::new(Mutex::new(None)),
             dualsense: Arc::new(Mutex::new(None)),
             stop: Arc::clone(&stop),
+            mapas: Arc::new(RwLock::new(MapasMando::default())),
         };
         let h = handle.clone();
         let iniciar = move || {
@@ -121,6 +140,74 @@ impl ControllerHandle {
             }
         }
         combine_states(&states)
+    }
+
+    // -- Extra: asignación de controles ---------------------------------------
+
+    /// Cambia las asignaciones en uso (al abrir la app y al tocar algo en la pantalla de
+    /// asignación). Vale desde el siguiente estado que se mande a la consola.
+    pub fn set_mapas(&self, mapas: MapasMando) {
+        *self.mapas.write().unwrap_or_else(|e| e.into_inner()) = mapas;
+    }
+
+    /// Lo que leen los mandos (como [`Self::active_controller_state`]) y lo que recibe la
+    /// consola: cada mando con su asignación y su zona muerta (`zona_general` si no tiene
+    /// propia), todos juntos.
+    pub fn estados(&self, zona_general: u8) -> (ControllerState, ControllerState) {
+        let mapas = self.mapas.read().unwrap_or_else(|e| e.into_inner());
+        let mut crudos = Vec::new();
+        let mut asignados = Vec::new();
+        let mut sumar = |info: &chiaki_input::GamepadDeviceInfo, s: ControllerState| {
+            asignados.push(mapas.aplicar(info, &s, zona_general));
+            crudos.push(s);
+        };
+        if let Some(gp) = self.gamepad.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            for (device, info) in gp.devices() {
+                if let Some(state) = gp.state(&device) {
+                    sumar(&info, state);
+                }
+            }
+        }
+        if let Some(ds) = self.dualsense.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            for (device, info) in ds.devices() {
+                if let Some(state) = ds.state(&device) {
+                    sumar(&info, state);
+                }
+            }
+        }
+        (combine_states(&crudos), combine_states(&asignados))
+    }
+
+    /// Lo que lee un mando ahora, sin asignación (vista en vivo de la pantalla de asignación).
+    pub fn estado_crudo(&self, device: &DeviceId) -> Option<ControllerState> {
+        if let DeviceId::NativeDualSense(_) = device {
+            return self
+                .dualsense
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()?
+                .state(device);
+        }
+        self.gamepad
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()?
+            .state(device)
+    }
+
+    /// Prueba de vibración en un mando (`0, 0` la para; el DualSense no se para solo).
+    pub fn vibrar(&self, device: &DeviceId, fuerte: u8, debil: u8, ms: u32) {
+        if let DeviceId::NativeDualSense(_) = device {
+            if let Some(ds) = self.dualsense.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                if let Err(e) = ds.set_rumble(Some(device), fuerte, debil) {
+                    tracing::debug!("input mapping: rumble test failed: {e}");
+                }
+            }
+            return;
+        }
+        if let Some(gp) = self.gamepad.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            gp.set_rumble(device, fuerte, debil, ms);
+        }
     }
 
     // -- Session-Feedback (StreamView-Agent): dünne Durchleitungen an die

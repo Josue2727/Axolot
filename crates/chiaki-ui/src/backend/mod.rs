@@ -79,6 +79,12 @@ impl Backend {
         };
 
         let controllers = ControllerHandle::start(sender.clone(), 50);
+        // Extra: asignación de cada mando y «Botones por posición» (Ajustes › Control).
+        {
+            let s = settings.lock().unwrap_or_else(|e| e.into_inner());
+            controllers.set_mapas(controllers::mapas_desde_ajustes(&s));
+            chiaki_input::sdl::set_botones_por_posicion(s.buttons_by_position());
+        }
         let sessions = SessionManager::new(Arc::clone(&settings), sender.clone(), discovery.clone());
         let psn = PsnHandle::new();
 

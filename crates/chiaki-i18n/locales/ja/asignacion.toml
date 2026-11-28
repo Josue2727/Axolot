@@ -1,0 +1,108 @@
+# 「コントロールの設定…」画面（設定 › コントロール）。
+
+[asignacion]
+abrir = "コントロールの設定…"
+abrir_desc = "コントローラーやキーボードのボタン、スティック、トリガーを割り当てます。ライブ表示とプロファイル付き"
+abrir_boton = "開く"
+titulo = "コントロールの設定"
+subtitulo = "図の部分をクリックするか行を選び、使いたいものを押してください。変更はすぐに保存されます。"
+cerrar = "閉じる"
+dispositivo = "デバイス"
+teclado = "キーボード"
+mando_sin_nombre = "コントローラー"
+sin_mandos = "コントローラーが接続されていません。設定するには接続してください。"
+desconectado = "コントローラーが切断されました。キーボードを表示しています。"
+esperando = "待機中…"
+sin_asignar = "未割り当て"
+cancelar = "キャンセル"
+error_guardar = "割り当てを保存できませんでした。"
+restablecer_pregunta = "このデバイスを工場出荷時の割り当てに戻しますか？"
+restablecido = "工場出荷時の割り当て"
+restablecer_mandos_desc = "すべてのコントローラーの独自の割り当てを削除します（キーボードは変わりません）"
+restablecer_mandos_hecho = "コントローラーの割り当てをリセットしました"
+segundo_plano_desc = "ウィンドウがほかのウィンドウの後ろにあってもコントローラーの入力をコンソールに送ります"
+por_posicion_desc = "前面ボタンを印字された文字ではなく位置（下 = ✕）で扱います。A が右にあるコントローラーでのみ変わります"
+vibrar = "振動をテスト"
+vibrando = "振動中…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "プロファイル"
+ninguno = "プロファイルなし"
+nuevo = "新規"
+guardar = "保存"
+borrar = "削除"
+restablecer = "リセット"
+modificado = "プロファイルに未保存の変更があります"
+sugerido = "プロファイル"
+nombre_titulo = "プロファイル名"
+nombre_ayuda = "名前を入力して Enter を押してください。コントローラーでは ✕ で提案された名前のまま保存します。"
+error_vacio = "名前を入力してください。"
+error_largo = "名前が長すぎます（最大 {n} 文字）。"
+error_caracteres = "名前に改行や制御文字は使えません。"
+error_repetido = "同じ名前のプロファイルがすでにあります。"
+guardado = "プロファイルを保存しました"
+creado = "プロファイル「{nombre}」を作成しました"
+borrado = "プロファイルを削除しました"
+cargado = "プロファイル「{nombre}」を読み込みました"
+borrar_pregunta = "プロファイル「{nombre}」を削除しますか？現在の割り当ては変わりません。"
+
+[asignacion.grupo]
+botones = "ボタン"
+cruceta = "方向キー"
+palancas = "スティック"
+gatillos = "トリガーとショルダーボタン"
+sistema = "システム"
+
+[asignacion.fuente]
+izq_arriba = "左スティック ↑"
+izq_abajo = "左スティック ↓"
+izq_izquierda = "左スティック ←"
+izq_derecha = "左スティック →"
+der_arriba = "右スティック ↑"
+der_abajo = "右スティック ↓"
+der_izquierda = "右スティック ←"
+der_derecha = "右スティック →"
+
+[asignacion.captura]
+titulo = "割り当て: {destino}"
+mando = "コントローラーのボタンを押すか、スティックやトリガーを動かしてください。"
+teclado = "キーを押してください。"
+palanca = "ここで使いたいスティックを動かしてください。"
+soltar = "離すと {entrada} を割り当てます。"
+cuenta = "{n} 秒"
+cancelar_teclado = "Esc か外側をクリックでキャンセル。"
+cancelar_mando = "コントローラーで押したものが割り当てられます。キャンセルするには Esc、外側をクリック、または時間切れまで待ってください。"
+nada = "何も届きませんでした。変更はありません。"
+
+[asignacion.conflicto]
+titulo = "{entrada} はすでに使われています"
+texto = "いまは {otros} が使っています。{destino} に使いますか？"
+intercambiar = "入れ替える"
+intercambiar_ayuda = "入れ替える: {otros} には {entrada} が入ります。"
+mover = "ここだけで使う"
+mover_ayuda = "ここだけで使う: {otros} は未割り当てになります。"
+
+[asignacion.palancas]
+titulo = "スティック"
+izquierda = "左スティック"
+derecha = "右スティック"
+zona = "デッドゾーン"
+zona_general = "全体（{n} %）"
+porcentaje = "{n} %"
+recorrido = "ストローク"
+invertir = "上下を反転"
+ayuda = "デッドゾーン: 中心付近で無視される範囲。ストローク: 100 % 未満だと早く最大になり、超えるとゆるやかになります。Enter でいつもの値に戻します。"
+
+[asignacion.vivo]
+teclado = "各キーの割り当て先が押すと光ります。"
+leyenda = "押したものが光ります。スティックでは、灰色が実際の位置、色付きがコンソールに届く値、印の範囲がデッドゾーンです。"
+
+[asignacion.ayuda]
+teclado = "キーボード: ↑ ↓ か Tab で移動 · Enter で割り当て · Del で解除 · Esc で終了"
+mando = "コントローラー: 方向キーで移動 · ✕ で割り当て · ○ 長押しで終了"
+raton = "マウス: クリックで割り当て · 右クリックで解除"

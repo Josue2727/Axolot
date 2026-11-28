@@ -2564,6 +2564,11 @@ fn initialize_placebo_settings(placebo: &mut IniStore) {
     placebo.set_value("placebo_settings/version", Value::Str("0".to_string()));
 }
 
+// Extra: lo que guarda la pantalla «Configurar controles…» (perfiles de entrada, mandos).
+#[path = "asignacion_ajustes.rs"]
+mod asignacion_ajustes;
+pub use asignacion_ajustes::{PerfilEntrada, TIPO_MANDO, TIPO_TECLADO};
+
 #[cfg(test)]
 #[path = "settings_tests.rs"]
 mod tests;

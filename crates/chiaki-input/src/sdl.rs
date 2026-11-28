@@ -227,8 +227,59 @@ impl Desvio {
 /// Estado para la PS a partir de los botones y ejes de SDL. Los sticks pasan tal cual: SDL y
 /// la PS usan el mismo convenio (Y abajo = positivo).
 pub fn estado_desde(boton: impl Fn(c_int) -> bool, eje: impl Fn(c_int) -> i16) -> ControllerState {
+    estado_con_caras(boton, eje, &CARAS_POSICION)
+}
+
+/// Extra: botones de la PS de SOUTH, EAST, WEST y NORTH por su posición (abajo = ✕), que es lo
+/// que da SDL3 siempre.
+pub const CARAS_POSICION: [u32; 4] = [BUTTON_CROSS, BUTTON_MOON, BUTTON_BOX, BUTTON_PYRAMID];
+
+static POR_POSICION: AtomicBool = AtomicBool::new(false);
+
+/// Extra: «Botones por posición» (Ajustes › Control). Apagado, los botones de la cara van por lo
+/// que dice cada uno (en un mando de Nintendo, A = ✕ aunque esté a la derecha); encendido, por
+/// dónde están (abajo = ✕). Solo cambia algo en mandos cuyas letras no siguen el orden de Xbox.
+/// Vale en caliente.
+pub fn set_botones_por_posicion(activo: bool) {
+    POR_POSICION.store(activo, Ordering::Relaxed);
+}
+
+pub fn botones_por_posicion() -> bool {
+    POR_POSICION.load(Ordering::Relaxed)
+}
+
+/// `SDL_GamepadButtonLabel` → botón de la PS que dice esa letra o símbolo.
+fn cara_de_etiqueta(etiqueta: c_int) -> Option<u32> {
+    match etiqueta {
+        1 | 5 => Some(BUTTON_CROSS),   // A, CROSS
+        2 | 6 => Some(BUTTON_MOON),    // B, CIRCLE
+        3 | 7 => Some(BUTTON_BOX),     // X, SQUARE
+        4 | 8 => Some(BUTTON_PYRAMID), // Y, TRIANGLE
+        _ => None,
+    }
+}
+
+/// Extra: botones de la PS de SOUTH, EAST, WEST y NORTH según sus etiquetas (las de
+/// `SDL_GetGamepadButtonLabel`). `None` si falta alguna o no son las cuatro distintas.
+pub fn caras_por_etiqueta(etiquetas: [c_int; 4]) -> Option<[u32; 4]> {
+    let c = etiquetas.map(cara_de_etiqueta);
+    let caras = [c[0]?, c[1]?, c[2]?, c[3]?];
+    (caras.iter().fold(0, |a, b| a | b) == CARAS_POSICION.iter().fold(0, |a, b| a | b))
+        .then_some(caras)
+}
+
+/// Como [`estado_desde`] con los botones de la cara dados (ver [`caras_por_etiqueta`]).
+pub fn estado_con_caras(
+    boton: impl Fn(c_int) -> bool,
+    eje: impl Fn(c_int) -> i16,
+    caras: &[u32; 4],
+) -> ControllerState {
     let mut s = ControllerState::default();
     for (b, mascara) in BOTONES {
+        let mascara = usize::try_from(b)
+            .ok()
+            .and_then(|i| caras.get(i).copied())
+            .unwrap_or(mascara);
         if boton(b) {
             s.buttons |= mascara;
         }
@@ -304,6 +355,9 @@ struct Api {
     vibrar: unsafe extern "C" fn(*mut c_void, u16, u16, u32) -> bool,
     // Extra: batería (SDL 3.2+; si la DLL no la tiene, sin batería).
     bateria: Option<unsafe extern "C" fn(*mut c_void, *mut c_int) -> c_int>,
+    // Extra: letra o símbolo de cada botón (`SDL_GetGamepadButtonLabel`, SDL 3.2+), para
+    // «Botones por posición». Sin ella, siempre por posición.
+    etiqueta: Option<unsafe extern "C" fn(*mut c_void, c_int) -> c_int>,
     actualizar: unsafe extern "C" fn(),
     eventos_mando: unsafe extern "C" fn(bool),
     eventos_joystick: unsafe extern "C" fn(bool),
@@ -348,6 +402,12 @@ impl Api {
             bateria: dll
                 .get::<unsafe extern "C" fn(*mut c_void, *mut c_int) -> c_int>(
                     b"SDL_GetGamepadPowerInfo\0",
+                )
+                .ok()
+                .map(|f| *f),
+            etiqueta: dll
+                .get::<unsafe extern "C" fn(*mut c_void, c_int) -> c_int>(
+                    b"SDL_GetGamepadButtonLabel\0",
                 )
                 .ok()
                 .map(|f| *f),
@@ -443,13 +503,28 @@ impl Api {
         }
     }
 
-    /// Lectura sin enderezar (palancas tal cual, como PS-WRAP/chiaki-ng).
-    fn leer_crudo(&self, gp: *mut c_void) -> ControllerState {
+    /// Lectura sin enderezar (palancas tal cual, como PS-WRAP/chiaki-ng). `etiquetas`: los
+    /// botones de la cara por su letra (ver [`caras_por_etiqueta`]); se usan si «Botones por
+    /// posición» está apagado.
+    fn leer_crudo(&self, gp: *mut c_void, etiquetas: Option<&[u32; 4]>) -> ControllerState {
+        let caras = match etiquetas {
+            Some(c) if !botones_por_posicion() => c,
+            _ => &CARAS_POSICION,
+        };
         // SAFETY: `gp` es un mando abierto por este hilo y aún no cerrado.
-        estado_desde(
+        estado_con_caras(
             |b| unsafe { (self.boton)(gp, b) },
             |e| unsafe { (self.eje)(gp, e) },
+            caras,
         )
+    }
+
+    /// Extra: los botones de la cara por su letra, si no coinciden con la posición.
+    fn caras_de(&self, gp: *mut c_void) -> Option<[u32; 4]> {
+        let f = self.etiqueta?;
+        // SAFETY: `gp` abierto por este hilo; SOUTH, EAST, WEST y NORTH son 0..=3.
+        let etiquetas = [0, 1, 2, 3].map(|b| unsafe { f(gp, b) });
+        caras_por_etiqueta(etiquetas).filter(|c| *c != CARAS_POSICION)
     }
 }
 
@@ -588,6 +663,8 @@ struct Abierto {
     resumido: Instant,
     /// Extra: cuándo se preguntó la batería por última vez (`None` = todavía no).
     bateria: Option<Instant>,
+    /// Extra: botones de la cara por su letra, si no siguen el orden de Xbox (Nintendo).
+    etiquetas: Option<[u32; 4]>,
 }
 
 /// Extra: clave del mando de SDL en `crate::bateria`.
@@ -673,7 +750,15 @@ fn bucle(
                     info.name = format!("{} (Steam Input)", info.name);
                 }
                 tracing::info!("controllers: SDL3 opens '{}' ({vid:04x}:{pid:04x})", info.name);
-                let estado = enderezado_de(api.leer_crudo(gp));
+                let etiquetas = api.caras_de(gp);
+                if etiquetas.is_some() {
+                    tracing::info!(
+                        "controllers: '{}' labels its face buttons in another order \
+                         (used by label unless 'Buttons by position' is on)",
+                        info.name
+                    );
+                }
+                let estado = enderezado_de(api.leer_crudo(gp, etiquetas.as_ref()));
                 abiertos.insert(
                     id,
                     Abierto {
@@ -683,6 +768,7 @@ fn bucle(
                         desvio: Desvio::default(),
                         resumido: Instant::now(),
                         bateria: None,
+                        etiquetas,
                     },
                 );
                 let _ = tx.send(Novedad::Conectado { id, info, estado });
@@ -709,7 +795,7 @@ fn bucle(
                     }
                 }
             }
-            let crudo = api.leer_crudo(a.gp);
+            let crudo = api.leer_crudo(a.gp, a.etiquetas.as_ref());
             a.desvio.anotar(&crudo);
             if a.resumido.elapsed() >= DESVIO_CADA {
                 a.resumido = Instant::now();
@@ -865,6 +951,27 @@ mod tests {
         assert_eq!(inclinacion(4000, -16000), None);
         assert_eq!(inclinacion(23170, -23170), None);
         assert_eq!(inclinacion(-6000, 32000).map(|(d, _)| d), Some(1));
+    }
+
+    #[test]
+    fn botones_por_etiqueta_o_por_posicion() {
+        // Xbox (A abajo) y PS (✕ abajo): igual que por posición.
+        assert_eq!(caras_por_etiqueta([1, 2, 3, 4]), Some(CARAS_POSICION));
+        assert_eq!(caras_por_etiqueta([5, 6, 7, 8]), Some(CARAS_POSICION));
+        // Nintendo: abajo B, derecha A, izquierda Y, arriba X.
+        let nintendo = caras_por_etiqueta([2, 1, 4, 3]).unwrap();
+        assert_eq!(nintendo, [BUTTON_MOON, BUTTON_CROSS, BUTTON_PYRAMID, BUTTON_BOX]);
+        // Sin etiqueta o repetidas: no se usan.
+        assert_eq!(caras_por_etiqueta([0, 1, 3, 4]), None);
+        assert_eq!(caras_por_etiqueta([1, 1, 3, 4]), None);
+        // Apretar el botón de la derecha (EAST = 1) de un mando de Nintendo.
+        let s = estado_con_caras(|b| b == 1, |_| 0, &nintendo);
+        assert_eq!(s.buttons, BUTTON_CROSS);
+        let s = estado_con_caras(|b| b == 1, |_| 0, &CARAS_POSICION);
+        assert_eq!(s.buttons, BUTTON_MOON);
+        // El resto de botones no cambia.
+        let s = estado_con_caras(|b| b == 9, |_| 0, &nintendo);
+        assert_eq!(s.buttons, BUTTON_L1);
     }
 
     #[test]
