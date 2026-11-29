@@ -10,7 +10,7 @@ Draft translation of Axolot made with AI help. These files live in `locales-borr
 - controller = «pengontrol»; capture card stays «capture card» (the usual term in Indonesian shops); default = «bawaan».
 - PlayStation buttons: Silang, Lingkaran, Kotak, Segitiga. Sample profile name: «Sari».
 - Units: GB, MB, ms, Mbps; decimal comma (7,5 MB).
-- Console menus stay in English: the Indonesian names on the PS5, PS4 and Xbox were not verified.
+- Console menus: PS5 and PS4 names come from Sony's Indonesian Remote Play help (remoteplay.dl.playstation.net/remoteplay/lang/id/), e.g. Pengaturan › Sistem › Remote Play, “Sandingkan Perangkat”. “Aktifkan HDCP” is inferred, not verified. The Xbox and PS3 have no Indonesian, so their menus stay in English.
 
 ## Terms
 
