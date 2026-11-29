@@ -1029,9 +1029,15 @@ impl Vista {
     ) -> impl IntoElement {
         let fijo = fija.is_some();
         let elegida = self.alcance == a;
+        // Cortas (título y una línea), así se ven todas las opciones sin desplazar. Con `fija`
+        // va sola, a todo el ancho, con el porqué.
         let (id, titulo, nota) = match a {
-            Alcance::Usuario => ("alcance-yo", t!("setup.scope_me"), t!("setup.scope_me_note")),
-            Alcance::Todos => ("alcance-todos", t!("setup.scope_all"), t!("setup.scope_all_note")),
+            Alcance::Usuario => ("alcance-yo", t!("setup.scope_me"), t!("setup.scope_me_short_note")),
+            Alcance::Todos => (
+                "alcance-todos",
+                if fijo { t!("setup.scope_all") } else { t!("setup.scope_all_short") },
+                t!("setup.scope_all_short_note"),
+            ),
         };
         let nota = fija.unwrap_or(nota);
         let radio = div()
