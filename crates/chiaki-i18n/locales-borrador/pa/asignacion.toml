@@ -1,0 +1,108 @@
+# Axolot — ਪੰਜਾਬੀ (pa). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "ਕੰਟਰੋਲ ਸੈੱਟ ਕਰੋ…"
+abrir_desc = "ਕੰਟਰੋਲਰ ਜਾਂ ਕੀਬੋਰਡ ਦਾ ਹਰ ਬਟਨ, ਸਟਿੱਕ ਅਤੇ ਟ੍ਰਿਗਰ ਸੈੱਟ ਕਰੋ, ਲਾਈਵ ਝਲਕ ਅਤੇ ਪ੍ਰੋਫਾਈਲਾਂ ਨਾਲ"
+abrir_boton = "ਖੋਲ੍ਹੋ"
+titulo = "ਕੰਟਰੋਲ ਸੈੱਟ ਕਰੋ"
+subtitulo = "ਤਸਵੀਰ ਦੇ ਕਿਸੇ ਹਿੱਸੇ ਤੇ ਕਲਿੱਕ ਕਰੋ ਜਾਂ ਕੋਈ ਕਤਾਰ ਚੁਣੋ, ਫਿਰ ਉਹ ਦਬਾਓ ਜੋ ਤੁਸੀਂ ਵਰਤਣਾ ਚਾਹੁੰਦੇ ਹੋ। ਬਦਲਾਅ ਤੁਰੰਤ ਸੇਵ ਹੋ ਜਾਂਦੇ ਹਨ।"
+cerrar = "ਬੰਦ ਕਰੋ"
+dispositivo = "ਡਿਵਾਈਸ"
+teclado = "ਕੀਬੋਰਡ"
+mando_sin_nombre = "ਕੰਟਰੋਲਰ"
+sin_mandos = "ਕੋਈ ਕੰਟਰੋਲਰ ਜੁੜਿਆ ਨਹੀਂ। ਸੈੱਟ ਕਰਨ ਲਈ ਇੱਕ ਜੋੜੋ।"
+desconectado = "ਕੰਟਰੋਲਰ ਡਿਸਕਨੈਕਟ ਹੋ ਗਿਆ: ਹੁਣ ਕੀਬੋਰਡ ਦਿਖਾਇਆ ਜਾ ਰਿਹਾ ਹੈ।"
+esperando = "ਉਡੀਕ ਹੋ ਰਹੀ ਹੈ…"
+sin_asignar = "ਸੈੱਟ ਨਹੀਂ"
+cancelar = "ਰੱਦ ਕਰੋ"
+error_guardar = "ਮੈਪਿੰਗ ਸੇਵ ਨਹੀਂ ਹੋ ਸਕੀ।"
+restablecer_pregunta = "ਕੀ ਇਸ ਡਿਵਾਈਸ ਲਈ ਫ਼ੈਕਟਰੀ ਮੈਪਿੰਗ ਤੇ ਵਾਪਸ ਜਾਣਾ ਹੈ?"
+restablecido = "ਫ਼ੈਕਟਰੀ ਮੈਪਿੰਗ"
+restablecer_mandos_desc = "ਹਰ ਕੰਟਰੋਲਰ ਦੀ ਕਸਟਮ ਮੈਪਿੰਗ ਹਟਾਉਂਦਾ ਹੈ (ਕੀਬੋਰਡ ਉਵੇਂ ਹੀ ਰਹਿੰਦਾ ਹੈ)"
+restablecer_mandos_hecho = "ਕੰਟਰੋਲਰ ਮੈਪਿੰਗ ਰੀਸੈੱਟ ਹੋ ਗਈ"
+segundo_plano_desc = "ਵਿੰਡੋ ਕਿਸੇ ਹੋਰ ਵਿੰਡੋ ਦੇ ਪਿੱਛੇ ਹੋਣ ਤੇ ਵੀ ਕੰਟਰੋਲਰ ਨੂੰ ਕੰਸੋਲ ਤੱਕ ਭੇਜਦਾ ਰਹਿੰਦਾ ਹੈ"
+por_posicion_desc = "ਸਾਹਮਣੇ ਵਾਲੇ ਬਟਨ ਆਪਣੀ ਥਾਂ ਮੁਤਾਬਕ ਚੱਲਦੇ ਹਨ (ਹੇਠਾਂ = ✕), ਉਹਨਾਂ ਤੇ ਛਪੇ ਅੱਖਰ ਮੁਤਾਬਕ ਨਹੀਂ। ਸਿਰਫ਼ ਉਹਨਾਂ ਕੰਟਰੋਲਰਾਂ ਤੇ ਫ਼ਰਕ ਪੈਂਦਾ ਹੈ ਜਿਹਨਾਂ ਵਿੱਚ A ਸੱਜੇ ਪਾਸੇ ਹੈ"
+vibrar = "ਵਾਈਬ੍ਰੇਸ਼ਨ ਜਾਂਚੋ"
+vibrando = "ਵਾਈਬ੍ਰੇਟ ਹੋ ਰਿਹਾ ਹੈ…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "ਪ੍ਰੋਫਾਈਲ"
+ninguno = "ਕੋਈ ਪ੍ਰੋਫਾਈਲ ਨਹੀਂ"
+nuevo = "ਨਵਾਂ"
+guardar = "ਸੇਵ ਕਰੋ"
+borrar = "ਮਿਟਾਓ"
+restablecer = "ਰੀਸੈੱਟ ਕਰੋ"
+modificado = "ਪ੍ਰੋਫਾਈਲ ਵਿੱਚ ਬਿਨਾਂ ਸੇਵ ਕੀਤੇ ਬਦਲਾਅ ਹਨ"
+sugerido = "ਪ੍ਰੋਫਾਈਲ"
+nombre_titulo = "ਪ੍ਰੋਫਾਈਲ ਦਾ ਨਾਂ"
+nombre_ayuda = "ਨਾਂ ਲਿਖੋ ਅਤੇ Enter ਦਬਾਓ। ਕੰਟਰੋਲਰ ਨਾਲ, ✕ ਇਸਨੂੰ ਸੁਝਾਏ ਨਾਂ ਨਾਲ ਸੇਵ ਕਰਦਾ ਹੈ।"
+error_vacio = "ਕੋਈ ਨਾਂ ਲਿਖੋ।"
+error_largo = "ਨਾਂ ਬਹੁਤ ਲੰਬਾ ਹੈ (ਵੱਧ ਤੋਂ ਵੱਧ {n} ਅੱਖਰ)।"
+error_caracteres = "ਨਾਂ ਵਿੱਚ ਨਵੀਂ ਲਾਈਨ ਜਾਂ ਕੰਟਰੋਲ ਅੱਖਰ ਨਹੀਂ ਹੋ ਸਕਦੇ।"
+error_repetido = "ਇਸ ਨਾਂ ਦੀ ਪ੍ਰੋਫਾਈਲ ਪਹਿਲਾਂ ਹੀ ਹੈ।"
+guardado = "ਪ੍ਰੋਫਾਈਲ ਸੇਵ ਹੋ ਗਈ"
+creado = "ਪ੍ਰੋਫਾਈਲ “{nombre}” ਬਣਾਈ ਗਈ"
+borrado = "ਪ੍ਰੋਫਾਈਲ ਮਿਟਾਈ ਗਈ"
+cargado = "ਪ੍ਰੋਫਾਈਲ “{nombre}” ਲੋਡ ਹੋ ਗਈ"
+borrar_pregunta = "ਕੀ ਪ੍ਰੋਫਾਈਲ “{nombre}” ਮਿਟਾਉਣੀ ਹੈ? ਮੌਜੂਦਾ ਮੈਪਿੰਗ ਉਵੇਂ ਹੀ ਰਹਿੰਦੀ ਹੈ।"
+
+[asignacion.grupo]
+botones = "ਬਟਨ"
+cruceta = "ਡੀ-ਪੈਡ"
+palancas = "ਸਟਿੱਕ"
+gatillos = "ਟ੍ਰਿਗਰ ਅਤੇ ਬੰਪਰ"
+sistema = "ਸਿਸਟਮ"
+
+[asignacion.fuente]
+izq_arriba = "ਖੱਬੀ ਸਟਿੱਕ ↑"
+izq_abajo = "ਖੱਬੀ ਸਟਿੱਕ ↓"
+izq_izquierda = "ਖੱਬੀ ਸਟਿੱਕ ←"
+izq_derecha = "ਖੱਬੀ ਸਟਿੱਕ →"
+der_arriba = "ਸੱਜੀ ਸਟਿੱਕ ↑"
+der_abajo = "ਸੱਜੀ ਸਟਿੱਕ ↓"
+der_izquierda = "ਸੱਜੀ ਸਟਿੱਕ ←"
+der_derecha = "ਸੱਜੀ ਸਟਿੱਕ →"
+
+[asignacion.captura]
+titulo = "ਸੈੱਟ ਕਰੋ: {destino}"
+mando = "ਕੰਟਰੋਲਰ ਤੇ ਕੋਈ ਬਟਨ ਦਬਾਓ ਜਾਂ ਸਟਿੱਕ ਜਾਂ ਟ੍ਰਿਗਰ ਹਿਲਾਓ।"
+teclado = "ਕੋਈ ਕੁੰਜੀ ਦਬਾਓ।"
+palanca = "ਜਿਹੜੀ ਸਟਿੱਕ ਤੁਸੀਂ ਇੱਥੇ ਵਰਤਣਾ ਚਾਹੁੰਦੇ ਹੋ ਉਸਨੂੰ ਹਿਲਾਓ।"
+soltar = "{entrada} ਸੈੱਟ ਕਰਨ ਲਈ ਛੱਡੋ।"
+cuenta = "{n} ਸਕਿੰਟ"
+cancelar_teclado = "Esc ਜਾਂ ਬਾਹਰ ਕਲਿੱਕ: ਰੱਦ ਕਰੋ।"
+cancelar_mando = "ਕੰਟਰੋਲਰ ਤੇ ਜੋ ਵੀ ਦਬਾਓਗੇ ਉਹ ਸੈੱਟ ਹੋ ਜਾਵੇਗਾ। ਰੱਦ ਕਰਨ ਲਈ: Esc, ਬਾਹਰ ਕਲਿੱਕ, ਜਾਂ ਸਮਾਂ ਖ਼ਤਮ ਹੋਣ ਦੀ ਉਡੀਕ ਕਰੋ।"
+nada = "ਕੁਝ ਨਹੀਂ ਆਇਆ: ਕੁਝ ਨਹੀਂ ਬਦਲਿਆ।"
+
+[asignacion.conflicto]
+titulo = "{entrada} ਪਹਿਲਾਂ ਹੀ ਵਰਤੋਂ ਵਿੱਚ ਹੈ"
+texto = "ਹੁਣ ਇਸਨੂੰ {otros} ਵਰਤਦਾ ਹੈ। ਕੀ ਇਸਨੂੰ {destino} ਲਈ ਵਰਤਣਾ ਹੈ?"
+intercambiar = "ਅਦਲਾ-ਬਦਲੀ ਕਰੋ"
+intercambiar_ayuda = "ਅਦਲਾ-ਬਦਲੀ: {otros} ਨੂੰ {entrada} ਮਿਲਦਾ ਹੈ।"
+mover = "ਸਿਰਫ਼ ਇੱਥੇ ਵਰਤੋ"
+mover_ayuda = "ਸਿਰਫ਼ ਇੱਥੇ ਵਰਤੋ: {otros} ਬਿਨਾਂ ਸੈੱਟ ਦੇ ਰਹਿ ਜਾਂਦਾ ਹੈ।"
+
+[asignacion.palancas]
+titulo = "ਸਟਿੱਕ"
+izquierda = "ਖੱਬੀ ਸਟਿੱਕ"
+derecha = "ਸੱਜੀ ਸਟਿੱਕ"
+zona = "ਡੈੱਡ ਜ਼ੋਨ"
+zona_general = "ਆਮ ({n} %)"
+porcentaje = "{n} %"
+recorrido = "ਰੇਂਜ"
+invertir = "ਉੱਪਰ ਅਤੇ ਹੇਠਾਂ ਉਲਟਾਓ"
+ayuda = "ਡੈੱਡ ਜ਼ੋਨ: ਕੇਂਦਰ ਦੇ ਆਲੇ-ਦੁਆਲੇ ਜੋ ਅਣਡਿੱਠਾ ਕੀਤਾ ਜਾਂਦਾ ਹੈ। ਰੇਂਜ: 100 % ਤੋਂ ਘੱਟ ਹੋਵੇ ਤਾਂ ਵੱਧ ਤੋਂ ਵੱਧ ਜਲਦੀ ਆਉਂਦਾ ਹੈ; ਵੱਧ ਹੋਵੇ ਤਾਂ ਨਰਮ। Enter ਆਮ ਮੁੱਲ ਤੇ ਵਾਪਸ ਲੈ ਜਾਂਦਾ ਹੈ।"
+
+[asignacion.vivo]
+teclado = "ਹਰ ਕੁੰਜੀ ਜੋ ਦਿੰਦੀ ਹੈ ਉਹ ਦਬਾਉਣ ਤੇ ਜਗਦਾ ਹੈ।"
+leyenda = "ਜੋ ਤੁਸੀਂ ਦਬਾਉਂਦੇ ਹੋ ਉਹ ਜਗਦਾ ਹੈ। ਸਟਿੱਕਾਂ ਤੇ: ਸਲੇਟੀ ਉਹ ਹੈ ਜਿੱਥੇ ਸਟਿੱਕ ਹੈ, ਰੰਗ ਉਹ ਹੈ ਜੋ ਕੰਸੋਲ ਨੂੰ ਮਿਲਦਾ ਹੈ, ਨਿਸ਼ਾਨ ਲੱਗਿਆ ਖੇਤਰ ਡੈੱਡ ਜ਼ੋਨ ਹੈ।"
+
+[asignacion.ayuda]
+teclado = "ਕੀਬੋਰਡ: ਹਿੱਲਣ ਲਈ ↑ ↓ ਜਾਂ Tab · Enter ਸੈੱਟ ਕਰਦਾ ਹੈ · Del ਹਟਾਉਂਦਾ ਹੈ · Esc ਬਾਹਰ"
+mando = "ਕੰਟਰੋਲਰ: ਹਿੱਲਣ ਲਈ ਡੀ-ਪੈਡ · ✕ ਸੈੱਟ ਕਰਦਾ ਹੈ · ਬਾਹਰ ਜਾਣ ਲਈ ○ ਦਬਾ ਕੇ ਰੱਖੋ"
+raton = "ਮਾਊਸ: ਕਲਿੱਕ ਸੈੱਟ ਕਰਦਾ ਹੈ · ਸੱਜਾ ਕਲਿੱਕ ਹਟਾਉਂਦਾ ਹੈ"
