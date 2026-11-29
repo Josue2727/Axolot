@@ -543,6 +543,7 @@ pub const TEXTOS: &[(&str, &str)] = &[
     ("T_BIENVENIDA", "msi.welcome_body"),
     ("T_CARPETA", "msi.folder"),
     ("T_ESCRITORIO", "setup.desktop"),
+    ("T_ACTUALIZAR_SOLO", "setup.auto_update"),
     ("T_INSTALAR", "setup.install"),
     ("T_CANCELAR", "common.cancel"),
     ("T_OK", "common.ok"),
@@ -925,7 +926,12 @@ fn pantallas(carpeta: &str) -> Pantallas {
         p.condicion(d, nombre, "Show", &cuando);
         p.condicion(d, nombre, "Hide", &format!("NOT ({cuando})"));
     }
-    p.control(d, "Escritorio", "CheckBox", (15, 245, 160, 14), BOTON, Some("DESKTOP_SHORTCUT"), Some("[T_ESCRITORIO]"), Some("Instalar"));
+    // Abajo a la izquierda, una sobre otra: el acceso del escritorio y actualizar sola (esta,
+    // solo para tu usuario: para todos, Axolot solo avisa de las versiones nuevas).
+    p.control(d, "Escritorio", "CheckBox", (15, 238, 215, 13), BOTON, Some("DESKTOP_SHORTCUT"), Some("[T_ESCRITORIO]"), Some("ActualizarSolo"));
+    p.control(d, "ActualizarSolo", "CheckBox", (15, 252, 215, 13), BOTON, Some("ACTUALIZAR_SOLO"), Some("[T_ACTUALIZAR_SOLO]"), Some("Instalar"));
+    p.condicion(d, "ActualizarSolo", "Show", yo);
+    p.condicion(d, "ActualizarSolo", "Hide", todos);
     // Dos botones Instalar en el mismo lugar: el de «para todos» lleva el escudo de UAC.
     p.control(d, "Instalar", "PushButton", (236, 243, 60, 17), BOTON, None, Some("&[T_INSTALAR]"), Some("InstalarTodos"));
     p.control(d, "InstalarTodos", "PushButton", (236, 243, 60, 17), ACTIVO | ESCUDO, None, Some("&[T_INSTALAR]"), Some("Cancelar"));
@@ -1300,7 +1306,8 @@ fn llenar<F: Read + Write + io::Seek>(
         (
             "SecureCustomProperties".into(),
             "INSTALLDIR;AX_ANTERIOR;AX_NUEVA;AX_EXE;AX_MSI_USUARIO;AX_MSI_TODOS;AX_CARPETA_PREVIA;\
-             AX_CARPETA_FIJA;AX_PREVIO_ESCRITORIO;AX_DESDE_UI;DESKTOP_SHORTCUT;SIN_ACCESOS"
+             AX_CARPETA_FIJA;AX_PREVIO_ESCRITORIO;AX_DESDE_UI;DESKTOP_SHORTCUT;SIN_ACCESOS;\
+             ACTUALIZAR_SOLO"
                 .into(),
         ),
     ];
@@ -1368,6 +1375,10 @@ fn llenar<F: Read + Write + io::Seek>(
         ("AxRegistro", "INSTALLDIR", None, "AxRegVersion"),
         ("AxMenu", "ProgramMenuFolder", Some("NOT SIN_ACCESOS"), "AxRegMenu"),
         ("AxEscritorio", "DesktopFolder", Some("DESKTOP_SHORTCUT AND NOT SIN_ACCESOS"), "AxRegEscritorio"),
+        // «Actualizar automáticamente al abrir»: lo deja en HKCU para que Axolot lo pase a sus
+        // ajustes al abrir (como el .exe, ver sistema::dejar_actualizar_solo). Sin marcar, no
+        // se toca lo que ya hubiera elegido.
+        ("AxActualizarSolo", "INSTALLDIR", Some("ACTUALIZAR_SOLO"), "AxRegActualizarSolo"),
     ];
     for (comp, dir, condicion, llave) in extra {
         comps.push(vec![
@@ -1408,6 +1419,15 @@ fn llenar<F: Read + Write + io::Seek>(
         vec![s("AxRegCarpeta"), i(HKMU), s(clave), s("Carpeta"), s("[INSTALLDIR]"), s("AxRegistro")],
         vec![s("AxRegMenu"), i(HKMU), s(clave), s("Menu"), s("#1"), s("AxMenu")],
         vec![s("AxRegEscritorio"), i(HKMU), s(clave), s("Escritorio"), s("#1"), s("AxEscritorio")],
+        vec![
+            s("AxRegActualizarSolo"),
+            // HKMU como todo: con la instalación para tu usuario es HKCU, donde lo busca Axolot.
+            i(HKMU),
+            s(&format!(r"Software\{}", identidad.carpeta)),
+            s("ActualizarAlAbrir"),
+            s("#1"),
+            s("AxActualizarSolo"),
+        ],
     ]);
     insertar(p, "Registry", registro)?;
 
@@ -1516,6 +1536,7 @@ fn llenar<F: Read + Write + io::Seek>(
         ("AxSinEscritorio", "DESKTOP_SHORTCUT", None),
         ("AxEscritorioCero", "DESKTOP_SHORTCUT", None),
         ("AxAccesosCero", "SIN_ACCESOS", None),
+        ("AxActualizarCero", "ACTUALIZAR_SOLO", None),
         ("AxDesdeUI", "AX_DESDE_UI", Some("1")),
         ("AxUbicacion", "ARPINSTALLLOCATION", Some("[INSTALLDIR]")),
     ] {
@@ -1539,6 +1560,7 @@ fn llenar<F: Read + Write + io::Seek>(
         ("AxAccesosCero", "SIN_ACCESOS=\"0\"".to_owned(), 399),
         ("AxCarpetaFija", "NOT Installed AND (INSTALLDIR OR AX_CARPETA_PREVIA)".to_owned(), 401),
         ("AxCarpetaPrevia", "NOT Installed AND NOT INSTALLDIR AND AX_CARPETA_PREVIA".to_owned(), 402),
+        ("AxActualizarCero", "ACTUALIZAR_SOLO=\"0\"".to_owned(), 407),
         (
             "AxSinEscritorio",
             format!("{anterior} AND NOT AX_PREVIO_ESCRITORIO AND NOT Installed AND NOT AX_DESDE_UI"),
@@ -1640,7 +1662,11 @@ fn llenar<F: Read + Write + io::Seek>(
         vec![s("AxSuave"), s("Segoe UI"), i(9), i(suave), i(0)],
         vec![s("AxTituloBanner"), s("Segoe UI"), i(12), i(BLANCO), i(NEGRITA)],
     ])?;
-    insertar(p, "CheckBox", vec![vec![s("DESKTOP_SHORTCUT"), s("1")], vec![s("ABRIR_AXOLOT"), s("1")]])?;
+    insertar(p, "CheckBox", vec![
+        vec![s("DESKTOP_SHORTCUT"), s("1")],
+        vec![s("ABRIR_AXOLOT"), s("1")],
+        vec![s("ACTUALIZAR_SOLO"), s("1")],
+    ])?;
 
     let pan = pantallas(&identidad.carpeta);
     insertar(p, "Dialog", pan.dialogos)?;

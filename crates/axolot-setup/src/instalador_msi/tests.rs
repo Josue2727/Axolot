@@ -297,6 +297,16 @@ fn el_msi_se_lee_y_tiene_todo() {
     let condicion: BTreeMap<String, String> =
         filas(&mut p, "Component").iter().map(|f| (texto(&f[0]), texto(&f[4]))).collect();
     assert_eq!(condicion[COMP_TODOS], POR_MAQUINA);
+    // «Actualizar automáticamente al abrir»: solo con la casilla marcada, en la clave que lee
+    // Axolot al abrir (Software\<carpeta>\ActualizarAlAbrir).
+    assert_eq!(condicion["AxActualizarSolo"], "ACTUALIZAR_SOLO");
+    let fila = filas(&mut p, "Registry")
+        .into_iter()
+        .find(|f| texto(&f[0]) == "AxRegActualizarSolo")
+        .expect("AxRegActualizarSolo");
+    assert!(texto(&fila[2]).starts_with("Software\\"), "{}", texto(&fila[2]));
+    assert_eq!(texto(&fila[3]), "ActualizarAlAbrir");
+    assert_eq!(texto(&fila[4]), "#1");
     let marca_fila = archivos.iter().find(|f| texto(&f[1]) == COMP_TODOS).expect("la marca");
     assert!(texto(&marca_fila[2]).ends_with(crate::instalar::MARCA_TODOS));
     let dir_data = dirs.iter().find(|(_, (padre, nombre))| padre == "INSTALLDIR" && nombre.ends_with("data")).unwrap().0;

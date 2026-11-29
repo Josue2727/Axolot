@@ -62,10 +62,10 @@ scope_me = "Solo para mí"
 scope_all = "Todos los usuarios de esta computadora"
 scope_me_note = "No pide permiso de administrador. Se instala solo para tu usuario."
 scope_all_note = "Pide permiso de administrador y se instala en Archivos de programa. Cada usuario tiene sus propios ajustes."
-# La ventana del instalador: las tarjetas de «para quién», cortas (caben las opciones).
+# La ventana del instalador: las tarjetas de «para quién», cortas y parejas (caben las opciones).
 scope_all_short = "Todos los usuarios"
 scope_me_short_note = "Sin permiso de administrador"
-scope_all_short_note = "Pide permiso de administrador"
+scope_all_short_note = "Con permiso de administrador"
 no_permission_heading = "Windows no dio permiso"
 no_permission_body = "Instalar para todos los usuarios necesita permiso de administrador. Vuelve a intentarlo y acepta la pregunta de Windows, o elige Solo para mí."
 waiting_permission = "Windows está pidiendo permiso de administrador. Acéptalo para seguir."

@@ -34,7 +34,9 @@ use crate::sistema::{self, Alcance};
 use crate::{VERSION, captura, clasico, instalar, obs, titulo};
 
 const ANCHO: f32 = 820.0;
-const ALTO: f32 = 600.0;
+// Extra: 660 (antes 600) para que al actualizar, con el texto de arriba, se vean las tres
+// opciones sin desplazar.
+const ALTO: f32 = 660.0;
 const ANCHO_HEROE: f32 = 272.0;
 
 /// Lo que hace la ventana.

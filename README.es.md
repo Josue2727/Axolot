@@ -280,6 +280,7 @@ Instalación sin preguntas:
 | Para todos (como administrador) | `--silent --all-users` | `/qn MSIINSTALLPERUSER=""` |
 | Acceso en el escritorio | `--desktop` / `--no-desktop` | `DESKTOP_SHORTCUT=1` / `DESKTOP_SHORTCUT=0` |
 | Sin ningún acceso directo | `--no-shortcuts` | `SIN_ACCESOS=1` |
+| Actualizar automáticamente al abrir | `--auto-update` / `--no-auto-update` | `ACTUALIZAR_SOLO=1` |
 | Otra carpeta | `--dir <carpeta>` | `INSTALLDIR=<carpeta>` |
 | También OBS Studio | `--with-obs` | |
 | Desinstalar | **Aplicaciones instaladas**, o su orden para desinstalar sin preguntas | `msiexec /x axolot-setup-<versión>.msi /qn` |

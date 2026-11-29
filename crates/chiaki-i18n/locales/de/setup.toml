@@ -62,10 +62,10 @@ scope_me = "Nur für mich"
 scope_all = "Alle Benutzer dieses Computers"
 scope_me_note = "Keine Administratorrechte nötig. Wird nur für deinen Benutzer installiert."
 scope_all_note = "Fragt nach Administratorrechten und installiert unter „Programme“. Jeder Benutzer behält seine eigenen Einstellungen."
-# La ventana del instalador: las tarjetas de «para quién», cortas (caben las opciones).
+# La ventana del instalador: las tarjetas de «para quién», cortas y parejas (caben las opciones).
 scope_all_short = "Alle Benutzer"
 scope_me_short_note = "Ohne Administratorrechte"
-scope_all_short_note = "Braucht Administratorrechte"
+scope_all_short_note = "Mit Administratorrechten"
 no_permission_heading = "Windows hat keine Berechtigung erteilt"
 no_permission_body = "Für alle Benutzer zu installieren braucht Administratorrechte. Versuch es noch einmal und bestätige die Windows-Abfrage, oder wähl „Nur für mich“."
 waiting_permission = "Windows fragt nach Administratorrechten. Bestätige sie, um fortzufahren."

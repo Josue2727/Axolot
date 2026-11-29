@@ -272,6 +272,7 @@ Silent installs:
 | All users (as administrator) | `--silent --all-users` | `/qn MSIINSTALLPERUSER=""` |
 | Desktop shortcut | `--desktop` / `--no-desktop` | `DESKTOP_SHORTCUT=1` / `DESKTOP_SHORTCUT=0` |
 | No shortcuts at all | `--no-shortcuts` | `SIN_ACCESOS=1` |
+| Update automatically on launch | `--auto-update` / `--no-auto-update` | `ACTUALIZAR_SOLO=1` |
 | Another folder | `--dir <folder>` | `INSTALLDIR=<folder>` |
 | Also OBS Studio | `--with-obs` | |
 | Uninstall | **Installed apps**, or its quiet uninstall command | `msiexec /x axolot-setup-<version>.msi /qn` |
