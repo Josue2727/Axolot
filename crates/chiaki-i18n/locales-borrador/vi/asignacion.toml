@@ -1,0 +1,108 @@
+# Axolot — Tiếng Việt (vi). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Cấu hình nút bấm…"
+abrir_desc = "Gán mọi nút, cần analog và cò của tay cầm hoặc bàn phím, có xem trực tiếp và hồ sơ"
+abrir_boton = "Mở"
+titulo = "Cấu hình nút bấm"
+subtitulo = "Nhấp vào một phần của hình vẽ hoặc chọn một dòng, rồi nhấn thứ bạn muốn dùng. Thay đổi được lưu ngay."
+cerrar = "Đóng"
+dispositivo = "Thiết bị"
+teclado = "Bàn phím"
+mando_sin_nombre = "Tay cầm"
+sin_mandos = "Chưa có tay cầm nào được kết nối. Hãy kết nối một tay cầm để cấu hình."
+desconectado = "Tay cầm đã ngắt kết nối: đang hiện bàn phím."
+esperando = "Đang chờ…"
+sin_asignar = "Chưa gán"
+cancelar = "Hủy"
+error_guardar = "Không lưu được cách gán phím."
+restablecer_pregunta = "Quay về cách gán gốc cho thiết bị này?"
+restablecido = "Cách gán gốc"
+restablecer_mandos_desc = "Xóa cách gán tùy chỉnh của mọi tay cầm (bàn phím giữ nguyên)"
+restablecer_mandos_hecho = "Đã đặt lại cách gán cho tay cầm"
+segundo_plano_desc = "Vẫn gửi tín hiệu tay cầm tới máy ngay cả khi cửa sổ bị cửa sổ khác che"
+por_posicion_desc = "Các nút mặt hoạt động theo vị trí (nút dưới = ✕), không theo chữ in trên nút. Chỉ quan trọng với tay cầm có nút A ở bên phải"
+vibrar = "Thử rung"
+vibrando = "Đang rung…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Hồ sơ"
+ninguno = "Không có hồ sơ"
+nuevo = "Mới"
+guardar = "Lưu"
+borrar = "Xóa"
+restablecer = "Đặt lại"
+modificado = "Hồ sơ có thay đổi chưa lưu"
+sugerido = "Hồ sơ"
+nombre_titulo = "Tên hồ sơ"
+nombre_ayuda = "Nhập tên rồi nhấn Enter. Với tay cầm, ✕ lưu bằng tên gợi ý."
+error_vacio = "Hãy nhập tên."
+error_largo = "Tên quá dài (tối đa {n} ký tự)."
+error_caracteres = "Tên không được chứa dấu xuống dòng hoặc ký tự điều khiển."
+error_repetido = "Đã có hồ sơ mang tên này."
+guardado = "Đã lưu hồ sơ"
+creado = "Đã tạo hồ sơ “{nombre}”"
+borrado = "Đã xóa hồ sơ"
+cargado = "Đã tải hồ sơ “{nombre}”"
+borrar_pregunta = "Xóa hồ sơ “{nombre}”? Cách gán hiện tại vẫn giữ nguyên."
+
+[asignacion.grupo]
+botones = "Nút"
+cruceta = "Phím điều hướng"
+palancas = "Cần analog"
+gatillos = "Cò và nút vai"
+sistema = "Hệ thống"
+
+[asignacion.fuente]
+izq_arriba = "Cần trái ↑"
+izq_abajo = "Cần trái ↓"
+izq_izquierda = "Cần trái ←"
+izq_derecha = "Cần trái →"
+der_arriba = "Cần phải ↑"
+der_abajo = "Cần phải ↓"
+der_izquierda = "Cần phải ←"
+der_derecha = "Cần phải →"
+
+[asignacion.captura]
+titulo = "Gán: {destino}"
+mando = "Nhấn một nút hoặc gạt cần analog hay cò trên tay cầm."
+teclado = "Nhấn một phím."
+palanca = "Gạt cần analog bạn muốn dùng ở đây."
+soltar = "Thả ra để gán {entrada}."
+cuenta = "{n} giây"
+cancelar_teclado = "Esc hoặc nhấp ra ngoài: hủy."
+cancelar_mando = "Bạn nhấn gì trên tay cầm thì cái đó được gán. Để hủy: Esc, nhấp ra ngoài, hoặc chờ hết giờ."
+nada = "Không nhận được gì: không có gì thay đổi."
+
+[asignacion.conflicto]
+titulo = "{entrada} đang được dùng"
+texto = "{otros} đang dùng nó. Dùng cho {destino}?"
+intercambiar = "Hoán đổi"
+intercambiar_ayuda = "Hoán đổi: {otros} nhận {entrada}."
+mover = "Chỉ dùng ở đây"
+mover_ayuda = "Chỉ dùng ở đây: {otros} sẽ không được gán."
+
+[asignacion.palancas]
+titulo = "Cần analog"
+izquierda = "Cần trái"
+derecha = "Cần phải"
+zona = "Vùng chết"
+zona_general = "chung ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Hành trình"
+invertir = "Đảo lên và xuống"
+ayuda = "Vùng chết: phần bị bỏ qua quanh tâm. Hành trình: dưới 100 % thì đạt mức tối đa sớm hơn; trên 100 % thì mềm hơn. Enter quay về giá trị thường dùng."
+
+[asignacion.vivo]
+teclado = "Thứ mà mỗi phím tạo ra sẽ sáng lên khi bạn nhấn."
+leyenda = "Thứ bạn nhấn sẽ sáng lên. Trên cần analog: màu xám là vị trí của cần, màu là thứ máy nhận được, vùng được đánh dấu là vùng chết."
+
+[asignacion.ayuda]
+teclado = "Bàn phím: ↑ ↓ hoặc Tab để di chuyển · Enter để gán · Del để xóa · Esc để thoát"
+mando = "Tay cầm: phím điều hướng để di chuyển · ✕ để gán · giữ ○ để thoát"
+raton = "Chuột: nhấp để gán · chuột phải để xóa"

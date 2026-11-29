@@ -1,0 +1,108 @@
+# Axolot — Türkçe (tr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Kontrolleri yapılandır…"
+abrir_desc = "Kumandanın veya klavyenin her düğmesini, çubuğunu ve tetiğini canlı görünüm ve profillerle atayın"
+abrir_boton = "Aç"
+titulo = "Kontrolleri yapılandır"
+subtitulo = "Çizimin bir parçasına tıklayın veya bir satır seçin, sonra kullanmak istediğiniz şeye basın. Değişiklikler hemen kaydedilir."
+cerrar = "Kapat"
+dispositivo = "Cihaz"
+teclado = "Klavye"
+mando_sin_nombre = "Kumanda"
+sin_mandos = "Bağlı kumanda yok. Yapılandırmak için bir tane bağlayın."
+desconectado = "Kumandanın bağlantısı kesildi: şimdi klavye gösteriliyor."
+esperando = "Bekleniyor…"
+sin_asignar = "Atanmadı"
+cancelar = "İptal"
+error_guardar = "Atama kaydedilemedi."
+restablecer_pregunta = "Bu cihaz için fabrika atamasına dönülsün mü?"
+restablecido = "Fabrika ataması"
+restablecer_mandos_desc = "Tüm kumandaların özel atamasını kaldırır (klavye olduğu gibi kalır)"
+restablecer_mandos_hecho = "Kumanda ataması sıfırlandı"
+segundo_plano_desc = "Pencere başka bir pencerenin arkasında kalsa bile kumandayı konsola göndermeye devam eder"
+por_posicion_desc = "Yüz düğmeleri üzerlerindeki harfe göre değil, konumlarına göre çalışır (alttaki = ✕). Yalnızca A’sı sağda olan kumandalarda önemlidir"
+vibrar = "Titreşimi test et"
+vibrando = "Titreşiyor…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profil"
+ninguno = "Profil yok"
+nuevo = "Yeni"
+guardar = "Kaydet"
+borrar = "Sil"
+restablecer = "Sıfırla"
+modificado = "Profilde kaydedilmemiş değişiklikler var"
+sugerido = "Profil"
+nombre_titulo = "Profil adı"
+nombre_ayuda = "Bir ad yazın ve Enter’a basın. Kumandayla ✕ önerilen adla kaydeder."
+error_vacio = "Bir ad yazın."
+error_largo = "Ad çok uzun (en fazla {n} karakter)."
+error_caracteres = "Ad satır sonu veya kontrol karakteri içeremez."
+error_repetido = "Bu adda bir profil zaten var."
+guardado = "Profil kaydedildi"
+creado = "“{nombre}” profili oluşturuldu"
+borrado = "Profil silindi"
+cargado = "“{nombre}” profili yüklendi"
+borrar_pregunta = "“{nombre}” profili silinsin mi? Geçerli atama olduğu gibi kalır."
+
+[asignacion.grupo]
+botones = "Düğmeler"
+cruceta = "Yön tuşları"
+palancas = "Çubuklar"
+gatillos = "Tetikler ve omuz tuşları"
+sistema = "Sistem"
+
+[asignacion.fuente]
+izq_arriba = "Sol çubuk ↑"
+izq_abajo = "Sol çubuk ↓"
+izq_izquierda = "Sol çubuk ←"
+izq_derecha = "Sol çubuk →"
+der_arriba = "Sağ çubuk ↑"
+der_abajo = "Sağ çubuk ↓"
+der_izquierda = "Sağ çubuk ←"
+der_derecha = "Sağ çubuk →"
+
+[asignacion.captura]
+titulo = "Ata: {destino}"
+mando = "Kumandada bir düğmeye basın veya bir çubuğu ya da tetiği hareket ettirin."
+teclado = "Bir tuşa basın."
+palanca = "Burada kullanmak istediğiniz çubuğu hareket ettirin."
+soltar = "{entrada} atamak için bırakın."
+cuenta = "{n} sn"
+cancelar_teclado = "Esc veya dışarıya tıklama: iptal."
+cancelar_mando = "Kumandada neye basarsanız o atanır. İptal etmek için: Esc, dışarıya tıklama veya sürenin dolmasını bekleyin."
+nada = "Hiçbir şey gelmedi: hiçbir şey değişmedi."
+
+[asignacion.conflicto]
+titulo = "{entrada} zaten kullanımda"
+texto = "Şu anda {otros} kullanıyor. {destino} için kullanılsın mı?"
+intercambiar = "Değiştir"
+intercambiar_ayuda = "Değiştir: {otros}, {entrada} alır."
+mover = "Yalnızca burada kullan"
+mover_ayuda = "Yalnızca burada kullan: {otros} atanmamış kalır."
+
+[asignacion.palancas]
+titulo = "Çubuklar"
+izquierda = "Sol çubuk"
+derecha = "Sağ çubuk"
+zona = "Ölü bölge"
+zona_general = "genel (%{n})"
+porcentaje = "%{n}"
+recorrido = "Aralık"
+invertir = "Yukarı ve aşağıyı ters çevir"
+ayuda = "Ölü bölge: merkezin çevresinde yok sayılan alan. Aralık: %100’ün altında en yüksek değere daha erken ulaşılır; üstünde daha yumuşaktır. Enter olağan değere döner."
+
+[asignacion.vivo]
+teclado = "Bastığınızda her tuşun verdiği şey yanar."
+leyenda = "Bastığınız şey yanar. Çubuklarda gri, çubuğun konumu; renkli, konsola giden değerdir; işaretli alan ölü bölgedir."
+
+[asignacion.ayuda]
+teclado = "Klavye: ↑ ↓ veya Tab ile gezin · Enter atar · Del kaldırır · Esc çıkar"
+mando = "Kumanda: yön tuşlarıyla gezin · ✕ atar · çıkmak için ○ basılı tutun"
+raton = "Fare: tıklama atar · sağ tık kaldırır"

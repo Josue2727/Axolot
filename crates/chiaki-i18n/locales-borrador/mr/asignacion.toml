@@ -1,0 +1,108 @@
+# Axolot — मराठी (mr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "नियंत्रणे सेट करा…"
+abrir_desc = "कंट्रोलर किंवा कीबोर्डचे प्रत्येक बटण, स्टिक आणि ट्रिगर नेमून द्या, थेट दृश्य आणि प्रोफाइलसह"
+abrir_boton = "उघडा"
+titulo = "नियंत्रणे सेट करा"
+subtitulo = "चित्राच्या एखाद्या भागावर क्लिक करा किंवा एखादी ओळ निवडा, मग जे वापरायचे ते दाबा. बदल लगेच सेव्ह होतात."
+cerrar = "बंद करा"
+dispositivo = "डिव्हाइस"
+teclado = "कीबोर्ड"
+mando_sin_nombre = "कंट्रोलर"
+sin_mandos = "कोणताही कंट्रोलर जोडलेला नाही. सेट करण्यासाठी एक जोडा."
+desconectado = "कंट्रोलर डिस्कनेक्ट झाला: आता कीबोर्ड दाखवत आहे."
+esperando = "वाट पाहत आहे…"
+sin_asignar = "नेमलेले नाही"
+cancelar = "रद्द करा"
+error_guardar = "मॅपिंग सेव्ह करता आले नाही."
+restablecer_pregunta = "या डिव्हाइससाठी फॅक्टरी मॅपिंगवर परत जायचे?"
+restablecido = "फॅक्टरी मॅपिंग"
+restablecer_mandos_desc = "सर्व कंट्रोलरचे स्वतःचे मॅपिंग काढते (कीबोर्ड आहे तसाच राहतो)"
+restablecer_mandos_hecho = "कंट्रोलर मॅपिंग रीसेट झाले"
+segundo_plano_desc = "विंडो दुसऱ्या विंडोच्या मागे असली तरी कंट्रोलर कन्सोलला पाठवत राहते"
+por_posicion_desc = "समोरची बटणे त्यांच्या जागेनुसार चालतात (खालचे = ✕), त्यांच्यावर छापलेल्या अक्षरानुसार नाही. फक्त A उजवीकडे असलेल्या कंट्रोलरवर फरक पडतो"
+vibrar = "व्हायब्रेशन तपासा"
+vibrando = "व्हायब्रेट होत आहे…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "प्रोफाइल"
+ninguno = "प्रोफाइल नाही"
+nuevo = "नवीन"
+guardar = "सेव्ह करा"
+borrar = "हटवा"
+restablecer = "रीसेट करा"
+modificado = "प्रोफाइलमध्ये सेव्ह न केलेले बदल आहेत"
+sugerido = "प्रोफाइल"
+nombre_titulo = "प्रोफाइलचे नाव"
+nombre_ayuda = "नाव टाइप करा आणि Enter दाबा. कंट्रोलरवर ✕ सुचवलेल्या नावाने सेव्ह करते."
+error_vacio = "नाव टाइप करा."
+error_largo = "नाव खूप लांब आहे (जास्तीत जास्त {n} अक्षरे)."
+error_caracteres = "नावात लाइन ब्रेक किंवा कंट्रोल अक्षरे असू शकत नाहीत."
+error_repetido = "या नावाचे प्रोफाइल आधीच आहे."
+guardado = "प्रोफाइल सेव्ह झाले"
+creado = "प्रोफाइल “{nombre}” तयार झाले"
+borrado = "प्रोफाइल हटवले"
+cargado = "प्रोफाइल “{nombre}” लोड झाले"
+borrar_pregunta = "प्रोफाइल “{nombre}” हटवायचे? सध्याचे मॅपिंग आहे तसेच राहील."
+
+[asignacion.grupo]
+botones = "बटणे"
+cruceta = "डी-पॅड"
+palancas = "स्टिक"
+gatillos = "ट्रिगर आणि बंपर"
+sistema = "सिस्टम"
+
+[asignacion.fuente]
+izq_arriba = "डावी स्टिक ↑"
+izq_abajo = "डावी स्टिक ↓"
+izq_izquierda = "डावी स्टिक ←"
+izq_derecha = "डावी स्टिक →"
+der_arriba = "उजवी स्टिक ↑"
+der_abajo = "उजवी स्टिक ↓"
+der_izquierda = "उजवी स्टिक ←"
+der_derecha = "उजवी स्टिक →"
+
+[asignacion.captura]
+titulo = "नेमा: {destino}"
+mando = "कंट्रोलरवरील एखादे बटण दाबा किंवा एखादी स्टिक किंवा ट्रिगर हलवा."
+teclado = "एखादी की दाबा."
+palanca = "इथे जी स्टिक वापरायची आहे ती हलवा."
+soltar = "{entrada} नेमण्यासाठी सोडा."
+cuenta = "{n} से."
+cancelar_teclado = "Esc किंवा बाहेर क्लिक: रद्द."
+cancelar_mando = "कंट्रोलरवर तुम्ही जे दाबाल ते नेमले जाते. रद्द करण्यासाठी: Esc, बाहेर क्लिक, किंवा वेळ संपेपर्यंत थांबा."
+nada = "काहीही आले नाही: काहीही बदलले नाही."
+
+[asignacion.conflicto]
+titulo = "{entrada} आधीच वापरात आहे"
+texto = "सध्या {otros} ते वापरत आहे. ते {destino} साठी वापरायचे?"
+intercambiar = "अदलाबदल करा"
+intercambiar_ayuda = "अदलाबदल: {otros} ला {entrada} मिळते."
+mover = "फक्त इथे वापरा"
+mover_ayuda = "फक्त इथे वापरा: {otros} नेमलेले राहत नाही."
+
+[asignacion.palancas]
+titulo = "स्टिक"
+izquierda = "डावी स्टिक"
+derecha = "उजवी स्टिक"
+zona = "डेड झोन"
+zona_general = "सर्वसाधारण ({n} %)"
+porcentaje = "{n} %"
+recorrido = "रेंज"
+invertir = "वर आणि खाली उलट करा"
+ayuda = "डेड झोन: मध्याभोवती दुर्लक्षित केला जाणारा भाग. रेंज: 100 % पेक्षा कमी असल्यास कमाल मूल्य लवकर येते; जास्त असल्यास ते मऊ होते. Enter नेहमीच्या मूल्यावर परत नेते."
+
+[asignacion.vivo]
+teclado = "तुम्ही की दाबता तेव्हा ती जे देते ते उजळते."
+leyenda = "तुम्ही जे दाबता ते उजळते. स्टिकवर: राखाडी म्हणजे स्टिक जिथे आहे, रंग म्हणजे कन्सोलला मिळणारे, खूण केलेला भाग म्हणजे डेड झोन."
+
+[asignacion.ayuda]
+teclado = "कीबोर्ड: ↑ ↓ किंवा Tab ने हलवा · Enter नेमते · Del काढते · Esc बाहेर"
+mando = "कंट्रोलर: डी-पॅडने हलवा · ✕ नेमते · बाहेर पडण्यासाठी ○ दाबून ठेवा"
+raton = "माउस: क्लिक नेमते · राइट-क्लिक काढते"
