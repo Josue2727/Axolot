@@ -407,7 +407,7 @@ pub(crate) fn tarjeta(shell: &AppShell, cx: &mut Context<AppShell>) -> Option<An
             .cursor_pointer()
             .tab_index(0)
             .hover(|s| s.bg(theme::surface2()))
-            .focus(|s| s.border_2().border_color(theme::accent()))
+            .focus(|s| theme::con_foco(s, theme::accent()))
             .on_click(cx.listener(|shell, _, _, cx| {
                 if matches!(shell.actualizacion, Estado::Lista(_)) {
                     reiniciar(shell, cx);

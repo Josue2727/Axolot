@@ -108,13 +108,13 @@ impl RenderOnce for Slider {
             .w(px(track_w + 16.0))
             .h(px(24.0))
             .when_some(self.focus, |el, fh| {
-                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
+                el.track_focus(&fh).focus(move |s| theme::con_foco(s, theme::accent()))
             })
             // Extra: con el teclado o el mando, ← y → mueven un paso.
             .when(!disabled && !con_foco_propio, |el| {
                 el.tab_index(0)
                     .rounded(px(theme::RADIUS_SM))
-                    .focus(move |s| s.border_2().border_color(theme::accent()))
+                    .focus(move |s| theme::con_foco(s, theme::accent()))
                     .on_key_down(move |ev: &gpui::KeyDownEvent, window, cx| {
                         let paso = match ev.keystroke.key.as_str() {
                             "left" => -step,

@@ -118,7 +118,7 @@ fn fila_seccion(
             el.hover(|s| s.bg(theme::surface()).text_color(theme::text_primary()))
         })
         .track_focus(&foco)
-        .focus(|s| s.border_2().border_color(theme::accent()))
+        .focus(|s| theme::con_foco(s, theme::accent()))
         .child(icons::icon(
             icono,
             18.0,
@@ -161,7 +161,7 @@ fn fila_reciente(i: usize, r: &Reciente, shell: &AppShell, cx: &mut Context<AppS
         .cursor_pointer()
         .hover(|s| s.bg(theme::surface()))
         .tab_index(0)
-        .focus(|s| s.border_2().border_color(theme::accent()))
+        .focus(|s| theme::con_foco(s, theme::accent()))
         .child(
             div()
                 .flex_none()
@@ -273,7 +273,7 @@ fn menu_perfiles(
                 .cursor_pointer()
                 .hover(|s| s.bg(theme::surface2()))
                 .track_focus(&foco)
-                .focus(|s| s.border_2().border_color(theme::accent()))
+                .focus(|s| theme::con_foco(s, theme::accent()))
                 .child(avatar(p, 30.0))
                 .child(
                     div()
@@ -306,7 +306,7 @@ fn menu_perfiles(
                 .text_color(theme::accent_soft())
                 .hover(|s| s.bg(theme::surface2()))
                 .track_focus(&foco_admin)
-                .focus(|s| s.border_2().border_color(theme::accent()))
+                .focus(|s| theme::con_foco(s, theme::accent()))
                 .child(icons::icon(icons::paths::USERS, 16.0, theme::accent_soft()))
                 .child(t!("barra.administrar_perfiles"))
                 .on_click(cx.listener(|shell, _, _, cx| {
@@ -422,7 +422,7 @@ pub fn barra(shell: &mut AppShell, _window: &mut Window, cx: &mut Context<AppShe
         .cursor_pointer()
         .hover(|s| s.bg(theme::surface2()))
         .track_focus(&foco_boton)
-        .focus(|s| s.border_2().border_color(theme::accent()))
+        .focus(|s| theme::con_foco(s, theme::accent()))
         .child(avatar(&actual, 36.0))
         .child(
             div()
@@ -487,7 +487,7 @@ pub fn barra(shell: &mut AppShell, _window: &mut Window, cx: &mut Context<AppShe
                 .cursor_pointer()
                 .tab_index(0)
                 .hover(|s| s.bg(theme::surface2()))
-                .focus(|s| s.border_2().border_color(theme::accent()))
+                .focus(|s| theme::con_foco(s, theme::accent()))
                 .child(icons::icon(icons::paths::MAXIMIZE_BP, 18.0, theme::accent_soft()))
                 .child(
                     div()

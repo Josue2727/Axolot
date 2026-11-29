@@ -1028,7 +1028,7 @@ fn boton_avanzadas(abiertas: bool, filas: usize) -> gpui::AnyElement {
         .border_color(theme::hairline())
         .cursor_pointer()
         .hover(|s| s.bg(theme::surface2()))
-        .focus(|s| s.border_2().border_color(theme::accent()))
+        .focus(|s| theme::con_foco(s, theme::accent()))
         .on_click(|_, _w, cx| mutate_state(cx, |s| s.avanzadas = !s.avanzadas))
         .child(
             div()
@@ -1422,5 +1422,229 @@ mod tests {
             Some("gpui presentet immer mit SyncInterval 0")
         );
         assert!(custom.search.contains("immer aus"));
+    }
+
+    fn clic(vcx: &mut gpui::VisualTestContext, selector: &str) {
+        let b = vcx
+            .debug_bounds(Box::leak(selector.to_owned().into_boxed_str()))
+            .unwrap_or_else(|| panic!("no se dibujó «{selector}»"));
+        vcx.simulate_click(b.center(), gpui::Modifiers::default());
+        vcx.run_until_parked();
+    }
+
+    fn lista_abierta(vcx: &mut gpui::VisualTestContext) -> Option<String> {
+        vcx.update(|_, cx| {
+            cx.try_global::<SettingsUiState>()
+                .and_then(|s| s.open_select.clone())
+        })
+    }
+
+    /// Con la app de verdad (AppShell y la página de Ajustes, sin red ni mandos): un clic abre
+    /// la lista de un selector y otro clic elige, cada vez.
+    #[gpui::test]
+    fn en_ajustes_un_clic_abre_y_otro_elige(cx: &mut gpui::TestAppContext) {
+        use chiaki_settings::settings::FpsPreset;
+        let mut s = test_settings();
+        s.set_plus_bienvenida_hecha(true);
+        let settings = std::sync::Arc::new(std::sync::Mutex::new(s));
+        let backend = crate::backend::Backend::de_prueba(settings.clone());
+        let (shell, vcx) = cx.add_window_view(|_, cx| AppShell::new(backend, cx));
+        vcx.update(|_, cx| {
+            shell.update(cx, |s, cx| {
+                s.navigate(crate::app::Route::Settings, cx);
+                s.transition = None;
+            })
+        });
+        vcx.run_until_parked();
+
+        let fps = || {
+            let s = settings.lock().unwrap();
+            (s.fps_local_ps5(), s.fps_local_ps4())
+        };
+        let es_30 = |f: (FpsPreset, FpsPreset)| f.0 == FpsPreset::Fps30 || f.1 == FpsPreset::Fps30;
+        assert!(!es_30(fps()), "empieza en 60");
+
+        for (vuelta, (opcion, quiere_30)) in [("30", true), ("60", false), ("30", true)]
+            .into_iter()
+            .enumerate()
+        {
+            clic(vcx, "select-trigger-stream-fps-local");
+            assert_eq!(
+                lista_abierta(vcx).as_deref(),
+                Some("stream-fps-local"),
+                "vuelta {vuelta}: un clic abre la lista"
+            );
+            clic(vcx, &format!("select-opt-{opcion}"));
+            assert_eq!(lista_abierta(vcx), None, "vuelta {vuelta}: elegir cierra la lista");
+            assert_eq!(es_30(fps()), quiere_30, "vuelta {vuelta}: un clic elige {opcion}");
+        }
+
+        // Con otra lista abierta, un clic en otro selector la cierra y abre la suya.
+        clic(vcx, "select-trigger-stream-fps-local");
+        clic(vcx, "select-trigger-stream-res-local");
+        assert_eq!(lista_abierta(vcx).as_deref(), Some("stream-res-local"));
+    }
+
+    const IDS_SELECTORES: &[&str] = &[
+        "ajustes-capturadora-consola", "audio-in-device", "audio-out-device",
+        "controls-rumble-intensity", "general-audio-video", "general-disconnect-action",
+        "general-suspend-action", "plus-ajolote", "plus-al-abrir", "plus-captura-formato",
+        "plus-clip-sonido-tipo", "plus-fondo", "plus-partida-calidad",
+        "plus-subtitulos-idioma", "plus-tema", "plus-upscaler", "plus-vertical-audio",
+        "plus-vertical-encuadre", "plus-whisper-dispositivo", "stream-codec-local",
+        "stream-codec-remote", "stream-fps-local", "stream-fps-remote", "stream-res-local",
+        "stream-res-remote", "stream-target", "system-al-abrir", "video-decoder",
+        "video-display-contrast-mode", "video-display-peak-mode", "video-display-prim",
+        "video-display-trc", "video-frame-mixer", "video-hw-decoder",
+        "video-nv-vsr-quality", "video-nv-vsr-scale", "video-output",
+        "video-render-backend", "video-render-preset", "video-virtualcam-resolution",
+        "video-window-type",
+    ];
+
+    /// Como con el mouse de verdad (pasa por encima, presiona, suelta), en cada selector de
+    /// cada pestaña (también las opciones avanzadas): un clic abre la lista, otro elige, y un
+    /// clic en el selector con la lista abierta la cierra. Con `alto`, la ventana es de ese
+    /// alto y antes de cada selector se baja con la rueda hasta que queda abajo de todo (la
+    /// lista no cabe debajo y se acomoda); sin `alto`, todo cabe sin desplazar.
+    /// Devuelve (los probados, las fallas).
+    fn probar_selectores(
+        cx: &mut gpui::TestAppContext,
+        alto: Option<f32>,
+    ) -> (Vec<String>, Vec<String>) {
+        let mut s = test_settings();
+        s.set_plus_bienvenida_hecha(true);
+        // Los ajustes y los de base (ahí van, por ejemplo, los de los perfiles).
+        let inis = [s.paths().settings.clone(), s.paths().default_settings.clone()];
+        let settings = std::sync::Arc::new(std::sync::Mutex::new(s));
+        let m = gpui::Modifiers::default();
+
+        let medida = |vcx: &mut gpui::VisualTestContext, selector: &str| {
+            vcx.debug_bounds(Box::leak(selector.to_owned().into_boxed_str()))
+        };
+        let mover_y_clic = |vcx: &mut gpui::VisualTestContext, selector: &str| -> bool {
+            let Some(b) = medida(vcx, selector) else {
+                return false;
+            };
+            vcx.simulate_mouse_move(b.center(), None, m);
+            vcx.simulate_mouse_down(b.center(), gpui::MouseButton::Left, m);
+            vcx.simulate_mouse_up(b.center(), gpui::MouseButton::Left, m);
+            vcx.run_until_parked();
+            true
+        };
+        // Lo guardado y lo que es solo de la pantalla (la consola de «Stream»).
+        let leer = |vcx: &mut gpui::VisualTestContext| {
+            let ps5 = vcx.update(|_, cx| cx.global::<SettingsUiState>().stream_target_ps5);
+            let guardado: Vec<String> =
+                inis.iter().map(|f| std::fs::read_to_string(f).unwrap_or_default()).collect();
+            (guardado, ps5)
+        };
+
+        let mut probados = Vec::new();
+        let mut fallas = Vec::new();
+        for pestana in 0..pestanas::PESTANAS.len() {
+            // Una ventana nueva por pestaña: gpui no borra las medidas de depuración de lo que
+            // ya no se dibuja, y con una sola ventana se harían clics en filas de otra pestaña.
+            let backend = crate::backend::Backend::de_prueba(settings.clone());
+            let (shell, vcx) = cx.add_window_view(|_, cx| AppShell::new(backend, cx));
+            vcx.update(|_, cx| {
+                let mut st = SettingsUiState::new(shell.downgrade(), cx);
+                st.category = pestana;
+                st.avanzadas = true;
+                cx.set_global(st);
+                shell.update(cx, |s, cx| {
+                    s.navigate(crate::app::Route::Settings, cx);
+                    s.transition = None;
+                });
+            });
+            let alto_ventana = alto.unwrap_or(9000.0);
+            vcx.simulate_resize(gpui::size(px(1280.0), px(alto_ventana)));
+            vcx.run_until_parked();
+            for id in IDS_SELECTORES {
+                let trigger = format!("select-trigger-{id}");
+                if medida(vcx, &trigger).is_none() {
+                    continue;
+                }
+                if alto.is_some() {
+                    // Abajo de todo, pero entero (como al bajar con la rueda hasta verlo).
+                    for _ in 0..400 {
+                        let b = medida(vcx, &trigger).unwrap();
+                        let abajo = alto_ventana - 12.0;
+                        if f32::from(b.bottom()) <= abajo && f32::from(b.top()) >= 0.0 {
+                            break;
+                        }
+                        let paso = if f32::from(b.bottom()) > abajo { -24.0 } else { 24.0 };
+                        vcx.simulate_event(gpui::ScrollWheelEvent {
+                            position: gpui::point(px(700.0), px(alto_ventana / 2.0)),
+                            delta: gpui::ScrollDelta::Pixels(gpui::point(px(0.0), px(paso))),
+                            modifiers: m,
+                            touch_phase: gpui::TouchPhase::Moved,
+                        });
+                        vcx.run_until_parked();
+                    }
+                }
+                probados.push(format!("{}:{id}", pestanas::PESTANAS[pestana]));
+                let mut elegidos = Vec::new();
+                for n in [1usize, 0] {
+                    mover_y_clic(vcx, &trigger);
+                    if lista_abierta(vcx).as_deref() != Some(*id) {
+                        fallas.push(format!("{id}: el clic no abrió la lista"));
+                        break;
+                    }
+                    if let (Some(lista), Some(sel)) =
+                        (medida(vcx, "select-popup"), medida(vcx, &trigger))
+                    {
+                        if lista.intersects(&sel) {
+                            fallas.push(format!("{id}: la lista tapa el selector"));
+                        }
+                        if f32::from(lista.top()) < 0.0 || f32::from(lista.bottom()) > alto_ventana {
+                            fallas.push(format!("{id}: la lista se sale de la ventana"));
+                        }
+                    }
+                    if !mover_y_clic(vcx, &format!("select-opt-n{n}")) {
+                        fallas.push(format!("{id}: la lista no tiene la opción {n}"));
+                        break;
+                    }
+                    if let Some(abierta) = lista_abierta(vcx) {
+                        fallas.push(format!("{id}: elegir no cerró la lista ({abierta})"));
+                        break;
+                    }
+                    elegidos.push(leer(vcx));
+                }
+                if elegidos.len() == 2 && elegidos[0] == elegidos[1] {
+                    fallas.push(format!("{id}: elegir la opción 1 y luego la 0 no cambió nada"));
+                }
+                // Abrir y volver a hacer clic en el selector: se cierra.
+                mover_y_clic(vcx, &trigger);
+                if lista_abierta(vcx).as_deref() == Some(*id) {
+                    mover_y_clic(vcx, &trigger);
+                    if lista_abierta(vcx).is_some() {
+                        fallas.push(format!("{id}: otro clic en el selector no cerró la lista"));
+                        vcx.update(|_, cx| cx.global_mut::<SettingsUiState>().open_select = None);
+                        vcx.run_until_parked();
+                    }
+                }
+            }
+            vcx.update(|window, _| window.remove_window());
+            vcx.run_until_parked();
+        }
+        (probados, fallas)
+    }
+
+    /// Todo a la vista (ventana muy alta).
+    #[gpui::test]
+    fn en_cada_pestana_cada_selector_responde_al_primer_clic(cx: &mut gpui::TestAppContext) {
+        let (probados, fallas) = probar_selectores(cx, None);
+        assert!(probados.len() >= 25, "se probaron pocos: {probados:?}");
+        assert!(fallas.is_empty(), "fallas:\n{}", fallas.join("\n"));
+    }
+
+    /// Con la ventana de siempre (1280×800): hay que bajar, y la lista no cabe debajo.
+    #[gpui::test]
+    fn en_cada_pestana_cada_selector_responde_con_la_ventana_de_siempre(
+        cx: &mut gpui::TestAppContext,
+    ) {
+        let (probados, fallas) = probar_selectores(cx, Some(800.0));
+        assert!(probados.len() >= 25, "se probaron pocos: {probados:?}");
+        assert!(fallas.is_empty(), "fallas:\n{}", fallas.join("\n"));
     }
 }

@@ -15,6 +15,14 @@ use super::{action_row, info_row, select_row, slider_row, toggle_row_with, Secti
 use crate::app::AppShell;
 use crate::components::{SelectOption, ToastData, ToastKind};
 
+/// Suena el aviso de clip (al elegirlo o probarlo). En las pruebas, no: recorren todos los
+/// selectores y sonaba en los parlantes de quien las corría.
+fn sonar(s: Sonido) {
+    if !cfg!(test) {
+        s.sonar();
+    }
+}
+
 /// Lo que hace falta de los ajustes para dibujar las filas.
 struct Valores {
     al_abrir: String,
@@ -321,7 +329,7 @@ pub(super) fn clips(shell: &AppShell, sec: &mut Section) {
         |valor, s| {
             s.set_plus_clip_sonido_tipo(valor.to_owned());
             // Al elegirlo, que suene: así se compara sin buscar el botón.
-            Sonido::de(valor).sonar();
+            sonar(Sonido::de(valor));
         },
     ));
     sec.push(action_row(
@@ -339,7 +347,7 @@ pub(super) fn clips(shell: &AppShell, sec: &mut Section) {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .plus_clip_sonido_tipo();
-            Sonido::de(&tipo).sonar();
+            sonar(Sonido::de(&tipo));
         },
     ));
     sec.push(action_row(
@@ -465,7 +473,7 @@ fn elegir_sonido(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
                     s.set_plus_clip_sonido_tipo(Sonido::Propio.id().to_owned());
                     s.set_plus_clip_sonido_nombre(nombre.clone());
                 });
-                Sonido::Propio.sonar();
+                sonar(Sonido::Propio);
                 shell.push_toast(
                     ToastData::new(ToastKind::Success, t!("settings.extras.clip_sound_kind"))
                         .message(t!("settings.extras.clip_sound_set", name = nombre)),

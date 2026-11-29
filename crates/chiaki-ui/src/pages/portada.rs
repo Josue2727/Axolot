@@ -275,7 +275,7 @@ fn portada(
                                     el.bg(theme::surface2()).text_color(theme::text_secondary())
                                 })
                                 .tab_index(0)
-                                .focus(|s| s.border_2().border_color(theme::text_primary()))
+                                .focus(|s| theme::con_foco(s, theme::text_primary()))
                                 .child(icons::icon(
                                     match boton {
                                         Boton::Encender => icons::paths::POWER,
@@ -306,7 +306,7 @@ fn portada(
                                 .cursor_pointer()
                                 .hover(|s| s.bg(theme::surface2()))
                                 .tab_index(0)
-                                .focus(|s| s.border_2().border_color(theme::accent()))
+                                .focus(|s| theme::con_foco(s, theme::accent()))
                                 .child(icons::icon(icons::paths::MORE, 22.0, theme::text_primary()))
                                 .on_click(
                                     cx.listener(move |shell, _, _, cx| {
@@ -514,7 +514,7 @@ fn miniatura(
         .cursor_pointer()
         .tab_index(0)
         .when_some(foco, |el, f| el.track_focus(&f))
-        .focus(|s| s.border_2().border_color(theme::accent()))
+        .focus(|s| theme::con_foco(s, theme::accent()))
         .child(
             marco
                 .relative()

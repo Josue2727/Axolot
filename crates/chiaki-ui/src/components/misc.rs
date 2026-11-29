@@ -190,12 +190,12 @@ impl RenderOnce for Card {
         };
         // Extra: una tarjeta que se puede pulsar también se alcanza con el teclado.
         let card = if clicable {
-            card.tab_index(0).focus(|s| s.border_2().border_color(theme::accent()))
+            card.tab_index(0).focus(|s| theme::con_foco(s, theme::accent()))
         } else {
             card
         };
         match self.focus {
-            Some(fh) => card.track_focus(&fh).focus(|s| s.border_2().border_color(theme::accent())),
+            Some(fh) => card.track_focus(&fh).focus(|s| theme::con_foco(s, theme::accent())),
             None => card,
         }
     }
