@@ -1,0 +1,41 @@
+# Axolot — Hausa (ha). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Akwai siga {version}"
+hay_actualizar = "Sabunta yanzu"
+hay_permiso = "Sabunta (yana neman izinin mai gudanarwa)"
+hay_ver = "Duba sababbin abubuwa"
+bajando = "Ana sauke siga {version}"
+instalando = "Ana shigar da siga {version}"
+instalando_desc = "Kuna iya ci gaba da amfani da Axolot a halin yanzu."
+lista = "An shigar da siga {version}"
+reiniciar = "Sake farawa don amfani da ita"
+fallo = "Ba a iya sabuntawa ba"
+reintentar = "Sake gwadawa"
+toast_hay_desc = "Tana a gefen hagu, sama da bayanin martabarku."
+toast_al_dia = "Kuna da sabuwar siga"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Ba a iya duba sabuntawa ba"
+toast_no_se_pudo_desc = "Ku duba haɗin intanet ɗinku kuma ku sake gwadawa."
+toast_sola = "Ana sabuntawa zuwa siga {version}"
+toast_sola_desc = "Axolot zai sake farawa da kansa idan ya gama."
+toast_lista = "An shigar da Axolot {version}"
+toast_lista_desc = "Ku sake fara Axolot don amfani da ita. Saitunanku, bayanan martaba da na'urorin wasa za su kasance yadda suke."
+toast_huella_desc = "Fayil ɗin da aka sauke bai yi daidai da wanda aka wallafa ba, don haka ba a shigar da komai ba."
+toast_fallo_desc = "Ba a shigar da komai ba. Ku sake gwadawa, ko ku sauke shi daga shafin fitarwa."
+toast_admin = "Mai shigarwa a buɗe yake"
+toast_admin_desc = "An shigar da Axolot ga duk masu amfani, don haka Windows zai nemi izininku."
+toast_reiniciar_fallo = "Ba a iya sake fara Axolot ba"
+toast_reiniciar_fallo_desc = "Ku rufe shi ku sake buɗewa don amfani da sabuwar siga."
+
+[settings.system]
+section_updates = "Sabuntawa"
+auto_update = "Sabunta kai tsaye lokacin buɗewa"
+auto_update_desc = "Idan Axolot ya buɗe kuma akwai sabuwar siga, ana sauke ta, a kwatanta ta da fayil ɗin da aka wallafa kuma a shigar da ita da kanta; sannan Axolot ya sake farawa (sai dai idan kuna wasa). Idan an shigar da shi ga duk masu amfani ko a babban fayil mai ɗaukuwa, sai dai ya sanar da ku."
+check_update = "Duba sabuntawa"
+check_update_desc = "Kuna da siga {version}."
+check_now = "Duba yanzu"
+
+[setup]
+auto_update = "Sabunta Axolot kai tsaye lokacin da ya buɗe"
+auto_update_note = "Idan akwai sabuwar siga, ana sauke ta, a duba ta kuma a shigar da ita da kanta. Kuna iya canza wannan a Saituna."

@@ -1,0 +1,17 @@
+# Axolot — Hausa (ha). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Intel super resolution"
+intel_vsr_desc = "Idan taga ya fi bidiyon girma, direban Intel yana ƙara girmansa da super resolution ɗinsa maimakon kawai miƙa shi. A kan zanen da ke cikin processor yana aiki ne kawai da bidiyo har zuwa 960×540: zaɓi 540p ko 360p a Saituna › Yawo (yana da amfani idan Wi-Fi yana jinkiri). Yana ɗaukar ƙasa da 0.2 ms a kowane firam. Yana buƙatar Intel Arc ko zanen Intel Xe na ciki; yana aiki daga yawo na gaba"
+intel_status_ready = "Matsayi: a shirye; a wannan katin zane yana aiki da bidiyo har zuwa {tam}."
+intel_status_nada = "Matsayi: direban Intel yana karɓar super resolution, amma bai canza hoton a kowane girman bidiyo ba (1080p, 720p, 540p ko 360p)."
+intel_status_no_intel = "Matsayi: Axolot yana amfani da {gpu}, wanda ba Intel ba ne, don haka babu Intel super resolution."
+
+[stream.menu]
+intel_vsr = "Intel super resolution"
+intel_vsr_on = "Intel super resolution a kunne: bidiyo har zuwa {tam}, direban Intel yana ƙara girmansa zuwa girman taga. F7 don kashewa"
+intel_vsr_off = "Intel super resolution a kashe (F7)"
+intel_no_disponible = "Babu Intel super resolution a wannan katin zane"
+
+[capture.rtx]
+intel_hasta = "Har zuwa {tam} kawai"

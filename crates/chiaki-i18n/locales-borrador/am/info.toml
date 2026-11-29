@@ -1,0 +1,22 @@
+# Axolot — አማርኛ (am). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "መረጃ እና መጀመሪያ"
+subtitle = "ለመጀመሪያ ዥረትዎ የሚያስፈልግዎ ሁሉ"
+welcome_title = "እንኳን ደህና መጡ እና ተንቀሳቃሽ ሁነታ"
+welcome_desc = "Axolot ሁሉንም ነገር (ቅንብሮች፣ የተመዘገቡ ኮንሶሎች፣ ምዝግብ ማስታወሻዎች) በአንድ አቃፊ ውስጥ ያስቀምጣል: በተንቀሳቃሽ ሁነታ ከመተግበሪያው አጠገብ፣ ካልሆነ ደግሞ በተጠቃሚ አቃፊዎ ውስጥ።"
+mode = "ሁነታ"
+portable = "ተንቀሳቃሽ"
+user_dir = "የተጠቃሚ አቃፊ"
+data_folder = "የውሂብ አቃፊ"
+psn_title = "PSNን ያገናኙ"
+psn_desc = "Remote Playን በበይነመረብ ለመጠቀም በPSN መለያዎ ይግቡ (ለምዝገባ የሚያስፈልገውን የPSN መለያ መታወቂያም ያመጣል)።"
+psn_button = "የPSN መግቢያን ይጀምሩ"
+regist_desc = "በኮንሶሉ ላይ Remote Playን ያብሩ፣ ባለ 8 አሃዝ PINን ያሳዩ እና አዋቂውን ይከተሉ። ይኸው ነው።"
+get_started = "ይጀምሩ"
+about = "ስለ"
+version = "ስሪት"
+log_dir = "የምዝግብ ማስታወሻ አቃፊ"
+credits = "Windows ብቻ · Axolot የchiaki-rust ቅርንጫፍ ነው፣ እሱም የchiaki-ng የRust ስሪት ነው · AGPL-3.0 ከOpenSSL ልዩ ፈቃድ ጋር"
+credits_linux = "Linux · Axolot የchiaki-rust ቅርንጫፍ ነው፣ እሱም የchiaki-ng የRust ስሪት ነው · AGPL-3.0 ከOpenSSL ልዩ ፈቃድ ጋር"
+free_notice = "ነጻ እና ክፍት ምንጭ ነው። ከኦፊሴላዊ ገጹ ({url}) ብቻ ያውርዱት፤ ገንዘብ ከፍለውበት ከሆነ ተታለዋል።"
