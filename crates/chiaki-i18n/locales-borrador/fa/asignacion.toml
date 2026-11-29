@@ -1,0 +1,108 @@
+# Axolot — فارسی (fa). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "پیکربندی کنترل‌ها…"
+abrir_desc = "به هر دکمه، استیک و ماشهٔ دسته یا صفحه‌کلید کاری اختصاص دهید، با نمای زنده و پروفایل‌ها"
+abrir_boton = "باز کردن"
+titulo = "پیکربندی کنترل‌ها"
+subtitulo = "روی بخشی از تصویر کلیک کنید یا یک ردیف را انتخاب کنید، بعد چیزی را که می‌خواهید استفاده کنید فشار دهید. تغییرات فوراً ذخیره می‌شوند."
+cerrar = "بستن"
+dispositivo = "دستگاه"
+teclado = "صفحه‌کلید"
+mando_sin_nombre = "دسته"
+sin_mandos = "هیچ دسته‌ای وصل نیست. یکی را وصل کنید تا پیکربندی‌اش کنید."
+desconectado = "دسته جدا شد: الان صفحه‌کلید نمایش داده می‌شود."
+esperando = "در انتظار…"
+sin_asignar = "اختصاص داده نشده"
+cancelar = "لغو"
+error_guardar = "ذخیرهٔ نگاشت ممکن نشد."
+restablecer_pregunta = "نگاشت این دستگاه به حالت کارخانه برگردد؟"
+restablecido = "نگاشت کارخانه"
+restablecer_mandos_desc = "نگاشت سفارشی همهٔ دسته‌ها را پاک می‌کند (صفحه‌کلید همان‌طور می‌ماند)"
+restablecer_mandos_hecho = "نگاشت دسته‌ها بازنشانی شد"
+segundo_plano_desc = "حتی وقتی پنجره پشت پنجرهٔ دیگری است، دسته را به کنسول می‌فرستد"
+por_posicion_desc = "دکمه‌های روبه‌رو از جایشان پیروی می‌کنند (پایین = ✕)، نه از حرفی که رویشان چاپ شده. فقط برای دسته‌هایی مهم است که A سمت راستشان است"
+vibrar = "آزمایش لرزش"
+vibrando = "در حال لرزش…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "پروفایل"
+ninguno = "بدون پروفایل"
+nuevo = "جدید"
+guardar = "ذخیره"
+borrar = "حذف"
+restablecer = "بازنشانی"
+modificado = "پروفایل تغییرات ذخیره‌نشده دارد"
+sugerido = "پروفایل"
+nombre_titulo = "نام پروفایل"
+nombre_ayuda = "یک نام بنویسید و Enter را بزنید. با دسته، ✕ آن را با نام پیشنهادی ذخیره می‌کند."
+error_vacio = "یک نام بنویسید."
+error_largo = "نام خیلی بلند است (حداکثر {n} نویسه)."
+error_caracteres = "نام نمی‌تواند شکست خط یا نویسه‌های کنترلی داشته باشد."
+error_repetido = "از قبل پروفایلی با این نام هست."
+guardado = "پروفایل ذخیره شد"
+creado = "پروفایل «{nombre}» ساخته شد"
+borrado = "پروفایل حذف شد"
+cargado = "پروفایل «{nombre}» بارگیری شد"
+borrar_pregunta = "پروفایل «{nombre}» حذف شود؟ نگاشت فعلی همان‌طور می‌ماند."
+
+[asignacion.grupo]
+botones = "دکمه‌ها"
+cruceta = "D-pad"
+palancas = "استیک‌ها"
+gatillos = "ماشه‌ها و بامپرها"
+sistema = "سیستم"
+
+[asignacion.fuente]
+izq_arriba = "استیک چپ ↑"
+izq_abajo = "استیک چپ ↓"
+izq_izquierda = "استیک چپ ←"
+izq_derecha = "استیک چپ →"
+der_arriba = "استیک راست ↑"
+der_abajo = "استیک راست ↓"
+der_izquierda = "استیک راست ←"
+der_derecha = "استیک راست →"
+
+[asignacion.captura]
+titulo = "اختصاص: {destino}"
+mando = "یک دکمه را روی دسته فشار دهید یا یک استیک یا ماشه را حرکت دهید."
+teclado = "یک کلید را فشار دهید."
+palanca = "استیکی را که می‌خواهید اینجا استفاده کنید حرکت دهید."
+soltar = "رها کنید تا {entrada} اختصاص داده شود."
+cuenta = "{n} ثانیه"
+cancelar_teclado = "Esc یا کلیک بیرون: لغو."
+cancelar_mando = "هر چیزی را روی دسته فشار دهید اختصاص داده می‌شود. برای لغو: Esc، کلیک بیرون، یا صبر کنید تا زمان تمام شود."
+nada = "چیزی نرسید: چیزی تغییر نکرد."
+
+[asignacion.conflicto]
+titulo = "{entrada} از قبل استفاده می‌شود"
+texto = "الان {otros} از آن استفاده می‌کند. برای {destino} استفاده شود؟"
+intercambiar = "جابه‌جا کن"
+intercambiar_ayuda = "جابه‌جا کن: {otros} ‏{entrada} را می‌گیرد."
+mover = "فقط اینجا استفاده کن"
+mover_ayuda = "فقط اینجا استفاده کن: {otros} بدون اختصاص می‌ماند."
+
+[asignacion.palancas]
+titulo = "استیک‌ها"
+izquierda = "استیک چپ"
+derecha = "استیک راست"
+zona = "ناحیهٔ مرده"
+zona_general = "عمومی ({n} %)"
+porcentaje = "{n} %"
+recorrido = "دامنه"
+invertir = "وارونه کردن بالا و پایین"
+ayuda = "ناحیهٔ مرده: آنچه اطراف مرکز نادیده گرفته می‌شود. دامنه: زیر 100 % حداکثر زودتر می‌رسد؛ بالای آن، نرم‌تر است. Enter به مقدار معمول برمی‌گرداند."
+
+[asignacion.vivo]
+teclado = "وقتی هر کلید را فشار می‌دهید، کاری که انجام می‌دهد روشن می‌شود."
+leyenda = "آنچه فشار می‌دهید روشن می‌شود. روی استیک‌ها: خاکستری جایی است که هست، رنگی چیزی است که کنسول می‌گیرد، ناحیهٔ علامت‌خورده ناحیهٔ مرده است."
+
+[asignacion.ayuda]
+teclado = "صفحه‌کلید: ↑ ↓ یا Tab برای حرکت · Enter اختصاص می‌دهد · Del پاک می‌کند · Esc خروج"
+mando = "دسته: D-pad برای حرکت · ✕ اختصاص می‌دهد · ○ را نگه دارید برای خروج"
+raton = "ماوس: کلیک اختصاص می‌دهد · کلیک راست پاک می‌کند"

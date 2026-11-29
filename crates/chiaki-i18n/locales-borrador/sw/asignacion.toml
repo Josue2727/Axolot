@@ -1,0 +1,108 @@
+# Axolot — Kiswahili (sw). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Weka vidhibiti…"
+abrir_desc = "Panga kila kitufe, kijiti na kifyatulio cha kidhibiti au kibodi, kwa mwonekano wa moja kwa moja na wasifu"
+abrir_boton = "Fungua"
+titulo = "Weka vidhibiti"
+subtitulo = "Bofya sehemu ya mchoro au chagua safu, kisha bonyeza unachotaka kutumia. Mabadiliko yanahifadhiwa papo hapo."
+cerrar = "Funga"
+dispositivo = "Kifaa"
+teclado = "Kibodi"
+mando_sin_nombre = "Kidhibiti"
+sin_mandos = "Hakuna kidhibiti kilichounganishwa. Unganisha kimoja ili ukiweke."
+desconectado = "Kidhibiti kimetenganishwa: sasa inaonyesha kibodi."
+esperando = "Inasubiri…"
+sin_asignar = "Hakijapangwa"
+cancelar = "Ghairi"
+error_guardar = "Haikuweza kuhifadhi mpangilio."
+restablecer_pregunta = "Urudi kwenye mpangilio wa kiwandani wa kifaa hiki?"
+restablecido = "Mpangilio wa kiwandani"
+restablecer_mandos_desc = "Inaondoa mpangilio maalum wa kila kidhibiti (kibodi inabaki kama ilivyo)"
+restablecer_mandos_hecho = "Mpangilio wa vidhibiti umewekwa upya"
+segundo_plano_desc = "Inaendelea kutuma kidhibiti kwenye konsoli hata dirisha likiwa nyuma ya jingine"
+por_posicion_desc = "Vitufe vya mbele vinafuata mahali vilipo (chini = ✕), si herufi iliyochapishwa juu yake. Ni muhimu tu kwa vidhibiti vyenye A upande wa kulia"
+vibrar = "Jaribu mtetemo"
+vibrando = "Inatetemeka…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Wasifu"
+ninguno = "Hakuna wasifu"
+nuevo = "Mpya"
+guardar = "Hifadhi"
+borrar = "Futa"
+restablecer = "Weka upya"
+modificado = "Wasifu una mabadiliko ambayo hayajahifadhiwa"
+sugerido = "Wasifu"
+nombre_titulo = "Jina la wasifu"
+nombre_ayuda = "Andika jina na ubonyeze Enter. Kwa kidhibiti, ✕ inauhifadhi kwa jina lililopendekezwa."
+error_vacio = "Andika jina."
+error_largo = "Jina ni refu mno (si zaidi ya herufi {n})."
+error_caracteres = "Jina haliwezi kuwa na mivunjiko ya mstari au herufi za udhibiti."
+error_repetido = "Tayari kuna wasifu wenye jina hilo."
+guardado = "Wasifu umehifadhiwa"
+creado = "Wasifu “{nombre}” umeundwa"
+borrado = "Wasifu umefutwa"
+cargado = "Wasifu “{nombre}” umepakiwa"
+borrar_pregunta = "Ungependa kufuta wasifu “{nombre}”? Mpangilio wa sasa unabaki kama ulivyo."
+
+[asignacion.grupo]
+botones = "Vitufe"
+cruceta = "D-pad"
+palancas = "Vijiti"
+gatillos = "Vifyatulio na bampa"
+sistema = "Mfumo"
+
+[asignacion.fuente]
+izq_arriba = "Kijiti cha kushoto ↑"
+izq_abajo = "Kijiti cha kushoto ↓"
+izq_izquierda = "Kijiti cha kushoto ←"
+izq_derecha = "Kijiti cha kushoto →"
+der_arriba = "Kijiti cha kulia ↑"
+der_abajo = "Kijiti cha kulia ↓"
+der_izquierda = "Kijiti cha kulia ←"
+der_derecha = "Kijiti cha kulia →"
+
+[asignacion.captura]
+titulo = "Panga: {destino}"
+mando = "Bonyeza kitufe au sogeza kijiti au kifyatulio kwenye kidhibiti."
+teclado = "Bonyeza kitufe cha kibodi."
+palanca = "Sogeza hapa kijiti unachotaka kutumia."
+soltar = "Achilia ili kupanga {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Esc au kubofya nje: ghairi."
+cancelar_mando = "Chochote utakachobonyeza kwenye kidhibiti kitapangwa. Kughairi: Esc, kubofya nje, au subiri muda uishe."
+nada = "Hakuna kilichofika: hakuna kilichobadilika."
+
+[asignacion.conflicto]
+titulo = "{entrada} tayari inatumika"
+texto = "{otros} inaitumia sasa. Uitumie kwa {destino}?"
+intercambiar = "Badilishana"
+intercambiar_ayuda = "Badilishana: {otros} inapata {entrada}."
+mover = "Itumie hapa tu"
+mover_ayuda = "Itumie hapa tu: {otros} inabaki bila kupangwa."
+
+[asignacion.palancas]
+titulo = "Vijiti"
+izquierda = "Kijiti cha kushoto"
+derecha = "Kijiti cha kulia"
+zona = "Eneo lisilojibu"
+zona_general = "jumla ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Upana"
+invertir = "Geuza juu na chini"
+ayuda = "Eneo lisilojibu: kinachopuuzwa kuzunguka katikati. Upana: chini ya 100 % kiwango cha juu kinafika mapema; juu yake, ni laini zaidi. Enter inarudisha thamani ya kawaida."
+
+[asignacion.vivo]
+teclado = "Kile kila kitufe kinatoa kinawaka unapokibonyeza."
+leyenda = "Unachobonyeza kinawaka. Kwenye vijiti: kijivu ni mahali kilipo, rangi ni kile konsoli inapokea, eneo lililowekwa alama ni eneo lisilojibu."
+
+[asignacion.ayuda]
+teclado = "Kibodi: ↑ ↓ au Tab kusogea · Enter inapanga · Del inaondoa · Esc kutoka"
+mando = "Kidhibiti: D-pad kusogea · ✕ inapanga · shikilia ○ kutoka"
+raton = "Kipanya: kubofya kunapanga · kubofya kulia kunaondoa"
