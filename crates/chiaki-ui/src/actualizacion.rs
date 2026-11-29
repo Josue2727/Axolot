@@ -63,7 +63,8 @@ async fn de_fondo<T: Send + 'static>(cx: &AsyncApp, f: impl FnOnce() -> T + Send
 /// hay una versión nueva (y después, cada tanto). En las pruebas no hace nada; con
 /// `AXOLOT_SIN_ACTUALIZAR`, no busca.
 pub(crate) fn al_abrir(shell: &mut AppShell, cx: &mut Context<AppShell>) {
-    if cfg!(test) {
+    // Extra: tampoco en las capturas de diseño (datos inventados).
+    if cfg!(test) || crate::captura_ui::pedido().is_some() {
         return;
     }
     if let Some(si) = actualizar::tomar_eleccion_del_instalador() {

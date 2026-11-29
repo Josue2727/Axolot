@@ -41,6 +41,9 @@ use std::process::ExitCode;
 use chiaki_app::cli::{self, Args, Parsed};
 
 fn main() -> ExitCode {
+    // Extra: capturas de diseño (solo compilaciones de desarrollo): datos inventados en una
+    // carpeta temporal, antes de leer ningún ajuste (ver `chiaki_ui::captura_ui`).
+    chiaki_ui::captura_ui::preparar();
     // Extra: tiempos de arranque en el log (ver `chiaki_ui::arranque`).
     chiaki_ui::arranque::empezar();
     let argv: Vec<String> = std::env::args().skip(1).collect();
