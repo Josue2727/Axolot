@@ -5,9 +5,10 @@
 //! último que se supo. Cuando cambia (se conectó o se desconectó una), se redibuja. Con más de
 //! una, la elegida en «Agregar consola» (`plus/captura_dispositivo`) es la que se usa.
 //!
-//! Extra: también se recuerda qué hay detrás de cada una ([`Fuente`], en
-//! `plus/captura_consolas`): una PS3 por componentes o AV se muestra como «PS3» en Inicio. Lo
-//! guardado antes de esto no tiene esa clave y se lee como siempre: capturadora HDMI.
+//! Extra: también se recuerda qué consola hay detrás de cada una ([`Fuente`], en
+//! `plus/captura_consolas`, ver [`chiaki_settings::captura`]): se muestra con su nombre en
+//! Inicio y en Consolas, y el visor da los consejos que le tocan. Lo guardado antes de esto no
+//! tiene esa clave: la consola no se sabe y todo sigue como antes.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -17,70 +18,10 @@ use gpui::{AsyncApp, Context, WeakEntity};
 
 use crate::app::AppShell;
 use crate::components::{ToastData, ToastKind};
-use crate::lista_ini;
+pub use chiaki_settings::captura::{con_fuente, fuente_de, Fuente};
 
 /// Cada cuánto se vuelve a mirar.
 const VIGENCIA: Duration = Duration::from_secs(10);
-
-/// Extra: qué llega por la capturadora.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Fuente {
-    /// Lo de siempre: cualquier cosa por HDMI.
-    #[default]
-    Hdmi,
-    /// Una PS3 por cable de componentes o AV (por HDMI no se puede: ver `docs/PS3.md`).
-    Ps3,
-}
-
-impl Fuente {
-    /// Cómo se guarda (`""` para la de siempre, que no se guarda).
-    pub fn id(self) -> &'static str {
-        match self {
-            Fuente::Hdmi => "",
-            Fuente::Ps3 => "ps3",
-        }
-    }
-
-    /// Lo guardado; lo que no se entiende (de una versión más nueva, por ejemplo) es HDMI.
-    pub fn de(id: &str) -> Fuente {
-        match id.trim() {
-            "ps3" => Fuente::Ps3,
-            _ => Fuente::Hdmi,
-        }
-    }
-}
-
-/// La fuente de `dispositivo` según `plus/captura_consolas` (sin la clave, o sin ese
-/// dispositivo en la lista, HDMI).
-pub fn fuente_de(guardado: &str, dispositivo: &str) -> Fuente {
-    let dispositivo = dispositivo.trim();
-    lista_ini::leer(guardado)
-        .into_iter()
-        .find_map(|c| match c.as_slice() {
-            [nombre, fuente, ..] if nombre.trim().eq_ignore_ascii_case(dispositivo) => {
-                Some(Fuente::de(fuente))
-            }
-            _ => None,
-        })
-        .unwrap_or_default()
-}
-
-/// `plus/captura_consolas` con `dispositivo` como `fuente` (HDMI lo saca de la lista). Lo que
-/// no se entiende se deja como estaba, por si es de una versión más nueva.
-pub fn con_fuente(guardado: &str, dispositivo: &str, fuente: Fuente) -> String {
-    let dispositivo = dispositivo.trim();
-    let mut lista: Vec<Vec<String>> = lista_ini::leer(guardado)
-        .into_iter()
-        .filter(|c| {
-            c.first()
-                .is_none_or(|n| !n.trim().eq_ignore_ascii_case(dispositivo))
-        })
-        .collect();
-    if fuente != Fuente::Hdmi && !dispositivo.is_empty() {
-        lista.push(vec![dispositivo.to_owned(), fuente.id().to_owned()]);
-    }
-    lista_ini::escribir(lista)
-}
 
 struct Estado {
     /// Los nombres de las capturadoras conectadas.
@@ -154,7 +95,7 @@ pub(crate) fn preferir(
     cx.notify();
 }
 
-/// Extra: como [`preferir`], y además qué llega por ella (HDMI o una PS3).
+/// Extra: como [`preferir`], y además qué consola llega por ella.
 pub(crate) fn preferir_con_fuente(
     settings: &Arc<Mutex<chiaki_settings::Settings>>,
     nombre: &str,
@@ -255,42 +196,5 @@ mod tests {
         // La preferida no está: la primera.
         assert_eq!(elegir(&todas, "Vieja").as_deref(), Some("USB Video"));
         assert_eq!(elegir(&[], "Otra"), None);
-    }
-
-    /// Lo guardado antes de la PS3 (sin `plus/captura_consolas`) sigue siendo una capturadora
-    /// HDMI, y lo que no se entiende también.
-    #[test]
-    fn sin_la_clave_es_hdmi_como_antes() {
-        assert_eq!(fuente_de("", "USB3.0 Capture"), Fuente::Hdmi);
-        assert_eq!(fuente_de("basura", "USB3.0 Capture"), Fuente::Hdmi);
-        // De una versión más nueva: una fuente que esta no conoce.
-        let futuro = lista_ini::escribir([["USB3.0 Capture", "ps2"]]);
-        assert_eq!(fuente_de(&futuro, "USB3.0 Capture"), Fuente::Hdmi);
-        assert_eq!(Fuente::de(""), Fuente::Hdmi);
-        assert_eq!(Fuente::default(), Fuente::Hdmi);
-    }
-
-    #[test]
-    fn la_ps3_queda_en_su_capturadora() {
-        let g = con_fuente("", "USB3.0 Capture", Fuente::Ps3);
-        assert!(!g.contains([',', ';', ' ']), "{g}");
-        assert_eq!(fuente_de(&g, "usb3.0 capture"), Fuente::Ps3);
-        // La otra capturadora sigue siendo HDMI.
-        assert_eq!(fuente_de(&g, "Cam Link 4K"), Fuente::Hdmi);
-        // Sin repetir, y HDMI la saca de la lista.
-        let g = con_fuente(&g, "USB3.0 Capture", Fuente::Ps3);
-        assert_eq!(lista_ini::leer(&g).len(), 1);
-        let g = con_fuente(&g, "USB3.0 Capture", Fuente::Hdmi);
-        assert_eq!(g, "");
-        // Lo de otras capturadoras (y lo de versiones más nuevas) se respeta.
-        let futuro = lista_ini::escribir([["Otra", "ps2"]]);
-        let g = con_fuente(&futuro, "USB3.0 Capture", Fuente::Ps3);
-        assert_eq!(fuente_de(&g, "USB3.0 Capture"), Fuente::Ps3);
-        assert_eq!(lista_ini::leer(&g)[0], ["Otra", "ps2"]);
-        // Sin nombre no se guarda nada.
-        assert_eq!(con_fuente("", "  ", Fuente::Ps3), "");
-        for f in [Fuente::Hdmi, Fuente::Ps3] {
-            assert_eq!(Fuente::de(f.id()), f);
-        }
     }
 }

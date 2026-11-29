@@ -41,8 +41,8 @@ pub mod consola;
 mod dispositivos;
 pub mod fondos;
 pub mod icons;
-// Extra: listas cortas en un valor del INI.
-mod lista_ini;
+// Extra: listas cortas en un valor del INI (viven en chiaki-settings: las usa también el visor).
+pub(crate) use chiaki_settings::lista_ini;
 // Extra: el ajolote en SVG con los colores del tema.
 pub mod mascota;
 // Extra: un cuadro de cada clip para Inicio (miniaturas y portada).

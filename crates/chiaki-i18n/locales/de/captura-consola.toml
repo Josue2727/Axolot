@@ -1,0 +1,12 @@
+# Axolot: welche Konsole an der HDMI-Capture-Karte hängt („Hinzufügen“ → Capture-Karte → „Deine Konsole“).
+# Deutsch. Lass die {Platzhalter} so, wie sie sind.
+
+[captura_consola]
+titulo = "Welche Konsole hängt an der Capture-Karte?"
+porque = "So erscheint sie mit ihrem Namen unter „Start“ und „Konsolen“, und die Ansicht der Capture-Karte gibt dir die passenden Tipps (HDCP, Kabel). Ist es eine PS3? Geh zurück und wähle „PS3“."
+ps5 = "Per HDMI. HDCP muss in ihren Einstellungen aus sein: Wir zeigen dir, wie"
+ps4 = "Per HDMI. HDCP muss in ihren Einstellungen aus sein: Wir zeigen dir, wie"
+xbox = "One oder Series, per HDMI"
+switch = "In ihrer Station, per HDMI"
+otra = "Andere Konsole"
+otra_desc = "Retro, ein PC oder alles andere, was an der Capture-Karte ankommt"

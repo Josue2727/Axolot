@@ -23,6 +23,10 @@
 pub mod app_paths;
 pub mod hosts;
 pub mod ini;
+// Extra (Axolot): listas cortas en un valor del INI.
+pub mod lista_ini;
+// Extra (Axolot): qué consola hay detrás de cada capturadora.
+pub mod captura;
 pub mod psn;
 // Extra (Axolot): los secretos de los ajustes cifrados en el disco.
 pub mod secretos;
