@@ -1,5 +1,5 @@
 # Axolot：「主机」页面和注册向导。
-# 简体中文：「手柄」「主机」「采集卡」「片段」「遥控游玩」。保留 {占位符} 原样。
+# 简体中文：「手柄」「主机」「采集卡」「片段」「远程游玩」。保留 {占位符} 原样。
 
 [consoles]
 title = "主机"
@@ -11,7 +11,7 @@ filter_psn = "PSN"
 register = "注册主机"
 empty_title = "这里没有主机"
 empty_all = "注册一台主机，或通过 IP 添加。\n主机搜索会在后台持续进行。"
-empty_psn = "未找到 PSN 远程主机。\n请在「设置 › PSN 与网络」中登录：你 PSN 账号下的主机会显示在这里。"
+empty_psn = "未找到 PSN 远程主机。\n请在「设置 › 账号」中登录：你 PSN 账号下的主机会显示在这里。"
 empty_filter = "没有符合此筛选条件的主机。"
 manual_title = "通过 IP 添加"
 manual_desc = "使用 IP 地址直接连接。"
@@ -49,8 +49,8 @@ account_id_placeholder = "例如 eVr/5uFEAHE="
 account_id_invalid = "账号 ID 必须正好是 8 字节的 Base64。"
 psn_login = "登录 PSN"
 psn_login_hint = "打开 PlayStation 登录窗口，并自动填写账号 ID。"
-pin = "遥控游玩 PIN 码"
-pin_hint = "显示在主机上：设置 → 系统 → 遥控游玩 → 关联设备。"
+pin = "远程游玩 PIN 码"
+pin_hint = "显示在主机上：设定 → 系统 → 远程游玩 → 关联设备。"
 pin_invalid = "PIN 码固定为 8 位数字。"
 console_pin = "主机登录 PIN 码（可选）"
 console_pin_hint = "用户账号的 4 位登录 PIN 码，会保存下来供以后串流使用。"

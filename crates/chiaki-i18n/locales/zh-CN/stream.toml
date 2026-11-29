@@ -1,5 +1,5 @@
 # Axolot：串流画面（连接、HUD、串流面板、对话框）和会话消息。
-# 简体中文：「手柄」「主机」「采集卡」「片段」「遥控游玩」。保留 {占位符} 原样。
+# 简体中文：「手柄」「主机」「采集卡」「片段」「远程游玩」。保留 {占位符} 原样。
 
 [stream]
 no_video = "无视频信号"
@@ -11,7 +11,7 @@ console_fallback = "主机"
 console_registered = "主机已注册"
 ended = "串流已结束"
 wifi_drops_title = "Wi-Fi/网络丢包"
-wifi_drops_body = "网络上丢失了大量帧，串流可能会卡顿。（阈值：设置 → 音频与延迟）"
+wifi_drops_body = "网络上丢失了大量帧，串流可能会卡顿。（阈值：设置 → 音频）"
 capture_hint = "Select + LB 是采集卡模式下的截图键。在这里请用 PS5 的 Select + Y（「创建」按钮）"
 
 [stream.station]
@@ -117,11 +117,11 @@ spawn_failed = "无法启动无窗口摄像头：{error}"
 
 [session]
 vsr_unavailable = "VSR 不可用"
-vsr_no_sdk = "未找到 VFX SDK（设置 → 视频）。本次会话不进行放大。"
+vsr_no_sdk = "未找到 VFX SDK（设置 → 画面）。本次会话不进行放大。"
 vsr_no_driver = "没有 NVIDIA 驱动（nvcuda.dll）：VSR 需要 GeForce RTX 显卡。本次会话不进行放大。"
 vcam_unavailable = "虚拟摄像头不可用"
 hdr_unavailable = "HDR 不可用"
-hdr_needs_gpu = "主机的 HDR 需要通过 GPU 输出视频（设置 → 视频 → 视频输出）。本次会话以 SDR 继续。"
+hdr_needs_gpu = "主机的 HDR 需要通过 GPU 输出视频（设置 → 画面 → 视频输出）。本次会话以 SDR 继续。"
 regist_started = "正在向 {host} 注册（目标 {target}，广播：{broadcast}）"
 regist_canceled = "注册已取消"
 regist_failed = "注册失败：请检查 PIN 码（详情见日志文件）"

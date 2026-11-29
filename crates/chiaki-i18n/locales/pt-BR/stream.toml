@@ -11,7 +11,7 @@ console_fallback = "Console"
 console_registered = "Console registrado"
 ended = "Transmissão encerrada"
 wifi_drops_title = "Quedas no Wi-Fi/rede"
-wifi_drops_body = "Muitos quadros estão se perdendo na rede, então a transmissão pode travar. (Limite: Configurações → Áudio e latência)"
+wifi_drops_body = "Muitos quadros estão se perdendo na rede, então a transmissão pode travar. (Limite: Configurações → Áudio)"
 capture_hint = "Select + LB tira capturas de tela com a placa de captura. Aqui, use Select + Y (Criar) do PS5"
 
 [stream.station]
@@ -117,11 +117,11 @@ spawn_failed = "Não foi possível iniciar a câmera sem janela: {error}"
 
 [session]
 vsr_unavailable = "VSR indisponível"
-vsr_no_sdk = "VFX SDK não encontrado (Configurações → Vídeo). A sessão roda sem ampliação."
+vsr_no_sdk = "VFX SDK não encontrado (Configurações → Imagem). A sessão roda sem ampliação."
 vsr_no_driver = "Sem driver NVIDIA (nvcuda.dll): o VSR precisa de uma placa de vídeo GeForce RTX. A sessão roda sem ampliação."
 vcam_unavailable = "Câmera virtual indisponível"
 hdr_unavailable = "HDR indisponível"
-hdr_needs_gpu = "O HDR do console precisa do vídeo pela GPU (Configurações → Vídeo → Saída de vídeo). A sessão continua em SDR."
+hdr_needs_gpu = "O HDR do console precisa do vídeo pela GPU (Configurações → Imagem → Saída de vídeo). A sessão continua em SDR."
 regist_started = "Registrando em {host} (destino {target}, broadcast: {broadcast})"
 regist_canceled = "Registro cancelado"
 regist_failed = "Falha no registro: confira o PIN (detalhes no arquivo de log)"

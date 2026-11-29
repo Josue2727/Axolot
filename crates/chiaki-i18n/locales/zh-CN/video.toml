@@ -1,5 +1,5 @@
 # Axolot：「设置」中的「视频」页面（窗口、渲染、NVIDIA VSR、叠加层、虚拟摄像头、显示）。
-# 简体中文：「手柄」「主机」「采集卡」「片段」「遥控游玩」。保留 {占位符} 原样。
+# 简体中文：「手柄」「主机」「采集卡」「片段」「远程游玩」。保留 {占位符} 原样。
 
 [settings.video]
 auto = "自动"
@@ -247,4 +247,4 @@ section_ft_color_mapping = "微调：色彩映射"
 section_ft_tone_mapping = "微调：色调映射"
 autostart_session = "随会话启动（无窗口摄像头）"
 autostart_session_desc = "将带 --virtualcam 的应用加入桌面的自动启动（摄像头 + 音频，无窗口）。下次登录时生效；要立即启动，请使用下方的操作"
-linux_enhance_note = "在 Linux 上，RTX Video 和 AMD 驱动的放大功能不可用。锐化、鲜艳度、亮度、对比度和伽马在“附加功能 → 画面与性能”中"
+linux_enhance_note = "在 Linux 上，RTX Video 和 AMD 驱动的放大功能不可用。锐化、鲜艳度、亮度、对比度和伽马在“设置 → 画面 → 画面与性能”中"

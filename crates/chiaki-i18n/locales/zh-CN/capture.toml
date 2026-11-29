@@ -1,5 +1,5 @@
 # 采集卡查看器（axolot --capturadora）：快捷菜单、提示和统计信息。
-# 简体中文：「手柄」「主机」「采集卡」「片段」「遥控游玩」。保留 {占位符} 原样。
+# 简体中文：「手柄」「主机」「采集卡」「片段」「远程游玩」。保留 {占位符} 原样。
 
 [capture.menu]
 titulo = "快捷菜单"
@@ -101,7 +101,7 @@ grabaciones_error = "无法打开 {carpeta}"
 streamer_activado = "主播模式：如果信号中断，Discord 和录像会显示「马上回来」。菜单和提示只有你能看到"
 streamer_desactivado = "主播模式已关闭"
 mando_prueba = "测试模式下不使用手柄"
-mando_activar = "请在 Axolot 中开启：设置 → 附加功能 → 手柄（Xbox / 8BitDo）→「采集卡模式下使用电脑手柄」"
+mando_activar = "请在 Axolot 中开启：设置 → 手柄 → 手柄（Xbox / 8BitDo）→「采集卡模式下使用电脑手柄」"
 audio_silenciado = "音频已静音（M）"
 audio_activado = "音频已开启（M）"
 sin_imagen = "没有可截取的{consola}画面"
@@ -142,9 +142,9 @@ encender_xbox = "请用手柄上的 Xbox 按钮开启主机，并检查 HDMI 线
 encender_switch = "请把主机放进底座，并检查底座的 HDMI 线"
 encender_otra = "请开启主机，并检查连接采集卡的线"
 # 画面全黑：按主机给出 HDCP 提示（不知道是哪台时，给 PS5 和 PS4 的）。
-hdcp = "画面全黑？如果是 PS5：设置 → 系统 → HDMI → 关闭「启用 HDCP」（PS4 在 设置 → 系统 中）"
-hdcp_ps5 = "画面全黑？在 PS5 上：设置 → 系统 → HDMI → 关闭「启用 HDCP」"
-hdcp_ps4 = "画面全黑？在 PS4 上：设置 → 系统 → 关闭「启用 HDCP」"
+hdcp = "画面全黑？如果是 PS5：设定 → 系统 → HDMI → 关闭「启用 HDCP」（PS4 在 设定 → 系统 中）"
+hdcp_ps5 = "画面全黑？在 PS5 上：设定 → 系统 → HDMI → 关闭「启用 HDCP」"
+hdcp_ps4 = "画面全黑？在 PS4 上：设定 → 系统 → 关闭「启动HDCP」"
 hdcp_ps3 = "画面全黑？PS3 无法关闭 HDMI 的 HDCP：请改用色差线或 AV 线连接"
 hdcp_otra = "画面全黑？请确认主机已开启、线已插好。影视类应用通常会阻止采集"
 
@@ -193,7 +193,7 @@ no_abre = "无法打开：{error}"
 audio = "音频：{nombre}"
 sin_audio = "音频：找不到它的音频输入"
 
-# 通过遥控游玩将电脑手柄连接到 PS5（无视频）。
+# 通过远程游玩将电脑手柄连接到 PS5（无视频）。
 [capture.mando]
 conectando = "正在将手柄连接到 PS5…"
 conectado = "手柄已连接到 PS5：现在可以开始玩了"
@@ -205,16 +205,16 @@ encendiendo = "正在开启 PS5…"
 clave_no_valida = "无法开启 PS5：注册密钥无效"
 no_enciende = "无法开启 PS5（{error}）"
 encendido_tarde = "PS5 未能完成开机：请按任意按钮重试"
-no_prepara = "无法为手柄准备遥控游玩（{error}）"
+no_prepara = "无法为手柄准备远程游玩（{error}）"
 no_conecta = "无法将手柄连接到 PS5（{error}）"
-en_uso = "PS5 已在其他设备上打开了遥控游玩：请将其关闭后按任意按钮"
-rechazado = "PS5 拒绝了手柄：请在 PS5 上开启遥控游玩（设置 → 系统 → 遥控游玩）"
+en_uso = "PS5 已在其他设备上打开了远程游玩：请将其关闭后按任意按钮"
+rechazado = "PS5 拒绝了手柄：请在 PS5 上开启远程游玩（设定 → 系统 → 远程游玩）"
 cerro = "PS5 关闭了手柄连接（主机已关机、进入待机模式，或在 PS5 上切换了手柄）：请按任意按钮重新连接"
 desconecto = "PS5 断开了手柄：请按任意按钮重新连接"
-login = "PS5 不接受该手柄（{detalle}）。请确保没有打开其他遥控游玩（手机、PS-WRAP），且 PS5 不在选择用户界面。请按任意按钮重试"
+login = "PS5 不接受该手柄（{detalle}）。请确保没有打开其他远程游玩（手机、PS-WRAP），且 PS5 不在选择用户界面。请按任意按钮重试"
 corte = "手柄连接中断（{razon}）。请按任意按钮重新连接"
 corte_detalle = "手柄连接中断（{razon}）：{detalle}。请按任意按钮重新连接"
 
 [capture.linux]
 pie = "↑↓ 选择 · ←→ 调整 · Enter 确定 · Esc 关闭 · Tab：菜单"
-ayuda = "Tab：菜单 · F9 剪辑 · F2 颜色 · F4 统计 · F5 锐化 · F11 全屏 · M 静音 · + − 音量 · Ctrl+Q 退出"
+ayuda = "Tab：菜单 · F9 片段 · F2 颜色 · F4 统计 · F5 锐化 · F11 全屏 · M 静音 · + − 音量 · Ctrl+Q 退出"

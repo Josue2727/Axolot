@@ -11,7 +11,7 @@ console_fallback = "Console"
 console_registered = "Console registered"
 ended = "Stream ended"
 wifi_drops_title = "Wi-Fi/network drops"
-wifi_drops_body = "Lots of frames are being lost on the network, so the stream may stutter. (Threshold: Settings → Audio & Latency)"
+wifi_drops_body = "Lots of frames are being lost on the network, so the stream may stutter. (Threshold: Settings → Audio)"
 capture_hint = "Select + LB takes screenshots with the capture card. Here, use the PS5's Select + Y (Create)"
 
 [stream.station]
@@ -117,11 +117,11 @@ spawn_failed = "Couldn't start the windowless camera: {error}"
 
 [session]
 vsr_unavailable = "VSR unavailable"
-vsr_no_sdk = "VFX SDK not found (Settings → Video). The session runs without upscaling."
+vsr_no_sdk = "VFX SDK not found (Settings → Picture). The session runs without upscaling."
 vsr_no_driver = "No NVIDIA driver (nvcuda.dll): VSR needs a GeForce RTX graphics card. The session runs without upscaling."
 vcam_unavailable = "Virtual camera unavailable"
 hdr_unavailable = "HDR unavailable"
-hdr_needs_gpu = "The console's HDR needs the GPU video path (Settings → Video → Video output). The session runs in SDR."
+hdr_needs_gpu = "The console's HDR needs the GPU video path (Settings → Picture → Video output). The session runs in SDR."
 regist_started = "Registering with {host} (target {target}, broadcast: {broadcast})"
 regist_canceled = "Registration canceled"
 regist_failed = "Registration failed: check the PIN (details in the log file)"

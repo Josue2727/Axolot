@@ -11,7 +11,7 @@ console_fallback = "本体"
 console_registered = "本体を登録しました"
 ended = "ストリーミングが終了しました"
 wifi_drops_title = "Wi-Fi／ネットワークの途切れ"
-wifi_drops_body = "ネットワーク上で多くのフレームが失われているため、映像がカクつくことがあります。（しきい値：設定 → オーディオと遅延）"
+wifi_drops_body = "ネットワーク上で多くのフレームが失われているため、映像がカクつくことがあります。（しきい値：設定 → 音声）"
 capture_hint = "キャプチャーボードではSelect + LBでスクリーンショットを撮ります。ここではPS5のSelect + Y（クリエイト）を使ってください"
 
 [stream.station]
@@ -117,11 +117,11 @@ spawn_failed = "ウィンドウなしカメラを開始できませんでした�
 
 [session]
 vsr_unavailable = "VSRを使用できません"
-vsr_no_sdk = "VFX SDKが見つかりません（設定 → ビデオ）。アップスケーリングなしでセッションを続けます。"
+vsr_no_sdk = "VFX SDKが見つかりません（設定 → 映像）。アップスケーリングなしでセッションを続けます。"
 vsr_no_driver = "NVIDIAドライバーがありません（nvcuda.dll）：VSRにはGeForce RTXグラフィックカードが必要です。アップスケーリングなしでセッションを続けます。"
 vcam_unavailable = "仮想カメラを使用できません"
 hdr_unavailable = "HDR は使えません"
-hdr_needs_gpu = "本体の HDR には GPU での映像出力が必要です（設定 → ビデオ → 映像出力）。セッションは SDR で続きます。"
+hdr_needs_gpu = "本体の HDR には GPU での映像出力が必要です（設定 → 映像 → 映像出力）。セッションは SDR で続きます。"
 regist_started = "{host}に登録しています（対象：{target}、ブロードキャスト：{broadcast}）"
 regist_canceled = "登録をキャンセルしました"
 regist_failed = "登録に失敗しました：PINを確認してください（詳細はログファイルにあります）"

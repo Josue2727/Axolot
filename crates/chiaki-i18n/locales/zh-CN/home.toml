@@ -1,5 +1,5 @@
 # Axolot：主页（主机卡片、快捷操作、连接与唤醒）。
-# 简体中文：「手柄」「主机」「采集卡」「片段」「遥控游玩」。保留 {占位符} 原样。
+# 简体中文：「手柄」「主机」「采集卡」「片段」「远程游玩」。保留 {占位符} 原样。
 
 [home]
 title = "主页"
@@ -16,14 +16,14 @@ your_console = "你的主机"
 quick_actions = "快捷操作"
 qa_capture = "通过采集卡游玩"
 qa_capture_desc = "低延迟 HDMI 画面查看器\n支持片段和直播。"
-qa_psn = "设置 PSN 遥控游玩"
+qa_psn = "设置 PSN 远程游玩"
 qa_psn_desc = "登录 PSN，随时随地\n畅玩你的 PS5。"
 footer_hint = "Enter：连接 · 右键：主机操作"
 hero_good = "连接良好"
 hero_standby = "待机中：连接即可唤醒"
 hero_offline = "离线：网络上无响应"
 hero_unregistered = "未注册到此账号"
-remote_play_off = "遥控游玩已关闭"
+remote_play_off = "远程游玩已关闭"
 
 # 补充：重新设计的主页
 qa_clips = "片段"
@@ -94,16 +94,16 @@ language_desc = "一分钟就能设置好。首先，选择你的语言："
 theme_title = "选择你的外观"
 theme_desc = "颜色和主页背景会随你的选择即时变化。"
 play_title = "你想怎么玩？"
-play_desc = "Axolot 可以通过遥控游玩串流你的 PS5，也可以几乎零延迟地显示采集卡画面。两种方式都能用。"
+play_desc = "Axolot 可以通过远程游玩串流你的 PS5，也可以几乎零延迟地显示采集卡画面。两种方式都能用。"
 clips_title = "要保存你的反应吗？"
 clips_desc = "玩游戏时你大笑或大喊，可以自动保存一个片段。由你电脑上的声音模型识别；音频不会被录下或发送。"
 clips_yes = "是，在我大笑或大喊时保存片段"
 clips_no = "否，只保存我要求的片段"
-clips_note = "使用默认麦克风，片段需要 OBS。第一次会下载声音模型（7.5 MB）。可随时在「设置 › 剪辑和 OBS」中更改。"
+clips_note = "使用默认麦克风，片段需要 OBS。第一次会下载声音模型（7.5 MB）。可随时在「设置 › 片段和 OBS」中更改。"
 summary_reactions_on = "大笑或大喊时自动保存片段"
 summary_reactions_off = "只在你要求时保存片段"
 done_title = "一切就绪！"
-done_desc = "你可以随时在「设置 › 附加功能」中更改这些选项。"
+done_desc = "你可以随时在「设置」中更改这些选项。"
 summary_language = "语言：{name}"
 summary_theme = "外观：{name}"
 summary_open = "Axolot 打开时：{name}"

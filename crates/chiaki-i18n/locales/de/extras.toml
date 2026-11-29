@@ -1,4 +1,4 @@
-# Axolot: die Seite Extras in den Einstellungen und die Meldungen zu Aufnahme, Clips, OBS und Discord.
+# Axolot: die Einstellungen der früheren Seite Extras (jetzt in den Tabs der Einstellungen) und die Meldungen zu Aufnahme, Clips, OBS und Discord.
 # Deutsch: duzen, „Controller“, „Konsole“, „Capture-Karte“, Strg/Umschalt. Lass die {Platzhalter} unverändert.
 
 [plus.recording]
@@ -86,7 +86,7 @@ audio_dropouts = "{n} Audioaussetzer"
 summary = "Sitzung: {duration} · Ø {mbps} Mbit/s · {lost}{audio}"
 tip_heavy_loss = "Viele Verluste: Verbinde PS5 und Computer per Kabel oder senk die Bitrate in den Einstellungen"
 tip_some_loss = "Einige Verluste: Achte darauf, dass beim Spielen nichts anderes das Netzwerk nutzt"
-tip_audio = "Audioaussetzer: Erhöh den Audiopuffer unter Einstellungen → Audio & Latenz"
+tip_audio = "Audioaussetzer: Erhöh den Audiopuffer unter Einstellungen → Audio"
 
 [plus.markers]
 low_disk = "Wenig Speicherplatz für die Aufnahme: noch {gb} GB frei (etwa {min} Min. Gameplay)"
@@ -268,7 +268,7 @@ xbox_consoles_title = "Deine Xbox-Konsolen"
 xbox_play = "Auf deiner Xbox spielen"
 xbox_play_desc = "Öffnet den Stream mit deiner ersten Xbox. Ist sie nicht eingeschaltet, versucht Axolot zuerst, sie einzuschalten. Die Konsole muss im selben Netzwerk wie dieser PC sein"
 xbox_play_button = "Spielen"
-xbox_no_consoles = "Keine Konsolen mit Remote Play. Auf der Xbox: Einstellungen → Geräte & Verbindungen → Remotefunktionen → Remotefunktionen aktivieren, mit dem Energiemodus „Ruhezustand“"
+xbox_no_consoles = "Keine Konsolen mit Remote Play. Auf der Xbox: Einstellungen → Geräte und Verbindungen → Remotefeatures → Remotefeatures aktivieren, mit dem Energiemodus „Ruhemodus“"
 xbox_state_on = "An"
 xbox_state_standby = "Ruhezustand (aufweckbar)"
 xbox_state_off = "Aus"

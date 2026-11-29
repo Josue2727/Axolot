@@ -1,4 +1,4 @@
-# Axolot: a página Extras das Configurações e os avisos de gravação, clipes, OBS e Discord.
+# Axolot: as opções da antiga página Extras (agora nas abas das Configurações) e os avisos de gravação, clipes, OBS e Discord.
 # Português do Brasil: você, “controle”, “tela”, “placa de captura”. Deixe os {marcadores} como estão.
 
 [plus.recording]
@@ -86,7 +86,7 @@ audio_dropouts = "{n} falhas de áudio"
 summary = "Sessão de {duration} · média de {mbps} Mbps · {lost}{audio}"
 tip_heavy_loss = "Muitas perdas: conecte o PS5 e o computador por cabo, ou diminua a taxa de bits nas Configurações"
 tip_some_loss = "Algumas perdas: veja se nada mais está usando a rede enquanto você joga"
-tip_audio = "Falhas de áudio: aumente o buffer de áudio em Configurações → Áudio e latência"
+tip_audio = "Falhas de áudio: aumente o buffer de áudio em Configurações → Áudio"
 
 [plus.markers]
 low_disk = "Pouco espaço em disco para gravar: restam {gb} GB (cerca de {min} min de jogo)"
