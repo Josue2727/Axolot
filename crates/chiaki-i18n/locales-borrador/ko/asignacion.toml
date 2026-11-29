@@ -1,0 +1,108 @@
+# Axolot — 한국어 (ko). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "컨트롤 설정…"
+abrir_desc = "컨트롤러나 키보드의 모든 버튼, 스틱, 트리거를 실시간 화면과 프로필로 지정합니다"
+abrir_boton = "열기"
+titulo = "컨트롤 설정"
+subtitulo = "그림의 부분을 클릭하거나 행을 고른 다음, 사용할 입력을 누르세요. 변경 사항은 바로 저장됩니다."
+cerrar = "닫기"
+dispositivo = "기기"
+teclado = "키보드"
+mando_sin_nombre = "컨트롤러"
+sin_mandos = "연결된 컨트롤러가 없습니다. 설정하려면 컨트롤러를 연결하세요."
+desconectado = "컨트롤러 연결이 끊겼습니다: 지금은 키보드를 표시합니다."
+esperando = "기다리는 중…"
+sin_asignar = "지정 안 됨"
+cancelar = "취소"
+error_guardar = "지정을 저장하지 못했습니다."
+restablecer_pregunta = "이 기기의 기본 지정으로 되돌릴까요?"
+restablecido = "기본 지정"
+restablecer_mandos_desc = "모든 컨트롤러의 사용자 지정을 지웁니다(키보드는 그대로)"
+restablecer_mandos_hecho = "컨트롤러 지정을 초기화했습니다"
+segundo_plano_desc = "창이 다른 창 뒤에 있어도 컨트롤러 입력을 콘솔로 계속 보냅니다"
+por_posicion_desc = "얼굴 버튼이 적힌 글자가 아니라 위치를 따릅니다(아래 = ✕). A가 오른쪽에 있는 컨트롤러에서만 의미가 있습니다"
+vibrar = "진동 테스트"
+vibrando = "진동 중…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "프로필"
+ninguno = "프로필 없음"
+nuevo = "새로 만들기"
+guardar = "저장"
+borrar = "삭제"
+restablecer = "초기화"
+modificado = "프로필에 저장하지 않은 변경 사항이 있습니다"
+sugerido = "프로필"
+nombre_titulo = "프로필 이름"
+nombre_ayuda = "이름을 입력하고 Enter를 누르세요. 컨트롤러에서는 ✕를 누르면 추천 이름으로 저장됩니다."
+error_vacio = "이름을 입력하세요."
+error_largo = "이름이 너무 깁니다(최대 {n}자)."
+error_caracteres = "이름에는 줄바꿈이나 제어 문자를 넣을 수 없습니다."
+error_repetido = "같은 이름의 프로필이 이미 있습니다."
+guardado = "프로필을 저장했습니다"
+creado = "프로필 “{nombre}”을(를) 만들었습니다"
+borrado = "프로필을 삭제했습니다"
+cargado = "프로필 “{nombre}”을(를) 불러왔습니다"
+borrar_pregunta = "프로필 “{nombre}”을(를) 삭제할까요? 현재 지정은 그대로 유지됩니다."
+
+[asignacion.grupo]
+botones = "버튼"
+cruceta = "방향 버튼"
+palancas = "스틱"
+gatillos = "트리거와 범퍼"
+sistema = "시스템"
+
+[asignacion.fuente]
+izq_arriba = "왼쪽 스틱 ↑"
+izq_abajo = "왼쪽 스틱 ↓"
+izq_izquierda = "왼쪽 스틱 ←"
+izq_derecha = "왼쪽 스틱 →"
+der_arriba = "오른쪽 스틱 ↑"
+der_abajo = "오른쪽 스틱 ↓"
+der_izquierda = "오른쪽 스틱 ←"
+der_derecha = "오른쪽 스틱 →"
+
+[asignacion.captura]
+titulo = "지정: {destino}"
+mando = "컨트롤러의 버튼을 누르거나 스틱 또는 트리거를 움직이세요."
+teclado = "키를 누르세요."
+palanca = "여기에 사용할 스틱을 움직이세요."
+soltar = "손을 떼면 {entrada}이(가) 지정됩니다."
+cuenta = "{n}초"
+cancelar_teclado = "Esc 또는 바깥 클릭: 취소."
+cancelar_mando = "컨트롤러에서 누르는 것이 무엇이든 지정됩니다. 취소하려면 Esc, 바깥 클릭, 또는 시간이 끝날 때까지 기다리세요."
+nada = "입력이 없어 아무것도 바뀌지 않았습니다."
+
+[asignacion.conflicto]
+titulo = "{entrada}은(는) 이미 사용 중입니다"
+texto = "지금 {otros}에서 사용 중입니다. {destino}에 사용할까요?"
+intercambiar = "맞바꾸기"
+intercambiar_ayuda = "맞바꾸기: {otros}이(가) {entrada}을(를) 받습니다."
+mover = "여기서만 사용"
+mover_ayuda = "여기서만 사용: {otros}은(는) 지정 안 됨이 됩니다."
+
+[asignacion.palancas]
+titulo = "스틱"
+izquierda = "왼쪽 스틱"
+derecha = "오른쪽 스틱"
+zona = "데드존"
+zona_general = "전체 ({n}%)"
+porcentaje = "{n}%"
+recorrido = "범위"
+invertir = "위아래 반전"
+ayuda = "데드존: 중심 주변에서 무시하는 영역입니다. 범위: 100% 미만이면 최댓값에 더 빨리 도달하고, 100%를 넘으면 더 부드러워집니다. Enter를 누르면 기본값으로 돌아갑니다."
+
+[asignacion.vivo]
+teclado = "키를 누르면 그 키가 내는 입력이 켜집니다."
+leyenda = "누르는 입력이 켜집니다. 스틱에서 회색은 실제 위치, 색은 콘솔이 받는 값, 표시된 영역은 데드존입니다."
+
+[asignacion.ayuda]
+teclado = "키보드: ↑ ↓ 또는 Tab으로 이동 · Enter 지정 · Del 지우기 · Esc 나가기"
+mando = "컨트롤러: 방향 버튼으로 이동 · ✕ 지정 · ○ 길게 눌러 나가기"
+raton = "마우스: 클릭으로 지정 · 오른쪽 클릭으로 지우기"

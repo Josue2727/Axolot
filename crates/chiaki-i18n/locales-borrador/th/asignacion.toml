@@ -1,0 +1,108 @@
+# Axolot — ไทย (th). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "ตั้งค่าการควบคุม…"
+abrir_desc = "กำหนดทุกปุ่ม ก้านอนาล็อก และทริกเกอร์ของคอนโทรลเลอร์หรือคีย์บอร์ด พร้อมภาพสดและโปรไฟล์"
+abrir_boton = "เปิด"
+titulo = "ตั้งค่าการควบคุม"
+subtitulo = "คลิกส่วนของภาพหรือเลือกแถว แล้วกดสิ่งที่ต้องการใช้ การเปลี่ยนแปลงจะบันทึกทันที"
+cerrar = "ปิด"
+dispositivo = "อุปกรณ์"
+teclado = "คีย์บอร์ด"
+mando_sin_nombre = "คอนโทรลเลอร์"
+sin_mandos = "ไม่มีคอนโทรลเลอร์เชื่อมต่ออยู่ เชื่อมต่อสักตัวเพื่อตั้งค่า"
+desconectado = "คอนโทรลเลอร์ถูกตัดการเชื่อมต่อ: ตอนนี้แสดงคีย์บอร์ดแทน"
+esperando = "กำลังรอ…"
+sin_asignar = "ยังไม่กำหนด"
+cancelar = "ยกเลิก"
+error_guardar = "บันทึกการกำหนดปุ่มไม่ได้"
+restablecer_pregunta = "กลับไปใช้การกำหนดปุ่มจากโรงงานของอุปกรณ์นี้ไหม"
+restablecido = "การกำหนดปุ่มจากโรงงาน"
+restablecer_mandos_desc = "ลบการกำหนดปุ่มที่ปรับเองของคอนโทรลเลอร์ทุกตัว (คีย์บอร์ดยังเหมือนเดิม)"
+restablecer_mandos_hecho = "รีเซ็ตการกำหนดปุ่มคอนโทรลเลอร์แล้ว"
+segundo_plano_desc = "ส่งคอนโทรลเลอร์ไปยังคอนโซลต่อไปแม้หน้าต่างจะอยู่หลังหน้าต่างอื่น"
+por_posicion_desc = "ปุ่มหน้าจะยึดตามตำแหน่ง (ล่าง = ✕) ไม่ใช่ตัวอักษรที่พิมพ์บนปุ่ม มีผลเฉพาะกับคอนโทรลเลอร์ที่ปุ่ม A อยู่ด้านขวา"
+vibrar = "ทดสอบการสั่น"
+vibrando = "กำลังสั่น…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "โปรไฟล์"
+ninguno = "ไม่มีโปรไฟล์"
+nuevo = "ใหม่"
+guardar = "บันทึก"
+borrar = "ลบ"
+restablecer = "รีเซ็ต"
+modificado = "โปรไฟล์มีการเปลี่ยนแปลงที่ยังไม่บันทึก"
+sugerido = "โปรไฟล์"
+nombre_titulo = "ชื่อโปรไฟล์"
+nombre_ayuda = "พิมพ์ชื่อแล้วกด Enter ถ้าใช้คอนโทรลเลอร์ กด ✕ เพื่อบันทึกด้วยชื่อที่แนะนำ"
+error_vacio = "พิมพ์ชื่อ"
+error_largo = "ชื่อยาวเกินไป (ไม่เกิน {n} ตัวอักษร)"
+error_caracteres = "ชื่อต้องไม่มีการขึ้นบรรทัดใหม่หรืออักขระควบคุม"
+error_repetido = "มีโปรไฟล์ชื่อนี้อยู่แล้ว"
+guardado = "บันทึกโปรไฟล์แล้ว"
+creado = "สร้างโปรไฟล์ “{nombre}” แล้ว"
+borrado = "ลบโปรไฟล์แล้ว"
+cargado = "โหลดโปรไฟล์ “{nombre}” แล้ว"
+borrar_pregunta = "ลบโปรไฟล์ “{nombre}” ไหม การกำหนดปุ่มปัจจุบันจะยังเหมือนเดิม"
+
+[asignacion.grupo]
+botones = "ปุ่ม"
+cruceta = "ปุ่มทิศทาง"
+palancas = "ก้านอนาล็อก"
+gatillos = "ทริกเกอร์และบัมเปอร์"
+sistema = "ระบบ"
+
+[asignacion.fuente]
+izq_arriba = "ก้านซ้าย ↑"
+izq_abajo = "ก้านซ้าย ↓"
+izq_izquierda = "ก้านซ้าย ←"
+izq_derecha = "ก้านซ้าย →"
+der_arriba = "ก้านขวา ↑"
+der_abajo = "ก้านขวา ↓"
+der_izquierda = "ก้านขวา ←"
+der_derecha = "ก้านขวา →"
+
+[asignacion.captura]
+titulo = "กำหนด: {destino}"
+mando = "กดปุ่ม หรือขยับก้านหรือทริกเกอร์บนคอนโทรลเลอร์"
+teclado = "กดปุ่มบนคีย์บอร์ด"
+palanca = "ขยับก้านที่ต้องการใช้ตรงนี้"
+soltar = "ปล่อยเพื่อกำหนด {entrada}"
+cuenta = "{n} วิ"
+cancelar_teclado = "Esc หรือคลิกข้างนอก: ยกเลิก"
+cancelar_mando = "อะไรก็ตามที่กดบนคอนโทรลเลอร์จะถูกกำหนด ถ้าจะยกเลิก: Esc คลิกข้างนอก หรือรอให้หมดเวลา"
+nada = "ไม่มีอะไรเข้ามา: ไม่มีอะไรเปลี่ยน"
+
+[asignacion.conflicto]
+titulo = "{entrada} ถูกใช้อยู่แล้ว"
+texto = "ตอนนี้ {otros} ใช้อยู่ จะใช้กับ {destino} ไหม"
+intercambiar = "สลับ"
+intercambiar_ayuda = "สลับ: {otros} จะได้ {entrada}"
+mover = "ใช้เฉพาะที่นี่"
+mover_ayuda = "ใช้เฉพาะที่นี่: {otros} จะไม่มีการกำหนด"
+
+[asignacion.palancas]
+titulo = "ก้านอนาล็อก"
+izquierda = "ก้านซ้าย"
+derecha = "ก้านขวา"
+zona = "เดดโซน"
+zona_general = "ทั่วไป ({n}%)"
+porcentaje = "{n}%"
+recorrido = "ระยะ"
+invertir = "กลับด้านขึ้นลง"
+ayuda = "เดดโซน: ส่วนรอบจุดกลางที่ไม่นับ ระยะ: ต่ำกว่า 100% จะถึงค่าสูงสุดเร็วขึ้น สูงกว่านั้นจะนุ่มขึ้น Enter กลับไปใช้ค่าปกติ"
+
+[asignacion.vivo]
+teclado = "เมื่อกดปุ่ม สิ่งที่ปุ่มนั้นส่งออกจะสว่างขึ้น"
+leyenda = "สิ่งที่คุณกดจะสว่างขึ้น บนก้าน: สีเทาคือตำแหน่งจริง สีคือสิ่งที่คอนโซลได้รับ พื้นที่ที่ทำเครื่องหมายคือเดดโซน"
+
+[asignacion.ayuda]
+teclado = "คีย์บอร์ด: ↑ ↓ หรือ Tab เพื่อเลื่อน · Enter กำหนด · Del ลบ · Esc ออก"
+mando = "คอนโทรลเลอร์: ปุ่มทิศทางเพื่อเลื่อน · ✕ กำหนด · กด ○ ค้างเพื่อออก"
+raton = "เมาส์: คลิกเพื่อกำหนด · คลิกขวาเพื่อลบ"
