@@ -132,10 +132,23 @@ pub fn page(
                     // Extra (Linux): la versión de Linux no dice «solo Windows».
                     .child(if cfg!(windows) { t!("info.credits") } else { t!("info.credits_linux") }),
             )
+            .child(
+                div()
+                    .text_size(px(theme::SIZE_CAPTION))
+                    .text_color(theme::text_secondary())
+                    // Extra: que nadie lo revenda (ver aviso_gratis).
+                    .child(aviso_gratis()),
+            )
             .into_any_element(),
     );
 
     page_scaffold(children)
+}
+
+/// Extra: «es gratis; descárgalo solo de la página oficial», con la página de las versiones.
+pub(crate) fn aviso_gratis() -> String {
+    let url = format!("https://github.com/{}/releases", chiaki_plus::actualizar::REPO);
+    t!("info.free_notice", url = url).to_string()
 }
 
 /// Kleine Label/Wert-Zeile (wie InfoRow im QML).
@@ -158,4 +171,19 @@ fn info_line(label: &str, value: &str) -> gpui::AnyElement {
                 .child(value.to_string()),
         )
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    /// El aviso de «es gratis» lleva la página de las versiones en todos los idiomas.
+    #[test]
+    fn el_aviso_gratis_lleva_la_pagina_oficial() {
+        for idioma in chiaki_i18n::idiomas() {
+            chiaki_i18n::usar(idioma.id);
+            let aviso = super::aviso_gratis();
+            assert!(!aviso.contains("{url}"), "{}: {aviso}", idioma.id);
+            assert!(aviso.contains("https://github.com/"), "{}: {aviso}", idioma.id);
+        }
+        chiaki_i18n::usar("en");
+    }
 }
