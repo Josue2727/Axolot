@@ -28,6 +28,7 @@ use str0m::channel::{ChannelConfig, ChannelData, ChannelId};
 use str0m::format::{Codec, FormatParams};
 use str0m::media::{Direction, Frequency, KeyframeRequestKind, MediaKind, MediaTime, Mid, Pt};
 use str0m::net::{Protocol, Receive};
+use str0m::stats::{MediaEgressStats, MediaIngressStats, PeerStats};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
 
 use crate::cuenta::{self, TokenStream};
@@ -43,6 +44,11 @@ const ESPERA_CONEXION: Duration = Duration::from_secs(20);
 const ESPERA_VIDEO: Duration = Duration::from_secs(20);
 /// Cada cuánto va al log un resumen del stream.
 const RESUMEN_CADA: Duration = Duration::from_secs(60);
+/// Cada cuánto va al log cómo anduvieron la red y el video (como «Network (last 10 s)» de la
+/// PS5); también es el intervalo de las estadísticas de str0m.
+const RED_CADA: Duration = Duration::from_secs(10);
+/// Un hueco entre cuadros más largo que esto ya se ve como un congelón.
+const CONGELON: Duration = Duration::from_millis(250);
 /// Sin paquetes de la consola durante este tiempo, el stream se da por cortado.
 const SIN_DATOS: Duration = Duration::from_secs(10);
 const MANTENER: Duration = Duration::from_secs(30);
@@ -246,6 +252,20 @@ pub struct Resumen {
     /// Lo que duró conectado.
     pub duracion: Duration,
     pub fin: Fin,
+    /// Huecos entre cuadros de más de 250 ms y el hueco más largo.
+    pub congelones: u64,
+    pub hueco_maximo: Duration,
+    /// Pérdida de paquetes de la consola (promedio y máximo de cada intervalo, de 0 a 1).
+    pub perdida_media: f32,
+    pub perdida_maxima: f32,
+    pub nacks: u64,
+    pub plis: u64,
+    /// Cuadros clave pedidos (al empezar o por un cuadro incompleto).
+    pub pedidos_clave: u64,
+    pub rtt_medio: Option<Duration>,
+    pub rtt_maximo: Option<Duration>,
+    /// Si la consola informó (RTCP) que recibe el micrófono: los paquetes que perdió.
+    pub microfono_perdidos: Option<u64>,
 }
 
 /// Abre una sesión con la consola `consola` (su `serverId`), conecta el WebRTC y entrega el
@@ -512,7 +532,9 @@ impl Par {
         let direccion = socket.local_addr().map_err(red)?;
         let local = Candidate::host(direccion, "udp").map_err(|e| Error::WebRtc(e.to_string()))?;
 
-        let mut config = RtcConfig::new().clear_codecs();
+        let mut config = RtcConfig::new()
+            .clear_codecs()
+            .set_stats_interval(Some(RED_CADA));
         let codecs = config.codec_config();
         codecs.add_config(
             111.into(),
@@ -802,6 +824,7 @@ impl Par {
         let mut buf = vec![0u8; 2000];
         let mut plazo = self.drenar(|rtc, ev| e.evento(rtc, ev, receptor))?;
         let mut proximo_resumen = Instant::now() + RESUMEN_CADA;
+        let mut proximo_red = Instant::now() + RED_CADA;
         loop {
             if opciones.parar.load(Ordering::Relaxed) {
                 e.fin.get_or_insert(Fin::Pedido);
@@ -856,6 +879,12 @@ impl Par {
                     e.resumen.microfono,
                     e.resumen.bytes / 1_000_000
                 );
+            }
+            if Instant::now() >= proximo_red {
+                proximo_red += RED_CADA;
+                if e.transmitiendo {
+                    e.red.informar(e.resumen.microfono > 0);
+                }
             }
             if opciones.cuadro_clave.swap(false, Ordering::Relaxed) {
                 e.pedir_clave(&mut self.rtc);
@@ -927,6 +956,9 @@ impl Par {
         if let Some(desde) = e.conectado {
             e.resumen.duracion = desde.elapsed();
         }
+        if e.transmitiendo {
+            e.red.terminar(&mut e.resumen);
+        }
         if e.vibrando_hasta.is_some() {
             receptor.vibrar(0, 0);
         }
@@ -982,6 +1014,7 @@ struct Estado {
     inicio: Instant,
     fin: Option<Fin>,
     resumen: Resumen,
+    red: Red,
 }
 
 impl Estado {
@@ -1011,6 +1044,7 @@ impl Estado {
             inicio: ahora,
             fin: None,
             resumen: Resumen::default(),
+            red: Red::nueva(ahora),
         }
     }
 
@@ -1067,6 +1101,7 @@ impl Estado {
                 if clave {
                     self.resumen.claves += 1;
                 }
+                self.red.cuadro(d.data.len(), clave);
                 if !d.contiguous {
                     self.pedir_clave(rtc);
                 }
@@ -1098,6 +1133,10 @@ impl Estado {
                 receptor.audio(&d.data);
             }
             Event::MediaAdded(m) => tracing::debug!("xbox: media {:?} {:?}", m.kind, m.direction),
+            Event::MediaIngressStats(s) if s.mid == self.video => self.red.video(&s),
+            // Lo único que sale es el micrófono.
+            Event::MediaEgressStats(s) => self.red.microfono(&s),
+            Event::PeerStats(s) => self.red.par(&s),
             _ => {}
         }
     }
@@ -1336,6 +1375,7 @@ impl Estado {
             return;
         }
         self.ultimo_pedido = Some(Instant::now());
+        self.red.pedidos_clave += 1;
         if let Some(mut w) = rtc.writer(self.video)
             && w.is_request_keyframe_possible(KeyframeRequestKind::Pli)
         {
@@ -1343,6 +1383,220 @@ impl Estado {
         }
         let pedido = json!({ "message": "videoKeyframeRequested", "ifrRequested": true });
         self.enviar(rtc, Canal::Control, pedido.to_string().as_bytes());
+    }
+}
+
+/// Cómo anduvieron la red y el video. Cada [`RED_CADA`] va al log lo de esos segundos (desde
+/// el primer cuadro) y al final el total de la sesión, que también queda en [`Resumen`]. Lo
+/// de str0m (pérdida, NACK, PLI, RTT, lo que la consola dice del micrófono) llega con sus
+/// estadísticas, también cada [`RED_CADA`].
+struct Red {
+    /// Lo de la ventana actual.
+    desde: Instant,
+    cuadros: u64,
+    bytes: u64,
+    claves: u64,
+    congelones: u64,
+    hueco_maximo: Duration,
+    perdida_suma: f32,
+    perdida_cuenta: u32,
+    perdida_maxima: f32,
+    /// Acumulados de str0m (paquetes, NACK y PLI de video) al empezar la ventana y ahora.
+    video_antes: (u64, u64, u64),
+    video_ahora: (u64, u64, u64),
+    pedidos_antes: u64,
+    pedidos_clave: u64,
+    rtt: Option<Duration>,
+    /// Lo de toda la sesión.
+    ultimo_cuadro: Option<Instant>,
+    total_congelones: u64,
+    total_hueco_maximo: Duration,
+    total_perdida_suma: f32,
+    total_perdida_cuenta: u32,
+    total_perdida_maxima: f32,
+    rtt_suma: Duration,
+    rtt_cuenta: u32,
+    rtt_maximo: Option<Duration>,
+    /// Micrófono: paquetes enviados y, si la consola ya informó, los que perdió.
+    mic_enviados: u64,
+    mic_perdidos: Option<u64>,
+}
+
+impl Red {
+    fn nueva(ahora: Instant) -> Self {
+        Red {
+            desde: ahora,
+            cuadros: 0,
+            bytes: 0,
+            claves: 0,
+            congelones: 0,
+            hueco_maximo: Duration::ZERO,
+            perdida_suma: 0.0,
+            perdida_cuenta: 0,
+            perdida_maxima: 0.0,
+            video_antes: (0, 0, 0),
+            video_ahora: (0, 0, 0),
+            pedidos_antes: 0,
+            pedidos_clave: 0,
+            rtt: None,
+            ultimo_cuadro: None,
+            total_congelones: 0,
+            total_hueco_maximo: Duration::ZERO,
+            total_perdida_suma: 0.0,
+            total_perdida_cuenta: 0,
+            total_perdida_maxima: 0.0,
+            rtt_suma: Duration::ZERO,
+            rtt_cuenta: 0,
+            rtt_maximo: None,
+            mic_enviados: 0,
+            mic_perdidos: None,
+        }
+    }
+
+    fn cuadro(&mut self, bytes: usize, clave: bool) {
+        let ahora = Instant::now();
+        match self.ultimo_cuadro {
+            Some(antes) => {
+                let hueco = ahora - antes;
+                self.hueco_maximo = self.hueco_maximo.max(hueco);
+                self.total_hueco_maximo = self.total_hueco_maximo.max(hueco);
+                if hueco > CONGELON {
+                    self.congelones += 1;
+                    self.total_congelones += 1;
+                }
+            }
+            // La primera ventana empieza con el primer cuadro.
+            None => self.desde = ahora,
+        }
+        self.ultimo_cuadro = Some(ahora);
+        self.cuadros += 1;
+        self.bytes += bytes as u64;
+        if clave {
+            self.claves += 1;
+        }
+    }
+
+    fn video(&mut self, s: &MediaIngressStats) {
+        self.video_ahora = (s.packets, s.nacks, s.plis);
+    }
+
+    fn microfono(&mut self, s: &MediaEgressStats) {
+        if s.packets > 0 {
+            self.mic_enviados = s.packets;
+            if let Some(r) = &s.remote {
+                self.mic_perdidos = Some(r.packets_lost);
+            }
+        }
+    }
+
+    fn par(&mut self, s: &PeerStats) {
+        if let Some(rtt) = s.rtt {
+            self.rtt = Some(rtt);
+            self.rtt_suma += rtt;
+            self.rtt_cuenta += 1;
+            self.rtt_maximo = Some(self.rtt_maximo.map_or(rtt, |m| m.max(rtt)));
+        }
+        if let Some(p) = s.ingress_loss_fraction.filter(|p| p.is_finite()) {
+            let p = p.clamp(0.0, 1.0);
+            self.perdida_suma += p;
+            self.perdida_cuenta += 1;
+            self.perdida_maxima = self.perdida_maxima.max(p);
+            self.total_perdida_suma += p;
+            self.total_perdida_cuenta += 1;
+            self.total_perdida_maxima = self.total_perdida_maxima.max(p);
+        }
+    }
+
+    /// Lo del micrófono para el log, si salió algo.
+    fn texto_microfono(&self) -> String {
+        match self.mic_perdidos {
+            Some(perdidos) => format!(
+                "; microphone {} packets sent, the console got them ({perdidos} lost)",
+                self.mic_enviados
+            ),
+            None => format!(
+                "; microphone {} packets sent, no report from the console yet",
+                self.mic_enviados
+            ),
+        }
+    }
+
+    /// Al log lo de la ventana y empieza otra.
+    fn informar(&mut self, microfono: bool) {
+        let segundos = self.desde.elapsed().as_secs_f64().max(0.001);
+        let (paquetes, nacks, plis) = (
+            self.video_ahora.0.saturating_sub(self.video_antes.0),
+            self.video_ahora.1.saturating_sub(self.video_antes.1),
+            self.video_ahora.2.saturating_sub(self.video_antes.2),
+        );
+        tracing::info!(
+            "xbox: network (last {:.0} s): {} frames ({:.1} fps, {} key), {:.2} Mbit/s, longest \
+             gap {} ms, {} freezes; {paquetes} video packets, loss {:.2}% (max {:.2}%), \
+             {nacks} NACKs, {plis} PLIs, {} key frame requests; RTT {}{}",
+            segundos,
+            self.cuadros,
+            self.cuadros as f64 / segundos,
+            self.claves,
+            self.bytes as f64 * 8.0 / segundos / 1e6,
+            self.hueco_maximo.as_millis(),
+            self.congelones,
+            100.0 * self.perdida_suma / self.perdida_cuenta.max(1) as f32,
+            100.0 * self.perdida_maxima,
+            self.pedidos_clave - self.pedidos_antes,
+            self.rtt
+                .map_or_else(|| "unknown".to_owned(), |r| format!("{} ms", r.as_millis())),
+            if microfono {
+                self.texto_microfono()
+            } else {
+                String::new()
+            }
+        );
+        self.desde = Instant::now();
+        self.cuadros = 0;
+        self.bytes = 0;
+        self.claves = 0;
+        self.congelones = 0;
+        self.hueco_maximo = Duration::ZERO;
+        self.perdida_suma = 0.0;
+        self.perdida_cuenta = 0;
+        self.perdida_maxima = 0.0;
+        self.video_antes = self.video_ahora;
+        self.pedidos_antes = self.pedidos_clave;
+    }
+
+    /// El total de la sesión, al log y a `resumen`.
+    fn terminar(&self, resumen: &mut Resumen) {
+        resumen.congelones = self.total_congelones;
+        resumen.hueco_maximo = self.total_hueco_maximo;
+        resumen.perdida_media = self.total_perdida_suma / self.total_perdida_cuenta.max(1) as f32;
+        resumen.perdida_maxima = self.total_perdida_maxima;
+        resumen.nacks = self.video_ahora.1;
+        resumen.plis = self.video_ahora.2;
+        resumen.pedidos_clave = self.pedidos_clave;
+        resumen.rtt_medio = (self.rtt_cuenta > 0).then(|| self.rtt_suma / self.rtt_cuenta);
+        resumen.rtt_maximo = self.rtt_maximo;
+        resumen.microfono_perdidos = self.mic_perdidos;
+        tracing::info!(
+            "xbox: network summary for this session: {} freezes over {} ms (longest gap {} ms), \
+             loss {:.2}% (max {:.2}%), {} NACKs, {} PLIs, {} key frame requests, RTT {}{}",
+            resumen.congelones,
+            CONGELON.as_millis(),
+            resumen.hueco_maximo.as_millis(),
+            100.0 * resumen.perdida_media,
+            100.0 * resumen.perdida_maxima,
+            resumen.nacks,
+            resumen.plis,
+            resumen.pedidos_clave,
+            match (resumen.rtt_medio, resumen.rtt_maximo) {
+                (Some(m), Some(x)) => format!("{} ms (max {} ms)", m.as_millis(), x.as_millis()),
+                _ => "unknown".to_owned(),
+            },
+            if resumen.microfono > 0 {
+                self.texto_microfono()
+            } else {
+                String::new()
+            }
+        );
     }
 }
 
@@ -2091,6 +2345,7 @@ mod pruebas {
             "microphone: renegotiating (new audio track)",
             "microphone SDP answer in",
             "microphone on",
+            "network summary for this session:",
             "stream ended (Pedido)",
             "session closed on the server",
         ] {
@@ -2098,7 +2353,10 @@ mod pruebas {
         }
         // …y nunca tokens, ids, direcciones ni credenciales ICE, ni siquiera en `trace` (la
         // vibración es de lo poco que va ahí).
-        assert!(log.contains("TRACE chiaki_xbox::stream: xbox: vibration"), "{log}");
+        assert!(
+            log.contains("TRACE chiaki_xbox::stream: xbox: vibration"),
+            "{log}"
+        );
         let ice_pwd = oferta.json()["sdp"]
             .as_str()
             .unwrap()
@@ -2206,6 +2464,80 @@ mod pruebas {
         assert_eq!(muestras_opus(&[]), None);
         assert_eq!(muestras_opus(&[(16 << 3) | 3]), None);
         assert_eq!(muestras_opus(&[(16 << 3) | 3, 0]), None);
+    }
+
+    #[test]
+    fn la_red_cuenta_congelones_perdida_y_el_microfono() {
+        use str0m::rtp::SeqNo;
+        use str0m::stats::RemoteIngressStats;
+
+        // Loguea lo mismo que la prueba por la API, que revisa su log: no a la vez.
+        let _serie = en_serie();
+        let mut red = Red::nueva(Instant::now());
+        red.cuadro(5000, true);
+        std::thread::sleep(CONGELON + Duration::from_millis(50));
+        red.cuadro(100, false);
+        red.cuadro(100, false);
+        let par = |perdida: f32, rtt_ms: u64| PeerStats {
+            peer_bytes_rx: 0,
+            peer_bytes_tx: 0,
+            bytes_rx: 0,
+            bytes_tx: 0,
+            timestamp: Instant::now(),
+            bwe_tx: None,
+            egress_loss_fraction: None,
+            ingress_loss_fraction: Some(perdida),
+            rtt: Some(Duration::from_millis(rtt_ms)),
+            selected_candidate_pair: None,
+        };
+        red.par(&par(0.01, 10));
+        red.par(&par(0.03, 30));
+        // Sin informe de la consola todavía y después con uno.
+        let mut salida = MediaEgressStats {
+            mid: Mid::from("3"),
+            rid: None,
+            bytes: 0,
+            packets: 50,
+            firs: 0,
+            plis: 0,
+            nacks: 0,
+            rtt: None,
+            loss: None,
+            timestamp: Instant::now(),
+            remote: None,
+        };
+        red.microfono(&salida);
+        assert!(
+            red.texto_microfono()
+                .contains("no report from the console yet")
+        );
+        salida.packets = 120;
+        salida.remote = Some(RemoteIngressStats {
+            jitter: 0,
+            maximum_sequence_number: SeqNo::from(120u64),
+            packets_lost: 2,
+        });
+        red.microfono(&salida);
+        assert!(
+            red.texto_microfono()
+                .contains("120 packets sent, the console got them (2 lost)")
+        );
+        red.informar(true);
+        // La ventana empezó de nuevo, el total de la sesión sigue.
+        assert_eq!((red.cuadros, red.congelones), (0, 0));
+
+        let mut resumen = Resumen {
+            microfono: 120,
+            ..Resumen::default()
+        };
+        red.terminar(&mut resumen);
+        assert_eq!(resumen.congelones, 1);
+        assert!(resumen.hueco_maximo > CONGELON, "{resumen:?}");
+        assert!((resumen.perdida_media - 0.02).abs() < 1e-6, "{resumen:?}");
+        assert!((resumen.perdida_maxima - 0.03).abs() < 1e-6, "{resumen:?}");
+        assert_eq!(resumen.rtt_medio, Some(Duration::from_millis(20)));
+        assert_eq!(resumen.rtt_maximo, Some(Duration::from_millis(30)));
+        assert_eq!(resumen.microfono_perdidos, Some(2));
     }
 
     #[test]
