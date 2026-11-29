@@ -10,3 +10,7 @@ xbox = "One 或 Series，通过 HDMI"
 switch = "放进底座，通过 HDMI"
 otra = "其他主机"
 otra_desc = "复古主机、电脑或其他接到采集卡上的设备"
+# Ajustes › Capturadora: la consola de la capturadora en uso.
+ajuste = "连接的主机"
+ajuste_desc = "正在使用的采集卡上连接的主机。查看器会据此给出提示（HDCP、线缆），并用于截图文件夹和 Discord。"
+sin_elegir = "未选择"

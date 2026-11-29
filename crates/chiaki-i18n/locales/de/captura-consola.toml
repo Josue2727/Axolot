@@ -10,3 +10,7 @@ xbox = "One oder Series, per HDMI"
 switch = "In ihrer Station, per HDMI"
 otra = "Andere Konsole"
 otra_desc = "Retro, ein PC oder alles andere, was an der Capture-Karte ankommt"
+# Ajustes › Capturadora: la consola de la capturadora en uso.
+ajuste = "Angeschlossene Konsole"
+ajuste_desc = "Die Konsole an der verwendeten Capture-Karte. Die Ansicht nutzt sie für ihre Tipps (HDCP, Kabel), den Ordner der Screenshots und Discord."
+sin_elegir = "Nicht gewählt"

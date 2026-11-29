@@ -10,3 +10,7 @@ xbox = "One ou Series, pelo HDMI"
 switch = "Na base, pelo HDMI"
 otra = "Outro console"
 otra_desc = "Retrô, um PC ou qualquer outro que chegue na placa de captura"
+# Ajustes › Capturadora: la consola de la capturadora en uso.
+ajuste = "Console conectado"
+ajuste_desc = "O que chega pela placa de captura em uso. O visualizador usa isso nas dicas (HDCP, cabos), na pasta das capturas e no Discord."
+sin_elegir = "Não escolhido"

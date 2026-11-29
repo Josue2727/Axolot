@@ -10,3 +10,7 @@ xbox = "One or Series, over HDMI"
 switch = "In its dock, over HDMI"
 otra = "Another console"
 otra_desc = "Retro, a PC or anything else that reaches the capture card"
+# Ajustes › Capturadora: la consola de la capturadora en uso.
+ajuste = "Connected console"
+ajuste_desc = "The one coming through the capture card in use. The viewer uses it for its tips (HDCP, cables), the screenshots folder and Discord."
+sin_elegir = "Not chosen"

@@ -440,12 +440,14 @@ fn modos(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
 
 fn capturadoras(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
     let todas = crate::capturadora::todas(cx);
-    let preferida = shell
-        .backend
-        .settings()
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .plus_captura_dispositivo();
+    let (preferida, guardado) = {
+        let s = shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        (s.plus_captura_dispositivo(), s.plus_captura_consolas())
+    };
     let usada = crate::capturadora::elegir(&todas, &preferida);
     let mut sec = Section::new(t!("ajustes.capturadoras"));
     if todas.is_empty() {
@@ -503,6 +505,41 @@ fn capturadoras(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Section {
                 )
                 .child(control)
                 .into_any_element(),
+        ));
+    }
+    // Extra: qué consola llega por la capturadora en uso (lo que se elige en «Agregar» ›
+    // Capturadora). Lo guardado antes de poder elegirla queda «Sin elegir» y se cambia aquí.
+    if let Some(nombre) = usada {
+        use chiaki_settings::captura::{con_fuente, fuente_de, Fuente};
+        let mut opciones = vec![crate::components::SelectOption::new(
+            "",
+            t!("captura_consola.sin_elegir"),
+        )];
+        for f in [
+            Fuente::Ps5,
+            Fuente::Ps4,
+            Fuente::Ps3,
+            Fuente::Xbox,
+            Fuente::Switch,
+            Fuente::Otra,
+        ] {
+            opciones.push(crate::components::SelectOption::new(
+                f.id(),
+                f.nombre().unwrap_or(t!("captura_consola.otra")),
+            ));
+        }
+        sec.push(super::select_row(
+            "ajustes-capturadora-consola",
+            t!("captura_consola.ajuste"),
+            Some(t!("captura_consola.ajuste_desc")),
+            "capturadora capture card consola console ps5 ps4 ps3 xbox switch retro hdcp",
+            true,
+            opciones,
+            fuente_de(&guardado, &nombre).id(),
+            move |v, s| {
+                let lista = con_fuente(&s.plus_captura_consolas(), &nombre, Fuente::de(v));
+                s.set_plus_captura_consolas(lista);
+            },
         ));
     }
     sec.push(super::action_row(
