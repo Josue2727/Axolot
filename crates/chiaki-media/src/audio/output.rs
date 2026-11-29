@@ -342,12 +342,48 @@ struct OutShared {
     buffer_samples: usize,
     /// Extra: el primer recorte por tope ya se avisó en el log (los demás solo se cuentan).
     tope_avisado: AtomicBool,
+    /// Extra: la corrección de a poco (solo la toca el hilo que encola).
+    ritmo: Mutex<Ritmo>,
+    /// Extra: samples quitados de a poco (para el arnés).
+    #[cfg(test)]
+    quitado: AtomicU64,
     /// Extra: vueltas del hilo de drenaje (las pruebas miran que no gire en vacío).
     #[cfg(test)]
     vueltas: AtomicU64,
     /// Extra: el mayor recorte de golpe, en samples (para el arnés).
     #[cfg(test)]
     mayor_recorte: AtomicU64,
+}
+
+/// Extra: con más de 4× el búfer esperando se tira de golpe hasta 2× (solo pasa con ráfagas).
+const TOPE_DE_GOLPE: usize = 4;
+
+/// Extra: la corrección de a poco: el mínimo de la cola en la ventana de 250 ms que corre y si
+/// los paquetes se acortan durante la siguiente.
+struct Ritmo {
+    minimo: usize,
+    contados: usize,
+    acelerar: bool,
+}
+
+/// Extra: `quitar` frames menos por interpolación lineal, con el primero y el último iguales,
+/// así el paquete empalma con el anterior y el siguiente sin saltos.
+fn acortar(samples: &[i16], canales: usize, quitar: usize) -> Vec<i16> {
+    let n = samples.len() / canales;
+    let m = n - quitar;
+    let mut out = Vec::with_capacity(m * canales);
+    for j in 0..m {
+        let pos = j as f64 * (n - 1) as f64 / (m - 1) as f64;
+        let i = (pos as usize).min(n - 1);
+        let frac = pos - i as f64;
+        let k = (i + 1).min(n - 1);
+        for c in 0..canales {
+            let a = f64::from(samples[i * canales + c]);
+            let b = f64::from(samples[k * canales + c]);
+            out.push((a + (b - a) * frac).round() as i16);
+        }
+    }
+    out
 }
 
 impl OutShared {
@@ -370,6 +406,9 @@ impl OutShared {
             drain_cv: std::sync::Condvar::new(),
             buffer_samples,
             tope_avisado: AtomicBool::new(false),
+            ritmo: Mutex::new(Ritmo { minimo: usize::MAX, contados: 0, acelerar: false }),
+            #[cfg(test)]
+            quitado: AtomicU64::new(0),
             #[cfg(test)]
             vueltas: AtomicU64::new(0),
             #[cfg(test)]
@@ -379,14 +418,20 @@ impl OutShared {
 
     /// Stufe 1 von `AudioOutput::push`: in den Decode-Ring und den Drain wecken.
     fn encolar(&self, samples: &[i16]) {
+        let b = self.buffer_samples;
         // Extra: tope a todo lo que espera (decodificado + salida). El 3×-Guard del C++ mira solo
         // la cola del dispositivo, que el drenaje nunca deja pasar de 2×: no saltaba nunca, y una
-        // ráfaga (el arranque, un corte de red) quedaba como atraso fijo de hasta 8× el búfer
-        // (240 ms con 5760 B) toda la sesión. Ahora, si pasa de 3×, se tira lo más viejo hasta 2×.
-        let en_cola = self.decode_ring.fill() as usize + self.device_ring.fill() as usize;
-        if en_cola + samples.len() > self.buffer_samples * 3 {
-            let deja = (self.buffer_samples * 2).saturating_sub(self.device_ring.fill() as usize + samples.len());
+        // ráfaga (el arranque, un corte de red, el dispositivo trabado) quedaba como atraso fijo
+        // de hasta 8× el búfer (240 ms con 5760 B) toda la sesión. Dos correcciones:
+        // - de golpe, solo con ráfagas: si pasa de 4×, se tira lo más viejo hasta 2×;
+        // - de a poco, para la deriva de reloj y lo que quede de una ráfaga: si en 250 ms la
+        //   cola nunca bajó de 2×, los paquetes siguientes se acortan un 1 % (remuestreo, sin
+        //   saltos ni clics), hasta que vuelva a bajar.
+        let mut en_cola = self.decode_ring.fill() as usize + self.device_ring.fill() as usize;
+        if en_cola + samples.len() > b * TOPE_DE_GOLPE {
+            let deja = (b * 2).saturating_sub(self.device_ring.fill() as usize + samples.len());
             let tirado = self.decode_ring.descartar_viejo(deja);
+            en_cola -= tirado.min(en_cola);
             #[cfg(test)]
             self.mayor_recorte.fetch_max(tirado as u64, Ordering::Relaxed);
             if tirado > 0 && !self.tope_avisado.swap(true, Ordering::Relaxed) {
@@ -396,6 +441,29 @@ impl OutShared {
                 );
             }
         }
+        let acelerar = {
+            let mut r = self.ritmo.lock().unwrap_or_else(|e| e.into_inner());
+            r.minimo = r.minimo.min(en_cola);
+            r.contados += samples.len();
+            if r.contados >= self.sample_rate as usize * self.channels as usize / 4 {
+                r.acelerar = r.minimo > b * 2;
+                r.minimo = usize::MAX;
+                r.contados = 0;
+            }
+            r.acelerar
+        };
+        let acortado;
+        let canales = usize::from(self.channels).max(1);
+        let frames = samples.len() / canales;
+        let quitar = frames.div_ceil(100);
+        let samples = if acelerar && frames > quitar + 1 {
+            acortado = acortar(&samples[..frames * canales], canales, quitar);
+            #[cfg(test)]
+            self.quitado.fetch_add((samples.len() - acortado.len()) as u64, Ordering::Relaxed);
+            &acortado[..]
+        } else {
+            samples
+        };
         // Stufe 1: Ankunftsbursts werden vom Decode-Ring geschluckt
         // (Drop-Oldest jenseits der Kapazität).
         self.decode_ring.push(samples, u64::MAX);
@@ -407,10 +475,10 @@ impl OutShared {
         self.drain_cv.notify_all();
     }
 
-    /// Extra: samples quitados de a poco (todavía nada).
+    /// Extra: samples quitados de a poco (acortando paquetes).
     #[cfg(test)]
     fn quitado_de_a_poco(&self) -> u64 {
-        0
+        self.quitado.load(Ordering::Relaxed)
     }
 
     /// Lo que saca el callback del dispositivo (Stufe 2 → Gerät).
@@ -1170,11 +1238,11 @@ mod tests {
             shared.encolar(&[i; 960]);
         }
         let en_cola = (shared.decode_ring.fill() + shared.device_ring.fill()) as usize;
-        assert!(en_cola <= 2880 * 3, "en cola {en_cola} samples (antes 23040: 240 ms)");
+        assert!(en_cola <= 2880 * TOPE_DE_GOLPE, "en cola {en_cola} samples (antes 23040: 240 ms)");
         let mut scratch = Vec::new();
         shared.decode_ring.pop(en_cola, &mut scratch);
         assert_eq!(*scratch.last().unwrap(), 41, "el último paquete sigue");
-        assert!(scratch[0] >= 42 - 9, "lo que queda es de los últimos 90 ms: {}", scratch[0]);
+        assert!(scratch[0] >= 42 - 12, "lo que queda es de los últimos 120 ms: {}", scratch[0]);
         assert!(shared.decode_ring.clears.load(Ordering::Relaxed) > 0);
     }
 
@@ -1192,6 +1260,41 @@ mod tests {
         }
         assert_eq!(shared.decode_ring.dropped.load(Ordering::Relaxed), 0);
         assert_eq!(shared.decode_ring.clears.load(Ordering::Relaxed), 0);
+    }
+
+    /// La deriva de reloj (la consola un 0,5 % más rápida que el dispositivo) se corrige de a
+    /// poco: la cola no crece y no hay recortes de golpe.
+    #[test]
+    fn deriva_se_corrige_de_a_poco_sin_recortes() {
+        let shared = OutShared::nuevo(2880, 48_000, 2);
+        let mut scratch = Vec::new();
+        let mut mayor = 0;
+        for _ in 0..6000 {
+            shared.encolar(&[1i16; 960]);
+            // El dispositivo saca 955 por cada 960 que llegan (0,5 % menos).
+            shared.decode_ring.pop(955, &mut scratch);
+            mayor = mayor.max(shared.decode_ring.fill());
+        }
+        assert_eq!(shared.decode_ring.clears.load(Ordering::Relaxed), 0, "sin recortes de golpe");
+        assert!(shared.quitado_de_a_poco() > 0);
+        assert!(mayor <= 2880 * 2 + 2400, "la cola llegó a {mayor} samples");
+    }
+
+    /// Acortar un paquete deja el primer y el último frame iguales y no mete saltos.
+    #[test]
+    fn acortar_empalma_sin_saltos() {
+        // Rampa estéreo de 480 frames: izquierda sube, derecha baja.
+        let rampa: Vec<i16> = (0..480).flat_map(|i| [i as i16 * 10, -(i as i16) * 10]).collect();
+        let corto = acortar(&rampa, 2, 5);
+        assert_eq!(corto.len(), 475 * 2);
+        assert_eq!(&corto[..2], &rampa[..2]);
+        assert_eq!(&corto[corto.len() - 2..], &rampa[rampa.len() - 2..]);
+        let frames: Vec<&[i16]> = corto.chunks(2).collect();
+        for par in frames.windows(2) {
+            let paso = par[1][0] - par[0][0];
+            assert!((10..=11).contains(&paso), "salto de {paso}");
+            assert_eq!(par[1][1] - par[0][1], -paso);
+        }
     }
 
     /// Samples en cola (decodificado + salida), en ms de audio a 48 kHz estéreo.
@@ -1338,6 +1441,7 @@ mod tests {
             }
             let t = objetivo.duration_since(inicio);
             if al_segundo.is_none() && t >= Duration::from_secs(1) {
+                shared.mayor_recorte.store(0, Ordering::Relaxed);
                 al_segundo = Some((
                     shared.decode_ring.clears.load(Ordering::Relaxed),
                     shared.decode_ring.dropped.load(Ordering::Relaxed),
