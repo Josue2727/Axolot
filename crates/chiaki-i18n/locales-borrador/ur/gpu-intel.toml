@@ -1,0 +1,17 @@
+# Axolot — اردو (ur). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Intel سپر ریزولوشن"
+intel_vsr_desc = "جب ونڈو اسٹریم سے بڑی ہو تو Intel ڈرائیور تصویر کو صرف کھینچنے کے بجائے اپنی سپر ریزولوشن سے بڑا کرتا ہے۔ انٹیگریٹڈ گرافکس پر یہ صرف 960×540 تک کی ویڈیو کے ساتھ کام کرتا ہے: ترتیبات › اسٹریم میں 540p یا 360p منتخب کریں (سست Wi-Fi پر مفید)۔ اس میں فی فریم 0.2 ms سے کم وقت لگتا ہے۔ Intel Arc یا Intel Xe انٹیگریٹڈ گرافکس درکار ہے؛ اگلی اسٹریم سے لاگو ہوتا ہے"
+intel_status_ready = "حالت: تیار؛ اس گرافکس کارڈ پر یہ {tam} تک کی ویڈیو کے ساتھ کام کرتا ہے۔"
+intel_status_nada = "حالت: Intel ڈرائیور سپر ریزولوشن قبول کرتا ہے، لیکن اس نے کسی بھی ویڈیو سائز (1080p، 720p، 540p یا 360p) پر تصویر نہیں بدلی۔"
+intel_status_no_intel = "حالت: Axolot ‏{gpu} استعمال کرتا ہے، جو Intel نہیں ہے، اس لیے Intel سپر ریزولوشن دستیاب نہیں۔"
+
+[stream.menu]
+intel_vsr = "Intel سپر ریزولوشن"
+intel_vsr_on = "Intel سپر ریزولوشن آن: {tam} تک کی ویڈیو کو Intel ڈرائیور ونڈو کے سائز تک بڑا کرتا ہے۔ بند کرنے کے لیے F7"
+intel_vsr_off = "Intel سپر ریزولوشن بند (F7)"
+intel_no_disponible = "اس گرافکس کارڈ پر Intel سپر ریزولوشن دستیاب نہیں"
+
+[capture.rtx]
+intel_hasta = "صرف {tam} تک"

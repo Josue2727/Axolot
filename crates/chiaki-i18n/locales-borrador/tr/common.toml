@@ -1,0 +1,51 @@
+# Axolot — Türkçe (tr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "İptal"
+ok = "Tamam"
+select = "Seç"
+
+[common.status]
+ready = "Hazır"
+standby = "Dinlenme modunda"
+offline = "Çevrimdışı"
+unregistered = "Kayıtlı değil"
+
+[nav]
+home = "Ana Sayfa"
+consoles = "Konsollar"
+settings = "Ayarlar"
+about = "Hakkında"
+
+[theme]
+vice = "Vice (gün batımı)"
+azulejo = "Azulejo (mavi)"
+xochimilco = "Xochimilco (yeşim)"
+neon = "Neon (mor)"
+grafito = "Grafit (turuncu)"
+azul_clasico = "Klasik mavi"
+verde_consola = "Konsol yeşili"
+rojo_portatil = "El konsolu kırmızısı"
+retro = "Retro 8-bit"
+ciudad = "Gece şehri"
+nordico = "Kuzey diyarı"
+espartano = "Spartalı"
+velocidad = "Hız"
+dorado = "Altın topraklar"
+espiritu = "Orman ruhu"
+
+[app]
+tagline = "PS Uzaktan Oynama istemcisi"
+play_anywhere = "Her yerde oynayın"
+connection_ended = "Bağlantı sona erdi"
+pin_required = "PIN gerekli"
+
+[startup]
+capture_failed = "Yakalama kartı açılamadı: {error}"
+capture_unsupported = "Yakalama kartı görüntüleyicisi henüz Linux’ta kullanılamıyor."
+settings_open_failed = "settings.ini açılamadı: {error}"
+settings_save_failed = "settings.ini kaydedilemedi: {error}"
+pswrap_imported = "PS-WRAP’ten içe aktarıldı:\n\n• Konsollar: {consoles}\n• Ayarlar: {settings}\n• PSN oturumu: {psn}"
+none = "yok"
+yes = "evet"
+no = "hayır"

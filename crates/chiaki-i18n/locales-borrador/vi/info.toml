@@ -1,0 +1,22 @@
+# Axolot — Tiếng Việt (vi). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Thông tin và bắt đầu"
+subtitle = "Mọi thứ bạn cần cho lần stream đầu tiên"
+welcome_title = "Chào mừng và chế độ di động"
+welcome_desc = "Axolot giữ mọi thứ (cài đặt, máy đã đăng ký, nhật ký) trong một thư mục duy nhất: cạnh ứng dụng ở chế độ di động, nếu không thì trong thư mục người dùng của bạn."
+mode = "Chế độ"
+portable = "Di động"
+user_dir = "Thư mục người dùng"
+data_folder = "Thư mục dữ liệu"
+psn_title = "Kết nối PSN"
+psn_desc = "Đăng nhập tài khoản PSN để dùng Remote Play qua internet (đồng thời lấy ID tài khoản PSN cho bước đăng ký)."
+psn_button = "Bắt đầu đăng nhập PSN"
+regist_desc = "Bật Remote Play trên máy, hiển thị mã PIN 8 chữ số và làm theo trình hướng dẫn. Vậy là xong."
+get_started = "Bắt đầu"
+about = "Giới thiệu"
+version = "Phiên bản"
+log_dir = "Thư mục nhật ký"
+credits = "Chỉ cho Windows · Axolot là một fork của chiaki-rust, bản chuyển sang Rust của chiaki-ng · AGPL-3.0 kèm ngoại lệ OpenSSL"
+credits_linux = "Linux · Axolot là một fork của chiaki-rust, bản chuyển sang Rust của chiaki-ng · AGPL-3.0 kèm ngoại lệ OpenSSL"
+free_notice = "Ứng dụng miễn phí và mã nguồn mở. Chỉ tải về từ trang chính thức ({url}); nếu bạn đã trả tiền để có nó, bạn đã bị lừa."

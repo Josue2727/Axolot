@@ -1,0 +1,41 @@
+# Axolot — मराठी (mr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "आवृत्ती {version} उपलब्ध आहे"
+hay_actualizar = "आत्ता अपडेट करा"
+hay_permiso = "अपडेट करा (ॲडमिनिस्ट्रेटरची परवानगी मागते)"
+hay_ver = "नवीन काय आहे ते पाहा"
+bajando = "आवृत्ती {version} डाउनलोड होत आहे"
+instalando = "आवृत्ती {version} इन्स्टॉल होत आहे"
+instalando_desc = "दरम्यान तुम्ही Axolot वापरत राहू शकता."
+lista = "आवृत्ती {version} इन्स्टॉल झाली"
+reiniciar = "वापरण्यासाठी रीस्टार्ट करा"
+fallo = "अपडेट करता आले नाही"
+reintentar = "पुन्हा प्रयत्न करा"
+toast_hay_desc = "ते डाव्या साइडबारमध्ये, तुमच्या प्रोफाइलच्या वर आहे."
+toast_al_dia = "तुमच्याकडे सर्वात नवीन आवृत्ती आहे"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "अपडेट तपासता आले नाहीत"
+toast_no_se_pudo_desc = "तुमचे इंटरनेट कनेक्शन तपासा आणि पुन्हा प्रयत्न करा."
+toast_sola = "आवृत्ती {version} वर अपडेट होत आहे"
+toast_sola_desc = "पूर्ण झाल्यावर Axolot आपोआप रीस्टार्ट होईल."
+toast_lista = "Axolot {version} इन्स्टॉल झाले"
+toast_lista_desc = "वापरण्यासाठी Axolot रीस्टार्ट करा. तुमच्या सेटिंग्ज, प्रोफाइल आणि कन्सोल तसेच राहतील."
+toast_huella_desc = "डाउनलोड केलेली फाइल प्रकाशित फाइलशी जुळत नाही, त्यामुळे काहीही इन्स्टॉल झाले नाही."
+toast_fallo_desc = "काहीही इन्स्टॉल झाले नाही. पुन्हा प्रयत्न करा, किंवा रिलीज पेजवरून डाउनलोड करा."
+toast_admin = "इन्स्टॉलर उघडा आहे"
+toast_admin_desc = "Axolot सर्व युजरसाठी इन्स्टॉल आहे, त्यामुळे Windows तुमची परवानगी मागेल."
+toast_reiniciar_fallo = "Axolot रीस्टार्ट करता आले नाही"
+toast_reiniciar_fallo_desc = "नवीन आवृत्ती वापरण्यासाठी ते बंद करून पुन्हा उघडा."
+
+[settings.system]
+section_updates = "अपडेट"
+auto_update = "सुरू होताना आपोआप अपडेट करा"
+auto_update_desc = "Axolot उघडल्यावर नवीन आवृत्ती असेल तर ती डाउनलोड होते, प्रकाशित फाइलशी तपासली जाते आणि आपोआप इन्स्टॉल होते; मग Axolot रीस्टार्ट होतो (तुम्ही खेळत नसाल तर). ते सर्व युजरसाठी किंवा पोर्टेबल फोल्डरमध्ये इन्स्टॉल असेल तर फक्त तुम्हाला कळवते."
+check_update = "अपडेट तपासा"
+check_update_desc = "तुमच्याकडे आवृत्ती {version} आहे."
+check_now = "आत्ता तपासा"
+
+[setup]
+auto_update = "Axolot उघडल्यावर आपोआप अपडेट करा"
+auto_update_note = "नवीन आवृत्ती आल्यावर ती डाउनलोड होते, तपासली जाते आणि आपोआप इन्स्टॉल होते. हे तुम्ही सेटिंग्जमध्ये बदलू शकता."

@@ -1,0 +1,51 @@
+# Axolot — मराठी (mr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "रद्द करा"
+ok = "ठीक आहे"
+select = "निवडा"
+
+[common.status]
+ready = "तयार"
+standby = "रेस्ट मोड"
+offline = "ऑफलाइन"
+unregistered = "नोंदणी नाही"
+
+[nav]
+home = "होम"
+consoles = "कन्सोल"
+settings = "सेटिंग्ज"
+about = "माहिती"
+
+[theme]
+vice = "Vice (सूर्यास्त)"
+azulejo = "Azulejo (निळा)"
+xochimilco = "Xochimilco (पाचू)"
+neon = "Neon (जांभळा)"
+grafito = "ग्रॅफाइट (नारिंगी)"
+azul_clasico = "क्लासिक निळा"
+verde_consola = "कन्सोल हिरवा"
+rojo_portatil = "हँडहेल्ड लाल"
+retro = "रेट्रो 8-bit"
+ciudad = "रात्रीचे शहर"
+nordico = "उत्तरेकडील राज्य"
+espartano = "स्पार्टन"
+velocidad = "वेग"
+dorado = "सोनेरी प्रदेश"
+espiritu = "जंगलाचा आत्मा"
+
+[app]
+tagline = "PS Remote Play क्लायंट"
+play_anywhere = "कुठेही खेळा"
+connection_ended = "कनेक्शन संपले"
+pin_required = "PIN आवश्यक"
+
+[startup]
+capture_failed = "कॅप्चर कार्ड उघडता आले नाही: {error}"
+capture_unsupported = "कॅप्चर कार्ड व्ह्युअर अजून Linux वर उपलब्ध नाही."
+settings_open_failed = "settings.ini उघडता आली नाही: {error}"
+settings_save_failed = "settings.ini सेव्ह करता आली नाही: {error}"
+pswrap_imported = "PS-WRAP मधून आयात केले:\n\n• कन्सोल: {consoles}\n• सेटिंग्ज: {settings}\n• PSN सत्र: {psn}"
+none = "काहीही नाही"
+yes = "हो"
+no = "नाही"

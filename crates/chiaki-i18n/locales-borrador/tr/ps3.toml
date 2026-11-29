@@ -1,0 +1,15 @@
+# Axolot — Türkçe (tr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Yakalama kartıyla, komponent veya AV kablosuyla"
+paso_conexion = "Bağlantı"
+conexion_titulo = "PS3’ünüzü yakalama kartına bağlayın"
+paso1 = "Komponent kablosunu (yeşil, mavi ve kırmızı) veya AV kablosunu (sarı) kullanın. Bu girişe sahip bir yakalama kartı gerekir."
+paso2 = "Ses beyaz ve kırmızı fişlerden gelir: bunları yakalama kartının ses girişine bağlayın."
+paso3 = "HDMI kablosunu PS3’ten çıkarın. Takılı kalırsa konsol diğer kablolardan görüntü göndermeyebilir."
+paso4 = "PS3’te Settings › Display Settings › Video Output Settings’e gidin, “Component / D-Terminal”i seçin ve 720p ile 1080i’yi işaretleyin (AV kablosuyla “Composite / S Video”yu seçin)."
+calidad = "Komponentle 720p veya 1080i, AV kablosuyla standart çözünürlük elde edersiniz."
+hdmi_titulo = "Peki ya HDMI?"
+hdmi = "PS3, HDMI üzerinden görüntüyü her zaman HDCP ile korur, bu yüzden yakalama kartları onu gösteremez. Komponent veya AV ile görüntü bu koruma olmadan gelir."
+sin_imagen = "Çıkışı değiştirdikten sonra görüntü yok mu? PS3’ü kapatın, sonra güç düğmesini yaklaşık beş saniye basılı tutarak açın: standart çözünürlüğe döner."
+linea = "Yakalama kartıyla, klip ve canlı yayınla"

@@ -1,0 +1,51 @@
+# Axolot — తెలుగు (te). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "రద్దు చేయండి"
+ok = "సరే"
+select = "ఎంచుకోండి"
+
+[common.status]
+ready = "సిద్ధం"
+standby = "రెస్ట్ మోడ్"
+offline = "ఆఫ్‌లైన్"
+unregistered = "రిజిస్టర్ కాలేదు"
+
+[nav]
+home = "హోమ్"
+consoles = "కన్సోల్‌లు"
+settings = "సెట్టింగ్‌లు"
+about = "గురించి"
+
+[theme]
+vice = "Vice (సూర్యాస్తమయం)"
+azulejo = "Azulejo (నీలం)"
+xochimilco = "Xochimilco (పచ్చ)"
+neon = "Neon (ఊదా)"
+grafito = "గ్రాఫైట్ (నారింజ)"
+azul_clasico = "క్లాసిక్ నీలం"
+verde_consola = "కన్సోల్ ఆకుపచ్చ"
+rojo_portatil = "హ్యాండ్‌హెల్డ్ ఎరుపు"
+retro = "రెట్రో 8-bit"
+ciudad = "రాత్రి నగరం"
+nordico = "ఉత్తర రాజ్యం"
+espartano = "స్పార్టన్"
+velocidad = "వేగం"
+dorado = "బంగారు భూములు"
+espiritu = "అడవి ఆత్మ"
+
+[app]
+tagline = "PS Remote Play క్లయింట్"
+play_anywhere = "ఎక్కడైనా ఆడండి"
+connection_ended = "కనెక్షన్ ముగిసింది"
+pin_required = "PIN అవసరం"
+
+[startup]
+capture_failed = "క్యాప్చర్ కార్డ్‌ను తెరవలేకపోయాం: {error}"
+capture_unsupported = "క్యాప్చర్ కార్డ్ వ్యూయర్ ఇంకా Linuxలో అందుబాటులో లేదు."
+settings_open_failed = "settings.ini తెరవలేకపోయాం: {error}"
+settings_save_failed = "settings.ini సేవ్ చేయలేకపోయాం: {error}"
+pswrap_imported = "PS-WRAP నుండి దిగుమతి చేశాం:\n\n• కన్సోల్‌లు: {consoles}\n• సెట్టింగ్‌లు: {settings}\n• PSN సెషన్: {psn}"
+none = "ఏమీ లేదు"
+yes = "అవును"
+no = "కాదు"

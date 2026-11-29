@@ -1,0 +1,6 @@
+# Axolot — Tiếng Việt (vi). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[language]
+name = "Tiếng Việt"
+auto = "Tự động (ngôn ngữ của Windows)"
+auto_system = "Tự động (ngôn ngữ hệ thống)"

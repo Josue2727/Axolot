@@ -1,0 +1,14 @@
+# Axolot — Türkçe (tr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Yakalama kartına hangi konsol bağlı?"
+porque = "Böylece Ana Sayfa’da ve Konsollar’da adıyla görünür, görüntüleyici de size doğru ipuçlarını verir (HDCP, kablolar). PS3 mü? Geri dönün ve “PS3”ü seçin."
+ps5 = "HDMI ile. Ayarlarından HDCP’nin kapatılması gerekir: nasıl yapılacağını gösteririz"
+ps4 = "HDMI ile. Ayarlarından HDCP’nin kapatılması gerekir: nasıl yapılacağını gösteririz"
+xbox = "One veya Series, HDMI ile"
+switch = "Kendi yuvasında, HDMI ile"
+otra = "Başka bir konsol"
+otra_desc = "Retro bir konsol, bir PC ya da yakalama kartına ulaşan herhangi bir şey"
+ajuste = "Bağlı konsol"
+ajuste_desc = "Kullanımdaki yakalama kartından gelen konsol. Görüntüleyici bunu ipuçları (HDCP, kablolar), ekran görüntüsü klasörü ve Discord için kullanır."
+sin_elegir = "Seçilmedi"

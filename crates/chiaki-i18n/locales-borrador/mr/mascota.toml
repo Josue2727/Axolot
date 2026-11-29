@@ -1,0 +1,12 @@
+# Axolot — मराठी (mr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[mascot]
+color = "ॲक्सोलोटलचा रंग"
+color_desc = "होमवर आणि स्वागत स्क्रीनवर AXOLOT शेजारी असलेला मॅस्कॉट. “थीमप्रमाणे” प्रत्येक थीमसोबत त्याचा रंग बदलतो"
+by_theme = "थीमप्रमाणे"
+pink = "गुलाबी"
+blue = "निळा"
+jade = "पाचू हिरवा"
+lavender = "लॅव्हेंडर"
+golden = "सोनेरी"
+white = "पांढरा"
