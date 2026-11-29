@@ -61,6 +61,8 @@ struct Api {
         unsafe extern "C" fn(u32, *const AudioSpec, *const c_void, *mut c_void) -> *mut c_void,
     resume_stream_device: unsafe extern "C" fn(*mut c_void) -> bool,
     put_stream_data: unsafe extern "C" fn(*mut c_void, *const c_void, c_int) -> bool,
+    get_stream_queued: unsafe extern "C" fn(*mut c_void) -> c_int,
+    clear_stream: unsafe extern "C" fn(*mut c_void) -> bool,
     destroy_stream: unsafe extern "C" fn(*mut c_void),
     free: unsafe extern "C" fn(*mut c_void),
 }
@@ -111,6 +113,8 @@ impl Api {
             open_device_stream: f!("SDL_OpenAudioDeviceStream"),
             resume_stream_device: f!("SDL_ResumeAudioStreamDevice"),
             put_stream_data: f!("SDL_PutAudioStreamData"),
+            get_stream_queued: f!("SDL_GetAudioStreamQueued"),
+            clear_stream: f!("SDL_ClearAudioStream"),
             destroy_stream: f!("SDL_DestroyAudioStream"),
             free: f!("SDL_free"),
             _dll: dll,
@@ -165,6 +169,8 @@ pub struct HapticsPlayer {
     flujo: Flujo,
     device_name: String,
     frames_pushed: AtomicUsize,
+    /// Extra: veces que se vació la cola por pasar de 60 ms.
+    vaciados: AtomicUsize,
 }
 
 impl HapticsPlayer {
@@ -216,6 +222,7 @@ impl HapticsPlayer {
             flujo: Flujo(flujo),
             device_name,
             frames_pushed: AtomicUsize::new(0),
+            vaciados: AtomicUsize::new(0),
         })
     }
 
@@ -234,6 +241,14 @@ impl HapticsPlayer {
         })?;
         let largo = c_int::try_from(datos.len())
             .map_err(|_| NativeError::Audio("Haptics frame too large".into()))?;
+        // Extra: como chiaki-ng 1.10.1, con más de 60 ms esperando se vacía la cola: tras un corte
+        // de red los hápticos llegan juntos y, sin esto, quedaban atrasados el resto de la sesión.
+        // SAFETY: `flujo` es válido mientras exista el reproductor.
+        if sobra_cola(unsafe { (self.api.get_stream_queued)(self.flujo.0) }) {
+            // SAFETY: igual que arriba.
+            unsafe { (self.api.clear_stream)(self.flujo.0) };
+            self.vaciados.fetch_add(1, Ordering::Relaxed);
+        }
         // SAFETY: `flujo` es válido mientras exista el reproductor y `datos` mide `largo` bytes.
         if !unsafe { (self.api.put_stream_data)(self.flujo.0, datos.as_ptr().cast(), largo) } {
             return Err(NativeError::Audio(format!(
@@ -247,6 +262,11 @@ impl HapticsPlayer {
 
     pub fn frames_pushed(&self) -> usize {
         self.frames_pushed.load(Ordering::Relaxed)
+    }
+
+    /// Extra: veces que se tiró lo que esperaba por pasar de 60 ms.
+    pub fn atrasos_tirados(&self) -> usize {
+        self.vaciados.load(Ordering::Relaxed)
     }
 
     /// Cierra la salida.
@@ -282,6 +302,15 @@ fn elegir(salidas: &[(u32, String)]) -> Option<(u32, String)> {
 
 /// Estéreo S16 → 4 canales S16: silencio en el 1 y el 2 (altavoz y auriculares) y la vibración
 /// en el 3 y el 4 (los actuadores). `None` si el bloque no son muestras estéreo completas.
+/// Extra: lo más que se deja esperar en la cola del mando (60 ms, como chiaki-ng 1.10.1), en
+/// bytes de entrada: 4 canales S16 a 3000 Hz.
+const COLA_MAX: c_int = FRECUENCIA * CANALES * 2 * 60 / 1000;
+
+/// Extra: ¿hay más de 60 ms esperando? (un error de SDL, -1, no vacía nada).
+fn sobra_cola(en_cola: c_int) -> bool {
+    en_cola > COLA_MAX
+}
+
 fn a_cuatro_canales(estereo: &[u8]) -> Option<Vec<u8>> {
     const MUESTRA_ESTEREO: usize = 2 * std::mem::size_of::<i16>();
     if !estereo.len().is_multiple_of(MUESTRA_ESTEREO) {
@@ -298,6 +327,16 @@ fn a_cuatro_canales(estereo: &[u8]) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Extra: 60 ms son 6 bloques de 10 ms (240 bytes cada uno en 4 canales a 3000 Hz).
+    #[test]
+    fn la_cola_se_vacia_con_mas_de_60_ms() {
+        let bloque = a_cuatro_canales(&[0u8; 120]).unwrap().len() as c_int;
+        assert_eq!(bloque, 240);
+        assert!(!sobra_cola(6 * bloque));
+        assert!(sobra_cola(6 * bloque + 1));
+        assert!(!sobra_cola(-1), "un error de SDL no vacía nada");
+    }
 
     #[test]
     fn la_vibracion_va_a_los_canales_3_y_4() {
