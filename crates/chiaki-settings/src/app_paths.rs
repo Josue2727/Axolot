@@ -96,6 +96,15 @@ fn usar_data_junto_al_exe(data_dir: &Path) -> bool {
     data_dir.is_dir() && dir_writable(data_dir)
 }
 
+/// Marca que dejan los instaladores de Axolot (`axolot-setup`) junto al exe cuando se instala
+/// para todos los usuarios. Entonces `data/` junto al exe la compartirían todos (y en Archivos
+/// de programa solo la puede escribir un administrador), así que cada usuario usa la suya.
+pub const MARCA_TODOS: &str = "todos-los-usuarios.txt";
+
+fn instalado_para_todos(exe_dir: &Path) -> bool {
+    exe_dir.join(MARCA_TODOS).is_file()
+}
+
 /// Copia una carpeta entera (a una carpeta temporal y luego la renombra, para que un corte a
 /// medias no deje una copia incompleta que parezca buena).
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -135,7 +144,7 @@ pub fn base_path() -> &'static Path {
     BASE_CACHE.get_or_init(|| {
         if let Some(exe_dir) = exe_dir() {
             let data_dir = exe_dir.join("data");
-            if usar_data_junto_al_exe(&data_dir) {
+            if !instalado_para_todos(&exe_dir) && usar_data_junto_al_exe(&data_dir) {
                 return data_dir;
             }
         }
@@ -249,6 +258,21 @@ mod tests {
         );
         assert_eq!(placebo_file(), base_path().join("placebo_render_params.ini"));
         assert_eq!(path_for("foo/bar.ini"), base_path().join("foo/bar.ini"));
+    }
+
+    #[test]
+    fn la_marca_de_todos_los_usuarios_se_ve() {
+        let tmp = std::env::temp_dir().join(format!("axolot-marca-todos-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        assert!(!instalado_para_todos(&tmp));
+        // Una carpeta con ese nombre no cuenta: tiene que ser el archivo.
+        std::fs::create_dir_all(tmp.join(MARCA_TODOS)).unwrap();
+        assert!(!instalado_para_todos(&tmp));
+        std::fs::remove_dir(tmp.join(MARCA_TODOS)).unwrap();
+        std::fs::write(tmp.join(MARCA_TODOS), "x").unwrap();
+        assert!(instalado_para_todos(&tmp));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 
     #[test]

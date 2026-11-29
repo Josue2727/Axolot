@@ -102,6 +102,9 @@ gilrs = "0.11"
 hidapi = "2.6"
 vigem-client = "0.1"
 sysinfo = "0.32"
+# gpui sin «windows-manifest»: su manifiesto (recurso 1) chocaría con el de cada exe. La app
+# pone el mismo en su build.rs y el instalador el suyo (con asInvoker). Lo demás, como siempre.
+gpui = { version = "0.2.2", default-features = false, features = ["font-kit", "wayland", "x11"] }
 
 # Extra (Linux): gpui 0.2.2 con un parche para dibujar el video dentro de su renderer (blade/Vulkan).
 # Ver docs/VIDEO-GPU-LINUX.md. Lo que cambia va tras cfg(target_os = "linux"): en Windows compila igual.

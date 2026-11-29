@@ -2,7 +2,7 @@
 //! Se ven como los del propio Windows, en su idioma y con el modo oscuro/claro del sistema.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows::Win32::Foundation::{HWND, LPARAM, S_FALSE, S_OK, WPARAM};
 use windows::Win32::UI::Controls::{
@@ -167,8 +167,8 @@ pub fn avisar(titulo: &str, encabezado: &str, cuerpo: &str, icono: Icono, cerrar
 
 /// Estado compartido entre el trabajo y la barra de avance.
 pub struct Avance {
-    /// 0–1000.
-    pub milesimas: AtomicU32,
+    /// El paso y sus milésimas (0–1000).
+    pub trabajo: crate::flujo::Avance,
     hecho: AtomicBool,
     /// Barra animada sin porcentaje (cuando no se sabe cuánto falta).
     marquesina: bool,
@@ -199,7 +199,7 @@ unsafe extern "system" fn al_avisar(
             S_OK
         }
         TDN_TIMER => {
-            let pos = avance.milesimas.load(Ordering::Relaxed).min(1000) / 10;
+            let pos = avance.trabajo.milesimas().min(1000) / 10;
             // SAFETY: mensajes al propio diálogo.
             unsafe {
                 if !avance.marquesina {
@@ -237,7 +237,7 @@ pub fn con_avance<T: Send + 'static>(
     trabajo: impl FnOnce(&Avance) -> T + Send + 'static,
 ) -> T {
     let avance = Arc::new(Avance {
-        milesimas: AtomicU32::new(0),
+        trabajo: crate::flujo::Avance::default(),
         hecho: AtomicBool::new(false),
         marquesina,
     });

@@ -3,7 +3,7 @@ name = "axolot-setup"
 version.workspace = true
 edition = "2024"
 license.workspace = true
-description = "Instalador y desinstalador de Axolot para Windows: por usuario, sin permisos de administrador"
+description = "Instalador y desinstalador de Axolot para Windows: para el usuario (sin administrador) o para todos"
 
 [[bin]]
 name = "axolot-setup"
@@ -17,14 +17,35 @@ flate2 = "1"
 windows-registry = "0.6"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Security",
+    "Win32_System_ApplicationInstallationAndServicing",
     "Win32_System_Com",
     "Win32_System_Console",
+    "Win32_System_DataExchange",
     "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
     "Win32_Storage_FileSystem",
     "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
     "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
+# La ventana del instalador: el mismo gpui de la app (sin su manifiesto, ver el Cargo.toml raíz).
+gpui.workspace = true
+# El .msi, escrito en Rust: la base de datos (msi, MIT) y los archivos en un cabinet MSZIP
+# (cab, MIT); los dos de mdsteele, con mantenimiento. Las imágenes de sus pantallas se dibujan
+# del SVG del ajolote con resvg (MIT/Apache-2.0, el mismo que ya trae gpui).
+msi = "0.11"
+cab = "0.6"
+resvg = { version = "0.45", default-features = false, features = ["text"] }
+# Los GUID del .msi salen de un hash (UUID v5): los mismos en cada compilación de una versión.
+sha1.workspace = true
+uuid = "1"
+encoding_rs = "0.8"
 
 [build-dependencies]
 winresource = "0.1"

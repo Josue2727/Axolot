@@ -1,12 +1,13 @@
 name: Release
 
-# Builds the portable Windows zip of Axolot.
+# Builds Axolot for Windows: the portable zip, the installer (.exe) and the Windows Installer
+# package (.msi), the last two with the same files as the zip.
 #
 # - Push a tag `vX.Y.Z` (it must match `version` in Cargo.toml):
 #     git tag v1.0.0 && git push <remote> v1.0.0
-#   → a DRAFT GitHub Release with the zip and SHA256SUMS.txt. Its notes come from
-#   docs/releases/vX.Y.Z.md. Check it, then press "Publish release".
-# - Or run it by hand (Actions → Release → Run workflow): it only builds the zip and keeps it
+#   → a DRAFT GitHub Release with the zip, the .exe, the .msi and SHA256SUMS.txt. Its notes come
+#   from docs/releases/vX.Y.Z.md. Check it, then press "Publish release".
+# - Or run it by hand (Actions → Release → Run workflow): it only builds them and keeps them
 #   as a run artifact, without touching Releases.
 #
 # Runtime files are downloaded from their official releases and checked against a SHA-256
@@ -138,28 +139,50 @@ jobs:
           # Do not ship the runner's settings or logs.
           Get-ChildItem "$dir/data" -Exclude README.txt | Remove-Item -Recurse -Force
 
-      # axolot-setup.exe with the portable folder packed inside: per-user install in
-      # %LOCALAPPDATA%\Axolot, no admin. It is a GUI-subsystem exe, hence Start-Process -Wait. A silent
-      # install into a scratch folder checks the package before it ships.
-      - name: Installer
+      # axolot-setup.exe with the portable folder packed inside: for the current user
+      # (%LOCALAPPDATA%\Axolot, no admin) or for all users (Program Files). It is a GUI-subsystem
+      # exe, hence Start-Process -Wait. A silent install into a scratch folder checks the package
+      # before it ships.
+      #
+      # axolot-setup.msi with the same files: per-user by default (%LOCALAPPDATA%\Programs\Axolot),
+      # all users with MSIINSTALLPERUSER="". It must pass Microsoft's ICE checks, and a real
+      # per-user install (the runner is thrown away) must put every file in place and uninstall.
+      - name: Installers
         shell: pwsh
         run: |
           $ver = "${{ steps.version.outputs.version }}"
           $dir = "axolot-win64-portable-$ver"
+          function Test-Igual([string] $Donde) {
+            foreach ($f in Get-ChildItem $dir -Recurse -File) {
+              $rel = $f.FullName.Substring((Resolve-Path $dir).Path.Length + 1)
+              $otro = Join-Path $Donde $rel
+              if (-not (Test-Path -LiteralPath $otro) -or (Get-FileHash $f.FullName).Hash -ne (Get-FileHash $otro).Hash) {
+                throw "$rel in $Donde differs from the portable folder"
+              }
+            }
+          }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $p = Start-Process -FilePath target/release/axolot-setup.exe -Wait -PassThru -NoNewWindow `
-            -ArgumentList @('--empaquetar', $dir, '--salida', "dist/axolot-setup-$ver.exe")
+            -ArgumentList @('--empaquetar', $dir, '--salida', "dist/axolot-setup-$ver.exe", '--msi', "dist/axolot-setup-$ver.msi")
           if ($p.ExitCode -ne 0) { throw "axolot-setup --empaquetar failed ($($p.ExitCode))" }
           $prueba = Join-Path $env:RUNNER_TEMP 'axolot-prueba'
           $p = Start-Process -FilePath "dist/axolot-setup-$ver.exe" -Wait -PassThru -NoNewWindow `
             -ArgumentList @('--silencioso', '--destino', $prueba, '--sin-accesos', '--sin-registro')
           if ($p.ExitCode -ne 0) { throw "silent install failed ($($p.ExitCode))" }
-          foreach ($f in Get-ChildItem $dir -Recurse -File) {
-            $rel = $f.FullName.Substring((Resolve-Path $dir).Path.Length + 1)
-            if ((Get-FileHash $f.FullName).Hash -ne (Get-FileHash (Join-Path $prueba $rel)).Hash) {
-              throw "installed $rel differs from the portable folder"
-            }
-          }
+          Test-Igual $prueba
+
+          $msi = (Resolve-Path "dist/axolot-setup-$ver.msi").Path
+          ./scripts/validar-msi.ps1 -Msi $msi -Ignorar ICE57/AxMenu,ICE57/AxEscritorio
+          if ($LASTEXITCODE -eq 1) { throw "the .msi did not pass the ICE checks" }
+          if ($LASTEXITCODE -eq 2) { "::warning::ICE validation skipped: no darice.cub in the Windows SDK" }
+          $global:LASTEXITCODE = 0
+          $log = Join-Path $env:RUNNER_TEMP 'msi-install.log'
+          $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList @('/i', "`"$msi`"", 'SIN_ACCESOS=1', '/qn', '/norestart', '/l*v', "`"$log`"")
+          if ($p.ExitCode -ne 0) { throw "msi install failed ($($p.ExitCode)); see $log" }
+          Test-Igual (Join-Path $env:LOCALAPPDATA 'Programs\Axolot')
+          $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList @('/x', "`"$msi`"", '/qn', '/norestart')
+          if ($p.ExitCode -ne 0) { throw "msi uninstall failed ($($p.ExitCode))" }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Axolot\axolot.exe')) { throw "the .msi uninstall left axolot.exe" }
 
       - name: Zip and checksums
         shell: pwsh
@@ -168,7 +191,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path $dir -DestinationPath "dist/$dir.zip"
           Push-Location dist
-          Get-ChildItem *.zip, *.exe | ForEach-Object {
+          Get-ChildItem *.zip, *.exe, *.msi | ForEach-Object {
             "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name
           } | Out-File -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt | Out-Host
@@ -206,5 +229,6 @@ jobs:
           files: |
             dist/*.zip
             dist/*.exe
+            dist/*.msi
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
