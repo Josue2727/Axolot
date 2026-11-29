@@ -767,6 +767,8 @@ struct TakionShared {
     /// Extra (plus): contadores de la cola de video y de audio, para el log de la sesión.
     contadores_video: Arc<ContadoresVideo>,
     paquetes_audio: AtomicU64,
+    /// Extra (plus): el tiempo de espera de lectura puesto en el socket (µs, 0 = ninguno).
+    espera_lectura_us: AtomicU64,
     reenvios: AtomicU64,
 }
 
@@ -884,6 +886,7 @@ impl Takion {
             resend_thread: Mutex::new(None),
             contadores_video: Arc::new(ContadoresVideo::default()),
             paquetes_audio: AtomicU64::new(0),
+            espera_lectura_us: AtomicU64::new(0),
             reenvios: AtomicU64::new(0),
         });
 
@@ -1272,9 +1275,18 @@ fn takion_recv(shared: &TakionShared, buf: &mut [u8], timeout_ms: u64) -> Chiaki
             return Err(ChiakiError::Timeout);
         }
         let quantum = quantum.min(Duration::from_millis(TAKION_RECV_POLL_INTERVAL_MS));
-        if let Err(e) = shared.sock.set_read_timeout(Some(quantum)) {
-            tracing::error!("Takion failed to set read timeout: {e}");
-            return Err(sock::map_io_error(&e));
+        // Extra (plus): set_read_timeout es un setsockopt; antes iba uno por paquete. Si ya hay
+        // un paquete esperando, recv vuelve enseguida con cualquier tiempo de espera: solo se
+        // cambia cuando el puesto se pasaría del plazo por más de 1 ms (la resolución del
+        // socket) o es mucho más corto que el pedido (para no despertarse de más).
+        let q_us = quantum.as_micros() as u64;
+        let puesto = shared.espera_lectura_us.load(Ordering::Relaxed);
+        if puesto == 0 || q_us + 1000 < puesto || q_us > puesto.saturating_mul(2) {
+            if let Err(e) = shared.sock.set_read_timeout(Some(quantum)) {
+                tracing::error!("Takion failed to set read timeout: {e}");
+                return Err(sock::map_io_error(&e));
+            }
+            shared.espera_lectura_us.store(q_us.max(1), Ordering::Relaxed);
         }
         match shared.sock.recv(buf) {
             Ok(n) => return Ok(n),
@@ -1925,6 +1937,8 @@ fn takion_thread_func(shared: Arc<TakionShared>) {
 
     st.crypt_available = lock(&shared.gkcrypt_remote).is_some();
 
+    // Extra (plus): un solo búfer de lectura (antes se ponía en cero uno por paquete).
+    let mut buf = [0u8; TAKION_RECV_BUF_SIZE];
     loop {
         if shared.stop_pipe.check().is_err() {
             break;
@@ -1990,7 +2004,6 @@ fn takion_thread_func(shared: Arc<TakionShared>) {
             continue;
         }
 
-        let mut buf = [0u8; TAKION_RECV_BUF_SIZE];
         match takion_recv(&shared, &mut buf, recv_timeout_ms) {
             Ok(received_size) => {
                 takion_handle_packet(&shared, &mut st, buf[..received_size].to_vec());
