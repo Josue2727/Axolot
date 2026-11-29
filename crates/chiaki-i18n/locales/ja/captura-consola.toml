@@ -10,3 +10,7 @@ xbox = "One または Series、HDMI で接続"
 switch = "ドックに差して、HDMI で接続"
 otra = "ほかのゲーム機"
 otra_desc = "レトロゲーム機、PC など、キャプチャーボードにつながるもの"
+# Ajustes › Capturadora: la consola de la capturadora en uso.
+ajuste = "つないでいるゲーム機"
+ajuste_desc = "使用中のキャプチャーボードにつないでいるゲーム機です。ビューアーはこれに合わせて、ヒント（HDCP、ケーブル）、キャプチャの保存先、Discord の表示を変えます。"
+sin_elegir = "未選択"

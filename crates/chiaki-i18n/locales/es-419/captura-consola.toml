@@ -10,3 +10,7 @@ xbox = "One o Series, por HDMI"
 switch = "En su base, por HDMI"
 otra = "Otra consola"
 otra_desc = "Retro, una computadora o cualquier otra que llegue a la capturadora"
+# Ajustes › Capturadora: la consola de la capturadora en uso.
+ajuste = "Consola conectada"
+ajuste_desc = "La que llega por la capturadora en uso. El visor la usa para sus consejos (HDCP, cables), la carpeta de las capturas y Discord."
+sin_elegir = "Sin elegir"

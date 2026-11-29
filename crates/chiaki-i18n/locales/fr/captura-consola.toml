@@ -10,3 +10,7 @@ xbox = "One ou Series, en HDMI"
 switch = "Sur sa station d’accueil, en HDMI"
 otra = "Autre console"
 otra_desc = "Rétro, un PC ou toute autre source qui arrive sur la carte d’acquisition"
+# Ajustes › Capturadora: la consola de la capturadora en uso.
+ajuste = "Console branchée"
+ajuste_desc = "Celle qui arrive par la carte d’acquisition utilisée. La visionneuse s’en sert pour ses conseils (HDCP, câbles), le dossier des captures et Discord."
+sin_elegir = "Pas choisie"
