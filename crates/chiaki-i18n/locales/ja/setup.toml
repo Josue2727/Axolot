@@ -62,7 +62,7 @@ scope_me = "自分だけ"
 scope_all = "このPCのすべてのユーザー"
 scope_me_note = "管理者の許可は不要です。このユーザーだけにインストールします。"
 scope_all_note = "管理者の許可を求め、Program Filesにインストールします。設定はユーザーごとに別々です。"
-# La ventana del instalador: las tarjetas de «para quién», cortas (caben las opciones).
+# La ventana del instalador: las tarjetas de «para quién», cortas y parejas (caben las opciones).
 scope_all_short = "すべてのユーザー"
 scope_me_short_note = "管理者の許可は不要です"
 scope_all_short_note = "管理者の許可が必要です"
