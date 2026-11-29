@@ -106,7 +106,9 @@ pub struct AppShell {
 
 impl AppShell {
     pub fn new(backend: Backend, cx: &mut Context<Self>) -> Self {
-        // Extra: temas de la comunidad (antes de elegir el tema guardado, que puede ser uno).
+        // Extra: las extensiones y los temas de la comunidad (antes de elegir el tema y el
+        // fondo guardados, que pueden ser de ellos).
+        crate::extensiones::cargar();
         let temas = crate::theme::cargar_comunidad();
         {
             let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());

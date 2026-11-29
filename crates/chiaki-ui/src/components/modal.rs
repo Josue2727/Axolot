@@ -58,6 +58,10 @@ pub struct DialogView {
     pub id: SharedString,
     pub title: SharedString,
     pub body: SharedString,
+    /// Extra (extensiones): lista con viñetas debajo del texto.
+    pub items: Vec<SharedString>,
+    /// Extra (extensiones): aviso destacado antes de los botones.
+    pub aviso: Option<SharedString>,
     pub buttons: Vec<DialogViewButton>,
 }
 
@@ -66,6 +70,10 @@ pub struct Dialog {
     pub id: SharedString,
     pub title: SharedString,
     pub body: SharedString,
+    /// Extra (extensiones): ver [`Dialog::items`].
+    pub items: Vec<SharedString>,
+    /// Extra (extensiones): ver [`Dialog::aviso`].
+    pub aviso: Option<SharedString>,
     pub buttons: Vec<DialogButton>,
 }
 
@@ -75,7 +83,26 @@ impl Dialog {
         title: impl Into<SharedString>,
         body: impl Into<SharedString>,
     ) -> Self {
-        Self { id: id.into(), title: title.into(), body: body.into(), buttons: Vec::new() }
+        Self {
+            id: id.into(),
+            title: title.into(),
+            body: body.into(),
+            items: Vec::new(),
+            aviso: None,
+            buttons: Vec::new(),
+        }
+    }
+
+    /// Extra (extensiones): una lista con viñetas debajo del texto (lo que trae una extensión).
+    pub fn items(mut self, items: impl IntoIterator<Item = impl Into<SharedString>>) -> Self {
+        self.items.extend(items.into_iter().map(Into::into));
+        self
+    }
+
+    /// Extra (extensiones): un aviso destacado antes de los botones («sin verificar»…).
+    pub fn aviso(mut self, aviso: impl Into<SharedString>) -> Self {
+        self.aviso = Some(aviso.into());
+        self
     }
 
     /// Standard: Abbrechen (Ghost, schließt) + Bestätigen (Primary, schließt).
@@ -95,6 +122,8 @@ impl Dialog {
             id: self.id.clone(),
             title: self.title.clone(),
             body: self.body.clone(),
+            items: self.items.clone(),
+            aviso: self.aviso.clone(),
             buttons: self.buttons.iter().map(|b| b.view()).collect(),
         }
     }
@@ -182,6 +211,42 @@ impl RenderOnce for ModalLayer {
                             .text_color(theme::text_secondary())
                             .child(self.view.body),
                     )
+                    // Extra (extensiones): la lista y el aviso.
+                    .when(!self.view.items.is_empty(), |el| {
+                        el.child(
+                            div().flex().flex_col().gap_1().children(
+                                self.view.items.into_iter().map(|item| {
+                                    div()
+                                        .flex()
+                                        .gap_2()
+                                        .text_size(px(theme::SIZE_BODY))
+                                        .text_color(theme::text_primary())
+                                        .child(div().text_color(theme::accent_soft()).child("•"))
+                                        .child(div().flex_1().min_w_0().child(item))
+                                }),
+                            ),
+                        )
+                    })
+                    .when_some(self.view.aviso, |el, aviso| {
+                        el.child(
+                            div()
+                                .flex()
+                                .gap_2()
+                                .p(px(theme::SP_3))
+                                .rounded(px(theme::RADIUS_MD))
+                                .bg(theme::warn().opacity(0.12))
+                                .border_1()
+                                .border_color(theme::warn().opacity(0.45))
+                                .text_size(px(theme::SIZE_CAPTION))
+                                .text_color(theme::text_primary())
+                                .child(crate::icons::icon(
+                                    crate::icons::paths::INFO,
+                                    16.0,
+                                    theme::warn(),
+                                ))
+                                .child(div().flex_1().min_w_0().child(aviso)),
+                        )
+                    })
                     .child(
                         div()
                             .flex()

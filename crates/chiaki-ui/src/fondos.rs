@@ -6,7 +6,6 @@
 //! copia en la carpeta de datos que cumple los mismos límites que la de un tema de la comunidad.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{PoisonError, RwLock};
 
 use chiaki_i18n::t;
@@ -25,6 +24,39 @@ pub struct Fondo {
     /// Opacidad sobre el color de fondo del tema: las escenas van más tenues que el
     /// swoosh (ya desenfocado) para que el texto de Inicio se siga leyendo.
     pub opacidad: f32,
+    /// Extra (extensiones): de qué extensión viene. Entonces `nombre` es el nombre tal cual
+    /// (ver [`Fondo::nombre_visible`]) y la imagen está en el disco.
+    pub de_extension: Option<DeExtension>,
+}
+
+/// Extra (extensiones): un fondo que trae una extensión activa.
+pub struct DeExtension {
+    /// El id de la extensión.
+    pub extension: &'static str,
+    /// El id del fondo dentro de la extensión (para su traducción).
+    pub id_local: &'static str,
+    /// La imagen, ya comprobada.
+    pub archivo: &'static Path,
+}
+
+impl Fondo {
+    /// El nombre para mostrar: traducido en los incluidos; en los de una extensión, en el
+    /// idioma de la app si la extensión lo traduce.
+    pub fn nombre_visible(&self) -> gpui::SharedString {
+        match &self.de_extension {
+            None => chiaki_i18n::t(self.nombre).into(),
+            Some(d) => {
+                let cargadas = chiaki_extensiones::cargadas();
+                let idioma = chiaki_i18n::actual().id;
+                cargadas
+                    .buscar(d.extension)
+                    .and_then(|e| e.textos.fondo(d.id_local, idioma))
+                    .unwrap_or(self.nombre)
+                    .to_owned()
+                    .into()
+            }
+        }
+    }
 }
 
 /// «Según el tema»: la imagen del tema si trae una (los de la comunidad pueden), y si no, el
@@ -38,74 +70,135 @@ pub static FONDOS: &[Fondo] = &[
         nombre: "settings.extras.background_theme",
         ruta: None,
         opacidad: 0.6,
+        de_extension: None,
     },
     Fondo {
         id: "swoosh",
         nombre: "settings.extras.background_swoosh",
         ruta: Some(image_paths::BG_SWOOSH),
         opacidad: 0.7,
+        de_extension: None,
     },
     Fondo {
         id: "atardecer",
         nombre: "settings.extras.background_atardecer",
         ruta: Some(image_paths::FONDO_ATARDECER),
         opacidad: 0.6,
+        de_extension: None,
     },
     Fondo {
         id: "xochimilco",
         nombre: "settings.extras.background_xochimilco",
         ruta: Some(image_paths::FONDO_XOCHIMILCO),
         opacidad: 0.6,
+        de_extension: None,
     },
     Fondo {
         id: "neon",
         nombre: "settings.extras.background_neon",
         ruta: Some(image_paths::FONDO_NEON),
         opacidad: 0.6,
+        de_extension: None,
     },
     Fondo {
         id: "olas",
         nombre: "settings.extras.background_olas",
         ruta: Some(image_paths::FONDO_OLAS),
         opacidad: 0.6,
+        de_extension: None,
     },
     Fondo {
         id: "pantano",
         nombre: "settings.extras.background_pantano",
         ruta: Some(image_paths::FONDO_PANTANO),
         opacidad: 0.6,
+        de_extension: None,
     },
     Fondo {
         id: "baldosa",
         nombre: "settings.extras.background_baldosa",
         ruta: Some(image_paths::FONDO_BALDOSA),
         opacidad: 0.6,
+        de_extension: None,
     },
     Fondo {
         id: PROPIO,
         nombre: "personalizar.fondo_propio",
         ruta: None,
         opacidad: 0.6,
+        de_extension: None,
     },
     Fondo {
         id: "ninguno",
         nombre: "settings.extras.background_none",
         ruta: None,
         opacidad: 0.0,
+        de_extension: None,
     },
 ];
 
-static ACTUAL: AtomicUsize = AtomicUsize::new(0);
+/// Extra (extensiones): los fondos de las extensiones activas (cada lista se fija una vez y se
+/// cambia entera al volver a leerlas, así que lo prestado de una vieja sigue valiendo).
+static DE_EXTENSIONES: RwLock<&'static [&'static Fondo]> = RwLock::new(&[]);
+
+/// El fondo elegido (`None` = el de entrada) y el id que se pidió (para volver a buscarlo
+/// cuando cambian las extensiones).
+static ACTUAL: RwLock<Option<&'static Fondo>> = RwLock::new(None);
+static PEDIDO: RwLock<String> = RwLock::new(String::new());
+
+/// Todos los fondos elegibles, en orden: los incluidos, los de las extensiones activas y al
+/// final «Tu imagen…» y «Ninguno».
+pub fn todos() -> Vec<&'static Fondo> {
+    let (incluidos, finales): (Vec<&'static Fondo>, Vec<&'static Fondo>) = FONDOS
+        .iter()
+        .partition(|f| f.id != PROPIO && f.id != "ninguno");
+    let de_ext = *DE_EXTENSIONES.read().unwrap_or_else(PoisonError::into_inner);
+    incluidos
+        .into_iter()
+        .chain(de_ext.iter().copied())
+        .chain(finales)
+        .collect()
+}
 
 /// El fondo elegido.
 pub fn actual() -> &'static Fondo {
-    &FONDOS[ACTUAL.load(Ordering::Relaxed).min(FONDOS.len() - 1)]
+    ACTUAL
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .unwrap_or(&FONDOS[0])
 }
 
-/// Elige el fondo `id`; uno desconocido o vacío vuelve al de entrada.
+/// Elige el fondo `id`; uno desconocido o vacío vuelve al de entrada (si después aparece, por
+/// ejemplo al activar su extensión, se usa).
 pub fn usar(id: &str) {
-    let i = FONDOS.iter().position(|f| f.id == id).unwrap_or(0);
-    ACTUAL.store(i, Ordering::Relaxed);
+    *PEDIDO.write().unwrap_or_else(PoisonError::into_inner) = id.to_owned();
+    let f = todos().into_iter().find(|f| f.id == id);
+    *ACTUAL.write().unwrap_or_else(PoisonError::into_inner) = f;
+}
+
+/// Extra (extensiones): toma los fondos de las extensiones activas (después de
+/// `chiaki_extensiones::cargar`) y vuelve a buscar el elegido.
+pub fn cargar_de_extensiones() {
+    let cargadas = chiaki_extensiones::cargadas();
+    let lista: Vec<&'static Fondo> = cargadas
+        .fondos()
+        .map(|(_, f)| -> &'static Fondo {
+            Box::leak(Box::new(Fondo {
+                id: Box::leak(f.id.clone().into_boxed_str()),
+                nombre: Box::leak(f.nombre.clone().into_boxed_str()),
+                ruta: None,
+                opacidad: f.opacidad,
+                de_extension: Some(DeExtension {
+                    extension: Box::leak(f.extension.clone().into_boxed_str()),
+                    id_local: Box::leak(f.id_local.clone().into_boxed_str()),
+                    archivo: Box::leak(f.ruta.clone().into_boxed_path()),
+                }),
+            }))
+        })
+        .collect();
+    *DE_EXTENSIONES.write().unwrap_or_else(PoisonError::into_inner) = Box::leak(lista.into_boxed_slice());
+    let pedido = PEDIDO.read().unwrap_or_else(PoisonError::into_inner).clone();
+    usar(&pedido);
 }
 
 /// «Tu imagen…»: una imagen de la PC, copiada a la carpeta de datos (ver [`copiar_propia`]).
@@ -272,6 +365,9 @@ fn imagen_con(f: &Fondo, tema: &Tema) -> Option<(gpui::ImageSource, f32)> {
     if f.id == PROPIO {
         return propia().map(|r| (r.into(), f.opacidad));
     }
+    if let Some(d) = &f.de_extension {
+        return Some((d.archivo.into(), f.opacidad));
+    }
     if f.id != SEGUN_TEMA {
         return Some((f.ruta?.into(), f.opacidad));
     }
@@ -307,6 +403,21 @@ mod pruebas {
                 "falta {} en locales/en",
                 f.nombre
             );
+        }
+    }
+
+    /// Extra (extensiones): la lista completa lleva los incluidos, después los de las extensiones
+    /// y al final «Tu imagen…» y «Ninguno».
+    #[test]
+    fn todos_termina_con_propio_y_ninguno() {
+        let todos = todos();
+        assert!(todos.len() >= FONDOS.len());
+        let n = todos.len();
+        assert_eq!((todos[n - 2].id, todos[n - 1].id), (PROPIO, "ninguno"));
+        assert_eq!(todos[0].id, SEGUN_TEMA);
+        for f in FONDOS {
+            assert!(todos.iter().any(|g| g.id == f.id), "{}", f.id);
+            assert_eq!(f.nombre_visible().to_string(), chiaki_i18n::t(f.nombre));
         }
     }
 
@@ -362,6 +473,7 @@ mod pruebas {
                 autor: "",
                 archivo: fijo(ruta.with_file_name("prueba.toml")),
                 fondo: Some(fijo(ruta.clone())),
+                extension: None,
             }),
             ..*buscar("vice")
         }));

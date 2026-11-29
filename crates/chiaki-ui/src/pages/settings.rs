@@ -41,6 +41,8 @@ mod opciones;
 pub(crate) mod pestanas;
 // Extra (rediseño): Apariencia › Personalizar (vista previa, temas, fondo, orden de Inicio).
 mod personalizar;
+// Extra: Ajustes › Extensiones.
+mod extensiones;
 
 use gpui::{
     div, px, App, Context, ElementId, FocusHandle, Global, IntoElement, InteractiveElement as _,

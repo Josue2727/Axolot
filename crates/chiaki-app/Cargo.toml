@@ -25,6 +25,8 @@ chiaki-settings.workspace = true
 chiaki-steam.workspace = true
 chiaki-virtualcam.workspace = true
 chiaki-ui.workspace = true
+# Extra: el modo seguro de las extensiones (`--sin-extensiones`).
+chiaki-extensiones.workspace = true
 chiaki-plus.workspace = true
 chiaki-captura.workspace = true
 tracing.workspace = true
