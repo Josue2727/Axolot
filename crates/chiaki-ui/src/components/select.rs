@@ -129,8 +129,48 @@ pub(crate) fn vecina(valores: &[SharedString], actual: Option<&str>, paso: i32) 
     valores.get(j).filter(|v| Some(AsRef::<str>::as_ref(*v)) != actual).cloned()
 }
 
+/// Extra: dónde quedó el selector en el último cuadro. Sirve para no cerrar la lista con el clic
+/// que cae en el selector (lo cierra el selector; si no, al soltar la volvía a abrir) y para
+/// abrirla hacia arriba cuando abajo no cabe (antes se corría hasta caber y lo tapaba).
+#[derive(Default)]
+struct Lugar {
+    selector: Option<gpui::Bounds<gpui::Pixels>>,
+}
+
+/// Alto aproximado de cada opción, para saber si la lista cabe abajo.
+const ALTO_OPCION: f32 = 37.0;
+/// Lo más alta que se hace la lista (después, con barra).
+const ALTO_MAXIMO: f32 = 320.0;
+/// Entre el selector y la lista, y entre la lista y el borde de la ventana.
+const SEPARACION: f32 = 4.0;
+const MARGEN: f32 = 8.0;
+
+/// Hacia dónde abre la lista y su alto máximo: abajo, salvo que no quepa y arriba haya más
+/// lugar; nunca más alta que el espacio de ese lado (así no tapa el selector).
+fn hacia_donde(selector: Option<gpui::Bounds<gpui::Pixels>>, alto_ventana: f32, opciones: usize) -> (bool, f32) {
+    let Some(b) = selector else {
+        return (false, ALTO_MAXIMO);
+    };
+    let alto_lista = (opciones as f32 * ALTO_OPCION + 2.0 * SEPARACION + 2.0).min(ALTO_MAXIMO);
+    let abajo = alto_ventana - f32::from(b.bottom()) - SEPARACION - MARGEN;
+    let encima = f32::from(b.top()) - SEPARACION - MARGEN;
+    let arriba = alto_lista > abajo && encima > abajo;
+    let espacio = if arriba { encima } else { abajo };
+    (arriba, espacio.clamp(ALTO_OPCION * 2.0, ALTO_MAXIMO))
+}
+
 impl RenderOnce for Select {
-    fn render(self, _window: &mut Window, _cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let lugar = window.use_keyed_state(
+            ElementId::Name(format!("{}-lugar", self.id).into()),
+            cx,
+            |_, _| Lugar::default(),
+        );
+        let (arriba, alto_lista) = hacia_donde(
+            lugar.read(cx).selector,
+            f32::from(window.viewport_size().height),
+            self.options.len(),
+        );
         let label = self.label_of();
         let width = self.width_px;
         let open = self.open && !self.disabled;
@@ -143,18 +183,25 @@ impl RenderOnce for Select {
         let elegido_teclas = self.selected.clone();
         let con_foco_propio = self.focus.is_some();
         let options = self.options;
+        let selector_trigger = format!("select-trigger-{}", self.id);
 
+        let lugar_anotar = lugar.clone();
         div()
+            .on_children_prepainted(move |hijos, _window, cx| {
+                if let Some(b) = hijos.first().copied() {
+                    lugar_anotar.update(cx, |l, _| l.selector = Some(b));
+                }
+            })
             .id(self.id)
             .relative()
             .when_some(self.focus, |el, fh| {
-                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
+                el.track_focus(&fh).focus(move |s| theme::con_foco(s, theme::accent()))
             })
             .child(
                 // Trigger
                 div()
                     .id("trigger")
-                    .debug_selector(|| "select-trigger".into())
+                    .debug_selector(move || selector_trigger)
                     .flex()
                     .items_center()
                     .justify_between()
@@ -190,7 +237,7 @@ impl RenderOnce for Select {
                     // Esc la cierra.
                     .when(!self.disabled && !con_foco_propio, |el| {
                         el.tab_index(0)
-                            .focus(move |s| s.border_2().border_color(theme::accent()))
+                            .focus(move |s| theme::con_foco(s, theme::accent()))
                             .on_key_down(move |ev: &gpui::KeyDownEvent, window, cx| {
                                 let paso = match ev.keystroke.key.as_str() {
                                     "left" => -1,
@@ -225,22 +272,42 @@ impl RenderOnce for Select {
                     ))),
             )
             // Extra: la lista se dibuja diferida (encima de las filas y tarjetas que vienen
-            // después) y anclada a la ventana (la página con scroll ya no la corta). Un clic
-            // fuera la cierra.
+            // después) y anclada a la ventana (la página con scroll ya no la corta). Abre hacia
+            // abajo o, si no cabe, hacia arriba (ver `hacia_donde`). Un clic fuera la cierra; el
+            // del selector, no (lo maneja el selector).
             .when(open, |el| {
                 let on_close = on_open_change.clone();
-                el.child(div().absolute().top_full().left_0().mt_1().child(deferred(
-                    anchored().snap_to_window_with_margin(px(8.0)).child(
+                let lugar_fuera = lugar.clone();
+                let (envoltura, ancla) = if arriba {
+                    (
+                        div().absolute().top_0().left_0(),
+                        anchored()
+                            .anchor(gpui::Corner::BottomLeft)
+                            .offset(gpui::point(px(0.0), px(-SEPARACION))),
+                    )
+                } else {
+                    (div().absolute().top_full().left_0().mt(px(SEPARACION)), anchored())
+                };
+                el.child(envoltura.child(deferred(
+                    ancla.snap_to_window_with_margin(px(MARGEN)).child(
                     div()
                         .id("select-popup")
+                        .debug_selector(|| "select-popup".into())
                         .occlude()
                         .on_mouse_down_out(move |_, window, cx| {
+                            let en_el_selector = lugar_fuera
+                                .read(cx)
+                                .selector
+                                .is_some_and(|b| b.contains(&window.mouse_position()));
+                            if en_el_selector {
+                                return;
+                            }
                             if let Some(cb) = on_close.as_ref() {
                                 cb(false, window, cx);
                             }
                         })
                         .w(px(width))
-                        .max_h(px(320.0))
+                        .max_h(px(alto_lista))
                         .overflow_y_scroll()
                         .rounded(px(theme::RADIUS_MD))
                         .bg(theme::surface())
@@ -293,7 +360,12 @@ impl RenderOnce for Select {
                                     }
                                 })
                                 .gap_2()
-                                .child(opt.label.clone())
+                                // (Para las pruebas: la opción por su lugar en la lista.)
+                                .child(
+                                    div()
+                                        .debug_selector(move || format!("select-opt-n{i}"))
+                                        .child(opt.label.clone()),
+                                )
                                 .when(is_selected, |row| {
                                     row.child(div().flex_shrink_0().child(icons::icon(
                                         icons::paths::CHECK,
@@ -379,17 +451,56 @@ mod tests {
         });
         vcx.run_until_parked();
 
-        clic(vcx, "select-trigger");
+        clic(vcx, "select-trigger-prueba");
         assert!(abierto(vcx, &host), "el clic en el selector abre la lista");
         clic(vcx, "select-opt-b");
         assert!(!abierto(vcx, &host), "elegir otra opción cierra la lista");
         assert_eq!(vcx.update(|_, cx| host.read(cx).valor.clone()), "b");
 
         // La que ya estaba elegida también la cierra.
-        clic(vcx, "select-trigger");
+        clic(vcx, "select-trigger-prueba");
         assert!(abierto(vcx, &host));
         clic(vcx, "select-opt-b");
         assert!(!abierto(vcx, &host), "elegir la opción que ya estaba cierra la lista");
         assert_eq!(vcx.update(|_, cx| host.read(cx).elegidos.clone()), ["b", "b"]);
+    }
+
+    #[gpui::test]
+    fn otro_clic_en_el_selector_cierra_la_lista(cx: &mut TestAppContext) {
+        let (host, vcx) = cx.add_window_view(|_, _| Host {
+            open: false,
+            valor: "a".into(),
+            elegidos: Vec::new(),
+        });
+        vcx.run_until_parked();
+        clic(vcx, "select-trigger-prueba");
+        assert!(abierto(vcx, &host));
+        // Antes, al presionar la cerraba el «clic fuera» y al soltar el selector la abría otra vez.
+        clic(vcx, "select-trigger-prueba");
+        assert!(!abierto(vcx, &host), "otro clic en el selector la cierra");
+        assert!(vcx.update(|_, cx| host.read(cx).elegidos.is_empty()));
+    }
+
+    #[test]
+    fn la_lista_abre_hacia_donde_cabe_sin_tapar_el_selector() {
+        let selector = |y: f32| {
+            Some(gpui::Bounds::new(
+                gpui::point(px(100.0), px(y)),
+                gpui::size(px(220.0), px(38.0)),
+            ))
+        };
+        // Arriba de la ventana: abajo, con el alto de siempre.
+        assert_eq!(hacia_donde(selector(100.0), 800.0, 4), (false, ALTO_MAXIMO));
+        // Abajo de todo: arriba, y nunca más alta que el lugar que hay.
+        let (arriba, alto) = hacia_donde(selector(740.0), 800.0, 20);
+        assert!(arriba);
+        assert!(alto <= 740.0 - SEPARACION - MARGEN);
+        // Pocas opciones que caben abajo: abajo, aunque arriba haya más lugar.
+        assert!(!hacia_donde(selector(600.0), 800.0, 3).0);
+        // Una ventana muy baja: del lado con más lugar, con al menos dos opciones.
+        let (_, alto) = hacia_donde(selector(40.0), 120.0, 10);
+        assert!(alto >= ALTO_OPCION * 2.0);
+        // Sin saber dónde está (el primer cuadro): abajo.
+        assert_eq!(hacia_donde(None, 800.0, 10), (false, ALTO_MAXIMO));
     }
 }

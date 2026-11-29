@@ -173,6 +173,19 @@ pub fn surface2() -> Hsla { actual().surface2 }
 pub fn accent() -> Hsla { actual().accent }
 /// Texto e íconos sobre el acento (botones principales, la sección activa).
 pub fn accent_text() -> Hsla { actual().accent_text }
+
+/// Extra: cómo se ve lo que tiene el foco (Tab, flechas, mando o el último clic): el borde del
+/// color `color` y un anillo de 2 px afuera (una sombra sin desenfoque). El borde no cambia de
+/// grosor, así nada se corre ni cambia de tamaño al hacer clic.
+pub fn con_foco(s: gpui::StyleRefinement, color: Hsla) -> gpui::StyleRefinement {
+    use gpui::Styled as _;
+    s.border_color(color).shadow(vec![gpui::BoxShadow {
+        color: color.opacity(0.55),
+        offset: gpui::point(gpui::px(0.0), gpui::px(0.0)),
+        blur_radius: gpui::px(0.0),
+        spread_radius: gpui::px(2.0),
+    }])
+}
 /// Akzent hell — Gradient-Ende, weiche Fills, Icon-Tiles.
 pub fn accent_soft() -> Hsla { actual().accent_soft }
 /// Text.

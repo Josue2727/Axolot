@@ -622,7 +622,7 @@ pub(crate) fn console_tile(
                 .cursor_pointer()
                 .hover(|s| s.bg(theme::surface2()))
                 .track_focus(&focus)
-                .focus(|s| s.border_2().border_color(theme::accent()))
+                .focus(|s| theme::con_foco(s, theme::accent()))
                 .on_click(cx.listener(move |shell, _ev, _window, cx| {
                     connect_entry(shell, &click_entry, cx)
                 }))

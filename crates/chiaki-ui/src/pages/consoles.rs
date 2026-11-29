@@ -278,7 +278,7 @@ fn tarjeta_otro(
                 .cursor_pointer()
                 .hover(|s| s.bg(theme::surface2()))
                 .track_focus(&focus)
-                .focus(|s| s.border_2().border_color(theme::accent()))
+                .focus(|s| theme::con_foco(s, theme::accent()))
                 .on_click(cx.listener(move |shell, _ev, _window, cx| usar.usar(shell, cx)))
                 .child(crate::pages::portada::dibujo(d, 78.0, 112.0))
                 .child(
@@ -380,7 +380,7 @@ fn filter_chip(
         .cursor_pointer()
         .hover(|s| s.bg(theme::surface2()))
         .track_focus(&focus)
-        .focus(|s| s.border_2().border_color(theme::accent()))
+        .focus(|s| theme::con_foco(s, theme::accent()))
         .on_click(cx.listener(move |shell, _ev, _window, cx| {
             shell.regist_wizard.console_filter = filter;
             cx.notify();

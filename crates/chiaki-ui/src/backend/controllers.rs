@@ -23,6 +23,19 @@ pub struct ControllerHandle {
     mapas: Arc<RwLock<MapasMando>>,
 }
 
+#[cfg(test)]
+impl ControllerHandle {
+    /// Para las pruebas de la interfaz: sin SDL ni mandos.
+    pub(crate) fn sin_mandos() -> Self {
+        Self {
+            gamepad: Arc::new(Mutex::new(None)),
+            dualsense: Arc::new(Mutex::new(None)),
+            stop: Arc::new(AtomicBool::new(true)),
+            mapas: Arc::new(RwLock::new(MapasMando::default())),
+        }
+    }
+}
+
 /// Extra: las asignaciones de mando guardadas en los ajustes.
 pub fn mapas_desde_ajustes(s: &Settings) -> MapasMando {
     MapasMando {

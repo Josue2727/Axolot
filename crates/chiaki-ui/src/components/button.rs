@@ -151,10 +151,10 @@ impl RenderOnce for Button {
             // Extra: sin un foco propio, igual se llega con Tab, las flechas o el mando (antes
             // ningún botón era una parada de tabulación).
             .when(self.focus.is_none() && !self.disabled, |el| {
-                el.tab_index(0).focus(move |s| s.border_2().border_color(theme::accent()))
+                el.tab_index(0).focus(move |s| theme::con_foco(s, theme::accent()))
             })
             .when_some(self.focus, |el, fh| {
-                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
+                el.track_focus(&fh).focus(move |s| theme::con_foco(s, theme::accent()))
             })
             .when_some(self.icono, |el, ruta| el.child(crate::icons::icon(ruta, 16.0, fg)))
             .child(self.label)
@@ -240,10 +240,10 @@ impl RenderOnce for IconButton {
                 el.on_click(move |ev, window, cx| handler(ev, window, cx))
             })
             .when(self.focus.is_none(), |el| {
-                el.tab_index(0).focus(move |s| s.border_2().border_color(theme::accent()))
+                el.tab_index(0).focus(move |s| theme::con_foco(s, theme::accent()))
             })
             .when_some(self.focus, |el, fh| {
-                el.track_focus(&fh).focus(move |s| s.border_2().border_color(theme::accent()))
+                el.track_focus(&fh).focus(move |s| theme::con_foco(s, theme::accent()))
             })
             // Tooltip-artiges Label unter dem Icon (Spec: „Keine Icons ohne Label").
             // nowrap: Die feste Kachel (56/40 px) darf das Label nicht
