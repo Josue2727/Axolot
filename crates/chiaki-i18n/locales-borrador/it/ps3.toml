@@ -1,0 +1,15 @@
+# Axolot — Italiano (it). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Tramite una scheda di acquisizione, con un cavo component o AV"
+paso_conexion = "Collegamento"
+conexion_titulo = "Collega la PS3 alla scheda di acquisizione"
+paso1 = "Usa il cavo component (verde, blu e rosso) o il cavo AV (giallo). Ti serve una scheda di acquisizione con quell'ingresso."
+paso2 = "L'audio passa dagli spinotti bianco e rosso: collegali all'ingresso audio della scheda di acquisizione."
+paso3 = "Scollega il cavo HDMI dalla PS3. Se resta collegato, la console potrebbe non mandare l'immagine dagli altri cavi."
+paso4 = "Sulla PS3, vai a Impostazioni › Impostazioni di visualizzazione › Impostazioni dell'uscita video, scegli “Component / D-Terminal” e seleziona 720p e 1080i (con il cavo AV, scegli “Composito / S-Video”)."
+calidad = "Con il component hai 720p o 1080i; con il cavo AV, la definizione standard."
+hdmi_titulo = "E l'HDMI?"
+hdmi = "Via HDMI la PS3 protegge sempre l'immagine con l'HDCP, quindi le schede di acquisizione non possono mostrarla. Via component o AV arriva senza quella protezione."
+sin_imagen = "Niente immagine dopo aver cambiato l'uscita? Spegni la PS3, poi riaccendila tenendo premuto il tasto di accensione per circa cinque secondi: torna alla risoluzione standard."
+linea = "Tramite la scheda di acquisizione, con clip e live"

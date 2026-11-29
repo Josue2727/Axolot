@@ -1,0 +1,51 @@
+# Axolot — Italiano (it). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Annulla"
+ok = "OK"
+select = "Seleziona"
+
+[common.status]
+ready = "Pronta"
+standby = "Riposo"
+offline = "Offline"
+unregistered = "Non registrata"
+
+[nav]
+home = "Home"
+consoles = "Console"
+settings = "Impostazioni"
+about = "Informazioni"
+
+[theme]
+vice = "Vice (tramonto)"
+azulejo = "Azulejo (blu)"
+xochimilco = "Xochimilco (giada)"
+neon = "Neon (viola)"
+grafito = "Grafite (arancione)"
+azul_clasico = "Blu classico"
+verde_consola = "Verde console"
+rojo_portatil = "Rosso portatile"
+retro = "Retro 8 bit"
+ciudad = "Città di notte"
+nordico = "Regno del nord"
+espartano = "Spartano"
+velocidad = "Velocità"
+dorado = "Terre dorate"
+espiritu = "Spirito della foresta"
+
+[app]
+tagline = "Client di PS Remote Play"
+play_anywhere = "Gioca ovunque"
+connection_ended = "Connessione terminata"
+pin_required = "PIN richiesto"
+
+[startup]
+capture_failed = "Impossibile aprire la scheda di acquisizione: {error}"
+capture_unsupported = "Il visualizzatore della scheda di acquisizione non è ancora disponibile su Linux."
+settings_open_failed = "Impossibile aprire settings.ini: {error}"
+settings_save_failed = "Impossibile salvare settings.ini: {error}"
+pswrap_imported = "Importato da PS-WRAP:\n\n• Console: {consoles}\n• Impostazioni: {settings}\n• Sessione PSN: {psn}"
+none = "nessuna"
+yes = "sì"
+no = "no"

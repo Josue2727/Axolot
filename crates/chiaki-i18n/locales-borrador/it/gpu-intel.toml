@@ -1,0 +1,17 @@
+# Axolot — Italiano (it). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Super risoluzione Intel"
+intel_vsr_desc = "Quando la finestra è più grande dello stream, il driver Intel lo ingrandisce con la sua super risoluzione invece di stirarlo e basta. Sulla grafica integrata funziona solo con video fino a 960×540: scegli 540p o 360p in Impostazioni › Stream (utile con un Wi-Fi lento). Costa meno di 0,2 ms per fotogramma. Serve una scheda Intel Arc o una grafica integrata Intel Xe; si applica dal prossimo stream"
+intel_status_ready = "Stato: pronta; su questa scheda video funziona con video fino a {tam}."
+intel_status_nada = "Stato: il driver Intel accetta la super risoluzione, ma non ha cambiato l'immagine con nessuna dimensione video (1080p, 720p, 540p o 360p)."
+intel_status_no_intel = "Stato: Axolot usa {gpu}, che non è Intel, quindi la super risoluzione Intel non è disponibile."
+
+[stream.menu]
+intel_vsr = "Super risoluzione Intel"
+intel_vsr_on = "Super risoluzione Intel attiva: con video fino a {tam}, il driver Intel lo ingrandisce alla dimensione della finestra. F7 per disattivarla"
+intel_vsr_off = "Super risoluzione Intel disattivata (F7)"
+intel_no_disponible = "La super risoluzione Intel non è disponibile su questa scheda video"
+
+[capture.rtx]
+intel_hasta = "Solo fino a {tam}"

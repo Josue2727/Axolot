@@ -1,0 +1,51 @@
+# Axolot — 한국어 (ko). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "취소"
+ok = "확인"
+select = "선택"
+
+[common.status]
+ready = "준비됨"
+standby = "대기 모드"
+offline = "오프라인"
+unregistered = "등록 안 됨"
+
+[nav]
+home = "홈"
+consoles = "콘솔"
+settings = "설정"
+about = "정보"
+
+[theme]
+vice = "Vice (노을)"
+azulejo = "Azulejo (파랑)"
+xochimilco = "Xochimilco (비취)"
+neon = "Neon (보라)"
+grafito = "그래파이트 (주황)"
+azul_clasico = "클래식 블루"
+verde_consola = "콘솔 그린"
+rojo_portatil = "휴대용 레드"
+retro = "레트로 8비트"
+ciudad = "밤의 도시"
+nordico = "북쪽 왕국"
+espartano = "스파르탄"
+velocidad = "스피드"
+dorado = "황금의 땅"
+espiritu = "숲의 정령"
+
+[app]
+tagline = "PS 리모트 플레이 클라이언트"
+play_anywhere = "어디서나 플레이"
+connection_ended = "연결이 끝났습니다"
+pin_required = "PIN 필요"
+
+[startup]
+capture_failed = "캡처 카드를 열지 못했습니다: {error}"
+capture_unsupported = "캡처 카드 뷰어는 아직 Linux에서 사용할 수 없습니다."
+settings_open_failed = "settings.ini를 열지 못했습니다: {error}"
+settings_save_failed = "settings.ini를 저장하지 못했습니다: {error}"
+pswrap_imported = "PS-WRAP에서 가져왔습니다:\n\n• 콘솔: {consoles}\n• 설정: {settings}\n• PSN 세션: {psn}"
+none = "없음"
+yes = "예"
+no = "아니요"

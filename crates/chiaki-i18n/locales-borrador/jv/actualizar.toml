@@ -1,0 +1,41 @@
+# Axolot — Basa Jawa (jv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Versi {version} wis ana"
+hay_actualizar = "Anyari saiki"
+hay_permiso = "Anyari (njaluk idin administrator)"
+hay_ver = "Deleng sing anyar"
+bajando = "Ngundhuh versi {version}"
+instalando = "Masang versi {version}"
+instalando_desc = "Sauntara iki panjenengan isih bisa nganggo Axolot."
+lista = "Versi {version} wis kapasang"
+reiniciar = "Wiwiti maneh kanggo nganggo"
+fallo = "Ora bisa nganyari"
+reintentar = "Coba maneh"
+toast_hay_desc = "Ana ing bilah sisih kiwa, ing dhuwur profil panjenengan."
+toast_al_dia = "Panjenengan wis nganggo versi paling anyar"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Ora bisa mriksa nganyari"
+toast_no_se_pudo_desc = "Priksa sambungan internet lan coba maneh."
+toast_sola = "Nganyari menyang versi {version}"
+toast_sola_desc = "Axolot bakal miwiti maneh dhewe yen wis rampung."
+toast_lista = "Axolot {version} wis kapasang"
+toast_lista_desc = "Wiwiti maneh Axolot kanggo nganggo. Setelan, profil lan konsol tetep padha."
+toast_huella_desc = "Berkas sing diundhuh ora cocog karo sing diterbitake, mula ora ana sing dipasang."
+toast_fallo_desc = "Ora ana sing dipasang. Coba maneh, utawa undhuh saka kaca rilis."
+toast_admin = "Pemasang wis kebukak"
+toast_admin_desc = "Axolot dipasang kanggo kabeh pangguna, mula Windows bakal njaluk idin."
+toast_reiniciar_fallo = "Ora bisa miwiti maneh Axolot"
+toast_reiniciar_fallo_desc = "Tutup lan bukak maneh kanggo nganggo versi anyar."
+
+[settings.system]
+section_updates = "Nganyari"
+auto_update = "Anyari otomatis nalika dibukak"
+auto_update_desc = "Nalika Axolot dibukak lan ana versi anyar, versi kuwi diundhuh, dicocogake karo berkas sing diterbitake lan dipasang dhewe; banjur Axolot miwiti maneh (kajaba panjenengan lagi dolanan). Yen dipasang kanggo kabeh pangguna utawa ing folder portabel, mung menehi kabar."
+check_update = "Priksa nganyari"
+check_update_desc = "Panjenengan nganggo versi {version}."
+check_now = "Priksa saiki"
+
+[setup]
+auto_update = "Anyari Axolot otomatis nalika dibukak"
+auto_update_note = "Yen ana versi anyar, diundhuh, dipriksa lan dipasang dhewe. Bisa diganti ing Setelan."

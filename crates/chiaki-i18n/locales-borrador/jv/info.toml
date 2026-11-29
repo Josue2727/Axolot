@@ -1,0 +1,22 @@
+# Axolot — Basa Jawa (jv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Info lan wiwitan"
+subtitle = "Kabeh sing dibutuhake kanggo stream pisanan"
+welcome_title = "Sugeng rawuh lan mode portabel"
+welcome_desc = "Axolot nyimpen kabeh (setelan, konsol sing kadhaftar, log) ing siji folder: ing sandhinge app ing mode portabel, yen ora ing folder pangguna panjenengan."
+mode = "Mode"
+portable = "Portabel"
+user_dir = "Folder pangguna"
+data_folder = "Folder data"
+psn_title = "Sambungake PSN"
+psn_desc = "Mlebu nganggo akun PSN supaya bisa nganggo Remote Play liwat internet (uga njupuk ID akun PSN kanggo registrasi)."
+psn_button = "Wiwiti mlebu PSN"
+regist_desc = "Uripna Remote Play ing konsol, tampilna PIN 8 digit lan tindakake panuntun. Wis, ngono wae."
+get_started = "Wiwiti"
+about = "Babagan"
+version = "Versi"
+log_dir = "Folder log"
+credits = "Mung Windows · Axolot iku fork saka chiaki-rust, port Rust saka chiaki-ng · AGPL-3.0 kanthi pangecualian OpenSSL"
+credits_linux = "Linux · Axolot iku fork saka chiaki-rust, port Rust saka chiaki-ng · AGPL-3.0 kanthi pangecualian OpenSSL"
+free_notice = "Iki gratis lan open source. Undhuh mung saka kaca resmine ({url}); yen panjenengan mbayar, panjenengan diapusi."

@@ -1,0 +1,22 @@
+# Axolot — Italiano (it). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Info e primi passi"
+subtitle = "Tutto quello che ti serve per il primo stream"
+welcome_title = "Benvenuto e modalità portatile"
+welcome_desc = "Axolot tiene tutto (impostazioni, console registrate, log) in un'unica cartella: accanto all'app in modalità portatile, altrimenti nella tua cartella utente."
+mode = "Modalità"
+portable = "Portatile"
+user_dir = "Cartella utente"
+data_folder = "Cartella dei dati"
+psn_title = "Collega PSN"
+psn_desc = "Accedi con il tuo account PSN per usare la Riproduzione remota via Internet (ottiene anche l'ID dell'account PSN per la registrazione)."
+psn_button = "Avvia l'accesso a PSN"
+regist_desc = "Attiva la Riproduzione remota sulla console, mostra il PIN di 8 cifre e segui la procedura guidata. Fatto."
+get_started = "Inizia"
+about = "Informazioni"
+version = "Versione"
+log_dir = "Cartella dei log"
+credits = "Solo Windows · Axolot è un fork di chiaki-rust, il port in Rust di chiaki-ng · AGPL-3.0 con eccezione OpenSSL"
+credits_linux = "Linux · Axolot è un fork di chiaki-rust, il port in Rust di chiaki-ng · AGPL-3.0 con eccezione OpenSSL"
+free_notice = "È gratuito e open source. Scaricalo solo dalla sua pagina ufficiale ({url}); se l'hai pagato, sei stato truffato."

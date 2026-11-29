@@ -1,0 +1,14 @@
+# Axolot — Italiano (it). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Quale console va nella scheda di acquisizione?"
+porque = "Così compare con il suo nome nella Home e in Console, e il visualizzatore ti dà i consigli giusti (HDCP, cavi). È una PS3? Torna indietro e scegli “PS3”."
+ps5 = "Via HDMI. L'HDCP va disattivato nelle sue impostazioni: ti mostriamo come"
+ps4 = "Via HDMI. L'HDCP va disattivato nelle sue impostazioni: ti mostriamo come"
+xbox = "One o Series, via HDMI"
+switch = "Nel dock, via HDMI"
+otra = "Un'altra console"
+otra_desc = "Retro, un PC o qualsiasi altra cosa che arrivi alla scheda di acquisizione"
+ajuste = "Console collegata"
+ajuste_desc = "Quella che passa dalla scheda di acquisizione in uso. Il visualizzatore la usa per i consigli (HDCP, cavi), la cartella degli screenshot e Discord."
+sin_elegir = "Non scelta"

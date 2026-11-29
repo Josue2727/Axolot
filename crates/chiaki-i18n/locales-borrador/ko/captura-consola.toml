@@ -1,0 +1,14 @@
+# Axolot — 한국어 (ko). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "캡처 카드에 연결하는 콘솔은 무엇인가요?"
+porque = "그러면 홈과 콘솔에 이름과 함께 표시되고, 뷰어가 알맞은 팁(HDCP, 케이블)을 알려 줍니다. PS3인가요? 돌아가서 “PS3”를 선택하세요."
+ps5 = "HDMI로 연결합니다. 설정에서 HDCP를 꺼야 합니다: 방법을 알려 드릴게요"
+ps4 = "HDMI로 연결합니다. 설정에서 HDCP를 꺼야 합니다: 방법을 알려 드릴게요"
+xbox = "One 또는 Series, HDMI로 연결"
+switch = "독에 꽂은 채 HDMI로 연결"
+otra = "다른 콘솔"
+otra_desc = "레트로 콘솔, PC 등 캡처 카드에 연결되는 모든 기기"
+ajuste = "연결된 콘솔"
+ajuste_desc = "사용 중인 캡처 카드로 들어오는 콘솔입니다. 뷰어가 팁(HDCP, 케이블), 스크린샷 폴더, Discord에 사용합니다."
+sin_elegir = "선택 안 함"

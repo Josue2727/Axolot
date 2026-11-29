@@ -1,0 +1,41 @@
+# Axolot — 한국어 (ko). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "버전 {version} 사용 가능"
+hay_actualizar = "지금 업데이트"
+hay_permiso = "업데이트 (관리자 권한 필요)"
+hay_ver = "새로운 기능 보기"
+bajando = "버전 {version} 다운로드 중"
+instalando = "버전 {version} 설치 중"
+instalando_desc = "그동안 Axolot을 계속 사용할 수 있습니다."
+lista = "버전 {version} 설치됨"
+reiniciar = "다시 시작해서 사용"
+fallo = "업데이트하지 못했습니다"
+reintentar = "다시 시도"
+toast_hay_desc = "왼쪽 사이드바의 프로필 위에 있습니다."
+toast_al_dia = "최신 버전입니다"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "업데이트를 확인하지 못했습니다"
+toast_no_se_pudo_desc = "인터넷 연결을 확인하고 다시 시도하세요."
+toast_sola = "버전 {version}(으)로 업데이트 중"
+toast_sola_desc = "끝나면 Axolot이 자동으로 다시 시작됩니다."
+toast_lista = "Axolot {version} 설치 완료"
+toast_lista_desc = "사용하려면 Axolot을 다시 시작하세요. 설정, 프로필, 콘솔은 그대로 유지됩니다."
+toast_huella_desc = "다운로드한 파일이 게시된 파일과 일치하지 않아 아무것도 설치하지 않았습니다."
+toast_fallo_desc = "아무것도 설치되지 않았습니다. 다시 시도하거나 릴리스 페이지에서 다운로드하세요."
+toast_admin = "설치 프로그램이 열렸습니다"
+toast_admin_desc = "Axolot이 모든 사용자용으로 설치되어 있어 Windows가 권한을 요청합니다."
+toast_reiniciar_fallo = "Axolot을 다시 시작하지 못했습니다"
+toast_reiniciar_fallo_desc = "새 버전을 사용하려면 닫았다가 다시 여세요."
+
+[settings.system]
+section_updates = "업데이트"
+auto_update = "실행할 때 자동으로 업데이트"
+auto_update_desc = "Axolot을 열 때 새 버전이 있으면 다운로드하고 게시된 파일과 대조한 뒤 자동으로 설치합니다. 그런 다음 Axolot이 다시 시작됩니다(플레이 중이 아닐 때). 모든 사용자용으로 설치했거나 포터블 폴더에 있으면 알리기만 합니다."
+check_update = "업데이트 확인"
+check_update_desc = "현재 버전은 {version}입니다."
+check_now = "지금 확인"
+
+[setup]
+auto_update = "Axolot을 열 때 자동으로 업데이트"
+auto_update_note = "새 버전이 나오면 다운로드하고 확인한 뒤 자동으로 설치합니다. 설정에서 바꿀 수 있습니다."
