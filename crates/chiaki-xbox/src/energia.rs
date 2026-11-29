@@ -25,11 +25,12 @@ const URL_XCCS: &str = "https://xccs.xboxlive.com";
 const ESPERA_ENCENDIDO: Duration = Duration::from_secs(90);
 /// Cada cuánto preguntar si ya se encendió.
 const SONDEO: Duration = Duration::from_secs(3);
-/// Una consola en «Suspensión» sigue conectada a Xbox Live y recibe la orden en segundos. Si
-/// la lista la sigue dando en reposo y en este tiempo no la recibió, está apagada del todo: el
-/// servidor guarda el último estado (pasa con «Ahorro de energía», al apagarla manteniendo el
-/// botón o al desenchufarla).
-const ENTREGA_EN_REPOSO: Duration = Duration::from_secs(30);
+/// Una consola en «Suspensión» sigue conectada a Xbox Live y suele recibir la orden en
+/// segundos. Si la lista la sigue dando en reposo y en este tiempo no la recibió, está apagada
+/// del todo: el servidor guarda el último estado (pasa con «Ahorro de energía», al apagarla
+/// manteniendo el botón o al desenchufarla). Una Xbox One S tras unas 2,5 h en suspensión
+/// tardó entre 30 y 47 s en recibirla, así que el corte deja margen.
+const ENTREGA_EN_REPOSO: Duration = Duration::from_secs(60);
 /// Lo que puede tardar en dormirse después de `TurnOff`: una Xbox One S tardó 60–80 s.
 const ESPERA_REPOSO: Duration = Duration::from_secs(90);
 /// Cada cuánto preguntar si ya se durmió.
@@ -771,6 +772,39 @@ mod pruebas {
             &|| false,
         )
         .unwrap();
+    }
+
+    #[test]
+    fn en_reposo_que_tarda_en_recibir_la_orden_no_se_da_por_apagada() {
+        // Lo que pasó con una Xbox One S tras unas 2,5 h en suspensión, con los tiempos reales
+        // a escala 1:50: la orden sigue pendiente y la lista la da en reposo hasta los 47 s, y
+        // después aparece encendida. El corte de [`ENTREGA_EN_REPOSO`] tiene que esperarla.
+        let escala = |d: Duration| d / 50;
+        let despierta = escala(Duration::from_secs(47));
+        let creado = Instant::now();
+        let servidor = Servidor::nuevo(move |p: &Pedido| match p.ruta.as_str() {
+            "/commands" => (200, recibida("ConnectedStandby")),
+            "/opStatus" => (200, op_status("Pending", "null")),
+            "/v6/servers/home" if creado.elapsed() < despierta => (200, lista("ConnectedStandby")),
+            "/v6/servers/home" => (200, lista("On")),
+            _ => (404, String::new()),
+        });
+        let s = stream(&servidor);
+        let tiempos = (
+            escala(ESPERA_ENCENDIDO),
+            Duration::from_millis(10),
+            escala(ENTREGA_EN_REPOSO),
+        );
+        encender_en(
+            &servidor.url,
+            &token(),
+            &s,
+            "F4000000000000A1",
+            tiempos,
+            &|| false,
+        )
+        .unwrap();
+        assert!(creado.elapsed() >= despierta);
     }
 
     #[test]
