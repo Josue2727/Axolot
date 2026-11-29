@@ -16,6 +16,8 @@
 //! Einstieg für chiaki-app: [`run()`] — blockiert bis zum Fensterschluss
 //! (gpui beendet die App mit dem letzten Fenster).
 
+// Extra: versiones nuevas (la tarjeta de la barra lateral y actualizar al abrir).
+mod actualizacion;
 pub mod app;
 // Extra: tiempos de arranque en el log.
 pub mod arranque;

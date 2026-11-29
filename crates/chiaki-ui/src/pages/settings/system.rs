@@ -7,7 +7,7 @@ use chiaki_settings::app_paths;
 
 use crate::app::AppShell;
 
-use super::{action_row, inactive, info_row, select_row, toggle_row, Section};
+use super::{action_row, inactive, info_row, select_row, toggle_row, toggle_row_with, Section};
 
 pub(crate) fn sections(
     shell: &mut AppShell,
@@ -20,6 +20,7 @@ pub(crate) fn sections(
     let current = s.current_profile();
     let sanitize = s.log_sanitize();
     let verbose = s.log_verbose();
+    let actualizar_solo = s.plus_actualizar_al_abrir();
     let base = s.paths().base.clone();
     drop(s);
 
@@ -248,7 +249,29 @@ pub(crate) fn sections(
         "about version license agpl credits gpui informacion información licencia creditos créditos version versión",
     ));
 
-    vec![profiles_section, backup, logging, steam, data, about]
+    // Extra: actualizaciones. Sola al abrir solo en Windows (con el instalador).
+    let mut updates = Section::new(t!("settings.system.section_updates"));
+    updates.push(toggle_row_with(
+        "system-auto-update",
+        t!("settings.system.auto_update"),
+        Some(t!("settings.system.auto_update_desc")),
+        "update updates automatic actualizar actualizaciones automatico automático version versión",
+        cfg!(windows),
+        actualizar_solo,
+        |v, s| s.set_plus_actualizar_al_abrir(v),
+    ));
+    updates.push(action_row(
+        "system-check-update",
+        t!("settings.system.check_update"),
+        Some(&t!("settings.system.check_update_desc", version = env!("CARGO_PKG_VERSION"))),
+        "update check new version buscar actualizacion actualización nueva versión",
+        true,
+        t!("settings.system.check_now"),
+        false,
+        crate::actualizacion::buscar_ahora,
+    ));
+
+    vec![profiles_section, backup, logging, steam, data, about, updates]
 }
 
 /// Extra: imágenes de la biblioteca de Steam (`docs/marca/steam.py`).

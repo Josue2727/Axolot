@@ -675,6 +675,7 @@ version = "1.1.0"
 dependencies = [
  "cab",
  "chiaki-i18n",
+ "chiaki-settings",
  "crc32fast",
  "encoding_rs",
  "flate2",

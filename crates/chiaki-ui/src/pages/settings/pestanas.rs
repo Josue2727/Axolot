@@ -141,6 +141,8 @@ const UBICACION: &[(&str, &str, &str, bool)] = &[
         true,
     ),
     ("Extras", "settings.extras.section_home", "apariencia", true),
+    // Extra: las actualizaciones, a la vista.
+    ("System", "settings.system.section_updates", "apariencia", true),
 ];
 
 /// La pestaña de una sección (por su categoría y su título ya traducido), si es de lo básico y

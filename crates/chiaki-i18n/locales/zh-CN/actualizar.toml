@@ -1,0 +1,42 @@
+# Axolot：新版本（侧边栏卡片、设置和安装程序）。
+# 保留 {占位符} 原样。
+
+[actualizar]
+hay = "有新版本 {version}"
+hay_actualizar = "立即更新"
+hay_permiso = "更新（需要管理员权限）"
+hay_ver = "查看新功能"
+bajando = "正在下载 {version} 版"
+instalando = "正在安装 {version} 版"
+instalando_desc = "这期间你可以继续使用 Axolot。"
+lista = "{version} 版已安装"
+reiniciar = "重启后使用"
+fallo = "无法更新"
+reintentar = "重试"
+toast_hay_desc = "在左侧边栏，你的个人资料上方。"
+toast_al_dia = "你使用的已是最新版本"
+toast_al_dia_desc = "Axolot {version}。"
+toast_no_se_pudo = "无法检查更新"
+toast_no_se_pudo_desc = "请检查网络连接后重试。"
+toast_sola = "正在更新到 {version} 版"
+toast_sola_desc = "完成后 Axolot 会自动重启。"
+toast_lista = "Axolot {version} 已安装"
+toast_lista_desc = "重启 Axolot 即可使用。你的设置、个人资料和主机都保持不变。"
+toast_huella_desc = "下载的文件与发布的文件不一致，因此没有安装任何内容。"
+toast_fallo_desc = "没有安装任何内容。请重试，或从版本页面下载。"
+toast_admin = "已打开安装程序"
+toast_admin_desc = "Axolot 是为所有用户安装的，所以 Windows 会请求你的许可。"
+toast_reiniciar_fallo = "无法重启 Axolot"
+toast_reiniciar_fallo_desc = "关闭后重新打开即可使用新版本。"
+
+[settings.system]
+section_updates = "更新"
+auto_update = "打开时自动更新"
+auto_update_desc = "打开 Axolot 时如果有新版本，会自动下载、与发布的文件核对并安装，然后重启 Axolot（正在游玩时除外）。如果是为所有用户安装或放在便携文件夹中，只会提醒你。"
+check_update = "检查更新"
+check_update_desc = "你使用的是 {version} 版。"
+check_now = "立即检查"
+
+[setup]
+auto_update = "打开时自动更新 Axolot"
+auto_update_note = "有新版本时，会自动下载、校验并安装。可以在设置中更改。"

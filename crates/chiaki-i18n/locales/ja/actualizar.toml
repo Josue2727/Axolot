@@ -1,0 +1,42 @@
+# Axolot：新しいバージョン（サイドバーのカード、設定、インストーラー）。
+# です・ます調。{プレースホルダー}はそのまま。
+
+[actualizar]
+hay = "バージョン{version}があります"
+hay_actualizar = "今すぐ更新"
+hay_permiso = "更新（管理者の許可が必要です）"
+hay_ver = "新機能を見る"
+bajando = "バージョン{version}をダウンロードしています"
+instalando = "バージョン{version}をインストールしています"
+instalando_desc = "その間もAxolotはそのまま使えます。"
+lista = "バージョン{version}をインストールしました"
+reiniciar = "再起動して使う"
+fallo = "更新できませんでした"
+reintentar = "もう一度試す"
+toast_hay_desc = "左のサイドバーの、プロフィールの上にあります。"
+toast_al_dia = "最新のバージョンです"
+toast_al_dia_desc = "Axolot {version}。"
+toast_no_se_pudo = "更新を確認できませんでした"
+toast_no_se_pudo_desc = "インターネット接続を確認して、もう一度お試しください。"
+toast_sola = "バージョン{version}に更新しています"
+toast_sola_desc = "終わるとAxolotが自動で再起動します。"
+toast_lista = "Axolot {version}をインストールしました"
+toast_lista_desc = "Axolotを再起動すると使えます。設定、プロフィール、本体はそのまま残ります。"
+toast_huella_desc = "ダウンロードしたファイルが公開されたものと一致しないため、インストールしませんでした。"
+toast_fallo_desc = "何もインストールされていません。もう一度試すか、リリースページからダウンロードしてください。"
+toast_admin = "インストーラーを開きました"
+toast_admin_desc = "Axolotはすべてのユーザー用にインストールされているため、Windowsが許可を求めます。"
+toast_reiniciar_fallo = "Axolotを再起動できませんでした"
+toast_reiniciar_fallo_desc = "閉じてからもう一度開くと、新しいバージョンが使えます。"
+
+[settings.system]
+section_updates = "アップデート"
+auto_update = "起動時に自動で更新"
+auto_update_desc = "Axolotを開いたときに新しいバージョンがあれば、ダウンロードして公開されたファイルと照合し、自動でインストールしてから再起動します（プレイ中は除く）。すべてのユーザー用やポータブルフォルダーにインストールしている場合は、お知らせだけします。"
+check_update = "更新を確認"
+check_update_desc = "お使いのバージョンは{version}です。"
+check_now = "今すぐ確認"
+
+[setup]
+auto_update = "起動時にAxolotを自動で更新する"
+auto_update_note = "新しいバージョンが出ると、ダウンロードと確認をして自動でインストールします。設定でいつでも変更できます。"

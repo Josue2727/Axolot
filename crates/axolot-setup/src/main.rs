@@ -8,6 +8,7 @@
 //! axolot-setup.exe                         instalar (con la ventana; --clasico: diálogos)
 //! axolot-setup.exe --silencioso [--todos] [--destino DIR] [--escritorio | --sin-escritorio]
 //!                  [--sin-accesos] [--sin-registro]
+//!                  [--actualizar-solo | --sin-actualizar-solo]   (Axolot se actualiza al abrir)
 //!                  [--con-obs]                (también OBS Studio con winget; código 3 si falla)
 //! desinstalar.exe --desinstalar [--todos] [--silencioso] [--borrar-datos] [--destino DIR]
 //! axolot-setup.exe --empaquetar CARPETA --salida axolot-setup-X.exe   (para la release)
@@ -72,6 +73,8 @@ struct Opciones {
     sin_registro: bool,
     borrar_datos: bool,
     con_obs: bool,
+    /// «Actualizar automáticamente al abrir» (sin la opción, queda lo que había).
+    actualizar_solo: Option<bool>,
     /// Los diálogos de Windows en vez de la ventana.
     clasico: bool,
     /// Nombres de prueba (ver `sistema::Nombres::prueba`).
@@ -106,6 +109,8 @@ fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
             "--sin-registro" | "--no-registry" => o.sin_registro = true,
             "--borrar-datos" | "--delete-data" => o.borrar_datos = true,
             "--con-obs" | "--with-obs" => o.con_obs = true,
+            "--actualizar-solo" | "--auto-update" => o.actualizar_solo = Some(true),
+            "--sin-actualizar-solo" | "--no-auto-update" => o.actualizar_solo = Some(false),
             "--clasico" | "--classic" => o.clasico = true,
             "--destino" | "--dir" => o.destino = Some(valor("--destino")?),
             "--informe" | "--report" => o.informe = Some(valor("--informe")?),
@@ -330,6 +335,11 @@ fn instalar_en_silencio(exe: &Path, plan: flujo::Plan, o: &Opciones) -> i32 {
     };
     match r {
         Ok(en_uso) => {
+            if let Some(si) = o.actualizar_solo.filter(|_| !o.sin_registro)
+                && let Err(e) = sistema::dejar_actualizar_solo(si)
+            {
+                eprintln!("axolot-setup: could not save the auto-update choice: {e}");
+            }
             println!(
                 "axolot-setup: Axolot {VERSION} installed {} in {}{}",
                 match e.alcance {

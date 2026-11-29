@@ -1,6 +1,7 @@
 //! Extra: la barra lateral del rediseño: el ajolote y «Axolot», las secciones, «Recientes»
 //! (lo último que jugaste), el botón de perfil con su menú hacia arriba y, abajo del todo,
-//! «Acerca de» con la versión.
+//! «Acerca de» con la versión. Arriba del perfil, la versión nueva cuando hay una
+//! ([`crate::actualizacion`]).
 
 use chiaki_i18n::t;
 use gpui::{
@@ -462,7 +463,9 @@ pub fn barra(shell: &mut AppShell, _window: &mut Window, cx: &mut Context<AppShe
             cx.notify();
         }));
 
+    let actualizacion = crate::actualizacion::tarjeta(shell, cx);
     col.child(div().flex_1().min_h_0())
+        .children(actualizacion)
         .child(div().relative().w_full().child(boton).children(menu))
         // Extra (rediseño): Big Picture (pantalla completa para la tele, con el mando).
         .child(

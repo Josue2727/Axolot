@@ -419,6 +419,7 @@ pub fn desinstalar_todo(
     if !sin_registro {
         sistema::quitar_registro(alcance);
         sistema::quitar_arranque(destino);
+        sistema::quitar_actualizar_solo();
     }
     if sistema::dentro_de(exe, destino)
         && let Ok(mut b) = BORRAR_AL_SALIR.lock()

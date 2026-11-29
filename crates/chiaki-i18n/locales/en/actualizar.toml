@@ -1,0 +1,42 @@
+# Axolot: new versions (the sidebar card, Settings and the installer).
+# Keep the {placeholders} as they are.
+
+[actualizar]
+hay = "Version {version} available"
+hay_actualizar = "Update now"
+hay_permiso = "Update (asks for administrator permission)"
+hay_ver = "See what's new"
+bajando = "Downloading version {version}"
+instalando = "Installing version {version}"
+instalando_desc = "You can keep using Axolot in the meantime."
+lista = "Version {version} installed"
+reiniciar = "Restart to use it"
+fallo = "Couldn't update"
+reintentar = "Try again"
+toast_hay_desc = "It's in the left sidebar, above your profile."
+toast_al_dia = "You have the latest version"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Couldn't check for updates"
+toast_no_se_pudo_desc = "Check your internet connection and try again."
+toast_sola = "Updating to version {version}"
+toast_sola_desc = "Axolot will restart by itself when it's done."
+toast_lista = "Axolot {version} is installed"
+toast_lista_desc = "Restart Axolot to use it. Your settings, profiles and consoles stay the same."
+toast_huella_desc = "The downloaded file doesn't match the published one, so nothing was installed."
+toast_fallo_desc = "Nothing was installed. Try again, or download it from the release page."
+toast_admin = "The installer is open"
+toast_admin_desc = "Axolot is installed for all users, so Windows will ask you for permission."
+toast_reiniciar_fallo = "Couldn't restart Axolot"
+toast_reiniciar_fallo_desc = "Close it and open it again to use the new version."
+
+[settings.system]
+section_updates = "Updates"
+auto_update = "Update automatically on launch"
+auto_update_desc = "When Axolot opens and there's a new version, it's downloaded, checked against the published file and installed by itself; then Axolot restarts (unless you're playing). If it's installed for all users or in a portable folder, it only lets you know."
+check_update = "Check for updates"
+check_update_desc = "You have version {version}."
+check_now = "Check now"
+
+[setup]
+auto_update = "Update Axolot automatically when it opens"
+auto_update_note = "When there's a new version, it's downloaded, checked and installed by itself. You can change this in Settings."

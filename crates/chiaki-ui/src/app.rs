@@ -100,6 +100,8 @@ pub struct AppShell {
     /// Extra: moverse con el mando fuera del stream (ver `crate::navegacion_mando`).
     mando: crate::navegacion_mando::Mando,
     mando_pendiente: Vec<crate::navegacion_mando::Accion>,
+    /// Extra: la versión nueva, si hay (la tarjeta de la barra lateral).
+    pub(crate) actualizacion: crate::actualizacion::Estado,
 }
 
 impl AppShell {
@@ -169,7 +171,10 @@ impl AppShell {
             big_picture: None,
             mando: Default::default(),
             mando_pendiente: Vec::new(),
+            actualizacion: Default::default(),
         };
+        // Extra: ¿hay una versión nueva? (de fondo, unos segundos después de abrir).
+        crate::actualizacion::al_abrir(&mut shell, cx);
         // Extra: aviso (sin bloquear) si algún tema de la comunidad no se cargó entero.
         crate::temas_comunidad::avisar(&mut shell, &temas, cx);
         if let Some(vista) = al_abrir_perfil {
