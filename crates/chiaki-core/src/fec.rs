@@ -247,22 +247,32 @@ fn matrix_dotprod(
     unit_size: usize,
     out: &mut [u8],
 ) {
-    for v in out.iter_mut() {
-        *v = 0;
-    }
+    out.fill(0);
     for (j, &coef) in matrix_row.iter().enumerate() {
-        if coef == 0 {
-            continue;
-        }
         let src = &frame_buf[stride * src_ids[j]..stride * src_ids[j] + unit_size];
-        if coef == 1 {
-            for (d, s) in out.iter_mut().zip(src.iter()) {
+        mul_xor(coef as u8, src, out);
+    }
+}
+
+/// `out ^= coef · src` en GF(2^8). Extra (plus): con la fila de la tabla de `coef` tomada una
+/// sola vez (antes: el OnceLock y la tabla 256×256 por byte) y el XOR de a 8 bytes.
+fn mul_xor(coef: u8, src: &[u8], out: &mut [u8]) {
+    match coef {
+        0 => {}
+        1 => {
+            let (o8, o_resto) = out.as_chunks_mut::<8>();
+            let (s8, s_resto) = src.as_chunks::<8>();
+            for (d, s) in o8.iter_mut().zip(s8) {
+                *d = (u64::from_ne_bytes(*d) ^ u64::from_ne_bytes(*s)).to_ne_bytes();
+            }
+            for (d, s) in o_resto.iter_mut().zip(s_resto) {
                 *d ^= *s;
             }
-        } else {
-            let coef = coef as u8;
-            for (d, s) in out.iter_mut().zip(src.iter()) {
-                *d ^= gf_mul(coef, *s);
+        }
+        _ => {
+            let fila: &[u8; 256] = &gf_tables().mul[coef as usize];
+            for (d, s) in out.iter_mut().zip(src) {
+                *d ^= fila[*s as usize];
             }
         }
     }
@@ -322,6 +332,59 @@ pub fn decode(
     m: u32,
     erasures: &[u32],
 ) -> Result<()> {
+    let erased = decode_fuente_y_borradas(frame_buf, unit_size, stride, k, m, erasures)?;
+    let (k, m) = (k as usize, m as usize);
+
+    // Zuletzt gelöschte FEC-Units neu enkodieren
+    if erased[k..].iter().any(|&e| e) {
+        let matrix = create_matrix(k as u32, m as u32).ok_or(FecError::Memory)?;
+        let src_ids: Vec<usize> = (0..k).collect();
+        let mut out = vec![0u8; unit_size];
+        for (i, row) in matrix.chunks(k).enumerate() {
+            if erased[k + i] {
+                matrix_dotprod(row, &src_ids, frame_buf, stride, unit_size, &mut out);
+                frame_buf[stride * (k + i)..stride * (k + i) + unit_size].copy_from_slice(&out);
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// Extra (plus): como [`decode`], pero solo rearma las unidades fuente. Las FEC borradas
+/// quedan como estén: el frameprocessor no las usa después de armar el cuadro, y con jitter
+/// (el cuadro se arma apenas alcanza, ver `colavideo`) son casi todas.
+pub fn decode_fuente(
+    frame_buf: &mut [u8],
+    unit_size: usize,
+    stride: usize,
+    k: u32,
+    m: u32,
+    erasures: &[u32],
+) -> Result<()> {
+    decode_fuente_y_borradas(frame_buf, unit_size, stride, k, m, erasures).map(|_| ())
+}
+
+/// Rearma las unidades fuente borradas; devuelve qué unidades estaban borradas.
+///
+/// jerasure invierte la matriz k×k de las primeras k unidades que llegaron (filas unitarias
+/// para las fuente, filas de la Cauchy para las FEC) y multiplica. Las filas unitarias no
+/// aportan nada: con `e` fuente perdidas y las primeras `e` FEC que llegaron, alcanza con el
+/// sistema e×e
+///
+///   Σ_{j perdida} M[f][j]·d_j = fec_f ⊕ Σ_{j llegó} M[f][j]·d_j
+///
+/// (extra (plus): con k=210 eso era invertir 210×210 por cuadro). La solución es única
+/// (toda submatriz cuadrada de una Cauchy es invertible), así que el resultado es byte a
+/// byte el de jerasure: lo comprueban los vectores de tests/fec_golden.rs.
+fn decode_fuente_y_borradas(
+    frame_buf: &mut [u8],
+    unit_size: usize,
+    stride: usize,
+    k: u32,
+    m: u32,
+    erasures: &[u32],
+) -> Result<Vec<bool>> {
     if stride < unit_size {
         return Err(FecError::InvalidData);
     }
@@ -353,75 +416,58 @@ pub fn decode(
 
     let matrix = create_matrix(k as u32, m as u32).ok_or(FecError::Memory)?;
 
-    // jerasure_matrix_decode: Anzahl gelöschter Datenheiten. row_k_ones ist in
-    // fec.c immer 0 → lastdrive = k ("if (!row_k_ones || erased[k])").
-    let mut edd = 0;
-    for &e in erased.iter().take(k) {
-        if e {
-            edd += 1;
-        }
+    let perdidas: Vec<usize> = (0..k).filter(|&i| erased[i]).collect();
+    let e = perdidas.len();
+    if e == 0 {
+        return Ok(erased);
     }
-    let lastdrive = k;
-
-    if edd > 0 {
-        // jerasure_make_decoding_matrix: dm_ids = die ersten k nicht
-        // gelöschten Units; tmpmat = Koeffizientenmatrix von diesen Units
-        // (Einheitszeilen für intakte Datenheiten, Coding-Zeilen für FECs).
-        let mut dm_ids = Vec::with_capacity(k);
-        let mut i = 0;
-        while dm_ids.len() < k {
-            if !erased[i] {
-                dm_ids.push(i);
-            }
-            i += 1;
-        }
-
-        let mut tmpmat = vec![0i32; k * k];
-        for (row, &di) in tmpmat.chunks_mut(k).zip(dm_ids.iter()) {
-            if di < k {
-                row[di] = 1;
-            } else {
-                row.copy_from_slice(&matrix[(di - k) * k..(di - k) * k + k]);
-            }
-        }
-
-        let mut decoding_matrix = vec![0i32; k * k];
-        if invert_matrix(&mut tmpmat, &mut decoding_matrix, k).is_err() {
-            return Err(FecError::Failed);
-        }
-
-        // Gelöschte Datenheiten aus den dm_ids-Units rekonstruieren:
-        //   for (i = 0; edd > 0 && i < lastdrive; i++)
-        // (lastdrive = k ⇒ alle k Datenheiten werden durchlaufen, edd ist
-        // danach 0 — der darauf folgende "decode drive lastdrive"-Zweig des
-        // C-Codes ist mit row_k_ones=0 unerreichbar und entfällt.)
-        let mut out = vec![0u8; unit_size];
-        for i in 0..lastdrive {
-            if erased[i] {
-                matrix_dotprod(
-                    &decoding_matrix[i * k..(i + 1) * k],
-                    &dm_ids,
-                    frame_buf,
-                    stride,
-                    unit_size,
-                    &mut out,
-                );
-                frame_buf[stride * i..stride * i + unit_size].copy_from_slice(&out);
-            }
-        }
+    // Las primeras e FEC que llegaron (las mismas que elige jerasure_make_decoding_matrix).
+    // Hay al menos e: llegaron ≥ k unidades y de las fuente solo k - e.
+    let filas: Vec<usize> = (0..m).filter(|&i| !erased[k + i]).take(e).collect();
+    if filas.len() < e {
+        return Err(FecError::Failed);
     }
 
-    // Zuletzt gelöschte FEC-Units neu enkodieren
-    let src_ids: Vec<usize> = (0..k).collect();
+    // A[r][c] = M[filas[r]][perdidas[c]]
+    let mut a = vec![0i32; e * e];
+    for (r, &f) in filas.iter().enumerate() {
+        for (c, &j) in perdidas.iter().enumerate() {
+            a[r * e + c] = matrix[f * k + j];
+        }
+    }
+    let mut a_inv = vec![0i32; e * e];
+    if invert_matrix(&mut a, &mut a_inv, e).is_err() {
+        return Err(FecError::Failed);
+    }
+
+    // s_r = fec_f ⊕ Σ_{j llegó} M[f][j]·d_j
+    let llegaron: Vec<usize> = (0..k).filter(|&i| !erased[i]).collect();
+    let mut s = vec![0u8; e * unit_size];
+    let mut coef = Vec::with_capacity(llegaron.len() + 1);
+    let mut ids = Vec::with_capacity(llegaron.len() + 1);
+    for (r, &f) in filas.iter().enumerate() {
+        coef.clear();
+        ids.clear();
+        coef.push(1);
+        ids.push(k + f);
+        for &j in &llegaron {
+            coef.push(matrix[f * k + j]);
+            ids.push(j);
+        }
+        matrix_dotprod(&coef, &ids, frame_buf, stride, unit_size, &mut s[r * unit_size..(r + 1) * unit_size]);
+    }
+
+    // d_perdidas[c] = Σ_r A⁻¹[c][r]·s_r
     let mut out = vec![0u8; unit_size];
-    for (i, row) in matrix.chunks(k).enumerate() {
-        if erased[k + i] {
-            matrix_dotprod(row, &src_ids, frame_buf, stride, unit_size, &mut out);
-            frame_buf[stride * (k + i)..stride * (k + i) + unit_size].copy_from_slice(&out);
+    for (c, &j) in perdidas.iter().enumerate() {
+        out.fill(0);
+        for r in 0..e {
+            mul_xor(a_inv[c * e + r] as u8, &s[r * unit_size..(r + 1) * unit_size], &mut out);
         }
+        frame_buf[stride * j..stride * j + unit_size].copy_from_slice(&out);
     }
 
-    Ok(())
+    Ok(erased)
 }
 
 // ---------------------------------------------------------------------------
@@ -588,6 +634,51 @@ mod tests {
     /// y 1, 2 o 5 unidades de video perdidas. Un cuadro P a 30 Mbps tiene ~40 unidades; uno
     /// clave, hasta el tope del campo GF(2^8) (k + m ≤ 256). Corre en el hilo que recibe, así
     /// que lo que tarde frena el resto.
+    /// Extra (plus): el sistema e×e rearma exactamente lo que se mandó, con cualquier patrón
+    /// de borradas (fuente, FEC o ambas) y tamaños de cuadro reales; `decode_fuente` deja las
+    /// fuente igual que `decode`.
+    #[test]
+    fn decode_rearma_cualquier_patron() {
+        let mut state = 0xfec0_u64;
+        for &(k, m, unit_size, stride) in
+            &[(1usize, 1usize, 16usize, 16usize), (3, 1, 16, 16), (10, 3, 37, 48), (45, 12, 1400, 1408), (200, 50, 64, 64)]
+        {
+            let mut packed = vec![0u8; (k + m) * unit_size];
+            for b in packed[..k * unit_size].iter_mut() {
+                *b = xorshift(&mut state) as u8;
+            }
+            encode(&mut packed, unit_size, unit_size, k as u32, m as u32).unwrap();
+            let mut reference = vec![0u8; stride * (k + m - 1) + unit_size];
+            for u in 0..k + m {
+                reference[stride * u..stride * u + unit_size].copy_from_slice(&packed[u * unit_size..(u + 1) * unit_size]);
+            }
+            for _ in 0..40 {
+                let n = (xorshift(&mut state) as usize) % (m + 1);
+                let mut erasures: Vec<u32> = Vec::new();
+                while erasures.len() < n {
+                    let e = (xorshift(&mut state) as usize % (k + m)) as u32;
+                    if !erasures.contains(&e) {
+                        erasures.push(e);
+                    }
+                }
+                let mut frame = reference.clone();
+                for &e in &erasures {
+                    let e = e as usize;
+                    frame[stride * e..stride * e + unit_size].fill(0x42);
+                }
+                let mut solo = frame.clone();
+                decode(&mut frame, unit_size, stride, k as u32, m as u32, &erasures).unwrap();
+                assert_eq!(frame, reference, "k={k} m={m} erasures={erasures:?}");
+                decode_fuente(&mut solo, unit_size, stride, k as u32, m as u32, &erasures).unwrap();
+                assert_eq!(solo[..stride * k], reference[..stride * k], "k={k} m={m} erasures={erasures:?}");
+            }
+            // Una de más: no se puede.
+            let erasures: Vec<u32> = (0..=m as u32).collect();
+            let mut frame = reference.clone();
+            assert_eq!(decode(&mut frame, unit_size, stride, k as u32, m as u32, &erasures), Err(FecError::Failed));
+        }
+    }
+
     /// `cargo test --release -p chiaki-core --lib measure_fec_decode -- --ignored --nocapture`
     #[test]
     #[ignore]
@@ -609,16 +700,32 @@ mod tests {
             }
             for &lost in [1usize, 2, 5].iter().filter(|&&l| l <= m) {
                 let erasures: Vec<u32> = (0..lost).map(|i| (i * k / lost) as u32).collect();
+                // Con jitter el cuadro se arma apenas alcanza: faltan además casi todas las FEC.
+                let mut con_jitter = erasures.clone();
+                con_jitter.extend((k + lost..k + m).map(|i| i as u32));
                 let rounds = if k >= 150 { 10 } else { 50 };
                 let mut frame = reference.clone();
-                let t0 = std::time::Instant::now();
-                for _ in 0..rounds {
-                    frame.copy_from_slice(&reference);
-                    decode(&mut frame, unit_size, stride, k as u32, m as u32, &erasures).unwrap();
-                }
-                let us = t0.elapsed().as_secs_f64() * 1e6 / rounds as f64;
-                assert_eq!(frame, reference);
-                println!("fec decode\tk={k}\tm={m}\tlost={lost}\t{us:.0} us");
+                let mut medir = |nombre: &str, borradas: &[u32], solo_fuente: bool| {
+                    let t0 = std::time::Instant::now();
+                    for _ in 0..rounds {
+                        frame.copy_from_slice(&reference);
+                        if solo_fuente {
+                            decode_fuente(&mut frame, unit_size, stride, k as u32, m as u32, borradas).unwrap();
+                        } else {
+                            decode(&mut frame, unit_size, stride, k as u32, m as u32, borradas).unwrap();
+                        }
+                    }
+                    let us = t0.elapsed().as_secs_f64() * 1e6 / rounds as f64;
+                    if solo_fuente {
+                        assert_eq!(frame[..stride * k], reference[..stride * k]);
+                    } else {
+                        assert_eq!(frame, reference);
+                    }
+                    println!("fec {nombre}\tk={k}\tm={m}\tlost={lost}\t{us:.0} us");
+                };
+                medir("decode", &erasures, false);
+                medir("decode, jitter", &con_jitter, false);
+                medir("decode_fuente, jitter", &con_jitter, true);
             }
         }
     }

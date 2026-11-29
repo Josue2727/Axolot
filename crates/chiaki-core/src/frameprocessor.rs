@@ -275,7 +275,8 @@ impl FrameProcessor {
             }
         }
 
-        match fec::decode(
+        // Extra (plus): solo las fuente; las FEC borradas no se usan después de armar el cuadro.
+        match fec::decode_fuente(
             &mut self.frame_buf,
             self.buf_size_per_unit,
             self.buf_stride_per_unit,
