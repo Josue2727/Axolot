@@ -218,6 +218,10 @@ pub fn al_conectar(backend: &Backend, request: Option<&ConnectRequest>) {
     let config = grabacion::config_de(&s);
     let g: &'static Grabacion = GRABACION.get_or_init(Grabacion::nueva);
     g.sesion_iniciada(config);
+    // Extra: los clips sin juego llevan el nombre de la consola (una PS4 no sale como «PS5»).
+    if let Some(req) = request {
+        chiaki_plus::clips::poner_consola(if req.ps5 { "PS5" } else { "PS4" });
+    }
     *REACCIONES.lock().unwrap_or_else(|e| e.into_inner()) = grabacion::reacciones_de(&s, g);
     if !s.plus_discord() {
         return;

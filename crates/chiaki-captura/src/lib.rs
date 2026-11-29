@@ -13,6 +13,8 @@ pub mod app;
 pub mod audio;
 #[cfg(windows)]
 pub mod capa;
+// Extra: lo que el visor dice según la consola que llega por la capturadora.
+pub mod consola;
 #[cfg(windows)]
 pub mod diagnostico;
 #[cfg(windows)]

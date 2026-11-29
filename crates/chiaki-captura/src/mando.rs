@@ -108,10 +108,17 @@ fn u8_a_estado(v: u8) -> EstadoMando {
 }
 
 impl Mando {
-    pub fn iniciar() -> Mando {
+    /// Extra: `remote_play` = la consola de la capturadora puede tenerlo (ver
+    /// `Fuente::remote_play`); si no, el mando solo maneja el menú y no se conecta a nada.
+    pub fn iniciar(remote_play: bool) -> Mando {
         let ajustes = chiaki_settings::Settings::open(None).ok();
-        let mandos = ajustes.as_ref().is_none_or(|s| s.plus_mando_remoto());
-        let teclado = ajustes.as_ref().is_some_and(|s| s.plus_teclado_remoto());
+        let mandos = remote_play && ajustes.as_ref().is_none_or(|s| s.plus_mando_remoto());
+        let teclado = remote_play && ajustes.as_ref().is_some_and(|s| s.plus_teclado_remoto());
+        if !remote_play {
+            tracing::info!(
+                "plus: the console behind the capture card has no Remote Play: the PC controller only drives the menu"
+            );
+        }
         let config = Config {
             enviar: mandos || teclado,
             mandos,
@@ -123,7 +130,7 @@ impl Mando {
             // Extra: la asignación de cada mando (Ajustes › Control › «Configurar controles…»).
             mapas: ajustes.as_ref().map(mapas_de).unwrap_or_default(),
         };
-        if !config.mandos {
+        if !config.mandos && remote_play {
             tracing::info!("plus: PC controller → PS5 disabled in Settings (the menu still works)");
         }
         if config.teclado {

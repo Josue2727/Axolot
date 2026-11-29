@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Captura de pantalla (F12, menú o Select + LB): el fotograma tal como llega por HDMI, sin
 //! menú ni avisos. Se guarda en PNG en `Imágenes\PS5` y se copia al portapapeles para pegarla
-//! en Discord con Ctrl+V.
+//! en Discord con Ctrl+V. Extra: con otra consola elegida para la capturadora, en su carpeta y
+//! con su nombre (`Imágenes\Xbox\Xbox …png`; ver `Fuente::etiqueta_archivos`); las de antes
+//! se quedan donde estaban.
 
 use std::path::{Path, PathBuf};
 
@@ -108,13 +110,15 @@ pub fn a_bgr(c: &Copia, mat: &[[f32; 4]; 3]) -> Option<Bgr> {
 
 /// Nombre del archivo para una hora local dada: `PS5 2026-11-23 18-50-12.png`.
 pub fn nombre(anio: u16, mes: u16, dia: u16, h: u16, m: u16, s: u16) -> String {
-    nombre_con(anio, mes, dia, h, m, s, Formato::Png)
+    nombre_con("PS5", (anio, mes, dia, h, m, s), Formato::Png)
 }
 
-/// Extra: igual que [`nombre`], con la extensión del formato elegido.
-pub fn nombre_con(anio: u16, mes: u16, dia: u16, h: u16, m: u16, s: u16, f: Formato) -> String {
+/// Extra: igual que [`nombre`], con la consola (`Xbox 2026-…`) y la extensión del formato
+/// elegido.
+pub fn nombre_con(consola: &str, fecha: (u16, u16, u16, u16, u16, u16), f: Formato) -> String {
+    let (anio, mes, dia, h, m, s) = fecha;
     format!(
-        "PS5 {anio:04}-{mes:02}-{dia:02} {h:02}-{m:02}-{s:02}.{}",
+        "{consola} {anio:04}-{mes:02}-{dia:02} {h:02}-{m:02}-{s:02}.{}",
         f.extension()
     )
 }
@@ -132,8 +136,9 @@ pub fn ruta_libre(carpeta: &Path, nombre: &str) -> PathBuf {
         .unwrap_or(r)
 }
 
-/// `Imágenes\PS5` del usuario (respeta si movió «Imágenes» a otro disco).
-pub fn carpeta() -> Option<PathBuf> {
+/// `Imágenes\PS5` del usuario (respeta si movió «Imágenes» a otro disco). Extra: o la de la
+/// consola que llega por la capturadora (`consola`, ver `Fuente::etiqueta_archivos`).
+pub fn carpeta(consola: &str) -> Option<PathBuf> {
     // SAFETY: la cadena la reserva el shell y se libera con CoTaskMemFree tras copiarla.
     let base = unsafe {
         let p = SHGetKnownFolderPath(&FOLDERID_Pictures, KNOWN_FOLDER_FLAG(0), None).ok()?;
@@ -141,7 +146,7 @@ pub fn carpeta() -> Option<PathBuf> {
         CoTaskMemFree(Some(p.0 as *const _));
         s?
     };
-    Some(PathBuf::from(base).join("PS5"))
+    Some(PathBuf::from(base).join(consola))
 }
 
 /// Guarda la imagen en PNG con WIC (el codificador de Windows; sin dependencias nuevas).
@@ -251,15 +256,17 @@ pub fn copiar(ventana: isize, img: &Bgr, png: &[u8]) -> windows::core::Result<()
     }
 }
 
-/// Todo el proceso (en un hilo aparte): convertir, guardar y copiar.
+/// Todo el proceso (en un hilo aparte): convertir, guardar y copiar. `consola`: la carpeta y
+/// el comienzo del nombre (`PS5`, `Xbox`…).
 pub fn hacer(
     c: Copia,
     mat: [[f32; 4]; 3],
     ventana: isize,
     formato: Formato,
+    consola: &str,
 ) -> Result<Hecha, String> {
     let img = a_bgr(&c, &mat).ok_or(t!("capture.foto.sin_imagen"))?;
-    let carpeta = carpeta().ok_or(t!("capture.foto.sin_carpeta"))?;
+    let carpeta = carpeta(consola).ok_or(t!("capture.foto.sin_carpeta"))?;
     std::fs::create_dir_all(&carpeta).map_err(|e| {
         t!(
             "capture.foto.crear_carpeta",
@@ -272,7 +279,9 @@ pub fn hacer(
     let ruta = ruta_libre(
         &carpeta,
         &nombre_con(
-            t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, formato,
+            consola,
+            (t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond),
+            formato,
         ),
     );
     guardar(&ruta, &img, formato)
@@ -385,6 +394,10 @@ mod tests {
     #[test]
     fn nombres_sin_pisar() {
         assert_eq!(nombre(2026, 11, 23, 8, 5, 3), "PS5 2026-11-23 08-05-03.png");
+        assert_eq!(
+            nombre_con("Xbox", (2026, 11, 23, 8, 5, 3), Formato::Jpg),
+            "Xbox 2026-11-23 08-05-03.jpg"
+        );
         let dir = std::env::temp_dir().join(format!("chiaki-foto-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let n = "PS5 prueba.png";

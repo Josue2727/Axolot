@@ -310,6 +310,8 @@ pub struct Visor {
     mostrados: u64,
     medida: (Instant, u64, u64),
     fps: (f64, f64),
+    /// Extra: la consola que llega por la capturadora (nombre en los avisos y en los clips).
+    consola: crate::consola::Consola,
 }
 
 impl Visor {
@@ -321,7 +323,13 @@ impl Visor {
         cx: &mut Context<Self>,
     ) -> Self {
         let ahora = Instant::now();
+        let consola = crate::consola::Consola::de_ajustes(
+            chiaki_settings::Settings::open(None).ok().as_ref(),
+            op.dispositivo.as_deref(),
+        );
+        chiaki_plus::clips::poner_consola(consola.fuente.etiqueta_archivos());
         Visor {
+            consola,
             comp,
             informe,
             op,
@@ -363,6 +371,7 @@ impl Visor {
                 .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
             streamer: false,
             mando: menu::EstadoMando::Apagado,
+            remote_play: false,
             colores: formato::nombre_color(m, r).to_string(),
             nitidez: chiaki_i18n::t(NITIDEZ[self.nitidez].0).to_owned(),
             fluidez: String::new(),
@@ -711,6 +720,13 @@ impl Render for Visor {
             }
         }
 
+        // Extra: la capturadora abierta dice qué consola es (nombre en los avisos y los clips).
+        if let EstadoVideo::Capturando { nombre, .. } = &estado
+            && self.consola.abierta(nombre)
+        {
+            chiaki_plus::clips::poner_consola(self.consola.fuente.etiqueta_archivos());
+        }
+
         // Texto del centro: solo cuando no hay imagen que mostrar.
         let mensaje: Option<String> = match &estado {
             EstadoVideo::Buscando => Some(t!("capture.senal.buscando").to_owned()),
@@ -721,7 +737,8 @@ impl Render for Visor {
                 Some(t!("capture.senal.buscando").to_owned())
             }
             EstadoVideo::Capturando { .. } if self.comp.negro.load(Ordering::Relaxed) => {
-                Some(t!("capture.senal.sin_senal").to_owned())
+                // Extra: con el nombre y el consejo de la consola de esta capturadora.
+                Some(crate::consola::sin_senal(self.consola.fuente))
             }
             EstadoVideo::Capturando { .. } => None,
         };
@@ -1026,6 +1043,7 @@ mod pruebas {
             carpeta: "Videos".into(),
             streamer: false,
             mando: menu::EstadoMando::Apagado,
+            remote_play: false,
             colores: String::new(),
             nitidez: String::new(),
             fluidez: String::new(),

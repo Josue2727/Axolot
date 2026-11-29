@@ -7,6 +7,9 @@
 //!
 //! La PS5 con firmware reciente ya no dice qué juego corre: entonces se muestra el juego fijo
 //! de Ajustes (por defecto Grand Theft Auto VI), como hace GTA-VI-RPC con PS-WRAP.
+//!
+//! Extra: con otra consola por la capturadora (PS3, Xbox, Switch…, o una que no se sabe) no se
+//! le pregunta nada a nadie: se nombra la consola (si se sabe) y se usa el juego fijo.
 
 use std::net::IpAddr;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
@@ -16,10 +19,19 @@ use crate::catalogo::{Catalogo, Entrada};
 use crate::consola::{self, Juego};
 use crate::discord::{Actividad, Cliente};
 
+/// Extra: qué consola se juega.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Consola {
+    /// Una PS5 (`true`) o una PS4: se le pregunta qué juego corre.
+    Ps(bool),
+    /// Otra que llega por la capturadora («PS3», «Xbox»…; `None` si no se sabe cuál).
+    Otra(Option<String>),
+}
+
 enum Orden {
     Inicio {
         ip: Option<IpAddr>,
-        ps5: bool,
+        consola: Consola,
         modo: String,
     },
     Fin,
@@ -59,22 +71,26 @@ pub fn plan(
     juego: Option<&Juego>,
     oficial: Option<&Entrada>,
     propio: Option<&str>,
-    ps5: bool,
+    consola: &Consola,
     modo: &str,
     inicio: u64,
 ) -> Option<(String, Actividad)> {
-    let (consola, corto) = if ps5 {
-        ("PlayStation 5", "PS5")
-    } else {
-        ("PlayStation 4", "PS4")
+    // El nombre largo y el corto; de otra consola, el mismo (y ninguno si no se sabe cuál).
+    let (largo, corto) = match consola {
+        Consola::Ps(true) => (Some("PlayStation 5"), Some("PS5")),
+        Consola::Ps(false) => (Some("PlayStation 4"), Some("PS4")),
+        Consola::Otra(n) => (n.as_deref(), n.as_deref()),
     };
     if let Some(e) = oficial {
         // Discord ya pone «Jugando a <juego>» con el nombre de la aplicación.
         return Some((
             e.id.clone(),
             Actividad {
-                detalles: frase(&e.nombre).map_or_else(|| format!("En {consola}"), str::to_owned),
-                estado: format!("{corto} · {modo}"),
+                detalles: frase(&e.nombre).map_or_else(
+                    || largo.map_or_else(|| modo.to_owned(), |l| format!("En {l}")),
+                    str::to_owned,
+                ),
+                estado: corto.map_or_else(|| modo.to_owned(), |c| format!("{c} · {modo}")),
                 inicio,
                 imagen: e.url_icono(),
                 texto_imagen: Some(e.nombre.clone()),
@@ -85,17 +101,23 @@ pub fn plan(
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
         return None;
     }
+    let es_ps = matches!(consola, Consola::Ps(_));
     Some((
         id.to_owned(),
         Actividad {
             detalles: juego.map_or_else(
-                || format!("En el menú de la {consola}"),
+                || match largo {
+                    Some(l) if es_ps => format!("En el menú de la {l}"),
+                    Some(l) => format!("En {l}"),
+                    None => modo.to_owned(),
+                },
                 |j| j.titulo.clone(),
             ),
             estado: modo.to_owned(),
             inicio,
-            imagen: Some("ps5".into()),
-            texto_imagen: Some(consola.into()),
+            // La imagen de la aplicación propia es la de la PS5: con otra consola, ninguna.
+            imagen: es_ps.then(|| "ps5".into()),
+            texto_imagen: largo.map(str::to_owned),
         },
     ))
 }
@@ -113,17 +135,17 @@ impl Presencia {
             .spawn(move || {
                 let mut catalogo: Option<Catalogo> = None;
                 let mut cliente: Option<(String, Cliente)> = None;
-                let mut sesion: Option<(Option<IpAddr>, bool, String, u64)> = None;
+                let mut sesion: Option<(Option<IpAddr>, Consola, String, u64)> = None;
                 let mut mostrado: Option<(String, Actividad)> = None;
                 let mut aviso_dado = false;
                 let mut ultimo_juego: Option<String> = None;
                 loop {
                     match rx.recv_timeout(SONDEO) {
-                        Ok(Orden::Inicio { ip, ps5, modo }) => {
+                        Ok(Orden::Inicio { ip, consola, modo }) => {
                             let ahora = SystemTime::now()
                                 .duration_since(SystemTime::UNIX_EPOCH)
                                 .map_or(0, |d| d.as_secs());
-                            sesion = Some((ip, ps5, modo, ahora));
+                            sesion = Some((ip, consola, modo, ahora));
                             mostrado = None;
                         }
                         Ok(Orden::Fin) => {
@@ -138,14 +160,20 @@ impl Presencia {
                         Err(RecvTimeoutError::Timeout) => {}
                         Err(RecvTimeoutError::Disconnected) => break,
                     }
-                    let Some((ip, ps5, modo, inicio)) = &mut sesion else {
+                    let Some((ip, cual, modo, inicio)) = &mut sesion else {
                         continue;
                     };
-                    // Sin IP (capturadora): se busca la consola en la red.
-                    if ip.is_none() {
-                        *ip = consola::buscar(*ps5);
-                    }
-                    let de_consola = ip.and_then(|ip| consola::juego_en_curso(ip, *ps5));
+                    // Extra: solo a una PS5 o PS4 se le pregunta qué corre.
+                    let de_consola = match cual {
+                        Consola::Ps(ps5) => {
+                            // Sin IP (capturadora): se busca la consola en la red.
+                            if ip.is_none() {
+                                *ip = consola::buscar(*ps5);
+                            }
+                            ip.and_then(|ip| consola::juego_en_curso(ip, *ps5))
+                        }
+                        Consola::Otra(_) => None,
+                    };
                     let titulo = de_consola.as_ref().map(|j| j.titulo.clone());
                     if titulo != ultimo_juego || mostrado.is_none() {
                         tracing::info!(
@@ -166,7 +194,7 @@ impl Presencia {
                         juego.as_ref(),
                         oficial,
                         propio.as_deref(),
-                        *ps5,
+                        cual,
                         modo,
                         *inicio,
                     );
@@ -222,7 +250,21 @@ impl Presencia {
 
     /// `ip = None`: la consola se busca en la red (modo capturadora).
     pub fn sesion_iniciada(&self, ip: Option<IpAddr>, ps5: bool, modo: String) {
-        let _ = self.tx.send(Orden::Inicio { ip, ps5, modo });
+        let _ = self.tx.send(Orden::Inicio {
+            ip,
+            consola: Consola::Ps(ps5),
+            modo,
+        });
+    }
+
+    /// Extra: por la capturadora llega otra consola (`nombre`, o `None` si no se sabe cuál): no
+    /// se busca nada en la red.
+    pub fn sesion_otra_consola(&self, nombre: Option<String>, modo: String) {
+        let _ = self.tx.send(Orden::Inicio {
+            ip: None,
+            consola: Consola::Otra(nombre),
+            modo,
+        });
     }
 
     pub fn sesion_terminada(&self) {
@@ -248,7 +290,8 @@ mod tests {
             titulo: "Grand Theft Auto VI".into(),
             id: Some("PPSA01547".into()),
         };
-        let (app, a) = plan(Some(&j), Some(&gta()), Some("999"), true, "Remote Play", 5).unwrap();
+        let ps5 = Consola::Ps(true);
+        let (app, a) = plan(Some(&j), Some(&gta()), Some("999"), &ps5, "Remote Play", 5).unwrap();
         assert_eq!(app, "1445160676522856458");
         // Como GTA-VI-RPC.
         assert_eq!(a.detalles, "Explorando Vice City");
@@ -258,7 +301,7 @@ mod tests {
             nombre: "Astro Bot".into(),
             icono: None,
         };
-        let (_, a2) = plan(None, Some(&otro), None, false, "Capturadora", 5).unwrap();
+        let (_, a2) = plan(None, Some(&otro), None, &Consola::Ps(false), "Capturadora", 5).unwrap();
         assert_eq!(a2.detalles, "En PlayStation 4");
         assert_eq!(a2.estado, "PS4 · Capturadora");
         assert_eq!(a.texto_imagen.as_deref(), Some("Grand Theft Auto VI"));
@@ -274,14 +317,37 @@ mod tests {
             titulo: "Juego Raro".into(),
             id: None,
         };
-        let (app, a) = plan(Some(&j), None, Some("123"), true, "Capturadora HDMI", 5).unwrap();
+        let ps5 = Consola::Ps(true);
+        let (app, a) = plan(Some(&j), None, Some("123"), &ps5, "Capturadora HDMI", 5).unwrap();
         assert_eq!(app, "123");
         assert_eq!(a.detalles, "Juego Raro");
         assert_eq!(a.imagen.as_deref(), Some("ps5"));
-        let (_, menu) = plan(None, None, Some("123"), true, "x", 5).unwrap();
+        let (_, menu) = plan(None, None, Some("123"), &ps5, "x", 5).unwrap();
         assert_eq!(menu.detalles, "En el menú de la PlayStation 5");
-        assert!(plan(Some(&j), None, None, true, "x", 5).is_none());
-        assert!(plan(None, None, Some("no-numerico"), true, "x", 5).is_none());
+        assert!(plan(Some(&j), None, None, &ps5, "x", 5).is_none());
+        assert!(plan(None, None, Some("no-numerico"), &ps5, "x", 5).is_none());
+    }
+
+    /// Extra: otra consola por la capturadora se nombra tal cual, sin la imagen de la PS5; si
+    /// no se sabe cuál es, no se nombra ninguna.
+    #[test]
+    fn otra_consola_sin_ps5() {
+        let xbox = Consola::Otra(Some("Xbox".into()));
+        let (_, a) = plan(None, Some(&gta()), None, &xbox, "Capturadora", 5).unwrap();
+        assert_eq!(a.estado, "Xbox · Capturadora");
+        let (_, menu) = plan(None, None, Some("123"), &xbox, "Capturadora", 5).unwrap();
+        assert_eq!(menu.detalles, "En Xbox");
+        assert_eq!(menu.imagen, None);
+        assert_eq!(menu.texto_imagen.as_deref(), Some("Xbox"));
+        let no_se = Consola::Otra(None);
+        let (_, a) = plan(None, Some(&gta()), None, &no_se, "Capturadora", 5).unwrap();
+        assert_eq!(a.estado, "Capturadora");
+        let (_, menu) = plan(None, None, Some("123"), &no_se, "Capturadora", 5).unwrap();
+        assert_eq!(menu.detalles, "Capturadora");
+        assert_eq!(menu.texto_imagen, None);
+        for a in [a, menu] {
+            assert!(!format!("{a:?}").contains("PS5") && !format!("{a:?}").contains("PlayStation"));
+        }
     }
 
     #[test]

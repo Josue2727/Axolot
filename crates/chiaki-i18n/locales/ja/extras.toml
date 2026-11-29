@@ -356,7 +356,7 @@ clips_folder_reset = "OBSのフォルダーに戻す"
 clips_folder_reset_desc = "クリップはOBSの保存先に保存されます"
 clips_folder_reset_button = "OBSの設定を使う"
 clip_name = "ゲーム名と日時でファイル名を付ける"
-clip_name_desc = "例：「Astro Bot 2026-11-27 18-30-05.mp4」。Discordのアクティビティ表示がオンなら本体からゲーム名を取得し、オフなら「PS5」になります"
+clip_name_desc = "例：「Astro Bot 2026-11-27 18-30-05.mp4」。Discordのアクティビティ表示がオンなら本体からゲーム名を取得し、オフならゲーム機の名前（「PS5」「Xbox」など）になります"
 clips_retention = "古いクリップを削除"
 clips_retention_desc = "Axolotが保存したクリップのうち、これより古いものはごみ箱に移動します（復元できます）。TikTok/YouTube用バージョンには触れません"
 

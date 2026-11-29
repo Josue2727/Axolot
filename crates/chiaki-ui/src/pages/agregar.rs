@@ -1746,6 +1746,12 @@ fn paso_listo(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement {
         Clase::Ps5 => Some(t!("agregar.reposo_ps5")),
         Clase::Ps4 => Some(t!("agregar.reposo_ps4")),
         Clase::Ps3 => Some(t!("ps3.sin_imagen")),
+        // Extra: el HDCP de la consola que va a la capturadora.
+        Clase::Captura => match shell.regist_wizard.fuente_captura {
+            Fuente::Ps5 => Some(t!("capture.senal.hdcp_ps5")),
+            Fuente::Ps4 => Some(t!("capture.senal.hdcp_ps4")),
+            _ => None,
+        },
         _ => None,
     };
     div()

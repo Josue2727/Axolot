@@ -104,19 +104,20 @@ mando_prueba = "O controle não é usado no modo de teste"
 mando_activar = "Ative no Axolot: Configurações → Extras → Controle (Xbox / 8BitDo) → “Controle do PC com a placa de captura”"
 audio_silenciado = "Áudio no mudo (M)"
 audio_activado = "Áudio ligado (M)"
-sin_imagen = "Não há imagem do PS5 para capturar"
+sin_imagen = "Não há imagem do {consola} para capturar"
 volumen = "Volume {n}%"
 estadisticas_visibles = "Estatísticas no canto superior direito (F4): só você as vê"
 estadisticas_ocultas = "Estatísticas ocultas (F4)"
 limpio_activado = "Modo limpo: sem avisos na tela (F3 para desativar)"
 limpio_desactivado = "Avisos na tela ativados (F3)"
-captura_copiada = "Captura de tela salva em Imagens\\PS5 e copiada: cole no Discord com Ctrl+V"
+captura_copiada = "Captura de tela salva em Imagens\\{carpeta} e copiada: cole no Discord com Ctrl+V"
 captura_guardada = "Captura de tela salva: {archivo}"
 captura_error = "Não foi possível tirar a captura de tela: {error}"
-grabacion_pausa = "Sem imagem do PS5: gravação pausada (ela continua sozinha)"
+grabacion_pausa = "Sem imagem do {consola}: gravação pausada (ela continua sozinha)"
 grabacion_sigue = "A imagem voltou: gravando de novo"
 
-# Status do Discord enquanto você joga pela placa de captura (“PS5 · Placa de captura”).
+# Status do Discord enquanto você joga pela placa de captura (“PS5 · Placa de captura”, com o
+# console ligado nela; só “Placa de captura” se não se sabe qual é).
 [capture.discord]
 modo = "Placa de captura"
 
@@ -124,14 +125,30 @@ modo = "Placa de captura"
 [capture.espera]
 texto = "Já volto\nO jogo continua em instantes"
 
+# O nome do console nos avisos quando não se sabe qual é (“Sem sinal do console”).
+[capture.consola]
+generica = "console"
+
 # Estado da placa de captura e do sinal HDMI.
 [capture.senal]
 buscando = "Procurando a placa de captura…"
 sin_capturadora = "Placa de captura não encontrada\nConecte-a a uma porta USB 3.0 da placa-mãe (atrás, azul ou vermelha)"
 abriendo = "Abrindo “{nombre}”…"
 error = "A placa de captura falhou: {error}\nTentando de novo…"
-sin_senal = "Sem sinal do PS5\nLigue-o com o botão PS do controle e confira o cabo HDMI"
-hdcp = "Tudo preto? No PS5: Configurações → Sistema → HDMI → desative “Ativar HDCP”"
+# Sem sinal: “Sem sinal do PS5” (ou “do console” se não se sabe qual é) e, embaixo, como ligar e
+# qual cabo conferir em cada console.
+sin_senal = "Sem sinal do {consola}"
+encender_ps = "Ligue-o com o botão PS do controle e confira o cabo HDMI"
+encender_ps3 = "Ligue-o e confira o cabo componente ou AV (pelo HDMI a imagem fica preta)"
+encender_xbox = "Ligue-o com o botão Xbox do controle e confira o cabo HDMI"
+encender_switch = "Coloque-o na base e confira o cabo HDMI da base"
+encender_otra = "Ligue-o e confira o cabo que vai para a placa de captura"
+# Imagem preta: o HDCP de cada console (sem saber qual é, o do PS5 e do PS4).
+hdcp = "Tudo preto? Num PS5: Configurações → Sistema → HDMI → desative “Ativar HDCP” (num PS4, em Configurações → Sistema)"
+hdcp_ps5 = "Tudo preto? No PS5: Configurações → Sistema → HDMI → desative “Ativar HDCP”"
+hdcp_ps4 = "Tudo preto? No PS4: Configurações → Sistema → desative “Ativar HDCP”"
+hdcp_ps3 = "Tudo preto? O PS3 não deixa desativar o HDCP pelo HDMI: conecte-o com cabo componente ou AV"
+hdcp_otra = "Tudo preto? Confira se o console está ligado e o cabo bem encaixado. Apps de filmes e séries costumam bloquear a captura"
 
 # Estatísticas (F4), no canto superior direito.
 [capture.stats]

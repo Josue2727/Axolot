@@ -104,19 +104,20 @@ mando_prueba = "La manette n'est pas utilisée en mode test"
 mando_activar = "Activez-la dans Axolot : Paramètres → Extras → Manette (Xbox / 8BitDo) → « Manette PC avec la carte de capture »"
 audio_silenciado = "Son coupé (M)"
 audio_activado = "Son activé (M)"
-sin_imagen = "Il n'y a pas d'image de la PS5 à capturer"
+sin_imagen = "Il n'y a pas d'image de la {consola} à capturer"
 volumen = "Volume {n} %"
 estadisticas_visibles = "Stats en haut à droite (F4) : vous seul les voyez"
 estadisticas_ocultas = "Stats masquées (F4)"
 limpio_activado = "Mode épuré : aucun message à l'écran (F3 pour désactiver)"
 limpio_desactivado = "Messages à l'écran activés (F3)"
-captura_copiada = "Capture enregistrée dans Images\\PS5 et copiée : collez-la dans Discord avec Ctrl+V"
+captura_copiada = "Capture enregistrée dans Images\\{carpeta} et copiée : collez-la dans Discord avec Ctrl+V"
 captura_guardada = "Capture enregistrée : {archivo}"
 captura_error = "Impossible de faire la capture d'écran : {error}"
-grabacion_pausa = "Aucune image de la PS5 : enregistrement en pause (il reprend tout seul)"
+grabacion_pausa = "Aucune image de la {consola} : enregistrement en pause (il reprend tout seul)"
 grabacion_sigue = "L'image est revenue : l'enregistrement reprend"
 
-# Statut Discord pendant le jeu via la carte de capture (« PS5 · Carte de capture »).
+# Statut Discord pendant le jeu via la carte de capture (« PS5 · Carte de capture », avec la
+# console branchée dessus ; seulement « Carte de capture » si on ne sait pas laquelle).
 [capture.discord]
 modo = "Carte de capture"
 
@@ -124,14 +125,30 @@ modo = "Carte de capture"
 [capture.espera]
 texto = "Je reviens tout de suite\nLa partie reprend dans un instant"
 
+# Le nom de la console dans les avis quand on ne sait pas laquelle (« Aucun signal de la console »).
+[capture.consola]
+generica = "console"
+
 # État de la carte de capture et du signal HDMI.
 [capture.senal]
 buscando = "Recherche de la carte de capture…"
 sin_capturadora = "Carte de capture introuvable\nBranchez-la sur un port USB 3.0 de la carte mère (à l'arrière, bleu ou rouge)"
 abriendo = "Ouverture de « {nombre} »…"
 error = "La carte de capture a échoué : {error}\nNouvelle tentative…"
-sin_senal = "Aucun signal de la PS5\nAllumez-la avec la touche PS de la manette et vérifiez le câble HDMI"
-hdcp = "Tout est noir ? Sur la PS5 : Paramètres → Système → HDMI → désactivez « Activer HDCP »"
+# Pas de signal : « Aucun signal de la PS5 » (ou « de la console » si on ne sait pas laquelle) et,
+# en dessous, comment l’allumer et quel câble vérifier.
+sin_senal = "Aucun signal de la {consola}"
+encender_ps = "Allumez-la avec la touche PS de la manette et vérifiez le câble HDMI"
+encender_ps3 = "Allumez-la et vérifiez le câble composante ou AV (en HDMI, l'image reste noire)"
+encender_xbox = "Allumez-la avec la touche Xbox de la manette et vérifiez le câble HDMI"
+encender_switch = "Placez-la sur sa station d'accueil et vérifiez le câble HDMI de la station"
+encender_otra = "Allumez-la et vérifiez le câble qui va à la carte de capture"
+# Image noire : le HDCP selon la console (inconnue : celui de la PS5 et de la PS4).
+hdcp = "Tout est noir ? Sur une PS5 : Paramètres → Système → HDMI → désactivez « Activer HDCP » (sur une PS4, dans Paramètres → Système)"
+hdcp_ps5 = "Tout est noir ? Sur la PS5 : Paramètres → Système → HDMI → désactivez « Activer HDCP »"
+hdcp_ps4 = "Tout est noir ? Sur la PS4 : Paramètres → Système → désactivez « Activer HDCP »"
+hdcp_ps3 = "Tout est noir ? La PS3 ne permet pas de désactiver le HDCP en HDMI : branchez-la en composante ou en AV"
+hdcp_otra = "Tout est noir ? Vérifiez que la console est allumée et que le câble est bien branché. Les applis de films et séries bloquent souvent la capture"
 
 # Statistiques (F4), coin supérieur droit.
 [capture.stats]

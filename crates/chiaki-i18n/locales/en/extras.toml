@@ -356,7 +356,7 @@ clips_folder_reset = "Go back to OBS's folder"
 clips_folder_reset_desc = "Clips stay where OBS saves them"
 clips_folder_reset_button = "Use OBS's"
 clip_name = "Name with game and date"
-clip_name_desc = "For example «Astro Bot 2026-11-27 18-30-05.mp4». The game comes from the console when Discord presence is on; otherwise «PS5»"
+clip_name_desc = "For example «Astro Bot 2026-11-27 18-30-05.mp4». The game comes from the console when Discord presence is on; otherwise the console’s name («PS5», «Xbox»…)"
 clips_retention = "Delete old clips"
 clips_retention_desc = "Clips Axolot saved that are older than this go to the Recycle Bin (you can restore them). TikTok/YouTube versions aren't touched"
 

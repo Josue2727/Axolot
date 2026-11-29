@@ -356,7 +356,7 @@ clips_folder_reset = "恢复为 OBS 的文件夹"
 clips_folder_reset_desc = "片段保存在 OBS 保存的位置"
 clips_folder_reset_button = "使用 OBS 的"
 clip_name = "用游戏名和日期命名"
-clip_name_desc = "例如「Astro Bot 2026-11-27 18-30-05.mp4」。开启 Discord 状态时，游戏名来自主机；否则为「PS5」"
+clip_name_desc = "例如「Astro Bot 2026-11-27 18-30-05.mp4」。开启 Discord 状态时，游戏名来自主机；否则为主机名称（「PS5」「Xbox」等）"
 clips_retention = "删除旧片段"
 clips_retention_desc = "Axolot 保存的、超过此时长的片段会移至回收站（可以还原）。不会动 TikTok/YouTube 版本"
 

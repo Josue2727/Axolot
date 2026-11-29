@@ -104,19 +104,19 @@ mando_prueba = "测试模式下不使用手柄"
 mando_activar = "请在 Axolot 中开启：设置 → 附加功能 → 手柄（Xbox / 8BitDo）→「采集卡模式下使用电脑手柄」"
 audio_silenciado = "音频已静音（M）"
 audio_activado = "音频已开启（M）"
-sin_imagen = "没有可截取的 PS5 画面"
+sin_imagen = "没有可截取的{consola}画面"
 volumen = "音量 {n}%"
 estadisticas_visibles = "统计信息显示在右上角（F4）：只有你能看到"
 estadisticas_ocultas = "统计信息已隐藏（F4）"
 limpio_activado = "简洁模式：不显示屏幕提示（按 F3 关闭）"
 limpio_desactivado = "屏幕提示已开启（F3）"
-captura_copiada = "截图已保存到「图片\\PS5」并已复制：在 Discord 中按 Ctrl+V 粘贴"
+captura_copiada = "截图已保存到「图片\\{carpeta}」并已复制：在 Discord 中按 Ctrl+V 粘贴"
 captura_guardada = "截图已保存：{archivo}"
 captura_error = "无法截图：{error}"
-grabacion_pausa = "没有来自 PS5 的画面：录制已暂停（会自动恢复）"
+grabacion_pausa = "没有来自{consola}的画面：录制已暂停（会自动恢复）"
 grabacion_sigue = "画面已恢复：重新开始录制"
 
-# 通过采集卡游玩时的 Discord 状态（「PS5 · 采集卡」）。
+# 通过采集卡游玩时的 Discord 状态（「PS5 · 采集卡」，显示接在采集卡上的主机；不知道是哪台时只显示「采集卡」）。
 [capture.discord]
 modo = "采集卡"
 
@@ -124,14 +124,29 @@ modo = "采集卡"
 [capture.espera]
 texto = "马上回来\n游戏稍后继续"
 
+# 不知道是哪台主机时，提示里使用的名称（「没有来自主机的信号」）。
+[capture.consola]
+generica = "主机"
+
 # 采集卡和 HDMI 信号状态。
 [capture.senal]
 buscando = "正在查找采集卡…"
 sin_capturadora = "找不到采集卡\n请将其插入主板上的 USB 3.0 接口（机箱背面，蓝色或红色）"
 abriendo = "正在打开「{nombre}」…"
 error = "采集卡出错：{error}\n正在重试…"
-sin_senal = "没有来自 PS5 的信号\n请用手柄上的 PS 按钮开启主机，并检查 HDMI 线"
-hdcp = "画面全黑？在 PS5 上：设置 → 系统 → HDMI → 关闭「启用 HDCP」"
+# 无信号：「没有来自 PS5 的信号」（不知道是哪台时为「主机」），下面是每种主机的开机方法和要检查的线。
+sin_senal = "没有来自{consola}的信号"
+encender_ps = "请用手柄上的 PS 按钮开启主机，并检查 HDMI 线"
+encender_ps3 = "请开启主机，并检查色差线或 AV 线（用 HDMI 时画面会是黑的）"
+encender_xbox = "请用手柄上的 Xbox 按钮开启主机，并检查 HDMI 线"
+encender_switch = "请把主机放进底座，并检查底座的 HDMI 线"
+encender_otra = "请开启主机，并检查连接采集卡的线"
+# 画面全黑：按主机给出 HDCP 提示（不知道是哪台时，给 PS5 和 PS4 的）。
+hdcp = "画面全黑？如果是 PS5：设置 → 系统 → HDMI → 关闭「启用 HDCP」（PS4 在 设置 → 系统 中）"
+hdcp_ps5 = "画面全黑？在 PS5 上：设置 → 系统 → HDMI → 关闭「启用 HDCP」"
+hdcp_ps4 = "画面全黑？在 PS4 上：设置 → 系统 → 关闭「启用 HDCP」"
+hdcp_ps3 = "画面全黑？PS3 无法关闭 HDMI 的 HDCP：请改用色差线或 AV 线连接"
+hdcp_otra = "画面全黑？请确认主机已开启、线已插好。影视类应用通常会阻止采集"
 
 # 统计信息（F4），右上角。
 [capture.stats]

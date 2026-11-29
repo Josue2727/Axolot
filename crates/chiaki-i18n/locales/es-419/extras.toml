@@ -356,7 +356,7 @@ clips_folder_reset = "Volver a la carpeta de OBS"
 clips_folder_reset_desc = "Los clips quedan donde los guarda OBS"
 clips_folder_reset_button = "Usar la de OBS"
 clip_name = "Nombre con juego y fecha"
-clip_name_desc = "Por ejemplo «Astro Bot 2026-11-27 18-30-05.mp4». El juego lo dice la consola si la presencia de Discord está encendida; si no, «PS5»"
+clip_name_desc = "Por ejemplo «Astro Bot 2026-11-27 18-30-05.mp4». El juego lo dice la consola si la presencia de Discord está encendida; si no, el nombre de la consola («PS5», «Xbox»…)"
 clips_retention = "Borrar clips viejos"
 clips_retention_desc = "Los clips que guardó Axolot con más días que esto van a la Papelera (se pueden recuperar). Las versiones TikTok/YouTube no se tocan"
 
