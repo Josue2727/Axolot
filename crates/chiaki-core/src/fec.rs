@@ -583,4 +583,43 @@ mod tests {
         // frame_buf zu klein
         assert_eq!(encode(&mut vec![0u8; 10], 64, 64, 6, 1), Err(FecError::InvalidData));
     }
+
+    /// Tiempo de `decode` con tamaños de cuadro reales: unidades de 1440 bytes, FEC del 20 %
+    /// y 1, 2 o 5 unidades de video perdidas. Un cuadro P a 30 Mbps tiene ~40 unidades; uno
+    /// clave, hasta el tope del campo GF(2^8) (k + m ≤ 256). Corre en el hilo que recibe, así
+    /// que lo que tarde frena el resto.
+    /// `cargo test --release -p chiaki-core --lib measure_fec_decode -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn measure_fec_decode() {
+        let unit_size = 1440usize;
+        let stride = unit_size.div_ceil(0x10) * 0x10;
+        for &k in &[10usize, 40, 150, 210] {
+            let m = (k / 5).max(2);
+            let mut packed = vec![0u8; (k + m) * unit_size];
+            let mut state = 0x5eed + k as u64;
+            for b in packed[..k * unit_size].iter_mut() {
+                *b = xorshift(&mut state) as u8;
+            }
+            encode(&mut packed, unit_size, unit_size, k as u32, m as u32).unwrap();
+            let mut reference = vec![0u8; stride * (k + m)];
+            for u in 0..k + m {
+                reference[stride * u..stride * u + unit_size]
+                    .copy_from_slice(&packed[u * unit_size..(u + 1) * unit_size]);
+            }
+            for &lost in [1usize, 2, 5].iter().filter(|&&l| l <= m) {
+                let erasures: Vec<u32> = (0..lost).map(|i| (i * k / lost) as u32).collect();
+                let rounds = if k >= 150 { 10 } else { 50 };
+                let mut frame = reference.clone();
+                let t0 = std::time::Instant::now();
+                for _ in 0..rounds {
+                    frame.copy_from_slice(&reference);
+                    decode(&mut frame, unit_size, stride, k as u32, m as u32, &erasures).unwrap();
+                }
+                let us = t0.elapsed().as_secs_f64() * 1e6 / rounds as f64;
+                assert_eq!(frame, reference);
+                println!("fec decode\tk={k}\tm={m}\tlost={lost}\t{us:.0} us");
+            }
+        }
+    }
 }
