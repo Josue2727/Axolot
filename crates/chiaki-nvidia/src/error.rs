@@ -7,7 +7,7 @@ use std::fmt;
 /// Lo que puede salir mal. Ninguno es fatal: quien llama apaga la función y sigue sin ella.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
-    /// El dispositivo D3D11 no es de una GPU NVIDIA.
+    /// El dispositivo D3D11 no es de una GPU NVIDIA (ni Intel, para la superresolución).
     NoEsNvidia {
         /// Id PCI del fabricante (0x1002 AMD, 0x8086 Intel...).
         fabricante: u32,
@@ -39,7 +39,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::NoEsNvidia { fabricante } => {
-                write!(f, "the GPU is not NVIDIA (vendor 0x{fabricante:04X})")
+                write!(f, "the GPU is not NVIDIA or Intel (vendor 0x{fabricante:04X})")
             }
             Error::SinExtension(cual) => write!(f, "the driver does not support {cual}"),
             Error::Formato(s) => write!(f, "unsupported format: {s}"),
@@ -58,7 +58,7 @@ mod pruebas {
     fn mensajes() {
         assert_eq!(
             Error::NoEsNvidia { fabricante: 0x1002 }.to_string(),
-            "the GPU is not NVIDIA (vendor 0x1002)"
+            "the GPU is not NVIDIA or Intel (vendor 0x1002)"
         );
         assert_eq!(
             Error::D3d {

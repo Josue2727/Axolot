@@ -24,8 +24,8 @@ static REACCIONES: std::sync::Mutex<Option<chiaki_plus::reacciones::Reacciones>>
 static CONECTAR: OnceLock<String> = OnceLock::new();
 
 /// Extra: la primera vez (sin las claves guardadas) enciende RTX Video si la GPU en uso lo tiene:
-/// superresolución y HDR (el HDR solo actúa en un monitor con el HDR de Windows). Después manda lo
-/// que elija el usuario.
+/// superresolución y HDR (el HDR solo actúa en un monitor con el HDR de Windows), o la
+/// superresolución de Intel con una Intel. Después manda lo que elija el usuario.
 ///
 /// El resumen de la GPU se calcula siempre aquí, en el hilo principal y antes de crear la
 /// ventana (unas décimas de segundo, una vez por arranque), para no crear dispositivos D3D11 en
@@ -34,7 +34,8 @@ pub fn ajustes_gpu_recomendados(s: &mut chiaki_settings::Settings) {
     let r = chiaki_nvidia::resumen::resumen();
     let falta_vsr = !s.has_key("settings/nv_rtx_vsr");
     let falta_hdr = !s.has_key("settings/nv_rtx_hdr");
-    if !falta_vsr && !falta_hdr {
+    let falta_intel = !s.has_key("settings/intel_vsr");
+    if !falta_vsr && !falta_hdr && !falta_intel {
         return;
     }
     if falta_vsr {
@@ -43,10 +44,14 @@ pub fn ajustes_gpu_recomendados(s: &mut chiaki_settings::Settings) {
     if falta_hdr {
         s.set_nv_rtx_hdr_enabled(r.rtx_hdr());
     }
+    if falta_intel {
+        s.set_intel_vsr_enabled(r.intel_vsr());
+    }
     tracing::info!(
-        "plus: recommended GPU settings: RTX Video super resolution {}, HDR {}",
+        "plus: recommended GPU settings: RTX Video super resolution {}, HDR {}; Intel super resolution {}",
         s.nv_rtx_vsr_enabled(),
-        s.nv_rtx_hdr_enabled()
+        s.nv_rtx_hdr_enabled(),
+        s.intel_vsr_enabled()
     );
     if let Err(e) = s.save() {
         tracing::warn!("plus: could not save the GPU settings: {e}");

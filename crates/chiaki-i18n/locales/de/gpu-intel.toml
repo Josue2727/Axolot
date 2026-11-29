@@ -1,0 +1,18 @@
+# Axolot: Superauflösung des Intel-Treibers (Einstellungen › Video und Stream-Menü).
+# Die {Platzhalter} unverändert lassen.
+
+[settings.video]
+intel_vsr = "Intel-Superauflösung"
+intel_vsr_desc = "Ist das Fenster größer als der Stream, skaliert ihn der Intel-Treiber mit seiner Superauflösung hoch, statt ihn nur zu strecken. Bei integrierter Grafik wirkt sie nur bei Video bis 960×540: Wähle 540p oder 360p unter Einstellungen › Stream (praktisch bei langsamem WLAN). Kostet weniger als 0,2 ms pro Bild. Benötigt eine Intel Arc oder integrierte Intel-Xe-Grafik; gilt ab dem nächsten Stream"
+intel_status_ready = "Status: bereit; auf dieser Grafikkarte wirkt sie bei Video bis {tam}."
+intel_status_nada = "Status: Der Intel-Treiber akzeptiert die Superauflösung, aber sie hat das Bild bei keiner Videogröße verändert (1080p, 720p, 540p oder 360p)."
+intel_status_no_intel = "Status: Axolot verwendet {gpu}; das ist keine Intel-Grafik, daher ist die Intel-Superauflösung nicht verfügbar."
+
+[stream.menu]
+intel_vsr = "Intel-Superauflösung"
+intel_vsr_on = "Intel-Superauflösung an: Video bis {tam} skaliert der Intel-Treiber auf die Fenstergröße hoch. F7 zum Ausschalten"
+intel_vsr_off = "Intel-Superauflösung aus (F7)"
+intel_no_disponible = "Die Intel-Superauflösung ist auf dieser Grafikkarte nicht verfügbar"
+
+[capture.rtx]
+intel_hasta = "Nur bis {tam}"

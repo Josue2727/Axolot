@@ -10,4 +10,16 @@ pub struct Soporte {
     pub superresolucion: bool,
     /// RTX Video HDR.
     pub hdr: bool,
+    /// De quién es el driver (en Windows decide la extensión; aquí no se usa).
+    pub fabricante: Fabricante,
+}
+
+/// De quién es el driver (como en Windows).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Fabricante {
+    /// RTX Video.
+    #[default]
+    Nvidia,
+    /// Superresolución de Intel.
+    Intel,
 }

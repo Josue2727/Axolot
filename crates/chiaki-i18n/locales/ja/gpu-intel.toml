@@ -1,0 +1,18 @@
+# Axolot：Intelドライバーの超解像（設定 › ビデオとストリームメニュー）。
+# {プレースホルダー}はそのままにしてください。
+
+[settings.video]
+intel_vsr = "Intel 超解像"
+intel_vsr_desc = "ウィンドウがストリームより大きいとき、単に引き伸ばす代わりにIntelドライバーの超解像で拡大します。内蔵グラフィックスでは960×540までの映像にしか効きません。設定 › ストリームで540pか360pを選んでください（遅いWi-Fiで便利）。1フレームあたり0.2 ms未満です。Intel ArcまたはIntel Xe内蔵グラフィックスが必要です。次のストリームから適用されます"
+intel_status_ready = "状態：準備完了。このグラフィックスカードでは{tam}までの映像に効きます。"
+intel_status_nada = "状態：Intelドライバーは超解像を受け付けますが、どの映像サイズ（1080p、720p、540p、360p）でも画像は変わりませんでした。"
+intel_status_no_intel = "状態：Axolotは{gpu}を使用しています。Intelではないため、Intel 超解像は利用できません。"
+
+[stream.menu]
+intel_vsr = "Intel 超解像"
+intel_vsr_on = "Intel 超解像：オン。{tam}までの映像をIntelドライバーがウィンドウのサイズまで拡大します。F7でオフ"
+intel_vsr_off = "Intel 超解像：オフ（F7）"
+intel_no_disponible = "このグラフィックスカードではIntel 超解像を利用できません"
+
+[capture.rtx]
+intel_hasta = "{tam}まで"
