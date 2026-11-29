@@ -132,9 +132,9 @@ encender_ps3 = "Bật máy và kiểm tra cáp component hoặc AV (qua HDMI, h�
 encender_xbox = "Bật máy bằng nút Xbox trên tay cầm và kiểm tra cáp HDMI"
 encender_switch = "Đặt máy vào dock và kiểm tra cáp HDMI của dock"
 encender_otra = "Bật máy và kiểm tra cáp nối vào card capture"
-hdcp = "Toàn màn hình đen? Trên PS5: Cài đặt → Hệ thống → HDMI → tắt “Bật HDCP” (trên PS4, trong Cài đặt → Hệ thống)"
-hdcp_ps5 = "Toàn màn hình đen? Trên PS5: Cài đặt → Hệ thống → HDMI → tắt “Bật HDCP”"
-hdcp_ps4 = "Toàn màn hình đen? Trên PS4: Cài đặt → Hệ thống → tắt “Bật HDCP”"
+hdcp = "Toàn màn hình đen? Trên PS5: Cài đặt → Hệ thống → HDMI → tắt mục “Bật HDCP” (trên PS4, trong Cài đặt → Hệ thống)"
+hdcp_ps5 = "Toàn màn hình đen? Trên PS5: Cài đặt → Hệ thống → HDMI → tắt mục “Bật HDCP”"
+hdcp_ps4 = "Toàn màn hình đen? Trên PS4: Cài đặt → Hệ thống → tắt mục “Bật HDCP”"
 hdcp_ps3 = "Toàn màn hình đen? PS3 không tắt được HDCP qua HDMI: hãy nối bằng cáp component hoặc AV"
 hdcp_otra = "Toàn màn hình đen? Kiểm tra máy đã bật và cáp đã cắm chặt. Các ứng dụng xem phim và TV thường chặn việc ghi hình"
 
