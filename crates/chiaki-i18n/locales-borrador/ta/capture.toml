@@ -33,7 +33,7 @@ rtx_hdr = "NVIDIA RTX Video HDR"
 volumen = "ஒலியளவு"
 volumen_valor = "{n}%"
 silenciado = "ஒலி முடக்கப்பட்டது"
-estadisticas = "புள்ளிவிவரங்கள் (உங்களுக்கு மட்டும்)"
+estadisticas = "தனிப்பட்ட புள்ளிவிவரங்கள்"
 completa = "முழுத் திரை"
 salir = "வெளியேறு"
 
