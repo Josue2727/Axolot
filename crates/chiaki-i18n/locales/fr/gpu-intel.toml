@@ -1,0 +1,18 @@
+# Axolot : super-résolution du pilote Intel (Paramètres › Vidéo et menu du stream).
+# Laissez les {marqueurs} tels quels.
+
+[settings.video]
+intel_vsr = "Super-résolution Intel"
+intel_vsr_desc = "Quand la fenêtre est plus grande que le stream, le pilote Intel l'agrandit avec sa super-résolution au lieu de simplement l'étirer. Sur les puces graphiques intégrées, elle n'agit qu'avec une vidéo jusqu'à 960×540 : choisissez 540p ou 360p dans Paramètres › Stream (pratique avec un Wi-Fi lent). Coûte moins de 0,2 ms par image. Nécessite une Intel Arc ou une puce graphique intégrée Intel Xe ; s'applique au prochain stream"
+intel_status_ready = "État : prête ; sur cette carte graphique, elle agit avec une vidéo jusqu'à {tam}."
+intel_status_nada = "État : le pilote Intel accepte la super-résolution, mais elle n'a changé l'image à aucune taille de vidéo (1080p, 720p, 540p ni 360p)."
+intel_status_no_intel = "État : Axolot utilise {gpu}, qui n'est pas un GPU Intel, donc la super-résolution Intel n'est pas disponible."
+
+[stream.menu]
+intel_vsr = "Super-résolution Intel"
+intel_vsr_on = "Super-résolution Intel activée : avec une vidéo jusqu'à {tam}, le pilote Intel l'agrandit à la taille de la fenêtre. F7 pour désactiver"
+intel_vsr_off = "Super-résolution Intel désactivée (F7)"
+intel_no_disponible = "La super-résolution Intel n'est pas disponible sur cette carte graphique"
+
+[capture.rtx]
+intel_hasta = "Seulement jusqu'à {tam}"

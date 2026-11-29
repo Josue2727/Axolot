@@ -24,6 +24,10 @@ pub struct Resumen {
     pub rtx: Option<Soporte>,
     /// En Linux siempre `None`.
     pub vsr_actua: Option<bool>,
+    /// Extra: la superresolución del driver de Intel (en Linux nunca hay).
+    pub intel: Option<Soporte>,
+    /// Extra: hasta qué tamaño de video actúa (en Linux nunca hay).
+    pub intel_hasta: Option<(u32, u32)>,
 }
 
 impl Resumen {
@@ -45,6 +49,26 @@ impl Resumen {
     /// ¿Hay RTX Video HDR? (En Linux, no.)
     pub fn rtx_hdr(&self) -> bool {
         self.rtx.is_some_and(|s| s.hdr)
+    }
+
+    /// Extra: ¿la GPU en uso es Intel?
+    pub fn es_intel(&self) -> bool {
+        self.gpu
+            .as_ref()
+            .is_some_and(|g| g.fabricante == adaptador::INTEL)
+    }
+
+    /// Extra: ¿hay superresolución de Intel? (En Linux, no.)
+    pub fn intel_vsr(&self) -> bool {
+        self.intel.is_some_and(|s| s.superresolucion) && self.intel_hasta.is_some()
+    }
+
+    /// Extra: ¿la superresolución de Intel actúa con un video de `video` píxeles? (En Linux, no.)
+    pub fn intel_vsr_para(&self, video: (u32, u32)) -> bool {
+        self.intel_vsr()
+            && self
+                .intel_hasta
+                .is_some_and(|(w, h)| video.0 <= w && video.1 <= h)
     }
 }
 
@@ -73,5 +97,7 @@ fn calcular() -> Resumen {
         otras: todas,
         rtx: None,
         vsr_actua: None,
+        intel: None,
+        intel_hasta: None,
     }
 }

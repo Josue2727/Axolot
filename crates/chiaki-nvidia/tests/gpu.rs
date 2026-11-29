@@ -468,3 +468,117 @@ fn hdr10_de_entrada_pasa_tal_cual() {
         }
     }
 }
+
+/// Extra: un dispositivo en la primera Intel del PC (aunque no sea la GPU preferida: en un PC con
+/// una dedicada, la integrada).
+fn intel() -> Option<(ID3D11Device, ID3D11DeviceContext)> {
+    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter1, IDXGIFactory1};
+    // SAFETY: enumeración DXGI estándar y creación de dispositivo en el adaptador elegido.
+    unsafe {
+        let f: IDXGIFactory1 = CreateDXGIFactory1().ok()?;
+        let mut i = 0;
+        let a: IDXGIAdapter1 = loop {
+            let a = f.EnumAdapters1(i).ok()?;
+            i += 1;
+            let d = a.GetDesc1().ok()?;
+            if d.VendorId == adaptador::INTEL {
+                let nombre = String::from_utf16_lossy(&d.Description);
+                eprintln!("GPU: {}", nombre.trim_end_matches('\0'));
+                break a;
+            }
+        };
+        let (mut d, mut c) = (None, None);
+        D3D11CreateDevice(
+            &a,
+            D3D_DRIVER_TYPE_UNKNOWN,
+            HMODULE::default(),
+            D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
+            None,
+            D3D11_SDK_VERSION,
+            Some(&mut d),
+            None,
+            Some(&mut c),
+        )
+        .ok()?;
+        Some((d?, c?))
+    }
+}
+
+/// Extra: la superresolución de Intel en una Arc o una integrada Xe: la acepta, cambia la imagen
+/// y cuánto cuesta. Sin Intel no hace nada.
+/// `cargo test -p chiaki-nvidia --test gpu intel -- --ignored --nocapture`.
+#[test]
+#[ignore = "necesita una GPU Intel (Arc o integrada Xe)"]
+fn intel_superresolucion_actua_y_cuanto_cuesta() {
+    let Some((dev, ctx)) = intel() else {
+        eprintln!("sin GPU Intel");
+        return;
+    };
+    // SAFETY: dispositivo vivo de este hilo.
+    let s = unsafe { rtx::soporte(dev.as_raw()) }.expect("soporte");
+    eprintln!("soporte: {s:?}");
+    assert_eq!(s.fabricante, rtx::Fabricante::Intel);
+    assert!(!s.hdr);
+    // SAFETY: lo mismo.
+    let actua = unsafe { rtx::superresolucion_actua(dev.as_raw()) }.expect("superresolucion_actua");
+    eprintln!("¿actúa? {actua}");
+    // HDR no: error claro, sin pánico.
+    let cfg_hdr = Config {
+        entrada: (1280, 720),
+        salida: (1920, 1080),
+        formato: Formato::Nv12,
+        color: Color::Bt709Limitado,
+        superresolucion: true,
+        hdr: true,
+    };
+    // SAFETY: lo mismo.
+    assert!(unsafe { RtxVideo::nuevo(dev.as_raw(), cfg_hdr) }.is_err());
+    for ((w, h), (sw, sh)) in [
+        ((1280u32, 720u32), (2560u32, 1440u32)),
+        ((1920, 1080), (3840, 2160)),
+    ] {
+        let entrada = nv12_detalle(&dev, w, h);
+        let mut salidas = Vec::new();
+        for vsr in [false, true] {
+            let cfg = Config {
+                entrada: (w, h),
+                salida: (sw, sh),
+                formato: Formato::Nv12,
+                color: Color::Bt709Limitado,
+                superresolucion: vsr,
+                hdr: false,
+            };
+            // SAFETY: dispositivo Intel vivo; mismo hilo.
+            let mut r = unsafe { RtxVideo::nuevo(dev.as_raw(), cfg) }.expect("RtxVideo");
+            assert_eq!(r.fabricante(), rtx::Fabricante::Intel);
+            assert_eq!(r.superresolucion(), vsr);
+            for _ in 0..5 {
+                unsafe { r.procesar(entrada.as_raw(), 0) }.expect("procesar");
+            }
+            let mut ms: Vec<f64> = (0..20)
+                .map(|_| {
+                    tiempo_gpu(&dev, &ctx, || {
+                        unsafe { r.procesar(entrada.as_raw(), 0) }.unwrap()
+                    })
+                })
+                .collect();
+            ms.sort_by(f64::total_cmp);
+            let (ow, oh, px) = leer(&dev, &ctx, r.textura_salida());
+            assert_eq!((ow, oh), (sw, sh));
+            let d = detalle(ow, oh, &px);
+            eprintln!(
+                "{h}p → {sh}p {}: GPU mediana {:.2} ms, detalle {d:.2}",
+                if vsr { "con la de Intel" } else { "sin ella" },
+                ms[ms.len() / 2]
+            );
+            salidas.push(px);
+        }
+        let dif: f64 = salidas[0]
+            .iter()
+            .zip(&salidas[1])
+            .map(|(a, b)| f64::from(a.abs_diff(*b)))
+            .sum::<f64>()
+            / salidas[0].len() as f64;
+        eprintln!("diferencia media con y sin ella: {dif:.3} niveles");
+    }
+}

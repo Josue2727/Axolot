@@ -16,10 +16,15 @@
 //!
 //! Sin NVIDIA, sin driver 530+ o si algo falla, se apaga hasta la próxima sesión y el video
 //! sigue por el camino normal.
+//!
+//! Extra: con una **Intel** (Arc o integrada Xe) hace lo mismo con la superresolución de Intel
+//! (sin HDR), solo si el video entra en el tamaño hasta el que el driver la aplica
+//! ([`chiaki_nvidia::resumen::Resumen::intel_hasta`]: 960×540 en una integrada); con un video
+//! más grande no hace nada y el video se dibuja como siempre.
 
 use std::time::{Duration, Instant};
 
-use chiaki_nvidia::rtx::{self as nv, Color, Config, Formato, RtxVideo, Soporte};
+use chiaki_nvidia::rtx::{self as nv, Color, Config, Fabricante, Formato, RtxVideo, Soporte};
 use windows::core::Interface as _;
 use windows::Win32::Graphics::Direct3D11::{
     ID3D11Device, ID3D11DeviceContext, ID3D11ShaderResourceView, ID3D11Texture2D,
@@ -53,6 +58,11 @@ pub enum EstadoRtx {
     SinCambios = 4,
     /// No es NVIDIA, el driver no lo tiene o algo falló: apagada hasta la próxima sesión.
     NoDisponible = 5,
+    /// Extra: el último fotograma salió ampliado con la superresolución de Intel.
+    VsrIntel = 6,
+    /// Extra: superresolución de Intel pedida, pero el video es más grande de lo que el driver
+    /// amplía (ver [`chiaki_nvidia::resumen::Resumen::intel_hasta`]): se dibuja tal cual.
+    VideoGrande = 7,
 }
 
 impl EstadoRtx {
@@ -64,21 +74,35 @@ impl EstadoRtx {
             3 => EstadoRtx::VsrHdr,
             4 => EstadoRtx::SinCambios,
             5 => EstadoRtx::NoDisponible,
+            6 => EstadoRtx::VsrIntel,
+            7 => EstadoRtx::VideoGrande,
             _ => EstadoRtx::Apagada,
         }
     }
 
     /// ¿El último fotograma salió por RTX Video?
     pub fn activa(self) -> bool {
-        matches!(self, EstadoRtx::Vsr | EstadoRtx::Hdr | EstadoRtx::VsrHdr)
+        matches!(
+            self,
+            EstadoRtx::Vsr | EstadoRtx::Hdr | EstadoRtx::VsrHdr | EstadoRtx::VsrIntel
+        )
     }
 
-    /// Texto corto para el HUD: «RTX VSR», «RTX HDR», «RTX VSR · HDR».
+    /// ¿El último fotograma salió ampliado con la superresolución (de NVIDIA o de Intel)?
+    pub fn superresolucion(self) -> bool {
+        matches!(
+            self,
+            EstadoRtx::Vsr | EstadoRtx::VsrHdr | EstadoRtx::VsrIntel
+        )
+    }
+
+    /// Texto corto para el HUD: «RTX VSR», «RTX HDR», «RTX VSR · HDR», «Intel VSR».
     pub fn etiqueta(self) -> Option<&'static str> {
         match self {
             EstadoRtx::Vsr => Some("RTX VSR"),
             EstadoRtx::Hdr => Some("RTX HDR"),
             EstadoRtx::VsrHdr => Some("RTX VSR · HDR"),
+            EstadoRtx::VsrIntel => Some("Intel VSR"),
             _ => None,
         }
     }
@@ -90,6 +114,18 @@ impl EstadoRtx {
 pub fn disponible() -> (bool, bool) {
     let r = chiaki_nvidia::resumen::resumen();
     (r.rtx_vsr(), r.rtx_hdr())
+}
+
+/// Extra: ¿hay superresolución de Intel en esta PC (con algún tamaño de video)?
+pub fn intel_disponible() -> bool {
+    chiaki_nvidia::resumen::resumen().intel_vsr()
+}
+
+/// Extra: lo que hay que pedirle al sink (`vsr`) según los ajustes: RTX Video Super Resolution
+/// con una NVIDIA (`rtx`) o la de Intel con una Intel (`intel`), solo si esta PC la tiene.
+pub fn pedir_vsr(rtx: bool, intel: bool) -> bool {
+    let (hay_rtx, _) = disponible();
+    (rtx && hay_rtx) || (intel && intel_disponible())
 }
 
 /// Tamaño al que conviene llevar `video` para verlo en `ventana`, o `None` si no se amplía.
@@ -118,7 +154,7 @@ pub fn objetivo(video: (u32, u32), ventana: (u32, u32), zoom: ZoomMode) -> Optio
 /// Qué pide la sesión para el próximo fotograma.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Pedido {
-    /// Superresolución encendida en Ajustes.
+    /// Superresolución encendida en Ajustes (la de NVIDIA o, con una Intel, la de Intel).
     pub vsr: bool,
     /// RTX Video HDR encendido en Ajustes **y** el monitor de la ventana en HDR.
     pub hdr: bool,
@@ -229,7 +265,8 @@ impl RtxSink {
                 match unsafe { nv::soporte(device.as_raw()) } {
                     Ok(s) if s.superresolucion || s.hdr => {
                         tracing::info!(
-                            "GPU-Sink: RTX Video available (super resolution: {}, HDR: {})",
+                            "GPU-Sink: driver video processing available ({:?}; super resolution: {}, HDR: {})",
+                            s.fabricante,
                             s.superresolucion,
                             s.hdr
                         );
@@ -250,8 +287,17 @@ impl RtxSink {
             self.pendiente = None;
             return;
         }
+        let intel = soporte.fabricante == Fabricante::Intel;
         let vsr = pedido.vsr && soporte.superresolucion;
         let hdr = pedido.hdr && soporte.hdr && !self.sin_hdr && !c.pq;
+        // Extra: con Intel, solo si el driver amplía un video de este tamaño (si no, el
+        // procesador escalaría igual que el shader del sink: nada que ganar).
+        if intel && !hdr && vsr && !chiaki_nvidia::resumen::resumen().intel_vsr_para(video) {
+            self.estado = EstadoRtx::VideoGrande;
+            self.pendiente = None;
+            self.activo = None;
+            return;
+        }
         let amplia = objetivo(video, ventana, zoom);
         if amplia.is_none() && !hdr {
             self.estado = EstadoRtx::SinCambios;
@@ -329,8 +375,10 @@ impl RtxSink {
             Ok(()) => {
                 self.vigente = true;
                 let vsr_activa = a.rtx.superresolucion();
+                let intel = a.rtx.fabricante() == Fabricante::Intel;
                 self.estado = match (vsr_activa, a.cfg.hdr) {
                     (true, true) => EstadoRtx::VsrHdr,
+                    (true, false) if intel => EstadoRtx::VsrIntel,
                     (true, false) => EstadoRtx::Vsr,
                     (false, true) => EstadoRtx::Hdr,
                     // Ampliado por el procesador sin la superresolución (no la pidió el usuario).
@@ -342,7 +390,7 @@ impl RtxSink {
     }
 
     fn fallar(&mut self, motivo: String) {
-        tracing::warn!("GPU-Sink: RTX Video off until the next session: {motivo}");
+        tracing::warn!("GPU-Sink: driver video processing off until the next session: {motivo}");
         self.estado = EstadoRtx::NoDisponible;
         self.vigente = false;
         self.activo = None;
@@ -458,9 +506,16 @@ mod pruebas {
             EstadoRtx::VsrHdr,
             EstadoRtx::SinCambios,
             EstadoRtx::NoDisponible,
+            EstadoRtx::VsrIntel,
+            EstadoRtx::VideoGrande,
         ] {
             assert_eq!(EstadoRtx::desde_u8(e as u8), e);
         }
+        assert_eq!(EstadoRtx::VsrIntel.etiqueta(), Some("Intel VSR"));
+        assert!(EstadoRtx::VsrIntel.activa() && EstadoRtx::VsrIntel.superresolucion());
+        assert!(!EstadoRtx::VideoGrande.activa());
+        assert_eq!(EstadoRtx::VideoGrande.etiqueta(), None);
+        assert!(!EstadoRtx::Hdr.superresolucion());
         assert!(EstadoRtx::VsrHdr.activa());
         assert!(!EstadoRtx::SinCambios.activa());
         assert_eq!(EstadoRtx::Hdr.etiqueta(), Some("RTX HDR"));

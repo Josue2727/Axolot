@@ -146,6 +146,8 @@ pub struct Fila {
 pub enum Fabricante {
     Nvidia,
     Amd,
+    /// Extra: Intel (Arc o integrada): la superresolución de Intel en vez de RTX Video.
+    Intel,
     #[default]
     Otro,
 }
@@ -171,7 +173,8 @@ pub struct Datos {
     /// Ajuste `settings/amd_vsr` y lo que hace el sink con él.
     pub amd_sr: bool,
     pub amd_sr_estado: EstadoSr,
-    /// Ajustes `settings/nv_rtx_vsr` / `settings/nv_rtx_hdr` y lo que hace el sink.
+    /// Ajustes `settings/nv_rtx_vsr` / `settings/nv_rtx_hdr` y lo que hace el sink. Con una
+    /// Intel, `rtx_vsr` es `settings/intel_vsr`.
     pub rtx_vsr: bool,
     pub rtx_hdr: bool,
     pub rtx_estado: EstadoRtx,
@@ -307,17 +310,30 @@ pub fn valor_rtx(d: &Datos, vsr: bool) -> (String, EstadoFila) {
     match (d.rtx_estado, vsr) {
         (EstadoRtx::NoDisponible, _) => no_disponible_ahora(),
         (EstadoRtx::Apagada, _) => en_espera(),
-        (EstadoRtx::Vsr | EstadoRtx::VsrHdr, true) => activa,
+        (EstadoRtx::Vsr | EstadoRtx::VsrHdr | EstadoRtx::VsrIntel, true) => activa,
         (EstadoRtx::Hdr | EstadoRtx::VsrHdr, false) => activa,
+        // Extra: la de Intel pedida con un video más grande de lo que el driver amplía.
+        (EstadoRtx::VideoGrande, true) => (intel_video_grande(), EstadoFila::Aviso),
         // Superresolución pedida, pero la ventana no es más grande que el video.
         (EstadoRtx::Hdr | EstadoRtx::SinCambios, true) => (
             t!("capture.rtx.sin_ampliar").to_owned(),
             EstadoFila::Encendida,
         ),
         // HDR pedido, pero la pantalla de la ventana no tiene el HDR de Windows encendido.
-        (EstadoRtx::Vsr | EstadoRtx::SinCambios, false) => {
+        (
+            EstadoRtx::Vsr | EstadoRtx::SinCambios | EstadoRtx::VsrIntel | EstadoRtx::VideoGrande,
+            false,
+        ) => {
             (t!("capture.rtx.monitor_sdr").to_owned(), EstadoFila::Aviso)
         }
+    }
+}
+
+/// Extra: «Solo hasta 960×540» (el tamaño de video más grande que amplía la de Intel aquí).
+fn intel_video_grande() -> String {
+    match chiaki_nvidia::resumen::resumen().intel_hasta {
+        Some((w, h)) => t!("capture.rtx.intel_hasta", tam = format!("{w}×{h}")),
+        None => t!("stream.menu.unavailable").to_owned(),
     }
 }
 
@@ -446,6 +462,17 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             t!("capture.menu.rtx_hdr"),
             valor_rtx(d, false),
             "F8",
+            false,
+        ));
+    } else if d.fabricante == Fabricante::Intel {
+        // Extra: con una Intel, su superresolución (F7, como RTX Video).
+        v.push(fila(
+            Accion::RtxVsr,
+            Grupo::Imagen,
+            paths::SPARKLES,
+            t!("stream.menu.intel_vsr"),
+            valor_rtx(d, true),
+            "F7",
             false,
         ));
     } else {
@@ -773,6 +800,8 @@ fn fabricante() -> Fabricante {
         Fabricante::Nvidia
     } else if r.es_amd() {
         Fabricante::Amd
+    } else if r.es_intel() {
+        Fabricante::Intel
     } else {
         Fabricante::Otro
     }
@@ -785,6 +814,7 @@ pub(super) fn datos(s: &StreamUiState) -> Datos {
             .sessions()
             .active()
             .is_some_and(|a| a.is_running());
+    let fab = fabricante();
     let (estadisticas, fluidez, amd_sr, rtx_vsr, rtx_hdr, streamer) = {
         let st = s
             .backend
@@ -795,7 +825,12 @@ pub(super) fn datos(s: &StreamUiState) -> Datos {
             st.show_stream_stats(),
             st.amd_frc_enabled(),
             st.amd_vsr_enabled(),
-            st.nv_rtx_vsr_enabled(),
+            // Extra: con una Intel, la fila F7 es la de Intel.
+            if fab == Fabricante::Intel {
+                st.intel_vsr_enabled()
+            } else {
+                st.nv_rtx_vsr_enabled()
+            },
             st.nv_rtx_hdr_enabled(),
             st.streamer_mode(),
         )
@@ -809,7 +844,7 @@ pub(super) fn datos(s: &StreamUiState) -> Datos {
         zoom: s.zoom,
         completa: s.menu.completa,
         estadisticas,
-        fabricante: fabricante(),
+        fabricante: fab,
         salida_gpu: gpu.is_some(),
         fluidez,
         fluidez_estado,
@@ -969,6 +1004,13 @@ fn alternar_amd_sr(s: &mut StreamUiState) {
 /// F7/F8 y el menú: RTX Video (`vsr`: superresolución; si no, HDR) encendido o apagado. Vale
 /// desde el siguiente fotograma y queda guardado, como la fluidez AMD con F6.
 pub(super) fn alternar_rtx(s: &mut StreamUiState, vsr: bool) {
+    // Extra: con una Intel, F7 es su superresolución (no hay HDR: F8 no hace nada).
+    if chiaki_nvidia::resumen::resumen().es_intel() {
+        if vsr {
+            alternar_intel(s);
+        }
+        return;
+    }
     let (activa, pide_vsr, pide_hdr) = {
         let mut st = s
             .backend
@@ -1002,6 +1044,36 @@ pub(super) fn alternar_rtx(s: &mut StreamUiState, vsr: bool) {
         (true, false) => t!("capture.rtx.hdr_encendido"),
         (false, false) => t!("capture.rtx.hdr_apagado_aviso"),
     });
+}
+
+/// Extra: F7 y el menú con una Intel: su superresolución encendida o apagada. Vale desde el
+/// siguiente fotograma y queda guardada.
+fn alternar_intel(s: &mut StreamUiState) {
+    let activa = {
+        let mut st = s
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        let v = !st.intel_vsr_enabled();
+        st.set_intel_vsr_enabled(v);
+        if let Err(e) = st.save() {
+            tracing::warn!("stream: could not save Intel super resolution: {e}");
+        }
+        v
+    };
+    let r = chiaki_nvidia::resumen::resumen();
+    if let Some(gpu) = &s.gpu {
+        gpu.set_rtx(chiaki_render::gpu_sink::rtx::pedir_vsr(false, activa), false);
+    }
+    let aviso = match (activa, r.intel_hasta) {
+        (true, Some((w, h))) if r.intel_vsr() => {
+            t!("stream.menu.intel_vsr_on", tam = format!("{w}×{h}"))
+        }
+        (true, _) => t!("stream.menu.intel_no_disponible").to_owned(),
+        (false, _) => t!("stream.menu.intel_vsr_off").to_owned(),
+    };
+    crate::plus::avisar(&aviso);
 }
 
 // ---------------------------------------------------------------------------
@@ -1412,6 +1484,35 @@ mod tests {
             assert_eq!(x.estado, EstadoFila::NoDisponible, "{a:?}");
             assert_eq!(x.valor, t!("capture.fluidez.no_disponible"));
         }
+
+        // Extra: Intel: solo su superresolución, en F7 (sin HDR ni lo de AMD).
+        d.fabricante = Fabricante::Intel;
+        let f = filas(&d);
+        assert!(acciones(&f).contains(&Accion::RtxVsr));
+        assert!(!acciones(&f).contains(&Accion::RtxHdr));
+        assert!(!acciones(&f).contains(&Accion::Fluidez));
+        assert!(!acciones(&f).contains(&Accion::SuperresAmd));
+        let x = fila(&f, Accion::RtxVsr);
+        assert_eq!(x.tecla, "F7");
+        assert_eq!(x.texto, t!("stream.menu.intel_vsr"));
+    }
+
+    /// Extra: lo que dice la fila de la superresolución de Intel según el sink.
+    #[test]
+    fn valor_de_la_superresolucion_intel() {
+        let mut d = datos();
+        d.fabricante = Fabricante::Intel;
+        d.salida_gpu = true;
+        d.rtx_vsr = true;
+        d.rtx_estado = EstadoRtx::VsrIntel;
+        assert_eq!(
+            valor_rtx(&d, true),
+            (t!("capture.rtx.activa").to_owned(), EstadoFila::Encendida)
+        );
+        d.rtx_estado = EstadoRtx::VideoGrande;
+        assert_eq!(valor_rtx(&d, true).1, EstadoFila::Aviso);
+        d.rtx_vsr = false;
+        assert_eq!(valor_rtx(&d, true).1, EstadoFila::Apagada);
     }
 
     #[test]

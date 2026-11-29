@@ -259,6 +259,8 @@ pub mod rtx {
         VsrHdr = 3,
         SinCambios = 4,
         NoDisponible = 5,
+        VsrIntel = 6,
+        VideoGrande = 7,
     }
 
     impl EstadoRtx {
@@ -270,13 +272,26 @@ pub mod rtx {
                 3 => EstadoRtx::VsrHdr,
                 4 => EstadoRtx::SinCambios,
                 5 => EstadoRtx::NoDisponible,
+                6 => EstadoRtx::VsrIntel,
+                7 => EstadoRtx::VideoGrande,
                 _ => EstadoRtx::Apagada,
             }
         }
 
         /// ¿El último fotograma salió por RTX Video?
         pub fn activa(self) -> bool {
-            matches!(self, EstadoRtx::Vsr | EstadoRtx::Hdr | EstadoRtx::VsrHdr)
+            matches!(
+                self,
+                EstadoRtx::Vsr | EstadoRtx::Hdr | EstadoRtx::VsrHdr | EstadoRtx::VsrIntel
+            )
+        }
+
+        /// ¿El último fotograma salió ampliado con la superresolución?
+        pub fn superresolucion(self) -> bool {
+            matches!(
+                self,
+                EstadoRtx::Vsr | EstadoRtx::VsrHdr | EstadoRtx::VsrIntel
+            )
         }
 
         /// Texto corto para el HUD.
@@ -285,6 +300,7 @@ pub mod rtx {
                 EstadoRtx::Vsr => Some("RTX VSR"),
                 EstadoRtx::Hdr => Some("RTX HDR"),
                 EstadoRtx::VsrHdr => Some("RTX VSR · HDR"),
+                EstadoRtx::VsrIntel => Some("Intel VSR"),
                 _ => None,
             }
         }
@@ -293,6 +309,16 @@ pub mod rtx {
     /// `(superresolución, HDR)`: en Linux nunca.
     pub fn disponible() -> (bool, bool) {
         (false, false)
+    }
+
+    /// Superresolución de Intel: en Linux nunca.
+    pub fn intel_disponible() -> bool {
+        false
+    }
+
+    /// Lo que hay que pedirle al sink: en Linux nunca.
+    pub fn pedir_vsr(_rtx: bool, _intel: bool) -> bool {
+        false
     }
 }
 

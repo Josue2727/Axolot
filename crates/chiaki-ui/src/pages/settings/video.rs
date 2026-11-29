@@ -374,6 +374,18 @@ pub(crate) fn sections(
         |v, s| s.set_nv_rtx_hdr_enabled(v),
     ));
     vsr_section.push(info_row(&estado_rtx(gpu), "rtx status estado nvidia driver listo"));
+    // Extra: superresolución de Intel (Arc o integrada Xe), por el mismo camino que RTX Video.
+    let intel_vsr = s.intel_vsr_enabled();
+    vsr_section.push(toggle_row_with(
+        "video-intel-vsr",
+        t!("settings.video.intel_vsr"),
+        Some(t!("settings.video.intel_vsr_desc")),
+        "intel arc xe vsr super resolution upscale integrated igpu integrada escalado nitido nítido superresolucion superresolución",
+        true,
+        intel_vsr,
+        |v, s| s.set_intel_vsr_enabled(v),
+    ));
+    vsr_section.push(info_row(&estado_intel(gpu), "intel status estado arc xe listo"));
     vsr_section.push(toggle_row(
         "video-amd-vsr",
         t!("settings.video.amd_sr"),
@@ -470,7 +482,7 @@ pub(crate) fn sections(
         t!("settings.video.vsr_badge"),
         Some(t!("settings.video.vsr_badge_desc")),
         "vsr badge indicator overlay hud insignia indicador",
-        vsr || amd_sr || rtx_vsr || rtx_hdr || amd_frc, // Extra: RTX Video y fluidez AMD
+        vsr || amd_sr || rtx_vsr || rtx_hdr || amd_frc || intel_vsr, // Extra: RTX Video, fluidez AMD, Intel
         s.show_vsr_badge(),
     ));
     vsr_section.push(super::info_row(
@@ -1861,6 +1873,18 @@ fn estado_rtx(r: &chiaki_nvidia::resumen::Resumen) -> String {
 }
 
 /// Extra: si AMD VideoSR puede funcionar (solo cuando la GPU en uso es Radeon).
+/// Extra: estado de la superresolución de Intel (y hasta qué tamaño de video actúa aquí).
+fn estado_intel(r: &chiaki_nvidia::resumen::Resumen) -> String {
+    match (&r.gpu, r.intel_hasta) {
+        (Some(_), Some((w, h))) if r.intel_vsr() => {
+            t!("settings.video.intel_status_ready", tam = format!("{w}×{h}"))
+        }
+        (Some(_), _) if r.es_intel() => t!("settings.video.intel_status_nada").to_owned(),
+        (Some(g), _) => t!("settings.video.intel_status_no_intel", gpu = g.nombre),
+        (None, _) => t!("settings.video.intel_status_no_intel", gpu = "—"),
+    }
+}
+
 fn estado_amd(r: &chiaki_nvidia::resumen::Resumen) -> String {
     match &r.gpu {
         Some(g) if g.es_amd() => t!("settings.video.amd_status_ready").to_owned(),

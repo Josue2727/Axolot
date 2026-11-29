@@ -1,0 +1,18 @@
+# Axolot：Intel 驱动的超分辨率（设置 › 视频和串流菜单）。
+# 请保留 {占位符} 原样。
+
+[settings.video]
+intel_vsr = "Intel 超分辨率"
+intel_vsr_desc = "当窗口比串流画面大时，由 Intel 驱动用其超分辨率放大画面，而不只是拉伸。在集成显卡上，只对不超过 960×540 的视频生效：请在 设置 › 串流 中选择 540p 或 360p（Wi-Fi 较慢时很实用）。每帧耗时不到 0.2 毫秒。需要 Intel Arc 或 Intel Xe 集成显卡；从下一次串流开始生效"
+intel_status_ready = "状态：就绪；在这块显卡上对不超过 {tam} 的视频生效。"
+intel_status_nada = "状态：Intel 驱动接受超分辨率，但在任何视频尺寸（1080p、720p、540p、360p）下画面都没有变化。"
+intel_status_no_intel = "状态：Axolot 正在使用 {gpu}，它不是 Intel 显卡，因此无法使用 Intel 超分辨率。"
+
+[stream.menu]
+intel_vsr = "Intel 超分辨率"
+intel_vsr_on = "Intel 超分辨率已开启：不超过 {tam} 的视频会由 Intel 驱动放大到窗口大小。按 F7 关闭"
+intel_vsr_off = "Intel 超分辨率已关闭（F7）"
+intel_no_disponible = "这块显卡无法使用 Intel 超分辨率"
+
+[capture.rtx]
+intel_hasta = "仅限 {tam} 以内"

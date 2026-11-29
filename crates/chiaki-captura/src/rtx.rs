@@ -134,7 +134,9 @@ impl RtxVisor {
         let soporte = *self.soporte.get_or_insert_with(|| {
             // SAFETY: dispositivo vivo del visor, en su hilo.
             match unsafe { nv::soporte(disp.as_raw()) } {
-                Ok(s) if s.superresolucion || s.hdr => {
+                // Extra: solo NVIDIA. La superresolución de Intel de una integrada no actúa con
+                // video de más de 960×540, y las capturadoras dan 720p o 1080p.
+                Ok(s) if s.fabricante == nv::Fabricante::Nvidia && (s.superresolucion || s.hdr) => {
                     tracing::info!("capture: RTX Video available: {s:?}");
                     Some(s)
                 }

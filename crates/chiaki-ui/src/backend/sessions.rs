@@ -283,7 +283,8 @@ pub(crate) struct MediaSettings {
     /// Extra: `settings/amd_frc` — fluidez AMD en el sink de GPU (solo Radeon).
     pub amd_frc: bool,
     /// Extra: `settings/nv_rtx_vsr` / `settings/nv_rtx_hdr` — RTX Video del driver NVIDIA en el
-    /// sink de GPU, ya cruzado con lo que tiene esta PC (sin NVIDIA quedan en `false`).
+    /// sink de GPU, ya cruzado con lo que tiene esta PC (sin NVIDIA quedan en `false`). Con una
+    /// Intel, `rtx_vsr` es `settings/intel_vsr` (la superresolución de Intel, mismo camino).
     pub rtx_vsr: bool,
     pub rtx_hdr: bool,
     pub nv_vsr_scale: u32,
@@ -349,6 +350,9 @@ impl MediaSettings {
             (false, false)
         };
         let rtx_vsr = settings.nv_rtx_vsr_enabled() && rtx_hay_vsr;
+        // Extra: la de Intel va por el mismo camino del sink (con una Intel no hay RTX Video).
+        let intel_vsr =
+            settings.intel_vsr_enabled() && chiaki_render::gpu_sink::rtx::intel_disponible();
         // Extra: Maxine es solo SDR (8 bits): con el HDR de la consola, RTX Video o nada.
         let nv_vsr = settings.nv_vsr_enabled() && !rtx_vsr && !codec.is_hdr();
         // Con Maxine la imagen llega en RGBA por CUDA: RTX Video HDR no tiene qué convertir.
@@ -376,7 +380,7 @@ impl MediaSettings {
             nv_vsr,
             amd_vsr: settings.amd_vsr_enabled(),
             amd_frc: settings.amd_frc_enabled(), // Extra
-            rtx_vsr, // Extra
+            rtx_vsr: rtx_vsr || intel_vsr, // Extra: RTX Video o la de Intel
             rtx_hdr, // Extra
             nv_vsr_scale,
             nv_vsr_quality,

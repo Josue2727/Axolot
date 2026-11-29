@@ -36,6 +36,11 @@ pub struct Resumen {
     /// ¿La superresolución cambia de verdad la imagen? `Some(false)` = está apagada en la
     /// NVIDIA App (el driver acepta la llamada igual). Ver [`rtx::superresolucion_actua`].
     pub vsr_actua: Option<bool>,
+    /// Extra: la superresolución del driver de Intel (`None` si la GPU no es Intel).
+    pub intel: Option<Soporte>,
+    /// Extra: el video más grande al que la de Intel le cambia de verdad la imagen (en una
+    /// integrada, 960×540). Ver [`rtx::superresolucion_hasta`].
+    pub intel_hasta: Option<(u32, u32)>,
 }
 
 impl Resumen {
@@ -57,6 +62,26 @@ impl Resumen {
     /// ¿Hay RTX Video HDR?
     pub fn rtx_hdr(&self) -> bool {
         self.rtx.is_some_and(|s| s.hdr)
+    }
+
+    /// Extra: ¿la GPU en uso es Intel?
+    pub fn es_intel(&self) -> bool {
+        self.gpu
+            .as_ref()
+            .is_some_and(|g| g.fabricante == adaptador::INTEL)
+    }
+
+    /// Extra: ¿hay superresolución de Intel que cambie la imagen con algún tamaño de video?
+    pub fn intel_vsr(&self) -> bool {
+        self.intel.is_some_and(|s| s.superresolucion) && self.intel_hasta.is_some()
+    }
+
+    /// Extra: ¿la superresolución de Intel actúa con un video de `video` píxeles?
+    pub fn intel_vsr_para(&self, video: (u32, u32)) -> bool {
+        self.intel_vsr()
+            && self
+                .intel_hasta
+                .is_some_and(|(w, h)| video.0 <= w && video.1 <= h)
     }
 }
 
@@ -82,12 +107,20 @@ fn calcular() -> Resumen {
     } else {
         (None, None)
     };
+    // Extra: la superresolución de Intel y hasta qué tamaño de video actúa.
+    let (intel, intel_hasta) = if gpu.fabricante == adaptador::INTEL {
+        probar_intel(&a)
+    } else {
+        (None, None)
+    };
     tracing::info!(
-        "GPU in use: {} (driver {}); RTX Video: {:?}, super resolution takes effect: {:?}; others: {:?}",
+        "GPU in use: {} (driver {}); RTX Video: {:?}, super resolution takes effect: {:?}; Intel super resolution: {:?} up to {:?}; others: {:?}",
         gpu.nombre,
         gpu.driver(),
         rtx,
         vsr_actua,
+        intel,
+        intel_hasta,
         todas.iter().map(|o| o.nombre.as_str()).collect::<Vec<_>>()
     );
     Resumen {
@@ -95,7 +128,30 @@ fn calcular() -> Resumen {
         otras: todas,
         rtx,
         vsr_actua,
+        intel,
+        intel_hasta,
     }
+}
+
+/// Extra: ¿el driver de Intel acepta la superresolución, y hasta qué tamaño de video actúa?
+fn probar_intel(a: &IDXGIAdapter) -> (Option<Soporte>, Option<(u32, u32)>) {
+    let Some(d) = dispositivo(a) else {
+        return (None, None);
+    };
+    // SAFETY: dispositivo de prueba propio, en este hilo.
+    let s = unsafe { rtx::soporte(d.as_raw()) }.ok();
+    let hasta = if s.is_some_and(|s| s.superresolucion) {
+        // SAFETY: lo mismo.
+        unsafe { rtx::superresolucion_hasta(d.as_raw()) }
+            .inspect_err(|e| {
+                tracing::info!("Intel super resolution: could not check where it takes effect: {e}")
+            })
+            .ok()
+            .flatten()
+    } else {
+        None
+    };
+    (s, hasta)
 }
 
 fn probar(a: &IDXGIAdapter) -> (Option<Soporte>, Option<bool>) {

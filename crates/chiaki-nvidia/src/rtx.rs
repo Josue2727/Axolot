@@ -18,6 +18,13 @@
 //! la función se ajustan en la NVIDIA App (*Sistema → Video*) o en el Panel de control de
 //! NVIDIA; el driver acepta la llamada igual. Para saber si de verdad actuó hay que comparar la
 //! imagen (ver la prueba `tests/gpu.rs`).
+//!
+//! Extra: el driver de **Intel** (Arc y las integradas Xe) tiene su propia superresolución en el
+//! mismo procesador, con otra extensión (`GUID_INTEL_VPE_INTERFACE`: versión y modo en la salida,
+//! tipo de escalado en la entrada), tal como la activan Chromium (`ToggleIntelVpSuperResolution`
+//! en `ui/gl/swap_chain_presenter.cc`) y VLC. Ahí no hay HDR, y el driver no dice si la tiene
+//! (VLC: «detection doesn't work»): lo único fiable es comparar la imagen
+//! ([`superresolucion_actua`]).
 
 use core::ffi::c_void;
 use core::mem::ManuallyDrop;
@@ -46,8 +53,46 @@ use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_YUY2, DXGI_RATIONAL, DXGI_SAMPLE_DESC,
 };
 
-use crate::adaptador::{self, NVIDIA};
+use crate::adaptador::{self, INTEL, NVIDIA};
 use crate::Error;
+
+/// Extra: de quién es el driver, que decide qué extensión se usa.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Fabricante {
+    /// RTX Video (superresolución y HDR).
+    #[default]
+    Nvidia,
+    /// Superresolución de Intel (sin HDR).
+    Intel,
+}
+
+/// Extra: `GUID_INTEL_VPE_INTERFACE` de Chromium y VLC.
+const GUID_INTEL_VPE: GUID = GUID::from_values(
+    0xedd1_d4b9,
+    0x8659,
+    0x4cbc,
+    [0xa4, 0xd6, 0x98, 0x31, 0xa2, 0x16, 0x3a, 0xc3],
+);
+
+/// Extra: `struct { UINT function; void* param; }` de la extensión de Intel (16 bytes en 64
+/// bits: el puntero va alineado a 8).
+#[repr(C)]
+struct ExtensionIntel {
+    funcion: u32,
+    valor: *mut u32,
+}
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(core::mem::size_of::<ExtensionIntel>() == 16);
+
+/// Funciones y valores de la extensión de Intel (`kIntelVpeFn*` de Chromium).
+const INTEL_FN_VERSION: u32 = 0x01;
+const INTEL_FN_MODO: u32 = 0x20;
+const INTEL_FN_ESCALADO: u32 = 0x37;
+const INTEL_VERSION_3: u32 = 0x0003;
+const INTEL_MODO_NINGUNO: u32 = 0x0;
+const INTEL_MODO_PREPROC: u32 = 0x1;
+const INTEL_ESCALADO_NORMAL: u32 = 0x0;
+const INTEL_ESCALADO_SUPERRESOLUCION: u32 = 0x2;
 
 /// `NVIDIA_PPE_INTERFACE_GUID` (superresolución) de mpv/VLC/Chromium.
 const GUID_VSR: GUID = GUID::from_values(
@@ -83,10 +128,12 @@ const TRUE_HDR: (u32, u32) = (4, 3);
 /// Lo que el driver dice tener.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Soporte {
-    /// RTX Video Super Resolution.
+    /// RTX Video Super Resolution (o la de Intel).
     pub superresolucion: bool,
-    /// RTX Video HDR (SDR → HDR10).
+    /// RTX Video HDR (SDR → HDR10). Nunca con Intel.
     pub hdr: bool,
+    /// Extra: de quién es el driver.
+    pub fabricante: Fabricante,
 }
 
 /// Formato de la textura de entrada.
@@ -172,18 +219,58 @@ impl Config {
     }
 }
 
-fn comprobar_nvidia(device: *mut c_void) -> Result<(), Error> {
+/// Extra: NVIDIA o Intel; con otra GPU, [`Error::NoEsNvidia`].
+fn fabricante(device: *mut c_void) -> Result<Fabricante, Error> {
     // SAFETY: quien llama garantiza que `device` es un ID3D11Device vivo.
     let info = unsafe { adaptador::de_dispositivo(device) }.ok_or(Error::D3d {
         paso: "GetAdapter",
         hr: 0,
     })?;
-    if info.fabricante != NVIDIA {
-        return Err(Error::NoEsNvidia {
-            fabricante: info.fabricante,
-        });
+    match info.fabricante {
+        NVIDIA => Ok(Fabricante::Nvidia),
+        INTEL => Ok(Fabricante::Intel),
+        otro => Err(Error::NoEsNvidia { fabricante: otro }),
     }
-    Ok(())
+}
+
+/// Extra: enciende o apaga la superresolución de Intel en `vp` (los tres pasos de Chromium).
+fn intel_superresolucion(
+    vctx: &ID3D11VideoContext,
+    vp: &ID3D11VideoProcessor,
+    si: bool,
+) -> Result<(), Error> {
+    let mut valor: u32 = 0;
+    let mut paso = |funcion: u32, v: u32, salida: bool, nombre: &'static str| {
+        valor = v;
+        let e = ExtensionIntel {
+            funcion,
+            valor: &mut valor,
+        };
+        let tam = core::mem::size_of::<ExtensionIntel>() as u32;
+        let datos: *const c_void = (&e as *const ExtensionIntel).cast();
+        // SAFETY: estructura propia en la pila; su puntero apunta a `valor`, que vive más que la
+        // llamada. El driver solo lee.
+        let hr = unsafe {
+            if salida {
+                vctx.VideoProcessorSetOutputExtension(vp, &GUID_INTEL_VPE, tam, datos)
+            } else {
+                vctx.VideoProcessorSetStreamExtension(vp, 0, &GUID_INTEL_VPE, tam, datos)
+            }
+        };
+        if hr < 0 {
+            return Err(Error::D3d { paso: nombre, hr });
+        }
+        Ok(())
+    };
+    paso(INTEL_FN_VERSION, INTEL_VERSION_3, true, "Intel VPE version")?;
+    let modo = if si { INTEL_MODO_PREPROC } else { INTEL_MODO_NINGUNO };
+    paso(INTEL_FN_MODO, modo, true, "Intel VPE mode")?;
+    let escalado = if si {
+        INTEL_ESCALADO_SUPERRESOLUCION
+    } else {
+        INTEL_ESCALADO_NORMAL
+    };
+    paso(INTEL_FN_ESCALADO, escalado, false, "Intel VPE scaling")
 }
 
 fn dispositivo(device: *mut c_void) -> Result<ID3D11Device, Error> {
@@ -230,18 +317,32 @@ fn crear_procesador(
 }
 
 /// ¿Qué tiene el driver? Crea un procesador de prueba 1280×720 → 1920×1080 y consulta las dos
-/// extensiones (como VLC). En una GPU que no es NVIDIA devuelve [`Error::NoEsNvidia`].
+/// extensiones (como VLC). En una GPU que no es NVIDIA ni Intel devuelve [`Error::NoEsNvidia`].
+///
+/// Extra: en Intel no hay consulta; se enciende la extensión en el procesador de prueba y vale
+/// si el driver la acepta. Si actúa de verdad lo dice [`superresolucion_actua`].
 ///
 /// # Safety
 /// `device` debe ser un `ID3D11Device` vivo. Usa el contexto inmediato solo para consultar.
 pub unsafe fn soporte(device: *mut c_void) -> Result<Soporte, Error> {
-    comprobar_nvidia(device)?;
+    let fab = fabricante(device)?;
     let dev = dispositivo(device)?;
     let vdev: ID3D11VideoDevice = dev.cast().map_err(Error::d3d("ID3D11VideoDevice"))?;
     // SAFETY: dispositivo vivo; el contexto inmediato es suyo.
     let ctx = unsafe { dev.GetImmediateContext() }.map_err(Error::d3d("GetImmediateContext"))?;
     let vctx: ID3D11VideoContext = ctx.cast().map_err(Error::d3d("ID3D11VideoContext"))?;
     let (_en, vp) = crear_procesador(&vdev, (1280, 720), (1920, 1080))?;
+    if fab == Fabricante::Intel {
+        let r = intel_superresolucion(&vctx, &vp, true);
+        if let Err(e) = &r {
+            tracing::info!("Intel super resolution: the driver rejects it: {e}");
+        }
+        return Ok(Soporte {
+            superresolucion: r.is_ok(),
+            hdr: false,
+            fabricante: fab,
+        });
+    }
     let consultar = |guid: &GUID| -> bool {
         let mut v: u32 = 0;
         // SAFETY: búfer de 4 bytes propio; el runtime solo falla si el tamaño es malo
@@ -254,6 +355,7 @@ pub unsafe fn soporte(device: *mut c_void) -> Result<Soporte, Error> {
     Ok(Soporte {
         superresolucion: consultar(&GUID_VSR),
         hdr: consultar(&GUID_TRUE_HDR),
+        fabricante: fab,
     })
 }
 
@@ -272,6 +374,8 @@ pub struct RtxVideo {
     /// mantiene viva su dirección, así que compararla por puntero es seguro.
     entradas: Vec<(ID3D11Texture2D, u32, ID3D11VideoProcessorInputView)>,
     vsr_activa: bool,
+    /// Extra: qué extensión se usa.
+    fabricante: Fabricante,
 }
 
 /// Cuántas vistas de entrada se guardan (texturas que rotan: superficies del decodificador,
@@ -282,11 +386,14 @@ impl RtxVideo {
     /// Prepara el procesador.
     ///
     /// # Safety
-    /// `device` debe ser un `ID3D11Device` vivo de una NVIDIA. [`RtxVideo::procesar`] usa su
-    /// contexto inmediato: hay que llamarlo desde el hilo que dibuja (o con el dispositivo
+    /// `device` debe ser un `ID3D11Device` vivo de una NVIDIA o una Intel. [`RtxVideo::procesar`]
+    /// usa su contexto inmediato: hay que llamarlo desde el hilo que dibuja (o con el dispositivo
     /// protegido con `ID3D11Multithread`).
     pub unsafe fn nuevo(device: *mut c_void, cfg: Config) -> Result<RtxVideo, Error> {
-        comprobar_nvidia(device)?;
+        let fabricante = fabricante(device)?;
+        if fabricante == Fabricante::Intel && cfg.true_hdr() {
+            return Err(Error::SinExtension("RTX Video HDR"));
+        }
         let (w, h) = cfg.entrada;
         let (ow, oh) = cfg.salida;
         if w < 16 || h < 16 || ow < 16 || oh < 16 {
@@ -410,6 +517,7 @@ impl RtxVideo {
             vista_salida,
             entradas: Vec::new(),
             vsr_activa: false,
+            fabricante,
         };
         if cfg.true_hdr() {
             r.extension(&GUID_TRUE_HDR, TRUE_HDR, true, "RTX Video HDR")?;
@@ -452,9 +560,17 @@ impl RtxVideo {
         if si == self.vsr_activa {
             return Ok(());
         }
-        self.extension(&GUID_VSR, VSR, si, "RTX Video Super Resolution")?;
+        match self.fabricante {
+            Fabricante::Nvidia => self.extension(&GUID_VSR, VSR, si, "RTX Video Super Resolution")?,
+            Fabricante::Intel => intel_superresolucion(&self.vctx, &self.vp, si)?,
+        }
         self.vsr_activa = si;
         Ok(())
+    }
+
+    /// Extra: de quién es el driver (qué superresolución se usa).
+    pub fn fabricante(&self) -> Fabricante {
+        self.fabricante
     }
 
     /// ¿Se le pidió la superresolución al driver para este procesador?
@@ -556,25 +672,58 @@ impl RtxVideo {
 /// otro programa (el driver la aplica a un solo video a la vez: con Axolot transmitiendo con VSR,
 /// la prueba en otro proceso no la recibe).
 ///
+/// Extra: con Intel es la única forma de saber si la tiene (el driver acepta la extensión aunque
+/// la GPU no la haga).
+///
 /// # Safety
-/// `device` debe ser un `ID3D11Device` vivo de una NVIDIA; usa su contexto inmediato.
+/// `device` debe ser un `ID3D11Device` vivo de una NVIDIA o una Intel; usa su contexto inmediato.
 pub unsafe fn superresolucion_actua(device: *mut c_void) -> Result<bool, Error> {
+    // SAFETY: lo garantiza quien llama.
+    unsafe { actua_con(device, (640, 360)) }
+}
+
+/// Tamaños de video que se prueban en [`superresolucion_hasta`], de mayor a menor (los del
+/// Remote Play y de las capturadoras).
+const ESCALERA: [(u32, u32); 4] = [(1920, 1080), (1280, 720), (960, 540), (640, 360)];
+
+/// Extra: el video más grande (de 1080p, 720p, 540p y 360p, ampliado al doble) al que el driver
+/// le aplica de verdad la superresolución, o `None` si a ninguno. Para Intel: en una integrada
+/// Arrow Lake (driver 32.0.101.9033) solo actúa con entradas de hasta 960×540 —con 720×576 o
+/// 1280×720 la imagen sale idéntica—, y en otras GPU el corte puede ser distinto.
+///
+/// # Safety
+/// Como [`superresolucion_actua`].
+pub unsafe fn superresolucion_hasta(device: *mut c_void) -> Result<Option<(u32, u32)>, Error> {
+    for t in ESCALERA {
+        // SAFETY: lo garantiza quien llama.
+        if unsafe { actua_con(device, t) }? {
+            return Ok(Some(t));
+        }
+    }
+    Ok(None)
+}
+
+/// ¿Cambia la imagen al ampliar al doble un video de `(w, h)` con y sin la superresolución?
+///
+/// # Safety
+/// Como [`superresolucion_actua`].
+unsafe fn actua_con(device: *mut c_void, (w, h): (u32, u32)) -> Result<bool, Error> {
     use windows::Win32::Graphics::Direct3D11::{
         D3D11_BIND_DECODER, D3D11_CPU_ACCESS_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ,
         D3D11_SUBRESOURCE_DATA, D3D11_USAGE_STAGING,
     };
-    let (w, h) = (640u32, 360u32);
     let dev = dispositivo(device)?;
     // SAFETY: dispositivo vivo.
     let ctx = unsafe { dev.GetImmediateContext() }.map_err(Error::d3d("GetImmediateContext"))?;
-    // Placa de zonas: anillos cada vez más finos (detalle de todas las frecuencias).
+    // Placa de zonas: anillos cada vez más finos (detalle de todas las frecuencias), la misma
+    // figura en cualquier tamaño.
+    let k = 0.004 * (640.0 / w as f32).powi(2);
     let mut datos = vec![128u8; (w * h * 3 / 2) as usize];
     let (cx, cy) = (w as f32 / 2.0, h as f32 / 2.0);
     for y in 0..h {
         for x in 0..w {
             let (dx, dy) = (x as f32 - cx, y as f32 - cy);
-            datos[(y * w + x) as usize] =
-                (128.0 + 90.0 * ((dx * dx + dy * dy) * 0.004).sin()) as u8;
+            datos[(y * w + x) as usize] = (128.0 + 90.0 * ((dx * dx + dy * dy) * k).sin()) as u8;
         }
     }
     let desc = D3D11_TEXTURE2D_DESC {
@@ -657,7 +806,9 @@ pub unsafe fn superresolucion_actua(device: *mut c_void) -> Result<bool, Error> 
         .map(|(a, b)| u64::from(a.abs_diff(*b)))
         .sum();
     let media = dif as f64 / salidas[0].len().max(1) as f64;
-    tracing::info!("RTX Video: difference with and without super resolution {media:.2} levels");
+    tracing::info!(
+        "Driver super resolution: {w}×{h} → 2x, difference with and without it {media:.2} levels"
+    );
     Ok(media > 0.3)
 }
 
