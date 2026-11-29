@@ -62,9 +62,17 @@ pub(crate) fn de(c: &Clip, m: Medida, cx: &mut Context<AppShell>) -> Option<Path
     if e.fallidas.contains(&nombre) || e.sin_ffmpeg {
         return None;
     }
-    if ruta.is_file() {
-        e.listas.insert(nombre);
-        return Some(ruta);
+    match std::fs::metadata(&ruta) {
+        Ok(x) if x.len() > 0 => {
+            e.listas.insert(nombre);
+            return Some(ruta);
+        }
+        // Vacía: el clip es todo negro (ya se miró en otra sesión).
+        Ok(_) => {
+            e.fallidas.insert(nombre);
+            return None;
+        }
+        Err(_) => {}
     }
     if e.ocupado {
         return None;
@@ -95,8 +103,16 @@ pub(crate) fn de(c: &Clip, m: Medida, cx: &mut Context<AppShell>) -> Option<Path
                     return Err(None);
                 };
                 let r = miniaturas::generar(&ff, &entrada, &ruta, m).map_err(Some);
-                if r.is_ok() {
-                    miniaturas::limpiar(&carpeta(), MAXIMO);
+                match &r {
+                    Ok(()) => miniaturas::limpiar(&carpeta(), MAXIMO),
+                    // Se anota con una imagen vacía, para no volver a mirarlo en cada arranque
+                    // (si el clip cambia, cambia el nombre).
+                    Err(Some(miniaturas::Fallo::Negro)) => {
+                        if let Err(e) = std::fs::write(&ruta, b"") {
+                            tracing::debug!("thumbnails: could not mark a black clip: {e}");
+                        }
+                    }
+                    Err(_) => {}
                 }
                 r
             })
@@ -111,6 +127,12 @@ pub(crate) fn de(c: &Clip, m: Medida, cx: &mut Context<AppShell>) -> Option<Path
                 Err(None) => {
                     tracing::info!("thumbnails: no ffmpeg, Home shows no game images");
                     e.sin_ffmpeg = true;
+                }
+                Err(Some(miniaturas::Fallo::Negro)) => {
+                    // La consola dormida o sin señal: sin imagen (se ve el dibujo de siempre) y
+                    // la portada usa un clip anterior.
+                    tracing::info!("thumbnails: a clip is all black, it gets no image");
+                    e.fallidas.insert(nombre);
                 }
                 Err(Some(err)) => {
                     tracing::warn!("thumbnails: could not get a frame from a clip: {err}");
@@ -136,12 +158,41 @@ fn dueno(hora: i64, recientes: &[Reciente]) -> Option<&str> {
 }
 
 /// El clip más nuevo que se hizo jugando en `id` (`clips` va del más nuevo al más viejo). Los
-/// verticales no cuentan: son copias que se hacen después, y recortadas.
+/// verticales no cuentan: son copias que se hacen después, y recortadas. (La portada usa
+/// [`clips_de`], que sigue con los anteriores si este no tiene imagen.)
+#[cfg(test)]
 pub(crate) fn clip_de<'a>(id: &str, clips: &'a [Clip], recientes: &[Reciente]) -> Option<&'a Clip> {
     clips
         .iter()
         .filter(|c| !c.vertical)
         .find(|c| dueno(c.hora, recientes) == Some(id))
+}
+
+/// Los clips que se hicieron jugando en `id`, del más nuevo al más viejo (sin los verticales).
+fn clips_de<'a>(
+    id: &'a str,
+    clips: &'a [Clip],
+    recientes: &'a [Reciente],
+) -> impl Iterator<Item = &'a Clip> + 'a {
+    clips
+        .iter()
+        .filter(|c| !c.vertical)
+        .filter(move |c| dueno(c.hora, recientes) == Some(id))
+}
+
+/// Cuántos clips se miran como mucho para la portada de un dispositivo (si los más nuevos son
+/// todos negros, se usa uno anterior). Con la consola dormida salen muchos seguidos (visto: 10);
+/// cada uno se mira una sola vez (después queda anotado).
+const PORTADA_INTENTOS: usize = 16;
+
+/// ¿Ya se sabe que `c` no tiene imagen en `m` (todo negro o roto)?
+fn sin_imagen(c: &Clip, m: Medida) -> bool {
+    let nombre = miniaturas::nombre(&c.ruta, c.hora, m);
+    ESTADO
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .fallidas
+        .contains(&nombre)
 }
 
 /// La imagen de lo último que se jugó en `id` (la de la portada o, en `m`, otra medida).
@@ -160,8 +211,16 @@ pub(crate) fn de_dispositivo(
             .unwrap_or_else(|p| p.into_inner());
         crate::recientes::lista(&s)
     };
-    let c = clip_de(id, &clips, &recientes)?.clone();
-    de(&c, m, cx)
+    // El más nuevo que tenga imagen: los que no tienen (todo negro) se saltan. Si el más nuevo
+    // todavía se está sacando se espera, para no mostrar uno viejo y cambiarlo enseguida.
+    for c in clips_de(id, &clips, &recientes).take(PORTADA_INTENTOS) {
+        match de(c, m, cx) {
+            Some(ruta) => return Some(ruta),
+            None if sin_imagen(c, m) => continue,
+            None => return None,
+        }
+    }
+    None
 }
 
 #[cfg(test)]
