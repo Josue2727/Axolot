@@ -1594,6 +1594,7 @@ mod tests {
                 }
                 probados.push(format!("{}:{id}", pestanas::PESTANAS[pestana]));
                 let mut elegidos = Vec::new();
+                let mut una_sola = false;
                 for n in [1usize, 0] {
                     mover_y_clic(vcx, &trigger);
                     if lista_abierta(vcx).as_deref() != Some(*id) {
@@ -1611,8 +1612,14 @@ mod tests {
                         }
                     }
                     if !mover_y_clic(vcx, &format!("select-opt-n{n}")) {
-                        fallas.push(format!("{id}: la lista no tiene la opción {n}"));
-                        break;
+                        // Con una sola opción (p. ej. los dispositivos de audio en el CI, que
+                        // no tiene ninguno: solo «Predeterminado») se elige esa.
+                        if n == 1 && mover_y_clic(vcx, "select-opt-n0") {
+                            una_sola = true;
+                        } else {
+                            fallas.push(format!("{id}: la lista no tiene la opción {n}"));
+                            break;
+                        }
                     }
                     if let Some(abierta) = lista_abierta(vcx) {
                         fallas.push(format!("{id}: elegir no cerró la lista ({abierta})"));
@@ -1620,7 +1627,7 @@ mod tests {
                     }
                     elegidos.push(leer(vcx));
                 }
-                if elegidos.len() == 2 && elegidos[0] == elegidos[1] {
+                if !una_sola && elegidos.len() == 2 && elegidos[0] == elegidos[1] {
                     fallas.push(format!("{id}: elegir la opción 1 y luego la 0 no cambió nada"));
                 }
                 // Abrir y volver a hacer clic en el selector: se cierra.
