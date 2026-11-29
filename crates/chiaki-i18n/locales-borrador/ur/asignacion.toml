@@ -1,0 +1,108 @@
+# Axolot — اردو (ur). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "کنٹرولز ترتیب دیں…"
+abrir_desc = "کنٹرولر یا کی بورڈ کا ہر بٹن، اسٹک اور ٹریگر مقرر کریں، لائیو منظر اور پروفائلز کے ساتھ"
+abrir_boton = "کھولیں"
+titulo = "کنٹرولز ترتیب دیں"
+subtitulo = "تصویر کے کسی حصے پر کلک کریں یا کوئی قطار چنیں، پھر وہ دبائیں جو آپ استعمال کرنا چاہتے ہیں۔ تبدیلیاں فوراً محفوظ ہو جاتی ہیں۔"
+cerrar = "بند کریں"
+dispositivo = "آلہ"
+teclado = "کی بورڈ"
+mando_sin_nombre = "کنٹرولر"
+sin_mandos = "کوئی کنٹرولر جڑا ہوا نہیں۔ ترتیب دینے کے لیے ایک جوڑیں۔"
+desconectado = "کنٹرولر منقطع ہو گیا: اب کی بورڈ دکھایا جا رہا ہے۔"
+esperando = "انتظار…"
+sin_asignar = "مقرر نہیں"
+cancelar = "منسوخ کریں"
+error_guardar = "میپنگ محفوظ نہیں ہو سکی۔"
+restablecer_pregunta = "اس آلے کے لیے فیکٹری میپنگ پر واپس جائیں؟"
+restablecido = "فیکٹری میپنگ"
+restablecer_mandos_desc = "تمام کنٹرولرز کی اپنی میپنگ ہٹا دیتا ہے (کی بورڈ ویسا ہی رہتا ہے)"
+restablecer_mandos_hecho = "کنٹرولر میپنگ ری سیٹ ہو گئی"
+segundo_plano_desc = "ونڈو کسی دوسری ونڈو کے پیچھے ہو تب بھی کنٹرولر کو کنسول پر بھیجتا رہتا ہے"
+por_posicion_desc = "سامنے والے بٹن اپنی جگہ کے مطابق کام کرتے ہیں (نیچے والا = ✕)، ان پر چھپے حرف کے مطابق نہیں۔ صرف ان کنٹرولرز پر فرق پڑتا ہے جن میں A دائیں طرف ہو"
+vibrar = "وائبریشن آزمائیں"
+vibrando = "وائبریٹ ہو رہا ہے…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "پروفائل"
+ninguno = "کوئی پروفائل نہیں"
+nuevo = "نیا"
+guardar = "محفوظ کریں"
+borrar = "حذف کریں"
+restablecer = "ری سیٹ کریں"
+modificado = "پروفائل میں غیر محفوظ تبدیلیاں ہیں"
+sugerido = "پروفائل"
+nombre_titulo = "پروفائل کا نام"
+nombre_ayuda = "نام لکھیں اور Enter دبائیں۔ کنٹرولر سے ✕ تجویز کردہ نام کے ساتھ محفوظ کرتا ہے۔"
+error_vacio = "نام لکھیں۔"
+error_largo = "نام بہت لمبا ہے (زیادہ سے زیادہ {n} حروف)۔"
+error_caracteres = "نام میں لائن بریک یا کنٹرول حروف نہیں ہو سکتے۔"
+error_repetido = "اس نام کا پروفائل پہلے سے موجود ہے۔"
+guardado = "پروفائل محفوظ ہو گئی"
+creado = "پروفائل “{nombre}” بن گئی"
+borrado = "پروفائل حذف ہو گئی"
+cargado = "پروفائل “{nombre}” لوڈ ہو گئی"
+borrar_pregunta = "پروفائل “{nombre}” حذف کریں؟ موجودہ میپنگ ویسی ہی رہے گی۔"
+
+[asignacion.grupo]
+botones = "بٹن"
+cruceta = "ڈی پیڈ"
+palancas = "اسٹکس"
+gatillos = "ٹریگرز اور بمپرز"
+sistema = "سسٹم"
+
+[asignacion.fuente]
+izq_arriba = "بایاں اسٹک ↑"
+izq_abajo = "بایاں اسٹک ↓"
+izq_izquierda = "بایاں اسٹک ←"
+izq_derecha = "بایاں اسٹک →"
+der_arriba = "دایاں اسٹک ↑"
+der_abajo = "دایاں اسٹک ↓"
+der_izquierda = "دایاں اسٹک ←"
+der_derecha = "دایاں اسٹک →"
+
+[asignacion.captura]
+titulo = "مقرر کریں: {destino}"
+mando = "کنٹرولر پر کوئی بٹن دبائیں یا کوئی اسٹک یا ٹریگر ہلائیں۔"
+teclado = "کوئی کی دبائیں۔"
+palanca = "جو اسٹک آپ یہاں استعمال کرنا چاہتے ہیں اسے ہلائیں۔"
+soltar = "{entrada} مقرر کرنے کے لیے چھوڑ دیں۔"
+cuenta = "{n} سیکنڈ"
+cancelar_teclado = "Esc یا باہر کلک: منسوخ۔"
+cancelar_mando = "کنٹرولر پر جو بھی دبائیں وہ مقرر ہو جاتا ہے۔ منسوخ کرنے کے لیے: Esc، باہر کلک، یا وقت ختم ہونے کا انتظار کریں۔"
+nada = "کچھ نہیں آیا: کچھ نہیں بدلا۔"
+
+[asignacion.conflicto]
+titulo = "{entrada} پہلے سے استعمال میں ہے"
+texto = "اسے ابھی {otros} استعمال کر رہا ہے۔ اسے {destino} کے لیے استعمال کریں؟"
+intercambiar = "آپس میں بدلیں"
+intercambiar_ayuda = "آپس میں بدلیں: {otros} کو {entrada} مل جائے گا۔"
+mover = "صرف یہاں استعمال کریں"
+mover_ayuda = "صرف یہاں استعمال کریں: {otros} غیر مقرر رہ جائے گا۔"
+
+[asignacion.palancas]
+titulo = "اسٹکس"
+izquierda = "بایاں اسٹک"
+derecha = "دایاں اسٹک"
+zona = "ڈیڈ زون"
+zona_general = "عمومی ({n} %)"
+porcentaje = "{n} %"
+recorrido = "رینج"
+invertir = "اوپر اور نیچے الٹ دیں"
+ayuda = "ڈیڈ زون: مرکز کے ارد گرد جسے نظر انداز کیا جاتا ہے۔ رینج: 100 % سے کم پر زیادہ سے زیادہ قدر جلدی آ جاتی ہے؛ اس سے زیادہ پر یہ نرم ہو جاتی ہے۔ Enter معمول کی قدر پر واپس لے جاتا ہے۔"
+
+[asignacion.vivo]
+teclado = "جب آپ کوئی کی دبائیں تو وہ جو دیتی ہے وہ روشن ہو جاتا ہے۔"
+leyenda = "جو آپ دبائیں وہ روشن ہو جاتا ہے۔ اسٹکس پر: سرمئی وہ ہے جہاں اسٹک ہے، رنگ وہ ہے جو کنسول کو ملتا ہے، نشان زدہ حصہ ڈیڈ زون ہے۔"
+
+[asignacion.ayuda]
+teclado = "کی بورڈ: ↑ ↓ یا Tab سے حرکت · Enter مقرر کرتا ہے · Del ہٹاتا ہے · Esc باہر"
+mando = "کنٹرولر: ڈی پیڈ سے حرکت · ✕ مقرر کرتا ہے · باہر نکلنے کے لیے ○ دبائے رکھیں"
+raton = "ماؤس: کلک مقرر کرتا ہے · رائٹ کلک ہٹاتا ہے"
