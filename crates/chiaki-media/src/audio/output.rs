@@ -20,6 +20,9 @@
 //!    **Device-Ring** auf dem C++-Drain-Target (2×buffer); überschreitet
 //!    er die Latenzgrenze (3×buffer), wirft er den kompletten Rückstand
 //!    weg (C++-Guard, "Audio queue exceeded latency threshold").
+//!    Extra: ese guard no saltaba nunca (el drenaje no deja pasar la cola del
+//!    dispositivo de 2×); ahora el tope de 3× mira las dos colas al encolar y
+//!    tira lo más viejo hasta 2× (`OutShared::encolar`).
 //! 3. **cpal-Callback** — zieht aus dem Device-Ring; leer → Stille
 //!    (Unterlauf-Zähler, Prime-Phase wie gehabt).
 //!
@@ -271,6 +274,23 @@ impl SampleRing {
         0
     }
 
+    /// Extra: tira lo más viejo hasta dejar como mucho `max` samples; devuelve cuántos tiró.
+    fn descartar_viejo(&self, max: usize) -> usize {
+        let Ok(mut state) = self.state.lock() else {
+            return 0;
+        };
+        let capacity = state.buf.len();
+        if capacity == 0 || state.fill <= max {
+            return 0;
+        }
+        let tirar = state.fill - max;
+        state.read = (state.read + tirar) % capacity;
+        state.fill = max;
+        self.dropped.fetch_add(tirar as u64, Ordering::Relaxed);
+        self.clears.fetch_add(1, Ordering::Relaxed);
+        tirar
+    }
+
     /// Warn-Flagge (Testbeobachtung von audio_out_overflow_logged).
     #[cfg(test)]
     fn overflow_warned(&self) -> bool {
@@ -320,6 +340,8 @@ struct OutShared {
     drain_cv: std::sync::Condvar,
     /// Extra: el búfer de la configuración, en samples.
     buffer_samples: usize,
+    /// Extra: el primer recorte por tope ya se avisó en el log (los demás solo se cuentan).
+    tope_avisado: AtomicBool,
     /// Extra: vueltas del hilo de drenaje (las pruebas miran que no gire en vacío).
     #[cfg(test)]
     vueltas: AtomicU64,
@@ -344,6 +366,7 @@ impl OutShared {
             drain_mx: Mutex::new(()),
             drain_cv: std::sync::Condvar::new(),
             buffer_samples,
+            tope_avisado: AtomicBool::new(false),
             #[cfg(test)]
             vueltas: AtomicU64::new(0),
         }
@@ -351,9 +374,23 @@ impl OutShared {
 
     /// Stufe 1 von `AudioOutput::push`: in den Decode-Ring und den Drain wecken.
     fn encolar(&self, samples: &[i16]) {
-        // Stufe 1: ohne Guard — Ankunftsbursts werden vom Decode-Ring
-        // geschluckt (Drop-Oldest jenseits der Kapazität). Der 3×-Guard
-        // liegt auf der Device-Seite (Drain-Thread).
+        // Extra: tope a todo lo que espera (decodificado + salida). El 3×-Guard del C++ mira solo
+        // la cola del dispositivo, que el drenaje nunca deja pasar de 2×: no saltaba nunca, y una
+        // ráfaga (el arranque, un corte de red) quedaba como atraso fijo de hasta 8× el búfer
+        // (240 ms con 5760 B) toda la sesión. Ahora, si pasa de 3×, se tira lo más viejo hasta 2×.
+        let en_cola = self.decode_ring.fill() as usize + self.device_ring.fill() as usize;
+        if en_cola + samples.len() > self.buffer_samples * 3 {
+            let deja = (self.buffer_samples * 2).saturating_sub(self.device_ring.fill() as usize + samples.len());
+            let tirado = self.decode_ring.descartar_viejo(deja);
+            if tirado > 0 && !self.tope_avisado.swap(true, Ordering::Relaxed) {
+                tracing::warn!(
+                    "Audio queue exceeded latency threshold, dropped {} ms of stale audio (further drops are only counted)",
+                    tirado as u64 * 1000 / (u64::from(self.sample_rate) * u64::from(self.channels)).max(1)
+                );
+            }
+        }
+        // Stufe 1: Ankunftsbursts werden vom Decode-Ring geschluckt
+        // (Drop-Oldest jenseits der Kapazität).
         self.decode_ring.push(samples, u64::MAX);
         // Extra: el mutex del drenaje un instante antes de avisar. El drenaje mira «¿vacío?» y
         // se duerme con ese mutex tomado; sin esto, un aviso que cae justo entre las dos cosas
@@ -584,8 +621,9 @@ impl AudioOutput {
     /// Ring-Füllstand in Millisekunden Session-Audio — für das Stats-HUD
     /// (C++ hatte dafür nur ein auskommentiertes qDebug über die SDL-Queue).
     pub fn current_buffer_fill_ms(&self) -> f32 {
-        // Device-Seite: das ist die echte Ausgabelatenz (C++: SDL-Queue).
-        let fill = self.shared.device_ring.fill() as f32;
+        // Extra: las dos colas. Solo la del dispositivo (≤ 2×búfer) escondía el atraso que
+        // quedaba en la del decodificado (hasta 240 ms en las sesiones de Josue).
+        let fill = (self.shared.decode_ring.fill() + self.shared.device_ring.fill()) as f32;
         let samples_per_ms = f32::from(self.shared.channels) * self.shared.sample_rate as f32
             / 1000.0;
         if samples_per_ms <= 0.0 {
@@ -615,6 +653,7 @@ impl AudioOutput {
     /// Ausgelöste 3×-Latenz-Clears (kumulativ).
     pub fn clears(&self) -> u64 {
         self.shared.device_ring.clears.load(Ordering::Relaxed)
+            + self.shared.decode_ring.clears.load(Ordering::Relaxed)
     }
 
     /// Callbacks, in denen Stille wegen leerem Ring nachgespielt wurde.
@@ -1107,6 +1146,39 @@ mod tests {
         shared.drain_cv.notify_all();
         hilo.join().unwrap();
         assert!(lleno(&shared) && tardo < std::time::Duration::from_millis(15), "tardó {tardo:?}");
+    }
+
+    /// Una ráfaga (el arranque o la vuelta de un corte) ya no deja atraso fijo: lo que espera
+    /// no pasa de 3× el búfer y se queda lo más nuevo.
+    #[test]
+    fn rafaga_no_deja_atraso_y_queda_lo_nuevo() {
+        let shared = OutShared::nuevo(2880, 48_000, 2);
+        for i in 0..42i16 {
+            shared.encolar(&[i; 960]);
+        }
+        let en_cola = (shared.decode_ring.fill() + shared.device_ring.fill()) as usize;
+        assert!(en_cola <= 2880 * 3, "en cola {en_cola} samples (antes 23040: 240 ms)");
+        let mut scratch = Vec::new();
+        shared.decode_ring.pop(en_cola, &mut scratch);
+        assert_eq!(*scratch.last().unwrap(), 41, "el último paquete sigue");
+        assert!(scratch[0] >= 42 - 9, "lo que queda es de los últimos 90 ms: {}", scratch[0]);
+        assert!(shared.decode_ring.clears.load(Ordering::Relaxed) > 0);
+    }
+
+    /// Con la cola normal (menos de 3× el búfer) no se tira nada.
+    #[test]
+    fn cola_normal_no_se_recorta() {
+        let shared = OutShared::nuevo(2880, 48_000, 2);
+        let mut scratch = Vec::new();
+        for _ in 0..500 {
+            shared.encolar(&[1i16; 960]);
+            // La salida en su objetivo y unos 20 ms esperando: lo de siempre.
+            while shared.decode_ring.fill() > 1920 {
+                shared.decode_ring.pop(960, &mut scratch);
+            }
+        }
+        assert_eq!(shared.decode_ring.dropped.load(Ordering::Relaxed), 0);
+        assert_eq!(shared.decode_ring.clears.load(Ordering::Relaxed), 0);
     }
 
     /// Samples en cola (decodificado + salida), en ms de audio a 48 kHz estéreo.
