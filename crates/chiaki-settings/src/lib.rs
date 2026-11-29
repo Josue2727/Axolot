@@ -24,6 +24,8 @@ pub mod app_paths;
 pub mod hosts;
 pub mod ini;
 pub mod psn;
+// Extra (Axolot): los secretos de los ajustes cifrados en el disco.
+pub mod secretos;
 pub mod settings;
 // Extra (Axolot): colores de los temas, compartidos por la app y el visor.
 pub mod temas;
