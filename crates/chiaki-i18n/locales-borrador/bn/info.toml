@@ -1,0 +1,22 @@
+# Axolot — বাংলা (bn). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "তথ্য ও শুরু করা"
+subtitle = "আপনার প্রথম স্ট্রিমের জন্য যা যা দরকার"
+welcome_title = "স্বাগতম ও পোর্টেবল মোড"
+welcome_desc = "Axolot সবকিছু (সেটিংস, রেজিস্টার করা কনসোল, লগ) একটি ফোল্ডারে রাখে: পোর্টেবল মোডে অ্যাপের পাশে, নইলে আপনার ইউজার ফোল্ডারে।"
+mode = "মোড"
+portable = "পোর্টেবল"
+user_dir = "ইউজার ফোল্ডার"
+data_folder = "ডেটা ফোল্ডার"
+psn_title = "PSN যুক্ত করুন"
+psn_desc = "ইন্টারনেটে Remote Play ব্যবহার করতে আপনার PSN অ্যাকাউন্ট দিয়ে সাইন ইন করুন (এতে রেজিস্ট্রেশনের জন্য PSN অ্যাকাউন্ট ID-ও পাওয়া যায়)।"
+psn_button = "PSN সাইন-ইন শুরু করুন"
+regist_desc = "কনসোলে Remote Play চালু করুন, ৮ অঙ্কের PIN দেখান আর উইজার্ডের ধাপগুলো অনুসরণ করুন। ব্যস।"
+get_started = "শুরু করুন"
+about = "সম্পর্কে"
+version = "সংস্করণ"
+log_dir = "লগ ফোল্ডার"
+credits = "শুধু Windows · Axolot হলো chiaki-rust-এর ফর্ক, যা chiaki-ng-এর Rust পোর্ট · AGPL-3.0, OpenSSL ব্যতিক্রমসহ"
+credits_linux = "Linux · Axolot হলো chiaki-rust-এর ফর্ক, যা chiaki-ng-এর Rust পোর্ট · AGPL-3.0, OpenSSL ব্যতিক্রমসহ"
+free_notice = "এটি বিনামূল্যে ও ওপেন সোর্স। শুধু এর অফিশিয়াল পাতা ({url}) থেকে ডাউনলোড করুন; এর জন্য টাকা দিয়ে থাকলে আপনি প্রতারিত হয়েছেন।"

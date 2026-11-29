@@ -1,0 +1,6 @@
+# Axolot — Bahasa Indonesia (id). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[language]
+name = "Bahasa Indonesia"
+auto = "Otomatis (bahasa Windows)"
+auto_system = "Otomatis (bahasa sistem)"

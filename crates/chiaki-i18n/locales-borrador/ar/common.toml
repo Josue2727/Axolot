@@ -1,0 +1,51 @@
+# Axolot — العربية (ar). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "إلغاء"
+ok = "موافق"
+select = "اختيار"
+
+[common.status]
+ready = "جاهز"
+standby = "وضع السكون"
+offline = "غير متصل"
+unregistered = "غير مسجّل"
+
+[nav]
+home = "الرئيسية"
+consoles = "أجهزة الألعاب"
+settings = "الإعدادات"
+about = "حول"
+
+[theme]
+vice = "Vice (غروب)"
+azulejo = "Azulejo (أزرق)"
+xochimilco = "Xochimilco (يشمي)"
+neon = "نيون (بنفسجي)"
+grafito = "غرافيت (برتقالي)"
+azul_clasico = "أزرق كلاسيكي"
+verde_consola = "أخضر الجهاز"
+rojo_portatil = "أحمر الجهاز المحمول"
+retro = "ريترو 8 بت"
+ciudad = "مدينة في الليل"
+nordico = "مملكة الشمال"
+espartano = "إسبرطي"
+velocidad = "سرعة"
+dorado = "الأراضي الذهبية"
+espiritu = "روح الغابة"
+
+[app]
+tagline = "عميل PS Remote Play"
+play_anywhere = "العب في أي مكان"
+connection_ended = "انتهى الاتصال"
+pin_required = "رمز PIN مطلوب"
+
+[startup]
+capture_failed = "تعذّر فتح بطاقة الالتقاط: {error}"
+capture_unsupported = "عارض بطاقة الالتقاط غير متاح على Linux بعد."
+settings_open_failed = "تعذّر فتح settings.ini: ‏{error}"
+settings_save_failed = "تعذّر حفظ settings.ini: ‏{error}"
+pswrap_imported = "تم الاستيراد من PS-WRAP:\n\n• أجهزة الألعاب: {consoles}\n• الإعدادات: {settings}\n• جلسة PSN: ‏{psn}"
+none = "لا شيء"
+yes = "نعم"
+no = "لا"

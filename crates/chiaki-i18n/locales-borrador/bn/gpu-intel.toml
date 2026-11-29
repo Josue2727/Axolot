@@ -1,0 +1,17 @@
+# Axolot — বাংলা (bn). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Intel সুপার রেজোলিউশন"
+intel_vsr_desc = "উইন্ডো স্ট্রিমের চেয়ে বড় হলে Intel ড্রাইভার শুধু টেনে বড় না করে নিজের সুপার রেজোলিউশন দিয়ে বড় করে। ইন্টিগ্রেটেড গ্রাফিক্সে এটি শুধু 960×540 পর্যন্ত ভিডিওতে কাজ করে: সেটিংস › স্ট্রিম-এ 540p বা 360p বেছে নিন (ধীর Wi-Fi-তে কাজে লাগে)। প্রতি ফ্রেমে 0.2 ms-এর কম লাগে। Intel Arc বা Intel Xe ইন্টিগ্রেটেড গ্রাফিক্স লাগবে; পরের স্ট্রিম থেকে কার্যকর হয়"
+intel_status_ready = "অবস্থা: প্রস্তুত; এই গ্রাফিক্স কার্ডে এটি {tam} পর্যন্ত ভিডিওতে কাজ করে।"
+intel_status_nada = "অবস্থা: Intel ড্রাইভার সুপার রেজোলিউশন গ্রহণ করে, কিন্তু কোনো ভিডিও সাইজে (1080p, 720p, 540p বা 360p) ছবি বদলায়নি।"
+intel_status_no_intel = "অবস্থা: Axolot {gpu} ব্যবহার করে, যা Intel নয়, তাই Intel সুপার রেজোলিউশন পাওয়া যাবে না।"
+
+[stream.menu]
+intel_vsr = "Intel সুপার রেজোলিউশন"
+intel_vsr_on = "Intel সুপার রেজোলিউশন চালু: {tam} পর্যন্ত ভিডিও Intel ড্রাইভার উইন্ডোর সাইজে বড় করে। বন্ধ করতে F7"
+intel_vsr_off = "Intel সুপার রেজোলিউশন বন্ধ (F7)"
+intel_no_disponible = "এই গ্রাফিক্স কার্ডে Intel সুপার রেজোলিউশন পাওয়া যায় না"
+
+[capture.rtx]
+intel_hasta = "শুধু {tam} পর্যন্ত"

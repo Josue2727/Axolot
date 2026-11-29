@@ -1,0 +1,108 @@
+# Axolot — हिन्दी (hi). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "कंट्रोल सेट करें…"
+abrir_desc = "कंट्रोलर या कीबोर्ड का हर बटन, स्टिक और ट्रिगर तय करें, लाइव व्यू और प्रोफ़ाइल के साथ"
+abrir_boton = "खोलें"
+titulo = "कंट्रोल सेट करें"
+subtitulo = "चित्र के किसी हिस्से पर क्लिक करें या कोई पंक्ति चुनें, फिर वह दबाएँ जिसे आप इस्तेमाल करना चाहते हैं। बदलाव तुरंत सेव हो जाते हैं।"
+cerrar = "बंद करें"
+dispositivo = "डिवाइस"
+teclado = "कीबोर्ड"
+mando_sin_nombre = "कंट्रोलर"
+sin_mandos = "कोई कंट्रोलर जुड़ा नहीं है। सेट करने के लिए एक जोड़ें।"
+desconectado = "कंट्रोलर हट गया: अब कीबोर्ड दिखाया जा रहा है।"
+esperando = "इंतज़ार…"
+sin_asignar = "तय नहीं"
+cancelar = "रद्द करें"
+error_guardar = "मैपिंग सेव नहीं हो सकी।"
+restablecer_pregunta = "इस डिवाइस के लिए फ़ैक्टरी मैपिंग पर लौटें?"
+restablecido = "फ़ैक्टरी मैपिंग"
+restablecer_mandos_desc = "हर कंट्रोलर की कस्टम मैपिंग हटाता है (कीबोर्ड वैसा ही रहता है)"
+restablecer_mandos_hecho = "कंट्रोलर मैपिंग रीसेट हो गई"
+segundo_plano_desc = "विंडो किसी दूसरी विंडो के पीछे हो तब भी कंट्रोलर कंसोल को भेजता रहता है"
+por_posicion_desc = "सामने के बटन अपनी जगह के हिसाब से चलते हैं (नीचे = ✕), उन पर छपे अक्षर से नहीं। सिर्फ़ उन कंट्रोलर पर मायने रखता है जिनमें A दाईं ओर है"
+vibrar = "वाइब्रेशन जाँचें"
+vibrando = "वाइब्रेट हो रहा है…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "प्रोफ़ाइल"
+ninguno = "कोई प्रोफ़ाइल नहीं"
+nuevo = "नया"
+guardar = "सेव करें"
+borrar = "हटाएँ"
+restablecer = "रीसेट करें"
+modificado = "प्रोफ़ाइल में बिना सेव किए बदलाव हैं"
+sugerido = "प्रोफ़ाइल"
+nombre_titulo = "प्रोफ़ाइल का नाम"
+nombre_ayuda = "नाम लिखें और Enter दबाएँ। कंट्रोलर से ✕ सुझाए गए नाम के साथ सेव करता है।"
+error_vacio = "कोई नाम लिखें।"
+error_largo = "नाम बहुत लंबा है (ज़्यादा से ज़्यादा {n} अक्षर)।"
+error_caracteres = "नाम में लाइन ब्रेक या कंट्रोल कैरेक्टर नहीं हो सकते।"
+error_repetido = "इस नाम की प्रोफ़ाइल पहले से है।"
+guardado = "प्रोफ़ाइल सेव हो गई"
+creado = "प्रोफ़ाइल “{nombre}” बन गई"
+borrado = "प्रोफ़ाइल हटा दी गई"
+cargado = "प्रोफ़ाइल “{nombre}” लोड हो गई"
+borrar_pregunta = "प्रोफ़ाइल “{nombre}” हटाएँ? मौजूदा मैपिंग वैसी ही रहेगी।"
+
+[asignacion.grupo]
+botones = "बटन"
+cruceta = "डी-पैड"
+palancas = "स्टिक"
+gatillos = "ट्रिगर और बंपर"
+sistema = "सिस्टम"
+
+[asignacion.fuente]
+izq_arriba = "बायाँ स्टिक ↑"
+izq_abajo = "बायाँ स्टिक ↓"
+izq_izquierda = "बायाँ स्टिक ←"
+izq_derecha = "बायाँ स्टिक →"
+der_arriba = "दायाँ स्टिक ↑"
+der_abajo = "दायाँ स्टिक ↓"
+der_izquierda = "दायाँ स्टिक ←"
+der_derecha = "दायाँ स्टिक →"
+
+[asignacion.captura]
+titulo = "तय करें: {destino}"
+mando = "कंट्रोलर पर कोई बटन दबाएँ या कोई स्टिक या ट्रिगर हिलाएँ।"
+teclado = "कोई की दबाएँ।"
+palanca = "जिस स्टिक को यहाँ इस्तेमाल करना है, उसे हिलाएँ।"
+soltar = "{entrada} तय करने के लिए छोड़ें।"
+cuenta = "{n} से."
+cancelar_teclado = "Esc या बाहर क्लिक: रद्द।"
+cancelar_mando = "कंट्रोलर पर आप जो भी दबाएँगे, वही तय होगा। रद्द करने के लिए: Esc, बाहर क्लिक करें, या समय खत्म होने दें।"
+nada = "कुछ नहीं आया: कुछ नहीं बदला।"
+
+[asignacion.conflicto]
+titulo = "{entrada} पहले से इस्तेमाल में है"
+texto = "{otros} अभी इसे इस्तेमाल कर रहा है। इसे {destino} के लिए इस्तेमाल करें?"
+intercambiar = "अदला-बदली करें"
+intercambiar_ayuda = "अदला-बदली: {otros} को {entrada} मिलेगा।"
+mover = "सिर्फ़ यहाँ इस्तेमाल करें"
+mover_ayuda = "सिर्फ़ यहाँ इस्तेमाल करें: {otros} बिना तय किए रह जाएगा।"
+
+[asignacion.palancas]
+titulo = "स्टिक"
+izquierda = "बायाँ स्टिक"
+derecha = "दायाँ स्टिक"
+zona = "डेड ज़ोन"
+zona_general = "सामान्य ({n} %)"
+porcentaje = "{n} %"
+recorrido = "रेंज"
+invertir = "ऊपर और नीचे उलटें"
+ayuda = "डेड ज़ोन: बीच के आसपास जो नज़रअंदाज़ होता है। रेंज: 100 % से कम पर अधिकतम जल्दी आता है; ज़्यादा पर यह नरम होता है। Enter सामान्य मान पर लौटाता है।"
+
+[asignacion.vivo]
+teclado = "हर की जो देती है, वह दबाने पर जल उठता है।"
+leyenda = "आप जो दबाते हैं, वह जल उठता है। स्टिक पर: धूसर उसकी जगह है, रंगीन वह है जो कंसोल को मिलता है, चिह्नित हिस्सा डेड ज़ोन है।"
+
+[asignacion.ayuda]
+teclado = "कीबोर्ड: ↑ ↓ या Tab से चलें · Enter तय करता है · Del हटाता है · Esc बाहर"
+mando = "कंट्रोलर: डी-पैड से चलें · ✕ तय करता है · बाहर के लिए ○ दबाए रखें"
+raton = "माउस: क्लिक तय करता है · राइट-क्लिक हटाता है"

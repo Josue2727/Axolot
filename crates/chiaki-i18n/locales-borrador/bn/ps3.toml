@@ -1,0 +1,16 @@
+# Axolot — বাংলা (bn). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+# PS3 has no Bengali menus: menu names stay in English, as the console shows them.
+
+[ps3]
+nota = "ক্যাপচার কার্ড দিয়ে, কম্পোনেন্ট বা AV কেবলে"
+paso_conexion = "সংযোগ"
+conexion_titulo = "আপনার PS3 ক্যাপচার কার্ডে যুক্ত করুন"
+paso1 = "কম্পোনেন্ট কেবল (সবুজ, নীল আর লাল) বা AV কেবল (হলুদ) ব্যবহার করুন। সেই ইনপুটওয়ালা একটি ক্যাপচার কার্ড লাগবে।"
+paso2 = "শব্দ যায় সাদা আর লাল প্লাগ দিয়ে: সেগুলো ক্যাপচার কার্ডের অডিও ইনপুটে লাগান।"
+paso3 = "PS3 থেকে HDMI কেবল খুলে ফেলুন। লাগানো থাকলে কনসোল অন্য কেবল দিয়ে ছবি নাও পাঠাতে পারে।"
+paso4 = "PS3-এ Settings › Display Settings › Video Output Settings-এ যান, “Component / D-Terminal” বেছে নিন আর 720p ও 1080i-তে টিক দিন (AV কেবলে “Composite / S Video” বেছে নিন)।"
+calidad = "কম্পোনেন্টে 720p বা 1080i পাবেন; AV কেবলে স্ট্যান্ডার্ড ডেফিনিশন।"
+hdmi_titulo = "আর HDMI?"
+hdmi = "HDMI-তে PS3 ছবিকে সবসময় HDCP দিয়ে সুরক্ষিত রাখে, তাই ক্যাপচার কার্ড তা দেখাতে পারে না। কম্পোনেন্ট বা AV-তে এই সুরক্ষা ছাড়াই আসে।"
+sin_imagen = "আউটপুট বদলানোর পর ছবি নেই? PS3 বন্ধ করুন, তারপর পাওয়ার বোতাম প্রায় পাঁচ সেকেন্ড চেপে ধরে চালু করুন: এটি স্ট্যান্ডার্ড রেজোলিউশনে ফিরে যায়।"
+linea = "ক্যাপচার কার্ড দিয়ে, ক্লিপ আর লাইভ স্ট্রিমিংসহ"

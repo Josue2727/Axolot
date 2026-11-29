@@ -1,0 +1,41 @@
+# Axolot — العربية (ar). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "الإصدار {version} متاح"
+hay_actualizar = "التحديث الآن"
+hay_permiso = "تحديث (يطلب إذن المسؤول)"
+hay_ver = "ما الجديد"
+bajando = "جارٍ تنزيل الإصدار {version}"
+instalando = "جارٍ تثبيت الإصدار {version}"
+instalando_desc = "يمكنك مواصلة استخدام Axolot في الأثناء."
+lista = "تم تثبيت الإصدار {version}"
+reiniciar = "أعد التشغيل لاستخدامه"
+fallo = "تعذّر التحديث"
+reintentar = "إعادة المحاولة"
+toast_hay_desc = "إنه في الشريط الجانبي، فوق ملفك الشخصي."
+toast_al_dia = "لديك أحدث إصدار"
+toast_al_dia_desc = "Axolot ‏{version}."
+toast_no_se_pudo = "تعذّر البحث عن تحديثات"
+toast_no_se_pudo_desc = "تحقق من اتصالك بالإنترنت وأعد المحاولة."
+toast_sola = "جارٍ التحديث إلى الإصدار {version}"
+toast_sola_desc = "سيعيد Axolot تشغيل نفسه عند الانتهاء."
+toast_lista = "تم تثبيت Axolot ‏{version}"
+toast_lista_desc = "أعد تشغيل Axolot لاستخدامه. تبقى إعداداتك وملفاتك الشخصية وأجهزة ألعابك كما هي."
+toast_huella_desc = "الملف الذي نُزّل لا يطابق الملف المنشور، لذا لم يُثبَّت شيء."
+toast_fallo_desc = "لم يُثبَّت شيء. أعد المحاولة أو نزّله من صفحة الإصدار."
+toast_admin = "المثبّت مفتوح"
+toast_admin_desc = "Axolot مثبّت لجميع المستخدمين، لذا سيطلب منك Windows الإذن."
+toast_reiniciar_fallo = "تعذّرت إعادة تشغيل Axolot"
+toast_reiniciar_fallo_desc = "أغلقه وافتحه مجددًا لاستخدام الإصدار الجديد."
+
+[settings.system]
+section_updates = "التحديثات"
+auto_update = "التحديث تلقائيًا عند الفتح"
+auto_update_desc = "عند فتح Axolot ووجود إصدار جديد، يُنزَّل ويُقارَن بالملف المنشور ويُثبَّت تلقائيًا؛ ثم يُعاد تشغيل Axolot (إلا إذا كنت تلعب). إن كان مثبّتًا لجميع المستخدمين أو في مجلد محمول، فإنه ينبهك فقط."
+check_update = "البحث عن تحديثات"
+check_update_desc = "لديك الإصدار {version}."
+check_now = "البحث الآن"
+
+[setup]
+auto_update = "تحديث Axolot تلقائيًا عند فتحه"
+auto_update_note = "عند صدور إصدار جديد، يُنزَّل ويُتحقَّق منه ويُثبَّت تلقائيًا. يمكنك تغيير ذلك من الإعدادات."

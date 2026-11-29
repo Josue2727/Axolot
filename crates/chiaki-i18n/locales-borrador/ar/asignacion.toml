@@ -1,0 +1,108 @@
+# Axolot — العربية (ar). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "ضبط عناصر التحكم…"
+abrir_desc = "عيّن كل زر وعصا ومشغّل في وحدة التحكم أو لوحة المفاتيح، مع عرض مباشر وملفات تعريف"
+abrir_boton = "فتح"
+titulo = "ضبط عناصر التحكم"
+subtitulo = "انقر جزءًا من الرسم أو اختر صفًا، ثم اضغط ما تريد استخدامه. تُحفظ التغييرات فورًا."
+cerrar = "إغلاق"
+dispositivo = "الجهاز"
+teclado = "لوحة المفاتيح"
+mando_sin_nombre = "وحدة التحكم"
+sin_mandos = "لا توجد وحدة تحكم موصولة. صِل واحدة لضبطها."
+desconectado = "انفصلت وحدة التحكم: تُعرض لوحة المفاتيح الآن."
+esperando = "في الانتظار…"
+sin_asignar = "غير معيّن"
+cancelar = "إلغاء"
+error_guardar = "تعذّر حفظ التعيين."
+restablecer_pregunta = "العودة إلى تعيين المصنع لهذا الجهاز؟"
+restablecido = "تعيين المصنع"
+restablecer_mandos_desc = "يزيل التعيين المخصص لكل وحدات التحكم (تبقى لوحة المفاتيح كما هي)"
+restablecer_mandos_hecho = "أُعيد ضبط تعيين وحدات التحكم"
+segundo_plano_desc = "يواصل إرسال وحدة التحكم إلى جهاز الألعاب حتى عندما تكون النافذة خلف نافذة أخرى"
+por_posicion_desc = "تتبع الأزرار الأمامية موضعها (السفلي = ✕)، لا الحرف المطبوع عليها. يهم فقط في وحدات التحكم التي يكون فيها A على اليمين"
+vibrar = "اختبار الاهتزاز"
+vibrando = "يهتز…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "ملف التعريف"
+ninguno = "بلا ملف تعريف"
+nuevo = "جديد"
+guardar = "حفظ"
+borrar = "حذف"
+restablecer = "إعادة ضبط"
+modificado = "في ملف التعريف تغييرات غير محفوظة"
+sugerido = "ملف تعريف"
+nombre_titulo = "اسم ملف التعريف"
+nombre_ayuda = "اكتب اسمًا واضغط Enter. باستخدام وحدة التحكم، يحفظه ✕ بالاسم المقترح."
+error_vacio = "اكتب اسمًا."
+error_largo = "الاسم طويل جدًا (بحد أقصى {n} حرفًا)."
+error_caracteres = "لا يمكن أن يحتوي الاسم على فواصل أسطر أو أحرف تحكم."
+error_repetido = "يوجد ملف تعريف بهذا الاسم بالفعل."
+guardado = "حُفظ ملف التعريف"
+creado = "أُنشئ ملف التعريف «{nombre}»"
+borrado = "حُذف ملف التعريف"
+cargado = "حُمّل ملف التعريف «{nombre}»"
+borrar_pregunta = "حذف ملف التعريف «{nombre}»؟ يبقى التعيين الحالي كما هو."
+
+[asignacion.grupo]
+botones = "الأزرار"
+cruceta = "لوحة الاتجاهات"
+palancas = "العصي"
+gatillos = "المشغّلات والأزرار الكتفية"
+sistema = "النظام"
+
+[asignacion.fuente]
+izq_arriba = "العصا اليسرى ↑"
+izq_abajo = "العصا اليسرى ↓"
+izq_izquierda = "العصا اليسرى ←"
+izq_derecha = "العصا اليسرى →"
+der_arriba = "العصا اليمنى ↑"
+der_abajo = "العصا اليمنى ↓"
+der_izquierda = "العصا اليمنى ←"
+der_derecha = "العصا اليمنى →"
+
+[asignacion.captura]
+titulo = "تعيين: {destino}"
+mando = "اضغط زرًا أو حرّك عصا أو مشغّلًا في وحدة التحكم."
+teclado = "اضغط مفتاحًا."
+palanca = "حرّك العصا التي تريد استخدامها هنا."
+soltar = "اترك لتعيين {entrada}."
+cuenta = "{n} ث"
+cancelar_teclado = "Esc أو نقرة في الخارج: إلغاء."
+cancelar_mando = "أي شيء تضغطه في وحدة التحكم يُعيَّن. للإلغاء: Esc، أو نقرة في الخارج، أو انتظر انتهاء الوقت."
+nada = "لم يصل شيء: لم يتغيّر شيء."
+
+[asignacion.conflicto]
+titulo = "{entrada} مستخدم بالفعل"
+texto = "يستخدمه الآن {otros}. أتريد استخدامه لـ {destino}؟"
+intercambiar = "تبديل"
+intercambiar_ayuda = "تبديل: يحصل {otros} على {entrada}."
+mover = "استخدامه هنا فقط"
+mover_ayuda = "استخدامه هنا فقط: يبقى {otros} بلا تعيين."
+
+[asignacion.palancas]
+titulo = "العصي"
+izquierda = "العصا اليسرى"
+derecha = "العصا اليمنى"
+zona = "المنطقة الميتة"
+zona_general = "عامة ({n} %)"
+porcentaje = "{n} %"
+recorrido = "المدى"
+invertir = "عكس الأعلى والأسفل"
+ayuda = "المنطقة الميتة: ما يُتجاهل حول المركز. المدى: تحت 100 % يأتي الحد الأقصى أسرع؛ وفوقها يكون أنعم. Enter يعيد القيمة المعتادة."
+
+[asignacion.vivo]
+teclado = "ما يعطيه كل مفتاح يضيء عند ضغطه."
+leyenda = "ما تضغطه يضيء. في العصي: الرمادي موضعها، والملوّن ما يصل إلى جهاز الألعاب، والمنطقة المحددة هي المنطقة الميتة."
+
+[asignacion.ayuda]
+teclado = "لوحة المفاتيح: ↑ ↓ أو Tab للتنقل · Enter يعيّن · Del يزيل · Esc للخروج"
+mando = "وحدة التحكم: لوحة الاتجاهات للتنقل · ✕ يعيّن · اضغط ○ مطولًا للخروج"
+raton = "الفأرة: النقر يعيّن · النقر بالزر الأيمن يزيل"

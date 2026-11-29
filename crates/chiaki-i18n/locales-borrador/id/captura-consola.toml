@@ -1,0 +1,14 @@
+# Axolot — Bahasa Indonesia (id). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Konsol mana yang tersambung ke capture card?"
+porque = "Dengan begitu konsol muncul dengan namanya di Beranda dan Konsol, dan penampil memberi Anda tips yang tepat (HDCP, kabel). Apakah ini PS3? Kembali dan pilih “PS3”."
+ps5 = "Lewat HDMI. HDCP harus dimatikan di pengaturannya: kami tunjukkan caranya"
+ps4 = "Lewat HDMI. HDCP harus dimatikan di pengaturannya: kami tunjukkan caranya"
+xbox = "One atau Series, lewat HDMI"
+switch = "Di dok-nya, lewat HDMI"
+otra = "Konsol lain"
+otra_desc = "Konsol retro, PC, atau apa pun yang tersambung ke capture card"
+ajuste = "Konsol yang tersambung"
+ajuste_desc = "Konsol yang masuk lewat capture card yang dipakai. Penampil memakainya untuk tips (HDCP, kabel), folder tangkapan layar, dan Discord."
+sin_elegir = "Belum dipilih"

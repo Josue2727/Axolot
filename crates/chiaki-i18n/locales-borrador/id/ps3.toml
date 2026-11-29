@@ -1,0 +1,16 @@
+# Axolot — Bahasa Indonesia (id). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+# PS3 has no Indonesian menus: menu names stay in English, as the console shows them.
+
+[ps3]
+nota = "Lewat capture card, dengan kabel komponen atau AV"
+paso_conexion = "Sambungan"
+conexion_titulo = "Sambungkan PS3 Anda ke capture card"
+paso1 = "Pakai kabel komponen (hijau, biru, dan merah) atau kabel AV (kuning). Anda perlu capture card dengan input tersebut."
+paso2 = "Suara lewat colokan putih dan merah: sambungkan ke input audio capture card."
+paso3 = "Cabut kabel HDMI dari PS3. Jika masih tersambung, konsol mungkin tidak mengirim gambar lewat kabel lain."
+paso4 = "Di PS3, buka Settings › Display Settings › Video Output Settings, pilih “Component / D-Terminal” dan centang 720p dan 1080i (dengan kabel AV, pilih “Composite / S Video”)."
+calidad = "Lewat komponen Anda mendapat 720p atau 1080i; lewat kabel AV, definisi standar."
+hdmi_titulo = "Bagaimana dengan HDMI?"
+hdmi = "Lewat HDMI, PS3 selalu melindungi gambar dengan HDCP, jadi capture card tidak bisa menampilkannya. Lewat komponen atau AV, gambar datang tanpa perlindungan itu."
+sin_imagen = "Tidak ada gambar setelah mengganti output? Matikan PS3, lalu nyalakan sambil menahan tombol daya sekitar lima detik: konsol kembali ke resolusi standar."
+linea = "Lewat capture card, dengan klip dan siaran langsung"

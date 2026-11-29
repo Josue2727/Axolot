@@ -1,0 +1,16 @@
+# Axolot — हिन्दी (hi). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+# PS3 has no Hindi menus: menu names stay in English, as the console shows them.
+
+[ps3]
+nota = "कैप्चर कार्ड से, कंपोनेंट या AV केबल के साथ"
+paso_conexion = "कनेक्शन"
+conexion_titulo = "अपने PS3 को कैप्चर कार्ड से जोड़ें"
+paso1 = "कंपोनेंट केबल (हरा, नीला और लाल) या AV केबल (पीला) इस्तेमाल करें। आपको उस इनपुट वाला कैप्चर कार्ड चाहिए।"
+paso2 = "आवाज़ सफ़ेद और लाल प्लग से जाती है: उन्हें कैप्चर कार्ड के ऑडियो इनपुट से जोड़ें।"
+paso3 = "PS3 से HDMI केबल निकाल दें। अगर वह लगी रहे, तो कंसोल दूसरी केबल से तस्वीर नहीं भेज सकता।"
+paso4 = "PS3 पर Settings › Display Settings › Video Output Settings में जाएँ, “Component / D-Terminal” चुनें और 720p और 1080i पर निशान लगाएँ (AV केबल के साथ “Composite / S Video” चुनें)।"
+calidad = "कंपोनेंट से 720p या 1080i मिलता है; AV केबल से स्टैंडर्ड डेफ़िनिशन।"
+hdmi_titulo = "और HDMI?"
+hdmi = "HDMI पर PS3 तस्वीर को हमेशा HDCP से सुरक्षित रखता है, इसलिए कैप्चर कार्ड उसे नहीं दिखा सकते। कंपोनेंट या AV से वह इस सुरक्षा के बिना आती है।"
+sin_imagen = "आउटपुट बदलने के बाद तस्वीर नहीं? PS3 बंद करें, फिर पावर बटन को लगभग पाँच सेकंड दबाकर चालू करें: वह स्टैंडर्ड रेज़ॉल्यूशन पर लौट आता है।"
+linea = "कैप्चर कार्ड से, क्लिप और लाइव स्ट्रीमिंग के साथ"

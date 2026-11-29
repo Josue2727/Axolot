@@ -1,0 +1,41 @@
+# Axolot — Bahasa Indonesia (id). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Versi {version} tersedia"
+hay_actualizar = "Perbarui sekarang"
+hay_permiso = "Perbarui (meminta izin administrator)"
+hay_ver = "Lihat yang baru"
+bajando = "Mengunduh versi {version}"
+instalando = "Memasang versi {version}"
+instalando_desc = "Anda tetap bisa memakai Axolot sementara itu."
+lista = "Versi {version} terpasang"
+reiniciar = "Mulai ulang untuk memakainya"
+fallo = "Tidak dapat memperbarui"
+reintentar = "Coba lagi"
+toast_hay_desc = "Ada di bilah samping kiri, di atas profil Anda."
+toast_al_dia = "Anda memakai versi terbaru"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Tidak dapat memeriksa pembaruan"
+toast_no_se_pudo_desc = "Periksa koneksi internet Anda dan coba lagi."
+toast_sola = "Memperbarui ke versi {version}"
+toast_sola_desc = "Axolot akan memulai ulang sendiri setelah selesai."
+toast_lista = "Axolot {version} sudah terpasang"
+toast_lista_desc = "Mulai ulang Axolot untuk memakainya. Pengaturan, profil, dan konsol Anda tetap sama."
+toast_huella_desc = "File yang diunduh tidak cocok dengan file yang diterbitkan, jadi tidak ada yang dipasang."
+toast_fallo_desc = "Tidak ada yang dipasang. Coba lagi, atau unduh dari halaman rilis."
+toast_admin = "Penginstal terbuka"
+toast_admin_desc = "Axolot terpasang untuk semua pengguna, jadi Windows akan meminta izin Anda."
+toast_reiniciar_fallo = "Tidak dapat memulai ulang Axolot"
+toast_reiniciar_fallo_desc = "Tutup lalu buka lagi untuk memakai versi baru."
+
+[settings.system]
+section_updates = "Pembaruan"
+auto_update = "Perbarui otomatis saat dibuka"
+auto_update_desc = "Saat Axolot dibuka dan ada versi baru, versi itu diunduh, dicocokkan dengan file yang diterbitkan, lalu dipasang sendiri; setelah itu Axolot dimulai ulang (kecuali Anda sedang bermain). Jika terpasang untuk semua pengguna atau di folder portabel, Axolot hanya memberi tahu Anda."
+check_update = "Periksa pembaruan"
+check_update_desc = "Anda memakai versi {version}."
+check_now = "Periksa sekarang"
+
+[setup]
+auto_update = "Perbarui Axolot otomatis saat dibuka"
+auto_update_note = "Saat ada versi baru, versi itu diunduh, diperiksa, dan dipasang sendiri. Anda bisa mengubahnya di Pengaturan."

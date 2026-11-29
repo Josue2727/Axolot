@@ -1,0 +1,6 @@
+# Axolot — বাংলা (bn). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[language]
+name = "বাংলা"
+auto = "স্বয়ংক্রিয় (Windows-এর ভাষা)"
+auto_system = "স্বয়ংক্রিয় (সিস্টেমের ভাষা)"

@@ -1,0 +1,22 @@
+# Axolot — العربية (ar). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "معلومات وبداية"
+subtitle = "كل ما تحتاجه لأول بث"
+welcome_title = "الترحيب والوضع المحمول"
+welcome_desc = "يحفظ Axolot كل شيء (الإعدادات وأجهزة الألعاب المسجلة والسجلات) في مجلد واحد: بجانب التطبيق في الوضع المحمول، وإلا ففي مجلد المستخدم."
+mode = "الوضع"
+portable = "محمول"
+user_dir = "مجلد المستخدم"
+data_folder = "مجلد البيانات"
+psn_title = "ربط PSN"
+psn_desc = "سجّل الدخول بحساب PSN لاستخدام اللعب عن بُعد عبر الإنترنت (ويحصل أيضًا على معرّف حساب PSN اللازم للتسجيل)."
+psn_button = "بدء تسجيل الدخول إلى PSN"
+regist_desc = "فعّل اللعب عن بُعد على جهاز الألعاب، واعرض رمز PIN المكوّن من 8 أرقام، واتبع المعالج. هذا كل شيء."
+get_started = "ابدأ"
+about = "حول"
+version = "الإصدار"
+log_dir = "مجلد السجلات"
+credits = "Windows فقط · Axolot نسخة متفرعة من chiaki-rust، وهو منفذ Rust من chiaki-ng · AGPL-3.0 مع استثناء OpenSSL"
+credits_linux = "Linux · Axolot نسخة متفرعة من chiaki-rust، وهو منفذ Rust من chiaki-ng · AGPL-3.0 مع استثناء OpenSSL"
+free_notice = "التطبيق مجاني ومفتوح المصدر. نزّله فقط من صفحته الرسمية ({url})؛ إن كنت دفعت مقابله فقد تعرّضت للاحتيال."
