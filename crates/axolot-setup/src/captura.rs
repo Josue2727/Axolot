@@ -13,6 +13,8 @@
 //! - `AXOLOT_SETUP_IDIOMA`: el idioma de los textos (`de`, `ja`…).
 //! - `AXOLOT_SETUP_TECLAS`: teclas que se pulsan antes de capturar, separadas por comas
 //!   (`tab,tab,shift-tab`…), para ver el foco.
+//! - `AXOLOT_SETUP_CARPETA`: la carpeta que se muestra (para las docs: una ruta de ejemplo en
+//!   vez de la del usuario que captura, que lleva su nombre).
 
 use std::path::PathBuf;
 
@@ -29,6 +31,8 @@ pub struct Pedido {
     pub pantalla: String,
     pub plan: Vec<String>,
     pub teclas: Vec<String>,
+    /// La carpeta que se muestra en vez de la de verdad.
+    pub carpeta: Option<PathBuf>,
 }
 
 impl Pedido {
@@ -56,6 +60,9 @@ pub fn pedido() -> Option<Pedido> {
         pantalla: std::env::var("AXOLOT_SETUP_PANTALLA").unwrap_or_else(|_| "elegir".into()),
         plan: lista("AXOLOT_SETUP_PLAN"),
         teclas: lista("AXOLOT_SETUP_TECLAS"),
+        carpeta: std::env::var_os("AXOLOT_SETUP_CARPETA")
+            .filter(|c| !c.is_empty())
+            .map(PathBuf::from),
     })
 }
 

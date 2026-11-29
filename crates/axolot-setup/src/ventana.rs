@@ -163,6 +163,13 @@ fn con_cambios(modo: Modo, c: &captura::Pedido) -> Modo {
     else {
         return modo;
     };
+    if c.plan_tiene("todos") {
+        plan.alcance = Alcance::Todos;
+        plan.destino = plan.destino_para(Alcance::Todos);
+    }
+    if let Some(carpeta) = &c.carpeta {
+        plan.destino = carpeta.clone();
+    }
     if c.pantalla.starts_with("desinstalar")
         || c.pantalla == "desinstalando"
         || c.pantalla == "desinstalado"
@@ -178,10 +185,6 @@ fn con_cambios(modo: Modo, c: &captura::Pedido) -> Modo {
             sin_accesos,
             sin_registro,
         };
-    }
-    if c.plan_tiene("todos") {
-        plan.alcance = Alcance::Todos;
-        plan.destino = plan.destino_para(Alcance::Todos);
     }
     if c.plan_tiene("actualizar") || c.plan_tiene("msi") {
         plan.anterior = Some("1.0.0".into());
