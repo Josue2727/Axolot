@@ -10,7 +10,7 @@ Draft translation of Axolot made with AI help. These files live in `locales-borr
 - console = «máy chơi game» (or just «máy» when it's clear); controller = «tay cầm»; capture card = «card capture» (the usual term in Vietnamese shops); stream stays «stream».
 - Units: GB, MB, ms, Mbps; decimal comma (7,5 MB); a space before «%» like the source.
 - PlayStation buttons: Chéo, Tròn, Vuông, Tam giác. Sample profile name: «Lan». The mascot is «axolotl».
-- Console menus stay in English: Sony has no Vietnamese Remote Play help and the PS5, PS4 and Xbox names in Vietnamese were not verified.
+- Console menus: PS5 and PS4 names come from Sony's Vietnamese Remote Play help (remoteplay.dl.playstation.net/remoteplay/lang/vn/), e.g. Cài đặt › Hệ thống › Chơi từ xa, “Ghép đôi thiết bị”. “Bật HDCP” is inferred, not verified. The Xbox and PS3 have no Vietnamese, so their menus stay in English.
 
 ## Terms
 
