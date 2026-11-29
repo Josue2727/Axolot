@@ -99,8 +99,8 @@ impl Backend {
         Ok(Self { settings, discovery, controllers, sessions, psn, queue })
     }
 
-    /// Para las pruebas de la interfaz: sin buscar consolas, sin mandos y sin PSN.
-    #[cfg(test)]
+    /// Para las pruebas de la interfaz y las capturas de diseño (`captura_ui`): sin buscar
+    /// consolas, sin mandos y sin PSN.
     pub(crate) fn de_prueba(settings: Arc<Mutex<Settings>>) -> Self {
         let queue = Arc::new(UiEventQueue::new());
         let discovery = DiscoveryHandle::disabled();

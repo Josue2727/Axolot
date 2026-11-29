@@ -39,6 +39,8 @@ pub mod components;
 pub mod consola;
 // Extra: lo que se juega desde Inicio (PlayStation, Xbox y la capturadora), en orden.
 mod dispositivos;
+/// Extra: capturas de la interfaz para revisar el diseño (solo compilaciones de desarrollo).
+pub mod captura_ui;
 /// Extra: las extensiones (temas, fondos y traducciones sin código).
 pub mod extensiones;
 pub mod fondos;
@@ -135,7 +137,15 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
         arranque::fase("stream settings for this PC");
     }
 
-    let backend = backend::Backend::start(Arc::clone(&settings))?;
+    // Extra: para las capturas de diseño, sin buscar consolas, sin mandos y sin PSN.
+    let captura = captura_ui::pedido();
+    if let Some(i) = captura.and_then(|c| c.idioma.as_deref()) {
+        chiaki_i18n::usar(i);
+    }
+    let backend = match captura {
+        Some(_) => backend::Backend::de_prueba(Arc::clone(&settings)),
+        None => backend::Backend::start(Arc::clone(&settings))?,
+    };
     arranque::fase("backend (discovery, controllers, PSN)");
 
     tracing::info!(
@@ -145,7 +155,7 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
     );
 
     // Extras: núcleos P, sin EcoQoS, temporizador 1 ms (lo que hacía el vigía de PS-WRAP).
-    if settings.lock().map(|s| s.plus_rendimiento()).unwrap_or(true) {
+    if captura.is_none() && settings.lock().map(|s| s.plus_rendimiento()).unwrap_or(true) {
         tracing::info!("plus: performance: {}", chiaki_plus::rendimiento::aplicar());
     }
     arranque::fase("process tuning");
@@ -175,13 +185,28 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
         let backend_for_close = backend.clone();
         let shell_for_close = shell.downgrade();
         let bounds = Bounds::centered(None, gpui::size(px(1280.0), px(800.0)), cx);
-        cx.open_window(
+        let titulo: gpui::SharedString = match captura {
+            Some(c) => c.titulo().into(),
+            None => "Axolot".into(),
+        };
+        let ventana = cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
                 titlebar: Some(TitlebarOptions {
-                    title: Some("Axolot".into()),
+                    title: Some(titulo),
+                    // Extra: para capturar, sin marco (solo lo de dentro).
+                    appears_transparent: captura.is_some(),
                     ..Default::default()
                 }),
+                // Extra: para capturar, escondida, sin activarse y sin botón en la barra de
+                // tareas (ver `captura_ui`).
+                focus: captura.is_none(),
+                show: captura.is_none(),
+                kind: if captura.is_some() {
+                    gpui::WindowKind::PopUp
+                } else {
+                    gpui::WindowKind::Normal
+                },
                 window_min_size: Some(gpui::Size::new(px(960.0), px(560.0))),
                 // Linux: el identificador con el que el escritorio une la ventana con su
                 // .desktop (icono y nombre en el dock y en Alt+Tab).
@@ -228,10 +253,17 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
         .expect("failed to open main window");
         arranque::fase("first screen built and drawn");
 
-        // Fenster-/Taskbar-Icon (ui-v3-Logo) — gpui 0.2.2 hat kein
-        // window-icon-API, klassisch über WM_SETICON auf das HWND.
-        set_window_icon();
-        arranque::fase("window icon");
+        if let Some(c) = captura {
+            #[cfg(windows)]
+            captura_ui::empezar(c, ventana, shell.downgrade(), 1280.0, 800.0, cx);
+            #[cfg(not(windows))]
+            let _ = (c, ventana);
+        } else {
+            // Fenster-/Taskbar-Icon (ui-v3-Logo) — gpui 0.2.2 hat kein
+            // window-icon-API, klassisch über WM_SETICON auf das HWND.
+            set_window_icon();
+            arranque::fase("window icon");
+        }
 
         // Backend-Event-Loop: pollt die UiEventQueue und notifyt die Shell.
         spawn_backend_event_loop(shell.downgrade(), cx);

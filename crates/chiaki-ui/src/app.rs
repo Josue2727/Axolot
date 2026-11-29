@@ -140,13 +140,16 @@ impl AppShell {
         // Extra: «¿Quién juega?» al abrir, cuando se pidió.
         let al_abrir_perfil = {
             let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
-            pages::quien_juega::al_arrancar(&s)
+            pages::quien_juega::al_arrancar(&s).filter(|_| crate::captura_ui::pedido().is_none())
         };
         // Extra: la primera vez pide idioma, estilo y cómo juegas (no si arranca jugando).
         let bienvenida = {
             let s = backend.settings().lock().unwrap_or_else(|e| e.into_inner());
-            (!matches!(initial_route, Route::Stream(_)) && pages::bienvenida::pendiente(&s))
-                .then_some(0)
+            (!matches!(initial_route, Route::Stream(_))
+                && pages::bienvenida::pendiente(&s)
+                // Extra: ni en las capturas de diseño.
+                && crate::captura_ui::pedido().is_none())
+            .then_some(0)
         };
 
         let mut shell = Self {

@@ -30,9 +30,9 @@ impl chiaki_input::envio::Mandos for ControllerHandle {
     }
 }
 
-#[cfg(test)]
 impl ControllerHandle {
-    /// Para las pruebas de la interfaz: sin SDL ni mandos.
+    /// Para las pruebas de la interfaz y las capturas de diseño (`captura_ui`): sin SDL ni
+    /// mandos.
     pub(crate) fn sin_mandos() -> Self {
         Self {
             gamepad: Arc::new(Mutex::new(None)),
