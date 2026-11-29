@@ -763,6 +763,12 @@ impl MenuStream {
         self.pulso = Some((botones, ahora));
     }
 
+    /// Extra: el pulso pedido (botones y desde cuándo), para el hilo que manda el mando
+    /// (`chiaki_input::envio`), que lo suelta solo a los [`chiaki_input::atajos::PULSO`].
+    pub fn pulso(&self) -> Option<(u32, Instant)> {
+        self.pulso
+    }
+
     /// Botones del pulso en curso (0 si no hay o ya pasó).
     pub fn pulso_en(&mut self, ahora: Instant) -> u32 {
         match self.pulso {

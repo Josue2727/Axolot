@@ -22,6 +22,8 @@ pub mod asignacion;
 // Extra: batería de los mandos (DualSense y SDL3).
 pub mod bateria;
 pub mod dualsense;
+// Extra: el hilo que manda el mando a la consola cada 4 ms.
+pub mod envio;
 pub mod gamepad;
 pub mod keyboard;
 // Extra: háptica → vibración, compartida por el stream y el modo mando de la capturadora.

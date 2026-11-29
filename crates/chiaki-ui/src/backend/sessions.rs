@@ -701,6 +701,34 @@ pub struct ActiveSession {
     shared: Arc<SessionShared>,
 }
 
+/// Extra: la sesión vista desde el hilo que manda el mando (ver [`ActiveSession::consola_mando`]).
+pub struct ConsolaMando {
+    shared: Arc<SessionShared>,
+}
+
+impl chiaki_input::envio::Consola for ConsolaMando {
+    fn activa(&self) -> bool {
+        !self.shared.stop.load(Ordering::Relaxed)
+    }
+
+    fn enviar(&self, estado: &ControllerState) {
+        enviar_mando(&self.shared, estado);
+    }
+}
+
+fn enviar_mando(shared: &SessionShared, state: &ControllerState) {
+    let enviado = lock(shared.session.lock())
+        .as_ref()
+        .map(|session| session.send_controller_state(state));
+    if let Some(Err(err)) = enviado {
+        tracing::warn!("send_controller_state failed: {err}");
+    }
+    // Extra: Xbox — el hilo del stream lo manda por el canal `input`.
+    if let Some(mando) = lock(shared.xbox_mando.lock()).as_ref() {
+        *lock(mando.lock()) = super::xbox::mando_de(state);
+    }
+}
+
 pub(crate) struct SessionShared {
     /// `Some` solange die Session läuft (gestoppt = None).
     pub session: Mutex<Option<Session>>,
@@ -751,15 +779,12 @@ impl ActiveSession {
 
     /// Controller-State senden (Session-Feedback-Pfad).
     pub fn send_controller_state(&self, state: &ControllerState) {
-        if let Some(Some(err)) =
-            self.with_session(|session| session.send_controller_state(state).err())
-        {
-            tracing::warn!("send_controller_state failed: {err}");
-        }
-        // Extra: Xbox — el hilo del stream lo manda por el canal `input`.
-        if let Some(mando) = lock(self.shared.xbox_mando.lock()).as_ref() {
-            *lock(mando.lock()) = super::xbox::mando_de(state);
-        }
+        enviar_mando(&self.shared, state);
+    }
+
+    /// Extra: la sesión para el hilo que manda el mando cada 4 ms (`chiaki_input::envio`).
+    pub fn consola_mando(&self) -> ConsolaMando {
+        ConsolaMando { shared: Arc::clone(&self.shared) }
     }
 
     /// Keyboard-Mapping der Session (aus den Settings aufgelöst).

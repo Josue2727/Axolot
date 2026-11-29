@@ -23,6 +23,13 @@ pub struct ControllerHandle {
     mapas: Arc<RwLock<MapasMando>>,
 }
 
+/// Extra: lo que lee el hilo que manda el mando a la consola (`chiaki_input::envio`).
+impl chiaki_input::envio::Mandos for ControllerHandle {
+    fn asignado(&self, zona: u8) -> chiaki_core::controller::ControllerState {
+        self.estados(zona).1
+    }
+}
+
 #[cfg(test)]
 impl ControllerHandle {
     /// Para las pruebas de la interfaz: sin SDL ni mandos.
