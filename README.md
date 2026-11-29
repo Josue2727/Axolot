@@ -5,6 +5,7 @@
 <p align="center">
   <img alt="Version 1.1.0" src="https://img.shields.io/badge/version-1.1.0-FF4F9A">
   <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-8B5CF6">
+  <img alt="Linux beta" src="https://img.shields.io/badge/Linux-beta-8B5CF6">
   <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-stable-FF9F45">
   <img alt="License AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-22D3EE">
 </p>
@@ -16,9 +17,18 @@
 
 # Axolot
 
-**Axolot** lets you play your PS5 or PS4 on a Windows PC, either over **Remote Play** or through
-a cheap **HDMI capture card**, then clip, record and stream it with **OBS**. It is tuned for one
-game above all: **GTA VI** on PS5.
+**Axolot** lets you play your consoles on your PC, then clip, record and stream them with
+**OBS**:
+
+| Console | How |
+| --- | --- |
+| **PS5** and **PS4** | Remote Play, at home or over the internet |
+| **Xbox One** and **Xbox Series X\|S** | Xbox Remote Play, on your home network |
+| **PS3** | a capture card with component or AV input |
+| Any other console (Switch, retro…) | a cheap HDMI or analog capture card |
+
+It runs on Windows, and on Linux in beta. It was born for one game above all: **GTA VI** on
+PS5.
 
 It is a hobby project made for fun, to enjoy our games a little more. It is not a product and not
 an official app (see [Disclaimer](#disclaimer)).
@@ -64,19 +74,21 @@ https://github.com/user-attachments/assets/ab2a9ca6-6ba3-4acb-b3a1-a9e3d42d5e38
 It also has console discovery and registration, LAN and internet (PSN) Remote Play, DualSense
 haptics and adaptive triggers, the microphone, NVIDIA VSR and the OBS virtual camera.
 
-### In development
+### Xbox, PS3 and Linux
 
-- **Xbox Remote Play**, based on [Greenlight](https://github.com/unknownskl/greenlight)
-  (testing). Sign in with your Microsoft account in Settings → Accounts and your consoles show up
-  on Home; one click streams your Xbox over the same network: video, audio and your controller
-  (with rumble), with the same picture improvements, HUD and recordings as the PS5. The
-  microphone comes in the next phase.
-- **Linux** (in progress). Axolot is being ported to Linux in the same code,
-  for CachyOS and Arch, Debian and Ubuntu, Fedora and the Steam Deck,
-  as a Flatpak first. Remote Play comes first and the capture-card viewer after it; RTX Video
-  and the AMD picture upgrades stay Windows-only. There is no Linux release yet; to try it,
-  build and install it from the source code with `packaging/linux/instalar.sh` (see
-  [Install and build](#install-and-build)).
+- **Xbox Remote Play**, based on [Greenlight](https://github.com/unknownskl/greenlight). Sign in
+  with your Microsoft account in Settings → Accounts and your consoles show up on Home; one click
+  streams your Xbox over the same network: video, audio, your controller (with rumble) and the
+  microphone, with the same picture improvements, HUD and recordings as the PS5. You can also
+  wake it from Home and put it to sleep. Tested on an Xbox One; the Xbox Series X|S use the same
+  Remote Play but haven't been tested yet.
+- **PS3** through a capture card, with the component or AV cable: its HDMI output always has
+  HDCP, so capture cards can't show it. Choose **PS3** in **Add console** for the cable guide.
+- **Linux** (beta). The same app for CachyOS and Arch, Debian and Ubuntu, Fedora and the Steam
+  Deck: Remote Play, Xbox and the capture-card viewer. RTX Video and the AMD picture upgrades
+  stay Windows-only. There are no Linux downloads yet: build and install it from the source code
+  with `packaging/linux/instalar.sh` (see [Install and build](#install-and-build)). Each
+  distribution is built and tested in CI, but it hasn't been tried on a real Linux PC yet.
 
 ## Made for GTA VI
 
@@ -291,7 +303,7 @@ too with `--delete-data` (in an Only me install).
 **Portable:** download `axolot-win64-portable-<version>.zip`, unzip it anywhere you can write and
 run `axolot.exe`. Settings and data stay in the `data` folder next to it.
 
-**Linux (work in progress, from the source code):** `packaging/linux/instalar.sh` builds Axolot
+**Linux (beta, from the source code):** `packaging/linux/instalar.sh` builds Axolot
 (it needs Rust from [rustup](https://rustup.rs); `--dependencies` installs the build packages with
 sudo) and installs it for your user in `~/.local`, without a password, or with `--all-users` in
 `/usr/local` (sudo only to copy). It adds the app menu entry, bundles FFmpeg 7.1 when your
@@ -337,7 +349,7 @@ Axolot is built on the work of others, who did all of the hard part:
   and the use of AMD AMF. They were
   reimplemented here, not copied.
 - [**Greenlight**](https://github.com/unknownskl/greenlight), xal-node and xbox-xcloud-player by
-  UnknownSKL (MIT): the Xbox sign-in and Remote Play API that the Xbox section (in testing) is
+  UnknownSKL (MIT): the Xbox sign-in and Remote Play API that the Xbox section is
   ported from. The license is in `crates/chiaki-xbox/LICENSE-greenlight`.
 - [**SoundCraft**](https://github.com/storytold/soundcraft) (MIT or Apache-2.0): the clip-saved
   sounds were made with its synth and plate reverb. The sessions and the script are in
@@ -370,6 +382,9 @@ Axolot is an unofficial fan project made **just for fun**, to enjoy our games mo
 - It is **not affiliated with, endorsed by or sponsored by Sony Interactive Entertainment**.
   PlayStation, PS4, PS5, DualShock and DualSense are trademarks of Sony Interactive
   Entertainment Inc.
+- It is **not affiliated with, endorsed by or sponsored by Microsoft or Nintendo**. Xbox, Xbox One
+  and Xbox Series X|S are trademarks of Microsoft Corporation; Nintendo Switch is a trademark of
+  Nintendo.
 - It is **not affiliated with Rockstar Games or Take-Two Interactive**. Grand Theft Auto and
   GTA VI are their trademarks; we only mention the game we play.
 - AMD, Radeon, FidelityFX, NVIDIA, RTX, OBS and Discord are trademarks of their owners.

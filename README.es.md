@@ -5,6 +5,7 @@
 <p align="center">
   <img alt="Versión 1.1.0" src="https://img.shields.io/badge/versi%C3%B3n-1.1.0-FF4F9A">
   <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-8B5CF6">
+  <img alt="Linux beta" src="https://img.shields.io/badge/Linux-beta-8B5CF6">
   <img alt="Hecho en Rust" src="https://img.shields.io/badge/Rust-estable-FF9F45">
   <img alt="Licencia AGPL-3.0" src="https://img.shields.io/badge/licencia-AGPL--3.0-22D3EE">
 </p>
@@ -16,9 +17,16 @@
 
 # Axolot
 
-**Axolot** te deja jugar tu PS5 o PS4 en una PC con Windows, por **Remote Play** o con una
-**capturadora HDMI** barata, y grabar, sacar clips y transmitir con **OBS**. Está
-pensado sobre todo para un juego: **GTA VI** en PS5.
+**Axolot** te deja jugar tus consolas en tu PC, y grabar, sacar clips y transmitir con **OBS**:
+
+| Consola | Cómo |
+| --- | --- |
+| **PS5** y **PS4** | Remote Play, en casa o por internet |
+| **Xbox One** y **Xbox Series X\|S** | Remote Play de Xbox, en la red de tu casa |
+| **PS3** | una capturadora con entrada de componentes o AV |
+| Cualquier otra consola (Switch, retro…) | una capturadora HDMI o analógica barata |
+
+Funciona en Windows, y en Linux en beta. Nació sobre todo para un juego: **GTA VI** en PS5.
 
 Es un proyecto de hobby, hecho para disfrutar más nuestros juegos. No es un producto ni una app
 oficial (ver [Aviso legal](#aviso-legal)).
@@ -69,19 +77,23 @@ También tiene:
 - NVIDIA VSR;
 - cámara virtual de OBS.
 
-### En desarrollo
+### Xbox, PS3 y Linux
 
-- **Xbox Remote Play**, basado en [Greenlight](https://github.com/unknownskl/greenlight) (en
-  pruebas). Inicias sesión con tu cuenta Microsoft en Ajustes → Cuentas y tus consolas aparecen
-  en Inicio; con un clic abres el stream de tu Xbox en la misma red: video, audio y tu control
-  (con vibración), con las mismas mejoras de imagen, el HUD y las grabaciones que la PS5. El
-  micrófono llega en la próxima fase.
-- **Linux** (en camino). Axolot se está llevando a Linux con el mismo código,
-  para CachyOS y Arch, Debian y Ubuntu, Fedora y la Steam
-  Deck, primero como Flatpak. Primero llega Remote Play y después el visor de capturadora; RTX
-  Video y las mejoras de imagen de AMD siguen siendo solo de Windows. Todavía no hay versión
-  para Linux; para probarlo, compílalo e instálalo desde el código con
-  `packaging/linux/instalar.sh` (ver [Instalar y compilar](#instalar-y-compilar)).
+- **Remote Play de Xbox**, basado en [Greenlight](https://github.com/unknownskl/greenlight).
+  Inicias sesión con tu cuenta Microsoft en Ajustes → Cuentas y tus consolas aparecen en Inicio;
+  con un clic abres el stream de tu Xbox en la misma red: video, audio, tu control (con
+  vibración) y el micrófono, con las mismas mejoras de imagen, el HUD y las grabaciones que la
+  PS5. También la enciendes desde Inicio y la pones en reposo. Probado en una Xbox One; las Xbox
+  Series X|S usan el mismo Remote Play, pero todavía no se probaron.
+- **PS3** por capturadora, con el cable de componentes o el AV: su salida HDMI siempre lleva
+  HDCP, así que las capturadoras no la muestran. Elige **PS3** en **Agregar consola** para ver la
+  guía de los cables.
+- **Linux** (beta). La misma app para CachyOS y Arch, Debian y Ubuntu, Fedora y la Steam Deck:
+  Remote Play, Xbox y el visor de capturadora. RTX Video y las mejoras de imagen de AMD siguen
+  siendo solo de Windows. Todavía no hay descargas para Linux: compílalo e instálalo desde el
+  código con `packaging/linux/instalar.sh` (ver [Instalar y compilar](#instalar-y-compilar)).
+  Cada distribución se compila y se prueba en el CI, pero todavía no se probó en una PC con Linux
+  de verdad.
 
 ## Hecho para GTA VI
 
@@ -300,7 +312,7 @@ borra con `--borrar-datos` (en una instalación solo para ti).
 **Portable:** baja `axolot-win64-portable-<versión>.zip`, descomprímelo donde puedas escribir y abre
 `axolot.exe`. Los ajustes y datos quedan en la carpeta `data` de al lado.
 
-**Linux (en camino, desde el código):** `packaging/linux/instalar.sh` compila Axolot (hace falta
+**Linux (beta, desde el código):** `packaging/linux/instalar.sh` compila Axolot (hace falta
 Rust de [rustup](https://rustup.rs); `--dependencias` instala los paquetes para compilar con sudo)
 y lo instala para tu usuario en `~/.local`, sin contraseña, o con `--todos` en `/usr/local` (sudo
 solo para copiar). Lo agrega al menú de aplicaciones, lleva FFmpeg 7.1 si tu distro no lo trae y
@@ -346,8 +358,8 @@ Axolot se apoya en el trabajo de otros, que hicieron lo difícil:
   - el arreglo de la ubicación del color;
   - el uso de AMD AMF.
 - [**Greenlight**](https://github.com/unknownskl/greenlight), xal-node y xbox-xcloud-player, de
-  UnknownSKL (MIT): de ahí sale el inicio de sesión y la API de Remote Play de la sección Xbox
-  (en pruebas). La licencia está en `crates/chiaki-xbox/LICENSE-greenlight`.
+  UnknownSKL (MIT): de ahí sale el inicio de sesión y la API de Remote Play de la sección Xbox.
+  La licencia está en `crates/chiaki-xbox/LICENSE-greenlight`.
 - [**SoundCraft**](https://github.com/storytold/soundcraft) (MIT o Apache-2.0): con su
   sintetizador y su reverb de placa se hicieron los sonidos de «clip guardado». Las sesiones y
   el script están en `crates/chiaki-plus/assets/sonidos`.
@@ -378,6 +390,9 @@ Cualquiera puede compartir o incluso vender copias, pero solo con esta misma lic
 Axolot es un proyecto no oficial, hecho **solo para disfrutar** más nuestros juegos.
 - **No tiene relación con Sony Interactive Entertainment**, que no lo respalda ni lo patrocina.
   PlayStation, PS4, PS5, DualShock y DualSense son marcas de Sony Interactive Entertainment Inc.
+- **No tiene relación con Microsoft ni con Nintendo**, que no lo respaldan ni lo patrocinan. Xbox,
+  Xbox One y Xbox Series X|S son marcas de Microsoft Corporation; Nintendo Switch es una marca de
+  Nintendo.
 - **No tiene relación con Rockstar Games ni con Take-Two Interactive.** Grand Theft Auto y GTA VI
   son marcas suyas; solo mencionamos el juego que jugamos.
 - AMD, Radeon, FidelityFX, NVIDIA, RTX, OBS y Discord son marcas de sus dueños.
