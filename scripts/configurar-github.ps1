@@ -1,6 +1,7 @@
 ﻿# Ajustes del repo de Axolot en GitHub: issues, pull requests, Actions, seguridad y etiquetas.
 #
 # Uso:  powershell -ExecutionPolicy Bypass -File scripts/configurar-github.ps1 -Repo Josue2727/Axolot
+#       (mientras Axolot sea un espejo privado: agregar -SinActions)
 #
 # Necesita `gh` con sesión iniciada (alcances repo y workflow). Se puede repetir sin problema:
 # cada paso deja el ajuste como debe quedar. Algunos solo existen en repos públicos (o con
@@ -9,7 +10,10 @@
 param(
     [Parameter(Mandatory)] [string]$Repo,
     # Rama protegida contra borrado y force-push.
-    [string]$Rama = ""
+    [string]$Rama = "",
+    # Deja Actions apagado (el espejo privado: el CI ya corre en el repo de desarrollo y así no
+    # gasta minutos dos veces). Lo demás de Actions se configura igual al encenderlo.
+    [switch]$SinActions
 )
 
 # Los fallos de gh se miran con $LASTEXITCODE; "Stop" cortaría el script en PowerShell 5.1 con
@@ -55,9 +59,17 @@ Invoke-Gh "funciones y fusión" {
 Invoke-Gh "mensaje del squash = título y descripción del PR" {
     gh api -X PATCH "repos/$Repo" -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY
 }
+# Temas: para que se encuentre en GitHub (como mucho 20).
+$temas = "rust", "remote-play", "ps5", "ps4", "game-streaming", "capture-card", "obs-studio",
+    "discord-rpc", "gpui", "windows", "linux", "gamepad", "game-capture", "clips"
+$campos = foreach ($t in $temas) { "-f"; "names[]=$t" }
+Invoke-Gh "temas" { gh api -X PUT "repos/$Repo/topics" @campos }
 
 # --- Actions ------------------------------------------------------------------------------
 # Solo acciones de GitHub y las dos de terceros que usamos, siempre fijadas por commit.
+if ($SinActions) {
+    Invoke-GhJson "Actions: apagado (-SinActions)" PUT "repos/$Repo/actions/permissions" '{"enabled":false}'
+} else {
 Invoke-GhJson "Actions: solo acciones permitidas y fijadas por SHA" PUT "repos/$Repo/actions/permissions" `
     '{"enabled":true,"allowed_actions":"selected","sha_pinning_required":true}'
 Invoke-GhJson "Actions: lista de acciones de terceros" PUT "repos/$Repo/actions/permissions/selected-actions" `
@@ -69,6 +81,7 @@ if ($publico) {
     # Los PR de gente de fuera no corren workflows hasta que el mantenedor los aprueba.
     Invoke-GhJson "Actions: aprobar workflows de colaboradores externos" PUT `
         "repos/$Repo/actions/permissions/fork-pr-contributor-approval" '{"approval_policy":"all_external_contributors"}'
+}
 }
 
 # --- Seguridad ----------------------------------------------------------------------------
