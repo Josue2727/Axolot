@@ -9,6 +9,9 @@
   <img alt="License AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-22D3EE">
 </p>
 
+> [!IMPORTANT]
+> **Axolot is free.** Download it only from its [official page](https://github.com/Josue2727/Axolot/releases). If you paid for it, you were scammed.
+
 <p align="center"><b>English</b> · <a href="README.es.md">Español (Latinoamérica)</a></p>
 
 # Axolot
@@ -357,6 +360,8 @@ Axolot is built on the work of others, who did all of the hard part:
 from chiaki-ng keeps its `AGPL-3.0-only-OpenSSL` notice. Axolot is a modified version of
 chiaki-rust, changed by the Axolot contributors since November 2026; the git history records
 every change.
+
+Anyone may share or even sell copies, but only under this same license and with the complete source code, which the buyer can then share for free. The official builds are always free.
 
 ## Disclaimer
 

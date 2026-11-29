@@ -241,6 +241,11 @@ pub(crate) fn sections(
         t!("settings.system.about"),
         "about version license agpl credits gpui informacion información licencia creditos créditos version versión",
     ));
+    // Extra: que nadie lo revenda.
+    about.push(info_row(
+        &crate::pages::info::aviso_gratis(),
+        "free gratis official oficial download descargar scam estafa pagar paid",
+    ));
 
     // Extra: actualizaciones. Sola al abrir solo en Windows (con el instalador).
     let mut updates = Section::new(t!("settings.system.section_updates"));
