@@ -83,8 +83,9 @@ También tiene:
   Inicias sesión con tu cuenta Microsoft en Ajustes → Cuentas y tus consolas aparecen en Inicio;
   con un clic abres el stream de tu Xbox en la misma red: video, audio, tu control (con
   vibración) y el micrófono, con las mismas mejoras de imagen, el HUD y las grabaciones que la
-  PS5. También la enciendes desde Inicio y la pones en reposo. Probado en una Xbox One; las Xbox
-  Series X|S usan el mismo Remote Play, pero todavía no se probaron.
+  PS5. También la enciendes desde Inicio (el reposo a distancia a veces la Xbox One lo ignora: si
+  sigue encendida, apágala con el control). Probado en una Xbox One; las Xbox Series X|S usan el
+  mismo Remote Play, pero todavía no se probaron.
 - **PS3** por capturadora, con el cable de componentes o el AV: su salida HDMI siempre lleva
   HDCP, así que las capturadoras no la muestran. Elige **PS3** en **Agregar consola** para ver la
   guía de los cables.
