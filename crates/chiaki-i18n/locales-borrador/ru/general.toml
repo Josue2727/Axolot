@@ -1,0 +1,6 @@
+# Axolot — русский (ru). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[language]
+name = "Русский"
+auto = "Автоматически (язык Windows)"
+auto_system = "Автоматически (язык системы)"

@@ -1,0 +1,17 @@
+# Axolot — Bahasa Indonesia (id). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Super resolution Intel"
+intel_vsr_desc = "Saat jendela lebih besar dari stream, driver Intel memperbesarnya dengan super resolution, bukan sekadar meregangkannya. Pada grafis terintegrasi, fitur ini hanya bekerja dengan video hingga 960×540: pilih 540p atau 360p di Pengaturan › Stream (berguna saat Wi-Fi lambat). Butuh kurang dari 0,2 ms per frame. Memerlukan Intel Arc atau grafis terintegrasi Intel Xe; berlaku mulai stream berikutnya"
+intel_status_ready = "Status: siap; di kartu grafis ini bekerja dengan video hingga {tam}."
+intel_status_nada = "Status: driver Intel menerima super resolution, tetapi tidak mengubah gambar di ukuran video mana pun (1080p, 720p, 540p, atau 360p)."
+intel_status_no_intel = "Status: Axolot memakai {gpu}, yang bukan Intel, jadi super resolution Intel tidak tersedia."
+
+[stream.menu]
+intel_vsr = "Super resolution Intel"
+intel_vsr_on = "Super resolution Intel aktif: video hingga {tam} diperbesar driver Intel ke ukuran jendela. F7 untuk mematikan"
+intel_vsr_off = "Super resolution Intel nonaktif (F7)"
+intel_no_disponible = "Super resolution Intel tidak tersedia di kartu grafis ini"
+
+[capture.rtx]
+intel_hasta = "Hanya hingga {tam}"

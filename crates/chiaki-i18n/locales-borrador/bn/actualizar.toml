@@ -1,0 +1,41 @@
+# Axolot — বাংলা (bn). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "সংস্করণ {version} পাওয়া যাচ্ছে"
+hay_actualizar = "এখনই আপডেট করুন"
+hay_permiso = "আপডেট করুন (অ্যাডমিনিস্ট্রেটরের অনুমতি চায়)"
+hay_ver = "নতুন কী আছে দেখুন"
+bajando = "সংস্করণ {version} ডাউনলোড হচ্ছে"
+instalando = "সংস্করণ {version} ইনস্টল হচ্ছে"
+instalando_desc = "এর মধ্যে আপনি Axolot ব্যবহার চালিয়ে যেতে পারেন।"
+lista = "সংস্করণ {version} ইনস্টল হয়েছে"
+reiniciar = "ব্যবহার করতে রিস্টার্ট করুন"
+fallo = "আপডেট করা যায়নি"
+reintentar = "আবার চেষ্টা করুন"
+toast_hay_desc = "এটি বাঁ দিকের সাইডবারে, আপনার প্রোফাইলের উপরে।"
+toast_al_dia = "আপনার কাছে সর্বশেষ সংস্করণ আছে"
+toast_al_dia_desc = "Axolot {version}।"
+toast_no_se_pudo = "আপডেট খোঁজা যায়নি"
+toast_no_se_pudo_desc = "আপনার ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।"
+toast_sola = "সংস্করণ {version}-এ আপডেট হচ্ছে"
+toast_sola_desc = "শেষ হলে Axolot নিজে থেকেই রিস্টার্ট হবে।"
+toast_lista = "Axolot {version} ইনস্টল হয়েছে"
+toast_lista_desc = "এটি ব্যবহার করতে Axolot রিস্টার্ট করুন। আপনার সেটিংস, প্রোফাইল আর কনসোল যেমন আছে তেমনই থাকবে।"
+toast_huella_desc = "ডাউনলোড করা ফাইল প্রকাশিত ফাইলের সঙ্গে মেলে না, তাই কিছুই ইনস্টল হয়নি।"
+toast_fallo_desc = "কিছুই ইনস্টল হয়নি। আবার চেষ্টা করুন, বা রিলিজ পাতা থেকে ডাউনলোড করুন।"
+toast_admin = "ইনস্টলার খোলা আছে"
+toast_admin_desc = "Axolot সব ব্যবহারকারীর জন্য ইনস্টল করা, তাই Windows আপনার অনুমতি চাইবে।"
+toast_reiniciar_fallo = "Axolot রিস্টার্ট করা যায়নি"
+toast_reiniciar_fallo_desc = "নতুন সংস্করণ ব্যবহার করতে এটি বন্ধ করে আবার খুলুন।"
+
+[settings.system]
+section_updates = "আপডেট"
+auto_update = "খোলার সময় নিজে থেকে আপডেট"
+auto_update_desc = "Axolot খোলার সময় নতুন সংস্করণ থাকলে সেটি ডাউনলোড হয়, প্রকাশিত ফাইলের সঙ্গে মিলিয়ে দেখা হয় আর নিজে থেকে ইনস্টল হয়; তারপর Axolot রিস্টার্ট হয় (আপনি খেলতে থাকলে নয়)। সব ব্যবহারকারীর জন্য বা পোর্টেবল ফোল্ডারে ইনস্টল করা থাকলে শুধু আপনাকে জানায়।"
+check_update = "আপডেট খুঁজুন"
+check_update_desc = "আপনার কাছে সংস্করণ {version} আছে।"
+check_now = "এখনই খুঁজুন"
+
+[setup]
+auto_update = "খোলার সময় Axolot নিজে থেকে আপডেট করুন"
+auto_update_note = "নতুন সংস্করণ এলে সেটি নিজে থেকে ডাউনলোড, যাচাই আর ইনস্টল হয়। সেটিংসে এটি বদলাতে পারেন।"

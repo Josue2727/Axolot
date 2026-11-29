@@ -1,0 +1,51 @@
+# Axolot — বাংলা (bn). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "বাতিল"
+ok = "ঠিক আছে"
+select = "বাছাই"
+
+[common.status]
+ready = "প্রস্তুত"
+standby = "স্ট্যান্ডবাই"
+offline = "অফলাইন"
+unregistered = "রেজিস্টার করা নেই"
+
+[nav]
+home = "হোম"
+consoles = "কনসোল"
+settings = "সেটিংস"
+about = "সম্পর্কে"
+
+[theme]
+vice = "Vice (সূর্যাস্ত)"
+azulejo = "Azulejo (নীল)"
+xochimilco = "Xochimilco (জেড)"
+neon = "নিয়ন (বেগুনি)"
+grafito = "গ্রাফাইট (কমলা)"
+azul_clasico = "ক্লাসিক নীল"
+verde_consola = "কনসোল সবুজ"
+rojo_portatil = "হ্যান্ডহেল্ড লাল"
+retro = "রেট্রো ৮-বিট"
+ciudad = "রাতের শহর"
+nordico = "নর্ডিক রাজ্য"
+espartano = "স্পার্টান"
+velocidad = "গতি"
+dorado = "সোনালি দেশ"
+espiritu = "বনের আত্মা"
+
+[app]
+tagline = "PS Remote Play ক্লায়েন্ট"
+play_anywhere = "যেকোনো জায়গায় খেলুন"
+connection_ended = "সংযোগ শেষ হয়েছে"
+pin_required = "PIN দরকার"
+
+[startup]
+capture_failed = "ক্যাপচার কার্ড খোলা যায়নি: {error}"
+capture_unsupported = "ক্যাপচার কার্ড ভিউয়ার এখনো Linux-এ পাওয়া যায় না।"
+settings_open_failed = "settings.ini খোলা যায়নি: {error}"
+settings_save_failed = "settings.ini সেভ করা যায়নি: {error}"
+pswrap_imported = "PS-WRAP থেকে ইমপোর্ট করা হয়েছে:\n\n• কনসোল: {consoles}\n• সেটিংস: {settings}\n• PSN সেশন: {psn}"
+none = "কিছুই না"
+yes = "হ্যাঁ"
+no = "না"

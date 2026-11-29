@@ -1,0 +1,22 @@
+# Axolot — Bahasa Indonesia (id). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Info & memulai"
+subtitle = "Semua yang Anda perlukan untuk stream pertama"
+welcome_title = "Sambutan & mode portabel"
+welcome_desc = "Axolot menyimpan semuanya (pengaturan, konsol terdaftar, log) dalam satu folder: di samping aplikasi dalam mode portabel, atau di folder pengguna Anda."
+mode = "Mode"
+portable = "Portabel"
+user_dir = "Folder pengguna"
+data_folder = "Folder data"
+psn_title = "Hubungkan PSN"
+psn_desc = "Masuk dengan akun PSN Anda untuk memakai Remote Play lewat internet (sekaligus mendapatkan ID akun PSN untuk pendaftaran)."
+psn_button = "Mulai masuk PSN"
+regist_desc = "Aktifkan Remote Play di konsol, tampilkan PIN 8 digit, lalu ikuti wizard. Selesai."
+get_started = "Mulai"
+about = "Tentang"
+version = "Versi"
+log_dir = "Folder log"
+credits = "Hanya Windows · Axolot adalah fork dari chiaki-rust, port Rust dari chiaki-ng · AGPL-3.0 dengan pengecualian OpenSSL"
+credits_linux = "Linux · Axolot adalah fork dari chiaki-rust, port Rust dari chiaki-ng · AGPL-3.0 dengan pengecualian OpenSSL"
+free_notice = "Aplikasi ini gratis dan open source. Unduh hanya dari halaman resminya ({url}); jika Anda membayar untuk mendapatkannya, Anda telah ditipu."

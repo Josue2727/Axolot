@@ -1,0 +1,108 @@
+# Axolot — বাংলা (bn). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "কন্ট্রোল সেট করুন…"
+abrir_desc = "কন্ট্রোলার বা কিবোর্ডের প্রতিটি বোতাম, স্টিক আর ট্রিগার ঠিক করুন, লাইভ ভিউ আর প্রোফাইলসহ"
+abrir_boton = "খুলুন"
+titulo = "কন্ট্রোল সেট করুন"
+subtitulo = "ছবির কোনো অংশে ক্লিক করুন বা একটি সারি বেছে নিন, তারপর যা ব্যবহার করতে চান তা চাপুন। পরিবর্তন সঙ্গে সঙ্গে সেভ হয়।"
+cerrar = "বন্ধ করুন"
+dispositivo = "ডিভাইস"
+teclado = "কিবোর্ড"
+mando_sin_nombre = "কন্ট্রোলার"
+sin_mandos = "কোনো কন্ট্রোলার যুক্ত নেই। সেট করতে একটি যুক্ত করুন।"
+desconectado = "কন্ট্রোলার বিচ্ছিন্ন হয়েছে: এখন কিবোর্ড দেখানো হচ্ছে।"
+esperando = "অপেক্ষা…"
+sin_asignar = "ঠিক করা নেই"
+cancelar = "বাতিল"
+error_guardar = "ম্যাপিং সেভ করা যায়নি।"
+restablecer_pregunta = "এই ডিভাইসের ফ্যাক্টরি ম্যাপিংয়ে ফিরবেন?"
+restablecido = "ফ্যাক্টরি ম্যাপিং"
+restablecer_mandos_desc = "সব কন্ট্রোলারের কাস্টম ম্যাপিং সরায় (কিবোর্ড যেমন আছে তেমন থাকে)"
+restablecer_mandos_hecho = "কন্ট্রোলার ম্যাপিং রিসেট হয়েছে"
+segundo_plano_desc = "উইন্ডো অন্য উইন্ডোর পিছনে থাকলেও কন্ট্রোলার কনসোলে পাঠাতে থাকে"
+por_posicion_desc = "সামনের বোতামগুলো তাদের অবস্থান অনুযায়ী চলে (নিচেরটি = ✕), গায়ে ছাপা অক্ষর অনুযায়ী নয়। শুধু যেসব কন্ট্রোলারে A ডান দিকে, সেগুলোতে প্রযোজ্য"
+vibrar = "ভাইব্রেশন পরীক্ষা"
+vibrando = "ভাইব্রেট হচ্ছে…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "প্রোফাইল"
+ninguno = "কোনো প্রোফাইল নেই"
+nuevo = "নতুন"
+guardar = "সেভ করুন"
+borrar = "মুছুন"
+restablecer = "রিসেট"
+modificado = "প্রোফাইলে সেভ না করা পরিবর্তন আছে"
+sugerido = "প্রোফাইল"
+nombre_titulo = "প্রোফাইলের নাম"
+nombre_ayuda = "একটি নাম লিখে Enter চাপুন। কন্ট্রোলারে ✕ প্রস্তাবিত নাম দিয়ে সেভ করে।"
+error_vacio = "একটি নাম লিখুন।"
+error_largo = "নামটি খুব বড় (সর্বোচ্চ {n} অক্ষর)।"
+error_caracteres = "নামে লাইন ব্রেক বা কন্ট্রোল অক্ষর থাকতে পারবে না।"
+error_repetido = "এই নামে একটি প্রোফাইল আগে থেকেই আছে।"
+guardado = "প্রোফাইল সেভ হয়েছে"
+creado = "প্রোফাইল “{nombre}” তৈরি হয়েছে"
+borrado = "প্রোফাইল মুছে ফেলা হয়েছে"
+cargado = "প্রোফাইল “{nombre}” লোড হয়েছে"
+borrar_pregunta = "প্রোফাইল “{nombre}” মুছবেন? বর্তমান ম্যাপিং যেমন আছে তেমনই থাকবে।"
+
+[asignacion.grupo]
+botones = "বোতাম"
+cruceta = "ডি-প্যাড"
+palancas = "স্টিক"
+gatillos = "ট্রিগার আর বাম্পার"
+sistema = "সিস্টেম"
+
+[asignacion.fuente]
+izq_arriba = "বাঁ স্টিক ↑"
+izq_abajo = "বাঁ স্টিক ↓"
+izq_izquierda = "বাঁ স্টিক ←"
+izq_derecha = "বাঁ স্টিক →"
+der_arriba = "ডান স্টিক ↑"
+der_abajo = "ডান স্টিক ↓"
+der_izquierda = "ডান স্টিক ←"
+der_derecha = "ডান স্টিক →"
+
+[asignacion.captura]
+titulo = "ঠিক করুন: {destino}"
+mando = "কন্ট্রোলারে একটি বোতাম চাপুন বা একটি স্টিক বা ট্রিগার নাড়ান।"
+teclado = "একটি কি চাপুন।"
+palanca = "এখানে যে স্টিক ব্যবহার করতে চান সেটি নাড়ান।"
+soltar = "{entrada} ঠিক করতে ছেড়ে দিন।"
+cuenta = "{n} সে."
+cancelar_teclado = "Esc বা বাইরে ক্লিক: বাতিল।"
+cancelar_mando = "কন্ট্রোলারে যা চাপবেন সেটিই ঠিক হবে। বাতিল করতে: Esc, বাইরে ক্লিক, বা সময় শেষ হওয়া পর্যন্ত অপেক্ষা।"
+nada = "কিছু আসেনি: কিছুই বদলায়নি।"
+
+[asignacion.conflicto]
+titulo = "{entrada} আগে থেকেই ব্যবহৃত"
+texto = "{otros} এখন এটি ব্যবহার করছে। এটি {destino}-এর জন্য ব্যবহার করবেন?"
+intercambiar = "অদলবদল"
+intercambiar_ayuda = "অদলবদল: {otros} পাবে {entrada}।"
+mover = "শুধু এখানে ব্যবহার করুন"
+mover_ayuda = "শুধু এখানে ব্যবহার করুন: {otros} ঠিক করা ছাড়া থাকবে।"
+
+[asignacion.palancas]
+titulo = "স্টিক"
+izquierda = "বাঁ স্টিক"
+derecha = "ডান স্টিক"
+zona = "ডেড জোন"
+zona_general = "সাধারণ ({n} %)"
+porcentaje = "{n} %"
+recorrido = "পরিসর"
+invertir = "উপর-নিচ উল্টে দিন"
+ayuda = "ডেড জোন: কেন্দ্রের চারপাশে যা উপেক্ষা করা হয়। পরিসর: 100 %-এর কমে সর্বোচ্চ তাড়াতাড়ি আসে; বেশিতে নরম হয়। Enter স্বাভাবিক মানে ফেরায়।"
+
+[asignacion.vivo]
+teclado = "প্রতিটি কি যা দেয়, চাপলে তা জ্বলে ওঠে।"
+leyenda = "আপনি যা চাপেন তা জ্বলে ওঠে। স্টিকে: ধূসর হলো অবস্থান, রঙিন হলো কনসোল যা পায়, চিহ্নিত অংশটি ডেড জোন।"
+
+[asignacion.ayuda]
+teclado = "কিবোর্ড: ↑ ↓ বা Tab দিয়ে সরান · Enter ঠিক করে · Del সরায় · Esc বেরোয়"
+mando = "কন্ট্রোলার: ডি-প্যাড দিয়ে সরান · ✕ ঠিক করে · বেরোতে ○ চেপে ধরুন"
+raton = "মাউস: ক্লিক ঠিক করে · ডান-ক্লিক সরায়"

@@ -1,0 +1,51 @@
+# Axolot — русский (ru). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Отмена"
+ok = "ОК"
+select = "Выбрать"
+
+[common.status]
+ready = "Готова"
+standby = "Режим покоя"
+offline = "Не в сети"
+unregistered = "Не зарегистрирована"
+
+[nav]
+home = "Главная"
+consoles = "Консоли"
+settings = "Настройки"
+about = "О программе"
+
+[theme]
+vice = "Vice (закат)"
+azulejo = "Azulejo (синяя)"
+xochimilco = "Xochimilco (нефрит)"
+neon = "Неон (фиолетовая)"
+grafito = "Графит (оранжевая)"
+azul_clasico = "Классическая синяя"
+verde_consola = "Консольная зеленая"
+rojo_portatil = "Портативная красная"
+retro = "Ретро 8 бит"
+ciudad = "Ночной город"
+nordico = "Северное царство"
+espartano = "Спартанская"
+velocidad = "Скорость"
+dorado = "Золотые земли"
+espiritu = "Дух леса"
+
+[app]
+tagline = "Клиент PS Remote Play"
+play_anywhere = "Играйте где угодно"
+connection_ended = "Соединение завершено"
+pin_required = "Нужен PIN-код"
+
+[startup]
+capture_failed = "Не удалось открыть карту захвата: {error}"
+capture_unsupported = "Окно просмотра карты захвата пока недоступно в Linux."
+settings_open_failed = "Не удалось открыть settings.ini: {error}"
+settings_save_failed = "Не удалось сохранить settings.ini: {error}"
+pswrap_imported = "Импортировано из PS-WRAP:\n\n• Консоли: {consoles}\n• Настройки: {settings}\n• Сеанс PSN: {psn}"
+none = "нет"
+yes = "да"
+no = "нет"

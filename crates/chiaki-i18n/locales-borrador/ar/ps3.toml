@@ -1,0 +1,16 @@
+# Axolot — العربية (ar). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+# PS3 has no Arabic menus: menu names stay in English, as the console shows them.
+
+[ps3]
+nota = "عبر بطاقة الالتقاط، بكابل مكوّنات (Component) أو AV"
+paso_conexion = "التوصيل"
+conexion_titulo = "صِل جهاز PS3 ببطاقة الالتقاط"
+paso1 = "استخدم كابل المكوّنات (أخضر وأزرق وأحمر) أو كابل AV (أصفر). تحتاج إلى بطاقة التقاط فيها هذا المدخل."
+paso2 = "يمر الصوت عبر القابسين الأبيض والأحمر: صِلهما بمدخل الصوت في بطاقة الالتقاط."
+paso3 = "افصل كابل HDMI عن جهاز PS3. إن بقي موصولًا فقد لا يرسل الجهاز صورة عبر الكابلات الأخرى."
+paso4 = "على جهاز PS3، انتقل إلى ‎Settings › Display Settings › Video Output Settings‏، واختر «Component / D-Terminal» وحدّد 720p و1080i (مع كابل AV اختر «Composite / S Video»)."
+calidad = "عبر المكوّنات تحصل على 720p أو 1080i؛ وعبر كابل AV على الدقة القياسية."
+hdmi_titulo = "وماذا عن HDMI؟"
+hdmi = "عبر HDMI يحمي جهاز PS3 الصورة دائمًا بـ HDCP، لذا لا تستطيع بطاقات الالتقاط عرضها. عبر المكوّنات أو AV تصل بلا هذه الحماية."
+sin_imagen = "لا توجد صورة بعد تغيير المخرج؟ أطفئ جهاز PS3، ثم شغّله مع إبقاء زر التشغيل مضغوطًا نحو خمس ثوانٍ: يعود إلى الدقة القياسية."
+linea = "عبر بطاقة الالتقاط، مع المقاطع والبث المباشر"

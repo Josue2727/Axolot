@@ -1,0 +1,108 @@
+# Axolot — Bahasa Indonesia (id). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Atur kontrol…"
+abrir_desc = "Tetapkan setiap tombol, stik, dan pemicu pengontrol atau keyboard, dengan tampilan langsung dan profil"
+abrir_boton = "Buka"
+titulo = "Atur kontrol"
+subtitulo = "Klik bagian gambar atau pilih baris, lalu tekan yang ingin Anda pakai. Perubahan langsung tersimpan."
+cerrar = "Tutup"
+dispositivo = "Perangkat"
+teclado = "Keyboard"
+mando_sin_nombre = "Pengontrol"
+sin_mandos = "Tidak ada pengontrol yang tersambung. Sambungkan satu untuk mengaturnya."
+desconectado = "Pengontrol terputus: sekarang menampilkan keyboard."
+esperando = "Menunggu…"
+sin_asignar = "Belum ditetapkan"
+cancelar = "Batal"
+error_guardar = "Tidak dapat menyimpan pemetaan."
+restablecer_pregunta = "Kembali ke pemetaan pabrik untuk perangkat ini?"
+restablecido = "Pemetaan pabrik"
+restablecer_mandos_desc = "Menghapus pemetaan kustom semua pengontrol (keyboard tetap seperti semula)"
+restablecer_mandos_hecho = "Pemetaan pengontrol direset"
+segundo_plano_desc = "Tetap mengirim pengontrol ke konsol meski jendela ada di belakang jendela lain"
+por_posicion_desc = "Tombol depan mengikuti posisinya (bawah = ✕), bukan huruf yang tercetak. Hanya berpengaruh pada pengontrol dengan A di kanan"
+vibrar = "Uji getaran"
+vibrando = "Bergetar…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profil"
+ninguno = "Tanpa profil"
+nuevo = "Baru"
+guardar = "Simpan"
+borrar = "Hapus"
+restablecer = "Reset"
+modificado = "Profil punya perubahan yang belum disimpan"
+sugerido = "Profil"
+nombre_titulo = "Nama profil"
+nombre_ayuda = "Ketik nama lalu tekan Enter. Dengan pengontrol, ✕ menyimpannya dengan nama yang disarankan."
+error_vacio = "Ketik nama."
+error_largo = "Nama terlalu panjang (maksimal {n} karakter)."
+error_caracteres = "Nama tidak boleh berisi baris baru atau karakter kontrol."
+error_repetido = "Sudah ada profil dengan nama itu."
+guardado = "Profil disimpan"
+creado = "Profil “{nombre}” dibuat"
+borrado = "Profil dihapus"
+cargado = "Profil “{nombre}” dimuat"
+borrar_pregunta = "Hapus profil “{nombre}”? Pemetaan saat ini tetap seperti semula."
+
+[asignacion.grupo]
+botones = "Tombol"
+cruceta = "D-pad"
+palancas = "Stik"
+gatillos = "Pemicu dan bumper"
+sistema = "Sistem"
+
+[asignacion.fuente]
+izq_arriba = "Stik kiri ↑"
+izq_abajo = "Stik kiri ↓"
+izq_izquierda = "Stik kiri ←"
+izq_derecha = "Stik kiri →"
+der_arriba = "Stik kanan ↑"
+der_abajo = "Stik kanan ↓"
+der_izquierda = "Stik kanan ←"
+der_derecha = "Stik kanan →"
+
+[asignacion.captura]
+titulo = "Tetapkan: {destino}"
+mando = "Tekan tombol atau gerakkan stik atau pemicu pada pengontrol."
+teclado = "Tekan tombol keyboard."
+palanca = "Gerakkan stik yang ingin Anda pakai di sini."
+soltar = "Lepaskan untuk menetapkan {entrada}."
+cuenta = "{n} dtk"
+cancelar_teclado = "Esc atau klik di luar: batal."
+cancelar_mando = "Apa pun yang Anda tekan di pengontrol akan ditetapkan. Untuk batal: Esc, klik di luar, atau tunggu waktunya habis."
+nada = "Tidak ada yang masuk: tidak ada yang berubah."
+
+[asignacion.conflicto]
+titulo = "{entrada} sudah dipakai"
+texto = "{otros} sedang memakainya. Pakai untuk {destino}?"
+intercambiar = "Tukar"
+intercambiar_ayuda = "Tukar: {otros} mendapat {entrada}."
+mover = "Pakai hanya di sini"
+mover_ayuda = "Pakai hanya di sini: {otros} jadi tanpa penetapan."
+
+[asignacion.palancas]
+titulo = "Stik"
+izquierda = "Stik kiri"
+derecha = "Stik kanan"
+zona = "Zona mati"
+zona_general = "umum ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Jangkauan"
+invertir = "Balik atas dan bawah"
+ayuda = "Zona mati: yang diabaikan di sekitar tengah. Jangkauan: di bawah 100 % nilai maksimum datang lebih cepat; di atasnya lebih halus. Enter kembali ke nilai biasa."
+
+[asignacion.vivo]
+teclado = "Fungsi setiap tombol menyala saat Anda menekannya."
+leyenda = "Yang Anda tekan akan menyala. Pada stik: abu-abu adalah posisinya, berwarna adalah yang diterima konsol, area bertanda adalah zona mati."
+
+[asignacion.ayuda]
+teclado = "Keyboard: ↑ ↓ atau Tab untuk berpindah · Enter menetapkan · Del menghapus · Esc keluar"
+mando = "Pengontrol: D-pad untuk berpindah · ✕ menetapkan · tahan ○ untuk keluar"
+raton = "Mouse: klik menetapkan · klik kanan menghapus"

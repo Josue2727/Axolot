@@ -1,0 +1,17 @@
+# Axolot — العربية (ar). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "الدقة الفائقة من Intel"
+intel_vsr_desc = "عندما تكون النافذة أكبر من البث، يكبّره برنامج تشغيل Intel بالدقة الفائقة بدل مجرد مطّه. في الرسوميات المدمجة لا يعمل إلا مع فيديو حتى 960×540: اختر 540p أو 360p في الإعدادات › البث (مفيد مع Wi-Fi بطيء). يكلّف أقل من 0.2 ms لكل إطار. يتطلب Intel Arc أو رسوميات Intel Xe المدمجة؛ يُطبَّق من البث التالي"
+intel_status_ready = "الحالة: جاهز؛ على بطاقة الرسوميات هذه يعمل مع فيديو حتى {tam}."
+intel_status_nada = "الحالة: يقبل برنامج تشغيل Intel الدقة الفائقة، لكنه لم يغيّر الصورة في أي حجم فيديو (1080p أو 720p أو 540p أو 360p)."
+intel_status_no_intel = "الحالة: يستخدم Axolot ‏{gpu}، وهو ليس من Intel، لذا فالدقة الفائقة من Intel غير متاحة."
+
+[stream.menu]
+intel_vsr = "الدقة الفائقة من Intel"
+intel_vsr_on = "الدقة الفائقة من Intel مفعّلة: مع فيديو حتى {tam} يكبّره برنامج تشغيل Intel إلى حجم النافذة. F7 للإيقاف"
+intel_vsr_off = "الدقة الفائقة من Intel متوقفة (F7)"
+intel_no_disponible = "الدقة الفائقة من Intel غير متاحة على بطاقة الرسوميات هذه"
+
+[capture.rtx]
+intel_hasta = "حتى {tam} فقط"
