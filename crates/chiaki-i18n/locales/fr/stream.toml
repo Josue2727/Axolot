@@ -143,3 +143,6 @@ err_remote_off = "Les fonctionnalités à distance sont désactivées sur la Xbo
 err_power = "La Xbox n'a pas accepté la commande d'alimentation ({codigo})"
 turned_off = "La Xbox a été éteinte"
 turn_off_failed = "Impossible d'éteindre la Xbox : {error}"
+sleep_requested = "Le mode repos a été demandé à la Xbox. Vous serez prévenu une fois qu'elle sera éteinte"
+still_on = "La Xbox a reçu l'ordre de mise en mode repos mais reste allumée : la Xbox One ignore parfois le mode repos à distance. Éteignez-la avec la manette"
+retrying = "La Xbox venait de s'allumer et n'était pas encore prête. Nouvel essai ; cela peut prendre un peu plus de temps"

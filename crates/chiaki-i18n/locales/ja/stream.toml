@@ -143,3 +143,6 @@ err_remote_off = "Xboxのリモート機能がオフになっています。設�
 err_power = "Xboxが電源コマンドを受け付けませんでした（{codigo}）"
 turned_off = "Xboxの電源を切りました"
 turn_off_failed = "Xboxの電源を切れませんでした：{error}"
+sleep_requested = "Xboxにレストモードを要求しました。電源が切れたらお知らせします"
+still_on = "Xboxはレストモードの命令を受け取りましたが、まだ電源が入っています。Xbox Oneはリモートからのレストモードを無視することがあります。コントローラーで電源を切ってください"
+retrying = "Xboxは起動した直後で、まだ準備ができていませんでした。もう一度試しています。少し時間がかかることがあります"

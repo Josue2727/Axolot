@@ -30,6 +30,10 @@ const SONDEO: Duration = Duration::from_secs(3);
 /// servidor guarda el último estado (pasa con «Ahorro de energía», al apagarla manteniendo el
 /// botón o al desenchufarla).
 const ENTREGA_EN_REPOSO: Duration = Duration::from_secs(30);
+/// Lo que puede tardar en dormirse después de `TurnOff`: una Xbox One S tardó 60–80 s.
+const ESPERA_REPOSO: Duration = Duration::from_secs(90);
+/// Cada cuánto preguntar si ya se durmió.
+const SONDEO_REPOSO: Duration = Duration::from_secs(5);
 
 /// Autorización para `xccs` (`XBL3.0 x=<uhs>;<token>`). `Debug` no la muestra.
 #[derive(Clone)]
@@ -294,6 +298,61 @@ fn encender_en(
     }
 }
 
+/// Después de [`Orden::Apagar`]: espera a que la lista de Remote Play la dé en suspensión o
+/// apagada (hasta 90 s). `Ok(false)` si sigue encendida: una Xbox One S aceptó la orden
+/// («Succeeded») y casi nunca se durmió (1 de 8 veces; sobre todo después de un stream).
+pub fn esperar_reposo(
+    stream: &TokenStream,
+    consola: &str,
+    parar: &dyn Fn() -> bool,
+) -> Result<bool> {
+    esperar_reposo_con(stream, consola, (ESPERA_REPOSO, SONDEO_REPOSO), parar)
+}
+
+fn esperar_reposo_con(
+    stream: &TokenStream,
+    consola: &str,
+    (plazo, cada): (Duration, Duration),
+    parar: &dyn Fn() -> bool,
+) -> Result<bool> {
+    let inicio = Instant::now();
+    let mut anterior: Option<Encendido> = None;
+    loop {
+        if !dormir(cada, parar) {
+            return Err(Error::Cancelado);
+        }
+        match api::consolas(stream) {
+            Ok(lista) => {
+                let estado = lista
+                    .into_iter()
+                    .find(|c| c.id == consola)
+                    .map(|c| c.estado);
+                if estado != anterior {
+                    tracing::info!(
+                        "xbox: console state {} after {} ms (waiting for it to sleep)",
+                        estado.as_ref().map_or("not listed", Encendido::nombre),
+                        inicio.elapsed().as_millis()
+                    );
+                    anterior = estado.clone();
+                }
+                if matches!(estado, Some(Encendido::Reposo | Encendido::Apagada)) {
+                    return Ok(true);
+                }
+            }
+            Err(Error::Vencido) => return Err(Error::Vencido),
+            Err(e) => tracing::warn!("xbox: console list while turning off failed: {e}"),
+        }
+        if inicio.elapsed() >= plazo {
+            tracing::warn!(
+                "xbox: the console is still {} {} s after the sleep command: it ignored it",
+                anterior.as_ref().map_or("not listed", Encendido::nombre),
+                plazo.as_secs()
+            );
+            return Ok(false);
+        }
+    }
+}
+
 /// Espera `tiempo` de a poco; `false` si piden parar mientras tanto.
 fn dormir(tiempo: Duration, parar: &dyn Fn() -> bool) -> bool {
     let fin = Instant::now() + tiempo;
@@ -513,6 +572,62 @@ mod pruebas {
             EstadoOrden::Fallo("XboxNotPaired".into())
         );
         assert!(leer_estado(r#"{"opStatusList":[]}"#).is_err());
+    }
+
+    /// La lista de Remote Play: la consola sale encendida los primeros `vueltas` pedidos y
+    /// después `luego`.
+    fn durmiendo(vueltas: usize, luego: &'static str) -> (Servidor, Arc<Mutex<usize>>) {
+        let listas = Arc::new(Mutex::new(0));
+        let contador = Arc::clone(&listas);
+        let servidor = Servidor::nuevo(move |p: &Pedido| match p.ruta.as_str() {
+            "/v6/servers/home" => {
+                let mut n = contador.lock().unwrap();
+                *n += 1;
+                (200, lista(if *n > vueltas { luego } else { "On" }))
+            }
+            _ => (404, String::new()),
+        });
+        (servidor, listas)
+    }
+
+    const REPOSO_RAPIDO: (Duration, Duration) =
+        (Duration::from_millis(300), Duration::from_millis(10));
+
+    #[test]
+    fn sabe_si_la_consola_se_durmio_de_verdad() {
+        for luego in ["ConnectedStandby", "Off"] {
+            let (servidor, listas) = durmiendo(2, luego);
+            let s = stream(&servidor);
+            let durmio = esperar_reposo_con(
+                &s,
+                "F4000000000000A1",
+                (Duration::from_secs(5), Duration::ZERO),
+                &|| false,
+            );
+            assert!(durmio.unwrap(), "{luego}");
+            assert_eq!(
+                *listas.lock().unwrap(),
+                3,
+                "deja de preguntar en cuanto se duerme"
+            );
+        }
+    }
+
+    #[test]
+    fn si_la_consola_ignora_el_reposo_lo_dice_a_tiempo() {
+        let (servidor, _) = durmiendo(usize::MAX, "On");
+        let s = stream(&servidor);
+        let t = Instant::now();
+        let durmio = esperar_reposo_con(&s, "F4000000000000A1", REPOSO_RAPIDO, &|| false);
+        assert!(!durmio.unwrap());
+        assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
+        // Sin la consola en la lista tampoco se da por dormida.
+        let (servidor, _) = durmiendo(0, "On");
+        let s = stream(&servidor);
+        assert!(!esperar_reposo_con(&s, "OTRA", REPOSO_RAPIDO, &|| false).unwrap());
+        // Y se puede cortar.
+        let e = esperar_reposo_con(&s, "F4000000000000A1", REPOSO_RAPIDO, &|| true).unwrap_err();
+        assert!(matches!(e, Error::Cancelado), "{e:?}");
     }
 
     /// Un servidor que hace de `xccs` y de la lista de Remote Play: la consola aparece

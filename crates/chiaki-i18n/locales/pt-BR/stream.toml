@@ -143,3 +143,6 @@ err_remote_off = "O Xbox está com os recursos remotos desativados. Ative-os em 
 err_power = "O Xbox não aceitou o comando de energia ({codigo})"
 turned_off = "O Xbox foi desligado"
 turn_off_failed = "Não foi possível desligar o Xbox: {error}"
+sleep_requested = "O repouso foi pedido ao Xbox. Você será avisado quando ele desligar"
+still_on = "O Xbox recebeu o comando de repouso, mas continua ligado: às vezes o Xbox One ignora o repouso remoto. Desligue-o pelo controle"
+retrying = "O Xbox acabou de ligar e ainda não estava pronto. Tentando de novo; pode demorar um pouco mais"

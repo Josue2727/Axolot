@@ -143,3 +143,6 @@ err_remote_off = "The Xbox has remote features turned off. Turn them on at Setti
 err_power = "The Xbox didn't accept the power command ({codigo})"
 turned_off = "The Xbox was turned off"
 turn_off_failed = "Couldn't turn off the Xbox: {error}"
+sleep_requested = "Rest mode was requested on the Xbox. You'll get a notice once it's off"
+still_on = "The Xbox got the rest mode command but is still on: the Xbox One sometimes ignores remote rest mode. Turn it off with the controller"
+retrying = "The Xbox had just turned on and wasn't ready yet. Trying again; it may take a bit longer"
