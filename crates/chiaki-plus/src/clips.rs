@@ -352,8 +352,26 @@ pub fn juego() -> Option<String> {
     JUEGO.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-/// Un nombre de juego que sirve como nombre de archivo en Windows.
+/// Extra: el nombre de los clips sin juego: la consola («PS5», «Xbox»…). Lo pone el visor de
+/// la capturadora según la consola que llega por ella, y Remote Play según la consola.
+static CONSOLA: Mutex<&str> = Mutex::new("PS5");
+
+/// Anota la consola para los clips sin juego.
+pub fn poner_consola(nombre: &'static str) {
+    *CONSOLA.lock().unwrap_or_else(|e| e.into_inner()) = nombre;
+}
+
+fn consola() -> &'static str {
+    *CONSOLA.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Un nombre de juego que sirve como nombre de archivo en Windows (sin juego, la consola).
 pub fn limpiar_nombre(juego: &str) -> String {
+    limpiar_con(juego, consola())
+}
+
+/// Como [`limpiar_nombre`], con `respaldo` si no queda nada del juego.
+fn limpiar_con(juego: &str, respaldo: &str) -> String {
     let limpio: String = juego
         .chars()
         .map(|c| match c {
@@ -366,13 +384,13 @@ pub fn limpiar_nombre(juego: &str) -> String {
     let limpio: String = limpio.chars().take(80).collect();
     let limpio = limpio.trim_end_matches(['.', ' ']).to_owned();
     if limpio.is_empty() {
-        "PS5".to_owned()
+        respaldo.to_owned()
     } else {
         limpio
     }
 }
 
-/// `Juego 2026-11-27 18-30-05.ext` (o `PS5 …` sin juego).
+/// `Juego 2026-11-27 18-30-05.ext` (o `PS5 …` sin juego: la consola, ver [`poner_consola`]).
 pub fn nombre_con(juego: Option<&str>, f: (u16, u16, u16, u16, u16, u16), ext: &str) -> String {
     let (anio, mes, dia, h, m, s) = f;
     let juego = limpiar_nombre(juego.unwrap_or(""));
@@ -665,6 +683,9 @@ mod tests {
         assert_eq!(limpiar_nombre("  ...  "), "PS5");
         assert_eq!(limpiar_nombre("Juego."), "Juego");
         assert_eq!(limpiar_nombre(&"x".repeat(200)).len(), 80);
+        // Extra: sin juego, la consola que llega por la capturadora.
+        assert_eq!(limpiar_con("", "Xbox"), "Xbox");
+        assert_eq!(limpiar_con(" Astro Bot ", "Xbox"), "Astro Bot");
     }
 
     #[test]

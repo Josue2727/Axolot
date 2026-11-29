@@ -41,6 +41,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, w};
 
 use super::capa::{Capa, Contenido};
+use super::consola::{self, Consola, Fuente};
 use super::formato::{self, COLORES};
 use super::interpolar::{Fluidez, Temporizador};
 use super::mando::Mando;
@@ -574,13 +575,15 @@ fn esconder_cursor_si_toca(hwnd: HWND) {
     }
 }
 
-/// Qué aviso mostrar según el estado de la captura.
+/// Qué aviso mostrar según el estado de la captura. Extra: `fuente`, la consola que llega por
+/// la capturadora (su nombre y su consejo de HDCP o del cable).
 fn aviso_de_estado(
     estado: &EstadoVideo,
     ultimo: Option<Instant>,
     desde_captura: Instant,
     negro_desde: Option<Instant>,
     ahora: Instant,
+    fuente: Fuente,
 ) -> Option<Aviso> {
     let centro = |t: String| {
         Some(Aviso {
@@ -596,10 +599,10 @@ fn aviso_de_estado(
         EstadoVideo::Capturando { modo, .. } => {
             let referencia = ultimo.unwrap_or(desde_captura).max(desde_captura);
             if ahora.duration_since(referencia) >= SIN_SENAL {
-                centro(t!("capture.senal.sin_senal").into())
+                centro(consola::sin_senal(fuente))
             } else if negro_desde.is_some_and(|t| ahora.duration_since(t) >= NEGRO_HDCP) {
                 Some(Aviso {
-                    texto: t!("capture.senal.hdcp").into(),
+                    texto: consola::hdcp(fuente).into(),
                     centrado: false,
                 })
             } else if ahora.duration_since(desde_captura) < CONSEJO_USB {
@@ -773,10 +776,12 @@ struct TextosGpu {
 }
 
 /// Lo que muestra el menú rápido.
+#[allow(clippy::too_many_arguments)]
 fn datos_menu(
     grabar: Option<&Grabacion>,
     streamer: bool,
     mando: Option<&Mando>,
+    remote_play: bool,
     cfg: &Config,
     completa: bool,
     confirmar_directo: bool,
@@ -793,6 +798,7 @@ fn datos_menu(
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
         streamer,
         mando: mando.map_or(EstadoMando::Apagado, Mando::estado),
+        remote_play,
         colores: formato::nombre_color(m, r).to_string(),
         nitidez: chiaki_i18n::t(NITIDEZ[usize::from(cfg.nitidez)].0).to_owned(),
         fluidez: gpu.fluidez,
@@ -817,7 +823,8 @@ struct Medidas<'a> {
     capturados: u64,
     modo: Option<&'a str>,
     grabacion: Option<String>,
-    mando: EstadoMando,
+    /// Extra: `None` si la consola no tiene Remote Play (no hay línea del control).
+    mando: Option<EstadoMando>,
 }
 
 /// `1:02:03`.
@@ -866,16 +873,18 @@ fn texto_stats(m: &Medidas) -> String {
     if let Some(g) = &m.grabacion {
         l.push(g.clone());
     }
-    l.push(t!(
-        "capture.stats.mando",
-        estado = match m.mando {
-            EstadoMando::Apagado => t!("capture.stats.mando_apagado"),
-            EstadoMando::Esperando => t!("capture.stats.mando_esperando"),
-            EstadoMando::Conectando => t!("capture.stats.mando_conectando"),
-            EstadoMando::Conectado => t!("capture.stats.mando_conectado"),
-            EstadoMando::Pausado => t!("capture.stats.mando_pausado"),
-        }
-    ));
+    if let Some(mando) = m.mando {
+        l.push(t!(
+            "capture.stats.mando",
+            estado = match mando {
+                EstadoMando::Apagado => t!("capture.stats.mando_apagado"),
+                EstadoMando::Esperando => t!("capture.stats.mando_esperando"),
+                EstadoMando::Conectando => t!("capture.stats.mando_conectando"),
+                EstadoMando::Conectado => t!("capture.stats.mando_conectado"),
+                EstadoMando::Pausado => t!("capture.stats.mando_pausado"),
+            }
+        ));
+    }
     l.join("\n")
 }
 
@@ -981,6 +990,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     // Grabación de la partida + clips (F9) + versión TikTok: lo mismo que en Remote Play,
     // con su escena de OBS («07 PS5 capturadora (chiaki)», captura esta ventana).
     let ajustes = chiaki_settings::Settings::open(None).ok();
+    // Extra: qué consola llega por la capturadora (se confirma al abrirla): nombre en los
+    // avisos, consejos, carpeta de las capturas, nombre de los clips y control por Remote Play.
+    let mut detras = Consola::de_ajustes(ajustes.as_ref(), op.dispositivo.as_deref());
+    chiaki_plus::clips::poner_consola(detras.fuente.etiqueta_archivos());
     let grabar: Option<&'static Grabacion> = (!op.prueba || op.con_obs).then(|| {
         let config = ajustes
             .as_ref()
@@ -1013,10 +1026,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let mut confirmar_directo: Option<Instant> = None;
     // Mando del PC (8BitDo, Xbox…): maneja el menú y, al pulsar un botón, se conecta a la PS5
     // por Remote Play sin vídeo.
-    let mando = if op.prueba {
+    let mut mando = if op.prueba {
         None
     } else {
-        Some(Mando::iniciar())
+        Some(Mando::iniciar(detras.fuente.remote_play()))
     };
     // Extra: y el teclado, si está activado, con las teclas de Remote Play.
     let mut teclado = match (&mando, &ajustes) {
@@ -1109,6 +1122,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 grabar,
                 streamer,
                 mando.as_ref(),
+                detras.fuente.remote_play(),
                 &cfg,
                 completa,
                 confirmando,
@@ -1377,15 +1391,16 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         })
                     };
                     match copia {
-                        None => toast = Some(t!("capture.aviso.sin_imagen").to_owned()),
+                        None => toast = Some(consola::sin_imagen(detras.fuente)),
                         Some(copia) => {
                             let (m, r) = COLORES[cfg.color];
                             let mat = formato::yuv_a_rgb(m, r);
                             let tx = fotos_tx.clone();
                             let ventana = hwnd.0 as isize;
                             let formato = opciones.formato;
+                            let etiqueta = detras.fuente.etiqueta_archivos();
                             std::thread::spawn(move || {
-                                let _ = tx.send(foto::hacer(copia, mat, ventana, formato));
+                                let _ = tx.send(foto::hacer(copia, mat, ventana, formato, etiqueta));
                             });
                         }
                     }
@@ -1527,6 +1542,20 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             }
         }
         let estado = bloquear(&c.estado).clone();
+        // Extra: la capturadora que se abrió de verdad dice qué consola es.
+        if let EstadoVideo::Abriendo(nombre) | EstadoVideo::Capturando { nombre, .. } = &estado {
+            let rp = detras.fuente.remote_play();
+            if detras.abierta(nombre) {
+                chiaki_plus::clips::poner_consola(detras.fuente.etiqueta_archivos());
+                // Con o sin Remote Play cambia el mando (y el teclado, que va por ahí).
+                if mando.is_some() && rp != detras.fuente.remote_play() {
+                    mando = Some(Mando::iniciar(detras.fuente.remote_play()));
+                    if !detras.fuente.remote_play() {
+                        teclado = None;
+                    }
+                }
+            }
+        }
         if estado != estado_previo {
             if let Some(fl) = fluidez.as_mut() {
                 fl.reiniciar();
@@ -1562,7 +1591,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         // Las capturas se piden a propósito: su aviso sale también en modo limpio.
         for r in fotos_rx.try_iter() {
             let texto = match r {
-                Ok(h) if h.copiada => t!("capture.aviso.captura_copiada").to_owned(),
+                Ok(h) if h.copiada => consola::captura_copiada(detras.fuente),
                 Ok(h) => t!(
                     "capture.aviso.captura_guardada",
                     archivo = h.ruta.file_name().unwrap_or_default().to_string_lossy()
@@ -1588,7 +1617,17 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             // Solo con fotogramas reales de la PS5 y que no sean negros (reposo, HDCP).
             let sin_partida = sin || ultimo_fotograma.is_none() || negro_desde.is_some();
             match discord.paso(sin_partida, ahora) {
-                Some(true) => p.sesion_iniciada(None, true, t!("capture.discord.modo").into()),
+                // Extra: la PS5 o la PS4 se buscan en la red para saber el juego; otra
+                // consola (o una que no se sabe) solo se nombra, sin preguntarle a nadie.
+                Some(true) => match detras.fuente {
+                    f @ (Fuente::Ps5 | Fuente::Ps4) => {
+                        p.sesion_iniciada(None, f == Fuente::Ps5, t!("capture.discord.modo").into())
+                    }
+                    f => p.sesion_otra_consola(
+                        f.nombre().map(str::to_owned),
+                        t!("capture.discord.modo").into(),
+                    ),
+                },
                 Some(false) => p.sesion_terminada(),
                 None => {}
             }
@@ -1599,18 +1638,18 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             g.alternar_grabacion();
             let (registro, texto) = match cambio {
                 CambioGrabacion::Pausar => (
-                    "no picture from the PS5: recording paused",
-                    t!("capture.aviso.grabacion_pausa"),
+                    "no picture from the console: recording paused",
+                    consola::grabacion_pausa(detras.fuente),
                 ),
                 CambioGrabacion::Reanudar => (
                     "picture is back: recording resumed",
-                    t!("capture.aviso.grabacion_sigue"),
+                    t!("capture.aviso.grabacion_sigue").to_owned(),
                 ),
             };
             tracing::info!("capture: {registro}");
             temporal = Some((
                 Aviso {
-                    texto: texto.to_owned(),
+                    texto,
                     centrado: false,
                 },
                 ahora + Duration::from_secs(4),
@@ -1633,15 +1672,19 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 capturados: capturados.saturating_sub(intervalo.3),
                 modo: modo_txt.as_deref(),
                 grabacion,
-                mando: mando.as_ref().map_or(EstadoMando::Apagado, Mando::estado),
+                mando: detras
+                    .fuente
+                    .remote_play()
+                    .then(|| mando.as_ref().map_or(EstadoMando::Apagado, Mando::estado)),
             });
             intervalo = (ahora, mostrados, suma_latencia, capturados);
         }
-        let aviso = aviso_de_estado(&estado, ultimo_fotograma, desde_captura, negro_desde, ahora)
+        let fuente = detras.fuente;
+        let aviso = aviso_de_estado(&estado, ultimo_fotograma, desde_captura, negro_desde, ahora, fuente)
             .filter(|a| a.centrado)
             .or_else(|| temporal.as_ref().map(|(a, _)| a.clone()))
             .or_else(|| {
-                aviso_de_estado(&estado, ultimo_fotograma, desde_captura, negro_desde, ahora)
+                aviso_de_estado(&estado, ultimo_fotograma, desde_captura, negro_desde, ahora, fuente)
                     .filter(|_| !cfg.limpio)
             });
         let ocultar = cursor_oculto() && !menu_rapido.abierto;
@@ -1662,6 +1705,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                                     grabar,
                                     streamer,
                                     mando.as_ref(),
+                                    detras.fuente.remote_play(),
                                     &cfg,
                                     completa,
                                     confirmando,
@@ -1777,7 +1821,7 @@ mod tests {
             capturados: 119,
             modo: Some("USB3.0 Video, 1920x1080 a 60 fps YUY2"),
             grabacion: Some(linea_grabacion(Some(true), Some(Duration::from_secs(3725)))),
-            mando: EstadoMando::Conectado,
+            mando: Some(EstadoMando::Conectado),
         });
         let l: Vec<&str> = t.lines().collect();
         assert_eq!(l[0], t!("capture.stats.pantalla", fps = 60, ms = "0.5"));
@@ -1802,7 +1846,7 @@ mod tests {
             capturados: 0,
             modo: None,
             grabacion: None,
-            mando: EstadoMando::Apagado,
+            mando: Some(EstadoMando::Apagado),
         });
         let esperado = [
             t!("capture.stats.pantalla", fps = 0, ms = "0.0"),
@@ -1961,17 +2005,23 @@ mod tests {
         };
         let s = |ms: u64| t0 + Duration::from_millis(ms);
         // Recién abierta, sin fotogramas todavía: sin aviso hasta 1.5 s.
-        assert_eq!(aviso_de_estado(&capt, None, t0, None, s(500)), None);
-        let a = aviso_de_estado(&capt, None, t0, None, s(1600)).unwrap();
-        assert!(a.centrado && a.texto == t!("capture.senal.sin_senal"));
+        let no_se = Fuente::Desconocida;
+        assert_eq!(aviso_de_estado(&capt, None, t0, None, s(500), no_se), None);
+        let a = aviso_de_estado(&capt, None, t0, None, s(1600), no_se).unwrap();
+        assert!(a.centrado && a.texto == consola::sin_senal(no_se));
         // Llegan fotogramas: sin aviso.
         assert_eq!(
-            aviso_de_estado(&capt, Some(s(1590)), t0, None, s(1600)),
+            aviso_de_estado(&capt, Some(s(1590)), t0, None, s(1600), no_se),
             None
         );
-        // Negro sostenido: pista de HDCP abajo.
-        let a = aviso_de_estado(&capt, Some(s(9000)), t0, Some(s(2000)), s(9000)).unwrap();
+        // Negro sostenido: pista de HDCP abajo (la de la consola de la capturadora).
+        let a = aviso_de_estado(&capt, Some(s(9000)), t0, Some(s(2000)), s(9000), no_se).unwrap();
         assert!(!a.centrado && a.texto == t!("capture.senal.hdcp"));
+        let a = aviso_de_estado(&capt, Some(s(9000)), t0, Some(s(2000)), s(9000), Fuente::Ps3)
+            .unwrap();
+        assert_eq!(a.texto, t!("capture.senal.hdcp_ps3"));
+        let a = aviso_de_estado(&capt, None, t0, None, s(1600), Fuente::Xbox).unwrap();
+        assert!(a.texto.contains("Xbox") && !a.texto.contains("PS5"));
         // En USB 2 (MJPG): consejo abajo durante los primeros segundos.
         let mjpg = EstadoVideo::Capturando {
             nombre: "x".into(),
@@ -1984,14 +2034,14 @@ mod tests {
                 fps_den: 1,
             },
         };
-        let a = aviso_de_estado(&mjpg, Some(s(1000)), t0, None, s(1000)).unwrap();
+        let a = aviso_de_estado(&mjpg, Some(s(1000)), t0, None, s(1000), no_se).unwrap();
         assert!(!a.centrado && a.texto == t!("capture.modo.mjpg"));
         assert_eq!(
-            aviso_de_estado(&mjpg, Some(s(11000)), t0, None, s(11000)),
+            aviso_de_estado(&mjpg, Some(s(11000)), t0, None, s(11000), no_se),
             None
         );
         assert_eq!(
-            aviso_de_estado(&EstadoVideo::SinCapturadora, None, t0, None, t0)
+            aviso_de_estado(&EstadoVideo::SinCapturadora, None, t0, None, t0, no_se)
                 .unwrap()
                 .texto,
             t!("capture.senal.sin_capturadora")

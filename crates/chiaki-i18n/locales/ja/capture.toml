@@ -104,19 +104,20 @@ mando_prueba = "テストモードではコントローラーは使用されま�
 mando_activar = "Axolotでオンにしてください：設定 → エクストラ → コントローラー（Xbox / 8BitDo）→「キャプチャーボードでPCのコントローラーを使う」"
 audio_silenciado = "音声をミュートしました（M）"
 audio_activado = "音声をオンにしました（M）"
-sin_imagen = "キャプチャーできるPS5の映像がありません"
+sin_imagen = "キャプチャーできる{consola}の映像がありません"
 volumen = "音量 {n}%"
 estadisticas_visibles = "統計を右上に表示しました（F4）：自分だけに表示されます"
 estadisticas_ocultas = "統計を非表示にしました（F4）"
 limpio_activado = "クリーンモード：画面上の通知を表示しません（F3でオフ）"
 limpio_desactivado = "画面上の通知：オン（F3）"
-captura_copiada = "スクリーンショットをピクチャ\\PS5に保存してコピーしました：DiscordにCtrl+Vで貼り付けられます"
+captura_copiada = "スクリーンショットをピクチャ\\{carpeta}に保存してコピーしました：DiscordにCtrl+Vで貼り付けられます"
 captura_guardada = "スクリーンショットを保存しました：{archivo}"
 captura_error = "スクリーンショットを撮れませんでした：{error}"
-grabacion_pausa = "PS5の映像がありません：録画を一時停止しました（自動で再開します）"
+grabacion_pausa = "{consola}の映像がありません：録画を一時停止しました（自動で再開します）"
 grabacion_sigue = "映像が戻りました：録画を再開します"
 
-# キャプチャーボードでプレイ中のDiscordステータス（「PS5 · キャプチャーボード」）。
+# キャプチャーボードでプレイ中のDiscordステータス（「PS5 · キャプチャーボード」。つないだゲーム機の名前で、
+# わからないときは「キャプチャーボード」だけ）。
 [capture.discord]
 modo = "キャプチャーボード"
 
@@ -124,14 +125,30 @@ modo = "キャプチャーボード"
 [capture.espera]
 texto = "すぐ戻ります\nまもなくゲームを再開します"
 
+# どのゲーム機かわからないときに通知で使う名前（「ゲーム機からの信号がありません」）。
+[capture.consola]
+generica = "ゲーム機"
+
 # キャプチャーボードとHDMI信号の状態。
 [capture.senal]
 buscando = "キャプチャーボードを探しています…"
 sin_capturadora = "キャプチャーボードが見つかりません\nマザーボードのUSB 3.0ポート（背面の青または赤のポート）に接続してください"
 abriendo = "「{nombre}」を開いています…"
 error = "キャプチャーボードでエラーが発生しました：{error}\n再試行しています…"
-sin_senal = "PS5からの信号がありません\nコントローラーのPSボタンでPS5の電源を入れ、HDMIケーブルを確認してください"
-hdcp = "画面が真っ黒ですか？PS5の「設定」→「システム」→「HDMI」で「HDCPを有効にする」をオフにしてください"
+# 信号なし：「PS5からの信号がありません」（わからないときは「ゲーム機」）と、その下に
+# ゲーム機ごとの電源の入れ方と確認するケーブル。
+sin_senal = "{consola}からの信号がありません"
+encender_ps = "コントローラーのPSボタンで電源を入れ、HDMIケーブルを確認してください"
+encender_ps3 = "電源を入れ、コンポーネントまたはAVケーブルを確認してください（HDMIでは映像が真っ黒になります）"
+encender_xbox = "コントローラーのXboxボタンで電源を入れ、HDMIケーブルを確認してください"
+encender_switch = "ドックに差し込み、ドックのHDMIケーブルを確認してください"
+encender_otra = "電源を入れ、キャプチャーボードにつながるケーブルを確認してください"
+# 真っ黒な映像：ゲーム機ごとのHDCP（わからないときはPS5とPS4のもの）。
+hdcp = "画面が真っ黒ですか？PS5なら「設定」→「システム」→「HDMI」で「HDCPを有効にする」をオフにしてください（PS4なら「設定」→「システム」）"
+hdcp_ps5 = "画面が真っ黒ですか？PS5の「設定」→「システム」→「HDMI」で「HDCPを有効にする」をオフにしてください"
+hdcp_ps4 = "画面が真っ黒ですか？PS4の「設定」→「システム」で「HDCPを有効にする」をオフにしてください"
+hdcp_ps3 = "画面が真っ黒ですか？PS3はHDMIのHDCPをオフにできません：コンポーネントまたはAVケーブルでつないでください"
+hdcp_otra = "画面が真っ黒ですか？ゲーム機の電源とケーブルの接続を確認してください。映画やドラマのアプリはキャプチャーできないことがあります"
 
 # 統計（F4）、右上に表示。
 [capture.stats]

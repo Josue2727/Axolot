@@ -728,6 +728,7 @@ mod tests {
             carpeta: "Videos".into(),
             streamer: true,
             mando: EstadoMando::Conectado,
+            remote_play: true,
             colores: t!("capture.colores.bt709_limitado").into(),
             nitidez: t!("capture.nitidez.media").into(),
             fluidez: t!("capture.fluidez.ritmo", de = 30, a = 60),

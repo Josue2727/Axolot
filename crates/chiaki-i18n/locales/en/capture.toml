@@ -103,19 +103,20 @@ mando_prueba = "The controller isn't used in test mode"
 mando_activar = "Turn it on in Axolot: Settings → Extras → Controller (Xbox / 8BitDo) → “PC controller with the capture card”"
 audio_silenciado = "Audio muted (M)"
 audio_activado = "Audio on (M)"
-sin_imagen = "There's no PS5 picture to capture"
+sin_imagen = "There's no picture from the {consola} to capture"
 volumen = "Volume {n}%"
 estadisticas_visibles = "Stats in the top-right corner (F4): only you see them"
 estadisticas_ocultas = "Stats hidden (F4)"
 limpio_activado = "Clean mode: no on-screen notices (F3 to turn off)"
 limpio_desactivado = "On-screen notices on (F3)"
-captura_copiada = "Screenshot saved to Pictures\\PS5 and copied: paste it in Discord with Ctrl+V"
+captura_copiada = "Screenshot saved to Pictures\\{carpeta} and copied: paste it in Discord with Ctrl+V"
 captura_guardada = "Screenshot saved: {archivo}"
 captura_error = "Couldn't take the screenshot: {error}"
-grabacion_pausa = "No picture from the PS5: recording paused (it resumes on its own)"
+grabacion_pausa = "No picture from the {consola}: recording paused (it resumes on its own)"
 grabacion_sigue = "The picture is back: recording again"
 
-# Discord status while playing through the capture card (“PS5 · Capture card”).
+# Discord status while playing through the capture card (“PS5 · Capture card”, with the console
+# behind it; just “Capture card” when it’s unknown).
 [capture.discord]
 modo = "Capture card"
 
@@ -123,14 +124,30 @@ modo = "Capture card"
 [capture.espera]
 texto = "Be right back\nThe game continues in a moment"
 
+# The console’s name in notices when it’s unknown (“No signal from the console”).
+[capture.consola]
+generica = "console"
+
 # Capture card and HDMI signal status.
 [capture.senal]
 buscando = "Looking for the capture card…"
 sin_capturadora = "Can't find the capture card\nPlug it into a USB 3.0 port on the motherboard (on the back, blue or red)"
 abriendo = "Opening “{nombre}”…"
 error = "The capture card failed: {error}\nRetrying…"
-sin_senal = "No signal from the PS5\nTurn it on with the PS button on the controller and check the HDMI cable"
-hdcp = "All black? On the PS5: Settings → System → HDMI → turn off “Enable HDCP”"
+# No signal: “No signal from the PS5” (or “from the console” when it’s unknown) and, below, how to
+# turn it on and which cable to check for each console.
+sin_senal = "No signal from the {consola}"
+encender_ps = "Turn it on with the PS button on the controller and check the HDMI cable"
+encender_ps3 = "Turn it on and check the component or AV cable (over HDMI the picture stays black)"
+encender_xbox = "Turn it on with the Xbox button on the controller and check the HDMI cable"
+encender_switch = "Put it in its dock and check the dock’s HDMI cable"
+encender_otra = "Turn it on and check the cable going into the capture card"
+# Black picture: HDCP for each console (when it’s unknown, the PS5 and PS4 one).
+hdcp = "All black? On a PS5: Settings → System → HDMI → turn off “Enable HDCP” (on a PS4, under Settings → System)"
+hdcp_ps5 = "All black? On the PS5: Settings → System → HDMI → turn off “Enable HDCP”"
+hdcp_ps4 = "All black? On the PS4: Settings → System → turn off “Enable HDCP”"
+hdcp_ps3 = "All black? The PS3 can’t turn off HDCP over HDMI: connect it with a component or AV cable"
+hdcp_otra = "All black? Check that the console is on and the cable is plugged in firmly. Movie and TV apps often block capture"
 
 # Statistics (F4), top-right corner.
 [capture.stats]

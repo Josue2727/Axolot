@@ -80,6 +80,9 @@ pub struct Datos {
     pub carpeta: String,
     pub streamer: bool,
     pub mando: EstadoMando,
+    /// Extra: la consola de la capturadora puede tener Remote Play (PS5, PS4 o no se sabe). Si
+    /// no, no hay fila del control de la PC → PS5.
+    pub remote_play: bool,
     pub colores: String,
     /// Nivel de nitidez AMD (Apagada, Suave, Media, Fuerte).
     pub nitidez: String,
@@ -298,6 +301,8 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
     v.retain(|f| match f.accion {
         Accion::Fluidez => !d.nvidia,
         Accion::RtxVsr | Accion::RtxHdr => d.nvidia,
+        // Extra: el control de la PC va por Remote Play: con otra consola no sirve.
+        Accion::Mando => d.remote_play,
         _ => true,
     });
     v
@@ -610,6 +615,7 @@ mod tests {
             carpeta: "Grabaciones".into(),
             streamer: false,
             mando: EstadoMando::Conectado,
+            remote_play: true,
             colores: "BT.709 limitado".into(),
             nitidez: "Media".into(),
             fluidez: "Apagada".into(),
@@ -687,6 +693,12 @@ mod tests {
         assert_eq!(valor(&f, Accion::Clip), t!("capture.menu.obs_apagado"));
         assert_eq!(valor(&f, Accion::Grabar), "…");
         assert_eq!(valor(&f, Accion::Mando), t!("capture.menu.mando_esperando"));
+        // Extra: con una consola sin Remote Play (PS3, Xbox…) no hay fila del control.
+        let sin_rp = Datos {
+            remote_play: false,
+            ..d.clone()
+        };
+        assert!(!filas(&sin_rp).iter().any(|x| x.accion == Accion::Mando));
         assert_eq!(valor(&f, Accion::Sonido), t!("capture.menu.silenciado"));
         assert_eq!(icono(&f, Accion::Sonido), icono::SILENCIO);
         // Directo: apagado, confirmación y en marcha.
