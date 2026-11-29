@@ -85,6 +85,8 @@ fn abrir_salida(
             render.ReleaseBuffer(colchon, AUDCLNT_BUFFERFLAGS_SILENT.0 as u32)?;
         }
         cliente.Start()?;
+        // Extra: «Axolot» y su icono en el mezclador de volumen de Windows.
+        chiaki_media::audio::sesion::nombrar();
         Ok(Salida {
             cliente,
             render,

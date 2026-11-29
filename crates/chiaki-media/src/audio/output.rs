@@ -445,6 +445,8 @@ impl AudioOutput {
 
         // C++: SDL_PauseAudioDevice(audio_out, 0) — der Stream spielt sofort.
         stream.play().map_err(|_| ChiakiError::Unknown)?;
+        // Extra: «Axolot» y su icono en el mezclador de volumen (si no, a veces sale sin icono).
+        super::sesion::nombrar();
 
         // Drain-Thread (Stufe 1 → 2), C++ `AudioOutDrainThreadMain`: hält
         // den Device-Ring auf 2×buffer und wirft bei 3× den Rückstand weg.
@@ -940,6 +942,55 @@ mod tests {
             out.dropped_samples()
         );
         drop(out); // sauberer Stop (C++: SDL_CloseAudioDevice)
+    }
+
+    /// Extra: con el flujo abierto, la sesión de audio de este proceso queda con el nombre y el
+    /// icono de Axolot (lo que muestra el mezclador de volumen de Windows).
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "benoetigt ein Ausgabegeraet (Windows-Host)"]
+    fn la_sesion_de_audio_lleva_nombre_e_icono() {
+        use super::super::sesion::windows_impl::{nombrar_ya, NOMBRE};
+        let out = AudioOutput::new(None, 48_000, 2, 0).expect("AudioOutput auf Standardgerät");
+        out.push(&vec![0i16; 9600]);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        // En un hilo aparte, como en la app (con su propio COM).
+        let n = std::thread::spawn(nombrar_ya).join().unwrap().expect("sesiones");
+        assert!(n >= 1, "ninguna sesión de este proceso");
+        let (nombre, icono) = std::thread::spawn(leer_sesion).join().unwrap();
+        assert_eq!(nombre, NOMBRE);
+        assert!(icono.ends_with(",0") && icono.contains(".exe"), "{icono}");
+        drop(out);
+    }
+
+    /// Nombre e icono de la primera sesión de este proceso en la salida por defecto.
+    #[cfg(windows)]
+    fn leer_sesion() -> (String, String) {
+        use windows::core::Interface;
+        use windows::Win32::Media::Audio::{
+            eConsole, eRender, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator,
+            MMDeviceEnumerator,
+        };
+        use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED};
+        // SAFETY: COM de este hilo; las cadenas de COM se copian (y se pierden unos bytes: es una prueba).
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let e: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).unwrap();
+            let d = e.GetDefaultAudioEndpoint(eRender, eConsole).unwrap();
+            let m: IAudioSessionManager2 = d.Activate(CLSCTX_ALL, None).unwrap();
+            let s = m.GetSessionEnumerator().unwrap();
+            for j in 0..s.GetCount().unwrap() {
+                let c = s.GetSession(j).unwrap();
+                let c2: IAudioSessionControl2 = c.cast().unwrap();
+                if c2.GetProcessId().ok() == Some(std::process::id()) {
+                    return (
+                        c.GetDisplayName().unwrap().to_string().unwrap(),
+                        c.GetIconPath().unwrap().to_string().unwrap(),
+                    );
+                }
+            }
+            panic!("sin sesión de este proceso en la salida por defecto");
+        }
     }
 
     /// Zwei-Stufen-Durchlauf (Kern des Drain-Threads): Decode-Ring → pop →
