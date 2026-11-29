@@ -1377,15 +1377,18 @@ fn llenar<F: Read + Write + io::Seek>(
         ("AxEscritorio", "DesktopFolder", Some("DESKTOP_SHORTCUT AND NOT SIN_ACCESOS"), "AxRegEscritorio"),
         // «Actualizar automáticamente al abrir»: lo deja en HKCU para que Axolot lo pase a sus
         // ajustes al abrir (como el .exe, ver sistema::dejar_actualizar_solo). Sin marcar, no
-        // se toca lo que ya hubiera elegido.
+        // se toca lo que ya hubiera elegido. Transitivo: Axolot borra el valor al leerlo, y así
+        // «Reparar» (sin la propiedad) no lo vuelve a poner ni prende otra vez lo que se apagó.
         ("AxActualizarSolo", "INSTALLDIR", Some("ACTUALIZAR_SOLO"), "AxRegActualizarSolo"),
     ];
+    const TRANSITIVO: i32 = 64;
     for (comp, dir, condicion, llave) in extra {
+        let transitivo = if comp == "AxActualizarSolo" { TRANSITIVO } else { 0 };
         comps.push(vec![
             s(comp),
             s(&guid(uuid_v5(&format!("componente:{uc}:{comp}")))),
             s(dir),
-            i(BITS64 | LLAVE_REGISTRO),
+            i(BITS64 | LLAVE_REGISTRO | transitivo),
             opt(condicion),
             s(llave),
         ]);
