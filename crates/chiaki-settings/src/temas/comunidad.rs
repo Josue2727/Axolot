@@ -478,7 +478,11 @@ pub fn comprobar_fondo(carpeta: &Path, nombre: &str) -> Result<PathBuf, Fondo> {
     } else {
         medidas_jpeg(&mut archivo)
     };
-    let (ancho, alto) = medidas.ok_or(Fondo::Tipo)?;
+    comprobar_medidas(medidas.ok_or(Fondo::Tipo)?)?;
+    Ok(ruta)
+}
+
+fn comprobar_medidas((ancho, alto): (u32, u32)) -> Result<(), Fondo> {
     if ancho == 0
         || alto == 0
         || ancho > MAX_LADO
@@ -487,7 +491,31 @@ pub fn comprobar_fondo(carpeta: &Path, nombre: &str) -> Result<PathBuf, Fondo> {
     {
         return Err(Fondo::Medidas);
     }
-    Ok(ruta)
+    Ok(())
+}
+
+/// Extra (extensiones): las mismas comprobaciones que [`comprobar_fondo`] (tipo por la extensión
+/// de `nombre` y por el contenido, tamaño y medidas) con la imagen ya en memoria.
+pub fn comprobar_bytes(nombre: &str, bytes: &[u8]) -> Result<(), Fondo> {
+    let png = match Path::new(nombre)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("png") => true,
+        Some("jpg" | "jpeg") => false,
+        _ => return Err(Fondo::Tipo),
+    };
+    if bytes.len() as u64 > MAX_FONDO {
+        return Err(Fondo::Grande);
+    }
+    let medidas = if png {
+        medidas_png(&mut &bytes[..])
+    } else {
+        medidas_jpeg(&mut io::Cursor::new(bytes))
+    };
+    comprobar_medidas(medidas.ok_or(Fondo::Tipo)?)
 }
 
 /// Ancho y alto de un PNG (de su cabecera IHDR).
@@ -555,9 +583,36 @@ fn ruta_fija(p: PathBuf) -> &'static Path {
 impl Leido {
     /// El tema listo para usar, leído de `archivo` y con el `fondo` ya comprobado.
     fn fijar(self, archivo: PathBuf, fondo: Option<PathBuf>) -> &'static Tema {
+        let id = self.id.clone();
+        self.fijar_como(id, archivo, fondo, None)
+    }
+
+    /// Extra (extensiones): el tema de la extensión `extension`, con el id `<extensión>:<tema>`
+    /// y, si el `.toml` no dice autor, `autor` (el del manifiesto).
+    pub fn fijar_de_extension(
+        mut self,
+        extension: &str,
+        autor: &str,
+        archivo: PathBuf,
+        fondo: Option<PathBuf>,
+    ) -> &'static Tema {
+        let id = format!("{extension}:{}", self.id);
+        if self.autor.is_empty() {
+            self.autor = autor.chars().take(MAX_TEXTO).collect();
+        }
+        self.fijar_como(id, archivo, fondo, Some(fijo(extension.to_owned())))
+    }
+
+    fn fijar_como(
+        self,
+        id: String,
+        archivo: PathBuf,
+        fondo: Option<PathBuf>,
+        extension: Option<&'static str>,
+    ) -> &'static Tema {
         let c = self.colores;
         Box::leak(Box::new(Tema {
-            id: fijo(self.id),
+            id: fijo(id),
             nombre: fijo(self.nombre),
             bg: c[0],
             sidebar: c[1],
@@ -578,6 +633,7 @@ impl Leido {
                 autor: fijo(self.autor),
                 archivo: ruta_fija(archivo),
                 fondo: fondo.map(ruta_fija),
+                extension,
             }),
         }))
     }
@@ -920,6 +976,36 @@ text_secondary = "B6A9D6"
         }
         assert_eq!(comprobar_fondo(&c, "../bien.png"), Err(Fondo::Ruta));
         let _ = fs::remove_dir_all(&c);
+    }
+
+    /// Extra (extensiones): lo mismo con la imagen en memoria.
+    #[test]
+    fn comprueba_el_fondo_en_memoria() {
+        assert_eq!(comprobar_bytes("a.png", &png(3840, 2160)), Ok(()));
+        assert_eq!(comprobar_bytes("a.JPEG", &jpeg(1920, 1080)), Ok(()));
+        assert_eq!(comprobar_bytes("a.png", &png(4000, 3000)), Err(Fondo::Medidas));
+        assert_eq!(comprobar_bytes("a.png", &jpeg(10, 10)), Err(Fondo::Tipo));
+        assert_eq!(comprobar_bytes("a.png", b"MZ\x90\0"), Err(Fondo::Tipo));
+        assert_eq!(comprobar_bytes("a.gif", &png(10, 10)), Err(Fondo::Tipo));
+        let mut grande = png(10, 10);
+        grande.resize(MAX_FONDO as usize + 1, 0);
+        assert_eq!(comprobar_bytes("a.png", &grande), Err(Fondo::Grande));
+    }
+
+    #[test]
+    fn un_tema_de_una_extension_lleva_su_id_delante() {
+        let t = leer(MINIMO).unwrap().fijar_de_extension(
+            "mi-ext",
+            "Autora",
+            PathBuf::from("prueba.toml"),
+            None,
+        );
+        assert_eq!(t.id, "mi-ext:prueba");
+        let c = t.comunidad.as_ref().unwrap();
+        assert_eq!((c.autor, c.extension), ("Autora", Some("mi-ext")));
+        // Los de la carpeta de temas no tienen extensión.
+        let t = leer(MINIMO).unwrap().fijar(PathBuf::from("prueba.toml"), None);
+        assert_eq!((t.id, t.comunidad.as_ref().unwrap().extension), ("prueba", None));
     }
 
     #[test]

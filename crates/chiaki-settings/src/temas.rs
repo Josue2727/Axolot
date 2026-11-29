@@ -48,6 +48,9 @@ pub struct Comunidad {
     pub archivo: &'static Path,
     /// Imagen de fondo de Inicio junto al archivo, ya comprobada.
     pub fondo: Option<&'static Path>,
+    /// Extra (extensiones): el id de la extensión que lo trae; `None` en los de la carpeta de
+    /// temas. Su `id` es entonces `<extensión>:<tema>`.
+    pub extension: Option<&'static str>,
 }
 
 /// Los temas. El primero es el de por defecto. `accent_text` se lee sobre el acento con contraste
@@ -208,23 +211,45 @@ pub fn de_la_comunidad() -> Vec<&'static Tema> {
         .clone()
 }
 
-/// Todos los temas: los integrados y, detrás, los de la comunidad.
-pub fn todos() -> Vec<&'static Tema> {
-    TEMAS.iter().chain(de_la_comunidad()).collect()
+/// Extra (extensiones): los temas de las extensiones activas, en su orden. Los registra
+/// `chiaki-extensiones` al arrancar y al instalar, activar o quitar una.
+static DE_EXTENSIONES: RwLock<Vec<&'static Tema>> = RwLock::new(Vec::new());
+
+/// Cambia los temas de las extensiones por `temas` (sus ids llevan el de la extensión delante,
+/// `<extensión>:<tema>`, así que no chocan con los de la carpeta de temas).
+pub fn registrar_de_extensiones(temas: Vec<&'static Tema>) {
+    *DE_EXTENSIONES
+        .write()
+        .unwrap_or_else(PoisonError::into_inner) = temas;
 }
 
-/// El tema `id` (sin distinguir mayúsculas), integrado o de la comunidad.
+/// Los temas de las extensiones activas.
+pub fn de_extensiones() -> Vec<&'static Tema> {
+    DE_EXTENSIONES
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
+/// Todos los temas: los integrados y, detrás, los de la comunidad y los de las extensiones.
+pub fn todos() -> Vec<&'static Tema> {
+    TEMAS
+        .iter()
+        .chain(de_la_comunidad())
+        .chain(de_extensiones())
+        .collect()
+}
+
+/// El tema `id` (sin distinguir mayúsculas), integrado, de la comunidad o de una extensión.
 pub fn encontrar(id: &str) -> Option<&'static Tema> {
     let id = id.trim();
     TEMAS
         .iter()
         .find(|t| t.id.eq_ignore_ascii_case(id))
         .or_else(|| {
-            DE_LA_COMUNIDAD
-                .read()
-                .unwrap_or_else(PoisonError::into_inner)
-                .iter()
-                .copied()
+            de_la_comunidad()
+                .into_iter()
+                .chain(de_extensiones())
                 .find(|t| t.id.eq_ignore_ascii_case(id))
         })
 }
