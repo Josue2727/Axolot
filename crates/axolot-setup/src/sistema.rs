@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
+use windows::Win32::Storage::FileSystem::GetLongPathNameW;
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
     CoTaskMemFree, IPersistFile, STGM_READ,
@@ -186,11 +187,40 @@ pub fn destino_de_acceso(lnk: &Path) -> Option<PathBuf> {
 }
 
 /// ¿`ruta` está dentro de `carpeta`? (sin distinguir mayúsculas, como Windows).
+///
+/// También si una de las dos viene con nombres cortos 8.3 y la otra no (el TEMP de algunas
+/// cuentas es `C:\Users\RUNNER~1\…`, y un acceso directo guarda la ruta larga).
 pub fn dentro_de(ruta: &Path, carpeta: &Path) -> bool {
-    let a = ruta.to_string_lossy().to_lowercase();
-    let b = carpeta.to_string_lossy().to_lowercase();
-    let b = b.trim_end_matches('\\');
-    a.starts_with(b) && a[b.len()..].starts_with('\\')
+    fn empieza(ruta: &Path, carpeta: &Path) -> bool {
+        let a = ruta.to_string_lossy().to_lowercase();
+        let b = carpeta.to_string_lossy().to_lowercase();
+        let b = b.trim_end_matches('\\');
+        a.starts_with(b) && a[b.len()..].starts_with('\\')
+    }
+    empieza(ruta, carpeta) || empieza(&ruta_larga(ruta), &ruta_larga(carpeta))
+}
+
+/// `ruta` con los nombres largos de la parte que existe (lo que ya no existe, como un exe recién
+/// borrado, se agrega igual al final).
+fn ruta_larga(ruta: &Path) -> PathBuf {
+    use std::os::windows::ffi::OsStringExt;
+    let mut resto = Vec::new();
+    let mut p = ruta;
+    loop {
+        let mut buf = [0u16; 1024];
+        // SAFETY: `buf` es un búfer válido del tamaño que se pasa.
+        let n = unsafe { GetLongPathNameW(&HSTRING::from(p), Some(&mut buf)) } as usize;
+        if n > 0 && n < buf.len() {
+            let mut larga = PathBuf::from(std::ffi::OsString::from_wide(&buf[..n]));
+            larga.extend(resto.iter().rev());
+            return larga;
+        }
+        let (Some(padre), Some(nombre)) = (p.parent(), p.file_name()) else {
+            return ruta.to_path_buf();
+        };
+        resto.push(nombre);
+        p = padre;
+    }
 }
 
 /// Borra un acceso directo si apunta a la instalación de `carpeta`.
@@ -614,6 +644,31 @@ mod tests {
             c
         ));
         assert!(!dentro_de(c, c));
+    }
+
+    /// Con nombres cortos 8.3 de un lado y largos del otro (el CI de GitHub tiene el TEMP así).
+    #[test]
+    fn dentro_de_con_nombres_cortos() {
+        use std::os::windows::ffi::OsStringExt;
+        use windows::Win32::Storage::FileSystem::GetShortPathNameW;
+        let largo =
+            std::env::temp_dir().join(format!("axolot nombre largo {}", std::process::id()));
+        std::fs::create_dir_all(largo.join("sub")).unwrap();
+        let mut buf = [0u16; 1024];
+        // SAFETY: `buf` es un búfer válido del tamaño que se pasa.
+        let n = unsafe { GetShortPathNameW(&HSTRING::from(largo.as_path()), Some(&mut buf)) }
+            as usize;
+        let corto = PathBuf::from(std::ffi::OsString::from_wide(&buf[..n.min(buf.len())]));
+        let hay_8_3 = n > 0 && corto != largo;
+        if hay_8_3 {
+            assert!(dentro_de(&largo.join("sub").join("axolot.exe"), &corto));
+            assert!(dentro_de(&corto.join("sub"), &largo));
+            // Lo que ya no existe también: el exe recién borrado.
+            assert!(dentro_de(&corto.join("no-existe").join("axolot.exe"), &largo));
+            assert!(!dentro_de(&corto, &largo));
+        }
+        let _ = std::fs::remove_dir_all(&largo);
+        eprintln!("8.3 en este disco: {hay_8_3} ({})", corto.display());
     }
 
     #[test]
