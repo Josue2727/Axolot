@@ -1,0 +1,9 @@
+# Textos en español de esta extensión.
+nombre = "Lago al amanecer"
+descripcion = "Un tema de color con su fondo y un fondo de noche para Inicio."
+
+[temas]
+lago = "Lago al amanecer"
+
+[fondos]
+noche = "Lago de noche"

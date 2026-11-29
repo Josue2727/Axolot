@@ -1,0 +1,22 @@
+# Tema de color de Axolot (el mismo formato que los de la carpeta de temas).
+formato = 1
+id = "lago"
+nombre = "Lago al amanecer"
+ajolote = "lavanda"
+fondo = "lago.png"
+
+[colores]
+bg = "#0B0D1A"
+sidebar = "#070812"
+surface = "#141729"
+surface2 = "#1D2140"
+accent = "#F08A5D"
+accent_text = "#0B0D1A"
+accent_soft = "#FFC9A8"
+text_primary = "#F4F1FF"
+text_secondary = "#ABA8C8"
+text_disabled = "#615E80"
+success = "#3DD68C"
+warn = "#F0B35A"
+danger = "#FF6161"
+info = "#7DA7FF"
