@@ -348,11 +348,29 @@ fn conectar(
     // El micrófono renegocia por la API en otro hilo (sondea `/sdp` como la primera vez).
     let renegociar = |oferta: String| {
         let (listo, respuesta_chat) = mpsc::channel();
-        let (sesion, anterior) = (sesion.clone(), respuesta.clone());
+        let (sesion, anterior, propios) = (sesion.clone(), respuesta.clone(), propios.clone());
         let hilo = std::thread::Builder::new()
             .name("xbox-chat-sdp".into())
             .spawn(move || {
-                let _ = listo.send(sesion.renegociar_chat(&oferta, &anterior, ESPERA_NEGOCIACION));
+                let r = sesion.renegociar_chat(&oferta, &anterior, ESPERA_NEGOCIACION);
+                let ok = r.is_ok();
+                let _ = listo.send(r);
+                // Con la oferta nueva la sesión vuelve atrás y el servidor espera otra vez el
+                // ICE, como en la primera negociación: sin eso `/keepalive` contesta 400
+                // («SessionInUnexpectedState: SdpExchangeComplete»). Los candidatos son los
+                // mismos (la conexión no cambia).
+                if ok {
+                    let t = Instant::now();
+                    match sesion.negociar_ice(&propios, ESPERA_NEGOCIACION) {
+                        Ok(_) => tracing::info!(
+                            "xbox: microphone: ICE sent again in {} ms",
+                            t.elapsed().as_millis()
+                        ),
+                        Err(e) => tracing::warn!(
+                            "xbox: microphone: the ICE exchange after the renegotiation failed: {e}"
+                        ),
+                    }
+                }
             });
         if let Err(e) = hilo {
             tracing::warn!("xbox: could not start the microphone renegotiation: {e}");
@@ -2090,6 +2108,8 @@ mod pruebas {
         respuesta_sdp: Option<String>,
         /// Veces que `GET /sdp` repite la respuesta anterior después de una renegociación.
         repetir_anterior: u32,
+        /// Ya llegó el candidato del cliente (`POST /ice`).
+        ice_recibido: bool,
         candidato_consola: String,
     }
 
@@ -2150,7 +2170,11 @@ mod pruebas {
                         .as_str()
                         .unwrap_or_default()
                         .to_owned();
-                    self.a_la_consola.send(propio).unwrap();
+                    // La segunda vez (después del micrófono) es el mismo: la consola ya lo tiene.
+                    if !self.ice_recibido {
+                        self.ice_recibido = true;
+                        self.a_la_consola.send(propio).unwrap();
+                    }
                     (202, String::new())
                 }
                 ("GET", "/SESION-DE-PRUEBA/ice") => {
@@ -2224,6 +2248,7 @@ mod pruebas {
             de_la_consola,
             respuesta_sdp: None,
             repetir_anterior: 0,
+            ice_recibido: false,
             candidato_consola: Candidate::host(direccion, "udp").unwrap().to_sdp_string(),
         };
         let servidor = crate::falso::Servidor::nuevo(move |p| xhome.responder(p));
@@ -2319,6 +2344,14 @@ mod pruebas {
             .filter(|p| p.metodo == "GET" && p.ruta.ends_with("/sdp"))
             .count();
         assert_eq!(despues, 2);
+        // Y vuelve a mandar el ICE: sin eso el servidor rechaza `/keepalive`.
+        assert!(
+            pedidos
+                .iter()
+                .skip_while(|p| !std::ptr::eq(*p, chat))
+                .any(|p| p.metodo == "POST" && p.ruta.ends_with("/ice")),
+            "{pedidos:?}"
+        );
         assert_eq!(visto.renegociaciones, 1, "{visto:?}");
         assert_eq!(visto.pistas_audio, 2, "{visto:?}");
         assert!(visto.microfono >= 20, "{visto:?}");
