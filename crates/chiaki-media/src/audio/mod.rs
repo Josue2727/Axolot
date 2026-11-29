@@ -43,6 +43,8 @@
 
 pub mod input;
 pub mod output;
+// Extra: nombre e icono de Axolot en el mezclador de volumen de Windows.
+pub mod sesion;
 
 pub use input::AudioInput;
 pub use output::AudioOutput;

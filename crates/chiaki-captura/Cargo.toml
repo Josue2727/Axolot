@@ -12,6 +12,9 @@ chiaki-i18n.workspace = true
 chiaki-plus.workspace = true
 chiaki-settings.workspace = true
 tracing.workspace = true
+# En Linux, MJPEG con su FFmpeg; en los dos, el nombre y el icono de Axolot en el mezclador
+# de volumen (audio::sesion).
+chiaki-media.workspace = true
 
 # Linux: captura con V4L2 (ioctl directos con libc: la API del kernel es estable y lo que hace
 # falta es poco), ventana de gpui (el parche de vendor/gpui dibuja el NV12 en la GPU), audio con
@@ -20,7 +23,6 @@ tracing.workspace = true
 gpui = "0.2.2"
 libc = "0.2"
 cpal = "0.15"
-chiaki-media.workspace = true
 
 # Windows: Media Foundation + D3D11 + WASAPI.
 [target.'cfg(windows)'.dependencies]

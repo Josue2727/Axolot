@@ -18,7 +18,8 @@ cpal = "0.15"
 
 [target.'cfg(windows)'.dependencies]
 # D3D11-Staging-Download für den Virtual-Cam-Feed (d3d11_copy, D3D11VA-Pfad)
-windows.workspace = true
+# Extra: COM para nombrar la sesión de audio (audio/sesion.rs).
+windows = { workspace = true, features = ["Win32_System_Com"] }
 
 [dev-dependencies]
 hex = "0.4"
