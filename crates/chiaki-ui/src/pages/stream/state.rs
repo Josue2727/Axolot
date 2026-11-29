@@ -37,7 +37,7 @@ use crate::components::ToastData;
 use chiaki_i18n::t;
 use chiaki_core::controller::ControllerState;
 use chiaki_core::discovery::DiscoveryHostState;
-use chiaki_input::{combine_states, Key as InKey, KeyboardMapper};
+use chiaki_input::{Key as InKey, KeyboardMapper};
 use chiaki_render::gpu_sink::{GpuSink, GpuSinkConfig, GpuSinkHandle, SinkZoom};
 use crate::backend::sessions::GPUI_WINDOW_TITLE;
 use chiaki_render::presenter::VideoPresenter;
@@ -364,8 +364,8 @@ pub struct StreamUiState {
 
     // Input-Loop.
     keys: HashSet<InKey>,
-    last_controller: Option<ControllerState>,
-    last_send: Instant,
+    /// Extra: el hilo que manda el mando a la sesión (id de la sesión y el hilo).
+    envio: Option<(u64, chiaki_input::envio::EnvioMando)>,
     /// Nach Overlay-Schluss den Stream-Fokus wiederherstellen (page).
     pub(crate) refocus_pending: bool,
 
@@ -382,7 +382,6 @@ pub struct StreamUiState {
     // Extra: menú rápido (H, ⚙ o Select + RB; ver `menu.rs`) y su manejo con el control.
     pub menu: super::menu::MenuStream,
     panel_previo: u32,
-    panel_tragados: u32,
     pub(super) pedir_desconexion: bool,
 
     // Stats-Buchhaltung.
@@ -455,8 +454,7 @@ impl StreamUiState {
             zoom_factor: 0.0,
             mic_unmuted: false,
             keys: HashSet::new(),
-            last_controller: None,
-            last_send: Instant::now(),
+            envio: None,
             refocus_pending: false,
             auto_bed_sent: false,
             wifi_warned: false,
@@ -464,7 +462,6 @@ impl StreamUiState {
             pending_wifi_warn: false,
             menu: super::menu::MenuStream::default(),
             panel_previo: 0,
-            panel_tragados: 0,
             pedir_desconexion: false,
             stats: HudStats::default(),
             last_stats_at: Instant::now(),
@@ -682,6 +679,8 @@ impl StreamUiState {
         if let Some(stop) = &self.fake_stop {
             stop.store(true, Ordering::Relaxed);
         }
+        // Extra: el hilo del mando se para y se espera; después no manda nada.
+        self.envio = None;
     }
 
     /// 1×/Frame: Flow, Stats, Controller-Loop, Fenster-Modus.
@@ -1151,14 +1150,20 @@ impl StreamUiState {
     }
 
     /// Kombinierter Controller-State (Gamepads + DualSense + Tastatur-Mapping)
-    /// — nur bei Änderung und mit ~120-Hz-Deckel senden (C++:
-    /// `SendFeedbackState` nur bei State-Änderung). Die Stick-Deadzone
-    /// (settings/stick_deadzone, 0 = aus wie im C++-Client) wird live aus
+    /// — nur bei Änderung senden (C++: `SendFeedbackState` nur bei State-Änderung). Die
+    /// Stick-Deadzone (settings/stick_deadzone, 0 = aus wie im C++-Client) wird live aus
     /// den Settings gelesen. Extra: se aplica en cada mando con su asignación
-    /// (`ControllerHandle::estados`), con la zona muerta propia del mando si la tiene.
+    /// (`ControllerHandle::estados`), con la zona muerta propia del mando si la tiene. Extra: lo
+    /// manda el hilo de `chiaki_input::envio` cada 4 ms, como chiaki-ng (antes salía en este
+    /// tick); acá se publica lo que solo sabe la interfaz y se manda en el momento.
     fn send_controller_state(&mut self, ventana_activa: bool) {
-        let Some(session) = self.backend.sessions().active() else { return };
+        let Some(session) = self.backend.sessions().active() else {
+            self.envio = None;
+            return;
+        };
         if !session.is_running() {
+            // Extra: la sesión se cierra: el hilo del mando se para y no manda nada más.
+            self.envio = None;
             return;
         }
         // Extra: Select + RB abre/cierra el panel; abierto, el mando lo maneja (cruceta, A,
@@ -1171,66 +1176,55 @@ impl StreamUiState {
         }
         // Extra: cada mando con su asignación (Ajustes › Control › «Configurar controles…»);
         // el menú rápido sigue con lo que lee el mando tal cual.
-        let (zona, en_segundo_plano) = {
+        let (zona, en_segundo_plano, toques) = {
             let s = self.backend.settings().lock().unwrap_or_else(|e| e.into_inner());
-            (s.stick_deadzone().clamp(0, 50) as u8, s.allow_joystick_background_events())
+            (
+                s.stick_deadzone().clamp(0, 50) as u8,
+                s.allow_joystick_background_events(),
+                // Extra (chiaki-ng #894): sin «Touchpad touch» solo llega el clic del touchpad.
+                s.touchpad_touch_enabled(),
+            )
         };
-        let (mando, asignado) = if ventana_activa || en_segundo_plano {
-            self.backend.controllers().estados(zona)
+        // Extra: «Control en segundo plano» apagado y la ventana detrás: nada del mando.
+        let mandos_activos = ventana_activa || en_segundo_plano;
+        let mando = if mandos_activos {
+            self.backend.controllers().estados(zona).0
         } else {
-            // Extra: «Control en segundo plano» apagado y la ventana detrás: nada del mando.
-            (ControllerState::default(), ControllerState::default())
+            ControllerState::default()
         };
-        if self.panel_open {
-            let nuevo = mando.buttons & !self.panel_previo;
-            self.panel_previo = mando.buttons;
-            self.panel_tragados = asignado.buttons;
+        let panel_abierto = self.panel_open;
+        let nuevo = mando.buttons & !self.panel_previo;
+        self.panel_previo = mando.buttons;
+        if panel_abierto {
             // Extra: el menú rápido con el control (cruceta, ✕ usar, ○ cerrar).
             for tecla in super::menu::teclas_de_mando(nuevo) {
                 super::menu::tecla(self, tecla);
             }
-            let neutro = ControllerState::default();
-            if self.last_controller != Some(neutro) {
-                self.last_controller = Some(neutro);
-                self.last_send = Instant::now();
-                session.send_controller_state(&neutro);
-            }
-            return;
         }
-        self.panel_previo = mando.buttons;
         // Overlays: getippte Zeichen nicht als Gamepad-Input missbrauchen.
         let typing = self.keyboard.is_some() || self.pin.visible;
-        let mut states: Vec<ControllerState> = Vec::new();
-        // Extra (chiaki-ng #894): sin «Touchpad touch» solo llega el clic del touchpad.
-        let toques = self
-            .backend
-            .settings()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .touchpad_touch_enabled();
-        let mut mando = asignado;
-        if !toques {
-            chiaki_input::sin_toques(&mut mando);
-        }
-        states.push(mando);
+        let ahora = Instant::now();
         // Extra: botón PS / clic del panel táctil pedidos desde el menú rápido (pulso corto).
-        let pulso = self.menu.pulso_en(Instant::now());
-        if pulso != 0 {
-            states.push(ControllerState { buttons: pulso, ..ControllerState::default() });
+        self.menu.pulso_en(ahora);
+        let teclado = (!typing && !self.keys.is_empty()).then(|| self.mapper().apply_keyboard_state(&self.keys));
+        let entrada = chiaki_input::envio::Entrada {
+            mandos_activos,
+            zona,
+            panel_abierto,
+            toques,
+            teclado,
+            pulso: self.menu.pulso(),
+            publicada: ahora,
+        };
+        if self.envio.as_ref().map(|(id, _)| *id) != Some(session.id) {
+            // Otra sesión: el hilo de la anterior se para antes de empezar el nuevo.
+            self.envio = None;
+            let mandos = std::sync::Arc::new(self.backend.controllers().clone());
+            let consola = std::sync::Arc::new(session.consola_mando());
+            self.envio = Some((session.id, chiaki_input::envio::EnvioMando::iniciar(mandos, consola)));
         }
-        if !typing && !self.keys.is_empty() {
-            states.push(self.mapper().apply_keyboard_state(&self.keys));
-        }
-        let mut state = combine_states(&states);
-        // Botones con los que se cerró el panel: no llegan a la consola hasta soltarlos.
-        self.panel_tragados &= state.buttons;
-        state.buttons &= !self.panel_tragados;
-        if self.last_controller.as_ref() != Some(&state)
-            && self.last_send.elapsed() >= Duration::from_millis(8)
-        {
-            self.last_send = Instant::now();
-            self.last_controller = Some(state);
-            session.send_controller_state(&state);
+        if let Some((_, envio)) = &self.envio {
+            envio.publicar(entrada);
         }
     }
 
