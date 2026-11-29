@@ -71,7 +71,9 @@ haptics and adaptive triggers, the microphone, NVIDIA VSR and the OBS virtual ca
 - **Linux** (in progress). Axolot is being ported to Linux in the same code,
   for CachyOS and Arch, Debian and Ubuntu, Fedora and the Steam Deck,
   as a Flatpak first. Remote Play comes first and the capture-card viewer after it; RTX Video
-  and the AMD picture upgrades stay Windows-only. There is no Linux build yet.
+  and the AMD picture upgrades stay Windows-only. There is no Linux release yet; to try it,
+  build and install it from the source code with `packaging/linux/instalar.sh` (see
+  [Install and build](#install-and-build)).
 
 ## Made for GTA VI
 
@@ -245,14 +247,48 @@ Translations are plain text files in
 
 ## Install and build
 
-**Install:** download `axolot-setup-<version>.exe` from Releases and run it. It installs Axolot for
-your user in `%LOCALAPPDATA%\Axolot` without administrator rights, adds it to the Start menu (and
-the desktop if you want) and to **Installed apps**, where you can uninstall it. Updating keeps your
-settings, consoles and recordings. If OBS Studio isn't installed, it offers to install it too (the
-official `OBSProject.OBSStudio` package through winget; Windows asks for permission).
+**Install:** download `axolot-setup-<version>.exe` from Releases and run it. It asks who it is for:
+
+- **Only me**: in `%LOCALAPPDATA%\Axolot`, without administrator rights;
+- **All users of this computer**: in `Program Files` (Windows asks for permission once). Each
+  user keeps their own settings, consoles and recordings in `%APPDATA%\Axolot`.
+
+It adds Axolot to the Start menu (and the desktop if you want) and to **Installed apps**, where
+you can uninstall it. Updating keeps your settings, consoles and recordings, and goes in the same
+mode and folder. If OBS Studio isn't installed, it offers to install it too (the official
+`OBSProject.OBSStudio` package through winget; Windows asks for permission). With a screen
+reader on (or `--classic`) it uses the standard Windows dialogs.
+
+**Windows Installer (.msi):** `axolot-setup-<version>.msi` has the same files, for Intune, Group
+Policy or `msiexec`. Per-user by default (`%LOCALAPPDATA%\Programs\Axolot`); its window also lets
+you pick all users. Use one of the two installers: the .msi won't install over the .exe, and the
+.exe replaces a .msi install, keeping its folder and your data.
+
+Silent installs:
+
+| | `axolot-setup-<version>.exe` | `msiexec /i axolot-setup-<version>.msi` |
+| --- | --- | --- |
+| Only me, no questions | `--silent` | `/qn` |
+| All users (as administrator) | `--silent --all-users` | `/qn MSIINSTALLPERUSER=""` |
+| Desktop shortcut | `--desktop` / `--no-desktop` | `DESKTOP_SHORTCUT=1` / `DESKTOP_SHORTCUT=0` |
+| No shortcuts at all | `--no-shortcuts` | `SIN_ACCESOS=1` |
+| Another folder | `--dir <folder>` | `INSTALLDIR=<folder>` |
+| Also OBS Studio | `--with-obs` | |
+| Uninstall | **Installed apps**, or its quiet uninstall command | `msiexec /x axolot-setup-<version>.msi /qn` |
+
+Uninstalling keeps your settings, consoles and recordings; the .exe's uninstaller deletes them
+too with `--delete-data` (in an Only me install).
 
 **Portable:** download `axolot-win64-portable-<version>.zip`, unzip it anywhere you can write and
 run `axolot.exe`. Settings and data stay in the `data` folder next to it.
+
+**Linux (work in progress, from the source code):** `packaging/linux/instalar.sh` builds Axolot
+(it needs Rust from [rustup](https://rustup.rs); `--dependencies` installs the build packages with
+sudo) and installs it for your user in `~/.local`, without a password, or with `--all-users` in
+`/usr/local` (sudo only to copy). It adds the app menu entry, bundles FFmpeg 7.1 when your
+distribution doesn't have it and tells you which libraries are missing. Running it again
+updates; `--uninstall` removes it (your settings stay in `~/.local/share/axolot` unless you add
+`--delete-data`). `--help` lists the rest.
 
 Requirements:
 - Windows 10/11 x64 and a DirectX 11 GPU;
