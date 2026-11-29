@@ -1,0 +1,15 @@
+# Axolot — Kiswahili (sw). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Kupitia kadi ya kunasa, kwa kebo ya component au AV"
+paso_conexion = "Muunganisho"
+conexion_titulo = "Unganisha PS3 yako kwenye kadi ya kunasa"
+paso1 = "Tumia kebo ya component (kijani, bluu na nyekundu) au kebo ya AV (njano). Unahitaji kadi ya kunasa yenye pembejeo hiyo."
+paso2 = "Sauti inapita kwenye plagi nyeupe na nyekundu: ziunganishe kwenye pembejeo ya sauti ya kadi ya kunasa."
+paso3 = "Chomoa kebo ya HDMI kwenye PS3. Ikibaki imeunganishwa, huenda konsoli isitume picha kupitia kebo nyingine."
+paso4 = "Kwenye PS3, nenda Settings › Display Settings › Video Output Settings, chagua “Component / D-Terminal” na uweke alama kwenye 720p na 1080i (kwa kebo ya AV, chagua “Composite / S Video”)."
+calidad = "Kupitia component unapata 720p au 1080i; kupitia kebo ya AV, ubora wa kawaida."
+hdmi_titulo = "Na HDMI je?"
+hdmi = "Kupitia HDMI, PS3 hulinda picha kila mara kwa HDCP, kwa hiyo kadi za kunasa haziwezi kuionyesha. Kupitia component au AV inafika bila ulinzi huo."
+sin_imagen = "Hakuna picha baada ya kubadilisha towe? Zima PS3, kisha iwashe kwa kushikilia kitufe cha kuwasha kwa takriban sekunde tano: inarudi kwenye ubora wa kawaida."
+linea = "Kupitia kadi ya kunasa, pamoja na klipu na kutiririsha"

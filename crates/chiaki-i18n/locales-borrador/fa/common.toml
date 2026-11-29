@@ -1,0 +1,51 @@
+# Axolot — فارسی (fa). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "لغو"
+ok = "تأیید"
+select = "انتخاب"
+
+[common.status]
+ready = "آماده"
+standby = "حالت استراحت"
+offline = "آفلاین"
+unregistered = "ثبت نشده"
+
+[nav]
+home = "خانه"
+consoles = "کنسول‌ها"
+settings = "تنظیمات"
+about = "درباره"
+
+[theme]
+vice = "Vice ‏(غروب)"
+azulejo = "Azulejo ‏(آبی)"
+xochimilco = "Xochimilco ‏(یشمی)"
+neon = "نئون (بنفش)"
+grafito = "گرافیت (نارنجی)"
+azul_clasico = "آبی کلاسیک"
+verde_consola = "سبز کنسولی"
+rojo_portatil = "قرمز دستی"
+retro = "رترو 8 بیتی"
+ciudad = "شهر در شب"
+nordico = "قلمرو شمال"
+espartano = "اسپارتی"
+velocidad = "سرعت"
+dorado = "سرزمین‌های طلایی"
+espiritu = "روح جنگل"
+
+[app]
+tagline = "کلاینت PS Remote Play"
+play_anywhere = "همه‌جا بازی کنید"
+connection_ended = "اتصال پایان یافت"
+pin_required = "PIN لازم است"
+
+[startup]
+capture_failed = "باز کردن کارت کپچر ممکن نشد: {error}"
+capture_unsupported = "نمایشگر کارت کپچر هنوز روی Linux در دسترس نیست."
+settings_open_failed = "باز کردن settings.ini ممکن نشد: {error}"
+settings_save_failed = "ذخیرهٔ settings.ini ممکن نشد: {error}"
+pswrap_imported = "از PS-WRAP وارد شد:\n\n• کنسول‌ها: {consoles}\n• تنظیمات: {settings}\n• نشست PSN: {psn}"
+none = "هیچ"
+yes = "بله"
+no = "خیر"

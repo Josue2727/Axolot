@@ -1,0 +1,15 @@
+# Axolot — Filipino (fil). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Sa pamamagitan ng capture card, gamit ang component o AV cable"
+paso_conexion = "Koneksyon"
+conexion_titulo = "Ikonekta ang PS3 mo sa capture card"
+paso1 = "Gamitin ang component cable (berde, asul at pula) o ang AV cable (dilaw). Kailangan mo ng capture card na may ganoong input."
+paso2 = "Dumadaan ang tunog sa puti at pulang plug: ikonekta ang mga ito sa audio input ng capture card."
+paso3 = "Tanggalin ang HDMI cable sa PS3. Kung nakakabit pa ito, baka hindi magpadala ng larawan ang console sa ibang mga cable."
+paso4 = "Sa PS3, pumunta sa Settings › Display Settings › Video Output Settings, piliin ang “Component / D-Terminal” at lagyan ng check ang 720p at 1080i (sa AV cable, piliin ang “Composite / S Video”)."
+calidad = "Sa component, 720p o 1080i ang makukuha mo; sa AV cable, standard definition."
+hdmi_titulo = "Paano naman ang HDMI?"
+hdmi = "Sa HDMI, laging pinoprotektahan ng PS3 ang larawan gamit ang HDCP, kaya hindi ito maipakita ng mga capture card. Sa component o AV, dumarating ito nang walang ganoong proteksyon."
+sin_imagen = "Walang larawan matapos palitan ang output? I-off ang PS3, saka i-on ito habang pinipindot ang power button nang mga limang segundo: babalik ito sa standard na resolution."
+linea = "Sa pamamagitan ng capture card, may clips at streaming"

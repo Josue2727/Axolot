@@ -1,0 +1,22 @@
+# Axolot — Kiswahili (sw). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Taarifa na kuanza"
+subtitle = "Kila unachohitaji kwa mtiririko wako wa kwanza"
+welcome_title = "Karibu na hali ya kubebeka"
+welcome_desc = "Axolot huhifadhi kila kitu (mipangilio, konsoli zilizosajiliwa, kumbukumbu) kwenye folda moja: kando ya programu katika hali ya kubebeka, vinginevyo kwenye folda yako ya mtumiaji."
+mode = "Hali"
+portable = "Kubebeka"
+user_dir = "Folda ya mtumiaji"
+data_folder = "Folda ya data"
+psn_title = "Unganisha PSN"
+psn_desc = "Ingia kwa akaunti yako ya PSN ili kutumia Remote Play kupitia intaneti (pia inapata kitambulisho cha akaunti ya PSN kwa usajili)."
+psn_button = "Anza kuingia kwenye PSN"
+regist_desc = "Washa Remote Play kwenye konsoli, onyesha PIN ya tarakimu 8 na ufuate mchawi. Ndivyo."
+get_started = "Anza"
+about = "Kuhusu"
+version = "Toleo"
+log_dir = "Folda ya kumbukumbu"
+credits = "Windows pekee · Axolot ni tawi (fork) la chiaki-rust, toleo la Rust la chiaki-ng · AGPL-3.0 na msamaha wa OpenSSL"
+credits_linux = "Linux · Axolot ni tawi (fork) la chiaki-rust, toleo la Rust la chiaki-ng · AGPL-3.0 na msamaha wa OpenSSL"
+free_notice = "Ni bure na ya chanzo huria. Ipakue kutoka kwenye ukurasa wake rasmi tu ({url}); ikiwa ulilipia, ulitapeliwa."

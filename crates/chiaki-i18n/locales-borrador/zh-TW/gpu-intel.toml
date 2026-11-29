@@ -1,0 +1,17 @@
+# Axolot — 繁體中文（台灣）(zh-TW). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Intel 超解析度"
+intel_vsr_desc = "當視窗比串流畫面大時，Intel 驅動程式會用它的超解析度放大畫面，而不只是拉伸。在內建顯示晶片上只適用於最高 960×540 的影片：請在「設定」›「串流」中選擇 540p 或 360p（適合速度慢的 Wi-Fi）。每個影格的成本不到 0.2 ms。需要 Intel Arc 或 Intel Xe 內建顯示晶片；從下一次串流開始生效"
+intel_status_ready = "狀態：已就緒；在這張顯示卡上適用於最高 {tam} 的影片。"
+intel_status_nada = "狀態：Intel 驅動程式接受超解析度，但在任何影片尺寸（1080p、720p、540p 或 360p）下都沒有改變畫面。"
+intel_status_no_intel = "狀態：Axolot 使用的是 {gpu}，不是 Intel，所以無法使用 Intel 超解析度。"
+
+[stream.menu]
+intel_vsr = "Intel 超解析度"
+intel_vsr_on = "Intel 超解析度已開啟：最高 {tam} 的影片會由 Intel 驅動程式放大到視窗大小。按 F7 關閉"
+intel_vsr_off = "Intel 超解析度已關閉（F7）"
+intel_no_disponible = "這張顯示卡無法使用 Intel 超解析度"
+
+[capture.rtx]
+intel_hasta = "最高只到 {tam}"

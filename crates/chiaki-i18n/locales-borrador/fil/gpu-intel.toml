@@ -1,0 +1,17 @@
+# Axolot — Filipino (fil). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Intel super resolution"
+intel_vsr_desc = "Kapag mas malaki ang window kaysa sa stream, pinalalaki ito ng Intel driver gamit ang super resolution nito sa halip na basta i-stretch. Sa integrated graphics, gumagana lang ito sa video hanggang 960×540: piliin ang 540p o 360p sa Mga Setting › Stream (magagamit sa mabagal na Wi-Fi). Wala pang 0.2 ms bawat frame ang gastos nito. Kailangan ng Intel Arc o Intel Xe integrated graphics; gagana mula sa susunod na stream"
+intel_status_ready = "Status: handa na; sa graphics card na ito, gumagana ito sa video hanggang {tam}."
+intel_status_nada = "Status: tinatanggap ng Intel driver ang super resolution, pero hindi nito binago ang larawan sa anumang laki ng video (1080p, 720p, 540p o 360p)."
+intel_status_no_intel = "Status: ginagamit ng Axolot ang {gpu}, na hindi Intel, kaya hindi available ang Intel super resolution."
+
+[stream.menu]
+intel_vsr = "Intel super resolution"
+intel_vsr_on = "Naka-on ang Intel super resolution: sa video hanggang {tam}, pinalalaki ito ng Intel driver sa laki ng window. F7 para i-off"
+intel_vsr_off = "Naka-off ang Intel super resolution (F7)"
+intel_no_disponible = "Hindi available ang Intel super resolution sa graphics card na ito"
+
+[capture.rtx]
+intel_hasta = "Hanggang {tam} lang"

@@ -1,0 +1,51 @@
+# Axolot — Filipino (fil). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Kanselahin"
+ok = "OK"
+select = "Piliin"
+
+[common.status]
+ready = "Handa"
+standby = "Rest mode"
+offline = "Offline"
+unregistered = "Hindi nakarehistro"
+
+[nav]
+home = "Home"
+consoles = "Mga Console"
+settings = "Mga Setting"
+about = "Tungkol"
+
+[theme]
+vice = "Vice (paglubog ng araw)"
+azulejo = "Azulejo (asul)"
+xochimilco = "Xochimilco (jade)"
+neon = "Neon (lila)"
+grafito = "Graphite (orange)"
+azul_clasico = "Klasikong asul"
+verde_consola = "Berdeng console"
+rojo_portatil = "Pulang handheld"
+retro = "Retro 8-bit"
+ciudad = "Lungsod sa gabi"
+nordico = "Kahariang hilaga"
+espartano = "Spartan"
+velocidad = "Bilis"
+dorado = "Ginintuang lupain"
+espiritu = "Diwa ng gubat"
+
+[app]
+tagline = "PS Remote Play client"
+play_anywhere = "Maglaro kahit saan"
+connection_ended = "Natapos ang koneksyon"
+pin_required = "Kailangan ng PIN"
+
+[startup]
+capture_failed = "Hindi mabuksan ang capture card: {error}"
+capture_unsupported = "Hindi pa available sa Linux ang viewer ng capture card."
+settings_open_failed = "Hindi mabuksan ang settings.ini: {error}"
+settings_save_failed = "Hindi ma-save ang settings.ini: {error}"
+pswrap_imported = "Na-import mula sa PS-WRAP:\n\n• Mga console: {consoles}\n• Mga setting: {settings}\n• Session sa PSN: {psn}"
+none = "wala"
+yes = "oo"
+no = "hindi"

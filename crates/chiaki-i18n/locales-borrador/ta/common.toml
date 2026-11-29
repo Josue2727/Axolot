@@ -1,0 +1,51 @@
+# Axolot — தமிழ் (ta). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "ரத்துசெய்"
+ok = "சரி"
+select = "தேர்ந்தெடு"
+
+[common.status]
+ready = "தயார்"
+standby = "ஓய்வு நிலை"
+offline = "ஆஃப்லைன்"
+unregistered = "பதிவுசெய்யப்படவில்லை"
+
+[nav]
+home = "முகப்பு"
+consoles = "கன்சோல்கள்"
+settings = "அமைப்புகள்"
+about = "பற்றி"
+
+[theme]
+vice = "Vice (சூரிய அஸ்தமனம்)"
+azulejo = "Azulejo (நீலம்)"
+xochimilco = "Xochimilco (பச்சை)"
+neon = "Neon (ஊதா)"
+grafito = "கிராஃபைட் (ஆரஞ்சு)"
+azul_clasico = "கிளாசிக் நீலம்"
+verde_consola = "கன்சோல் பச்சை"
+rojo_portatil = "ஹேண்ட்ஹெல்ட் சிவப்பு"
+retro = "ரெட்ரோ 8-bit"
+ciudad = "இரவு நகரம்"
+nordico = "வடக்கு ராஜ்ஜியம்"
+espartano = "ஸ்பார்டன்"
+velocidad = "வேகம்"
+dorado = "தங்க நிலங்கள்"
+espiritu = "காட்டின் ஆன்மா"
+
+[app]
+tagline = "PS Remote Play கிளையன்ட்"
+play_anywhere = "எங்கும் விளையாடுங்கள்"
+connection_ended = "இணைப்பு முடிந்தது"
+pin_required = "PIN தேவை"
+
+[startup]
+capture_failed = "கேப்சர் கார்டைத் திறக்க முடியவில்லை: {error}"
+capture_unsupported = "கேப்சர் கார்டு வியூவர் Linux இல் இன்னும் கிடைக்கவில்லை."
+settings_open_failed = "settings.ini ஐத் திறக்க முடியவில்லை: {error}"
+settings_save_failed = "settings.ini ஐச் சேமிக்க முடியவில்லை: {error}"
+pswrap_imported = "PS-WRAP இலிருந்து இறக்குமதி செய்யப்பட்டது:\n\n• கன்சோல்கள்: {consoles}\n• அமைப்புகள்: {settings}\n• PSN அமர்வு: {psn}"
+none = "எதுவுமில்லை"
+yes = "ஆம்"
+no = "இல்லை"

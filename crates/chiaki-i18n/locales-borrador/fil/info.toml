@@ -1,0 +1,22 @@
+# Axolot — Filipino (fil). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Impormasyon at pagsisimula"
+subtitle = "Lahat ng kailangan mo para sa una mong stream"
+welcome_title = "Welcome at portable mode"
+welcome_desc = "Itinatago ng Axolot ang lahat (mga setting, mga nakarehistrong console, mga log) sa iisang folder: katabi ng app sa portable mode, kung hindi, sa folder ng user mo."
+mode = "Mode"
+portable = "Portable"
+user_dir = "Folder ng user"
+data_folder = "Folder ng data"
+psn_title = "Ikonekta ang PSN"
+psn_desc = "Mag-sign in gamit ang PSN account mo para magamit ang Remote Play sa internet (kinukuha rin nito ang PSN account ID para sa pagrehistro)."
+psn_button = "Simulan ang pag-sign in sa PSN"
+regist_desc = "I-on ang Remote Play sa console, ipakita ang 8-digit na PIN at sundan ang wizard. Iyon lang."
+get_started = "Magsimula"
+about = "Tungkol"
+version = "Bersyon"
+log_dir = "Folder ng log"
+credits = "Windows lang · Ang Axolot ay fork ng chiaki-rust, ang Rust port ng chiaki-ng · AGPL-3.0 na may OpenSSL exception"
+credits_linux = "Linux · Ang Axolot ay fork ng chiaki-rust, ang Rust port ng chiaki-ng · AGPL-3.0 na may OpenSSL exception"
+free_notice = "Libre ito at open source. I-download lang ito mula sa opisyal na page nito ({url}); kung nagbayad ka para dito, naloko ka."

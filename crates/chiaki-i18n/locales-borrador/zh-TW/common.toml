@@ -1,0 +1,51 @@
+# Axolot — 繁體中文（台灣）(zh-TW). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "取消"
+ok = "確定"
+select = "選擇"
+
+[common.status]
+ready = "就緒"
+standby = "待命"
+offline = "離線"
+unregistered = "未登錄"
+
+[nav]
+home = "首頁"
+consoles = "主機"
+settings = "設定"
+about = "關於"
+
+[theme]
+vice = "Vice（日落）"
+azulejo = "Azulejo（藍）"
+xochimilco = "Xochimilco（翡翠）"
+neon = "霓虹（紫）"
+grafito = "石墨（橘）"
+azul_clasico = "經典藍"
+verde_consola = "主機綠"
+rojo_portatil = "掌機紅"
+retro = "復古 8 位元"
+ciudad = "城市夜色"
+nordico = "北國"
+espartano = "斯巴達"
+velocidad = "速度"
+dorado = "黃金之地"
+espiritu = "森林之靈"
+
+[app]
+tagline = "PS 遙控遊玩用戶端"
+play_anywhere = "隨時隨地遊玩"
+connection_ended = "連線已結束"
+pin_required = "需要 PIN 碼"
+
+[startup]
+capture_failed = "無法開啟擷取卡：{error}"
+capture_unsupported = "Linux 上尚未提供擷取卡檢視器。"
+settings_open_failed = "無法開啟 settings.ini：{error}"
+settings_save_failed = "無法儲存 settings.ini：{error}"
+pswrap_imported = "已從 PS-WRAP 匯入：\n\n• 主機：{consoles}\n• 設定：{settings}\n• PSN 工作階段：{psn}"
+none = "無"
+yes = "是"
+no = "否"

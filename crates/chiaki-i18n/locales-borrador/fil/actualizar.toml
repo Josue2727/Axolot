@@ -1,0 +1,41 @@
+# Axolot — Filipino (fil). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "May bersyon {version} na"
+hay_actualizar = "I-update ngayon"
+hay_permiso = "I-update (hihingi ng pahintulot ng administrator)"
+hay_ver = "Tingnan ang bago"
+bajando = "Dina-download ang bersyon {version}"
+instalando = "Ini-install ang bersyon {version}"
+instalando_desc = "Puwede mong patuloy na gamitin ang Axolot habang hinihintay."
+lista = "Na-install ang bersyon {version}"
+reiniciar = "I-restart para magamit ito"
+fallo = "Hindi ma-update"
+reintentar = "Subukan ulit"
+toast_hay_desc = "Nasa kaliwang sidebar ito, sa itaas ng profile mo."
+toast_al_dia = "Nasa pinakabagong bersyon ka"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Hindi ma-check ang mga update"
+toast_no_se_pudo_desc = "Tingnan ang koneksyon mo sa internet at subukan ulit."
+toast_sola = "Nag-a-update sa bersyon {version}"
+toast_sola_desc = "Kusang magre-restart ang Axolot kapag tapos na."
+toast_lista = "Na-install ang Axolot {version}"
+toast_lista_desc = "I-restart ang Axolot para magamit ito. Hindi magbabago ang mga setting, profile at console mo."
+toast_huella_desc = "Hindi tugma ang na-download na file sa na-publish, kaya walang na-install."
+toast_fallo_desc = "Walang na-install. Subukan ulit, o i-download ito mula sa page ng release."
+toast_admin = "Nakabukas ang installer"
+toast_admin_desc = "Naka-install ang Axolot para sa lahat ng user, kaya hihingi ng pahintulot ang Windows."
+toast_reiniciar_fallo = "Hindi ma-restart ang Axolot"
+toast_reiniciar_fallo_desc = "Isara ito at buksan ulit para magamit ang bagong bersyon."
+
+[settings.system]
+section_updates = "Mga update"
+auto_update = "Awtomatikong mag-update pagbukas"
+auto_update_desc = "Kapag bumukas ang Axolot at may bagong bersyon, dina-download ito, ikinukumpara sa na-publish na file at kusang ini-install; saka magre-restart ang Axolot (maliban kung naglalaro ka). Kung naka-install ito para sa lahat ng user o nasa portable na folder, sasabihan ka lang nito."
+check_update = "Mag-check ng mga update"
+check_update_desc = "Nasa bersyon {version} ka."
+check_now = "I-check ngayon"
+
+[setup]
+auto_update = "Awtomatikong i-update ang Axolot pagbukas nito"
+auto_update_note = "Kapag may bagong bersyon, kusa itong dina-download, sinusuri at ini-install. Mababago mo ito sa Mga Setting."
