@@ -47,6 +47,11 @@ impl StreamStats {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FrameUnit {
     pub data_size: usize,
+    /// Extra (plus): la rearmó el FEC, todavía no llegó. La cola de video (colavideo) pasa el
+    /// cuadro apenas se puede armar, así que con jitter el FEC rearma unidades que solo venían
+    /// atrasadas; cuando llegan no son repetidas: cuentan como recibidas (para la pérdida que
+    /// se le informa a la consola) y no van al log.
+    pub recuperada: bool,
 }
 
 /// Port von `ChiakiFrameProcessorFlushResult`.
@@ -192,6 +197,16 @@ impl FrameProcessor {
         }
 
         let unit = &mut self.unit_slots[packet.unit_index as usize];
+        if unit.recuperada {
+            // Extra (plus): llegó una unidad que el FEC ya había rearmado (ver `recuperada`).
+            unit.recuperada = false;
+            if (packet.unit_index as u32) < self.units_source_expected {
+                self.units_source_received += 1;
+            } else {
+                self.units_fec_received += 1;
+            }
+            return Ok(());
+        }
         if unit.data_size != 0 {
             tracing::warn!("Received duplicate unit");
             return Err(ChiakiError::InvalidData);
@@ -219,6 +234,14 @@ impl FrameProcessor {
         packet_stats.push_generation(received, expected - received);
     }
 
+    /// Extra (plus): unidades recibidas y esperadas del cuadro actual (lo mismo que
+    /// `report_packet_stats`, para el log de la sesión).
+    pub fn unidades(&self) -> (u64, u64) {
+        let received = self.units_source_received as u64 + self.units_fec_received as u64;
+        let expected = self.units_source_expected as u64 + self.units_fec_expected as u64;
+        (received, expected)
+    }
+
     /// Flush möglich, sobald alle Source-Units angekommen sind
     /// (`chiaki_frame_processor_flush_possible`).
     pub fn flush_possible(&self) -> bool {
@@ -227,7 +250,9 @@ impl FrameProcessor {
 
     /// C: `chiaki_frame_processor_fec()` (privat).
     fn fec(&mut self) -> ChiakiResult<()> {
-        tracing::info!(
+        // Extra (plus): en debug; con pérdida salían dos líneas por cuadro en el hilo que
+        // recibe. El log de la sesión (streamconnection) los cuenta cada 10 s.
+        tracing::debug!(
             "Frame Processor received {}+{} / {}+{} units, attempting FEC",
             self.units_source_received,
             self.units_fec_received,
@@ -259,7 +284,7 @@ impl FrameProcessor {
             &erasures,
         ) {
             Ok(()) => {
-                tracing::info!("FEC successful");
+                tracing::debug!("FEC successful");
 
                 // restore unit sizes
                 for i in 0..self.units_source_expected as usize {
@@ -273,7 +298,9 @@ impl FrameProcessor {
                         );
                         continue;
                     }
-                    self.unit_slots[i].data_size = self.buf_size_per_unit - padding as usize;
+                    let slot = &mut self.unit_slots[i];
+                    slot.recuperada |= slot.data_size == 0;
+                    slot.data_size = self.buf_size_per_unit - padding as usize;
                 }
                 Ok(())
             }
@@ -308,7 +335,9 @@ impl FrameProcessor {
         for i in 0..self.units_source_expected as usize {
             let data_size = self.unit_slots[i].data_size;
             if data_size == 0 {
-                tracing::warn!("Missing unit {:#x}", i);
+                // Extra (plus): en debug, una por unidad faltante tras un FEC fallido (ese ya
+                // queda en el log como error).
+                tracing::debug!("Missing unit {:#x}", i);
                 continue;
             }
             if data_size < 2 {
@@ -528,6 +557,27 @@ mod tests {
         let (result, frame) = fp.flush();
         assert_eq!(result, FlushResult::Failed);
         assert!(frame.is_empty());
+    }
+
+    #[test]
+    fn la_unidad_que_el_fec_ya_rearmo_cuenta_al_llegar() {
+        let (_, units) = setup_frame();
+        // 3 fuente + 1 FEC: llegan la 0, la 1 y la FEC; el FEC rearma la 2 y se arma el cuadro.
+        let mut fp = FrameProcessor::new();
+        fp.alloc_frame(&av_packet(0, 4, 1, true, units[0].clone())).unwrap();
+        for i in [0u16, 1, 3] {
+            fp.put_unit(&av_packet(i, 4, 1, true, units[i as usize].clone())).unwrap();
+        }
+        let (r, cuadro) = fp.flush();
+        assert_eq!(r, FlushResult::FecSuccess);
+        assert_eq!(cuadro, b"AAAAAAAABBBBBBBBBBCCCCCC");
+        // Llega atrasada la fuente que faltaba: no es repetida y cuenta como recibida.
+        let tarde = av_packet(2, 4, 1, true, units[2].clone());
+        assert!(fp.put_unit(&tarde).is_ok());
+        assert_eq!(fp.unidades(), (4, 4));
+        // La misma otra vez sí es repetida.
+        assert!(fp.put_unit(&tarde).is_err());
+        assert_eq!(fp.unidades(), (4, 4));
     }
 
     #[test]

@@ -27,6 +27,7 @@
 // einer Kopie, die dann dem Decoder übergeben wird.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::bitstream::{Bitstream, Slice, SliceType};
@@ -87,6 +88,41 @@ struct VideoReceiverState {
 /// queda congelada (con el sonido siguiendo).
 const VIDEO_IDR_RETRY_INTERVAL: Duration = Duration::from_millis(1000);
 
+/// Extra (plus): lo que pasó con los cuadros desde que empezó la sesión (para el log).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct EstadisticasReceptor {
+    /// Cuadros que pasaron al decodificador.
+    pub cuadros: u64,
+    /// De esos, los que se rearmaron con el FEC.
+    pub cuadros_fec: u64,
+    /// Cuadros que no llegaron a mostrarse (huecos entre los que pasaron).
+    pub cuadros_perdidos: u64,
+    /// Cuadros P salteados mientras se esperaba un cuadro clave.
+    pub esperando_clave: u64,
+    /// Unidades (paquetes) de video que se esperaban y las que faltaron.
+    pub unidades: u64,
+    pub unidades_perdidas: u64,
+    /// Pedidos de cuadro clave y avisos de cuadro dañado a la consola.
+    pub pedidos_clave: u64,
+    pub avisos_danados: u64,
+}
+
+#[derive(Default)]
+struct Contadores {
+    cuadros: AtomicU64,
+    cuadros_fec: AtomicU64,
+    cuadros_perdidos: AtomicU64,
+    esperando_clave: AtomicU64,
+    unidades: AtomicU64,
+    unidades_perdidas: AtomicU64,
+    pedidos_clave: AtomicU64,
+    avisos_danados: AtomicU64,
+}
+
+fn sumar(a: &AtomicU64, n: u64) {
+    a.fetch_add(n, Ordering::Relaxed);
+}
+
 pub struct VideoReceiver {
     callbacks: VideoReceiverCallbacks,
     /// C: `session->connect_info.enable_idr_on_fec_failure`
@@ -97,6 +133,9 @@ pub struct VideoReceiver {
     waiting_for_idr: Mutex<(bool, Option<Instant>)>,
     frames_lost_mutex: Mutex<FramesLost>,
     state: Mutex<VideoReceiverState>,
+    contadores: Contadores,
+    /// El último cuadro que pasó al decodificador (para contar los huecos).
+    ultimo_entregado: Mutex<Option<u16>>,
 }
 
 fn lock(mutex: &Mutex<VideoReceiverState>) -> MutexGuard<'_, VideoReceiverState> {
@@ -129,7 +168,39 @@ impl VideoReceiver {
                 reference_frames: [-1; 16],
                 bitstream: Bitstream::new(codec),
             }),
+            contadores: Contadores::default(),
+            ultimo_entregado: Mutex::new(None),
         }
+    }
+
+    /// Extra (plus): lo que pasó con los cuadros desde que empezó la sesión.
+    pub fn estadisticas(&self) -> EstadisticasReceptor {
+        let c = &self.contadores;
+        let l = |a: &AtomicU64| a.load(Ordering::Relaxed);
+        EstadisticasReceptor {
+            cuadros: l(&c.cuadros),
+            cuadros_fec: l(&c.cuadros_fec),
+            cuadros_perdidos: l(&c.cuadros_perdidos),
+            esperando_clave: l(&c.esperando_clave),
+            unidades: l(&c.unidades),
+            unidades_perdidas: l(&c.unidades_perdidas),
+            pedidos_clave: l(&c.pedidos_clave),
+            avisos_danados: l(&c.avisos_danados),
+        }
+    }
+
+    /// Cuenta el cuadro entregado y los que faltaron desde el anterior.
+    fn anotar_entregado(&self, cuadro: u16) {
+        let mut u = self.ultimo_entregado.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(antes) = *u {
+            let hueco = cuadro.wrapping_sub(antes).wrapping_sub(1);
+            // Un salto enorme es otra cosa (un reinicio del contador), no cuadros perdidos.
+            if hueco < 1024 {
+                sumar(&self.contadores.cuadros_perdidos, hueco as u64);
+            }
+        }
+        *u = Some(cuadro);
+        sumar(&self.contadores.cuadros, 1);
     }
 
     /// Port von `chiaki_video_receiver_set_waiting_for_idr`.
@@ -162,7 +233,10 @@ impl VideoReceiver {
             return;
         }
         match self.callbacks.send_idr_request.as_ref().map(|send| send()) {
-            Some(Ok(())) => tracing::info!("Still waiting for IDR frame, requested it again"),
+            Some(Ok(())) => {
+                sumar(&self.contadores.pedidos_clave, 1);
+                tracing::info!("Still waiting for IDR frame, requested it again")
+            }
             Some(Err(err)) => tracing::warn!(
                 "Still waiting for IDR frame and the request could not be sent again: {}",
                 err
@@ -260,6 +334,11 @@ impl VideoReceiver {
             if let Some(packet_stats) = &self.packet_stats {
                 st.frame_processor.report_packet_stats(packet_stats);
             }
+            if st.frame_index_cur >= 0 {
+                let (recibidas, esperadas) = st.frame_processor.unidades();
+                sumar(&self.contadores.unidades, esperadas);
+                sumar(&self.contadores.unidades_perdidas, esperadas.saturating_sub(recibidas));
+            }
 
             // last frame not flushed yet?
             if st.frame_index_cur >= 0 && st.frame_index_prev != st.frame_index_cur
@@ -281,7 +360,10 @@ impl VideoReceiver {
                     .callbacks
                     .send_corrupt_frame
                     .as_ref()
-                    .map(|send| send(next_frame_expected, frame_index.wrapping_sub(1)))
+                    .map(|send| {
+                        sumar(&self.contadores.avisos_danados, 1);
+                        send(next_frame_expected, frame_index.wrapping_sub(1))
+                    })
                     .unwrap_or(Ok(()));
                 if err.is_err() {
                     tracing::warn!("Error sending corrupt frame.");
@@ -322,6 +404,7 @@ impl VideoReceiver {
                 let next_frame_expected = (st.frame_index_prev_complete + 1) as u16;
                 // C ignoriert den Fehler dieses Aufrufs.
                 if let Some(send) = &self.callbacks.send_corrupt_frame {
+                    sumar(&self.contadores.avisos_danados, 1);
                     let _ = send(next_frame_expected, st.frame_index_cur as u16);
                 }
                 if self.enable_idr_on_fec_failure {
@@ -333,6 +416,7 @@ impl VideoReceiver {
                             Some(Ok(())) => {
                                 // C: idr_request_sent = err == CHIAKI_ERR_SUCCESS;
                                 idr_request_sent = true;
+                                sumar(&self.contadores.pedidos_clave, 1);
                                 self.set_waiting_for_idr(true);
                                 tracing::info!("FEC failed, waiting for IDR frame");
                             }
@@ -383,6 +467,7 @@ impl VideoReceiver {
                     tracing::info!("Received IDR frame, resuming decode");
                 } else {
                     tracing::trace!("Skipping P-frame {} while waiting for IDR", st.frame_index_cur);
+                    sumar(&self.contadores.esperando_clave, 1);
                     self.retry_idr_request();
                     st.frame_index_prev = st.frame_index_cur;
                     return Ok(());
@@ -460,6 +545,10 @@ impl VideoReceiver {
                     succ = false;
                     tracing::warn!("Video callback did not process frame successfully.");
                 } else {
+                    self.anotar_entregado(st.frame_index_cur as u16);
+                    if flush_result == FlushResult::FecSuccess {
+                        sumar(&self.contadores.cuadros_fec, 1);
+                    }
                     add_ref_frame(&mut st.reference_frames, st.frame_index_cur);
                     tracing::trace!(
                         "Added reference {} frame {}",

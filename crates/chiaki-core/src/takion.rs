@@ -767,6 +767,7 @@ struct TakionShared {
     /// Extra (plus): contadores de la cola de video y de audio, para el log de la sesión.
     contadores_video: Arc<ContadoresVideo>,
     paquetes_audio: AtomicU64,
+    reenvios: AtomicU64,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -883,6 +884,7 @@ impl Takion {
             resend_thread: Mutex::new(None),
             contadores_video: Arc::new(ContadoresVideo::default()),
             paquetes_audio: AtomicU64::new(0),
+            reenvios: AtomicU64::new(0),
         });
 
         let shared_thread = Arc::clone(&shared);
@@ -1056,6 +1058,12 @@ impl Takion {
     /// Extra (plus): paquetes de audio (y vibración) que llegaron.
     pub fn paquetes_audio(&self) -> u64 {
         self.shared.paquetes_audio.load(Ordering::Relaxed)
+    }
+
+    /// Extra (plus): mensajes de control que hubo que volver a mandar (la consola no los
+    /// confirmó a tiempo).
+    pub fn reenvios(&self) -> u64 {
+        self.shared.reenvios.load(Ordering::Relaxed)
     }
 }
 
@@ -2044,6 +2052,7 @@ fn takion_send_buffer_thread_func(shared: Arc<TakionShared>) {
             let mut sb = lock(&shared.send_buffer);
             sb.take_expired_resends(now)
         };
+        shared.reenvios.fetch_add(to_resend.len() as u64, Ordering::Relaxed);
         for buf in to_resend {
             // C ignoriert den Fehler von chiaki_takion_send_raw hier ebenfalls
             let _ = shared.send_raw(&buf);
