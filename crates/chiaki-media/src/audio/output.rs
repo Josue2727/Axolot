@@ -345,6 +345,9 @@ struct OutShared {
     /// Extra: vueltas del hilo de drenaje (las pruebas miran que no gire en vacío).
     #[cfg(test)]
     vueltas: AtomicU64,
+    /// Extra: el mayor recorte de golpe, en samples (para el arnés).
+    #[cfg(test)]
+    mayor_recorte: AtomicU64,
 }
 
 impl OutShared {
@@ -369,6 +372,8 @@ impl OutShared {
             tope_avisado: AtomicBool::new(false),
             #[cfg(test)]
             vueltas: AtomicU64::new(0),
+            #[cfg(test)]
+            mayor_recorte: AtomicU64::new(0),
         }
     }
 
@@ -382,6 +387,8 @@ impl OutShared {
         if en_cola + samples.len() > self.buffer_samples * 3 {
             let deja = (self.buffer_samples * 2).saturating_sub(self.device_ring.fill() as usize + samples.len());
             let tirado = self.decode_ring.descartar_viejo(deja);
+            #[cfg(test)]
+            self.mayor_recorte.fetch_max(tirado as u64, Ordering::Relaxed);
             if tirado > 0 && !self.tope_avisado.swap(true, Ordering::Relaxed) {
                 tracing::warn!(
                     "Audio queue exceeded latency threshold, dropped {} ms of stale audio (further drops are only counted)",
@@ -398,6 +405,12 @@ impl OutShared {
         // el drenaje suelta el mutex mientras trabaja.
         drop(self.drain_mx.lock().unwrap_or_else(|e| e.into_inner()));
         self.drain_cv.notify_all();
+    }
+
+    /// Extra: samples quitados de a poco (todavía nada).
+    #[cfg(test)]
+    fn quitado_de_a_poco(&self) -> u64 {
+        0
     }
 
     /// Lo que saca el callback del dispositivo (Stufe 2 → Gerät).
@@ -1192,6 +1205,7 @@ mod tests {
     fn callback_de_prueba(
         shared: Arc<OutShared>,
         periodo: std::time::Duration,
+        traba: Option<(std::time::Duration, std::time::Duration)>,
         parar: Arc<AtomicBool>,
     ) -> std::thread::JoinHandle<(Vec<f64>, Vec<f64>, Vec<f64>)> {
         std::thread::spawn(move || {
@@ -1215,6 +1229,9 @@ mod tests {
                     std::thread::sleep(falta);
                 }
                 let t = std::time::Instant::now();
+                if traba.is_some_and(|(a, b)| (a..b).contains(&t.duration_since(inicio))) {
+                    continue; // el dispositivo trabado no saca nada
+                }
                 atraso.push(t.duration_since(objetivo).as_secs_f64() * 1000.0);
                 cola.push(cola_ms(&shared));
                 shared.sacar(&mut out);
@@ -1268,16 +1285,26 @@ mod tests {
         v[((v.len() - 1) as f64 * p).round() as usize]
     }
 
-    /// Medición: el búfer de Josue (5760 B = 30 ms), una consola que manda 10 ms cada 10 ms
-    /// (con la ráfaga del arranque que se ve en su log: 420 ms antes de que suene nada, y un
-    /// corte de red de 124 ms a los 4 s), un callback de 30 ms y el hilo de drenaje de verdad.
-    /// Informa la cola (latencia del audio), el CPU del hilo de drenaje, lo que tarda cada
-    /// saque del callback y cuánto audio se tiró.
-    #[test]
-    #[ignore = "medicion: cargo test -p chiaki-media --lib medir_cola_de_audio -- --ignored --nocapture"]
-    fn medir_cola_de_audio() {
+    /// Un caso del arnés de la cola de audio.
+    struct Caso {
+        nombre: &'static str,
+        /// Cada cuánto saca el «callback» (WASAPI: el periodo del motor, ~10 ms).
+        periodo_cb: std::time::Duration,
+        /// Cuánto más rápido manda la consola que lo que saca el dispositivo (0.001 = 0,1 %).
+        deriva: f64,
+        /// Corte de red a los 4 s (ms): los paquetes llegan juntos al volver.
+        corte_ms: u64,
+        /// El dispositivo se traba a los 6 s (ms): el callback no saca nada.
+        traba_ms: u64,
+        duracion: std::time::Duration,
+    }
+
+    /// Corre un caso con el búfer de Josue (5760 B = 30 ms): ráfaga de 420 ms al arrancar (la de
+    /// su log), una consola que manda 10 ms cada 10 ms y el hilo de drenaje de verdad. Imprime
+    /// la cola (latencia del audio), los recortes de golpe después del arranque (cuántos y el
+    /// mayor), lo quitado de a poco, el audio tirado en total, los vacíos y el CPU del drenaje.
+    fn correr_caso(caso: &Caso, hz: f64) {
         use std::time::{Duration, Instant};
-        let hz = ciclos_por_segundo();
         let shared = Arc::new(OutShared::nuevo(2880, 48_000, 2));
         let parar = Arc::new(AtomicBool::new(false));
         let s = Arc::clone(&shared);
@@ -1288,25 +1315,35 @@ mod tests {
             (ciclos_del_hilo() - c0, t0.elapsed())
         });
         let paquete = vec![0i16; 960]; // 10 ms
-        // Arranque: 420 ms llegan antes de que el dispositivo saque nada.
         for _ in 0..42 {
             shared.encolar(&paquete);
         }
+        let traba = (caso.traba_ms > 0).then(|| {
+            (Duration::from_secs(6), Duration::from_secs(6) + Duration::from_millis(caso.traba_ms))
+        });
         let callback =
-            callback_de_prueba(Arc::clone(&shared), Duration::from_millis(30), Arc::clone(&parar));
+            callback_de_prueba(Arc::clone(&shared), caso.periodo_cb, traba, Arc::clone(&parar));
         let inicio = Instant::now();
-        let total = Duration::from_secs(10);
+        let paso = Duration::from_secs_f64(0.010 / (1.0 + caso.deriva));
+        let (corte_a, corte_b) =
+            (Duration::from_millis(4000), Duration::from_millis(4000 + caso.corte_ms));
         let mut n = 0u32;
         let mut en_corte = 0u32;
-        while inicio.elapsed() < total {
+        let mut al_segundo: Option<(u64, u64)> = None;
+        while inicio.elapsed() < caso.duracion {
             n += 1;
-            let objetivo = inicio + Duration::from_millis(10) * n;
+            let objetivo = inicio + paso * n;
             if let Some(falta) = objetivo.checked_duration_since(Instant::now()) {
                 std::thread::sleep(falta);
             }
-            // Corte de red de 124 ms a los 4 s: los paquetes llegan juntos al volver.
             let t = objetivo.duration_since(inicio);
-            if t >= Duration::from_millis(4000) && t < Duration::from_millis(4124) {
+            if al_segundo.is_none() && t >= Duration::from_secs(1) {
+                al_segundo = Some((
+                    shared.decode_ring.clears.load(Ordering::Relaxed),
+                    shared.decode_ring.dropped.load(Ordering::Relaxed),
+                ));
+            }
+            if caso.corte_ms > 0 && t >= corte_a && t < corte_b {
                 en_corte += 1;
                 continue;
             }
@@ -1316,44 +1353,50 @@ mod tests {
             en_corte = 0;
         }
         parar.store(true, Ordering::Relaxed);
-        let (cola, saque, atraso) = callback.join().unwrap();
+        let (cola, _saque, _atraso) = callback.join().unwrap();
         shared.stop.store(true, Ordering::Relaxed);
         shared.drain_cv.notify_all();
         let (ciclos, duracion) = drenaje.join().unwrap();
-        // La cola desde 1 s (después del arranque) y después del corte (desde 5 s).
-        let n_cb = cola.len();
-        let desde_1s = &cola[n_cb / 10..];
-        let desde_5s = &cola[n_cb / 2..];
+        let (cortes0, tirado0) = al_segundo.unwrap_or((0, 0));
+        let desde_1s = &cola[cola.len() / 10..];
         println!(
-            "drenaje: {:.1} ms de CPU por segundo, {} vueltas por segundo",
-            ciclos as f64 / hz * 1000.0 / duracion.as_secs_f64(),
-            (shared.vueltas.load(Ordering::Relaxed) as f64 / duracion.as_secs_f64()) as u64
-        );
-        println!(
-            "cola (ms) de 1 a 10 s: p50 {:.1} p95 {:.1} max {:.1}; de 5 a 10 s (tras el corte): p50 {:.1} max {:.1}",
+            "{}: cola p50 {:.0} p95 {:.0} max {:.0} ms | de golpe tras el arranque: {} recortes, el mayor {:.0} ms, {:.0} ms en total | de a poco: {:.0} ms | tirado en total {:.0} ms | vacíos {} | drenaje {:.1} ms/s",
+            caso.nombre,
             percentil(desde_1s, 0.5),
             percentil(desde_1s, 0.95),
             percentil(desde_1s, 1.0),
-            percentil(desde_5s, 0.5),
-            percentil(desde_5s, 1.0),
-        );
-        println!(
-            "saque del callback (ms): p50 {:.3} p99 {:.3} max {:.3}; atraso al despertar (ms): p50 {:.3} p99 {:.3} max {:.3}",
-            percentil(&saque, 0.5),
-            percentil(&saque, 0.99),
-            percentil(&saque, 1.0),
-            percentil(&atraso, 0.5),
-            percentil(&atraso, 0.99),
-            percentil(&atraso, 1.0),
-        );
-        println!(
-            "tirado: {:.0} ms de audio; cortes por tope: {}; vacíos del callback: {}",
+            shared.decode_ring.clears.load(Ordering::Relaxed) - cortes0,
+            shared.mayor_recorte.load(Ordering::Relaxed) as f64 / 96.0,
+            (shared.decode_ring.dropped.load(Ordering::Relaxed) - tirado0) as f64 / 96.0,
+            shared.quitado_de_a_poco() as f64 / 96.0,
             (shared.decode_ring.dropped.load(Ordering::Relaxed)
-                + shared.device_ring.dropped.load(Ordering::Relaxed)) as f64
+                + shared.device_ring.dropped.load(Ordering::Relaxed)
+                + shared.quitado_de_a_poco()) as f64
                 / 96.0,
-            shared.decode_ring.clears.load(Ordering::Relaxed)
-                + shared.device_ring.clears.load(Ordering::Relaxed),
             shared.device_ring.underflows.load(Ordering::Relaxed),
+            ciclos as f64 / hz * 1000.0 / duracion.as_secs_f64(),
         );
+    }
+
+    /// Medición de la cola de audio en cinco casos: el de antes (callback de 30 ms, corte de
+    /// red de 124 ms), el mismo con el callback de 10 ms de WASAPI, una deriva de reloj de
+    /// 0,1 % y otra exagerada de 0,5 % (para que se vea en 20 s), y una traba del dispositivo
+    /// de 500 ms (como la de su sesión del 27/11).
+    #[test]
+    #[ignore = "medicion: cargo test -p chiaki-media --lib medir_cola_de_audio -- --ignored --nocapture"]
+    fn medir_cola_de_audio() {
+        use std::time::Duration;
+        let hz = ciclos_por_segundo();
+        let ms = Duration::from_millis;
+        let casos = [
+            Caso { nombre: "corte 124 ms, cb 30 ms", periodo_cb: ms(30), deriva: 0.0, corte_ms: 124, traba_ms: 0, duracion: ms(10_000) },
+            Caso { nombre: "corte 124 ms, cb 10 ms", periodo_cb: ms(10), deriva: 0.0, corte_ms: 124, traba_ms: 0, duracion: ms(10_000) },
+            Caso { nombre: "deriva 0,1 %, cb 10 ms", periodo_cb: ms(10), deriva: 0.001, corte_ms: 0, traba_ms: 0, duracion: ms(20_000) },
+            Caso { nombre: "deriva 0,5 %, cb 10 ms", periodo_cb: ms(10), deriva: 0.005, corte_ms: 0, traba_ms: 0, duracion: ms(20_000) },
+            Caso { nombre: "traba 500 ms, cb 10 ms", periodo_cb: ms(10), deriva: 0.0, corte_ms: 0, traba_ms: 500, duracion: ms(10_000) },
+        ];
+        for caso in &casos {
+            correr_caso(caso, hz);
+        }
     }
 }
