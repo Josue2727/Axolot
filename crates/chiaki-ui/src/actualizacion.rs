@@ -179,10 +179,13 @@ pub(crate) fn empezar(shell: &mut AppShell, sola: bool, cx: &mut Context<AppShel
     };
     let n = n.clone();
     let modo = actualizar::instalacion();
-    let Some(inst) = n.instalador.clone().filter(|_| modo != Instalacion::Portatil) else {
+    // Extra (plus): primero la actualización liviana, si la versión la trae (ver
+    // `actualizar::a_probar`).
+    let candidatos = actualizar::a_probar(&n, modo);
+    if candidatos.is_empty() {
         cx.open_url(&n.pagina);
         return;
-    };
+    }
     if sola {
         shell.push_toast(
             ToastData::new(ToastKind::Info, t!("actualizar.toast_sola", version = n.version))
@@ -194,12 +197,13 @@ pub(crate) fn empezar(shell: &mut AppShell, sola: bool, cx: &mut Context<AppShel
     shell.actualizacion = Estado::Bajando(n.clone(), avance.clone());
     cx.notify();
 
-    // Redibuja el avance mientras baja.
+    // Redibuja el avance mientras baja (y mientras instala: si la liviana no sirve, se baja el
+    // completo después).
     cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| loop {
         cx.background_executor().timer(Duration::from_millis(250)).await;
         let sigue = this
             .update(cx, |shell, cx| {
-                let b = matches!(shell.actualizacion, Estado::Bajando(..));
+                let b = matches!(shell.actualizacion, Estado::Bajando(..) | Estado::Instalando(_));
                 if b {
                     cx.notify();
                 }
@@ -213,61 +217,83 @@ pub(crate) fn empezar(shell: &mut AppShell, sola: bool, cx: &mut Context<AppShel
     .detach();
 
     cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
-        let a = avance.clone();
-        let bajada = de_fondo(cx, move || {
-            actualizar::descargar(&inst, &|hecho, total| {
-                if let Some(m) = hecho.saturating_mul(1000).checked_div(total) {
-                    a.store(m.min(1000) as u32, Ordering::Relaxed);
-                }
+        let mut candidatos = candidatos.into_iter().peekable();
+        while let Some(inst) = candidatos.next() {
+            let nombre = inst.nombre.clone();
+            let a = avance.clone();
+            a.store(0, Ordering::Relaxed);
+            let bajada = de_fondo(cx, move || {
+                actualizar::descargar(&inst, &|hecho, total| {
+                    if let Some(m) = hecho.saturating_mul(1000).checked_div(total) {
+                        a.store(m.min(1000) as u32, Ordering::Relaxed);
+                    }
+                })
             })
-        })
-        .await;
-        let ruta = match bajada {
-            Ok(r) => r,
-            Err(e) => {
-                let _ = this.update(cx, |shell, cx| fallo(shell, &n, &e, cx));
+            .await;
+            let ruta = match bajada {
+                Ok(r) => r,
+                Err(e) => {
+                    let _ = this.update(cx, |shell, cx| fallo(shell, &n, &e, cx));
+                    return;
+                }
+            };
+            if modo == Instalacion::Todos {
+                // Para todos: el instalador con su ventana pide el permiso de administrador.
+                let r = actualizar::abrir_instalador(&ruta);
+                let _ = this.update(cx, |shell, cx| match r {
+                    Ok(()) => {
+                        shell.actualizacion = Estado::Hay(n.clone());
+                        shell.push_toast(
+                            ToastData::new(ToastKind::Info, t!("actualizar.toast_admin"))
+                                .message(t!("actualizar.toast_admin_desc")),
+                            cx,
+                        );
+                        cx.notify();
+                    }
+                    Err(e) => fallo(shell, &n, &e, cx),
+                });
                 return;
             }
-        };
-        if modo == Instalacion::Todos {
-            // Para todos: el instalador con su ventana pide el permiso de administrador.
-            let r = actualizar::abrir_instalador(&ruta);
+            let _ = this.update(cx, |shell, cx| {
+                shell.actualizacion = Estado::Instalando(n.clone());
+                cx.notify();
+            });
+            let r = de_fondo(cx, move || actualizar::instalar_en_silencio(&ruta)).await;
+            if matches!(r, Err(actualizar::Error::Instalador(actualizar::LIGERO_NO_SIRVE)))
+                && candidatos.peek().is_some()
+            {
+                // Extra (plus): la liviana no tocó nada; con el instalador completo.
+                tracing::info!(
+                    "update: {nombre} does not fit this installation, getting the full installer"
+                );
+                let _ = this.update(cx, |shell, cx| {
+                    shell.actualizacion = Estado::Bajando(n.clone(), avance.clone());
+                    cx.notify();
+                });
+                continue;
+            }
             let _ = this.update(cx, |shell, cx| match r {
                 Ok(()) => {
-                    shell.actualizacion = Estado::Hay(n.clone());
-                    shell.push_toast(
-                        ToastData::new(ToastKind::Info, t!("actualizar.toast_admin"))
-                            .message(t!("actualizar.toast_admin_desc")),
-                        cx,
-                    );
+                    tracing::info!("update: version {} installed with {nombre}", n.version);
+                    shell.actualizacion = Estado::Lista(n.clone());
+                    if sola && !en_stream(shell) {
+                        reiniciar(shell, cx);
+                    } else {
+                        shell.push_toast(
+                            ToastData::new(
+                                ToastKind::Success,
+                                t!("actualizar.toast_lista", version = n.version),
+                            )
+                            .message(t!("actualizar.toast_lista_desc")),
+                            cx,
+                        );
+                    }
                     cx.notify();
                 }
                 Err(e) => fallo(shell, &n, &e, cx),
             });
             return;
         }
-        let _ = this.update(cx, |shell, cx| {
-            shell.actualizacion = Estado::Instalando(n.clone());
-            cx.notify();
-        });
-        let r = de_fondo(cx, move || actualizar::instalar_en_silencio(&ruta)).await;
-        let _ = this.update(cx, |shell, cx| match r {
-            Ok(()) => {
-                tracing::info!("update: version {} installed", n.version);
-                shell.actualizacion = Estado::Lista(n.clone());
-                if sola && !en_stream(shell) {
-                    reiniciar(shell, cx);
-                } else {
-                    shell.push_toast(
-                        ToastData::new(ToastKind::Success, t!("actualizar.toast_lista", version = n.version))
-                            .message(t!("actualizar.toast_lista_desc")),
-                        cx,
-                    );
-                }
-                cx.notify();
-            }
-            Err(e) => fallo(shell, &n, &e, cx),
-        });
     })
     .detach();
 }
@@ -436,6 +462,7 @@ mod pruebas {
                 sha256: None,
                 sumas: None,
             }),
+            ligero: None,
         }
     }
 

@@ -14,6 +14,12 @@
 //!   también: hay que reiniciarlo). La instalación para todos pide permiso de administrador:
 //!   ahí se abre el instalador con su ventana ([`abrir_instalador`]). Una copia portátil (el
 //!   zip) no se toca: se abre la página de la versión.
+//! - **La actualización liviana** (extra (plus), [`a_probar`]): después de la 1.1, cada versión
+//!   trae además `axolot-actualizacion-*.exe`, el mismo instalador sin FFmpeg ni SDL3 (casi todo
+//!   lo que pesa, y no cambian de una versión a otra). Lleva la SHA-256 de cada uno: si los que
+//!   ya están instalados coinciden, los deja; si falta uno o no coincide, sale con
+//!   [`LIGERO_NO_SIRVE`] sin tocar nada y se baja el instalador completo. El nombre no empieza
+//!   con `axolot-setup`, así la 1.0 y la 1.1 (que buscan ese nombre) siguen bajando el completo.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -48,7 +54,14 @@ pub struct Nueva {
     pub pagina: String,
     /// El instalador `.exe`, si la versión lo trae.
     pub instalador: Option<Instalador>,
+    /// Extra (plus): la actualización liviana (`axolot-actualizacion-*.exe`), si la trae.
+    pub ligero: Option<Instalador>,
 }
+
+/// Extra (plus): el código con el que sale la actualización liviana cuando no le sirve esta
+/// instalación (falta FFmpeg o SDL3, o no son los mismos): no tocó nada y hay que usar el
+/// instalador completo. El mismo número que `axolot-setup` (`main.rs`, `LIGERO_NO_SIRVE`).
+pub const LIGERO_NO_SIRVE: i32 = 4;
 
 /// El instalador de una versión.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -170,34 +183,40 @@ pub fn interpretar(json: &str, actual: &str) -> Result<Option<Nueva>, Error> {
         .iter()
         .find(|a| a["name"].as_str() == Some("SHA256SUMS.txt"))
         .and_then(url_de);
-    let instalador = activos
-        .iter()
-        .filter(|a| {
-            a["name"].as_str().is_some_and(|n| {
-                let n = n.to_ascii_lowercase();
-                n.starts_with("axolot-setup") && n.ends_with(".exe")
+    // El `.exe` cuyo nombre empieza con `prefijo`.
+    let exe_con = |prefijo: &str| {
+        activos
+            .iter()
+            .filter(|a| {
+                a["name"].as_str().is_some_and(|n| {
+                    let n = n.to_ascii_lowercase();
+                    n.starts_with(prefijo) && n.ends_with(".exe")
+                })
             })
-        })
-        // Si hubiera más de uno, el que lleva la versión en el nombre.
-        .max_by_key(|a| a["name"].as_str().is_some_and(|n| n.contains(&version)))
-        .and_then(|a| {
-            Some(Instalador {
-                nombre: a["name"].as_str()?.to_owned(),
-                url: url_de(a)?,
-                tam: a["size"].as_u64().unwrap_or(0),
-                sha256: a["digest"]
-                    .as_str()
-                    .and_then(|d| d.strip_prefix("sha256:"))
-                    .and_then(hex32),
-                sumas: sumas.clone(),
+            // Si hubiera más de uno, el que lleva la versión en el nombre.
+            .max_by_key(|a| a["name"].as_str().is_some_and(|n| n.contains(&version)))
+            .and_then(|a| {
+                Some(Instalador {
+                    nombre: a["name"].as_str()?.to_owned(),
+                    url: url_de(a)?,
+                    tam: a["size"].as_u64().unwrap_or(0),
+                    sha256: a["digest"]
+                        .as_str()
+                        .and_then(|d| d.strip_prefix("sha256:"))
+                        .and_then(hex32),
+                    sumas: sumas.clone(),
+                })
             })
-        })
-        // Un nombre con `/` o `\` no es un archivo de la versión.
-        .filter(|i| !i.nombre.contains(['/', '\\']) && i.nombre != ".." && i.nombre != ".");
+            // Un nombre con `/` o `\` no es un archivo de la versión.
+            .filter(|i| !i.nombre.contains(['/', '\\']) && i.nombre != ".." && i.nombre != ".")
+    };
+    let instalador = exe_con("axolot-setup");
+    let ligero = exe_con("axolot-actualizacion");
     Ok(Some(Nueva {
         version,
         pagina,
         instalador,
+        ligero,
     }))
 }
 
@@ -404,6 +423,35 @@ pub fn instalacion() -> Instalacion {
     Instalacion::Portatil
 }
 
+/// Extra (plus): los instaladores a probar, en orden, para poner la versión nueva así (`modo`).
+/// Si uno sale con [`LIGERO_NO_SIRVE`], se sigue con el próximo. Vacío: no se puede poner
+/// desde la app (se abre la página de la versión).
+pub fn a_probar(n: &Nueva, modo: Instalacion) -> Vec<Instalador> {
+    a_probar_en_esta_plataforma(n, modo)
+}
+
+/// Windows: para tu usuario, la actualización liviana primero (si la versión la trae) y el
+/// instalador completo si esa no sirve. Para todos, el completo: abre su ventana y pide permiso
+/// de administrador (la liviana no ahorraría nada ahí: el permiso se pide igual).
+#[cfg(windows)]
+fn a_probar_en_esta_plataforma(n: &Nueva, modo: Instalacion) -> Vec<Instalador> {
+    let Some(completo) = n.instalador.clone() else {
+        return Vec::new();
+    };
+    match modo {
+        Instalacion::Portatil => Vec::new(),
+        Instalacion::Todos => vec![completo],
+        Instalacion::Usuario => n.ligero.iter().cloned().chain([completo]).collect(),
+    }
+}
+
+/// Fuera de Windows todavía no hay instalador que poner desde la app (`instalacion()` dice
+/// `Portatil`): lo de Linux va aquí.
+#[cfg(not(windows))]
+fn a_probar_en_esta_plataforma(_n: &Nueva, _modo: Instalacion) -> Vec<Instalador> {
+    Vec::new()
+}
+
 /// Donde el instalador deja «Actualizar automáticamente al abrir» (`HKCU`), hasta que Axolot
 /// lo pasa a sus ajustes ([`tomar_eleccion_del_instalador`]).
 pub const CLAVE_ELECCION: &str = r"Software\Axolot";
@@ -515,6 +563,69 @@ mod pruebas {
         assert_eq!(i.tam, 1234);
         assert_eq!(i.sha256, hex32(HEX));
         assert!(i.sumas.unwrap().ends_with("/SHA256SUMS.txt"));
+    }
+
+    /// La 1.2 en adelante: además del completo, la actualización liviana.
+    fn respuesta_con_ligero(tag: &str) -> String {
+        respuesta(tag, true).replace(
+            r#"{"name":"SHA256SUMS.txt""#,
+            &format!(
+                r#"{{"name":"axolot-actualizacion-1.2.0.exe","size":99,"digest":"sha256:{HEX}",
+                "browser_download_url":"https://github.com/Josue2727/Axolot/releases/download/{tag}/axolot-actualizacion-1.2.0.exe"}},
+              {{"name":"SHA256SUMS.txt""#
+            ),
+        )
+    }
+
+    #[test]
+    fn la_liviana_aparte_del_completo() {
+        let n = interpretar(&respuesta_con_ligero("v1.2.0"), "1.1.0").unwrap().unwrap();
+        assert_eq!(n.instalador.as_ref().unwrap().nombre, "axolot-setup-1.2.0.exe");
+        let l = n.ligero.as_ref().unwrap();
+        assert_eq!(l.nombre, "axolot-actualizacion-1.2.0.exe");
+        assert_eq!((l.tam, l.sha256), (99, hex32(HEX)));
+        assert!(l.sumas.as_ref().unwrap().ends_with("/SHA256SUMS.txt"));
+        // Sin la liviana (las versiones de antes), solo el completo.
+        let n = interpretar(&respuesta("v1.2.0", true), "1.1.0").unwrap().unwrap();
+        assert_eq!(n.ligero, None);
+    }
+
+    /// Lo que hacen la 1.0 y la 1.1 con los activos de una versión: el primer filtro de
+    /// `interpretar` antes de la liviana. Tienen que seguir eligiendo el completo.
+    #[test]
+    fn la_1_0_y_la_1_1_no_eligen_la_liviana() {
+        let v: serde_json::Value = serde_json::from_str(&respuesta_con_ligero("v1.2.0")).unwrap();
+        let elegido = v["assets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|a| {
+                a["name"].as_str().is_some_and(|n| {
+                    let n = n.to_ascii_lowercase();
+                    n.starts_with("axolot-setup") && n.ends_with(".exe")
+                })
+            })
+            .max_by_key(|a| a["name"].as_str().is_some_and(|n| n.contains("1.2.0")))
+            .and_then(|a| a["name"].as_str());
+        assert_eq!(elegido, Some("axolot-setup-1.2.0.exe"));
+    }
+
+    #[test]
+    fn que_se_prueba_para_poner_la_version() {
+        let n = interpretar(&respuesta_con_ligero("v1.2.0"), "1.1.0").unwrap().unwrap();
+        let nombres = |modo| a_probar(&n, modo).into_iter().map(|i| i.nombre).collect::<Vec<_>>();
+        assert!(nombres(Instalacion::Portatil).is_empty());
+        if cfg!(windows) {
+            assert_eq!(
+                nombres(Instalacion::Usuario),
+                ["axolot-actualizacion-1.2.0.exe", "axolot-setup-1.2.0.exe"]
+            );
+            assert_eq!(nombres(Instalacion::Todos), ["axolot-setup-1.2.0.exe"]);
+        }
+        // Sin el completo no se prueba la liviana sola.
+        let mut sin = n.clone();
+        sin.instalador = None;
+        assert!(a_probar(&sin, Instalacion::Usuario).is_empty());
     }
 
     #[test]
