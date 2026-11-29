@@ -35,7 +35,7 @@ volumen_valor = "{n}%"
 silenciado = "ድምፅ ጠፍቷል"
 estadisticas = "ስታቲስቲክስ (እርስዎ ብቻ)"
 completa = "ሙሉ ማያ ገጽ"
-salir = "ውጣ"
+salir = "ይውጡ"
 
 [capture.clip]
 s15 = "የመጨረሻዎቹ 15 ሰከንዶች"
@@ -84,7 +84,7 @@ hdr_apagado_aviso = "NVIDIA RTX Video HDR ጠፍቷል (F8)"
 no_nvidia_aviso = "RTX Video የNVIDIA GeForce RTX ግራፊክስ ካርድ ይፈልጋል (ሾፌር 530 ወይም አዲስ)"
 
 [capture.aviso]
-ayuda = "Tab ወይም Select + RB: ምናሌ · F9 ቅንጥብ · F12 ስክሪንሾት · F11 ሙሉ ማያ ገጽ · F7/F8 NVIDIA RTX Video · + − የድምፅ መጠን · Ctrl+Q ውጣ"
+ayuda = "Tab ወይም Select + RB: ምናሌ · F9 ቅንጥብ · F12 ስክሪንሾት · F11 ሙሉ ማያ ገጽ · F7/F8 NVIDIA RTX Video · + − የድምፅ መጠን · Ctrl+Q ይውጡ"
 clips_prueba = "በሙከራ ሁነታ ቅንጥቦች ጠፍተዋል"
 grabacion_prueba = "በሙከራ ሁነታ መቅረጽ ጠፍቷል"
 directo_prueba = "በሙከራ ሁነታ የቀጥታ ስርጭት ጠፍቷል"
@@ -201,4 +201,4 @@ corte_detalle = "የመቆጣጠሪያው ግንኙነት ተቋርጧል ({razo
 
 [capture.linux]
 pie = "↑↓ ይምረጡ · ←→ ያስተካክሉ · Enter ይምረጡ · Esc ይዝጉ · Tab: ምናሌ"
-ayuda = "Tab: ምናሌ · F9 ቅንጥብ · F2 ቀለሞች · F4 ስታቲስቲክስ · F5 ጥርትነት · F11 ሙሉ ማያ ገጽ · M ድምፅ አጥፋ · + − የድምፅ መጠን · Ctrl+Q ውጣ"
+ayuda = "Tab: ምናሌ · F9 ቅንጥብ · F2 ቀለሞች · F4 ስታቲስቲክስ · F5 ጥርትነት · F11 ሙሉ ማያ ገጽ · M ድምፅ ያጥፉ · + − የድምፅ መጠን · Ctrl+Q ይውጡ"
