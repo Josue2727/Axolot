@@ -140,3 +140,6 @@ err_remote_off = "Xbox የርቀት ባህሪያት ጠፍተዋል። በSettin
 err_power = "Xbox የኃይል ትዕዛዙን አልተቀበለም ({codigo})"
 turned_off = "Xbox ጠፍቷል"
 turn_off_failed = "Xboxን ማጥፋት አልተቻለም: {error}"
+sleep_requested = "Xbox የእረፍት ሁነታ እንዲገባ ተጠይቋል። ሲጠፋ ማሳወቂያ ይደርስዎታል"
+still_on = "Xbox የእረፍት ሁነታ ትዕዛዙን ተቀብሏል ግን አሁንም በርቷል: Xbox One አንዳንድ ጊዜ ከርቀት የሚላክ የእረፍት ሁነታን ችላ ይላል። በመቆጣጠሪያው ያጥፉት"
+retrying = "Xbox ገና መብራቱ ስለነበር ዝግጁ አልነበረም። እንደገና እየሞከርን ነው፤ ትንሽ ረዘም ሊል ይችላል"

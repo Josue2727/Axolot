@@ -140,3 +140,6 @@ err_remote_off = "Xbox 的遠端功能已關閉。請在 [設定] > [裝置和�
 err_power = "Xbox 不接受電源指令（{codigo}）"
 turned_off = "Xbox 已關機"
 turn_off_failed = "無法關閉 Xbox：{error}"
+sleep_requested = "已要求 Xbox 進入待命模式。關機後會通知您"
+still_on = "Xbox 收到了待命模式指令，但仍處於開機狀態：Xbox One 有時會忽略遠端待命模式。請用控制器關機"
+retrying = "Xbox 剛開機，還沒準備好。正在重試，可能需要多等一下"

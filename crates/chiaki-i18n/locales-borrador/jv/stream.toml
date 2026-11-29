@@ -140,3 +140,6 @@ err_remote_off = "Xbox mateni fitur remote. Uripna ing Settings > Devices & conn
 err_power = "Xbox ora nampa printah daya ({codigo})"
 turned_off = "Xbox wis dipateni"
 turn_off_failed = "Ora bisa mateni Xbox: {error}"
+sleep_requested = "Xbox wis dijaluk mlebu mode ngaso. Panjenengan bakal diwenehi kabar yen wis mati"
+still_on = "Xbox wis nampa printah mode ngaso nanging isih urip: Xbox One kadhang ora nggubris mode ngaso saka kadohan. Pateni nganggo kontroler"
+retrying = "Xbox lagi wae urip lan durung siyap. Nyoba maneh; bisa uga rada suwe"

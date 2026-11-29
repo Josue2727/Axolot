@@ -140,3 +140,6 @@ err_remote_off = "Xbox đang tắt tính năng từ xa. Hãy bật trong Setting
 err_power = "Xbox không chấp nhận lệnh nguồn ({codigo})"
 turned_off = "Đã tắt Xbox"
 turn_off_failed = "Không tắt được Xbox: {error}"
+sleep_requested = "Đã yêu cầu Xbox chuyển sang chế độ nghỉ. Bạn sẽ được báo khi máy tắt"
+still_on = "Xbox đã nhận lệnh chuyển sang chế độ nghỉ nhưng vẫn đang bật: đôi khi Xbox One bỏ qua chế độ nghỉ từ xa. Hãy tắt máy bằng tay cầm"
+retrying = "Xbox vừa mới bật và chưa sẵn sàng. Đang thử lại; có thể mất thêm một chút thời gian"

@@ -141,3 +141,6 @@ err_remote_off = "Remote features di Xbox nonaktif. Aktifkan di Settings > Devic
 err_power = "Xbox tidak menerima perintah daya ({codigo})"
 turned_off = "Xbox dimatikan"
 turn_off_failed = "Tidak dapat mematikan Xbox: {error}"
+sleep_requested = "Xbox diminta masuk mode istirahat. Anda akan diberi tahu setelah Xbox mati"
+still_on = "Xbox menerima perintah mode istirahat tetapi masih menyala: Xbox One kadang mengabaikan mode istirahat dari jarak jauh. Matikan dengan pengontrol"
+retrying = "Xbox baru saja menyala dan belum siap. Mencoba lagi; mungkin butuh sedikit lebih lama"

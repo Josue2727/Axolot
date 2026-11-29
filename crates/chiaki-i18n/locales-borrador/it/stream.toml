@@ -140,3 +140,6 @@ err_remote_off = "La Xbox ha le funzionalità remote disattivate. Attivale in Im
 err_power = "La Xbox non ha accettato il comando di accensione ({codigo})"
 turned_off = "La Xbox è stata spenta"
 turn_off_failed = "Impossibile spegnere la Xbox: {error}"
+sleep_requested = "È stato chiesto alla Xbox di andare in riposo. Riceverai un avviso quando si sarà spenta"
+still_on = "La Xbox ha ricevuto il comando di riposo ma è ancora accesa: a volte la Xbox One ignora il riposo da remoto. Spegnila con il controller"
+retrying = "La Xbox si era appena accesa e non era ancora pronta. Nuovo tentativo; potrebbe volerci un po' di più"

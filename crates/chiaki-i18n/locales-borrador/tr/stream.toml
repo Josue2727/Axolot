@@ -140,3 +140,6 @@ err_remote_off = "Xbox’ta uzaktan özellikler kapalı. Ayarlar > Cihazlar ve b
 err_power = "Xbox güç komutunu kabul etmedi ({codigo})"
 turned_off = "Xbox kapatıldı"
 turn_off_failed = "Xbox kapatılamadı: {error}"
+sleep_requested = "Xbox’tan dinlenme moduna geçmesi istendi. Kapandığında size haber verilecek"
+still_on = "Xbox dinlenme modu komutunu aldı ama hâlâ açık: Xbox One uzaktan gelen dinlenme modunu bazen yok sayar. Kumandayla kapatın"
+retrying = "Xbox daha yeni açılmıştı ve henüz hazır değildi. Yeniden deneniyor; biraz daha uzun sürebilir"

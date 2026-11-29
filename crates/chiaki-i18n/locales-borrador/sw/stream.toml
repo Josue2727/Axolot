@@ -140,3 +140,6 @@ err_remote_off = "Xbox imezima vipengele vya mbali. Viwashe katika Settings > De
 err_power = "Xbox haikukubali amri ya kuwasha/kuzima ({codigo})"
 turned_off = "Xbox imezimwa"
 turn_off_failed = "Haikuweza kuzima Xbox: {error}"
+sleep_requested = "Xbox imeombwa kuingia katika hali ya kupumzika. Utaarifiwa ikishazimika"
+still_on = "Xbox imepokea amri ya hali ya kupumzika lakini bado imewashwa: wakati mwingine Xbox One hupuuza hali ya kupumzika ya mbali. Izime kwa kidhibiti"
+retrying = "Xbox ilikuwa imewashwa sasa hivi na bado haikuwa tayari. Inajaribu tena; huenda ikachukua muda kidogo zaidi"
