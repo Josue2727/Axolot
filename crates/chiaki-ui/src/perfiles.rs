@@ -408,8 +408,8 @@ pub struct Resumen {
 }
 
 /// De lo que hay en un perfil, lo que sale en su tarjeta: solo las PlayStation vinculadas a él.
-/// La capturadora es del equipo y la cuenta de Xbox es una para todos: saldrían en todos los
-/// perfiles. Sin nombre, el del modelo.
+/// La capturadora es del equipo (también la PS3, que llega por ella) y la cuenta de Xbox es una
+/// para todos: saldrían en todos los perfiles. Sin nombre, el del modelo.
 pub fn consolas_de_perfil(
     cosas: impl IntoIterator<Item = (recientes::Clase, String)>,
 ) -> Vec<ConsolaDePerfil> {
@@ -419,7 +419,9 @@ pub fn consolas_de_perfil(
             let tipo = match clase {
                 recientes::Clase::Ps5 => TipoConsola::Ps5,
                 recientes::Clase::Ps4 => TipoConsola::Ps4,
-                recientes::Clase::Xbox | recientes::Clase::Captura => return None,
+                recientes::Clase::Xbox | recientes::Clase::Captura | recientes::Clase::Ps3 => {
+                    return None
+                }
             };
             let nombre = nombre.trim();
             Some(ConsolaDePerfil {
@@ -837,9 +839,10 @@ mod tests {
                 },
             ]
         );
-        // Ni la capturadora ni las Xbox, aunque sea lo único que hay.
+        // Ni la capturadora (ni la PS3 que llega por ella) ni las Xbox, aunque sea lo único.
         assert!(consolas_de_perfil([
             (recientes::Clase::Captura, "Capturadora".to_owned()),
+            (recientes::Clase::Ps3, "PS3".to_owned()),
             (recientes::Clase::Xbox, "Xbox".to_owned()),
         ])
         .is_empty());

@@ -1,0 +1,17 @@
+# Axolot: la PS3 por capturadora (su tarjeta en «Qué conectas», la guía de los cables e Inicio).
+# Español de Latinoamérica: tuteo, «control», «video», «computadora». Deja los {marcadores} como están.
+# Los menús de la PS3 van como los muestra la consola (la PS3 tiene un solo español).
+
+[ps3]
+nota = "Por capturadora, con cable de componentes o AV"
+paso_conexion = "Conexión"
+conexion_titulo = "Conecta tu PS3 a la capturadora"
+paso1 = "Usa el cable de componentes (verde, azul y rojo) o el cable AV (amarillo). Hace falta una capturadora que tenga esa entrada."
+paso2 = "El sonido va por los conectores blanco y rojo: conéctalos a la entrada de audio de la capturadora."
+paso3 = "Desconecta el cable HDMI de la PS3. Si queda puesto, la consola puede no mandar imagen por los otros cables."
+paso4 = "En la PS3, ve a Ajustes › Ajustes de pantalla › Ajustes de salida de vídeo, elige «Componente / D-Terminal» y marca 720p y 1080i (con el cable AV, elige «Compuesto / S Vídeo»)."
+calidad = "Por componentes se ve en 720p o 1080i; por el cable AV, en definición estándar."
+hdmi_titulo = "¿Y por HDMI?"
+hdmi = "Por HDMI, la PS3 protege siempre la imagen con HDCP y las capturadoras no pueden mostrarla. Por componentes o AV llega sin esa protección."
+sin_imagen = "¿No llega imagen después de cambiar la salida? Apaga la PS3 y enciéndela manteniendo el botón de encendido unos cinco segundos: vuelve a la resolución estándar."
+linea = "Por la capturadora, con clips y transmisión"

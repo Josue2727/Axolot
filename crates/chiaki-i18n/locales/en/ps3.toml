@@ -1,0 +1,17 @@
+# Axolot: the PS3 through a capture card (its card in "What do you want to connect?", the cable guide, Home).
+# English is the reference: every key must exist here. Keep {placeholders} as they are.
+# PS3 menus are written the way the console shows them.
+
+[ps3]
+nota = "Through a capture card, with a component or AV cable"
+paso_conexion = "Connection"
+conexion_titulo = "Connect your PS3 to the capture card"
+paso1 = "Use the component cable (green, blue and red) or the AV cable (yellow). You need a capture card with that input."
+paso2 = "Sound goes through the white and red plugs: connect them to the capture card’s audio input."
+paso3 = "Unplug the HDMI cable from the PS3. If it stays connected, the console may not send a picture over the other cables."
+paso4 = "On the PS3, go to Settings › Display Settings › Video Output Settings, choose “Component / D-Terminal” and tick 720p and 1080i (with the AV cable, choose “Composite / S Video”)."
+calidad = "Over component you get 720p or 1080i; over the AV cable, standard definition."
+hdmi_titulo = "What about HDMI?"
+hdmi = "Over HDMI the PS3 always protects the picture with HDCP, so capture cards can’t show it. Over component or AV it arrives without that protection."
+sin_imagen = "No picture after changing the output? Turn the PS3 off, then turn it on by holding the power button for about five seconds: it goes back to the standard resolution."
+linea = "Through the capture card, with clips and streaming"

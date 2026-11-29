@@ -68,6 +68,7 @@ fn icono_reciente(r: &Reciente) -> &'static str {
         recientes::Clase::Ps4 => icons::paths::CONSOLA_PLANA,
         recientes::Clase::Xbox => icons::paths::CONSOLA_CAJA,
         recientes::Clase::Captura => icons::paths::CAPTURA,
+        recientes::Clase::Ps3 => icons::paths::CONSOLA_CURVA,
     }
 }
 
