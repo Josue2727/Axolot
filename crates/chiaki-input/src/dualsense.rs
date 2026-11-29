@@ -87,7 +87,7 @@ use chiaki_core::controller::{
 };
 use chiaki_core::orientation::{self, AccelNewZero, OrientationTracker};
 
-use crate::gamepad::{DeviceId, GamepadEvent, GamepadDeviceInfo, UPDATE_INTERVAL_MS};
+use crate::gamepad::{DeviceId, GamepadEvent, GamepadDeviceInfo};
 use crate::InputError;
 
 /// PS_TOUCHPAD_MAXX/Y aus controllermanager.h — Koordinaten, die die Konsole
@@ -1052,6 +1052,28 @@ pub struct DualSenseManager {
 /// ese instante, como un DualSense Edge por USB en una prueba) no se usaba nunca.
 const RELISTAR: std::time::Duration = std::time::Duration::from_secs(2);
 
+/// Extra: cuántos informes se leen como mucho por mando en cada pasada: los que guarda Windows
+/// (hidapi pide 64 con `HidD_SetNumInputBuffers`).
+const INFORMES_POR_PASADA: usize = 64;
+
+/// Extra: los informes del mando que ya esperan, del más viejo al más nuevo, sin esperar a uno
+/// nuevo (`leer` con tiempo 0). Antes se leía uno solo por pasada: con el mando mandando más
+/// informes de los que se leían, la cola de Windows quedaba llena y lo que llegaba a la consola era
+/// de 64 informes atrás (un cuarto de segundo a 250 por segundo). Sin esperar, la lectura tampoco
+/// retiene la lista de mandos que lee la interfaz.
+fn leer_pendientes<E>(
+    mut leer: impl FnMut() -> Result<Option<Vec<u8>>, E>,
+) -> Result<Vec<Vec<u8>>, E> {
+    let mut informes = Vec::new();
+    while informes.len() < INFORMES_POR_PASADA {
+        match leer()? {
+            Some(informe) => informes.push(informe),
+            None => break,
+        }
+    }
+    Ok(informes)
+}
+
 impl DualSenseManager {
     pub fn new() -> Result<Self, NativeError> {
         Ok(DualSenseManager {
@@ -1120,9 +1142,9 @@ impl DualSenseManager {
         let mut devices = self.devices.lock().expect("ds devices poisoned");
         let mut dead: Vec<usize> = Vec::new();
         for (idx, managed) in devices.iter_mut().enumerate() {
-            let report = match managed.dev.read_input(UPDATE_INTERVAL_MS as i32) {
-                Ok(Some(r)) => r,
-                Ok(None) => continue,
+            // Extra: todos los informes que esperan, sin esperar a uno nuevo (ver `leer_pendientes`).
+            let informes = match leer_pendientes(|| managed.dev.read_input(0)) {
+                Ok(informes) => informes,
                 Err(e) => {
                     tracing::warn!(
                         "Sony controller {:?} read error: {} — removing device",
@@ -1133,13 +1155,16 @@ impl DualSenseManager {
                     continue;
                 }
             };
+            let Some(ultimo) = informes.last() else {
+                continue;
+            };
             // Extra: batería (solo cambia el registro si cambió el byte).
             let nombre = match managed.dev.info.kind {
                 SonyKind::DualSense => Some("DualSense"),
                 SonyKind::DualSenseEdge => Some("DualSense Edge"),
                 SonyKind::DualShock4 => None,
             };
-            let byte = dualsense_battery_byte(&report).filter(|b| managed.battery != Some(*b));
+            let byte = dualsense_battery_byte(ultimo).filter(|b| managed.battery != Some(*b));
             if let (Some(nombre), Some(b)) = (nombre, byte) {
                 managed.battery = Some(b);
                 crate::bateria::anotar(
@@ -1147,11 +1172,15 @@ impl DualSenseManager {
                     crate::bateria::de_dualsense(nombre, b),
                 );
             }
-            if managed.core.apply_report(&report) {
-                events.push(GamepadEvent::StateUpdated {
-                    device: managed.device_id.clone(),
-                    state: managed.core.state,
-                });
+            // Cada informe por orden: el sensor de movimiento cuenta el tiempo entre informes, y un
+            // botón pulsado y soltado entre dos pasadas sigue llegando a la interfaz.
+            for report in &informes {
+                if managed.core.apply_report(report) {
+                    events.push(GamepadEvent::StateUpdated {
+                        device: managed.device_id.clone(),
+                        state: managed.core.state,
+                    });
+                }
             }
         }
         for idx in dead.into_iter().rev() {
@@ -1737,6 +1766,75 @@ pub mod haptics {
 mod tests {
     use super::*;
     use chiaki_core::controller::BUTTON_L1;
+
+    // --- Extra: lectura de los informes que esperan ---
+
+    /// Un mando falso: lee de la cola que deja Windows.
+    fn mando_falso(cola: &mut std::collections::VecDeque<Vec<u8>>) -> impl FnMut() -> Result<Option<Vec<u8>>, ()> + '_ {
+        move || Ok(cola.pop_front())
+    }
+
+    #[test]
+    fn leer_pendientes_lee_todos_por_orden() {
+        let mut cola: std::collections::VecDeque<Vec<u8>> = (0..5u8).map(|i| vec![0x31, i]).collect();
+        let informes = leer_pendientes(mando_falso(&mut cola)).unwrap();
+        assert_eq!(informes, (0..5u8).map(|i| vec![0x31, i]).collect::<Vec<_>>());
+        assert!(cola.is_empty(), "la cola de Windows queda vacía");
+    }
+
+    #[test]
+    fn leer_pendientes_sin_informes() {
+        let mut llamadas = 0;
+        let informes = leer_pendientes(|| {
+            llamadas += 1;
+            Ok::<_, ()>(None)
+        })
+        .unwrap();
+        assert!(informes.is_empty());
+        assert_eq!(llamadas, 1, "una sola lectura, sin esperar");
+    }
+
+    #[test]
+    fn leer_pendientes_como_mucho_los_de_windows() {
+        let mut cola: std::collections::VecDeque<Vec<u8>> = (0..100u8).map(|i| vec![i]).collect();
+        let informes = leer_pendientes(mando_falso(&mut cola)).unwrap();
+        assert_eq!(informes.len(), INFORMES_POR_PASADA);
+        assert_eq!(informes[0], vec![0]);
+        assert_eq!(cola.len(), 100 - INFORMES_POR_PASADA, "el resto, en la pasada siguiente");
+    }
+
+    #[test]
+    fn leer_pendientes_error_del_mando() {
+        let mut n = 0;
+        let r = leer_pendientes(|| {
+            n += 1;
+            if n < 3 { Ok(Some(vec![n as u8])) } else { Err("desconectado") }
+        });
+        assert_eq!(r, Err("desconectado"));
+    }
+
+    #[test]
+    fn todos_los_informes_mueven_el_estado_y_no_pierden_un_toque() {
+        // Un botón pulsado y soltado entre dos pasadas: aplicando todos los informes por orden, la
+        // interfaz ve que se pulsó (con uno solo por pasada podía no verlo nunca).
+        let informe = |l1: bool| {
+            let mut data = vec![0u8; USB_PACKET_LENGTH];
+            data[0] = 0x01;
+            data[1 + 8] = if l1 { 0x01 } else { 0 };
+            data[1 + 32] = 0x80; // sin dedos en el panel táctil
+            data[1 + 36] = 0x80;
+            data
+        };
+        let mut core = DeviceCore::new(SonyKind::DualSense);
+        core.apply_report(&informe(false));
+        let mut cambios = Vec::new();
+        for data in [informe(true), informe(false)] {
+            if core.apply_report(&data) {
+                cambios.push(core.state.buttons & BUTTON_L1 != 0);
+            }
+        }
+        assert_eq!(cambios, vec![true, false]);
+    }
 
     // --- Output-Report-Bytes (hartcodiert, Quelle: DS5EffectsState_t) ---
 

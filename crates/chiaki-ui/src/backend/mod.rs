@@ -78,7 +78,10 @@ impl Backend {
             DiscoveryHandle::disabled()
         };
 
-        let controllers = ControllerHandle::start(sender.clone(), 50);
+        // Extra: los mandos se leen cada 4 ms, como chiaki-ng (`UPDATE_INTERVAL_MS`). Con 50 ms, lo
+        // que llegaba a la consola tenía hasta 50 ms de atraso (25 de media) antes de mandarse.
+        let controllers =
+            ControllerHandle::start(sender.clone(), chiaki_input::gamepad::UPDATE_INTERVAL_MS);
         // Extra: asignación de cada mando y «Botones por posición» (Ajustes › Control).
         {
             let s = settings.lock().unwrap_or_else(|e| e.into_inner());
