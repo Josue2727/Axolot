@@ -1,5 +1,7 @@
-//! Extra: listas cortas guardadas en un solo valor del INI (recientes, orden de Inicio, datos
-//! de los perfiles).
+// SPDX-License-Identifier: AGPL-3.0-only
+// Extra: módulo nuevo de Axolot (antes en chiaki-ui; aquí lo usa también el visor).
+//! Listas cortas guardadas en un solo valor del INI (recientes, orden de Inicio, datos de los
+//! perfiles, qué consola hay detrás de cada capturadora).
 //!
 //! Cada campo lleva «%XX» para todo lo que no sea letra, número, `-`, `_` o `.`; los campos se
 //! separan con `+` y las entradas con `~`. Así el INI nunca ve comas ni punto y coma (QSettings

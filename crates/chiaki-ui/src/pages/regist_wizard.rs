@@ -79,6 +79,8 @@ pub struct WizardState {
     /// Lo elegido en «Tu consola» / «Dispositivo»: la dirección de la PS, el id de la Xbox o
     /// el nombre de la capturadora.
     pub elegida: Option<String>,
+    /// Extra: la consola que va a la capturadora HDMI (en «Tu consola»).
+    pub fuente_captura: chiaki_settings::captura::Fuente,
     /// La dirección de la consola se escribe a mano.
     pub ip_a_mano: bool,
     /// El ID de cuenta se escribe a mano (avanzado).
@@ -127,6 +129,7 @@ impl WizardState {
             regist: None,
             clase: None,
             elegida: None,
+            fuente_captura: chiaki_settings::captura::Fuente::Desconocida,
             ip_a_mano: false,
             id_a_mano: false,
             mas_opciones: false,

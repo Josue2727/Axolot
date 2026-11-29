@@ -1,7 +1,8 @@
 //! Extra: todo lo que se puede jugar o ver desde Inicio, en una sola lista: las PlayStation
 //! (en la red, agregadas a mano o de la cuenta de PSN), las Xbox de la cuenta (en pruebas) y la
-//! capturadora HDMI si hay una conectada. Extra: si por la capturadora llega una PS3 (ver
-//! [`crate::capturadora::Fuente`]), se muestra como «PS3», con el mismo id y el mismo visor.
+//! capturadora HDMI si hay una conectada. Extra: si se eligió qué consola llega por la
+//! capturadora (ver [`crate::capturadora::Fuente`]), se muestra con su nombre («PS3», «Xbox»…)
+//! y su dibujo, con el mismo id y el mismo visor.
 //!
 //! Cada uno tiene un id estable: el de [`crate::pages::inicio::id_de`] para las PlayStation,
 //! `xbox:<id>` para las Xbox y `captura` para la capturadora. El orden de la fila lo eligen
@@ -66,8 +67,9 @@ impl Dispositivo {
         match &self.clase {
             Clase::Ps(e) => e.name.clone(),
             Clase::Xbox(c) => c.nombre.clone(),
-            Clase::Captura(_, Fuente::Ps3) => TipoConsola::Ps3.nombre().to_owned(),
-            Clase::Captura(..) => t!("inicio.capturadora").to_owned(),
+            Clase::Captura(_, f) => f
+                .nombre()
+                .map_or_else(|| t!("inicio.capturadora").to_owned(), str::to_owned),
         }
     }
 
@@ -87,22 +89,25 @@ impl Dispositivo {
         self.estado().0 == StatusKind::Ready
     }
 
-    /// El dibujo que le toca (la capturadora no tiene: usa su ícono; la PS3, el suyo).
+    /// El dibujo que le toca (la capturadora sin consola elegida no tiene: usa su ícono; con
+    /// una, el de esa consola).
     pub fn tipo(&self) -> Option<TipoConsola> {
         match &self.clase {
             Clase::Ps(e) => e.tipo(),
             Clase::Xbox(c) => Some(crate::pages::inicio_xbox::tipo(c)),
-            Clase::Captura(_, Fuente::Ps3) => Some(TipoConsola::Ps3),
-            Clase::Captura(..) => None,
+            Clase::Captura(_, f) => tipo_de_fuente(*f),
         }
     }
 
-    /// El modelo para la insignia («PS5», «Xbox Series X», «HDMI»; la PS3, «Capturadora»).
+    /// El modelo para la insignia («PS5», «Xbox Series X», «HDMI»; una consola por la
+    /// capturadora, «Capturadora»).
     pub fn modelo(&self) -> Option<String> {
         match &self.clase {
             Clase::Ps(e) => e.tipo().map(|t| t.nombre().to_owned()),
             Clase::Xbox(c) => Some(c.modelo().to_owned()),
-            Clase::Captura(_, Fuente::Ps3) => Some(t!("ajustes.capturadora").to_owned()),
+            Clase::Captura(_, f) if f.nombre().is_some() => {
+                Some(t!("ajustes.capturadora").to_owned())
+            }
             Clase::Captura(..) => Some("HDMI".to_owned()),
         }
     }
@@ -205,49 +210,33 @@ impl Dispositivo {
     }
 }
 
+/// El dibujo de la consola que llega por la capturadora (la Switch y las que no se saben no
+/// tienen: se ve el ícono de la capturadora). De las Xbox no se sabe el modelo: la Series.
+fn tipo_de_fuente(f: Fuente) -> Option<TipoConsola> {
+    match f {
+        Fuente::Ps5 => Some(TipoConsola::Ps5),
+        Fuente::Ps4 => Some(TipoConsola::Ps4),
+        Fuente::Ps3 => Some(TipoConsola::Ps3),
+        Fuente::Xbox => Some(TipoConsola::XboxSeries),
+        Fuente::Switch | Fuente::Otra | Fuente::Desconocida => None,
+    }
+}
+
 /// Todo lo de Inicio, en el orden elegido (lo principal primero).
 pub fn todos(shell: &AppShell, cx: &mut Context<AppShell>) -> Vec<Dispositivo> {
-    let mut lista: Vec<Dispositivo> = crate::pages::home::console_entries(shell)
-        .into_iter()
-        .map(|e| Dispositivo {
-            id: crate::pages::inicio::id_de(&e),
-            clase: Clase::Ps(Box::new(e)),
-        })
-        .collect();
-    lista.extend(
-        crate::pages::inicio_xbox::consolas(cx)
-            .into_iter()
-            .map(|c| Dispositivo {
-                id: format!("xbox:{}", c.id),
-                clase: Clase::Xbox(c),
-            }),
-    );
     // Extra: el perfil de invitado es «solo capturadora».
-    let invitado = crate::perfiles::es_invitado(
-        &shell
-            .backend
-            .settings()
-            .lock()
-            .unwrap_or_else(|p| p.into_inner()),
-    );
-    if invitado {
-        lista.clear();
-    }
-    let (preferida, consolas) = {
-        let s = shell
-            .backend
-            .settings()
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
-        (s.plus_captura_dispositivo(), s.plus_captura_consolas())
+    let mut lista: Vec<Dispositivo> = if es_invitado(shell) {
+        Vec::new()
+    } else {
+        crate::pages::home::console_entries(shell)
+            .into_iter()
+            .map(|e| Dispositivo {
+                id: crate::pages::inicio::id_de(&e),
+                clase: Clase::Ps(Box::new(e)),
+            })
+            .collect()
     };
-    if let Some(nombre) = crate::capturadora::conectada(&preferida, cx) {
-        let fuente = crate::capturadora::fuente_de(&consolas, &nombre);
-        lista.push(Dispositivo {
-            id: ID_CAPTURA.to_owned(),
-            clase: Clase::Captura(nombre, fuente),
-        });
-    }
+    lista.extend(otros(shell, cx));
     let (orden, principal) = {
         let s = shell
             .backend
@@ -266,6 +255,49 @@ pub fn todos(shell: &AppShell, cx: &mut Context<AppShell>) -> Vec<Dispositivo> {
         .into_iter()
         .filter_map(|i| huecos[i].take())
         .collect()
+}
+
+/// Extra: lo que no es una PlayStation de Remote Play: las Xbox de la cuenta y la capturadora
+/// (con la consola que llega por ella). Al invitado, solo la capturadora. Lo usan Inicio y la
+/// página Consolas.
+pub fn otros(shell: &AppShell, cx: &mut Context<AppShell>) -> Vec<Dispositivo> {
+    let mut lista: Vec<Dispositivo> = Vec::new();
+    if !es_invitado(shell) {
+        lista.extend(
+            crate::pages::inicio_xbox::consolas(cx)
+                .into_iter()
+                .map(|c| Dispositivo {
+                    id: format!("xbox:{}", c.id),
+                    clase: Clase::Xbox(c),
+                }),
+        );
+    }
+    let (preferida, consolas) = {
+        let s = shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        (s.plus_captura_dispositivo(), s.plus_captura_consolas())
+    };
+    if let Some(nombre) = crate::capturadora::conectada(&preferida, cx) {
+        let fuente = crate::capturadora::fuente_de(&consolas, &nombre);
+        lista.push(Dispositivo {
+            id: ID_CAPTURA.to_owned(),
+            clase: Clase::Captura(nombre, fuente),
+        });
+    }
+    lista
+}
+
+fn es_invitado(shell: &AppShell) -> bool {
+    crate::perfiles::es_invitado(
+        &shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()),
+    )
 }
 
 /// El orden guardado (ids).
@@ -326,5 +358,38 @@ mod tests {
         assert!(!texto.contains(' '));
         assert_eq!(leer_orden(&texto), ids);
         assert!(leer_orden("").is_empty());
+    }
+
+    fn captura(f: Fuente) -> Dispositivo {
+        Dispositivo {
+            id: ID_CAPTURA.to_owned(),
+            clase: Clase::Captura("USB3.0 Capture".to_owned(), f),
+        }
+    }
+
+    /// Sin consola elegida, la capturadora se ve como siempre; con una, con su nombre y su
+    /// dibujo, pero el mismo id y el mismo botón (abrir el visor, sin despertar ni vincular).
+    #[test]
+    fn la_capturadora_con_su_consola() {
+        let antes = captura(Fuente::Desconocida);
+        assert_eq!(antes.nombre(), t!("inicio.capturadora"));
+        assert_eq!(antes.tipo(), None);
+        assert_eq!(antes.modelo().as_deref(), Some("HDMI"));
+        for (f, nombre, tipo) in [
+            (Fuente::Ps5, "PS5", Some(TipoConsola::Ps5)),
+            (Fuente::Ps3, "PS3", Some(TipoConsola::Ps3)),
+            (Fuente::Xbox, "Xbox", Some(TipoConsola::XboxSeries)),
+            (Fuente::Switch, "Switch", None),
+        ] {
+            let d = captura(f);
+            assert_eq!(d.nombre(), nombre);
+            assert_eq!(d.tipo(), tipo);
+            assert_eq!(d.modelo().as_deref(), Some(t!("ajustes.capturadora")));
+            assert_eq!(d.boton(), Boton::AbrirVisor);
+            assert!(d.listo());
+        }
+        assert_eq!(captura(Fuente::Otra).nombre(), t!("inicio.capturadora"));
+        assert_eq!(captura(Fuente::Ps3).clase_reciente(), recientes::Clase::Ps3);
+        assert_eq!(captura(Fuente::Ps5).clase_reciente(), recientes::Clase::Captura);
     }
 }

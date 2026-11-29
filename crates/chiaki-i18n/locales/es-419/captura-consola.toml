@@ -1,0 +1,12 @@
+# Axolot: qué consola va a la capturadora HDMI («Agregar» → Capturadora → «Tu consola»).
+# Español de Latinoamérica: tuteo, «control», «video», «computadora». Deja los {marcadores} como están.
+
+[captura_consola]
+titulo = "¿Qué consola conectas a la capturadora?"
+porque = "Así sale con su nombre en Inicio y en Consolas, y el visor te da los consejos que le tocan (HDCP, cables). ¿Es una PS3? Vuelve atrás y elige «PS3»."
+ps5 = "Por HDMI. Hay que desactivar el HDCP en sus ajustes: te decimos cómo"
+ps4 = "Por HDMI. Hay que desactivar el HDCP en sus ajustes: te decimos cómo"
+xbox = "One o Series, por HDMI"
+switch = "En su base, por HDMI"
+otra = "Otra consola"
+otra_desc = "Retro, una computadora o cualquier otra que llegue a la capturadora"

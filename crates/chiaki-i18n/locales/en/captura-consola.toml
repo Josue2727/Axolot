@@ -1,0 +1,12 @@
+# Axolot: which console goes into the HDMI capture card ("Add" → Capture card → "Your console").
+# English is the reference: every key must exist here. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Which console goes into the capture card?"
+porque = "That way it shows up with its name in Home and Consoles, and the viewer gives you the right tips (HDCP, cables). Is it a PS3? Go back and pick “PS3”."
+ps5 = "Over HDMI. HDCP has to be turned off in its settings: we’ll show you how"
+ps4 = "Over HDMI. HDCP has to be turned off in its settings: we’ll show you how"
+xbox = "One or Series, over HDMI"
+switch = "In its dock, over HDMI"
+otra = "Another console"
+otra_desc = "Retro, a PC or anything else that reaches the capture card"

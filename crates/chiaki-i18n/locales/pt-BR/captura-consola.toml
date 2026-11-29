@@ -1,0 +1,12 @@
+# Axolot: qual console vai na placa de captura HDMI (“Adicionar” → Placa de captura → “Seu console”).
+# Português do Brasil. Mantenha os {marcadores} como estão.
+
+[captura_consola]
+titulo = "Qual console você conecta na placa de captura?"
+porque = "Assim ele aparece com o nome dele no Início e em Consoles, e o visualizador dá as dicas certas (HDCP, cabos). É um PS3? Volte e escolha “PS3”."
+ps5 = "Pelo HDMI. É preciso desativar o HDCP nas configurações dele: a gente mostra como"
+ps4 = "Pelo HDMI. É preciso desativar o HDCP nas configurações dele: a gente mostra como"
+xbox = "One ou Series, pelo HDMI"
+switch = "Na base, pelo HDMI"
+otra = "Outro console"
+otra_desc = "Retrô, um PC ou qualquer outro que chegue na placa de captura"

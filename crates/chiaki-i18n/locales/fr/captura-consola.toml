@@ -1,0 +1,12 @@
+# Axolot : quelle console va sur la carte d’acquisition HDMI (« Ajouter » → Carte d’acquisition → « Ta console »).
+# Français. Garde les {marqueurs} tels quels.
+
+[captura_consola]
+titulo = "Quelle console branches-tu sur la carte d’acquisition ?"
+porque = "Comme ça, elle apparaît avec son nom dans l’Accueil et dans Consoles, et la visionneuse te donne les bons conseils (HDCP, câbles). C’est une PS3 ? Reviens en arrière et choisis « PS3 »."
+ps5 = "En HDMI. Il faut désactiver le HDCP dans ses paramètres : on t’explique comment"
+ps4 = "En HDMI. Il faut désactiver le HDCP dans ses paramètres : on t’explique comment"
+xbox = "One ou Series, en HDMI"
+switch = "Sur sa station d’accueil, en HDMI"
+otra = "Autre console"
+otra_desc = "Rétro, un PC ou toute autre source qui arrive sur la carte d’acquisition"
