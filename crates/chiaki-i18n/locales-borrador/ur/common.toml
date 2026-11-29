@@ -1,0 +1,51 @@
+# Axolot — اردو (ur). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "منسوخ کریں"
+ok = "ٹھیک ہے"
+select = "منتخب کریں"
+
+[common.status]
+ready = "تیار"
+standby = "ریسٹ موڈ"
+offline = "آف لائن"
+unregistered = "رجسٹر نہیں"
+
+[nav]
+home = "ہوم"
+consoles = "کنسولز"
+settings = "ترتیبات"
+about = "تعارف"
+
+[theme]
+vice = "Vice ‏(غروبِ آفتاب)"
+azulejo = "Azulejo ‏(نیلا)"
+xochimilco = "Xochimilco ‏(یشمی)"
+neon = "Neon ‏(بنفشی)"
+grafito = "گریفائٹ (نارنجی)"
+azul_clasico = "کلاسک نیلا"
+verde_consola = "کنسول سبز"
+rojo_portatil = "ہینڈ ہیلڈ سرخ"
+retro = "ریٹرو 8-bit"
+ciudad = "رات کا شہر"
+nordico = "شمالی سلطنت"
+espartano = "اسپارٹن"
+velocidad = "رفتار"
+dorado = "سنہری سرزمین"
+espiritu = "جنگل کی روح"
+
+[app]
+tagline = "PS Remote Play کلائنٹ"
+play_anywhere = "کہیں بھی کھیلیں"
+connection_ended = "کنکشن ختم ہو گیا"
+pin_required = "PIN درکار ہے"
+
+[startup]
+capture_failed = "کیپچر کارڈ نہیں کھل سکا: {error}"
+capture_unsupported = "کیپچر کارڈ ویوور ابھی Linux پر دستیاب نہیں۔"
+settings_open_failed = "settings.ini نہیں کھل سکی: {error}"
+settings_save_failed = "settings.ini محفوظ نہیں ہو سکی: {error}"
+pswrap_imported = "PS-WRAP سے درآمد کیا گیا:\n\n• کنسولز: {consoles}\n• ترتیبات: {settings}\n• PSN سیشن: {psn}"
+none = "کوئی نہیں"
+yes = "ہاں"
+no = "نہیں"

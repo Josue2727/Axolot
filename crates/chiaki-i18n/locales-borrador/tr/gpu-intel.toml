@@ -1,0 +1,17 @@
+# Axolot — Türkçe (tr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Intel süper çözünürlük"
+intel_vsr_desc = "Pencere akıştan büyük olduğunda Intel sürücüsü görüntüyü yalnızca germek yerine süper çözünürlüğüyle büyütür. Tümleşik grafiklerde yalnızca 960×540’a kadar videoyla çalışır: Ayarlar › Akış’ta 540p veya 360p seçin (yavaş Wi-Fi’da işe yarar). Kare başına 0,2 ms’den az sürer. Intel Arc veya Intel Xe tümleşik grafik gerekir; bir sonraki akıştan itibaren uygulanır"
+intel_status_ready = "Durum: hazır; bu grafik kartında {tam} boyutuna kadar videoyla çalışır."
+intel_status_nada = "Durum: Intel sürücüsü süper çözünürlüğü kabul ediyor ama hiçbir video boyutunda (1080p, 720p, 540p veya 360p) görüntüyü değiştirmedi."
+intel_status_no_intel = "Durum: Axolot {gpu} kullanıyor; bu Intel olmadığı için Intel süper çözünürlük kullanılamıyor."
+
+[stream.menu]
+intel_vsr = "Intel süper çözünürlük"
+intel_vsr_on = "Intel süper çözünürlük açık: {tam} boyutuna kadar videoyu Intel sürücüsü pencere boyutuna büyütür. Kapatmak için F7"
+intel_vsr_off = "Intel süper çözünürlük kapalı (F7)"
+intel_no_disponible = "Intel süper çözünürlük bu grafik kartında kullanılamıyor"
+
+[capture.rtx]
+intel_hasta = "Yalnızca {tam} boyutuna kadar"

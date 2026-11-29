@@ -1,0 +1,17 @@
+# Axolot — Tiếng Việt (vi). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Siêu phân giải Intel"
+intel_vsr_desc = "Khi cửa sổ lớn hơn hình stream, driver Intel phóng to hình bằng siêu phân giải thay vì chỉ kéo giãn. Trên đồ họa tích hợp, tính năng chỉ chạy với video tối đa 960×540: chọn 540p hoặc 360p trong Cài đặt › Stream (hữu ích khi Wi-Fi chậm). Tốn chưa tới 0,2 ms mỗi khung hình. Cần Intel Arc hoặc đồ họa tích hợp Intel Xe; áp dụng từ lần stream tiếp theo"
+intel_status_ready = "Trạng thái: sẵn sàng; trên card đồ họa này tính năng chạy với video tối đa {tam}."
+intel_status_nada = "Trạng thái: driver Intel chấp nhận siêu phân giải nhưng không thay đổi hình ở kích thước video nào (1080p, 720p, 540p hoặc 360p)."
+intel_status_no_intel = "Trạng thái: Axolot đang dùng {gpu}, không phải Intel, nên không có siêu phân giải Intel."
+
+[stream.menu]
+intel_vsr = "Siêu phân giải Intel"
+intel_vsr_on = "Đã bật siêu phân giải Intel: với video tối đa {tam}, driver Intel phóng to hình theo kích thước cửa sổ. Nhấn F7 để tắt"
+intel_vsr_off = "Đã tắt siêu phân giải Intel (F7)"
+intel_no_disponible = "Card đồ họa này không có siêu phân giải Intel"
+
+[capture.rtx]
+intel_hasta = "Chỉ tối đa {tam}"

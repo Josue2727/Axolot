@@ -1,0 +1,22 @@
+# Axolot — Türkçe (tr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Bilgi ve başlangıç"
+subtitle = "İlk akışınız için gereken her şey"
+welcome_title = "Hoş geldiniz ve taşınabilir mod"
+welcome_desc = "Axolot her şeyi (ayarlar, kayıtlı konsollar, günlükler) tek bir klasörde tutar: taşınabilir modda uygulamanın yanında, aksi hâlde kullanıcı klasörünüzde."
+mode = "Mod"
+portable = "Taşınabilir"
+user_dir = "Kullanıcı klasörü"
+data_folder = "Veri klasörü"
+psn_title = "PSN’ye bağlanın"
+psn_desc = "İnternet üzerinden Uzaktan Oynama kullanmak için PSN hesabınızla oturum açın (kayıt için gereken PSN hesap kimliğini de alır)."
+psn_button = "PSN oturumunu başlat"
+regist_desc = "Konsolda Uzaktan Oynama’yı açın, 8 haneli PIN’i gösterin ve sihirbazı izleyin. Hepsi bu."
+get_started = "Başlarken"
+about = "Hakkında"
+version = "Sürüm"
+log_dir = "Günlük klasörü"
+credits = "Yalnızca Windows · Axolot, chiaki-ng’nin Rust uyarlaması olan chiaki-rust’ın bir çatalıdır · OpenSSL istisnalı AGPL-3.0"
+credits_linux = "Linux · Axolot, chiaki-ng’nin Rust uyarlaması olan chiaki-rust’ın bir çatalıdır · OpenSSL istisnalı AGPL-3.0"
+free_notice = "Ücretsiz ve açık kaynaklıdır. Yalnızca resmî sayfasından ({url}) indirin; parasını ödediyseniz dolandırılmışsınız."

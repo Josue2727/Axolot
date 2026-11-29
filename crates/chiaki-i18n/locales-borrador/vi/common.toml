@@ -1,0 +1,51 @@
+# Axolot — Tiếng Việt (vi). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Hủy"
+ok = "OK"
+select = "Chọn"
+
+[common.status]
+ready = "Sẵn sàng"
+standby = "Chế độ nghỉ"
+offline = "Ngoại tuyến"
+unregistered = "Chưa đăng ký"
+
+[nav]
+home = "Trang chủ"
+consoles = "Máy chơi game"
+settings = "Cài đặt"
+about = "Giới thiệu"
+
+[theme]
+vice = "Vice (hoàng hôn)"
+azulejo = "Azulejo (xanh dương)"
+xochimilco = "Xochimilco (ngọc bích)"
+neon = "Neon (tím)"
+grafito = "Than chì (cam)"
+azul_clasico = "Xanh cổ điển"
+verde_consola = "Xanh máy chơi game"
+rojo_portatil = "Đỏ máy cầm tay"
+retro = "Retro 8-bit"
+ciudad = "Thành phố về đêm"
+nordico = "Vùng đất Bắc Âu"
+espartano = "Spartan"
+velocidad = "Tốc độ"
+dorado = "Miền đất vàng"
+espiritu = "Linh hồn rừng"
+
+[app]
+tagline = "Ứng dụng PS Remote Play"
+play_anywhere = "Chơi ở bất cứ đâu"
+connection_ended = "Đã ngắt kết nối"
+pin_required = "Cần mã PIN"
+
+[startup]
+capture_failed = "Không mở được card capture: {error}"
+capture_unsupported = "Trình xem card capture chưa có trên Linux."
+settings_open_failed = "Không mở được settings.ini: {error}"
+settings_save_failed = "Không lưu được settings.ini: {error}"
+pswrap_imported = "Đã nhập từ PS-WRAP:\n\n• Máy: {consoles}\n• Cài đặt: {settings}\n• Phiên PSN: {psn}"
+none = "không có"
+yes = "có"
+no = "không"

@@ -1,0 +1,14 @@
+# Axolot — Tiếng Việt (vi). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Máy nào đang cắm vào card capture?"
+porque = "Như vậy máy sẽ hiện đúng tên ở Trang chủ và Máy chơi game, và trình xem sẽ đưa ra mẹo phù hợp (HDCP, cáp). Là PS3? Hãy quay lại và chọn “PS3”."
+ps5 = "Qua HDMI. Cần tắt HDCP trong phần cài đặt của máy: chúng tôi sẽ chỉ bạn cách làm"
+ps4 = "Qua HDMI. Cần tắt HDCP trong phần cài đặt của máy: chúng tôi sẽ chỉ bạn cách làm"
+xbox = "One hoặc Series, qua HDMI"
+switch = "Cắm trên dock, qua HDMI"
+otra = "Máy khác"
+otra_desc = "Máy retro, PC hoặc bất cứ thiết bị nào nối được tới card capture"
+ajuste = "Máy đang kết nối"
+ajuste_desc = "Máy đang truyền hình qua card capture đang dùng. Trình xem dùng thông tin này cho các mẹo (HDCP, cáp), thư mục ảnh chụp màn hình và Discord."
+sin_elegir = "Chưa chọn"

@@ -1,0 +1,12 @@
+# Axolot — తెలుగు (te). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[mascot]
+color = "ఆక్సొలోటల్ రంగు"
+color_desc = "హోమ్‌లో, స్వాగత స్క్రీన్‌లో AXOLOT పక్కన ఉండే మస్కట్. “థీమ్‌కు తగినట్టు” ప్రతి థీమ్‌తో దాని రంగు మారుస్తుంది"
+by_theme = "థీమ్‌కు తగినట్టు"
+pink = "గులాబీ"
+blue = "నీలం"
+jade = "పచ్చ"
+lavender = "లావెండర్"
+golden = "బంగారు"
+white = "తెలుపు"

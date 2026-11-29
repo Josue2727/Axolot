@@ -1,0 +1,41 @@
+# Axolot — Tiếng Việt (vi). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Đã có phiên bản {version}"
+hay_actualizar = "Cập nhật ngay"
+hay_permiso = "Cập nhật (cần quyền quản trị viên)"
+hay_ver = "Xem có gì mới"
+bajando = "Đang tải phiên bản {version}"
+instalando = "Đang cài phiên bản {version}"
+instalando_desc = "Trong lúc này bạn vẫn dùng Axolot được."
+lista = "Đã cài phiên bản {version}"
+reiniciar = "Khởi động lại để dùng"
+fallo = "Không cập nhật được"
+reintentar = "Thử lại"
+toast_hay_desc = "Nằm ở thanh bên trái, phía trên hồ sơ của bạn."
+toast_al_dia = "Bạn đang dùng phiên bản mới nhất"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Không kiểm tra được bản cập nhật"
+toast_no_se_pudo_desc = "Hãy kiểm tra kết nối internet rồi thử lại."
+toast_sola = "Đang cập nhật lên phiên bản {version}"
+toast_sola_desc = "Axolot sẽ tự khởi động lại khi xong."
+toast_lista = "Đã cài Axolot {version}"
+toast_lista_desc = "Khởi động lại Axolot để dùng. Cài đặt, hồ sơ và máy của bạn vẫn giữ nguyên."
+toast_huella_desc = "Tệp tải về không khớp với tệp đã phát hành nên chưa cài gì cả."
+toast_fallo_desc = "Chưa cài gì cả. Hãy thử lại hoặc tải từ trang phát hành."
+toast_admin = "Trình cài đặt đang mở"
+toast_admin_desc = "Axolot được cài cho mọi người dùng nên Windows sẽ hỏi quyền của bạn."
+toast_reiniciar_fallo = "Không khởi động lại được Axolot"
+toast_reiniciar_fallo_desc = "Hãy đóng rồi mở lại để dùng phiên bản mới."
+
+[settings.system]
+section_updates = "Cập nhật"
+auto_update = "Tự động cập nhật khi mở"
+auto_update_desc = "Khi Axolot mở và có phiên bản mới, bản đó sẽ được tải về, đối chiếu với tệp đã phát hành rồi tự cài; sau đó Axolot khởi động lại (trừ khi bạn đang chơi). Nếu được cài cho mọi người dùng hoặc trong thư mục di động, ứng dụng chỉ báo cho bạn biết."
+check_update = "Kiểm tra bản cập nhật"
+check_update_desc = "Bạn đang dùng phiên bản {version}."
+check_now = "Kiểm tra ngay"
+
+[setup]
+auto_update = "Tự động cập nhật Axolot khi mở"
+auto_update_note = "Khi có phiên bản mới, bản đó sẽ được tải về, kiểm tra rồi tự cài. Bạn có thể đổi trong Cài đặt."

@@ -1,0 +1,15 @@
+# Axolot — Tiếng Việt (vi). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Qua card capture, bằng cáp component hoặc cáp AV"
+paso_conexion = "Kết nối"
+conexion_titulo = "Kết nối PS3 với card capture"
+paso1 = "Dùng cáp component (xanh lá, xanh dương và đỏ) hoặc cáp AV (vàng). Bạn cần card capture có cổng vào tương ứng."
+paso2 = "Âm thanh đi qua hai đầu cắm trắng và đỏ: cắm chúng vào cổng âm thanh vào của card capture."
+paso3 = "Rút cáp HDMI khỏi PS3. Nếu vẫn cắm, máy có thể không xuất hình qua các cáp kia."
+paso4 = "Trên PS3, vào Settings › Display Settings › Video Output Settings, chọn “Component / D-Terminal” rồi đánh dấu 720p và 1080i (với cáp AV, chọn “Composite / S Video”)."
+calidad = "Qua component bạn có 720p hoặc 1080i; qua cáp AV là độ phân giải tiêu chuẩn."
+hdmi_titulo = "Còn HDMI thì sao?"
+hdmi = "Qua HDMI, PS3 luôn bảo vệ hình ảnh bằng HDCP nên card capture không hiển thị được. Qua component hoặc AV, hình đến mà không có lớp bảo vệ đó."
+sin_imagen = "Không có hình sau khi đổi cổng xuất? Tắt PS3, rồi bật lại bằng cách giữ nút nguồn khoảng năm giây: máy sẽ trở về độ phân giải tiêu chuẩn."
+linea = "Qua card capture, có clip và phát trực tiếp"

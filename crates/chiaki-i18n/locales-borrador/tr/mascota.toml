@@ -1,0 +1,12 @@
+# Axolot — Türkçe (tr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[mascot]
+color = "Aksolotl rengi"
+color_desc = "Ana Sayfa’da ve karşılama ekranında AXOLOT’un yanındaki maskot. “Temayla aynı” her temada rengini değiştirir"
+by_theme = "Temayla aynı"
+pink = "Pembe"
+blue = "Mavi"
+jade = "Yeşim"
+lavender = "Lavanta"
+golden = "Altın"
+white = "Beyaz"

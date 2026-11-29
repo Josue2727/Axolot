@@ -1,0 +1,41 @@
+# Axolot — Türkçe (tr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "{version} sürümü çıktı"
+hay_actualizar = "Şimdi güncelle"
+hay_permiso = "Güncelle (yönetici izni ister)"
+hay_ver = "Yenilikleri gör"
+bajando = "{version} sürümü indiriliyor"
+instalando = "{version} sürümü yükleniyor"
+instalando_desc = "Bu sırada Axolot’u kullanmaya devam edebilirsiniz."
+lista = "{version} sürümü yüklendi"
+reiniciar = "Kullanmak için yeniden başlatın"
+fallo = "Güncellenemedi"
+reintentar = "Yeniden dene"
+toast_hay_desc = "Sol kenar çubuğunda, profilinizin üstünde."
+toast_al_dia = "En son sürümü kullanıyorsunuz"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Güncellemeler denetlenemedi"
+toast_no_se_pudo_desc = "İnternet bağlantınızı kontrol edip yeniden deneyin."
+toast_sola = "{version} sürümüne güncelleniyor"
+toast_sola_desc = "Bittiğinde Axolot kendiliğinden yeniden başlar."
+toast_lista = "Axolot {version} yüklendi"
+toast_lista_desc = "Kullanmak için Axolot’u yeniden başlatın. Ayarlarınız, profilleriniz ve konsollarınız aynı kalır."
+toast_huella_desc = "İndirilen dosya yayımlanan dosyayla eşleşmiyor, bu yüzden hiçbir şey yüklenmedi."
+toast_fallo_desc = "Hiçbir şey yüklenmedi. Yeniden deneyin veya sürüm sayfasından indirin."
+toast_admin = "Yükleyici açık"
+toast_admin_desc = "Axolot tüm kullanıcılar için yüklü, bu yüzden Windows sizden izin isteyecek."
+toast_reiniciar_fallo = "Axolot yeniden başlatılamadı"
+toast_reiniciar_fallo_desc = "Yeni sürümü kullanmak için kapatıp yeniden açın."
+
+[settings.system]
+section_updates = "Güncellemeler"
+auto_update = "Açılışta otomatik güncelle"
+auto_update_desc = "Axolot açıldığında yeni bir sürüm varsa indirilir, yayımlanan dosyayla karşılaştırılarak denetlenir ve kendiliğinden yüklenir; ardından Axolot yeniden başlar (oyun oynamıyorsanız). Tüm kullanıcılar için veya taşınabilir bir klasöre yüklüyse yalnızca size haber verir."
+check_update = "Güncellemeleri denetle"
+check_update_desc = "{version} sürümünü kullanıyorsunuz."
+check_now = "Şimdi denetle"
+
+[setup]
+auto_update = "Axolot açıldığında otomatik güncellensin"
+auto_update_note = "Yeni bir sürüm olduğunda indirilir, denetlenir ve kendiliğinden yüklenir. Bunu Ayarlar’dan değiştirebilirsiniz."
