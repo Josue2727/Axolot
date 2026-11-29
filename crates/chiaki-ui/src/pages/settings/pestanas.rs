@@ -86,11 +86,12 @@ const UBICACION: &[(&str, &str, &str, bool)] = &[
         false,
     ),
     ("System", "settings.system.section_steam", "stream", false),
+    // «Al abrir» (qué perfil): de lo básico.
     (
         "System",
         "settings.system.section_profiles",
         "cuentas",
-        false,
+        true,
     ),
     ("Video", "settings.video.section_window", "imagen", true),
     ("Video", "settings.video.section_virtualcam", "clips", false),

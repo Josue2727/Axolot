@@ -359,6 +359,10 @@ pub fn borrar(shell: &mut AppShell, nombre: &str, cx: &mut Context<AppShell>) {
             if s.plus_perfil_activo().as_deref() == Some(nombre) {
                 s.set_plus_perfil_activo(String::new());
             }
+            // Era el de «Al abrir»: se vuelve a preguntar.
+            if AlAbrir::de(&s) == AlAbrir::Siempre(nombre.to_owned()) {
+                AlAbrir::Preguntar.poner(&mut s);
+            }
             let r = s.save();
             if r.is_ok() {
                 limpiar_avatares(&s);
@@ -503,14 +507,102 @@ pub fn perfil_actual(s: &chiaki_settings::Settings) -> Perfil {
         })
 }
 
-/// Con qué perfil abrir: el pedido con `--profile`, si no el último elegido en el selector
-/// (si todavía existe), si no el principal.
+/// Con qué perfil abrir (`None` = el principal): el pedido con `--profile`; si no, el elegido
+/// en «Al abrir» (si todavía existe y no se pregunta); si no, el último que se usó (si todavía
+/// existe). Al preguntar, «¿Quién juega?» sale encima del último que se usó.
 pub fn al_abrir(pedido: Option<&str>, base: &chiaki_settings::Settings) -> Option<String> {
-    if let Some(p) = pedido.filter(|p| !p.is_empty()) {
-        return Some(p.to_owned());
+    if let Some(p) = pedido {
+        PEDIDO.store(true, std::sync::atomic::Ordering::Relaxed);
+        return Some(p.to_owned()).filter(|p| !p.is_empty());
+    }
+    let existe = |p: &String| p.is_empty() || base.profiles().iter().any(|x| x == p);
+    if let AlAbrir::Siempre(p) = AlAbrir::de(base) {
+        if existe(&p) {
+            return Some(p).filter(|p| !p.is_empty());
+        }
     }
     base.plus_perfil_activo()
-        .filter(|p| !p.is_empty() && base.profiles().iter().any(|x| x == p))
+        .filter(|p| !p.is_empty() && existe(p))
+}
+
+/// Se abrió con `--profile`: entonces no se pregunta quién juega.
+static PEDIDO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// ¿Se abrió con `--profile`? (ver [`al_abrir`]).
+pub fn pedido() -> bool {
+    PEDIDO.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// «Al abrir»: qué pasa cuando se abre la app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AlAbrir {
+    /// «¿Quién juega?» si hay más de un perfil (lo de siempre).
+    Preguntar,
+    /// Directo al último perfil que se usó.
+    Ultimo,
+    /// Directo a este perfil (`""` = el principal).
+    Siempre(String),
+}
+
+impl AlAbrir {
+    pub fn de(s: &chiaki_settings::Settings) -> Self {
+        if s.plus_preguntar_perfil() {
+            return Self::Preguntar;
+        }
+        match s.plus_perfil_predeterminado() {
+            Some(p) => Self::Siempre(p),
+            None => Self::Ultimo,
+        }
+    }
+
+    /// Lo guarda en `s` (hay que guardar los ajustes después).
+    pub fn poner(&self, s: &mut chiaki_settings::Settings) {
+        s.set_plus_preguntar_perfil(*self == Self::Preguntar);
+        s.set_plus_perfil_predeterminado(match self {
+            Self::Siempre(p) => Some(p.clone()),
+            _ => None,
+        });
+    }
+
+    /// El valor para un selector (los perfiles con «=» delante: así no se confunden con las
+    /// otras dos opciones).
+    pub fn valor(&self) -> String {
+        match self {
+            Self::Preguntar => "preguntar".to_owned(),
+            Self::Ultimo => "ultimo".to_owned(),
+            Self::Siempre(p) => format!("={p}"),
+        }
+    }
+
+    pub fn de_valor(v: &str) -> Option<Self> {
+        match v {
+            "preguntar" => Some(Self::Preguntar),
+            "ultimo" => Some(Self::Ultimo),
+            _ => v.strip_prefix('=').map(|p| Self::Siempre(p.to_owned())),
+        }
+    }
+
+    /// Las opciones del selector «Al abrir»: preguntar, el último y cada perfil.
+    pub fn opciones(s: &chiaki_settings::Settings) -> Vec<crate::components::SelectOption> {
+        let mut v = vec![
+            crate::components::SelectOption::new(Self::Preguntar.valor(), t!("perfiles.al_abrir_preguntar")),
+            crate::components::SelectOption::new(Self::Ultimo.valor(), t!("perfiles.al_abrir_ultimo")),
+        ];
+        for p in lista(s) {
+            v.push(crate::components::SelectOption::new(
+                Self::Siempre(p.nombre.clone()).valor(),
+                t!("perfiles.al_abrir_siempre", nombre = p.visible),
+            ));
+        }
+        v
+    }
+}
+
+/// Guarda lo elegido en «Al abrir» (el valor de [`AlAbrir::opciones`]).
+pub fn fijar_al_abrir(s: &mut chiaki_settings::Settings, valor: &str) {
+    if let Some(a) = AlAbrir::de_valor(valor) {
+        a.poner(s);
+    }
 }
 
 /// Qué hacer al terminar de cambiar de perfil.
@@ -894,5 +986,65 @@ mod tests {
         assert_eq!(r.consolas.len(), 1);
         assert_eq!(r.consolas[0].nombre, "Sala");
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn al_abrir_pregunta_por_defecto_y_respeta_lo_elegido() {
+        let base = std::env::temp_dir().join(format!("axolot-al-abrir-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let paths = || chiaki_settings::settings::SettingsPaths {
+            settings: base.join("settings.ini"),
+            default_settings: base.join("settings.default.ini"),
+            placebo: base.join("placebo_render_params.ini"),
+            base: base.clone(),
+        };
+        let mut s = chiaki_settings::Settings::open_at(paths()).unwrap();
+        s.set_current_profile("Ana".into());
+        s.set_current_profile(String::new());
+        // Sin elegir nada: se pregunta, y detrás se abre el principal (nunca se usó otro).
+        assert_eq!(AlAbrir::de(&s), AlAbrir::Preguntar);
+        assert_eq!(al_abrir(None, &s), None);
+        s.set_plus_perfil_activo("Ana".into());
+        assert_eq!(al_abrir(None, &s).as_deref(), Some("Ana"));
+
+        // Siempre el principal, aunque el último fuera Ana.
+        AlAbrir::Siempre(String::new()).poner(&mut s);
+        assert_eq!(AlAbrir::de(&s), AlAbrir::Siempre(String::new()));
+        assert_eq!(al_abrir(None, &s), None);
+        // Uno que ya no existe: el último que se usó.
+        AlAbrir::Siempre("Borrado".into()).poner(&mut s);
+        assert_eq!(al_abrir(None, &s).as_deref(), Some("Ana"));
+        // El último.
+        AlAbrir::Ultimo.poner(&mut s);
+        assert_eq!(AlAbrir::de(&s), AlAbrir::Ultimo);
+        assert_eq!(al_abrir(None, &s).as_deref(), Some("Ana"));
+
+        // Se guarda y se vuelve a leer igual.
+        AlAbrir::Siempre("Ana".into()).poner(&mut s);
+        s.save().unwrap();
+        let s2 = chiaki_settings::Settings::open_at(paths()).unwrap();
+        assert_eq!(AlAbrir::de(&s2), AlAbrir::Siempre("Ana".into()));
+        AlAbrir::Preguntar.poner(&mut s);
+        s.save().unwrap();
+        let s2 = chiaki_settings::Settings::open_at(paths()).unwrap();
+        assert_eq!(AlAbrir::de(&s2), AlAbrir::Preguntar);
+        assert_eq!(s2.plus_perfil_predeterminado(), None);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn los_valores_de_al_abrir_no_se_confunden_con_un_perfil() {
+        for a in [
+            AlAbrir::Preguntar,
+            AlAbrir::Ultimo,
+            AlAbrir::Siempre(String::new()),
+            AlAbrir::Siempre("preguntar".into()),
+            AlAbrir::Siempre("ultimo".into()),
+            AlAbrir::Siempre("=Ana".into()),
+        ] {
+            assert_eq!(AlAbrir::de_valor(&a.valor()), Some(a.clone()), "{a:?}");
+        }
+        assert_eq!(AlAbrir::de_valor("otra cosa"), None);
     }
 }

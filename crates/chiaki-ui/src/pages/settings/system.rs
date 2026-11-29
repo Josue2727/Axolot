@@ -16,35 +16,28 @@ pub(crate) fn sections(
 ) -> Vec<Section> {
     let settings = shell.backend.settings().clone();
     let s = settings.lock().unwrap_or_else(|e| e.into_inner());
-    let profiles: Vec<String> = s.profiles().to_vec();
     let current = s.current_profile();
     let sanitize = s.log_sanitize();
     let verbose = s.log_verbose();
     let actualizar_solo = s.plus_actualizar_al_abrir();
+    let al_abrir_opciones = crate::perfiles::AlAbrir::opciones(&s);
+    let al_abrir_valor = crate::perfiles::AlAbrir::de(&s).valor();
     let base = s.paths().base.clone();
     drop(s);
 
     let mut profiles_section = Section::new(t!("settings.system.section_profiles"));
-    {
-        let mut options = vec![crate::components::SelectOption::new("", t!("settings.system.profile_default"))];
-        for profile in &profiles {
-            options.push(crate::components::SelectOption::new(profile.clone(), profile.clone()));
-        }
-        profiles_section.push(select_row(
-            "system-current-profile",
-            t!("settings.system.current_profile"),
-            Some(t!("settings.system.current_profile_desc")),
-            "profile switch config set perfil cambiar",
-            true,
-            options,
-            current.clone(),
-            |v, s| {
-                // Der Wechsel schreibt current_profile; das Laden der
-                // Profil-Datei passiert beim Neustart (Settings::open).
-                s.set_current_profile(v.to_string());
-            },
-        ));
-    }
+    // Extra: «Al abrir» (como elegir la cuenta al abrir): preguntar quién juega, el último o
+    // siempre uno. Reemplaza el «perfil actual» de antes, que no cambiaba de perfil.
+    profiles_section.push(select_row(
+        "system-al-abrir",
+        t!("perfiles.al_abrir"),
+        Some(t!("perfiles.al_abrir_desc")),
+        "profile start open default ask who perfil abrir inicio predeterminado preguntar quien juega cuenta",
+        true,
+        al_abrir_opciones,
+        al_abrir_valor,
+        |v, s| crate::perfiles::fijar_al_abrir(s, v),
+    ));
     if !current.is_empty() {
         profiles_section.push(action_row(
             "system-delete-profile",
