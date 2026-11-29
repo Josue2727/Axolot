@@ -1,7 +1,8 @@
 # Extensiones de Axolot: borrador de diseño
 
-> **Estado: propuesta para decidir. No hay nada implementado.** Este documento compara opciones,
-> recomienda una y deja las decisiones abiertas al final. Fecha: noviembre de 2026.
+> **Estado: aprobado el 29 de noviembre de 2026 (ver §11). Fase 1 implementada** (paquetes sin
+> código, Ajustes › Extensiones). Este documento compara opciones y recomienda una. Fecha:
+> noviembre de 2026.
 
 ## 1. Objetivo
 
@@ -219,7 +220,7 @@ version = "0.1.0"
 autor = "Nombre del autor"
 licencia = "MIT"
 fuente = "https://example.com/repositorio"
-axolot = ">=1.1"
+app = ">=1.1"
 mundo = "axolot:extension@0.1.0"
 capacidades = ["eventos.sesion", "eventos.grabacion", "ajustes"]
 
@@ -347,17 +348,38 @@ Las estimaciones son de trabajo efectivo de un agente, más la revisión de Josu
 - Que los puntos de interfaz dependan del rediseño pendiente.
 - El port a Linux: wasmtime soporta Linux x64 y ARM64.
 
-## 11. Decisiones que necesito de Josue
+## 11. Decisiones de Josue
 
-1. **Runtime**: wasmtime con component model (recomendado), wasmi como en Serein o Luau.
-2. **Fuentes de instalación**: solo el catálogo firmado, o también instalar desde archivo con
-   aviso (recomendado: las dos).
-3. **Licencias**: SDK `MIT OR Apache-2.0` y solo licencias compatibles con la GPL en el catálogo
-   (recomendado). ¿Consultar la excepción del §7?
-4. **Red**: ¿se permite HTTPS a hosts declarados (webhooks) desde la fase 4?
-5. **Entrada a la consola** (macros): nunca (recomendado) o con un permiso especial.
-6. **Catálogo**: ¿en qué repo vive, quién revisa y quién guarda la clave de firma?
-7. **Visor de capturadora**: ¿también recibe extensiones (es otro proceso), o solo la ventana
-   principal?
-8. **Calendario**: ¿la fase 1 va ahora o después del rediseño de la interfaz? Los puntos de
-   inyección (menú, HUD, ajustes) conviene diseñarlos con el rediseño.
+Josue aprobó las recomendaciones con un «sí» el **29 de noviembre de 2026**:
+
+1. **Runtime**: wasmtime con el component model. Es la fase 2: la fase 1 no lleva nada de Wasm.
+2. **Fuentes de instalación**: el catálogo firmado y también instalar desde un archivo, con un
+   aviso. La fase 1 solo instala desde un archivo (con el aviso); el catálogo es la fase 5.
+3. **Licencias**: el SDK de extensiones va con `MIT OR Apache-2.0`. El catálogo solo acepta
+   licencias compatibles con la GPL.
+4. **Red**: solo a los hosts declarados, desde la fase 4.
+5. **Entrada a la consola** (macros): nunca.
+6. **Catálogo**: dónde vive y quién guarda la clave de firma se decide en la fase 5. Nada por ahora.
+7. **Visor de capturadora**: en la fase 1, solo la ventana principal. El visor sigue como hoy con
+   los temas.
+8. **Calendario**: ahora. El rediseño ya está integrado.
+
+### Lo que cambió al implementar la fase 1
+
+- **`app` en vez de `axolot`** en el manifiesto (`app = ">=1.1"`): la marca puede cambiar, así que
+  ninguna clave del formato lleva el nombre. La extensión del archivo (`.axolot-ext`), el nombre
+  de la carpeta y el del formato están en una sola constante (`crates/chiaki-extensiones/src/marca.rs`).
+- **Una carpeta por extensión**, `data/extensiones/<id>/`, sin subcarpeta por versión: en la fase
+  1 no hay actualizaciones (una extensión con el mismo `id` se rechaza). Las versiones guardadas
+  para volver atrás llegan con las actualizaciones (fase 5).
+- **Lector ZIP propio y mínimo** (solo «stored» y «deflate», sin cifrado, ZIP64 ni varios discos),
+  con `flate2` y `crc32fast`, que ya están en el proyecto. El crate `zip` publicó más de 30 avisos
+  de seguridad entre octubre y noviembre de 2026 por partes que aquí no hacen falta.
+- **Los fondos sueltos** van en el manifiesto (`[[fondos]]`) y los temas en `temas/*.toml`, con el
+  formato de siempre. Las traducciones (`locales/<idioma>.toml`) solo cubren los textos de la
+  propia extensión: nunca cambian los de Axolot.
+- **Modo seguro**: `axolot --sin-extensiones` (o `--no-extensions`). El aviso tras dos cierres
+  malos se deja para la fase 2, cuando una extensión pueda ejecutar código.
+
+La guía para autores está en [EXTENSIONES-GUIA.md](EXTENSIONES-GUIA.md) (en inglés,
+[EXTENSIONS-GUIDE.md](EXTENSIONS-GUIDE.md)).
