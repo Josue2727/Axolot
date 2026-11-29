@@ -300,6 +300,7 @@ fn el_msi_se_lee_y_tiene_todo() {
     // «Actualizar automáticamente al abrir»: solo con la casilla marcada, en la clave que lee
     // Axolot al abrir (Software\<carpeta>\ActualizarAlAbrir).
     assert_eq!(condicion["AxActualizarSolo"], "ACTUALIZAR_SOLO");
+    assert_eq!(comps["AxActualizarSolo"].2 & 64, 64, "transitivo: «Reparar» no lo vuelve a poner");
     let fila = filas(&mut p, "Registry")
         .into_iter()
         .find(|f| texto(&f[0]) == "AxRegActualizarSolo")
