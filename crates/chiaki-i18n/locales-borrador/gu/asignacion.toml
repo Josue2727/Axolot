@@ -1,0 +1,108 @@
+# Axolot — ગુજરાતી (gu). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "કંટ્રોલ સેટ કરો…"
+abrir_desc = "કંટ્રોલર અથવા કીબોર્ડનું દરેક બટન, સ્ટિક અને ટ્રિગર સેટ કરો, લાઇવ દૃશ્ય અને પ્રોફાઇલ સાથે"
+abrir_boton = "ખોલો"
+titulo = "કંટ્રોલ સેટ કરો"
+subtitulo = "ચિત્રના કોઈ ભાગ પર ક્લિક કરો અથવા કોઈ પંક્તિ પસંદ કરો, પછી તમે જે વાપરવા માગો તે દબાવો. ફેરફારો તરત સેવ થાય છે."
+cerrar = "બંધ કરો"
+dispositivo = "ડિવાઇસ"
+teclado = "કીબોર્ડ"
+mando_sin_nombre = "કંટ્રોલર"
+sin_mandos = "કોઈ કંટ્રોલર જોડાયેલું નથી. સેટ કરવા માટે એક જોડો."
+desconectado = "કંટ્રોલર ડિસ્કનેક્ટ થયું: હવે કીબોર્ડ બતાવાય છે."
+esperando = "રાહ જોવાય છે…"
+sin_asignar = "સેટ નથી"
+cancelar = "રદ કરો"
+error_guardar = "મૅપિંગ સેવ થઈ શક્યું નહીં."
+restablecer_pregunta = "આ ડિવાઇસ માટે ફૅક્ટરી મૅપિંગ પર પાછા જવું છે?"
+restablecido = "ફૅક્ટરી મૅપિંગ"
+restablecer_mandos_desc = "દરેક કંટ્રોલરનું કસ્ટમ મૅપિંગ દૂર કરે છે (કીબોર્ડ એમ જ રહે છે)"
+restablecer_mandos_hecho = "કંટ્રોલર મૅપિંગ રીસેટ થયું"
+segundo_plano_desc = "વિન્ડો બીજી વિન્ડોની પાછળ હોય ત્યારે પણ કંટ્રોલરને કન્સોલ સુધી મોકલતું રહે છે"
+por_posicion_desc = "આગળનાં બટન તેમની જગ્યા પ્રમાણે ચાલે છે (નીચે = ✕), તેમના પર છાપેલા અક્ષર પ્રમાણે નહીં. ફક્ત જમણી બાજુ A વાળાં કંટ્રોલરમાં ફરક પડે છે"
+vibrar = "વાઇબ્રેશન તપાસો"
+vibrando = "વાઇબ્રેટ થઈ રહ્યું છે…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "પ્રોફાઇલ"
+ninguno = "કોઈ પ્રોફાઇલ નથી"
+nuevo = "નવી"
+guardar = "સેવ કરો"
+borrar = "કાઢી નાખો"
+restablecer = "રીસેટ કરો"
+modificado = "પ્રોફાઇલમાં સેવ ન થયેલા ફેરફારો છે"
+sugerido = "પ્રોફાઇલ"
+nombre_titulo = "પ્રોફાઇલનું નામ"
+nombre_ayuda = "નામ લખો અને Enter દબાવો. કંટ્રોલર સાથે, ✕ તેને સૂચવેલા નામથી સેવ કરે છે."
+error_vacio = "કોઈ નામ લખો."
+error_largo = "નામ બહુ લાંબું છે (વધુમાં વધુ {n} અક્ષર)."
+error_caracteres = "નામમાં નવી લાઇન કે કંટ્રોલ અક્ષર ન હોઈ શકે."
+error_repetido = "આ નામની પ્રોફાઇલ પહેલેથી છે."
+guardado = "પ્રોફાઇલ સેવ થઈ"
+creado = "પ્રોફાઇલ “{nombre}” બનાવી"
+borrado = "પ્રોફાઇલ કાઢી નાખી"
+cargado = "પ્રોફાઇલ “{nombre}” લોડ થઈ"
+borrar_pregunta = "પ્રોફાઇલ “{nombre}” કાઢી નાખવી છે? હાલનું મૅપિંગ એમ જ રહે છે."
+
+[asignacion.grupo]
+botones = "બટન"
+cruceta = "ડી-પૅડ"
+palancas = "સ્ટિક"
+gatillos = "ટ્રિગર અને બમ્પર"
+sistema = "સિસ્ટમ"
+
+[asignacion.fuente]
+izq_arriba = "ડાબી સ્ટિક ↑"
+izq_abajo = "ડાબી સ્ટિક ↓"
+izq_izquierda = "ડાબી સ્ટિક ←"
+izq_derecha = "ડાબી સ્ટિક →"
+der_arriba = "જમણી સ્ટિક ↑"
+der_abajo = "જમણી સ્ટિક ↓"
+der_izquierda = "જમણી સ્ટિક ←"
+der_derecha = "જમણી સ્ટિક →"
+
+[asignacion.captura]
+titulo = "સેટ કરો: {destino}"
+mando = "કંટ્રોલર પર કોઈ બટન દબાવો અથવા સ્ટિક કે ટ્રિગર હલાવો."
+teclado = "કોઈ કી દબાવો."
+palanca = "તમે અહીં જે સ્ટિક વાપરવા માગો તે હલાવો."
+soltar = "{entrada} સેટ કરવા છોડો."
+cuenta = "{n} સે"
+cancelar_teclado = "Esc અથવા બહાર ક્લિક: રદ કરો."
+cancelar_mando = "કંટ્રોલર પર તમે જે દબાવશો તે સેટ થઈ જશે. રદ કરવા: Esc, બહાર ક્લિક, અથવા સમય પૂરો થવાની રાહ જુઓ."
+nada = "કંઈ આવ્યું નહીં: કંઈ બદલાયું નથી."
+
+[asignacion.conflicto]
+titulo = "{entrada} પહેલેથી વપરાશમાં છે"
+texto = "હવે તેને {otros} વાપરે છે. તેને {destino} માટે વાપરવું છે?"
+intercambiar = "અદલાબદલી કરો"
+intercambiar_ayuda = "અદલાબદલી: {otros} ને {entrada} મળે છે."
+mover = "ફક્ત અહીં વાપરો"
+mover_ayuda = "ફક્ત અહીં વાપરો: {otros} સેટ કર્યા વગર રહે છે."
+
+[asignacion.palancas]
+titulo = "સ્ટિક"
+izquierda = "ડાબી સ્ટિક"
+derecha = "જમણી સ્ટિક"
+zona = "ડેડ ઝોન"
+zona_general = "સામાન્ય ({n} %)"
+porcentaje = "{n} %"
+recorrido = "રેન્જ"
+invertir = "ઉપર અને નીચે ઊંધું કરો"
+ayuda = "ડેડ ઝોન: કેન્દ્રની આસપાસ જેને અવગણવામાં આવે છે. રેન્જ: 100 % થી ઓછી હોય તો મહત્તમ વહેલું આવે છે; વધુ હોય તો હળવું. Enter સામાન્ય મૂલ્ય પર પાછું લાવે છે."
+
+[asignacion.vivo]
+teclado = "દરેક કી જે આપે છે તે દબાવો ત્યારે પ્રકાશિત થાય છે."
+leyenda = "તમે જે દબાવો તે પ્રકાશિત થાય છે. સ્ટિક પર: રાખોડી એ છે જ્યાં સ્ટિક છે, રંગ એ છે જે કન્સોલને મળે છે, ચિહ્નિત વિસ્તાર ડેડ ઝોન છે."
+
+[asignacion.ayuda]
+teclado = "કીબોર્ડ: ખસવા ↑ ↓ અથવા Tab · Enter સેટ કરે છે · Del દૂર કરે છે · Esc બહાર"
+mando = "કંટ્રોલર: ખસવા ડી-પૅડ · ✕ સેટ કરે છે · બહાર નીકળવા ○ દબાવી રાખો"
+raton = "માઉસ: ક્લિક સેટ કરે છે · જમણું ક્લિક દૂર કરે છે"

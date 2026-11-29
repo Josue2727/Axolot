@@ -1,0 +1,108 @@
+# Axolot — Hausa (ha). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Saita sarrafawa…"
+abrir_desc = "Sanya kowane maɓalli, sanda da maɓallin harbi na mai sarrafawa ko madannai, tare da kallo kai tsaye da bayanan martaba"
+abrir_boton = "Buɗe"
+titulo = "Saita sarrafawa"
+subtitulo = "Danna wani ɓangare na zanen ko zaɓi layi, sannan ku danna abin da kuke son amfani da shi. Ana ajiye canje-canje nan take."
+cerrar = "Rufe"
+dispositivo = "Na'ura"
+teclado = "Madannai"
+mando_sin_nombre = "Mai sarrafawa"
+sin_mandos = "Babu mai sarrafawa da aka haɗa. Haɗa ɗaya don saita shi."
+desconectado = "An cire mai sarrafawa: ana nuna madannai yanzu."
+esperando = "Ana jira…"
+sin_asignar = "Ba a sanya ba"
+cancelar = "Soke"
+error_guardar = "Ba a iya ajiye tsarin maɓallan ba."
+restablecer_pregunta = "A koma ga tsarin maɓallan na asali na wannan na'ura?"
+restablecido = "Tsarin asali"
+restablecer_mandos_desc = "Yana cire tsarin maɓallan da aka keɓance na kowane mai sarrafawa (madannai yana nan yadda yake)"
+restablecer_mandos_hecho = "An maido da tsarin maɓallan masu sarrafawa"
+segundo_plano_desc = "Yana ci gaba da aika mai sarrafawa zuwa na'urar wasa ko da taga yana bayan wani taga"
+por_posicion_desc = "Maɓallan gaba suna bin inda suke (ƙasa = ✕), ba harafin da aka buga a kansu ba. Yana da muhimmanci ne kawai ga masu sarrafawa masu A a dama"
+vibrar = "Gwada girgiza"
+vibrando = "Ana girgiza…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Bayanin martaba"
+ninguno = "Babu bayanin martaba"
+nuevo = "Sabo"
+guardar = "Ajiye"
+borrar = "Share"
+restablecer = "Maido"
+modificado = "Bayanin martaba yana da canje-canjen da ba a ajiye ba"
+sugerido = "Bayanin martaba"
+nombre_titulo = "Sunan bayanin martaba"
+nombre_ayuda = "Rubuta suna ku danna Enter. Da mai sarrafawa, ✕ yana ajiye shi da sunan da aka ba da shawara."
+error_vacio = "Rubuta suna."
+error_largo = "Sunan ya yi tsawo sosai (haruffa {n} a mafi yawa)."
+error_caracteres = "Sunan ba zai iya ƙunsar sabon layi ko haruffan sarrafawa ba."
+error_repetido = "Akwai bayanin martaba mai wannan suna tuni."
+guardado = "An ajiye bayanin martaba"
+creado = "An ƙirƙiri bayanin martaba “{nombre}”"
+borrado = "An share bayanin martaba"
+cargado = "An loda bayanin martaba “{nombre}”"
+borrar_pregunta = "A share bayanin martaba “{nombre}”? Tsarin maɓallan na yanzu zai kasance yadda yake."
+
+[asignacion.grupo]
+botones = "Maɓallai"
+cruceta = "Maɓallan kibiya"
+palancas = "Sanduna"
+gatillos = "Maɓallan harbi da na kafaɗa"
+sistema = "Tsari"
+
+[asignacion.fuente]
+izq_arriba = "Sandar hagu ↑"
+izq_abajo = "Sandar hagu ↓"
+izq_izquierda = "Sandar hagu ←"
+izq_derecha = "Sandar hagu →"
+der_arriba = "Sandar dama ↑"
+der_abajo = "Sandar dama ↓"
+der_izquierda = "Sandar dama ←"
+der_derecha = "Sandar dama →"
+
+[asignacion.captura]
+titulo = "Sanya: {destino}"
+mando = "Danna maɓalli ko motsa sanda ko maɓallin harbi a kan mai sarrafawa."
+teclado = "Danna maɓalli."
+palanca = "Motsa sandar da kuke son amfani da ita a nan."
+soltar = "Saki don sanya {entrada}."
+cuenta = "{n} d"
+cancelar_teclado = "Esc ko danna a waje: soke."
+cancelar_mando = "Duk abin da kuka danna a kan mai sarrafawa za a sanya shi. Don soke: Esc, danna a waje, ko ku jira lokaci ya ƙare."
+nada = "Babu abin da ya iso: ba a canza komai ba."
+
+[asignacion.conflicto]
+titulo = "Ana amfani da {entrada} tuni"
+texto = "{otros} yana amfani da shi yanzu. A yi amfani da shi don {destino}?"
+intercambiar = "Musanya"
+intercambiar_ayuda = "Musanya: {otros} zai sami {entrada}."
+mover = "Yi amfani da shi a nan kawai"
+mover_ayuda = "Yi amfani da shi a nan kawai: {otros} zai kasance ba a sanya masa komai ba."
+
+[asignacion.palancas]
+titulo = "Sanduna"
+izquierda = "Sandar hagu"
+derecha = "Sandar dama"
+zona = "Yankin da ba ya aiki"
+zona_general = "gaba ɗaya ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Iyaka"
+invertir = "Juya sama da ƙasa"
+ayuda = "Yankin da ba ya aiki: abin da ake watsi da shi a kewayen tsakiya. Iyaka: ƙasa da 100 % iyakar tana zuwa da wuri; sama da haka, tana da laushi. Enter yana maido da ƙimar da aka saba."
+
+[asignacion.vivo]
+teclado = "Abin da kowane maɓalli ke bayarwa yana haskakawa idan kun danna shi."
+leyenda = "Abin da kuka danna yana haskakawa. A kan sanduna: launin toka shi ne inda sandar take, launi shi ne abin da na'urar wasa ke samu, yankin da aka yi masa alama shi ne yankin da ba ya aiki."
+
+[asignacion.ayuda]
+teclado = "Madannai: ↑ ↓ ko Tab don motsawa · Enter yana sanyawa · Del yana cirewa · Esc yana fita"
+mando = "Mai sarrafawa: maɓallan kibiya don motsawa · ✕ yana sanyawa · riƙe ○ don fita"
+raton = "Linzami: danna yana sanyawa · danna dama yana cirewa"

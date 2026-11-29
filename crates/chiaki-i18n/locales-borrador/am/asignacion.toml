@@ -1,0 +1,108 @@
+# Axolot — አማርኛ (am). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "መቆጣጠሪያዎችን ያዋቅሩ…"
+abrir_desc = "የመቆጣጠሪያውን ወይም የቁልፍ ሰሌዳውን እያንዳንዱን አዝራር፣ ስቲክ እና ትሪገር ይመድቡ፣ ከቀጥታ እይታ እና ከመገለጫዎች ጋር"
+abrir_boton = "ይክፈቱ"
+titulo = "መቆጣጠሪያዎችን ያዋቅሩ"
+subtitulo = "የስዕሉን አንድ ክፍል ጠቅ ያድርጉ ወይም ረድፍ ይምረጡ፣ ከዚያ መጠቀም የሚፈልጉትን ይጫኑ። ለውጦች ወዲያውኑ ይቀመጣሉ።"
+cerrar = "ይዝጉ"
+dispositivo = "መሣሪያ"
+teclado = "የቁልፍ ሰሌዳ"
+mando_sin_nombre = "መቆጣጠሪያ"
+sin_mandos = "ምንም መቆጣጠሪያ አልተገናኘም። ለማዋቀር አንድ ያገናኙ።"
+desconectado = "መቆጣጠሪያው ተቋርጧል: አሁን የቁልፍ ሰሌዳው ይታያል።"
+esperando = "በመጠበቅ ላይ…"
+sin_asignar = "አልተመደበም"
+cancelar = "ይቅር"
+error_guardar = "ምደባውን ማስቀመጥ አልተቻለም።"
+restablecer_pregunta = "ለዚህ መሣሪያ ወደ ፋብሪካው ምደባ ይመለስ?"
+restablecido = "የፋብሪካ ምደባ"
+restablecer_mandos_desc = "የእያንዳንዱን መቆጣጠሪያ ብጁ ምደባ ያስወግዳል (የቁልፍ ሰሌዳው እንዳለ ይቆያል)"
+restablecer_mandos_hecho = "የመቆጣጠሪያ ምደባ ዳግም ተጀምሯል"
+segundo_plano_desc = "መስኮቱ ከሌላ መስኮት ጀርባ ቢሆንም መቆጣጠሪያውን ወደ ኮንሶሉ መላኩን ይቀጥላል"
+por_posicion_desc = "የፊት አዝራሮች ባሉበት ቦታ ይሠራሉ (ታች = ✕)፣ በላያቸው በታተመው ፊደል አይደለም። ለውጥ የሚያመጣው A በቀኝ ባላቸው መቆጣጠሪያዎች ላይ ብቻ ነው"
+vibrar = "ንዝረትን ይሞክሩ"
+vibrando = "በመንዘር ላይ…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "መገለጫ"
+ninguno = "መገለጫ የለም"
+nuevo = "አዲስ"
+guardar = "ያስቀምጡ"
+borrar = "ይሰርዙ"
+restablecer = "ዳግም ያስጀምሩ"
+modificado = "መገለጫው ያልተቀመጡ ለውጦች አሉት"
+sugerido = "መገለጫ"
+nombre_titulo = "የመገለጫ ስም"
+nombre_ayuda = "ስም ይጻፉ እና Enterን ይጫኑ። በመቆጣጠሪያ ✕ በተጠቆመው ስም ያስቀምጠዋል።"
+error_vacio = "ስም ይጻፉ።"
+error_largo = "ስሙ በጣም ረጅም ነው (ቢበዛ {n} ቁምፊዎች)።"
+error_caracteres = "ስሙ የመስመር መግቻዎችን ወይም የቁጥጥር ቁምፊዎችን መያዝ አይችልም።"
+error_repetido = "በዚህ ስም መገለጫ አስቀድሞ አለ።"
+guardado = "መገለጫው ተቀምጧል"
+creado = "መገለጫ «{nombre}» ተፈጥሯል"
+borrado = "መገለጫው ተሰርዟል"
+cargado = "መገለጫ «{nombre}» ተጭኗል"
+borrar_pregunta = "መገለጫ «{nombre}» ይሰረዝ? የአሁኑ ምደባ እንዳለ ይቆያል።"
+
+[asignacion.grupo]
+botones = "አዝራሮች"
+cruceta = "የአቅጣጫ አዝራሮች"
+palancas = "ስቲኮች"
+gatillos = "ትሪገሮች እና ባምፐሮች"
+sistema = "ሥርዓት"
+
+[asignacion.fuente]
+izq_arriba = "የግራ ስቲክ ↑"
+izq_abajo = "የግራ ስቲክ ↓"
+izq_izquierda = "የግራ ስቲክ ←"
+izq_derecha = "የግራ ስቲክ →"
+der_arriba = "የቀኝ ስቲክ ↑"
+der_abajo = "የቀኝ ስቲክ ↓"
+der_izquierda = "የቀኝ ስቲክ ←"
+der_derecha = "የቀኝ ስቲክ →"
+
+[asignacion.captura]
+titulo = "ይመድቡ: {destino}"
+mando = "በመቆጣጠሪያው ላይ አዝራር ይጫኑ ወይም ስቲክ ወይም ትሪገር ያንቀሳቅሱ።"
+teclado = "ቁልፍ ይጫኑ።"
+palanca = "እዚህ መጠቀም የሚፈልጉትን ስቲክ ያንቀሳቅሱ።"
+soltar = "{entrada}ን ለመመደብ ይልቀቁ።"
+cuenta = "{n} ሰ"
+cancelar_teclado = "Esc ወይም ውጭ ጠቅ ማድረግ: ይቅር።"
+cancelar_mando = "በመቆጣጠሪያው ላይ የሚጫኑት ሁሉ ይመደባል። ለመሰረዝ: Esc፣ ውጭ ጠቅ ማድረግ፣ ወይም ጊዜው እስኪያልቅ ይጠብቁ።"
+nada = "ምንም አልደረሰም: ምንም አልተቀየረም።"
+
+[asignacion.conflicto]
+titulo = "{entrada} አስቀድሞ በጥቅም ላይ ነው"
+texto = "አሁን {otros} ይጠቀምበታል። ለ{destino} ይዋል?"
+intercambiar = "ይለዋወጡ"
+intercambiar_ayuda = "መለዋወጥ: {otros} {entrada}ን ያገኛል።"
+mover = "እዚህ ብቻ ይጠቀሙ"
+mover_ayuda = "እዚህ ብቻ መጠቀም: {otros} ሳይመደብ ይቀራል።"
+
+[asignacion.palancas]
+titulo = "ስቲኮች"
+izquierda = "የግራ ስቲክ"
+derecha = "የቀኝ ስቲክ"
+zona = "የሞተ ቀጠና"
+zona_general = "አጠቃላይ ({n} %)"
+porcentaje = "{n} %"
+recorrido = "የእንቅስቃሴ ክልል"
+invertir = "ላይ እና ታች ይገልብጡ"
+ayuda = "የሞተ ቀጠና: በመሃሉ ዙሪያ ችላ የሚባለው። የእንቅስቃሴ ክልል: ከ100 % በታች ከሆነ ከፍተኛው ቶሎ ይደርሳል፤ በላይ ከሆነ ለስላሳ ይሆናል። Enter ወደ ተለመደው እሴት ይመልሳል።"
+
+[asignacion.vivo]
+teclado = "እያንዳንዱ ቁልፍ የሚሰጠው ሲጫኑት ይበራል።"
+leyenda = "የሚጫኑት ይበራል። በስቲኮቹ ላይ: ግራጫው ስቲኩ ያለበት ቦታ ነው፣ ቀለሙ ኮንሶሉ የሚቀበለው ነው፣ ምልክት የተደረገበት ቦታ የሞተ ቀጠና ነው።"
+
+[asignacion.ayuda]
+teclado = "የቁልፍ ሰሌዳ: ለመንቀሳቀስ ↑ ↓ ወይም Tab · Enter ይመድባል · Del ያስወግዳል · Esc ይወጣል"
+mando = "መቆጣጠሪያ: ለመንቀሳቀስ የአቅጣጫ አዝራሮች · ✕ ይመድባል · ለመውጣት ○ን ተጭነው ይያዙ"
+raton = "መዳፊት: ጠቅ ማድረግ ይመድባል · በቀኝ ጠቅ ማድረግ ያስወግዳል"
