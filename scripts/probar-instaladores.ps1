@@ -256,6 +256,14 @@ foreach ($par in @(@($p100, $e100), @($p101, $e101))) {
     & $Setup --empaquetar $par[0] --salida $par[1] | Out-Host
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $par[1])) { throw "could not build $($par[1])" }
 }
+# La actualización liviana (lo que usa el actualizador de la app): sin ffmpeg.exe, que es igual
+# en las dos versiones; y una de la 1.0.0 sin su SDL3.dll, que no es la de la 1.0.1.
+$l101 = Join-Path $Trabajo 'prueba-1.0.1-ligero.exe'
+$l100 = Join-Path $Trabajo 'prueba-1.0.0-ligero.exe'
+foreach ($par in @(@($p101, $l101, 'ffmpeg.exe'), @($p100, $l100, 'ffmpeg.exe,SDL3.dll'))) {
+    & $Setup --empaquetar $par[0] --ligero $par[1] --reutilizar $par[2] | Out-Host
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $par[1])) { throw "could not build $($par[1])" }
+}
 $pr = @('--prueba', $Sufijo)
 $uc = Get-MsiPropiedad $m100 'UpgradeCode'
 $c100 = Get-MsiPropiedad $m100 'ProductCode'
@@ -435,6 +443,31 @@ Test-Que ($r -eq 0) "exit code 0 (got $r)"
 Test-Archivos $p101 $dirExe '1.0.1 files installed'
 Test-Que (-not (Test-Path (Join-Path $dirExe 'solo-en-la-1.0.0.txt'))) 'a file that left in 1.0.1 is gone'
 Test-Que ((Get-Content -LiteralPath (Join-Path $dirExe 'data\settings.ini') -Raw) -eq "[ui]`r`ntheme=vice") 'settings kept'
+
+Write-Paso 'exe: the light update reuses the installed ffmpeg.exe'
+$r = Invoke-Setup $l101 (@('--silencioso', '--sin-accesos') + $pr) (Join-Path $Trabajo 'exe-2b-ligero.log')
+Test-Que ($r -eq 0) "exit code 0 (got $r)"
+Test-Archivos $p101 $dirExe '1.0.1 files installed with the light update'
+Test-Que ((Get-Content -LiteralPath (Join-Path $dirExe 'data\settings.ini') -Raw) -eq "[ui]`r`ntheme=vice") 'settings kept'
+Test-Que ((Get-Content -LiteralPath (Join-Path $dirExe 'instalado.txt')) -contains 'ffmpeg.exe') 'ffmpeg.exe still in the installed list'
+
+Write-Paso 'exe: the light update with another SDL3.dll exits with code 4 and touches nothing'
+$antes = (Get-ChildItem -LiteralPath $dirExe -Recurse -File | ForEach-Object { "$($_.FullName)|$((Get-FileHash $_.FullName).Hash)" }) -join "`n"
+$r = Invoke-Setup $l100 (@('--silencioso', '--sin-accesos') + $pr) (Join-Path $Trabajo 'exe-2c-ligero-otra.log')
+Test-Que ($r -eq 4) "exit code 4 (got $r)"
+Test-Que ((Get-Content -LiteralPath (Join-Path $Trabajo 'exe-2c-ligero-otra.log') -Raw).Contains('SDL3.dll is not the same')) 'the output says why'
+$despues = (Get-ChildItem -LiteralPath $dirExe -Recurse -File | ForEach-Object { "$($_.FullName)|$((Get-FileHash $_.FullName).Hash)" }) -join "`n"
+Test-Que ($antes -eq $despues) 'nothing changed'
+
+Write-Paso 'exe: the light update without ffmpeg.exe exits with code 4'
+$ff = Join-Path $dirExe 'ffmpeg.exe'
+$guardado = Join-Path $Trabajo 'ffmpeg-guardado.exe'
+Move-Item -LiteralPath $ff $guardado
+$r = Invoke-Setup $l101 (@('--silencioso', '--sin-accesos') + $pr) (Join-Path $Trabajo 'exe-2d-ligero-falta.log')
+Test-Que ($r -eq 4) "exit code 4 (got $r)"
+Test-Que ((Get-Content -LiteralPath (Join-Path $Trabajo 'exe-2d-ligero-falta.log') -Raw).Contains('ffmpeg.exe is not installed')) 'the output says why'
+Test-Que (-not (Test-Path -LiteralPath $ff)) 'it did not put anything'
+Move-Item -LiteralPath $guardado $ff
 
 Write-Paso 'exe: Start menu shortcut'
 $r = Invoke-Setup $e101 (@('--silencioso', '--sin-escritorio') + $pr) (Join-Path $Trabajo 'exe-3-accesos.log')
