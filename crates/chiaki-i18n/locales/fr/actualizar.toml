@@ -1,5 +1,5 @@
 # Axolot : nouvelles versions (la carte de la barre latérale, les Paramètres et l'installateur).
-# Tutoiement. Laisse les {espaces réservés} tels quels.
+# [actualizar] (la barre latérale) : tutoiement, comme le reste du nouveau design ; [settings.system] et [setup] : vouvoiement, comme leurs fichiers. Laissez les {marqueurs} tels quels.
 
 [actualizar]
 hay = "Version {version} disponible"
@@ -32,11 +32,11 @@ toast_reiniciar_fallo_desc = "Ferme-le et rouvre-le pour utiliser la nouvelle ve
 [settings.system]
 section_updates = "Mises à jour"
 auto_update = "Mettre à jour automatiquement à l'ouverture"
-auto_update_desc = "À l'ouverture d'Axolot, s'il y a une nouvelle version, elle est téléchargée, comparée au fichier publié et installée toute seule ; ensuite Axolot redémarre (sauf si tu joues). S'il est installé pour tous les utilisateurs ou dans un dossier portable, il te prévient seulement."
+auto_update_desc = "À l'ouverture d'Axolot, s'il y a une nouvelle version, elle est téléchargée, comparée au fichier publié et installée toute seule ; ensuite Axolot redémarre (sauf si vous jouez). S'il est installé pour tous les utilisateurs ou dans un dossier portable, il vous prévient seulement."
 check_update = "Rechercher des mises à jour"
-check_update_desc = "Tu as la version {version}."
+check_update_desc = "Vous avez la version {version}."
 check_now = "Rechercher"
 
 [setup]
 auto_update = "Mettre à jour Axolot automatiquement à l'ouverture"
-auto_update_note = "Quand une nouvelle version sort, elle est téléchargée, vérifiée et installée toute seule. Tu peux changer ça dans les Paramètres."
+auto_update_note = "Quand une nouvelle version sort, elle est téléchargée, vérifiée et installée toute seule. Vous pouvez le changer dans les Paramètres."
