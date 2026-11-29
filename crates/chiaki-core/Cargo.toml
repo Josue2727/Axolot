@@ -36,6 +36,12 @@ windows.workspace = true
 
 [dev-dependencies]
 hex = "0.4"
+# examples/simular_red.rs: el log del receptor como el de la app (ya está en el workspace).
+tracing-subscriber.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+# examples/simular_red.rs: QueryThreadCycleTime (la CPU exacta del hilo que recibe).
+windows = { workspace = true, features = ["Win32_System_WindowsProgramming"] }
 
 [build-dependencies]
 prost-build.workspace = true
