@@ -46,7 +46,7 @@ fn aviso(informe: &Informe) -> Option<ToastData> {
 }
 
 /// El motivo, traducido (el registro lo guarda en inglés con más detalle).
-fn motivo(p: &Problema) -> String {
+pub(crate) fn motivo(p: &Problema) -> String {
     match p {
         Problema::Leer(_) => t!("settings.extras.theme_problem_read").to_owned(),
         Problema::Grande => t!("settings.extras.theme_problem_big").to_owned(),
@@ -113,6 +113,12 @@ pub fn exportar(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
                 "settings.extras.theme_copy",
                 name = chiaki_i18n::t(tema.nombre)
             ),
+        ),
+        // Extra (extensiones): su id es `<extensión>:<tema>`, y `:` no puede ir en un nombre de
+        // archivo de Windows: se sugiere solo el del tema.
+        Some(c) if c.extension.is_some() => (
+            format!("{}.toml", tema.id.rsplit(':').next().unwrap_or(tema.id)),
+            crate::theme::actual().nombre_visible().to_owned(),
         ),
         Some(_) => (format!("{}.toml", tema.id), tema.nombre.to_owned()),
     };

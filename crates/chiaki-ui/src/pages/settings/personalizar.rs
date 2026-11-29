@@ -10,7 +10,7 @@ use chiaki_settings::settings::Settings;
 use gpui::{
     div, img, prelude::FluentBuilder as _, px, AnyElement, AsyncApp, Context, FontWeight,
     InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, PathPromptOptions,
-    StatefulInteractiveElement as _, Styled, StyledImage as _, WeakEntity,
+    SharedString, StatefulInteractiveElement as _, Styled, StyledImage as _, WeakEntity,
 };
 
 use crate::app::AppShell;
@@ -305,7 +305,7 @@ fn fondos(cx: &mut Context<AppShell>) -> Section {
     let actual = crate::fondos::actual().id;
     let hay_propia = crate::fondos::propia().is_some();
     let mut tarjetas: Vec<AnyElement> = Vec::new();
-    for (i, f) in crate::fondos::FONDOS.iter().enumerate() {
+    for (i, f) in crate::fondos::todos().into_iter().enumerate() {
         let id = f.id;
         let elegido = id == actual;
         let propia = id == crate::fondos::PROPIO;
@@ -353,14 +353,21 @@ fn fondos(cx: &mut Context<AppShell>) -> Section {
                 );
             }
         }
-        let nota = if propia {
-            t!("personalizar.propia_nota")
+        let nota: SharedString = if propia {
+            t!("personalizar.propia_nota").into()
         } else if id == crate::fondos::SEGUN_TEMA {
-            t!("personalizar.segun_tema_nota")
+            t!("personalizar.segun_tema_nota").into()
         } else if id == "ninguno" {
-            t!("personalizar.ninguno_nota")
+            t!("personalizar.ninguno_nota").into()
+        } else if let Some(d) = &f.de_extension {
+            // Extra (extensiones): de qué extensión viene.
+            let cargadas = chiaki_extensiones::cargadas();
+            let nombre = cargadas
+                .buscar(d.extension)
+                .map_or(d.extension, |e| e.nombre(chiaki_i18n::actual().id));
+            t!("extensiones.de", name = nombre).into()
         } else {
-            t!("personalizar.incluido")
+            t!("personalizar.incluido").into()
         };
         tarjetas.push(
             div()
@@ -400,7 +407,7 @@ fn fondos(cx: &mut Context<AppShell>) -> Section {
                         .when(elegido, |el| {
                             el.child(icons::icon(icons::paths::CHECK, 12.0, theme::accent_soft()))
                         })
-                        .child(chiaki_i18n::t(f.nombre)),
+                        .child(f.nombre_visible()),
                 )
                 .child(
                     div()

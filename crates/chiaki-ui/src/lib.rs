@@ -39,6 +39,8 @@ pub mod components;
 pub mod consola;
 // Extra: lo que se juega desde Inicio (PlayStation, Xbox y la capturadora), en orden.
 mod dispositivos;
+/// Extra: las extensiones (temas, fondos y traducciones sin código).
+pub mod extensiones;
 pub mod fondos;
 pub mod icons;
 // Extra: listas cortas en un valor del INI (viven en chiaki-settings: las usa también el visor).

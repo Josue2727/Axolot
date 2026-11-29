@@ -66,20 +66,56 @@ impl Paleta {
         }
     }
 
-    /// El nombre para mostrar: traducido en los integrados, tal cual en los de la comunidad.
+    /// El nombre para mostrar: traducido en los integrados, tal cual en los de la comunidad y,
+    /// en los de una extensión, en el idioma de la app si la extensión lo traduce.
     pub fn nombre_visible(&self) -> &'static str {
-        if self.tema.comunidad.is_some() { self.nombre } else { chiaki_i18n::t(self.nombre) }
+        match &self.tema.comunidad {
+            None => chiaki_i18n::t(self.nombre),
+            Some(c) if c.extension.is_some() => nombre_de_extension(self.id, self.nombre),
+            Some(_) => self.nombre,
+        }
     }
 
     /// El nombre con su autor si es de la comunidad y lo dice (para el selector).
     pub fn etiqueta(&self) -> String {
         match &self.tema.comunidad {
             Some(c) if !c.autor.is_empty() => {
-                chiaki_i18n::t!("settings.extras.theme_by", name = self.nombre, author = c.autor)
+                chiaki_i18n::t!(
+                    "settings.extras.theme_by",
+                    name = self.nombre_visible(),
+                    author = c.autor
+                )
             }
             _ => self.nombre_visible().to_owned(),
         }
     }
+}
+
+/// Extra (extensiones): el nombre del tema `id` (`<extensión>:<tema>`) en el idioma de la app,
+/// si su extensión lo traduce; si no, `nombre`. Cada nombre traducido se fija una sola vez por
+/// tema e idioma (son pocos), así que se puede prestar como `&'static str`.
+fn nombre_de_extension(id: &'static str, nombre: &'static str) -> &'static str {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, PoisonError};
+    type Clave = (&'static str, &'static str, String);
+    static NOMBRES: Mutex<Option<HashMap<Clave, &'static str>>> = Mutex::new(None);
+    let idioma = chiaki_i18n::actual().id;
+    let cargadas = chiaki_extensiones::cargadas();
+    let Some(traducido) = cargadas
+        .de_tema(id)
+        .and_then(|(e, local)| e.nombre_tema(local, idioma))
+    else {
+        return nombre;
+    };
+    let mut nombres = NOMBRES.lock().unwrap_or_else(PoisonError::into_inner);
+    let mapa = nombres.get_or_insert_with(HashMap::new);
+    let clave = (id, idioma, traducido.to_owned());
+    if let Some(fijo) = mapa.get(&clave).copied() {
+        return fijo;
+    }
+    let fijo: &'static str = Box::leak(traducido.to_owned().into_boxed_str());
+    mapa.insert(clave, fijo);
+    fijo
 }
 
 fn hex(v: u32) -> Hsla {
@@ -134,8 +170,8 @@ pub fn cargar_comunidad() -> temas::comunidad::Informe {
     informe
 }
 
-/// Rehace la lista con los temas registrados ahora.
-fn recargar() {
+/// Rehace la lista con los temas registrados ahora (también al cambiar las extensiones).
+pub fn recargar() {
     let id = actual().id;
     *PALETAS.write().unwrap_or_else(std::sync::PoisonError::into_inner) = construir();
     usar(id);

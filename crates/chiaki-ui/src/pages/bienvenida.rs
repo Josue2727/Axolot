@@ -384,12 +384,12 @@ fn paso_estilo(cx: &mut Context<AppShell>) -> gpui::AnyElement {
                 .flex()
                 .flex_wrap()
                 .gap_2()
-                .children(crate::fondos::FONDOS.iter().map(|f| {
+                .children(crate::fondos::todos().into_iter().map(|f| {
                     let id = f.id;
                     opcion(
                         SharedString::from(format!("bienvenida-fondo-{id}")),
                         id == fondo,
-                        texto(chiaki_i18n::t(f.nombre)),
+                        texto(f.nombre_visible()),
                         cx,
                         move |shell, cx| elegir_fondo(shell, id, cx),
                     )

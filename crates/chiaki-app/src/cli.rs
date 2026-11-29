@@ -94,6 +94,9 @@ Options:
                     this PC. host = nickname from the host registry or an IP
                     address; if omitted, the first mapped manual host is
                     used.
+  --no-extensions   Safe mode: start without loading any extension (also
+                    --sin-extensiones). They stay installed and can be
+                    removed in Settings > Extensions.
   -h, --help        Show this help text and exit.
 "
     .to_string()
@@ -203,6 +206,8 @@ mod tests {
         let text = help_text();
         assert!(text.contains("--profile"));
         assert!(text.contains("--help"));
+        // Extra: el modo seguro de las extensiones.
+        assert!(text.contains("--no-extensions") && text.contains("--sin-extensiones"));
     }
 
     #[test]

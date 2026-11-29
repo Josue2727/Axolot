@@ -22,7 +22,7 @@ use crate::theme;
 use super::{custom_row, mutate_state, Section, SettingsUiState};
 
 /// Las pestañas, en orden (ids internos).
-pub const PESTANAS: [&str; 8] = [
+pub const PESTANAS: [&str; 9] = [
     "stream",
     "imagen",
     "control",
@@ -31,6 +31,8 @@ pub const PESTANAS: [&str; 8] = [
     "clips",
     "cuentas",
     "apariencia",
+    // Extra: solo tiene lo suyo (ver [`propias`]).
+    "extensiones",
 ];
 
 pub(crate) fn nombre(i: usize) -> &'static str {
@@ -42,6 +44,7 @@ pub(crate) fn nombre(i: usize) -> &'static str {
         "capturadora" => t!("ajustes.capturadora"),
         "clips" => t!("ajustes.clips"),
         "cuentas" => t!("ajustes.cuentas"),
+        "extensiones" => t!("extensiones.pestana"),
         _ => t!("ajustes.apariencia"),
     }
 }
@@ -178,6 +181,7 @@ pub(crate) fn propias(i: usize, shell: &mut AppShell, cx: &mut Context<AppShell>
         Some("capturadora") => vec![capturadoras(shell, cx)],
         Some("cuentas") => cuentas(shell, cx),
         Some("apariencia") => super::personalizar::sections(shell, cx),
+        Some("extensiones") => super::extensiones::sections(shell, cx),
         _ => Vec::new(),
     }
 }
@@ -1135,8 +1139,9 @@ mod tests {
     fn cada_pestana_recibe_algo() {
         for (i, id) in PESTANAS.iter().enumerate() {
             let cats = categorias(i, &super::super::CATEGORIES);
-            // Capturadora solo tiene el visor (de Extras) y sus propias tarjetas.
-            assert!(!cats.is_empty(), "{id}");
+            // Capturadora solo tiene el visor (de Extras) y sus propias tarjetas; Extensiones,
+            // solo lo suyo.
+            assert_eq!(cats.is_empty(), *id == "extensiones", "{id}");
             // En Windows y en Linux se ven todas (en otros, todas menos la capturadora).
             assert_eq!(
                 visible(i),

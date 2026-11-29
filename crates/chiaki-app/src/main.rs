@@ -44,6 +44,9 @@ fn main() -> ExitCode {
     // Extra: tiempos de arranque en el log (ver `chiaki_ui::arranque`).
     chiaki_ui::arranque::empezar();
     let argv: Vec<String> = std::env::args().skip(1).collect();
+    // Extra: `--sin-extensiones` / `--no-extensions` arranca sin cargar extensiones (por si una
+    // rompe algo); se quita antes de leer el resto.
+    let argv = con_modo_seguro(argv);
     // Axolot: idioma de la interfaz para todos los modos (Ajustes → Apariencia; vacío = el de
     // Windows).
     let idioma = chiaki_settings::Settings::open(None)
@@ -145,6 +148,14 @@ fn main() -> ExitCode {
         }
         Ok(Parsed::Run(args)) => real_main(args),
     }
+}
+
+/// Quita las opciones del modo seguro de las extensiones y, si estaba alguna, lo activa.
+fn con_modo_seguro(mut argv: Vec<String>) -> Vec<String> {
+    if chiaki_extensiones::quitar_opcion_modo_seguro(&mut argv) {
+        chiaki_extensiones::fijar_modo_seguro(true);
+    }
+    argv
 }
 
 fn real_main(args: Args) -> ExitCode {

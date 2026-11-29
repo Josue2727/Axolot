@@ -142,9 +142,9 @@ pub(crate) fn sections(
         "fondo inicio imagen pantalla wallpaper background home tema theme atardecer xochimilco neon olas pantano baldosa",
         // Extra (rediseño): se elige en Apariencia (también «Tu imagen…»).
         false,
-        crate::fondos::FONDOS
-            .iter()
-            .map(|f| SelectOption::new(f.id, chiaki_i18n::t(f.nombre)))
+        crate::fondos::todos()
+            .into_iter()
+            .map(|f| SelectOption::new(f.id, f.nombre_visible()))
             .collect(),
         crate::fondos::actual().id,
         |v, s| {
