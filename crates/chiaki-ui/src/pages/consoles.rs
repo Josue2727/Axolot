@@ -1,22 +1,28 @@
 //! Konsolen (ui-v2-spec §2.2): Grid aller Konsolen (Discovery + Manuell +
 //! PSN-Remote), Filter-Chips (Alle / Bereit / Offline / PSN). Extra:
 //! «Registrar» abre el asistente «Agregar consola» (`pages::agregar`, a pantalla completa).
+//! Extra: también salen lo que no es una PlayStation de la red, como en Inicio: las Xbox de la
+//! cuenta y la capturadora (con la consola que llega por ella, por ejemplo una PS3). Sus
+//! tarjetas hacen lo mismo que el botón de Inicio: la capturadora abre el visor (no se
+//! despierta ni se vincula) y la Xbox se juega o se enciende.
 //!
 //! Referenz: `qml2/pages/ConsolesPage.qml` — Chip-Logik auf den
 //! Host-Feldern, Klick = Verbinden, Kontextmenü identisch zur Home-Seite
 //! (geteilt über [`crate::pages::home`]).
 
 use gpui::{
-    div, px, Context, FontWeight, IntoElement, InteractiveElement as _, ParentElement as _,
-    StatefulInteractiveElement as _, Styled, Window,
+    div, px, Context, FontWeight, IntoElement, InteractiveElement as _, MouseButton,
+    ParentElement as _, StatefulInteractiveElement as _, Styled, Window,
 };
 
 use chiaki_settings::hosts::{HostMac, ManualHost};
 
 use crate::app::AppShell;
 use crate::components::{
-    Button, ButtonVariant, Card, EmptyState, StatusKind, TextField, ToastData, ToastKind,
+    Button, ButtonVariant, Card, EmptyState, StatusBadge, StatusKind, TextField, ToastData,
+    ToastKind,
 };
+use crate::dispositivos::{Clase, Dispositivo};
 use crate::icons;
 use crate::pages::home::{console_entries, console_tile, ConsoleEntry};
 use crate::pages::regist_wizard;
@@ -62,6 +68,17 @@ impl ConsoleFilter {
             ConsoleFilter::Psn => entry.psn,
         }
     }
+
+    /// Extra: lo mismo para lo que no es una PlayStation de la red (la capturadora y las
+    /// Xbox). Nada de eso es de PSN.
+    pub(crate) fn admite(self, d: &Dispositivo) -> bool {
+        match self {
+            ConsoleFilter::All => true,
+            ConsoleFilter::Ready => d.listo(),
+            ConsoleFilter::Offline => !d.listo(),
+            ConsoleFilter::Psn => false,
+        }
+    }
 }
 
 pub fn page(
@@ -76,7 +93,17 @@ pub fn page(
         .filter(|entry| filter.matches(entry))
         .cloned()
         .collect();
-    let focus_handles = shell.regist_wizard.sync_tile_focus(entries.len(), cx);
+    // Extra: la capturadora y las Xbox, después de las PlayStation (sus focos, también).
+    let otros = crate::dispositivos::otros(shell, cx);
+    let otros_filtrados: Vec<(usize, &Dispositivo)> = otros
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| filter.admite(d))
+        .map(|(i, d)| (entries.len() + i, d))
+        .collect();
+    let focus_handles = shell
+        .regist_wizard
+        .sync_tile_focus(entries.len() + otros.len(), cx);
     let ui_focus = shell.regist_wizard.sync_ui_focus(2, cx);
 
     let mut children: Vec<gpui::AnyElement> = Vec::new();
@@ -85,8 +112,8 @@ pub fn page(
         t!("consoles.title"),
         Some(&t!(
             "consoles.visible",
-            shown = filtered.len(),
-            total = entries.len()
+            shown = filtered.len() + otros_filtrados.len(),
+            total = entries.len() + otros.len()
         )),
         window,
         cx,
@@ -123,7 +150,7 @@ pub fn page(
     );
 
     // Grid (240×140-Kacheln, Zeilenumbruch wie das QML-Flow-Layout).
-    if filtered.is_empty() {
+    if filtered.is_empty() && otros_filtrados.is_empty() {
         children.push(
             Card::new("consoles-empty")
                 .child(EmptyState::new(
@@ -152,6 +179,9 @@ pub fn page(
                         .position(|e| e.addr == entry.addr && e.name == entry.name)
                         .unwrap_or(i);
                     console_tile(orig, entry, focus_handles[orig].clone(), shell, cx)
+                }))
+                .children(otros_filtrados.iter().map(|&(i, d)| {
+                    tarjeta_otro(i, d, focus_handles[i].clone(), shell, cx)
                 }))
                 .into_any_element(),
         );
@@ -203,6 +233,113 @@ pub fn page(
     );
 
     page_scaffold(children)
+}
+
+/// Extra: la tarjeta de la capturadora o de una Xbox, del mismo tamaño que las de las
+/// PlayStation. Clic = lo del botón de Inicio ([`Dispositivo::usar`]); clic derecho = sus
+/// ajustes ([`Dispositivo::opciones`]).
+fn tarjeta_otro(
+    i: usize,
+    d: &Dispositivo,
+    focus: gpui::FocusHandle,
+    shell: &mut AppShell,
+    cx: &mut Context<AppShell>,
+) -> gpui::AnyElement {
+    let usar = d.clone();
+    let opciones = d.clone();
+    let (estado, texto_estado) = d.estado();
+    let detalle = d.detalle(crate::plus::modo_streamer(&shell.backend));
+    // La insignia: el modelo de la Xbox, o «Capturadora» / «HDMI» con su ícono.
+    let insignia = match (&d.clase, d.tipo()) {
+        (Clase::Xbox(_), Some(tipo)) => Some(crate::consola::insignia_consola(tipo)),
+        (Clase::Captura(..), _) => d.modelo().map(insignia_captura),
+        _ => None,
+    };
+    div()
+        .w(px(290.0))
+        .h(px(150.0))
+        .flex_none()
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |shell, _ev, _window, cx| opciones.opciones(shell, cx)),
+        )
+        .child(
+            div()
+                .id(("tile", i))
+                .flex()
+                .items_center()
+                .gap(px(theme::SP_4))
+                .size_full()
+                .p(px(theme::SP_4))
+                .rounded(px(theme::RADIUS_LG))
+                .bg(theme::surface())
+                .border_1()
+                .border_color(theme::hairline())
+                .cursor_pointer()
+                .hover(|s| s.bg(theme::surface2()))
+                .track_focus(&focus)
+                .focus(|s| s.border_2().border_color(theme::accent()))
+                .on_click(cx.listener(move |shell, _ev, _window, cx| usar.usar(shell, cx)))
+                .child(crate::pages::portada::dibujo(d, 78.0, 112.0))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .flex_wrap()
+                                .gap_1()
+                                .child(StatusBadge::new(estado).label(texto_estado))
+                                .children(insignia),
+                        )
+                        .child(
+                            div()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_size(px(theme::SIZE_HEADLINE))
+                                .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
+                                .text_color(theme::text_primary())
+                                .child(d.nombre()),
+                        )
+                        .child(
+                            div()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_size(px(theme::SIZE_CAPTION))
+                                .text_color(theme::text_secondary())
+                                .child(detalle),
+                        ),
+                ),
+        )
+        .into_any_element()
+}
+
+/// Extra: la insignia de la capturadora («Capturadora» o «HDMI»), como la de los modelos.
+fn insignia_captura(texto: String) -> gpui::Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap_1()
+        .px(px(theme::SP_2))
+        .py(px(theme::SP_1))
+        .rounded(px(theme::RADIUS_SM))
+        .bg(theme::surface2())
+        .border_1()
+        .border_color(theme::hairline())
+        .child(icons::icon(icons::paths::CAPTURA, 14.0, theme::accent_soft()))
+        .child(
+            div()
+                .text_size(px(theme::SIZE_CAPTION))
+                .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
+                .text_color(theme::text_primary())
+                .child(texto),
+        )
 }
 
 /// Filter-Chip (Optik wie FilterChip.qml: Akzent-Tönung wenn gewählt).
