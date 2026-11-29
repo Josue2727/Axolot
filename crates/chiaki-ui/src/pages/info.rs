@@ -147,8 +147,13 @@ pub fn page(
 
 /// Extra: «es gratis; descárgalo solo de la página oficial», con la página de las versiones.
 pub(crate) fn aviso_gratis() -> String {
+    aviso_gratis_en(chiaki_i18n::actual())
+}
+
+/// [`aviso_gratis`] en un idioma dado, sin cambiar el idioma en uso.
+fn aviso_gratis_en(idioma: &'static chiaki_i18n::Idioma) -> String {
     let url = format!("https://github.com/{}/releases", chiaki_plus::actualizar::REPO);
-    t!("info.free_notice", url = url).to_string()
+    idioma.t("info.free_notice").replace("{url}", &url)
 }
 
 /// Kleine Label/Wert-Zeile (wie InfoRow im QML).
@@ -175,15 +180,15 @@ fn info_line(label: &str, value: &str) -> gpui::AnyElement {
 
 #[cfg(test)]
 mod tests {
-    /// El aviso de «es gratis» lleva la página de las versiones en todos los idiomas.
+    /// El aviso de «es gratis» lleva la página de las versiones en todos los idiomas. Sin cambiar
+    /// el idioma en uso: las otras pruebas corren a la vez y comparan textos.
     #[test]
     fn el_aviso_gratis_lleva_la_pagina_oficial() {
         for idioma in chiaki_i18n::idiomas() {
-            chiaki_i18n::usar(idioma.id);
-            let aviso = super::aviso_gratis();
+            let aviso = super::aviso_gratis_en(idioma);
+            assert_ne!(aviso, "info.free_notice", "{}: falta el texto", idioma.id);
             assert!(!aviso.contains("{url}"), "{}: {aviso}", idioma.id);
             assert!(aviso.contains("https://github.com/"), "{}: {aviso}", idioma.id);
         }
-        chiaki_i18n::usar("en");
     }
 }
