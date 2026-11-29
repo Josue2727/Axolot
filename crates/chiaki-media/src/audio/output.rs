@@ -271,22 +271,6 @@ impl SampleRing {
         0
     }
 
-    /// C++-Queue-Clear im Drain (`SDL_GetQueuedAudioSize > 3×buffer`): den
-    /// kompletten Rückstand verwerfen, Zähler/Prime zurücksetzen.
-    fn clear_backlog(&self) {
-        if let Ok(mut state) = self.state.lock() {
-            self.dropped
-                .fetch_add(state.fill as u64, Ordering::Relaxed);
-            state.read = 0;
-            state.write = 0;
-            state.fill = 0;
-            state.overflow_warned = false;
-            state.primed = false;
-            self.clears.fetch_add(1, Ordering::Relaxed);
-        }
-        tracing::warn!("Audio queue exceeded latency threshold, clearing queued audio");
-    }
-
     /// Warn-Flagge (Testbeobachtung von audio_out_overflow_logged).
     #[cfg(test)]
     fn overflow_warned(&self) -> bool {
@@ -334,6 +318,106 @@ struct OutShared {
     stop: AtomicBool,
     drain_mx: Mutex<()>,
     drain_cv: std::sync::Condvar,
+    /// Extra: el búfer de la configuración, en samples.
+    buffer_samples: usize,
+    /// Extra: vueltas del hilo de drenaje (las pruebas miran que no gire en vacío).
+    #[cfg(test)]
+    vueltas: AtomicU64,
+}
+
+impl OutShared {
+    /// Extra: aparte de `AudioOutput::new` para probar las colas sin tarjeta de sonido.
+    fn nuevo(buffer_samples: usize, sample_rate: u32, channels: u16) -> Self {
+        OutShared {
+            // C++: ring_buf.resize(audio_buffer_size * 8) ist in BYTES — bei
+            // S16 also 38400 Samples (nicht buffer_samples × 4: das wäre nur
+            // die halbe C++-Kapazität).
+            decode_ring: SampleRing::new(buffer_samples * 8, 0),
+            // Device-Ring: Prefill = C++-Drain-Target (2×audio_buffer_size
+            // Bytes = 2×buffer_samples Samples), damit der Callback nicht
+            // dauerhaft am Leerlauf-Anschlag spielt.
+            device_ring: SampleRing::new(buffer_samples * 8, buffer_samples * 2),
+            volume128: AtomicU32::new(SDL_MIX_MAXVOLUME),
+            sample_rate,
+            channels,
+            stop: AtomicBool::new(false),
+            drain_mx: Mutex::new(()),
+            drain_cv: std::sync::Condvar::new(),
+            buffer_samples,
+            #[cfg(test)]
+            vueltas: AtomicU64::new(0),
+        }
+    }
+
+    /// Stufe 1 von `AudioOutput::push`: in den Decode-Ring und den Drain wecken.
+    fn encolar(&self, samples: &[i16]) {
+        // Stufe 1: ohne Guard — Ankunftsbursts werden vom Decode-Ring
+        // geschluckt (Drop-Oldest jenseits der Kapazität). Der 3×-Guard
+        // liegt auf der Device-Seite (Drain-Thread).
+        self.decode_ring.push(samples, u64::MAX);
+        // Extra: el mutex del drenaje un instante antes de avisar. El drenaje mira «¿vacío?» y
+        // se duerme con ese mutex tomado; sin esto, un aviso que cae justo entre las dos cosas
+        // se pierde y el audio espera hasta el tick de 20 ms. Solo se cruza con ese instante:
+        // el drenaje suelta el mutex mientras trabaja.
+        drop(self.drain_mx.lock().unwrap_or_else(|e| e.into_inner()));
+        self.drain_cv.notify_all();
+    }
+
+    /// Lo que saca el callback del dispositivo (Stufe 2 → Gerät).
+    fn sacar(&self, pcm: &mut [i16]) -> usize {
+        let sacado = self.device_ring.pull(pcm);
+        // Extra: hay hueco en la salida: que el drenaje la rellene ya (sin tomar su mutex en el
+        // hilo de tiempo real; si el aviso se pierde, el drenaje se despierta solo en 5 ms).
+        self.drain_cv.notify_one();
+        sacado
+    }
+}
+
+/// Der Drain-Thread (Stufe 1 → 2), C++ `AudioOutDrainThreadMain`: hält den
+/// Device-Ring auf dem Drain-Target (2×buffer), bis `stop` gesetzt ist.
+fn drenar(shared: &OutShared) {
+    let buffer_samples = shared.buffer_samples;
+    let chunk_cap = buffer_samples * 2; // größer als ein Drain-Nachschuss je Fall
+    let mut scratch: Vec<i16> = Vec::with_capacity(chunk_cap);
+    let mut mx_guard = shared.drain_mx.lock().unwrap_or_else(|e| e.into_inner());
+    loop {
+        if shared.stop.load(Ordering::Relaxed) {
+            break;
+        }
+        #[cfg(test)]
+        shared.vueltas.fetch_add(1, Ordering::Relaxed);
+        drop(mx_guard);
+        // Nachschub: Device-Ring auf das Drain-Target füllen.
+        loop {
+            let fill = shared.device_ring.fill() as usize;
+            if fill >= buffer_samples * 2 {
+                break;
+            }
+            let want = (buffer_samples * 2 - fill).min(chunk_cap);
+            let got = shared.decode_ring.pop(want, &mut scratch);
+            if got == 0 {
+                break;
+            }
+            // Push mit dem 3×-Guard als Sicherheitsnetz —
+            // regulär hält der Drain das Ziel ein.
+            shared.device_ring.push(&scratch[..got], u64::MAX);
+        }
+        mx_guard = shared.drain_mx.lock().unwrap_or_else(|e| e.into_inner());
+        // Auf Nachschub warten (Push weckt; 20 ms Tick als
+        // Netz gegen verlorene Wakeups).
+        // Extra: también cuando la salida ya está en el objetivo. Antes solo esperaba con el
+        // decodificado vacío: con audio esperando y la salida llena giraba sin parar (un núcleo
+        // entero). El callback avisa al sacar; 5 ms de red si ese aviso se pierde.
+        let sin_nada = shared.decode_ring.fill() == 0;
+        if sin_nada || shared.device_ring.fill() as usize >= buffer_samples * 2 {
+            let espera = std::time::Duration::from_millis(if sin_nada { 20 } else { 5 });
+            let (g, _timeout) = shared
+                .drain_cv
+                .wait_timeout(mx_guard, espera)
+                .unwrap_or_else(|e| e.into_inner());
+            mx_guard = g;
+        }
+    }
 }
 
 /// Audio-Ausgabe (Lautsprecher). Port von `InitAudio`/`PushAudioFrame`.
@@ -393,22 +477,7 @@ impl AudioOutput {
         let (config, sample_format, converted) =
             pick_stream_config(&device, Direction::Output, sample_rate, channels, requested_frames)?;
 
-        let shared = Arc::new(OutShared {
-            // C++: ring_buf.resize(audio_buffer_size * 8) ist in BYTES — bei
-            // S16 also 38400 Samples (nicht buffer_samples × 4: das wäre nur
-            // die halbe C++-Kapazität).
-            decode_ring: SampleRing::new(buffer_samples * 8, 0),
-            // Device-Ring: Prefill = C++-Drain-Target (2×audio_buffer_size
-            // Bytes = 2×buffer_samples Samples), damit der Callback nicht
-            // dauerhaft am Leerlauf-Anschlag spielt.
-            device_ring: SampleRing::new(buffer_samples * 8, buffer_samples * 2),
-            volume128: AtomicU32::new(SDL_MIX_MAXVOLUME),
-            sample_rate,
-            channels,
-            stop: std::sync::atomic::AtomicBool::new(false),
-            drain_mx: Mutex::new(()),
-            drain_cv: std::sync::Condvar::new(),
-        });
+        let shared = Arc::new(OutShared::nuevo(buffer_samples, sample_rate, channels));
 
         // C++ InitAudio-Logzeile, falls SDL konvertieren musste.
         if converted {
@@ -449,49 +518,12 @@ impl AudioOutput {
         super::sesion::nombrar();
 
         // Drain-Thread (Stufe 1 → 2), C++ `AudioOutDrainThreadMain`: hält
-        // den Device-Ring auf 2×buffer und wirft bei 3× den Rückstand weg.
+        // den Device-Ring auf 2×buffer.
         {
             let shared = Arc::clone(&shared);
-            let chunk_cap = buffer_samples * 2; // größer als ein Drain-Nachschuss je Fall
             std::thread::Builder::new()
                 .name("chiaki-media-audio-drain".into())
-                .spawn(move || {
-                    let mut scratch: Vec<i16> = Vec::with_capacity(chunk_cap);
-                    let mx = shared.drain_mx.lock().unwrap_or_else(|e| e.into_inner());
-                    let mut mx_guard = mx;
-                    loop {
-                        if shared.stop.load(Ordering::Relaxed) {
-                            break;
-                        }
-                        drop(mx_guard);
-                        // Nachschub: Device-Ring auf das Drain-Target füllen.
-                        loop {
-                            let fill = shared.device_ring.fill() as usize;
-                            if fill >= buffer_samples * 2 {
-                                break;
-                            }
-                            let want = (buffer_samples * 2 - fill).min(chunk_cap);
-                            let got = shared.decode_ring.pop(want, &mut scratch);
-                            if got == 0 {
-                                break;
-                            }
-                            // Push mit dem 3×-Guard als Sicherheitsnetz —
-                            // regulär hält der Drain das Ziel ein.
-                            shared.device_ring.push(&scratch[..got], u64::MAX);
-                        }
-                        let mx2 = shared.drain_mx.lock().unwrap_or_else(|e| e.into_inner());
-                        mx_guard = mx2;
-                        // Auf Nachschub warten (Push weckt; 20 ms Tick als
-                        // Netz gegen verlorene Wakeups).
-                        if shared.decode_ring.fill() == 0 {
-                            let (g, _timeout) = shared
-                                .drain_cv
-                                .wait_timeout(mx_guard, std::time::Duration::from_millis(20))
-                                .unwrap_or_else(|e| e.into_inner());
-                            mx_guard = g;
-                        }
-                    }
-                })
+                .spawn(move || drenar(&shared))
                 .expect("start the audio drain thread");
         }
 
@@ -529,16 +561,7 @@ impl AudioOutput {
         if self.shared.volume128.load(Ordering::Relaxed) == 0 {
             return;
         }
-        // Stufe 1: ohne Guard — Ankunftsbursts werden vom Decode-Ring
-        // geschluckt (Drop-Oldest jenseits der Kapazität). Der 3×-Guard
-        // liegt auf der Device-Seite (Drain-Thread).
-        self.shared.decode_ring.push(samples, u64::MAX);
-        // Extra: el mutex del drenaje un instante antes de avisar. El drenaje mira «¿vacío?» y
-        // se duerme con ese mutex tomado; sin esto, un aviso que cae justo entre las dos cosas
-        // se pierde y el audio espera hasta el tick de 20 ms. Solo se cruza con ese instante:
-        // el drenaje suelta el mutex mientras trabaja.
-        drop(self.shared.drain_mx.lock().unwrap_or_else(|e| e.into_inner()));
-        self.shared.drain_cv.notify_all();
+        self.shared.encolar(samples);
     }
 
     /// Lautstärke 0.0..=1.0 (Einstellung `settings/audio_volume` 0..=128 →
@@ -693,7 +716,7 @@ fn build_stream(
                         {
                             let pcm = &mut scratch[..frames * sess_ch];
                             pcm.fill(0); // Underflow → Stille (SDL-Unterrun-Verhalten)
-                            shared.device_ring.pull(pcm);
+                            shared.sacar(pcm);
                             apply_volume(pcm, shared.volume128.load(Ordering::Relaxed) as i32);
                         }
                         map_channels(
@@ -1031,5 +1054,234 @@ mod tests {
         let devices = AudioOutput::devices();
         assert!(!devices.is_empty(), "kein Ausgabegeraet gefunden");
         println!("output devices: {devices:?}");
+    }
+
+    // -----------------------------------------------------------------------
+    // Extra: las colas de audio con el hilo de drenaje real y sin tarjeta.
+    // -----------------------------------------------------------------------
+
+    /// El hilo de drenaje no gira en vacío con audio esperando y la salida en el objetivo
+    /// (antes: millones de vueltas por segundo, un núcleo entero).
+    #[test]
+    fn drenaje_no_gira_con_la_salida_llena() {
+        // 3× el búfer: lo máximo que se deja esperar.
+        let shared = Arc::new(OutShared::nuevo(960, 48_000, 2));
+        for _ in 0..3 {
+            shared.encolar(&[7i16; 960]);
+        }
+        let s = Arc::clone(&shared);
+        let hilo = std::thread::spawn(move || drenar(&s));
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert_eq!(shared.device_ring.fill(), 1920, "la salida queda en el objetivo (2×)");
+        assert_eq!(shared.decode_ring.fill(), 960, "el resto espera en el decodificado");
+        let vueltas = shared.vueltas.load(Ordering::Relaxed);
+        shared.stop.store(true, Ordering::Relaxed);
+        shared.drain_cv.notify_all();
+        hilo.join().unwrap();
+        assert!(vueltas < 200, "el drenaje giró {vueltas} veces en 200 ms");
+    }
+
+    /// Cuando el callback saca, el drenaje rellena la salida enseguida (sin esperar al tick).
+    #[test]
+    fn drenaje_rellena_al_sacar_el_callback() {
+        // 3× el búfer: lo máximo que se deja esperar.
+        let shared = Arc::new(OutShared::nuevo(960, 48_000, 2));
+        for _ in 0..3 {
+            shared.encolar(&[7i16; 960]);
+        }
+        let s = Arc::clone(&shared);
+        let hilo = std::thread::spawn(move || drenar(&s));
+        let lleno = |s: &OutShared| s.device_ring.fill() == 1920;
+        let t0 = std::time::Instant::now();
+        while !lleno(&shared) && t0.elapsed() < std::time::Duration::from_secs(1) {
+            std::thread::yield_now();
+        }
+        let mut out = [0i16; 960];
+        assert_eq!(shared.sacar(&mut out), 960);
+        let t1 = std::time::Instant::now();
+        while !lleno(&shared) && t1.elapsed() < std::time::Duration::from_secs(1) {
+            std::thread::yield_now();
+        }
+        let tardo = t1.elapsed();
+        shared.stop.store(true, Ordering::Relaxed);
+        shared.drain_cv.notify_all();
+        hilo.join().unwrap();
+        assert!(lleno(&shared) && tardo < std::time::Duration::from_millis(15), "tardó {tardo:?}");
+    }
+
+    /// Samples en cola (decodificado + salida), en ms de audio a 48 kHz estéreo.
+    fn cola_ms(shared: &OutShared) -> f64 {
+        (shared.decode_ring.fill() + shared.device_ring.fill()) as f64 / 96.0
+    }
+
+    /// Un «callback» como el de WASAPI: cada `periodo` saca `periodo` de audio del ring de
+    /// salida, con la prioridad que le da cpal. Devuelve (cola en ms antes de cada saque,
+    /// tiempo de cada saque, atraso de cada despertar).
+    fn callback_de_prueba(
+        shared: Arc<OutShared>,
+        periodo: std::time::Duration,
+        parar: Arc<AtomicBool>,
+    ) -> std::thread::JoinHandle<(Vec<f64>, Vec<f64>, Vec<f64>)> {
+        std::thread::spawn(move || {
+            #[cfg(windows)]
+            // SAFETY: solo cambia la prioridad del hilo actual, como hace cpal en su callback.
+            unsafe {
+                use windows::Win32::System::Threading::{
+                    GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_TIME_CRITICAL,
+                };
+                let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+            }
+            let samples = (periodo.as_secs_f64() * 96_000.0) as usize;
+            let mut out = vec![0i16; samples];
+            let (mut cola, mut saque, mut atraso) = (Vec::new(), Vec::new(), Vec::new());
+            let inicio = std::time::Instant::now();
+            let mut n = 0u32;
+            while !parar.load(Ordering::Relaxed) {
+                n += 1;
+                let objetivo = inicio + periodo * n;
+                if let Some(falta) = objetivo.checked_duration_since(std::time::Instant::now()) {
+                    std::thread::sleep(falta);
+                }
+                let t = std::time::Instant::now();
+                atraso.push(t.duration_since(objetivo).as_secs_f64() * 1000.0);
+                cola.push(cola_ms(&shared));
+                shared.sacar(&mut out);
+                saque.push(t.elapsed().as_secs_f64() * 1000.0);
+            }
+            (cola, saque, atraso)
+        })
+    }
+
+    /// Ciclos de CPU del hilo actual (Windows: QueryThreadCycleTime).
+    #[cfg(windows)]
+    fn ciclos_del_hilo() -> u64 {
+        // En kernel32; el crate windows la tiene tras otra feature que esta crate no usa.
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetCurrentThread() -> isize;
+            fn QueryThreadCycleTime(hilo: isize, ciclos: *mut u64) -> i32;
+        }
+        let mut c = 0u64;
+        // SAFETY: lee el contador del hilo actual en una variable local.
+        unsafe {
+            QueryThreadCycleTime(GetCurrentThread(), &mut c);
+        }
+        c
+    }
+    #[cfg(not(windows))]
+    fn ciclos_del_hilo() -> u64 {
+        0
+    }
+
+    /// Ciclos por segundo de este equipo: un hilo que gira 300 ms.
+    fn ciclos_por_segundo() -> f64 {
+        std::thread::spawn(|| {
+            let c0 = ciclos_del_hilo();
+            let t0 = std::time::Instant::now();
+            while t0.elapsed() < std::time::Duration::from_millis(300) {
+                std::hint::spin_loop();
+            }
+            (ciclos_del_hilo() - c0) as f64 / t0.elapsed().as_secs_f64()
+        })
+        .join()
+        .unwrap()
+    }
+
+    fn percentil(v: &[f64], p: f64) -> f64 {
+        if v.is_empty() {
+            return 0.0;
+        }
+        let mut v = v.to_vec();
+        v.sort_by(|a, b| a.total_cmp(b));
+        v[((v.len() - 1) as f64 * p).round() as usize]
+    }
+
+    /// Medición: el búfer de Josue (5760 B = 30 ms), una consola que manda 10 ms cada 10 ms
+    /// (con la ráfaga del arranque que se ve en su log: 420 ms antes de que suene nada, y un
+    /// corte de red de 124 ms a los 4 s), un callback de 30 ms y el hilo de drenaje de verdad.
+    /// Informa la cola (latencia del audio), el CPU del hilo de drenaje, lo que tarda cada
+    /// saque del callback y cuánto audio se tiró.
+    #[test]
+    #[ignore = "medicion: cargo test -p chiaki-media --lib medir_cola_de_audio -- --ignored --nocapture"]
+    fn medir_cola_de_audio() {
+        use std::time::{Duration, Instant};
+        let hz = ciclos_por_segundo();
+        let shared = Arc::new(OutShared::nuevo(2880, 48_000, 2));
+        let parar = Arc::new(AtomicBool::new(false));
+        let s = Arc::clone(&shared);
+        let drenaje = std::thread::spawn(move || {
+            let c0 = ciclos_del_hilo();
+            let t0 = Instant::now();
+            drenar(&s);
+            (ciclos_del_hilo() - c0, t0.elapsed())
+        });
+        let paquete = vec![0i16; 960]; // 10 ms
+        // Arranque: 420 ms llegan antes de que el dispositivo saque nada.
+        for _ in 0..42 {
+            shared.encolar(&paquete);
+        }
+        let callback =
+            callback_de_prueba(Arc::clone(&shared), Duration::from_millis(30), Arc::clone(&parar));
+        let inicio = Instant::now();
+        let total = Duration::from_secs(10);
+        let mut n = 0u32;
+        let mut en_corte = 0u32;
+        while inicio.elapsed() < total {
+            n += 1;
+            let objetivo = inicio + Duration::from_millis(10) * n;
+            if let Some(falta) = objetivo.checked_duration_since(Instant::now()) {
+                std::thread::sleep(falta);
+            }
+            // Corte de red de 124 ms a los 4 s: los paquetes llegan juntos al volver.
+            let t = objetivo.duration_since(inicio);
+            if t >= Duration::from_millis(4000) && t < Duration::from_millis(4124) {
+                en_corte += 1;
+                continue;
+            }
+            for _ in 0..=en_corte {
+                shared.encolar(&paquete);
+            }
+            en_corte = 0;
+        }
+        parar.store(true, Ordering::Relaxed);
+        let (cola, saque, atraso) = callback.join().unwrap();
+        shared.stop.store(true, Ordering::Relaxed);
+        shared.drain_cv.notify_all();
+        let (ciclos, duracion) = drenaje.join().unwrap();
+        // La cola desde 1 s (después del arranque) y después del corte (desde 5 s).
+        let n_cb = cola.len();
+        let desde_1s = &cola[n_cb / 10..];
+        let desde_5s = &cola[n_cb / 2..];
+        println!(
+            "drenaje: {:.1} ms de CPU por segundo, {} vueltas por segundo",
+            ciclos as f64 / hz * 1000.0 / duracion.as_secs_f64(),
+            (shared.vueltas.load(Ordering::Relaxed) as f64 / duracion.as_secs_f64()) as u64
+        );
+        println!(
+            "cola (ms) de 1 a 10 s: p50 {:.1} p95 {:.1} max {:.1}; de 5 a 10 s (tras el corte): p50 {:.1} max {:.1}",
+            percentil(desde_1s, 0.5),
+            percentil(desde_1s, 0.95),
+            percentil(desde_1s, 1.0),
+            percentil(desde_5s, 0.5),
+            percentil(desde_5s, 1.0),
+        );
+        println!(
+            "saque del callback (ms): p50 {:.3} p99 {:.3} max {:.3}; atraso al despertar (ms): p50 {:.3} p99 {:.3} max {:.3}",
+            percentil(&saque, 0.5),
+            percentil(&saque, 0.99),
+            percentil(&saque, 1.0),
+            percentil(&atraso, 0.5),
+            percentil(&atraso, 0.99),
+            percentil(&atraso, 1.0),
+        );
+        println!(
+            "tirado: {:.0} ms de audio; cortes por tope: {}; vacíos del callback: {}",
+            (shared.decode_ring.dropped.load(Ordering::Relaxed)
+                + shared.device_ring.dropped.load(Ordering::Relaxed)) as f64
+                / 96.0,
+            shared.decode_ring.clears.load(Ordering::Relaxed)
+                + shared.device_ring.clears.load(Ordering::Relaxed),
+            shared.device_ring.underflows.load(Ordering::Relaxed),
+        );
     }
 }
