@@ -46,6 +46,8 @@ cab = "0.6"
 resvg = { version = "0.45", default-features = false, features = ["text"] }
 # Los GUID del .msi salen de un hash (UUID v5): los mismos en cada compilación de una versión.
 sha1.workspace = true
+# Extra (plus): la SHA-256 de lo que reutiliza la actualización liviana (ya está en el workspace).
+sha2.workspace = true
 uuid = "1"
 encoding_rs = "0.8"
 

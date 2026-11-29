@@ -6,6 +6,9 @@
 //! (Windows deja renombrar un exe o una DLL en uso); esos restos se borran en la siguiente
 //! instalación. Lo que ya hay en `data/` (ajustes, consolas, registros) nunca se pisa. Al
 //! actualizar, lo que traía la versión anterior y la nueva ya no se borra.
+//!
+//! Extra (plus): la actualización liviana no trae FFmpeg ni SDL3: usa los instalados si son
+//! los mismos (su SHA-256). [`falta_para_el_ligero`] lo mira antes de tocar nada.
 
 use std::fs;
 use std::io;
@@ -103,10 +106,36 @@ fn poner(nuevo: &Path, destino: &Path) -> io::Result<bool> {
     }
 }
 
+/// Extra (plus): si el paquete de `exe` es una actualización liviana, qué le falta en `destino`
+/// (un archivo que no está, o que no es el mismo). `Ok(None)`: no es liviana, o tiene todo.
+/// No toca nada.
+pub fn falta_para_el_ligero(exe: &Path, destino: &Path) -> io::Result<Option<String>> {
+    for r in paquete::reutilizables(exe)? {
+        let Some(rel) = paquete::ruta_segura(&r.ruta) else {
+            return Ok(Some(format!("{} is not a valid path", r.ruta)));
+        };
+        let ruta = destino.join(rel);
+        let tam = match fs::metadata(&ruta) {
+            Ok(m) if m.is_file() => m.len(),
+            _ => return Ok(Some(format!("{} is not installed", r.ruta))),
+        };
+        if tam != r.tam || paquete::sha256_de(&ruta)? != r.sha256 {
+            return Ok(Some(format!("the installed {} is not the same", r.ruta)));
+        }
+    }
+    Ok(None)
+}
+
 /// Instala (o actualiza) el paquete de `exe` en `destino`. `avance` recibe bytes sin comprimir
 /// leídos (de `pie.total`). `para_todos`: sin `data/` (cada usuario tiene la suya en
 /// `%APPDATA%\Axolot`) y con la marca [`MARCA_TODOS`].
 pub fn instalar(exe: &Path, destino: &Path, para_todos: bool, avance: impl FnMut(u64)) -> io::Result<Instalado> {
+    // Extra (plus): la actualización liviana solo si tiene todo lo que reutiliza (y entonces
+    // antes de tocar nada; quien llama ya lo miró, ver `main.rs`).
+    if let Some(falta) = falta_para_el_ligero(exe, destino)? {
+        let detalle = format!("this light update needs the full installer: {falta}");
+        return Err(io::Error::other(detalle));
+    }
     let nueva = !destino.exists();
     fs::create_dir_all(destino)?;
     borrar_viejos(destino);
@@ -115,8 +144,13 @@ pub fn instalar(exe: &Path, destino: &Path, para_todos: bool, avance: impl FnMut
         fs::remove_dir_all(&preparando)?;
     }
     let resultado = (|| {
-        let (_, escritos) = paquete::extraer(exe, &preparando, avance)?;
+        let (_, escritos, reusos) = paquete::extraer_con_reusos(exe, &preparando, avance)?;
         let mut hecho = Instalado::default();
+        // Extra (plus): lo que reutiliza la liviana ya está en su lugar (comprobado arriba).
+        for r in &reusos {
+            hecho.bytes += r.tam;
+            hecho.archivos.push(r.ruta.clone());
+        }
         for rel in &escritos {
             let rel_ruta = paquete::ruta_segura(rel)
                 .ok_or_else(|| io::Error::other(format!("unsafe path: {rel}")))?;
@@ -313,6 +347,91 @@ mod tests {
         let exe = base.join(format!("setup-{version}.exe"));
         paquete::empaquetar(&stub, &origen, &exe).unwrap();
         exe
+    }
+
+    /// La actualización liviana de `version`: sin la SDL3 (la reutiliza del instalado).
+    fn ligero(base: &Path, version: &str) -> PathBuf {
+        let completo = instalador(base, version);
+        let exe = base.join(format!("ligero-{version}.exe"));
+        let origen = base.join(format!("origen-{version}"));
+        paquete::empaquetar_con(&completo, &origen, &exe, &["SDL3.dll".to_owned()]).unwrap();
+        exe
+    }
+
+    /// Todos los archivos de la carpeta con su contenido (para ver que no se tocó nada).
+    fn foto(dir: &Path) -> Vec<(String, Vec<u8>)> {
+        let mut v: Vec<_> = paquete::listar(dir)
+            .unwrap()
+            .into_iter()
+            .map(|r| {
+                let c = fs::read(dir.join(&r)).unwrap();
+                (r, c)
+            })
+            .collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn el_ligero_reutiliza_la_misma_dll() {
+        let base = temporal("ligero-ok");
+        let destino = base.join("Axolot");
+        // La SDL3 de la 1 y de la 2 iguales (como FFmpeg entre versiones).
+        instalar(&instalador(&base, "1"), &destino, false, |_| {}).unwrap();
+        instalador(&base, "2");
+        fs::write(base.join("origen-2/SDL3.dll"), "sdl 1").unwrap();
+        let l2 = base.join("ligero-2.exe");
+        let reusar = ["SDL3.dll".to_owned()];
+        let origen = base.join("origen-2");
+        paquete::empaquetar_con(&base.join("stub.exe"), &origen, &l2, &reusar).unwrap();
+        assert_eq!(falta_para_el_ligero(&l2, &destino).unwrap(), None);
+        let hecho = instalar(&l2, &destino, false, |_| {}).unwrap();
+        assert_eq!(fs::read_to_string(destino.join(EXE)).unwrap(), "axolot 2");
+        assert_eq!(fs::read_to_string(destino.join("SDL3.dll")).unwrap(), "sdl 1");
+        // Sigue en la lista de lo instalado (desinstalar la borra; actualizar no la quita).
+        assert!(hecho.archivos.contains(&"SDL3.dll".to_owned()));
+        assert!(leer_lista(&destino).unwrap().contains(&"SDL3.dll".to_owned()));
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn el_ligero_con_otra_dll_no_toca_nada() {
+        let base = temporal("ligero-otra");
+        let destino = base.join("Axolot");
+        instalar(&instalador(&base, "1"), &destino, false, |_| {}).unwrap();
+        let antes = foto(&destino);
+        // La liviana de la 2 trae la huella de «sdl 2»; la instalada es «sdl 1».
+        let l2 = ligero(&base, "2");
+        let falta = falta_para_el_ligero(&l2, &destino).unwrap().unwrap();
+        assert!(falta.contains("SDL3.dll is not the same"), "{falta}");
+        assert!(instalar(&l2, &destino, false, |_| {}).is_err());
+        assert_eq!(foto(&destino), antes, "nothing changed");
+        // Mismo tamaño, otro contenido: tampoco.
+        fs::write(destino.join("SDL3.dll"), "sdl X").unwrap();
+        assert!(falta_para_el_ligero(&l2, &destino).unwrap().is_some());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn el_ligero_sin_la_dll_no_toca_nada() {
+        let base = temporal("ligero-falta");
+        let destino = base.join("Axolot");
+        instalar(&instalador(&base, "2"), &destino, false, |_| {}).unwrap();
+        fs::remove_file(destino.join("SDL3.dll")).unwrap();
+        let antes = foto(&destino);
+        let l2 = ligero(&base, "2");
+        let falta = falta_para_el_ligero(&l2, &destino).unwrap().unwrap();
+        assert!(falta.contains("SDL3.dll is not installed"), "{falta}");
+        assert!(instalar(&l2, &destino, false, |_| {}).is_err());
+        assert_eq!(foto(&destino), antes, "nothing changed");
+        // Sin nada instalado: tampoco, y no queda la carpeta.
+        let otro = base.join("Nuevo");
+        assert!(falta_para_el_ligero(&l2, &otro).unwrap().is_some());
+        assert!(instalar(&l2, &otro, false, |_| {}).is_err());
+        assert!(!otro.exists());
+        // El completo no es liviano.
+        assert_eq!(falta_para_el_ligero(&instalador(&base, "2"), &otro).unwrap(), None);
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

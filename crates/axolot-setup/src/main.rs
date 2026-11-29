@@ -58,6 +58,11 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Código de Windows para «el usuario dijo que no» (ERROR_CANCELLED).
 #[cfg(windows)]
 const SIN_PERMISO: i32 = 1223;
+/// Extra (plus): la actualización liviana no sirve para esta instalación (falta FFmpeg o SDL3,
+/// no son los mismos, o está el `.msi`). No tocó nada: el actualizador baja el instalador
+/// completo. El mismo número que `chiaki_plus::actualizar::LIGERO_NO_SIRVE`.
+#[cfg(windows)]
+const LIGERO_NO_SIRVE: i32 = 4;
 
 #[cfg(windows)]
 #[derive(Debug, Default, PartialEq)]
@@ -84,6 +89,10 @@ struct Opciones {
     empaquetar: Option<PathBuf>,
     salida: Option<PathBuf>,
     msi: Option<PathBuf>,
+    /// Extra (plus): también la actualización liviana, aquí.
+    ligero: Option<PathBuf>,
+    /// Extra (plus): lo que la liviana no trae (rutas de la carpeta con '/', separadas por comas).
+    reutilizar: Vec<String>,
     /// Arma un `.msi` de prueba (otro nombre y otra clave) que no toca Axolot instalado.
     msi_prueba: Option<String>,
     version_msi: Option<String>,
@@ -124,6 +133,12 @@ fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
             "--empaquetar" | "--pack" => o.empaquetar = Some(valor("--empaquetar")?),
             "--salida" | "--out" => o.salida = Some(valor("--salida")?),
             "--msi" => o.msi = Some(valor("--msi")?),
+            "--ligero" | "--light" => o.ligero = Some(valor("--ligero")?),
+            "--reutilizar" | "--reuse" => {
+                let lista = valor("--reutilizar")?.to_string_lossy().into_owned();
+                let rutas = lista.split(',').map(str::trim).filter(|r| !r.is_empty());
+                o.reutilizar.extend(rutas.map(str::to_owned));
+            }
             "--msi-prueba" | "--msi-test" => {
                 o.msi_prueba = Some(valor("--msi-prueba")?.to_string_lossy().into_owned());
             }
@@ -135,6 +150,9 @@ fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
     }
     if o.escritorio && o.sin_escritorio {
         return Err("--escritorio and --sin-escritorio can't go together".into());
+    }
+    if o.ligero.is_some() != !o.reutilizar.is_empty() {
+        return Err("--ligero and --reutilizar go together".into());
     }
     Ok(o)
 }
@@ -205,7 +223,20 @@ fn empaquetar(carpeta: &Path, o: &Opciones) -> i32 {
         if !carpeta.join(instalar::EXE).is_file() {
             return Err(format!("{} has no {}", carpeta.display(), instalar::EXE));
         }
-        if o.salida.is_some() || o.msi.is_none() {
+        if let Some(ligero) = &o.ligero {
+            let exe = exe_actual()?;
+            let pie = paquete::empaquetar_con(&exe, carpeta, ligero, &o.reutilizar)
+                .map_err(|e| format!("cannot pack {}: {e}", carpeta.display()))?;
+            println!(
+                "axolot-setup: light update, {} files ({} reused), {:.1} MB → {:.1} MB in {}",
+                pie.archivos,
+                o.reutilizar.len(),
+                pie.total as f64 / 1e6,
+                pie.largo as f64 / 1e6,
+                ligero.display()
+            );
+        }
+        if o.salida.is_some() || (o.msi.is_none() && o.ligero.is_none()) {
             let exe = exe_actual()?;
             let salida = o
                 .salida
@@ -271,6 +302,21 @@ fn instalar(o: &Opciones) -> i32 {
             return fallo(o, t!("setup.failed_heading"), &e);
         }
     };
+    // Extra (plus): la actualización liviana, antes de tocar nada (ni quitar el `.msi`, que se
+    // lleva FFmpeg y SDL3). Si no se puede leer el paquete, lo dice la instalación de siempre.
+    let falta = instalar::falta_para_el_ligero(&exe, &plan.destino).ok().flatten();
+    let falta = falta.or_else(|| {
+        let ligero = paquete::reutilizables(&exe).is_ok_and(|r| !r.is_empty());
+        (ligero && plan.msi.is_some()).then(|| "Axolot is installed with the .msi".to_owned())
+    });
+    if let Some(falta) = falta {
+        let detalle = format!("this light update needs the full installer: {falta}");
+        if let Some(i) = &o.informe {
+            flujo::Informe::Error(detalle.clone()).escribir(i);
+        }
+        fallo(o, t!("setup.failed_heading"), &detalle);
+        return LIGERO_NO_SIRVE;
+    }
     if o.silencioso {
         return instalar_en_silencio(&exe, plan, o);
     }
@@ -498,6 +544,15 @@ mod tests {
         assert_eq!(o.msi.as_deref(), Some(Path::new("a.msi")));
         assert_eq!(o.msi_prueba.as_deref(), Some("x"));
         assert_eq!(o.version_msi.as_deref(), Some("9.0.1"));
+        // Extra (plus): la actualización liviana.
+        let o = leer_opciones(&args(
+            "--empaquetar p --salida a.exe --ligero l.exe --reutilizar a.dll,b/c.dll",
+        ))
+        .unwrap();
+        assert_eq!(o.ligero.as_deref(), Some(Path::new("l.exe")));
+        assert_eq!(o.reutilizar, ["a.dll", "b/c.dll"]);
+        assert!(leer_opciones(&args("--empaquetar p --ligero l.exe")).is_err());
+        assert!(leer_opciones(&args("--empaquetar p --reutilizar a.dll")).is_err());
         assert!(leer_opciones(&args("--msi")).is_err());
         assert!(leer_opciones(&args("--destino")).is_err());
         assert!(leer_opciones(&args("--rara")).is_err());
