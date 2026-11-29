@@ -1,17 +1,17 @@
-# Axolot : la PS3 par carte de capture (sa carte dans « Que veux-tu connecter ? », le guide des câbles, l’Accueil).
-# Français. Garde les {marqueurs} tels quels.
+# Axolot : la PS3 par carte de capture (sa carte dans « Que voulez-vous connecter ? », le guide des câbles, l’Accueil).
+# Français : vouvoiement, « manette », « carte de capture ». Laissez les {marqueurs} tels quels.
 # Les menus de la PS3 sont écrits comme la console les affiche.
 
 [ps3]
 nota = "Par carte de capture, avec un câble composante ou AV"
 paso_conexion = "Branchement"
-conexion_titulo = "Branche ta PS3 sur la carte de capture"
-paso1 = "Utilise le câble composante (vert, bleu et rouge) ou le câble AV (jaune). Il te faut une carte de capture avec cette entrée."
-paso2 = "Le son passe par les fiches blanche et rouge : branche-les sur l’entrée audio de la carte de capture."
-paso3 = "Débranche le câble HDMI de la PS3. S’il reste branché, la console peut ne pas envoyer d’image par les autres câbles."
-paso4 = "Sur la PS3, va dans Paramètres › Paramètres affichage › Paramètres de sortie vidéo, choisis « Composant / D-Terminal » et coche 720p et 1080i (avec le câble AV, choisis « Composite / S-Vidéo »)."
+conexion_titulo = "Branchez votre PS3 sur la carte de capture"
+paso1 = "Utilisez le câble composante (vert, bleu et rouge) ou le câble AV (jaune). Il vous faut une carte de capture avec cette entrée."
+paso2 = "Le son passe par les fiches blanche et rouge : branchez-les sur l’entrée audio de la carte de capture."
+paso3 = "Débranchez le câble HDMI de la PS3. S’il reste branché, la console peut ne pas envoyer d’image par les autres câbles."
+paso4 = "Sur la PS3, allez dans Paramètres › Paramètres affichage › Paramètres de sortie vidéo, choisissez « Composant / D-Terminal » et cochez 720p et 1080i (avec le câble AV, choisissez « Composite / S-Vidéo »)."
 calidad = "En composante, l’image arrive en 720p ou 1080i ; avec le câble AV, en définition standard."
 hdmi_titulo = "Et en HDMI ?"
 hdmi = "En HDMI, la PS3 protège toujours l’image avec le HDCP : les cartes de capture ne peuvent pas l’afficher. En composante ou AV, elle arrive sans cette protection."
-sin_imagen = "Pas d’image après avoir changé la sortie ? Éteins la PS3, puis rallume-la en gardant le doigt sur la touche d’alimentation environ cinq secondes : elle revient à la résolution standard."
+sin_imagen = "Pas d’image après avoir changé la sortie ? Éteignez la PS3, puis rallumez-la en gardant le doigt sur la touche d’alimentation environ cinq secondes : elle revient à la résolution standard."
 linea = "Par la carte de capture, avec clips et diffusion"

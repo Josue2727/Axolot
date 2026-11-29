@@ -1,5 +1,5 @@
 # Axolot : nouvelles versions (la carte de la barre latérale, les Paramètres et l'installateur).
-# [actualizar] (la barre latérale) : tutoiement, comme le reste du nouveau design ; [settings.system] et [setup] : vouvoiement, comme leurs fichiers. Laissez les {marqueurs} tels quels.
+# Vouvoiement partout, comme le reste de l’app.
 
 [actualizar]
 hay = "Version {version} disponible"
@@ -8,26 +8,26 @@ hay_permiso = "Mettre à jour (demande l'autorisation d'administrateur)"
 hay_ver = "Voir les nouveautés"
 bajando = "Téléchargement de la version {version}"
 instalando = "Installation de la version {version}"
-instalando_desc = "Tu peux continuer à utiliser Axolot pendant ce temps."
+instalando_desc = "Vous pouvez continuer à utiliser Axolot pendant ce temps."
 lista = "Version {version} installée"
 reiniciar = "Redémarrer pour l'utiliser"
 fallo = "Impossible de mettre à jour"
 reintentar = "Réessayer"
-toast_hay_desc = "Elle est dans la barre de gauche, au-dessus de ton profil."
-toast_al_dia = "Tu as la dernière version"
+toast_hay_desc = "Elle est dans la barre de gauche, au-dessus de votre profil."
+toast_al_dia = "Vous avez la dernière version"
 toast_al_dia_desc = "Axolot {version}."
 toast_no_se_pudo = "Impossible de rechercher les mises à jour"
-toast_no_se_pudo_desc = "Vérifie ta connexion Internet et réessaie."
+toast_no_se_pudo_desc = "Vérifiez votre connexion Internet et réessayez."
 toast_sola = "Mise à jour vers la version {version}"
 toast_sola_desc = "Axolot redémarrera tout seul une fois terminé."
 toast_lista = "Axolot {version} est installé"
-toast_lista_desc = "Redémarre Axolot pour l'utiliser. Tes paramètres, profils et consoles ne changent pas."
+toast_lista_desc = "Redémarrez Axolot pour l'utiliser. Vos paramètres, profils et consoles ne changent pas."
 toast_huella_desc = "Le fichier téléchargé ne correspond pas à celui publié : rien n'a été installé."
-toast_fallo_desc = "Rien n'a été installé. Réessaie ou télécharge-le depuis la page de la version."
+toast_fallo_desc = "Rien n'a été installé. Réessayez ou téléchargez-le depuis la page de la version."
 toast_admin = "L'installateur est ouvert"
-toast_admin_desc = "Axolot est installé pour tous les utilisateurs : Windows va te demander l'autorisation."
+toast_admin_desc = "Axolot est installé pour tous les utilisateurs : Windows va vous demander l'autorisation."
 toast_reiniciar_fallo = "Impossible de redémarrer Axolot"
-toast_reiniciar_fallo_desc = "Ferme-le et rouvre-le pour utiliser la nouvelle version."
+toast_reiniciar_fallo_desc = "Fermez-le et rouvrez-le pour utiliser la nouvelle version."
 
 [settings.system]
 section_updates = "Mises à jour"

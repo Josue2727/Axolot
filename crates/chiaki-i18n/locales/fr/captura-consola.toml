@@ -1,11 +1,11 @@
-# Axolot : quelle console va sur la carte de capture HDMI (« Ajouter » → Carte de capture → « Ta console »).
-# Français. Garde les {marqueurs} tels quels.
+# Axolot : quelle console va sur la carte de capture HDMI (« Ajouter » → Carte de capture → « Votre console »).
+# Français : vouvoiement, « manette », « carte de capture ». Laissez les {marqueurs} tels quels.
 
 [captura_consola]
-titulo = "Quelle console branches-tu sur la carte de capture ?"
-porque = "Comme ça, elle apparaît avec son nom dans l’Accueil et dans Consoles, et la visionneuse te donne les bons conseils (HDCP, câbles). C’est une PS3 ? Reviens en arrière et choisis « PS3 »."
-ps5 = "En HDMI. Il faut désactiver le HDCP dans ses paramètres : on t’explique comment"
-ps4 = "En HDMI. Il faut désactiver le HDCP dans ses paramètres : on t’explique comment"
+titulo = "Quelle console branchez-vous sur la carte de capture ?"
+porque = "Comme ça, elle apparaît avec son nom dans l’Accueil et dans Consoles, et la visionneuse vous donne les bons conseils (HDCP, câbles). C’est une PS3 ? Revenez en arrière et choisissez « PS3 »."
+ps5 = "En HDMI. Il faut désactiver le HDCP dans ses paramètres : nous vous expliquons comment"
+ps4 = "En HDMI. Il faut désactiver le HDCP dans ses paramètres : nous vous expliquons comment"
 xbox = "One ou Series, en HDMI"
 switch = "Sur sa station d’accueil, en HDMI"
 otra = "Autre console"
