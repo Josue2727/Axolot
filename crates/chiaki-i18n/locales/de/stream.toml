@@ -143,3 +143,6 @@ err_remote_off = "Auf der Xbox sind die Remotefeatures ausgeschaltet. Schalte si
 err_power = "Die Xbox hat den Ein-/Ausschaltbefehl nicht angenommen ({codigo})"
 turned_off = "Die Xbox wurde ausgeschaltet"
 turn_off_failed = "Die Xbox konnte nicht ausgeschaltet werden: {error}"
+sleep_requested = "Der Ruhemodus wurde bei der Xbox angefordert. Du bekommst Bescheid, sobald sie aus ist"
+still_on = "Die Xbox hat den Ruhemodus-Befehl erhalten, ist aber noch an: Die Xbox One ignoriert den Ruhemodus aus der Ferne manchmal. Schalte sie mit dem Controller aus"
+retrying = "Die Xbox wurde gerade erst eingeschaltet und war noch nicht bereit. Neuer Versuch; das kann etwas länger dauern"

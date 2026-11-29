@@ -361,8 +361,13 @@ pub fn al_salir() {
 
 /// Aviso informativo suelto (toast) desde cualquier parte de la app.
 pub fn avisar(texto: &str) {
-    let mut t = ToastData::new(ToastKind::Info, texto.to_owned());
-    t.timeout = Duration::from_secs(6);
+    avisar_como(ToastKind::Info, texto, 6);
+}
+
+/// Aviso suelto (toast) de otro tipo y con su duración, desde cualquier hilo.
+pub fn avisar_como(tipo: ToastKind, texto: &str, segundos: u64) {
+    let mut t = ToastData::new(tipo, texto.to_owned());
+    t.timeout = Duration::from_secs(segundos);
     AVISOS.lock().unwrap_or_else(|e| e.into_inner()).push(t);
 }
 

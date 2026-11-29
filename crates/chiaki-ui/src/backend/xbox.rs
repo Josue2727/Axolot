@@ -5,7 +5,8 @@
 //! decodificador, la ventana de GPU (Fluidez, VideoSR, HUD), el audio y las grabaciones
 //! funcionan igual. El mando de la app se traduce al de Xbox ([`mando_de`]) y la vibración de
 //! la consola vuelve como `SessionEvent::Rumble`. «Reposo» en el menú del stream corta el stream
-//! y apaga la consola por internet ([`Reposo`]); Inicio la enciende con [`encender`]. El
+//! y apaga la consola por internet ([`Reposo`]), y después mira si de verdad se durmió
+//! ([`confirmar_reposo`]); Inicio la enciende con [`encender`]. El
 //! micrófono usa la captura de la PS5 (Opus) y el stream lo manda por WebRTC.
 
 use std::path::PathBuf;
@@ -30,6 +31,7 @@ use chiaki_xbox::{
 };
 
 use super::sessions::{ConnectRequest, MediaSettings, SessionShared};
+use crate::components::ToastKind;
 
 /// La cuenta cifrada del perfil abierto en `data/` (cada perfil tiene la suya, como la de PSN).
 pub fn ruta_cuenta() -> PathBuf {
@@ -111,6 +113,38 @@ fn apagar_a_tiempo(id: &str) -> Result<(), Error> {
     resultado
         .recv_timeout(APAGAR_ESPERA)
         .unwrap_or_else(|_| Err(Error::Red("timed out".into())))
+}
+
+/// Después de la orden de «Reposo»: mira en segundo plano (hasta 90 s) si la consola se durmió
+/// de verdad y avisa cómo quedó. Una Xbox One S aceptó la orden casi siempre y casi nunca se
+/// durmió, sobre todo justo después de un stream. `token` es el del stream, si lo hubo.
+fn confirmar_reposo(id: String, token: Option<TokenStream>) {
+    let hilo = std::thread::Builder::new()
+        .name("xbox-sleep-check".into())
+        .spawn(move || {
+            let token = match token.map_or_else(|| cuenta_lista().map(|(t, _)| t), Ok) {
+                Ok(t) => t,
+                Err(e) => {
+                    tracing::warn!("xbox: can't check whether the console went to sleep: {e}");
+                    return;
+                }
+            };
+            match energia::esperar_reposo(&token, &id, &|| false) {
+                Ok(true) => {
+                    tracing::info!("xbox: the console is asleep");
+                    crate::plus::avisar_como(ToastKind::Success, t!("stream.xbox.turned_off"), 6);
+                }
+                Ok(false) => {
+                    crate::plus::avisar_como(ToastKind::Warn, t!("stream.xbox.still_on"), 15);
+                }
+                Err(e) => {
+                    tracing::warn!("xbox: can't check whether the console went to sleep: {e}");
+                }
+            }
+        });
+    if let Err(e) = hilo {
+        tracing::warn!("xbox: couldn't start the sleep check: {e}");
+    }
 }
 
 /// «Reposo» del menú del stream con una Xbox: corta el stream y, al cerrarse la sesión, el
@@ -228,13 +262,19 @@ pub(crate) fn arrancar(
                 shared,
                 audio: false,
             };
+            let mut token_del_stream = None;
             let resultado = cuenta_lista().and_then(|(token, refresh)| {
-                chiaki_xbox::transmitir(&token, &refresh, &id, &opciones, &mut puente)
+                let r = chiaki_xbox::transmitir(&token, &refresh, &id, &opciones, &mut puente);
+                token_del_stream = Some(token);
+                r
             });
             let apagado = reposo.pedido().then(|| {
                 let r = apagar_a_tiempo(&id);
                 match &r {
-                    Ok(()) => tracing::info!("xbox: console turned off"),
+                    Ok(()) => {
+                        tracing::info!("xbox: sleep command accepted, checking that it sleeps");
+                        confirmar_reposo(id.clone(), token_del_stream.take());
+                    }
                     Err(e) => tracing::warn!("xbox: turning the console off failed: {e}"),
                 }
                 r
@@ -262,7 +302,11 @@ fn aviso_final(
         }
     }
     match (apagado, resultado) {
-        (Some(Ok(())), _) => Some((QuitReason::Stopped, t!("stream.xbox.turned_off").to_owned())),
+        // Si se durmió de verdad lo dice después [`confirmar_reposo`].
+        (Some(Ok(())), _) => Some((
+            QuitReason::Stopped,
+            t!("stream.xbox.sleep_requested").to_owned(),
+        )),
         (Some(Err(e)), _) => Some((
             QuitReason::SessionRequestUnknown,
             t!("stream.xbox.turn_off_failed", error = texto_de_error(&e)),
@@ -387,6 +431,10 @@ impl Receptor for Puente {
         }
     }
 
+    fn reintentando(&mut self) {
+        crate::plus::avisar_como(ToastKind::Info, t!("stream.xbox.retrying"), 10);
+    }
+
     fn vibrar(&mut self, izquierdo: u8, derecho: u8) {
         // El mismo camino que la vibración de la PS5 (intensidad de Ajustes incluida).
         self.callbacks.event(SessionEvent::Rumble {
@@ -452,10 +500,11 @@ mod tests {
         let (razon, texto) = aviso_final(&consola, None).unwrap();
         assert_eq!(razon, QuitReason::StreamConnectionRemoteShutdown);
         assert_eq!(texto, t!("stream.xbox.closed_by_console"));
-        // «Reposo»: manda cómo salió apagarla, aunque el stream haya fallado.
+        // «Reposo»: manda cómo salió apagarla, aunque el stream haya fallado. Que la orden
+        // llegue no quiere decir que se durmió: eso lo avisa después `confirmar_reposo`.
         let (razon, texto) = aviso_final(&pedido, Some(Ok(()))).unwrap();
         assert!(!chiaki_core::session::quit_reason_is_error(razon));
-        assert_eq!(texto, t!("stream.xbox.turned_off"));
+        assert_eq!(texto, t!("stream.xbox.sleep_requested"));
         let fallo = Err(Error::Espera(Esperando::Video));
         let (razon, texto) = aviso_final(
             &fallo,

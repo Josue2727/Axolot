@@ -143,3 +143,6 @@ err_remote_off = "La Xbox tiene desactivadas las características remotas. Actí
 err_power = "La Xbox no aceptó la orden de encendido ({codigo})"
 turned_off = "Se apagó la Xbox"
 turn_off_failed = "No se pudo apagar la Xbox: {error}"
+sleep_requested = "Se le pidió el reposo a la Xbox. En un momento te aviso si se apagó"
+still_on = "La Xbox recibió la orden de reposo pero sigue encendida: a veces la Xbox One ignora el reposo a distancia. Apágala con el control"
+retrying = "La Xbox recién se encendió y todavía no estaba lista. Probando otra vez; puede tardar un poco más"
