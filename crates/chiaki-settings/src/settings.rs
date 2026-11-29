@@ -1454,6 +1454,9 @@ impl Settings {
     acc_string!(plus_recientes, set_plus_recientes, "plus/recientes");
     // La capturadora elegida en «Agregar consola» (su nombre; vacío = la primera que se vea).
     acc_string!(plus_captura_dispositivo, set_plus_captura_dispositivo, "plus/captura_dispositivo");
+    // Extra: qué hay detrás de cada capturadora (`nombre + fuente`, por ahora solo «ps3» por
+    // componentes o AV; ver `chiaki_ui::capturadora`). Sin la clave, todas son HDMI.
+    acc_string!(plus_captura_consolas, set_plus_captura_consolas, "plus/captura_consolas");
 
     /// Escribe un valor tal cual (importación desde PS-WRAP: mismas claves
     /// QSettings que el C++, así que se copian 1:1).

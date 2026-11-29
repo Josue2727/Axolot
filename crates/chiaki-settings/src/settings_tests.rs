@@ -715,3 +715,31 @@ fn plus_crear_perfil_copia_los_ajustes_sin_lo_personal() {
 
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// Extra: una INI de antes de la PS3 por capturadora (sin `plus/captura_consolas`) se lee igual:
+/// la capturadora elegida sigue ahí y la lista nueva está vacía (todas HDMI). Al guardarla con
+/// la clave nueva, lo demás no cambia.
+#[test]
+fn plus_captura_consolas_es_compatible_con_lo_guardado() {
+    let base = temp_base("plus-captura-consolas");
+    let antes = "[General]\r\nversion=2\r\n\r\n\
+         [plus]\r\n\
+         captura_dispositivo=USB3.0 Capture\r\n\
+         recientes=captura+captura+Capturadora+5\r\n";
+    std::fs::write(base.join("settings.ini"), antes).unwrap();
+
+    let mut s = Settings::open_at(test_paths(&base)).unwrap();
+    assert_eq!(s.plus_captura_dispositivo(), "USB3.0 Capture");
+    assert_eq!(s.plus_captura_consolas(), "");
+    s.update(|s| s.set_plus_captura_consolas("USB3.0%20Capture+ps3".into()))
+        .unwrap();
+
+    let s2 = Settings::open_at(test_paths(&base)).unwrap();
+    assert_eq!(s2.plus_captura_consolas(), "USB3.0%20Capture+ps3");
+    assert_eq!(s2.plus_captura_dispositivo(), "USB3.0 Capture");
+    assert_eq!(s2.plus_recientes(), "captura+captura+Capturadora+5");
+    let ini = std::fs::read_to_string(base.join("settings.ini")).unwrap();
+    assert!(ini.contains("captura_dispositivo=USB3.0 Capture\r\n"), "{ini}");
+
+    let _ = std::fs::remove_dir_all(&base);
+}
