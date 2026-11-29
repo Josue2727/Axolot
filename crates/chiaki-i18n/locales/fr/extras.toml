@@ -1,4 +1,4 @@
-# Axolot : la page Extras des Paramètres et les messages d'enregistrement, de clips, d'OBS et de Discord.
+# Axolot : les réglages de l'ancienne page Extras (désormais dans les onglets des Paramètres) et les messages d'enregistrement, de clips, d'OBS et de Discord.
 # Français : vouvoiement, « manette », « carte de capture ». Laissez les {marqueurs} tels quels.
 
 [plus.recording]
@@ -86,7 +86,7 @@ audio_dropouts = "{n} coupures audio"
 summary = "Session de {duration} · {mbps} Mbit/s en moyenne · {lost}{audio}"
 tip_heavy_loss = "Beaucoup de pertes : reliez la PS5 et l'ordinateur par câble, ou baissez le débit dans Paramètres"
 tip_some_loss = "Quelques pertes : vérifiez que rien d'autre n'utilise le réseau pendant que vous jouez"
-tip_audio = "Coupures audio : augmentez le tampon audio dans Paramètres → Audio et latence"
+tip_audio = "Coupures audio : augmentez le tampon audio dans Paramètres → Audio"
 
 [plus.markers]
 low_disk = "Peu d'espace disque pour l'enregistrement : il reste {gb} Go (environ {min} min de jeu)"
@@ -179,7 +179,7 @@ vertical_audio_game = "Jeu seul"
 vertical_audio_all = "Tout (voix Discord comprises)"
 capture_card = "Jouer via une carte de capture HDMI"
 capture_card_desc = "Visionneuse à faible latence pour la carte de capture USB, avec les mêmes enregistrement, clips et Discord (F11 plein écran, F2 couleurs, F3 mode épuré, Ctrl+Q quitter)"
-capture_card_desc_linux = "Visionneuse à faible latence pour la carte d'acquisition USB, avec enregistrement et clips via OBS (Tab menu, F11 plein écran, F2 couleurs, Ctrl+Q quitter)"
+capture_card_desc_linux = "Visionneuse à faible latence pour la carte de capture USB, avec enregistrement et clips via OBS (Tab menu, F11 plein écran, F2 couleurs, Ctrl+Q quitter)"
 open = "Ouvrir"
 subtitles = "Sous-titres automatiques sur la version TikTok"
 subtitles_desc = "Transcrit votre micro avec whisper sur votre ordinateur (rien n'en sort) et les incruste ; le .srt est enregistré à côté"
@@ -268,7 +268,7 @@ xbox_consoles_title = "Vos consoles Xbox"
 xbox_play = "Jouer sur votre Xbox"
 xbox_play_desc = "Ouvre le stream avec votre première Xbox. Si elle n'est pas allumée, Axolot essaie d'abord de l'allumer. La console doit être sur le même réseau que ce PC"
 xbox_play_button = "Jouer"
-xbox_no_consoles = "Aucune console avec le jeu à distance. Sur la Xbox : Paramètres → Appareils et connexions → Fonctionnalités à distance → Activer les fonctionnalités à distance, avec le mode d'alimentation Veille"
+xbox_no_consoles = "Aucune console avec le jeu à distance. Sur la Xbox : Paramètres → Appareils et connexions → Fonctionnalités distantes → Activer les fonctionnalités à distance, avec le mode d'alimentation Veille"
 xbox_state_on = "Allumée"
 xbox_state_standby = "En veille (peut être réveillée)"
 xbox_state_off = "Éteinte"

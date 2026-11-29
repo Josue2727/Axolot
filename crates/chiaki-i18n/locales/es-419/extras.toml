@@ -1,4 +1,4 @@
-# Axolot: la página Extras de Ajustes y los avisos de grabación, clips, OBS y Discord.
+# Axolot: los ajustes de la antigua página Extras (ahora en las pestañas de Ajustes) y los avisos de grabación, clips, OBS y Discord.
 # Español de Latinoamérica: tuteo, «control», «video», «computadora». Deja los {marcadores} como están.
 
 [plus.recording]
@@ -86,7 +86,7 @@ audio_dropouts = "{n} cortes de audio"
 summary = "Sesión de {duration} · {mbps} Mbps en promedio · {lost}{audio}"
 tip_heavy_loss = "Muchas pérdidas: conecta la PS5 y la computadora por cable, o baja el bitrate en Ajustes"
 tip_some_loss = "Algunas pérdidas: revisa que nada más esté usando la red mientras juegas"
-tip_audio = "Cortes de audio: sube el búfer de audio en Ajustes → Audio y latencia"
+tip_audio = "Cortes de audio: sube el búfer de audio en Ajustes → Audio"
 
 [plus.markers]
 low_disk = "Queda poco espacio para grabar: {gb} GB (unos {min} min de partida)"
@@ -268,7 +268,7 @@ xbox_consoles_title = "Tus consolas Xbox"
 xbox_play = "Jugar en tu Xbox"
 xbox_play_desc = "Abre el stream con tu primera Xbox. Si no está encendida, Axolot intenta encenderla antes. La consola tiene que estar en la misma red que esta PC"
 xbox_play_button = "Jugar"
-xbox_no_consoles = "No hay consolas con Remote Play. En la Xbox: Configuración → Dispositivos y conexiones → Funciones remotas → Habilitar funciones remotas, con el modo de energía Suspensión"
+xbox_no_consoles = "No hay consolas con Remote Play. En la Xbox: Configuración → Dispositivos y conexiones → Características remotas → Habilitar características remotas, con el modo de energía Suspensión"
 xbox_state_on = "Encendida"
 xbox_state_standby = "En suspensión (se puede despertar)"
 xbox_state_off = "Apagada"

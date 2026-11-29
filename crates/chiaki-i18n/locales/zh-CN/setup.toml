@@ -1,5 +1,5 @@
 # Axolot：安装程序和卸载程序（axolot-setup.exe）。错误详情保留英文。
-# 简体中文：「手柄」「主机」「采集卡」「片段」「遥控游玩」。保留 {占位符} 原样。
+# 简体中文：「手柄」「主机」「采集卡」「片段」「远程游玩」。保留 {占位符} 原样。
 
 [setup]
 title = "Axolot {version}"
@@ -38,7 +38,7 @@ obs_failed_heading = "OBS Studio 未安装"
 obs_failed_body = "Axolot 已安装，但无法安装 OBS Studio（{detail}）。你可以从官方页面下载。"
 obs_download = "打开 OBS 下载页面"
 obs_skip = "继续"
-tagline = "PS5 和 PS4 遥控游玩、采集卡和片段"
+tagline = "PS5 和 PS4 远程游玩、采集卡和片段"
 update_heading = "更新 Axolot"
 update_body = "当前版本是 {old}，将安装 {new}。你的设置、主机和录像都会保留。"
 update = "更新"

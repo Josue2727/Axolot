@@ -1,4 +1,4 @@
-# Axolot: the Extras settings page and the messages from recording, clips, OBS and Discord.
+# Axolot: settings from the old Extras page (now in the Settings tabs) and the messages from recording, clips, OBS and Discord.
 # English is the reference: every key must exist here. Keep {placeholders} as they are.
 
 [plus.recording]
@@ -86,7 +86,7 @@ audio_dropouts = "{n} audio dropouts"
 summary = "{duration} session · {mbps} Mbps average · {lost}{audio}"
 tip_heavy_loss = "Lots of losses: connect the PS5 and the computer by cable, or lower the bitrate in Settings"
 tip_some_loss = "Some losses: make sure nothing else is using the network while you play"
-tip_audio = "Audio dropouts: raise the audio buffer in Settings → Audio & Latency"
+tip_audio = "Audio dropouts: raise the audio buffer in Settings → Audio"
 
 [plus.markers]
 low_disk = "Low disk space for recording: {gb} GB left (about {min} min of gameplay)"
