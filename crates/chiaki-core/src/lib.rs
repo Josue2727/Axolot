@@ -18,6 +18,7 @@ pub mod proto;
 pub mod reorderqueue;
 pub mod takionsendbuffer;
 pub mod takion;
+pub mod colavideo;
 pub mod ctrl;
 pub mod launchspec;
 pub mod session;

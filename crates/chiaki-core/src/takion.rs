@@ -5,8 +5,8 @@
 //
 // Threading-Modell (1:1 zum C):
 // - EIN Recv-Thread (takion_thread_func): macht den INIT/COOKIE-Handshake,
-//   initialisiert data_queue (32 bit) + video_queue (16 bit, lazy beim ersten
-//   AV-Paket) und verarbeitet alle eingehenden Pakete.
+//   initialisiert data_queue (32 bit) und verarbeitet alle eingehenden Pakete.
+//   Extra (plus): el video va por cuadros (`colavideo.rs`) en vez de la video_queue.
 // - EIN Send-Buffer-Thread (Resends, takion_send_buffer_thread_func-Port),
 //   gestartet nach erfolgreichem Handshake, gestoppt+gejoint bevor das
 //   Disconnect-Event gefeuert wird (wie chiaki_takion_send_buffer_fini im C).
@@ -33,14 +33,15 @@
 //   lokalen Crypt der Versand im Klartext fortgesetzt.
 
 use std::net::{SocketAddr, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::error::{ChiakiError, ChiakiResult};
 use crate::gkcrypt::{GKCrypt, GMAC_SIZE, GKCRYPT_BLOCK_SIZE, KeyState};
 use crate::random;
-use crate::reorderqueue::{DropStrategy, ReorderQueue, SeqNumSize};
+use crate::colavideo::{ColaVideo, ContadoresVideo, EstadisticasVideo};
+use crate::reorderqueue::{ReorderQueue, SeqNumSize};
 use crate::sock;
 use crate::stoppipe::StopPipe;
 use crate::takionsendbuffer::{TakionSendBuffer, TAKION_SEND_BUFFER_SIZE};
@@ -77,7 +78,8 @@ const TAKION_OUTBOUND_STREAMS: u16 = 0x64;
 const TAKION_INBOUND_STREAMS: u16 = 0x64;
 
 const TAKION_REORDER_QUEUE_SIZE_EXP: usize = 4; // => 16 entries
-const TAKION_AV_VIDEO_REORDER_QUEUE_SIZE_EXP: usize = 6; // => 64 entries
+// Extra (plus): el video ya no va por una cola de 64 paquetes (TAKION_AV_VIDEO_REORDER_QUEUE)
+// sino por cuadros, ver `colavideo.rs`. El tiempo de espera es el mismo.
 /// ~1 frame at 60fps
 const TAKION_AV_REORDER_TIMEOUT_US_DEFAULT: u32 = 16000;
 const TAKION_POSTPONE_PACKETS_SIZE: usize = 32;
@@ -761,6 +763,10 @@ struct TakionShared {
     send_cond: Condvar,
     resend_should_stop: AtomicBool,
     resend_thread: Mutex<Option<std::thread::JoinHandle<()>>>,
+
+    /// Extra (plus): contadores de la cola de video y de audio, para el log de la sesión.
+    contadores_video: Arc<ContadoresVideo>,
+    paquetes_audio: AtomicU64,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -875,6 +881,8 @@ impl Takion {
             send_cond: Condvar::new(),
             resend_should_stop: AtomicBool::new(false),
             resend_thread: Mutex::new(None),
+            contadores_video: Arc::new(ContadoresVideo::default()),
+            paquetes_audio: AtomicU64::new(0),
         });
 
         let shared_thread = Arc::clone(&shared);
@@ -1038,6 +1046,16 @@ impl Takion {
 
     pub fn enable_dualsense(&self) -> bool {
         self.shared.enable_dualsense
+    }
+
+    /// Extra (plus): lo que pasó con el video en la cola (desde que empezó la sesión).
+    pub fn estadisticas_video(&self) -> EstadisticasVideo {
+        self.shared.contadores_video.leer()
+    }
+
+    /// Extra (plus): paquetes de audio (y vibración) que llegaron.
+    pub fn paquetes_audio(&self) -> u64 {
+        self.shared.paquetes_audio.load(Ordering::Relaxed)
     }
 }
 
@@ -1215,19 +1233,13 @@ struct DataPacketEntry {
     payload_size: usize,
 }
 
-/// Port von `TakionAVPacketEntry`.
-struct AVPacketEntry {
-    packet: AVPacket,
-}
-
 /// Recv-Thread-lokaler Zustand (im C Felder von ChiakiTakion, die nur der
 /// Recv-Thread anfasst — dadurch ohne Locks).
 struct RecvState {
     key_state: KeyState,
     data_queue: ReorderQueue<DataPacketEntry>,
-    video_queue: Option<ReorderQueue<AVPacketEntry>>,
-    video_queue_head_wait_start_us: i64,
-    video_queue_head_wait_seq_num: u64,
+    /// Extra (plus): la cola de video por cuadros (en chiaki-ng, `video_queue`).
+    cola_video: ColaVideo,
     /// Postponed packets solange enable_crypt && gkcrypt_remote == NULL.
     postponed_packets: Vec<Vec<u8>>,
     crypt_available: bool,
@@ -1560,155 +1572,13 @@ fn takion_handle_packet_av(shared: &TakionShared, st: &mut RecvState, base_type:
 
     let is_video = base_type == TakionPacketType::Video as u8;
     if !is_video {
+        shared.paquetes_audio.fetch_add(1, Ordering::Relaxed);
         shared.fire(TakionEvent::Av(Box::new(packet)));
         return;
     }
 
-    // Video-Queue wird erst beim ersten AV-Paket mit passenden Parametern
-    // aufgesetzt (C: video_queue_initialized).
-    if st.video_queue.is_none() {
-        let queue_begin = if packet.unit_index > 0 {
-            packet.packet_index.wrapping_sub(packet.unit_index) as u64
-        } else {
-            packet.packet_index as u64
-        };
-        match ReorderQueue::new(
-            TAKION_AV_VIDEO_REORDER_QUEUE_SIZE_EXP,
-            queue_begin,
-            SeqNumSize::Num16,
-        ) {
-            Ok(mut queue) => {
-                queue.set_drop_strategy(DropStrategy::Begin);
-                queue.set_drop_cb(Some(Box::new(|seq_num, _entry: AVPacketEntry| {
-                    tracing::debug!("Takion dropping AV packet with index {seq_num:#x}");
-                })));
-                st.video_queue = Some(queue);
-                st.video_queue_head_wait_start_us = 0;
-                st.video_queue_head_wait_seq_num = queue_begin;
-            }
-            Err(_) => {
-                // Fallback: dispatch immediately without reordering
-                shared.fire(TakionEvent::Av(Box::new(packet)));
-                return;
-            }
-        }
-    }
-
-    let queue = st.video_queue.as_mut().expect("video queue initialized above");
-    queue.push(packet.packet_index as u64, AVPacketEntry { packet });
-    takion_av_queue_flush_with_timeout(
-        shared,
-        queue,
-        &mut st.video_queue_head_wait_start_us,
-        &mut st.video_queue_head_wait_seq_num,
-    );
-}
-
-/// Port von `takion_av_queue_flush_with_timeout()`.
-///
-/// Pull and dispatch all in-order entries from the given AV queue.
-/// If the head packet is missing, wait up to av_reorder_timeout_us before
-/// skipping it, then retry. This handles WiFi jitter without stalling on
-/// lost packets.
-fn takion_av_queue_flush_with_timeout(
-    shared: &TakionShared,
-    queue: &mut ReorderQueue<AVPacketEntry>,
-    head_wait_start_us: &mut i64,
-    head_wait_seq_num: &mut u64,
-) {
-    let now = now_us() as i64;
-    let mut made_progress = true;
-
-    while made_progress {
-        made_progress = false;
-
-        while let Some((_, entry)) = queue.pull() {
-            made_progress = true;
-            shared.fire(TakionEvent::Av(Box::new(entry.packet)));
-        }
-
-        if made_progress {
-            *head_wait_start_us = 0;
-        }
-
-        if queue.count() == 0 {
-            break;
-        }
-
-        if *head_wait_start_us != 0 && queue.begin() != *head_wait_seq_num {
-            if queue.seq_num_gt(queue.begin(), *head_wait_seq_num) {
-                // The missing head advanced within the same loss burst. Keep the
-                // original timeout budget but track the new missing sequence.
-                *head_wait_seq_num = queue.begin();
-            } else {
-                // A genuinely new gap appeared; start a fresh timeout window.
-                *head_wait_start_us = now;
-                *head_wait_seq_num = queue.begin();
-                break;
-            }
-        }
-
-        // Head slot is missing (packet lost or not yet arrived)
-        if *head_wait_start_us == 0 {
-            *head_wait_start_us = now;
-            *head_wait_seq_num = queue.begin();
-            break;
-        }
-
-        if now - *head_wait_start_us <= shared.av_reorder_timeout_us as i64 {
-            break;
-        }
-
-        // Timeout exceeded: skip directly to the first buffered packet so startup
-        // and burst reordering only pay a single timeout.
-        let mut skipped = 0u64;
-        while skipped < queue.count() {
-            if queue.peek(skipped).is_some() {
-                break;
-            }
-            skipped += 1;
-        }
-        if skipped >= queue.count() {
-            break;
-        }
-
-        tracing::debug!(
-            "Takion AV reorder timeout: skipping {} missing packet(s) before {:#x}",
-            skipped,
-            queue.seq_num_add(queue.begin(), skipped)
-        );
-        queue.skip_head(skipped);
-        *head_wait_start_us = 0;
-        made_progress = true;
-    }
-}
-
-/// Port von `takion_av_queues_flush_with_timeout()`: flusht die AV-Queues mit
-/// Reorder-Timeout — im Port (wie im chiaki-ng-C) nur die Video-Queue, falls
-/// sie initialisiert ist (Audio-Pakete werden sofort dispatcht).
-fn takion_av_queues_flush_with_timeout(shared: &TakionShared, st: &mut RecvState) {
-    if let Some(queue) = st.video_queue.as_mut() {
-        takion_av_queue_flush_with_timeout(
-            shared,
-            queue,
-            &mut st.video_queue_head_wait_start_us,
-            &mut st.video_queue_head_wait_seq_num,
-        );
-    }
-}
-
-/// Port von `takion_av_queues_next_timeout_ms()`.
-fn takion_av_queues_next_timeout_ms(shared: &TakionShared, head_wait_start_us: i64) -> u64 {
-    if head_wait_start_us == 0 {
-        return u64::MAX;
-    }
-
-    let now = now_us() as i64;
-    let remaining_us = shared.av_reorder_timeout_us as i64 - (now - head_wait_start_us);
-    if remaining_us <= 0 {
-        return 0;
-    }
-    ((remaining_us + 999) / 1000) as u64
+    st.cola_video
+        .llega(packet, now_us(), &mut |p| shared.fire(TakionEvent::Av(Box::new(p))));
 }
 
 // ---------------------------------------------------------------------------
@@ -1995,9 +1865,7 @@ fn takion_thread_func(shared: Arc<TakionShared>) {
                 return;
             }
         },
-        video_queue: None,
-        video_queue_head_wait_start_us: 0,
-        video_queue_head_wait_seq_num: 0,
+        cola_video: ColaVideo::new(shared.av_reorder_timeout_us, Arc::clone(&shared.contadores_video)),
         postponed_packets: Vec::new(),
         crypt_available: false,
         disconnect_reason: ChiakiError::Canceled,
@@ -2107,9 +1975,10 @@ fn takion_thread_func(shared: Arc<TakionShared>) {
             }
         }
 
-        let recv_timeout_ms = takion_av_queues_next_timeout_ms(&shared, st.video_queue_head_wait_start_us);
+        let recv_timeout_ms = st.cola_video.proxima_ms(now_us());
         if recv_timeout_ms == 0 {
-            takion_av_queues_flush_with_timeout(&shared, &mut st);
+            st.cola_video
+                .revisar(now_us(), &mut |p| shared.fire(TakionEvent::Av(Box::new(p))));
             continue;
         }
 
@@ -2119,7 +1988,8 @@ fn takion_thread_func(shared: Arc<TakionShared>) {
                 takion_handle_packet(&shared, &mut st, buf[..received_size].to_vec());
             }
             Err(ChiakiError::Timeout) => {
-                takion_av_queues_flush_with_timeout(&shared, &mut st);
+                st.cola_video
+                    .revisar(now_us(), &mut |p| shared.fire(TakionEvent::Av(Box::new(p))));
                 continue;
             }
             Err(e) => {
