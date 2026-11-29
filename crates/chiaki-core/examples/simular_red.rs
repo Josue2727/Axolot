@@ -29,6 +29,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use chiaki_core::estadisticasred::EstadisticasRed;
 use chiaki_core::fec;
 use chiaki_core::takion::{DisableAudioVideo, Takion, TakionConnectInfo, TakionEvent};
 use chiaki_core::video::VideoProfile;
@@ -284,7 +285,12 @@ fn consola(
         let clave = pedir_clave.swap(false, Ordering::Relaxed) || n == 1 || (o.clave > 0 && n % o.clave == 0);
         let factor = if clave { 8.0 } else { 0.6 + 0.8 * azar.uno() };
         let tope = (max_unidades as f64 / (1.0 + o.fec)) as usize * (UNIDAD - 2);
-        let largo = ((promedio * factor) as usize).clamp(64, tope);
+        let mut largo = ((promedio * factor) as usize).clamp(64, tope);
+        // Takion descarta los paquetes de video con menos de 4 bytes de datos (como chiaki):
+        // que la última unidad fuente no quede tan chica.
+        if (1..16).contains(&(largo % (UNIDAD - 2))) {
+            largo += 16;
+        }
         let datos = contenido(n, largo, clave);
         let k = largo.div_ceil(UNIDAD - 2);
         let m = ((k as f64 * o.fec).ceil() as usize).max(1);
@@ -568,6 +574,14 @@ fn main() {
     let (enviados, perdidos) = consola(&o, sock, destino, Arc::clone(&cuadros), &pedir_clave);
     std::thread::sleep(Duration::from_millis(300));
     let duracion = t.elapsed();
+    // La misma línea que la app escribe en su log cada 10 s.
+    let red = EstadisticasRed {
+        video: takion.estadisticas_video(),
+        receptor: receptor.estadisticas(),
+        paquetes_audio: takion.paquetes_audio(),
+        reenvios: takion.reenvios(),
+        perdida_informada: 0.0,
+    };
     takion.close();
     // Takion guarda el callback (y con él al receptor y el canal): soltarlo cierra el canal.
     drop(takion);
@@ -653,6 +667,7 @@ fn main() {
         latencias_perdida.last().copied().unwrap_or(0.0),
         mayor_hueco,
     );
+    println!("log\t{}", red.linea());
     println!(
         "cpu\treceive thread {:.1} ms\t{:.2} us/packet\tcorrupt-frame reports {}\tIDR requests {}",
         cpu / 1000.0,

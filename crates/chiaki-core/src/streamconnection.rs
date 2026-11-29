@@ -47,6 +47,7 @@ use crate::audioreceiver::{AudioReceiver, AudioSink, HapticsSink};
 use crate::congestioncontrol::CongestionControl;
 use crate::controller::ControllerState;
 use crate::error::{ChiakiError, ChiakiResult};
+use crate::estadisticasred::EstadisticasRed;
 use crate::feedbacksender::FeedbackSender;
 use crate::frameprocessor::StreamStats;
 use crate::gkcrypt::{GKCrypt, GKCRYPT_BLOCK_SIZE, GKCRYPT_KEY_BUF_BLOCKS_DEFAULT, HANDSHAKE_KEY_SIZE};
@@ -67,6 +68,8 @@ pub const STREAM_CONNECTION_PORT: u16 = 9296;
 pub const EXPECT_TIMEOUT_MS: u64 = 5000;
 /// C: `#define HEARTBEAT_INTERVAL_MS 1000`
 pub const HEARTBEAT_INTERVAL_MS: u64 = 1000;
+/// Extra (plus): cada cuántos latidos van las estadísticas de red al log (10 s).
+const LATIDOS_POR_ESTADISTICA: u32 = 10;
 
 /// Port von `ChiakiDualSenseEffectIntensity` (streamconnection.h).
 /// Die Werte kommen 1:1 aus dem Pad-Info-Paket der Console ("must not change").
@@ -485,7 +488,11 @@ impl StreamConnection {
         self.shared.ctx.send_event(SessionEvent::Connected);
 
         // --- IDLE: Heartbeats bis should_stop / remote_disconnected ---
+        // Extra (plus): con cada latido, cada 10 s, las estadísticas de red al log.
         let mut idle_err: ChiakiResult<()> = Ok(());
+        let inicio = Instant::now();
+        let mut antes = EstadisticasRed::default();
+        let mut latidos = 0u32;
         loop {
             match state_cond_timedwait(&self.shared, HEARTBEAT_INTERVAL_MS) {
                 Err(ChiakiError::Timeout) => {
@@ -493,6 +500,17 @@ impl StreamConnection {
                         tracing::error!("StreamConnection failed to send heartbeat");
                     } else {
                         tracing::trace!("StreamConnection sent heartbeat");
+                    }
+                    latidos += 1;
+                    if latidos.is_multiple_of(LATIDOS_POR_ESTADISTICA) {
+                        if let Some(ahora) = self.estadisticas_red() {
+                            tracing::info!(
+                                "Network (last {} s): {}",
+                                LATIDOS_POR_ESTADISTICA as u64 * HEARTBEAT_INTERVAL_MS / 1000,
+                                ahora.desde(&antes).linea()
+                            );
+                            antes = ahora;
+                        }
                     }
                 }
                 Err(e) => {
@@ -504,6 +522,14 @@ impl StreamConnection {
             }
         }
 
+        if let Some(total) = self.estadisticas_red() {
+            tracing::info!(
+                "Network summary for this session ({:.1} min): {}",
+                inicio.elapsed().as_secs_f64() / 60.0,
+                total.linea()
+            );
+        }
+
         // --- Feedback Sender stoppen (C: feedback_sender_fini) ---
         {
             let mut feedback = lock(&self.shared.feedback);
@@ -512,6 +538,24 @@ impl StreamConnection {
         }
 
         self.finish_disconnect(idle_err)
+    }
+
+    /// Extra (plus): los contadores de red de la sesión (Takion, la cola de video y el
+    /// receptor). `None` antes de conectar.
+    pub fn estadisticas_red(&self) -> Option<EstadisticasRed> {
+        let takion = lock(&self.takion).clone()?;
+        let receptor = lock(&self.shared.video_receiver).clone();
+        let perdida = lock(&self.congestion_control)
+            .as_ref()
+            .map(|cc| cc.packet_loss())
+            .unwrap_or(0.0);
+        Some(EstadisticasRed {
+            video: takion.estadisticas_video(),
+            receptor: receptor.map(|r| r.estadisticas()).unwrap_or_default(),
+            paquetes_audio: takion.paquetes_audio(),
+            reenvios: takion.reenvios(),
+            perdida_informada: perdida,
+        })
     }
 
     /// C: `disconnect:`-Label — early buf freigeben, Disconnect senden und
