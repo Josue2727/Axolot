@@ -1,0 +1,51 @@
+# Axolot — አማርኛ (am). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "ይቅር"
+ok = "እሺ"
+select = "ይምረጡ"
+
+[common.status]
+ready = "ዝግጁ"
+standby = "የእረፍት ሁነታ"
+offline = "ከመስመር ውጭ"
+unregistered = "አልተመዘገበም"
+
+[nav]
+home = "መነሻ"
+consoles = "ኮንሶሎች"
+settings = "ቅንብሮች"
+about = "ስለ"
+
+[theme]
+vice = "Vice (ጀምበር ስትጠልቅ)"
+azulejo = "Azulejo (ሰማያዊ)"
+xochimilco = "Xochimilco (ጄድ)"
+neon = "ኒዮን (ወይን ጠጅ)"
+grafito = "ግራፋይት (ብርቱካናማ)"
+azul_clasico = "ክላሲክ ሰማያዊ"
+verde_consola = "የኮንሶል አረንጓዴ"
+rojo_portatil = "የእጅ ኮንሶል ቀይ"
+retro = "ሬትሮ 8-ቢት"
+ciudad = "ከተማ በምሽት"
+nordico = "የሰሜን ግዛት"
+espartano = "ስፓርታን"
+velocidad = "ፍጥነት"
+dorado = "ወርቃማ ምድር"
+espiritu = "የጫካ መንፈስ"
+
+[app]
+tagline = "የPS Remote Play ደንበኛ"
+play_anywhere = "በየትኛውም ቦታ ይጫወቱ"
+connection_ended = "ግንኙነቱ አብቅቷል"
+pin_required = "PIN ያስፈልጋል"
+
+[startup]
+capture_failed = "ካፕቸር ካርዱን መክፈት አልተቻለም: {error}"
+capture_unsupported = "የካፕቸር ካርድ መመልከቻው በLinux ላይ ገና አይገኝም።"
+settings_open_failed = "settings.iniን መክፈት አልተቻለም: {error}"
+settings_save_failed = "settings.iniን ማስቀመጥ አልተቻለም: {error}"
+pswrap_imported = "ከPS-WRAP የመጡ:\n\n• ኮንሶሎች: {consoles}\n• ቅንብሮች: {settings}\n• የPSN ክፍለ ጊዜ: {psn}"
+none = "ምንም"
+yes = "አዎ"
+no = "አይ"

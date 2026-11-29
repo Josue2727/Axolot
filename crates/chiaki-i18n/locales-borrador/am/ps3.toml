@@ -1,0 +1,15 @@
+# Axolot — አማርኛ (am). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "በካፕቸር ካርድ በኩል፣ በኮምፖነንት ወይም በAV ኬብል"
+paso_conexion = "ግንኙነት"
+conexion_titulo = "PS3ዎን ከካፕቸር ካርዱ ጋር ያገናኙ"
+paso1 = "የኮምፖነንት ኬብል (አረንጓዴ፣ ሰማያዊ እና ቀይ) ወይም የAV ኬብል (ቢጫ) ይጠቀሙ። ያ ግብዓት ያለው ካፕቸር ካርድ ያስፈልግዎታል።"
+paso2 = "ድምፅ በነጩ እና በቀዩ ተሰኪዎች ያልፋል: ከካፕቸር ካርዱ የድምፅ ግብዓት ጋር ያገናኟቸው።"
+paso3 = "የHDMI ኬብሉን ከPS3 ይንቀሉ። ተሰክቶ ከቀረ ኮንሶሉ በሌሎቹ ኬብሎች ምስል ላይልክ ይችላል።"
+paso4 = "በPS3 ላይ ወደ Settings › Display Settings › Video Output Settings ይሂዱ፣ «Component / D-Terminal»ን ይምረጡ እና 720p እና 1080iን ምልክት ያድርጉ (በAV ኬብል «Composite / S Video»ን ይምረጡ)።"
+calidad = "በኮምፖነንት 720p ወይም 1080i ያገኛሉ፤ በAV ኬብል ደግሞ መደበኛ ጥራት።"
+hdmi_titulo = "HDMIስ?"
+hdmi = "በHDMI በኩል PS3 ምስሉን ሁልጊዜ በHDCP ይጠብቃል፣ ስለዚህ ካፕቸር ካርዶች ሊያሳዩት አይችሉም። በኮምፖነንት ወይም በAV ግን ያለዚያ ጥበቃ ይደርሳል።"
+sin_imagen = "ውጽዓቱን ከቀየሩ በኋላ ምስል የለም? PS3ን ያጥፉ፣ ከዚያ የኃይል አዝራሩን ለአምስት ሰከንድ ያህል ተጭነው ያብሩት: ወደ መደበኛው ጥራት ይመለሳል።"
+linea = "በካፕቸር ካርድ በኩል፣ ከቅንጥቦች እና ከቀጥታ ስርጭት ጋር"

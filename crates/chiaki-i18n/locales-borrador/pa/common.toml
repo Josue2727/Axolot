@@ -1,0 +1,51 @@
+# Axolot — ਪੰਜਾਬੀ (pa). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "ਰੱਦ ਕਰੋ"
+ok = "ਠੀਕ ਹੈ"
+select = "ਚੁਣੋ"
+
+[common.status]
+ready = "ਤਿਆਰ"
+standby = "ਰੈਸਟ ਮੋਡ"
+offline = "ਔਫਲਾਈਨ"
+unregistered = "ਰਜਿਸਟਰ ਨਹੀਂ"
+
+[nav]
+home = "ਹੋਮ"
+consoles = "ਕੰਸੋਲ"
+settings = "ਸੈਟਿੰਗਾਂ"
+about = "ਬਾਰੇ"
+
+[theme]
+vice = "Vice (ਸੂਰਜ ਡੁੱਬਣਾ)"
+azulejo = "Azulejo (ਨੀਲਾ)"
+xochimilco = "Xochimilco (ਜੇਡ)"
+neon = "ਨਿਓਨ (ਜਾਮਣੀ)"
+grafito = "ਗ੍ਰੇਫਾਈਟ (ਸੰਤਰੀ)"
+azul_clasico = "ਕਲਾਸਿਕ ਨੀਲਾ"
+verde_consola = "ਕੰਸੋਲ ਹਰਾ"
+rojo_portatil = "ਹੈਂਡਹੈਲਡ ਲਾਲ"
+retro = "ਰੈਟਰੋ 8-ਬਿੱਟ"
+ciudad = "ਰਾਤ ਨੂੰ ਸ਼ਹਿਰ"
+nordico = "ਨੌਰਡਿਕ ਰਾਜ"
+espartano = "ਸਪਾਰਟਨ"
+velocidad = "ਰਫ਼ਤਾਰ"
+dorado = "ਸੁਨਹਿਰੀ ਧਰਤੀ"
+espiritu = "ਜੰਗਲ ਦੀ ਆਤਮਾ"
+
+[app]
+tagline = "PS Remote Play ਕਲਾਇੰਟ"
+play_anywhere = "ਕਿਤੇ ਵੀ ਖੇਡੋ"
+connection_ended = "ਕਨੈਕਸ਼ਨ ਖ਼ਤਮ ਹੋਇਆ"
+pin_required = "PIN ਚਾਹੀਦਾ ਹੈ"
+
+[startup]
+capture_failed = "ਕੈਪਚਰ ਕਾਰਡ ਖੋਲ੍ਹਿਆ ਨਹੀਂ ਜਾ ਸਕਿਆ: {error}"
+capture_unsupported = "ਕੈਪਚਰ ਕਾਰਡ ਵਿਊਅਰ ਅਜੇ Linux ਤੇ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।"
+settings_open_failed = "settings.ini ਖੋਲ੍ਹੀ ਨਹੀਂ ਜਾ ਸਕੀ: {error}"
+settings_save_failed = "settings.ini ਸੇਵ ਨਹੀਂ ਹੋ ਸਕੀ: {error}"
+pswrap_imported = "PS-WRAP ਤੋਂ ਇੰਪੋਰਟ ਕੀਤਾ:\n\n• ਕੰਸੋਲ: {consoles}\n• ਸੈਟਿੰਗਾਂ: {settings}\n• PSN ਸੈਸ਼ਨ: {psn}"
+none = "ਕੋਈ ਨਹੀਂ"
+yes = "ਹਾਂ"
+no = "ਨਹੀਂ"

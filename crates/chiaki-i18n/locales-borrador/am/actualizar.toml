@@ -1,0 +1,41 @@
+# Axolot — አማርኛ (am). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "ስሪት {version} ይገኛል"
+hay_actualizar = "አሁን ያዘምኑ"
+hay_permiso = "ያዘምኑ (የአስተዳዳሪ ፈቃድ ይጠይቃል)"
+hay_ver = "አዲሱን ይመልከቱ"
+bajando = "ስሪት {version} እየወረደ ነው"
+instalando = "ስሪት {version} እየተጫነ ነው"
+instalando_desc = "እስከዚያው Axolotን መጠቀም መቀጠል ይችላሉ።"
+lista = "ስሪት {version} ተጭኗል"
+reiniciar = "ለመጠቀም እንደገና ያስጀምሩ"
+fallo = "ማዘመን አልተቻለም"
+reintentar = "እንደገና ይሞክሩ"
+toast_hay_desc = "በግራ የጎን አሞሌ ውስጥ፣ ከመገለጫዎ በላይ ነው።"
+toast_al_dia = "የቅርብ ጊዜውን ስሪት እየተጠቀሙ ነው"
+toast_al_dia_desc = "Axolot {version}።"
+toast_no_se_pudo = "ዝማኔዎችን መፈተሽ አልተቻለም"
+toast_no_se_pudo_desc = "የበይነመረብ ግንኙነትዎን ይፈትሹ እና እንደገና ይሞክሩ።"
+toast_sola = "ወደ ስሪት {version} በማዘመን ላይ"
+toast_sola_desc = "ሲጨርስ Axolot በራሱ እንደገና ይጀምራል።"
+toast_lista = "Axolot {version} ተጭኗል"
+toast_lista_desc = "ለመጠቀም Axolotን እንደገና ያስጀምሩ። ቅንብሮችዎ፣ መገለጫዎችዎ እና ኮንሶሎችዎ እንዳሉ ይቆያሉ።"
+toast_huella_desc = "የወረደው ፋይል ከታተመው ጋር አይዛመድም፣ ስለዚህ ምንም አልተጫነም።"
+toast_fallo_desc = "ምንም አልተጫነም። እንደገና ይሞክሩ፣ ወይም ከልቀቱ ገጽ ያውርዱት።"
+toast_admin = "ጫኚው ተከፍቷል"
+toast_admin_desc = "Axolot ለሁሉም ተጠቃሚዎች ተጭኗል፣ ስለዚህ Windows ፈቃድ ይጠይቅዎታል።"
+toast_reiniciar_fallo = "Axolotን እንደገና ማስጀመር አልተቻለም"
+toast_reiniciar_fallo_desc = "አዲሱን ስሪት ለመጠቀም ዘግተው እንደገና ይክፈቱት።"
+
+[settings.system]
+section_updates = "ዝማኔዎች"
+auto_update = "ሲከፈት በራስ-ሰር ማዘመን"
+auto_update_desc = "Axolot ሲከፈት እና አዲስ ስሪት ሲኖር ይወርዳል፣ ከታተመው ፋይል ጋር ይመሳከራል እና በራሱ ይጫናል፤ ከዚያ Axolot እንደገና ይጀምራል (እየተጫወቱ ካልሆነ በስተቀር)። ለሁሉም ተጠቃሚዎች ወይም በተንቀሳቃሽ አቃፊ ውስጥ ከተጫነ ግን ያሳውቅዎታል ብቻ።"
+check_update = "ዝማኔዎችን መፈተሽ"
+check_update_desc = "ስሪት {version} አለዎት።"
+check_now = "አሁን ይፈትሹ"
+
+[setup]
+auto_update = "Axolot ሲከፈት በራስ-ሰር ማዘመን"
+auto_update_note = "አዲስ ስሪት ሲኖር በራሱ ይወርዳል፣ ይፈተሻል እና ይጫናል። ይህን በቅንብሮች ውስጥ መቀየር ይችላሉ።"

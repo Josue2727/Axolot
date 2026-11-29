@@ -1,0 +1,14 @@
+# Axolot — Hausa (ha). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Wace na'urar wasa ce ke shiga katin ɗaukar bidiyo?"
+porque = "Ta haka za ta bayyana da sunanta a Gida da Na'urorin wasa, kuma mai kallo zai ba ku shawarwarin da suka dace (HDCP, kebul). PS3 ce? Ku koma ku zaɓi “PS3”."
+ps5 = "Ta HDMI. Dole a kashe HDCP a saitunanta: za mu nuna muku yadda"
+ps4 = "Ta HDMI. Dole a kashe HDCP a saitunanta: za mu nuna muku yadda"
+xbox = "One ko Series, ta HDMI"
+switch = "A cikin dock ɗinta, ta HDMI"
+otra = "Wata na'urar wasa"
+otra_desc = "Tsohuwar na'ura, PC ko duk wani abu da ya isa katin ɗaukar bidiyo"
+ajuste = "Na'urar wasa da aka haɗa"
+ajuste_desc = "Wadda ke shigowa ta katin ɗaukar bidiyo da ake amfani da shi. Mai kallo yana amfani da ita don shawarwarinsa (HDCP, kebul), babban fayil na hotunan allo da Discord."
+sin_elegir = "Ba a zaɓa ba"

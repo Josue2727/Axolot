@@ -1,0 +1,14 @@
+# Axolot — አማርኛ (am). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "ወደ ካፕቸር ካርዱ የሚገባው የትኛው ኮንሶል ነው?"
+porque = "በዚህ መንገድ በመነሻ እና በኮንሶሎች ውስጥ በስሙ ይታያል፣ መመልከቻውም ትክክለኛ ምክሮችን ይሰጥዎታል (HDCP፣ ኬብሎች)። PS3 ነው? ይመለሱ እና «PS3»ን ይምረጡ።"
+ps5 = "በHDMI። HDCP በቅንብሮቹ ውስጥ መጥፋት አለበት: እንዴት እንደሆነ እናሳይዎታለን"
+ps4 = "በHDMI። HDCP በቅንብሮቹ ውስጥ መጥፋት አለበት: እንዴት እንደሆነ እናሳይዎታለን"
+xbox = "One ወይም Series፣ በHDMI"
+switch = "በዶኩ ውስጥ፣ በHDMI"
+otra = "ሌላ ኮንሶል"
+otra_desc = "የድሮ ኮንሶል፣ PC ወይም ወደ ካፕቸር ካርዱ የሚደርስ ሌላ ማንኛውም ነገር"
+ajuste = "የተገናኘው ኮንሶል"
+ajuste_desc = "በሥራ ላይ ባለው ካፕቸር ካርድ በኩል የሚመጣው። መመልከቻው ለምክሮቹ (HDCP፣ ኬብሎች)፣ ለስክሪንሾት አቃፊው እና ለDiscord ይጠቀምበታል።"
+sin_elegir = "አልተመረጠም"

@@ -1,0 +1,22 @@
+# Axolot — Hausa (ha). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Bayani da farawa"
+subtitle = "Duk abin da kuke buƙata don yawonku na farko"
+welcome_title = "Maraba da yanayin mai ɗaukuwa"
+welcome_desc = "Axolot yana ajiye komai (saituna, na'urorin wasa da aka yi wa rajista, log) a babban fayil guda: kusa da manhajar a yanayin mai ɗaukuwa, idan ba haka ba a babban fayil ɗin mai amfani naku."
+mode = "Yanayi"
+portable = "Mai ɗaukuwa"
+user_dir = "Babban fayil na mai amfani"
+data_folder = "Babban fayil na bayanai"
+psn_title = "Haɗa PSN"
+psn_desc = "Shiga da asusun PSN ɗinku don amfani da Remote Play ta intanet (yana kuma samo ID na asusun PSN don rajista)."
+psn_button = "Fara shiga PSN"
+regist_desc = "Kunna Remote Play a na'urar wasa, nuna PIN mai lambobi 8 kuma ku bi jagoran. Shi ke nan."
+get_started = "Fara"
+about = "Game da"
+version = "Siga"
+log_dir = "Babban fayil na log"
+credits = "Windows kawai · Axolot reshe ne na chiaki-rust, sigar Rust ta chiaki-ng · AGPL-3.0 tare da keɓancewar OpenSSL"
+credits_linux = "Linux · Axolot reshe ne na chiaki-rust, sigar Rust ta chiaki-ng · AGPL-3.0 tare da keɓancewar OpenSSL"
+free_notice = "Kyauta ne kuma buɗaɗɗen tushe. Ku sauke shi daga shafinsa na hukuma kawai ({url}); idan kun biya kuɗi, an yaudare ku."

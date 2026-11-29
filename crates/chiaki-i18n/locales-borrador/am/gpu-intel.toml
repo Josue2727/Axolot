@@ -1,0 +1,17 @@
+# Axolot — አማርኛ (am). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "የIntel ሱፐር ሪዞሉሽን"
+intel_vsr_desc = "መስኮቱ ከዥረቱ ሲበልጥ የIntel ሾፌሩ ዝም ብሎ ከመለጠጥ ይልቅ በሱፐር ሪዞሉሽኑ ያሰፋዋል። በተቀናጀ ግራፊክስ ላይ እስከ 960×540 ድረስ ባለ ቪዲዮ ብቻ ይሠራል: በቅንብሮች › ዥረት ውስጥ 540p ወይም 360p ይምረጡ (ቀርፋፋ Wi-Fi ሲኖር ይጠቅማል)። በእያንዳንዱ ፍሬም ከ0.2 ms ያነሰ ይወስዳል። Intel Arc ወይም Intel Xe የተቀናጀ ግራፊክስ ያስፈልገዋል፤ ከሚቀጥለው ዥረት ጀምሮ ይሠራል"
+intel_status_ready = "ሁኔታ: ዝግጁ፤ በዚህ ግራፊክስ ካርድ ላይ እስከ {tam} ድረስ ባለ ቪዲዮ ይሠራል።"
+intel_status_nada = "ሁኔታ: የIntel ሾፌሩ ሱፐር ሪዞሉሽንን ይቀበላል፣ ግን በየትኛውም የቪዲዮ መጠን (1080p፣ 720p፣ 540p ወይም 360p) ምስሉን አልቀየረም።"
+intel_status_no_intel = "ሁኔታ: Axolot {gpu}ን ይጠቀማል፣ እሱም Intel አይደለም፣ ስለዚህ የIntel ሱፐር ሪዞሉሽን አይገኝም።"
+
+[stream.menu]
+intel_vsr = "የIntel ሱፐር ሪዞሉሽን"
+intel_vsr_on = "የIntel ሱፐር ሪዞሉሽን በርቷል: እስከ {tam} ያለውን ቪዲዮ የIntel ሾፌሩ ወደ መስኮቱ መጠን ያሰፋዋል። ለማጥፋት F7"
+intel_vsr_off = "የIntel ሱፐር ሪዞሉሽን ጠፍቷል (F7)"
+intel_no_disponible = "በዚህ ግራፊክስ ካርድ ላይ የIntel ሱፐር ሪዞሉሽን አይገኝም"
+
+[capture.rtx]
+intel_hasta = "እስከ {tam} ብቻ"

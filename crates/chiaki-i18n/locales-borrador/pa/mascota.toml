@@ -1,0 +1,12 @@
+# Axolot — ਪੰਜਾਬੀ (pa). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[mascot]
+color = "ਐਕਸੋਲੋਟਲ ਦਾ ਰੰਗ"
+color_desc = "AXOLOT ਦੇ ਕੋਲ, ਹੋਮ ਵਿੱਚ ਅਤੇ ਸਵਾਗਤ ਵਿੱਚ ਦਿਸਣ ਵਾਲਾ ਮੈਸਕਟ। “ਥੀਮ ਵਾਂਗ” ਹਰ ਥੀਮ ਨਾਲ ਇਸਦਾ ਰੰਗ ਬਦਲ ਦਿੰਦਾ ਹੈ"
+by_theme = "ਥੀਮ ਵਾਂਗ"
+pink = "ਗੁਲਾਬੀ"
+blue = "ਨੀਲਾ"
+jade = "ਜੇਡ"
+lavender = "ਲੈਵੈਂਡਰ"
+golden = "ਸੁਨਹਿਰੀ"
+white = "ਚਿੱਟਾ"

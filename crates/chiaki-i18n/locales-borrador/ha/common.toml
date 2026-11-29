@@ -1,0 +1,51 @@
+# Axolot — Hausa (ha). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Soke"
+ok = "To"
+select = "Zaɓi"
+
+[common.status]
+ready = "A shirye"
+standby = "Yanayin hutu"
+offline = "Ba a kan layi ba"
+unregistered = "Ba a yi rajista ba"
+
+[nav]
+home = "Gida"
+consoles = "Na'urorin wasa"
+settings = "Saituna"
+about = "Game da"
+
+[theme]
+vice = "Vice (faɗuwar rana)"
+azulejo = "Azulejo (shuɗi)"
+xochimilco = "Xochimilco (koren jad)"
+neon = "Neon (shunayya)"
+grafito = "Graphite (ruwan lemu)"
+azul_clasico = "Shuɗi na gargajiya"
+verde_consola = "Koren na'urar wasa"
+rojo_portatil = "Jan na'urar hannu"
+retro = "Retro 8-bit"
+ciudad = "Birni da dare"
+nordico = "Masarautar arewa"
+espartano = "Spartan"
+velocidad = "Sauri"
+dorado = "Ƙasashen zinariya"
+espiritu = "Ruhin daji"
+
+[app]
+tagline = "Manhajar PS Remote Play"
+play_anywhere = "Yi wasa a ko'ina"
+connection_ended = "Haɗin ya ƙare"
+pin_required = "Ana buƙatar PIN"
+
+[startup]
+capture_failed = "Ba a iya buɗe katin ɗaukar bidiyo ba: {error}"
+capture_unsupported = "Mai kallon katin ɗaukar bidiyo bai samu a Linux ba tukuna."
+settings_open_failed = "Ba a iya buɗe settings.ini ba: {error}"
+settings_save_failed = "Ba a iya ajiye settings.ini ba: {error}"
+pswrap_imported = "An shigo da su daga PS-WRAP:\n\n• Na'urorin wasa: {consoles}\n• Saituna: {settings}\n• Zaman PSN: {psn}"
+none = "babu"
+yes = "i"
+no = "a'a"

@@ -1,0 +1,15 @@
+# Axolot — Hausa (ha). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Ta katin ɗaukar bidiyo, da kebul na component ko AV"
+paso_conexion = "Haɗi"
+conexion_titulo = "Haɗa PS3 ɗinku da katin ɗaukar bidiyo"
+paso1 = "Yi amfani da kebul na component (kore, shuɗi da ja) ko kebul na AV (rawaya). Kuna buƙatar katin ɗaukar bidiyo mai wannan mashigar."
+paso2 = "Sauti yana wucewa ta fulogin fari da ja: ku haɗa su da mashigar sauti ta katin ɗaukar bidiyo."
+paso3 = "Cire kebul na HDMI daga PS3. Idan ya kasance a haɗe, mai yiwuwa na'urar ba za ta aika hoto ta sauran kebul ba."
+paso4 = "A PS3, je zuwa Settings › Display Settings › Video Output Settings, zaɓi “Component / D-Terminal” kuma ku yi alama a 720p da 1080i (da kebul na AV, zaɓi “Composite / S Video”)."
+calidad = "Ta component za ku sami 720p ko 1080i; ta kebul na AV, ingancin al'ada."
+hdmi_titulo = "To, HDMI fa?"
+hdmi = "Ta HDMI, PS3 kullum tana kare hoton da HDCP, don haka katunan ɗaukar bidiyo ba za su iya nuna shi ba. Ta component ko AV yana zuwa ba tare da wannan kariyar ba."
+sin_imagen = "Babu hoto bayan canza fitarwa? Kashe PS3, sannan ku kunna ta ta hanyar riƙe maɓallin wuta na kusan daƙiƙa biyar: za ta koma ga ƙudurin al'ada."
+linea = "Ta katin ɗaukar bidiyo, da gajerun bidiyo da watsa kai tsaye"
