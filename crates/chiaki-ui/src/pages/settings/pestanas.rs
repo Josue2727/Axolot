@@ -908,13 +908,13 @@ fn cuentas(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Vec<Section> {
         ps.into_any_element(),
     ));
 
-    // Microsoft (Xbox), en pruebas. La cuenta es la misma para todos los perfiles.
+    // Microsoft (Xbox). La cuenta es la misma para todos los perfiles.
     let xbox = crate::pages::settings::xbox::conectado();
     let mut ms = tarjeta_cuenta().child(cabecera(
         "Microsoft (Xbox)",
         t!("ajustes.xbox_para"),
         xbox,
-        true,
+        false,
     ));
     if xbox {
         let gamertag = if streamer {

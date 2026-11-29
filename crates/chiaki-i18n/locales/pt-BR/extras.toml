@@ -252,8 +252,8 @@ remote_keyboard_desc = "Jogue com o teclado no visualizador da placa de captura,
 capture_opening = "Abrindo o visualizador da placa de captura…"
 capture_open_failed = "Não foi possível abrir o visualizador da placa de captura"
 
-section_xbox = "Jogo remoto do Xbox (em testes)"
-xbox_intro = "Em testes: entre com sua conta Microsoft e jogue no seu Xbox pela mesma rede, com vídeo, áudio e o seu controle. Usa a mesma API não oficial do Greenlight, que a Microsoft pode mudar a qualquer momento."
+section_xbox = "Jogo remoto do Xbox"
+xbox_intro = "Entre com sua conta Microsoft e jogue no seu Xbox pela mesma rede, com vídeo, áudio, o seu controle e microfone. Usa a mesma API não oficial do Greenlight, que a Microsoft pode mudar a qualquer momento."
 xbox_login = "Entrar com a Microsoft"
 xbox_login_desc = "Abre microsoft.com/link com o código já preenchido. Sua senha nunca passa pelo Axolot, e a sessão fica salva criptografada só para o seu usuário do Windows"
 xbox_login_button = "Entrar"

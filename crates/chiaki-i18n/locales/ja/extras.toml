@@ -252,8 +252,8 @@ remote_keyboard_desc = "キャプチャーボードビューアーで、リモ�
 capture_opening = "キャプチャーボードビューアーを開いています…"
 capture_open_failed = "キャプチャーボードビューアーを開けませんでした"
 
-section_xbox = "Xboxリモートプレイ（テスト中）"
-xbox_intro = "テスト中：Microsoftアカウントでサインインし、同じネットワーク上のXboxを映像・音声・コントローラーでプレイできます。Greenlightと同じ非公式APIを使っているため、Microsoftがいつでも変更する可能性があります。"
+section_xbox = "Xboxリモートプレイ"
+xbox_intro = "Microsoftアカウントでサインインし、同じネットワーク上のXboxを映像・音声・コントローラー・マイクでプレイできます。Greenlightと同じ非公式APIを使っているため、Microsoftがいつでも変更する可能性があります。"
 xbox_login = "Microsoftでサインイン"
 xbox_login_desc = "コードを入力済みの状態でmicrosoft.com/linkを開きます。パスワードがAxolotを経由することはなく、セッションはお使いのWindowsユーザー専用に暗号化して保存されます"
 xbox_login_button = "サインイン"

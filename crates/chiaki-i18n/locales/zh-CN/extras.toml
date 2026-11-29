@@ -252,8 +252,8 @@ remote_keyboard_desc = "在采集卡查看器中用键盘游玩，按键与远�
 capture_opening = "正在打开采集卡查看器…"
 capture_open_failed = "无法打开采集卡查看器"
 
-section_xbox = "Xbox 远程游玩（测试中）"
-xbox_intro = "测试中：用 Microsoft 账户登录，即可在同一网络中用画面、声音和手柄游玩你的 Xbox。它使用与 Greenlight 相同的非官方 API，Microsoft 随时可能更改。"
+section_xbox = "Xbox 远程游玩"
+xbox_intro = "用 Microsoft 账户登录，即可在同一网络中用画面、声音、手柄和麦克风游玩你的 Xbox。它使用与 Greenlight 相同的非官方 API，Microsoft 随时可能更改。"
 xbox_login = "使用 Microsoft 账户登录"
 xbox_login_desc = "打开已填好代码的 microsoft.com/link。你的密码不会经过 Axolot，会话会加密保存，仅限你的 Windows 用户使用"
 xbox_login_button = "登录"
