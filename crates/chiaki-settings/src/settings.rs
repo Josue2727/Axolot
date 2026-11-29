@@ -1428,7 +1428,16 @@ impl Settings {
     acc_bool!(plus_teclado_remoto, set_plus_teclado_remoto, "plus/teclado_remoto", false);
     acc_bool!(plus_rendimiento, set_plus_rendimiento, "plus/rendimiento", true);
     acc_bool!(plus_tearing, set_plus_tearing, "plus/tearing", true);
-    acc_bool!(plus_reacciones, set_plus_reacciones, "plus/reacciones", true);
+    // Momentos automáticos (clip al reírte o gritar): apagados hasta que el usuario los pida
+    // (la bienvenida lo pregunta). Qué cuenta: "todo", "risas" o "gritos"; sensibilidad:
+    // "baja", "media" o "alta" (vacío = "todo" / "media").
+    acc_bool!(plus_reacciones, set_plus_reacciones, "plus/reacciones", false);
+    acc_string!(plus_reacciones_que, set_plus_reacciones_que, "plus/reacciones_que");
+    acc_string!(
+        plus_reacciones_sensibilidad,
+        set_plus_reacciones_sensibilidad,
+        "plus/reacciones_sensibilidad"
+    );
     acc_bool!(plus_subtitulos, set_plus_subtitulos, "plus/subtitulos", true);
     acc_string!(plus_subtitulos_idioma, set_plus_subtitulos_idioma, "plus/subtitulos_idioma");
     // Extra: whisper en la GPU o en el procesador ("auto", "gpu" o "cpu"; vacío = "auto").
@@ -1437,7 +1446,6 @@ impl Settings {
     acc_bool!(plus_momentos_auto, set_plus_momentos_auto, "plus/momentos_auto", false);
     acc_int!(plus_retencion_dias, set_plus_retencion_dias, "plus/retencion_dias", 0);
     acc_int!(plus_partida_calidad, set_plus_partida_calidad, "plus/partida_calidad", 20);
-    acc_float!(plus_reacciones_margen, set_plus_reacciones_margen, "plus/reacciones_margen", 18.0);
 
     // -- Extra: opciones nuevas de Inicio, visor, controles y clips -----------
     // Al abrir Axolot: "" o "inicio" = Inicio, "capturadora" = el visor, "ultima" = conectar

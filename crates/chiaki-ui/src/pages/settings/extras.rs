@@ -9,7 +9,7 @@ use chiaki_i18n::t;
 use crate::app::AppShell;
 use crate::components::SelectOption;
 
-use super::{action_row, select_row, slider_row, text_row, toggle_row, Section};
+use super::{action_row, info_row, select_row, slider_row, text_row, toggle_row, Section};
 
 pub(crate) fn sections(
     shell: &mut AppShell,
@@ -32,7 +32,8 @@ pub(crate) fn sections(
     let rendimiento = s.plus_rendimiento();
     let tearing = s.plus_tearing();
     let reacciones = s.plus_reacciones();
-    let margen = s.plus_reacciones_margen();
+    let reacciones_que = s.plus_reacciones_que();
+    let reacciones_sens = s.plus_reacciones_sensibilidad();
     let subtitulos = s.plus_subtitulos();
     let idioma = chiaki_plus::grabacion::idioma_de(&s.plus_subtitulos_idioma());
     let resumen = s.plus_resumen();
@@ -388,19 +389,71 @@ pub(crate) fn sections(
         config.clips,
         reacciones,
     ));
-    grabacion.push(slider_row(
-        "plus-reacciones-margen",
-        t!("settings.extras.reactions_margin"),
-        Some(t!("settings.extras.reactions_margin_desc")),
-        "sensibilidad reaccion reacción margen db sensitivity reaction margin",
-        config.clips && reacciones,
-        margen,
-        10.0,
-        30.0,
-        1.0,
-        format!("{margen:.0} dB"),
-        |v, s| s.set_plus_reacciones_margen(v.round()),
-    ));
+    {
+        use chiaki_plus::reacciones::juez::{Que, Sensibilidad};
+        let que = [
+            t!("settings.extras.reactions_what_all"),
+            t!("settings.extras.reactions_what_laughs"),
+            t!("settings.extras.reactions_what_shouts"),
+        ];
+        let actual = Que::IDS[Que::IDS
+            .iter()
+            .position(|&i| Que::desde(i) == Que::desde(&reacciones_que))
+            .unwrap_or(0)];
+        grabacion.push(select_row(
+            "plus-reacciones-que",
+            t!("settings.extras.reactions_what"),
+            None,
+            "reaccion reacción risa grito risas gritos que cuenta laugh shout what counts reaction",
+            config.clips && reacciones,
+            Que::IDS
+                .iter()
+                .zip(que)
+                .map(|(&id, nombre)| SelectOption::new(id, nombre))
+                .collect(),
+            actual,
+            |v, s| s.set_plus_reacciones_que(v.to_owned()),
+        ));
+        let niveles = [
+            t!("settings.extras.reactions_low"),
+            t!("settings.extras.reactions_medium"),
+            t!("settings.extras.reactions_high"),
+        ];
+        let actual = Sensibilidad::IDS[Sensibilidad::IDS
+            .iter()
+            .position(|&i| Sensibilidad::desde(i) == Sensibilidad::desde(&reacciones_sens))
+            .unwrap_or(1)];
+        grabacion.push(select_row(
+            "plus-reacciones-sensibilidad",
+            t!("settings.extras.reactions_sensitivity"),
+            Some(t!("settings.extras.reactions_sensitivity_desc")),
+            "sensibilidad reaccion reacción baja media alta sensitivity reaction low medium high",
+            config.clips && reacciones,
+            Sensibilidad::IDS
+                .iter()
+                .zip(niveles)
+                .map(|(&id, nombre)| SelectOption::new(id, nombre))
+                .collect(),
+            actual,
+            |v, s| s.set_plus_reacciones_sensibilidad(v.to_owned()),
+        ));
+        // El modelo de sonidos: se ve solo mientras no está listo.
+        let aviso = match chiaki_plus::sonidos::estado() {
+            chiaki_plus::sonidos::Estado::Listo => None,
+            chiaki_plus::sonidos::Estado::Bajando => {
+                Some(t!("settings.extras.reactions_model_downloading"))
+            }
+            chiaki_plus::sonidos::Estado::Falta => {
+                Some(t!("settings.extras.reactions_model_missing"))
+            }
+            chiaki_plus::sonidos::Estado::Error(_) => {
+                Some(t!("settings.extras.reactions_model_error"))
+            }
+        };
+        let mut fila = info_row(aviso.unwrap_or(""), "modelo sonidos model sound yamnet");
+        fila.visible = config.clips && reacciones && aviso.is_some();
+        grabacion.push(fila);
+    }
 
     if !obs {
         // Sin OBS solo se ve el aviso de arriba.
