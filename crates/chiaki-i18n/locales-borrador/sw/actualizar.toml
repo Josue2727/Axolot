@@ -1,0 +1,41 @@
+# Axolot — Kiswahili (sw). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Toleo {version} linapatikana"
+hay_actualizar = "Sasisha sasa"
+hay_permiso = "Sasisha (inaomba ruhusa ya msimamizi)"
+hay_ver = "Ona kilichopya"
+bajando = "Inapakua toleo {version}"
+instalando = "Inasakinisha toleo {version}"
+instalando_desc = "Unaweza kuendelea kutumia Axolot wakati huo."
+lista = "Toleo {version} limesakinishwa"
+reiniciar = "Anzisha upya ili kulitumia"
+fallo = "Haikuweza kusasisha"
+reintentar = "Jaribu tena"
+toast_hay_desc = "Iko kwenye upau wa pembeni wa kushoto, juu ya wasifu wako."
+toast_al_dia = "Una toleo jipya zaidi"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Haikuweza kuangalia masasisho"
+toast_no_se_pudo_desc = "Angalia muunganisho wako wa intaneti na ujaribu tena."
+toast_sola = "Inasasisha hadi toleo {version}"
+toast_sola_desc = "Axolot itajianzisha upya yenyewe ikimaliza."
+toast_lista = "Axolot {version} imesakinishwa"
+toast_lista_desc = "Anzisha upya Axolot ili kuitumia. Mipangilio, wasifu na konsoli zako zinabaki vilevile."
+toast_huella_desc = "Faili iliyopakuliwa hailingani na iliyochapishwa, kwa hiyo hakuna kilichosakinishwa."
+toast_fallo_desc = "Hakuna kilichosakinishwa. Jaribu tena, au uipakue kutoka kwenye ukurasa wa toleo."
+toast_admin = "Kisakinishi kimefunguka"
+toast_admin_desc = "Axolot imesakinishwa kwa watumiaji wote, kwa hiyo Windows itakuomba ruhusa."
+toast_reiniciar_fallo = "Haikuweza kuanzisha upya Axolot"
+toast_reiniciar_fallo_desc = "Ifunge na uifungue tena ili kutumia toleo jipya."
+
+[settings.system]
+section_updates = "Masasisho"
+auto_update = "Sasisha kiotomatiki wakati wa kufungua"
+auto_update_desc = "Axolot ikifunguka na kuna toleo jipya, linapakuliwa, linalinganishwa na faili iliyochapishwa na kusakinishwa lenyewe; kisha Axolot inajianzisha upya (isipokuwa unacheza). Ikiwa imesakinishwa kwa watumiaji wote au kwenye folda ya kubebeka, inakujulisha tu."
+check_update = "Angalia masasisho"
+check_update_desc = "Una toleo {version}."
+check_now = "Angalia sasa"
+
+[setup]
+auto_update = "Sasisha Axolot kiotomatiki inapofunguka"
+auto_update_note = "Kukiwa na toleo jipya, linapakuliwa, linaangaliwa na kusakinishwa lenyewe. Unaweza kubadilisha hili kwenye Mipangilio."

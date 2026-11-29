@@ -1,0 +1,22 @@
+# Axolot — 繁體中文（台灣）(zh-TW). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "資訊與入門"
+subtitle = "第一次串流所需的一切"
+welcome_title = "歡迎與可攜式模式"
+welcome_desc = "Axolot 會將所有內容（設定、已登錄的主機、記錄檔）放在同一個資料夾：可攜式模式下放在應用程式旁邊，否則放在您的使用者資料夾。"
+mode = "模式"
+portable = "可攜式"
+user_dir = "使用者資料夾"
+data_folder = "資料資料夾"
+psn_title = "連接 PSN"
+psn_desc = "使用 PSN 帳戶登入，即可透過網際網路使用遙控遊玩（也會取得登錄用的 PSN 帳戶 ID）。"
+psn_button = "開始登入 PSN"
+regist_desc = "在主機上開啟遙控遊玩，顯示 8 位數 PIN 碼，然後依照精靈操作。就這樣。"
+get_started = "開始使用"
+about = "關於"
+version = "版本"
+log_dir = "記錄檔資料夾"
+credits = "僅限 Windows · Axolot 是 chiaki-rust 的分支，chiaki-rust 是 chiaki-ng 的 Rust 移植版 · AGPL-3.0 授權（含 OpenSSL 例外條款）"
+credits_linux = "Linux · Axolot 是 chiaki-rust 的分支，chiaki-rust 是 chiaki-ng 的 Rust 移植版 · AGPL-3.0 授權（含 OpenSSL 例外條款）"
+free_notice = "本應用程式免費且開放原始碼。請只從官方頁面（{url}）下載；如果您為它付了錢，那您被騙了。"

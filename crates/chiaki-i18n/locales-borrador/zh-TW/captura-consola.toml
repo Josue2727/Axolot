@@ -1,0 +1,14 @@
+# Axolot — 繁體中文（台灣）(zh-TW). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "哪一台主機接在擷取卡上？"
+porque = "這樣它會以自己的名稱出現在「首頁」和「主機」中，檢視器也會提供對應的提示（HDCP、線材）。是 PS3 嗎？請返回並選擇「PS3」。"
+ps5 = "透過 HDMI。需要在主機設定中關閉 HDCP：我們會告訴您怎麼做"
+ps4 = "透過 HDMI。需要在主機設定中關閉 HDCP：我們會告訴您怎麼做"
+xbox = "One 或 Series，透過 HDMI"
+switch = "放在底座上，透過 HDMI"
+otra = "其他主機"
+otra_desc = "復古主機、電腦或任何接到擷取卡的裝置"
+ajuste = "連接的主機"
+ajuste_desc = "目前使用的擷取卡所接的主機。檢視器會用它來提供提示（HDCP、線材），也會用於螢幕截圖資料夾和 Discord。"
+sin_elegir = "未選擇"

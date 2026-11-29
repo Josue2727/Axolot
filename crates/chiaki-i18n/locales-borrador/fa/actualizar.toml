@@ -1,0 +1,41 @@
+# Axolot — فارسی (fa). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "نسخهٔ {version} آماده است"
+hay_actualizar = "همین حالا به‌روزرسانی کنید"
+hay_permiso = "به‌روزرسانی (اجازهٔ مدیر سیستم می‌خواهد)"
+hay_ver = "تازه‌ها را ببینید"
+bajando = "در حال دانلود نسخهٔ {version}"
+instalando = "در حال نصب نسخهٔ {version}"
+instalando_desc = "در این مدت می‌توانید به استفاده از Axolot ادامه دهید."
+lista = "نسخهٔ {version} نصب شد"
+reiniciar = "برای استفاده، دوباره راه‌اندازی کنید"
+fallo = "به‌روزرسانی ممکن نشد"
+reintentar = "دوباره امتحان کنید"
+toast_hay_desc = "در نوار کناری سمت چپ است، بالای پروفایل شما."
+toast_al_dia = "آخرین نسخه را دارید"
+toast_al_dia_desc = "Axolot ‏{version}."
+toast_no_se_pudo = "بررسی به‌روزرسانی‌ها ممکن نشد"
+toast_no_se_pudo_desc = "اتصال اینترنت خود را بررسی کنید و دوباره امتحان کنید."
+toast_sola = "در حال به‌روزرسانی به نسخهٔ {version}"
+toast_sola_desc = "Axolot وقتی کارش تمام شد خودش دوباره راه‌اندازی می‌شود."
+toast_lista = "Axolot ‏{version} نصب شد"
+toast_lista_desc = "برای استفاده، Axolot را دوباره راه‌اندازی کنید. تنظیمات، پروفایل‌ها و کنسول‌هایتان همان می‌مانند."
+toast_huella_desc = "فایل دانلودشده با فایل منتشرشده یکی نیست، برای همین چیزی نصب نشد."
+toast_fallo_desc = "چیزی نصب نشد. دوباره امتحان کنید یا آن را از صفحهٔ انتشار دانلود کنید."
+toast_admin = "نصب‌کننده باز است"
+toast_admin_desc = "Axolot برای همهٔ کاربران نصب شده است، برای همین Windows از شما اجازه می‌خواهد."
+toast_reiniciar_fallo = "راه‌اندازی دوبارهٔ Axolot ممکن نشد"
+toast_reiniciar_fallo_desc = "برای استفاده از نسخهٔ جدید، آن را ببندید و دوباره باز کنید."
+
+[settings.system]
+section_updates = "به‌روزرسانی‌ها"
+auto_update = "به‌روزرسانی خودکار هنگام باز شدن"
+auto_update_desc = "وقتی Axolot باز می‌شود و نسخهٔ جدیدی هست، دانلود می‌شود، با فایل منتشرشده مقایسه می‌شود و خودش نصب می‌شود؛ بعد Axolot دوباره راه‌اندازی می‌شود (مگر اینکه در حال بازی باشید). اگر برای همهٔ کاربران یا در یک پوشهٔ قابل‌حمل نصب شده باشد، فقط به شما خبر می‌دهد."
+check_update = "بررسی به‌روزرسانی‌ها"
+check_update_desc = "نسخهٔ {version} را دارید."
+check_now = "همین حالا بررسی کن"
+
+[setup]
+auto_update = "به‌روزرسانی خودکار Axolot هنگام باز شدن"
+auto_update_note = "وقتی نسخهٔ جدیدی باشد، خودش دانلود، بررسی و نصب می‌شود. می‌توانید این را در تنظیمات عوض کنید."

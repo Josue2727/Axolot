@@ -1,0 +1,15 @@
+# Axolot — 繁體中文（台灣）(zh-TW). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "透過擷取卡，使用色差線或 AV 線"
+paso_conexion = "連接"
+conexion_titulo = "將 PS3 接到擷取卡"
+paso1 = "使用色差線（綠、藍、紅）或 AV 線（黃）。擷取卡需要有對應的輸入端子。"
+paso2 = "聲音經由白色和紅色插頭傳送：請將它們接到擷取卡的音訊輸入。"
+paso3 = "拔掉 PS3 上的 HDMI 線。如果一直插著，主機可能不會從其他線材輸出畫面。"
+paso4 = "在 PS3 上前往「設定」>「顯示設定」>「影像輸出設定」，選擇「色差 / D 端子」並勾選 720p 和 1080i（使用 AV 線時選擇「複合 / S 端子」）。"
+calidad = "色差線可輸出 720p 或 1080i；AV 線只有標準畫質。"
+hdmi_titulo = "那 HDMI 呢？"
+hdmi = "PS3 透過 HDMI 輸出時一律以 HDCP 保護畫面，所以擷取卡無法顯示。使用色差線或 AV 線時，畫面沒有這層保護。"
+sin_imagen = "變更輸出後沒有畫面？先關閉 PS3，再按住電源按鈕約五秒開機：它會恢復為標準解析度。"
+linea = "透過擷取卡，支援片段和直播"

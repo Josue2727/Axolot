@@ -1,0 +1,22 @@
+# Axolot — فارسی (fa). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "اطلاعات و شروع کار"
+subtitle = "هر چیزی که برای اولین استریم نیاز دارید"
+welcome_title = "خوشامد و حالت قابل‌حمل"
+welcome_desc = "Axolot همه‌چیز (تنظیمات، کنسول‌های ثبت‌شده، لاگ‌ها) را در یک پوشه نگه می‌دارد: در حالت قابل‌حمل کنار برنامه، وگرنه در پوشهٔ کاربری شما."
+mode = "حالت"
+portable = "قابل‌حمل"
+user_dir = "پوشهٔ کاربر"
+data_folder = "پوشهٔ داده‌ها"
+psn_title = "اتصال PSN"
+psn_desc = "با حساب PSN خود وارد شوید تا از Remote Play از طریق اینترنت استفاده کنید (شناسهٔ حساب PSN را هم برای ثبت می‌گیرد)."
+psn_button = "شروع ورود به PSN"
+regist_desc = "Remote Play را روی کنسول روشن کنید، PIN هشت‌رقمی را نشان دهید و مراحل راهنما را دنبال کنید. همین."
+get_started = "شروع کنید"
+about = "درباره"
+version = "نسخه"
+log_dir = "پوشهٔ لاگ"
+credits = "فقط Windows · Axolot انشعابی از chiaki-rust است، نسخهٔ Rust ‏chiaki-ng · مجوز AGPL-3.0 با استثنای OpenSSL"
+credits_linux = "Linux · Axolot انشعابی از chiaki-rust است، نسخهٔ Rust ‏chiaki-ng · مجوز AGPL-3.0 با استثنای OpenSSL"
+free_notice = "رایگان و متن‌باز است. فقط از صفحهٔ رسمی‌اش دانلودش کنید ‏({url})؛ اگر برایش پول داده‌اید، سرتان کلاه رفته است."

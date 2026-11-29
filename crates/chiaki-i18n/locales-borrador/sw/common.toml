@@ -1,0 +1,51 @@
+# Axolot — Kiswahili (sw). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Ghairi"
+ok = "Sawa"
+select = "Chagua"
+
+[common.status]
+ready = "Tayari"
+standby = "Hali ya kupumzika"
+offline = "Nje ya mtandao"
+unregistered = "Haijasajiliwa"
+
+[nav]
+home = "Nyumbani"
+consoles = "Konsoli"
+settings = "Mipangilio"
+about = "Kuhusu"
+
+[theme]
+vice = "Vice (machweo)"
+azulejo = "Azulejo (bluu)"
+xochimilco = "Xochimilco (kijani kibichi)"
+neon = "Neon (zambarau)"
+grafito = "Grafiti (machungwa)"
+azul_clasico = "Bluu ya kawaida"
+verde_consola = "Kijani cha konsoli"
+rojo_portatil = "Nyekundu ya kushika mkononi"
+retro = "Retro 8-bit"
+ciudad = "Jiji usiku"
+nordico = "Ufalme wa kaskazini"
+espartano = "Spartan"
+velocidad = "Kasi"
+dorado = "Nchi za dhahabu"
+espiritu = "Roho ya msitu"
+
+[app]
+tagline = "Mteja wa PS Remote Play"
+play_anywhere = "Cheza popote"
+connection_ended = "Muunganisho umeisha"
+pin_required = "PIN inahitajika"
+
+[startup]
+capture_failed = "Haikuweza kufungua kadi ya kunasa: {error}"
+capture_unsupported = "Kitazamaji cha kadi ya kunasa bado hakipatikani kwenye Linux."
+settings_open_failed = "Haikuweza kufungua settings.ini: {error}"
+settings_save_failed = "Haikuweza kuhifadhi settings.ini: {error}"
+pswrap_imported = "Imeletwa kutoka PS-WRAP:\n\n• Konsoli: {consoles}\n• Mipangilio: {settings}\n• Kipindi cha PSN: {psn}"
+none = "hakuna"
+yes = "ndiyo"
+no = "hapana"

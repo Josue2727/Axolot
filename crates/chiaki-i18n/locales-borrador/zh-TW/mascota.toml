@@ -1,0 +1,12 @@
+# Axolot — 繁體中文（台灣）(zh-TW). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[mascot]
+color = "六角恐龍顏色"
+color_desc = "AXOLOT 旁邊、首頁和歡迎畫面中的吉祥物。「跟隨主題」會隨主題改變顏色"
+by_theme = "跟隨主題"
+pink = "粉紅色"
+blue = "藍色"
+jade = "翡翠綠"
+lavender = "薰衣草紫"
+golden = "金色"
+white = "白色"

@@ -1,0 +1,14 @@
+# Axolot — Kiswahili (sw). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Ni konsoli gani inaingia kwenye kadi ya kunasa?"
+porque = "Hivyo inaonekana kwa jina lake Nyumbani na kwenye Konsoli, na kitazamaji kinakupa vidokezo sahihi (HDCP, kebo). Je, ni PS3? Rudi nyuma na uchague “PS3”."
+ps5 = "Kupitia HDMI. HDCP inapaswa kuzimwa kwenye mipangilio yake: tutakuonyesha jinsi ya kufanya"
+ps4 = "Kupitia HDMI. HDCP inapaswa kuzimwa kwenye mipangilio yake: tutakuonyesha jinsi ya kufanya"
+xbox = "One au Series, kupitia HDMI"
+switch = "Kwenye kituo chake, kupitia HDMI"
+otra = "Konsoli nyingine"
+otra_desc = "Ya zamani (retro), PC au kitu kingine chochote kinachofika kwenye kadi ya kunasa"
+ajuste = "Konsoli iliyounganishwa"
+ajuste_desc = "Ile inayopita kwenye kadi ya kunasa inayotumika. Kitazamaji kinaitumia kwa vidokezo vyake (HDCP, kebo), folda ya picha za skrini na Discord."
+sin_elegir = "Haijachaguliwa"

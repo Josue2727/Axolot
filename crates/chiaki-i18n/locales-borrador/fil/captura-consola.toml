@@ -1,0 +1,14 @@
+# Axolot — Filipino (fil). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Aling console ang nakakabit sa capture card?"
+porque = "Sa ganoon, lalabas ito gamit ang pangalan nito sa Home at Mga Console, at bibigyan ka ng viewer ng tamang tips (HDCP, mga cable). PS3 ba ito? Bumalik at piliin ang “PS3”."
+ps5 = "Sa HDMI. Kailangang i-off ang HDCP sa mga setting nito: ipapakita namin sa iyo kung paano"
+ps4 = "Sa HDMI. Kailangang i-off ang HDCP sa mga setting nito: ipapakita namin sa iyo kung paano"
+xbox = "One o Series, sa HDMI"
+switch = "Nasa dock nito, sa HDMI"
+otra = "Ibang console"
+otra_desc = "Retro, isang PC o anumang umaabot sa capture card"
+ajuste = "Nakakonektang console"
+ajuste_desc = "Ang dumadaan sa capture card na ginagamit. Ginagamit ito ng viewer para sa tips nito (HDCP, mga cable), sa folder ng mga screenshot at sa Discord."
+sin_elegir = "Hindi pa napili"
