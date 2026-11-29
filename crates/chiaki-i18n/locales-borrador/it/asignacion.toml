@@ -1,0 +1,108 @@
+# Axolot — Italiano (it). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Configura i comandi…"
+abrir_desc = "Assegna ogni tasto, levetta e grilletto del controller o della tastiera, con anteprima dal vivo e profili"
+abrir_boton = "Apri"
+titulo = "Configura i comandi"
+subtitulo = "Fai clic su una parte del disegno o scegli una riga, poi premi quello che vuoi usare. Le modifiche si salvano subito."
+cerrar = "Chiudi"
+dispositivo = "Dispositivo"
+teclado = "Tastiera"
+mando_sin_nombre = "Controller"
+sin_mandos = "Nessun controller collegato. Collegane uno per configurarlo."
+desconectado = "Il controller si è scollegato: ora viene mostrata la tastiera."
+esperando = "In attesa…"
+sin_asignar = "Non assegnato"
+cancelar = "Annulla"
+error_guardar = "Impossibile salvare l'assegnazione."
+restablecer_pregunta = "Tornare all'assegnazione di fabbrica per questo dispositivo?"
+restablecido = "Assegnazione di fabbrica"
+restablecer_mandos_desc = "Rimuove l'assegnazione personalizzata di tutti i controller (la tastiera resta com'è)"
+restablecer_mandos_hecho = "Assegnazione dei controller ripristinata"
+segundo_plano_desc = "Continua a inviare il controller alla console anche quando la finestra è dietro un'altra"
+por_posicion_desc = "I tasti frontali seguono la loro posizione (in basso = ✕), non la lettera stampata sopra. Conta solo sui controller con la A a destra"
+vibrar = "Prova vibrazione"
+vibrando = "Vibrazione…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profilo"
+ninguno = "Nessun profilo"
+nuevo = "Nuovo"
+guardar = "Salva"
+borrar = "Elimina"
+restablecer = "Ripristina"
+modificado = "Il profilo ha modifiche non salvate"
+sugerido = "Profilo"
+nombre_titulo = "Nome del profilo"
+nombre_ayuda = "Scrivi un nome e premi Invio. Con il controller, ✕ lo salva con il nome suggerito."
+error_vacio = "Scrivi un nome."
+error_largo = "Il nome è troppo lungo (al massimo {n} caratteri)."
+error_caracteres = "Il nome non può contenere a capo o caratteri di controllo."
+error_repetido = "Esiste già un profilo con quel nome."
+guardado = "Profilo salvato"
+creado = "Profilo “{nombre}” creato"
+borrado = "Profilo eliminato"
+cargado = "Profilo “{nombre}” caricato"
+borrar_pregunta = "Eliminare il profilo “{nombre}”? L'assegnazione attuale resta com'è."
+
+[asignacion.grupo]
+botones = "Tasti"
+cruceta = "Croce direzionale"
+palancas = "Levette"
+gatillos = "Grilletti e dorsali"
+sistema = "Sistema"
+
+[asignacion.fuente]
+izq_arriba = "Levetta sinistra ↑"
+izq_abajo = "Levetta sinistra ↓"
+izq_izquierda = "Levetta sinistra ←"
+izq_derecha = "Levetta sinistra →"
+der_arriba = "Levetta destra ↑"
+der_abajo = "Levetta destra ↓"
+der_izquierda = "Levetta destra ←"
+der_derecha = "Levetta destra →"
+
+[asignacion.captura]
+titulo = "Assegna: {destino}"
+mando = "Premi un tasto o muovi una levetta o un grilletto del controller."
+teclado = "Premi un tasto."
+palanca = "Muovi la levetta che vuoi usare qui."
+soltar = "Rilascia per assegnare {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Esc o un clic fuori: annulla."
+cancelar_mando = "Qualsiasi cosa premi sul controller viene assegnata. Per annullare: Esc, un clic fuori, oppure aspetta che scada il tempo."
+nada = "Non è arrivato nulla: non è cambiato niente."
+
+[asignacion.conflicto]
+titulo = "{entrada} è già in uso"
+texto = "Ora lo usa {otros}. Usarlo per {destino}?"
+intercambiar = "Scambia"
+intercambiar_ayuda = "Scambia: {otros} riceve {entrada}."
+mover = "Usalo solo qui"
+mover_ayuda = "Usalo solo qui: {otros} resta senza assegnazione."
+
+[asignacion.palancas]
+titulo = "Levette"
+izquierda = "Levetta sinistra"
+derecha = "Levetta destra"
+zona = "Zona morta"
+zona_general = "generale ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Escursione"
+invertir = "Inverti su e giù"
+ayuda = "Zona morta: ciò che viene ignorato attorno al centro. Escursione: sotto il 100 % il massimo arriva prima; sopra, è più morbida. Invio torna al valore abituale."
+
+[asignacion.vivo]
+teclado = "Quando premi un tasto si illumina ciò che produce."
+leyenda = "Si illumina ciò che premi. Sulle levette: il grigio è dove si trova, il colore è ciò che riceve la console, l'area segnata è la zona morta."
+
+[asignacion.ayuda]
+teclado = "Tastiera: ↑ ↓ o Tab per spostarti · Invio assegna · Canc rimuove · Esc esce"
+mando = "Controller: croce direzionale per spostarti · ✕ assegna · tieni premuto ○ per uscire"
+raton = "Mouse: clic assegna · clic destro rimuove"

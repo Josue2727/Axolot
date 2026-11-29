@@ -1,0 +1,108 @@
+# Axolot — Basa Jawa (jv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Setel kontrol…"
+abrir_desc = "Tetepake saben tombol, stik lan pemicu saka kontroler utawa keyboard, karo tampilan langsung lan profil"
+abrir_boton = "Bukak"
+titulo = "Setel kontrol"
+subtitulo = "Klik bagean gambar utawa pilih baris, banjur pencet sing arep dienggo. Owah-owahan langsung disimpen."
+cerrar = "Tutup"
+dispositivo = "Piranti"
+teclado = "Keyboard"
+mando_sin_nombre = "Kontroler"
+sin_mandos = "Ora ana kontroler sing kasambung. Sambungake siji kanggo nyetel."
+desconectado = "Kontroler pedhot: saiki nampilake keyboard."
+esperando = "Ngenteni…"
+sin_asignar = "Durung ditetepake"
+cancelar = "Batal"
+error_guardar = "Ora bisa nyimpen tetepan tombol."
+restablecer_pregunta = "Bali menyang tetepan pabrik kanggo piranti iki?"
+restablecido = "Tetepan pabrik"
+restablecer_mandos_desc = "Mbusak tetepan dhewe saka kabeh kontroler (keyboard tetep kaya saiki)"
+restablecer_mandos_hecho = "Tetepan kontroler wis direset"
+segundo_plano_desc = "Tetep ngirim kontroler menyang konsol sanajan jendhela ana ing mburi jendhela liyane"
+por_posicion_desc = "Tombol ngarep ngetutake papane (ngisor = ✕), dudu huruf sing kecithak. Mung pengaruh ing kontroler sing A-ne ing tengen"
+vibrar = "Tes geter"
+vibrando = "Geter…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profil"
+ninguno = "Tanpa profil"
+nuevo = "Anyar"
+guardar = "Simpen"
+borrar = "Busak"
+restablecer = "Reset"
+modificado = "Profil iki duwe owah-owahan sing durung disimpen"
+sugerido = "Profil"
+nombre_titulo = "Jeneng profil"
+nombre_ayuda = "Tulis jeneng lan pencet Enter. Nganggo kontroler, ✕ nyimpen nganggo jeneng sing disaranake."
+error_vacio = "Tulis jeneng."
+error_largo = "Jenenge kedawan (paling akeh {n} karakter)."
+error_caracteres = "Jeneng ora oleh ngemot ganti baris utawa karakter kontrol."
+error_repetido = "Wis ana profil nganggo jeneng kuwi."
+guardado = "Profil wis disimpen"
+creado = "Profil “{nombre}” wis digawe"
+borrado = "Profil wis dibusak"
+cargado = "Profil “{nombre}” wis diemot"
+borrar_pregunta = "Busak profil “{nombre}”? Tetepan saiki tetep kaya saiki."
+
+[asignacion.grupo]
+botones = "Tombol"
+cruceta = "Tombol arah"
+palancas = "Stik"
+gatillos = "Pemicu lan bumper"
+sistema = "Sistem"
+
+[asignacion.fuente]
+izq_arriba = "Stik kiwa ↑"
+izq_abajo = "Stik kiwa ↓"
+izq_izquierda = "Stik kiwa ←"
+izq_derecha = "Stik kiwa →"
+der_arriba = "Stik tengen ↑"
+der_abajo = "Stik tengen ↓"
+der_izquierda = "Stik tengen ←"
+der_derecha = "Stik tengen →"
+
+[asignacion.captura]
+titulo = "Tetepake: {destino}"
+mando = "Pencet tombol utawa obahna stik utawa pemicu ing kontroler."
+teclado = "Pencet tombol keyboard."
+palanca = "Obahna stik sing arep dienggo ing kene."
+soltar = "Culna kanggo netepake {entrada}."
+cuenta = "{n} dt"
+cancelar_teclado = "Esc utawa klik ing njaba: batal."
+cancelar_mando = "Apa wae sing dipencet ing kontroler bakal ditetepake. Kanggo batal: Esc, klik ing njaba, utawa enteni nganti wektune entek."
+nada = "Ora ana sing teka: ora ana sing owah."
+
+[asignacion.conflicto]
+titulo = "{entrada} wis dienggo"
+texto = "Saiki dienggo {otros}. Enggo kanggo {destino}?"
+intercambiar = "Ijol"
+intercambiar_ayuda = "Ijol: {otros} entuk {entrada}."
+mover = "Enggo mung ing kene"
+mover_ayuda = "Enggo mung ing kene: {otros} dadi durung ditetepake."
+
+[asignacion.palancas]
+titulo = "Stik"
+izquierda = "Stik kiwa"
+derecha = "Stik tengen"
+zona = "Zona mati"
+zona_general = "umum ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Jangkauan"
+invertir = "Walik munggah lan mudhun"
+ayuda = "Zona mati: bageyan ing sakubenge tengah sing ora dietung. Jangkauan: ing ngisor 100 % maksimume teka luwih cepet; ing ndhuwur, luwih alus. Enter bali menyang nilai biasa."
+
+[asignacion.vivo]
+teclado = "Yen tombol dipencet, apa sing diasilake murup."
+leyenda = "Apa sing dipencet murup. Ing stik: abu-abu iku papan sejatine, warna iku sing ditampa konsol, area sing ditandhani iku zona mati."
+
+[asignacion.ayuda]
+teclado = "Keyboard: ↑ ↓ utawa Tab kanggo pindhah · Enter netepake · Del mbusak · Esc metu"
+mando = "Kontroler: tombol arah kanggo pindhah · ✕ netepake · cekel ○ kanggo metu"
+raton = "Mouse: klik netepake · klik tengen mbusak"
