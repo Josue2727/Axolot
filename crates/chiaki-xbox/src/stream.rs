@@ -74,6 +74,9 @@ pub trait Receptor {
     fn etapa(&mut self, etapa: Etapa);
     /// Vibración del mando pedida por la consola (0 a 255 por motor; 0 y 0 la apaga).
     fn vibrar(&mut self, _izquierdo: u8, _derecho: u8) {}
+    /// La consola recién despertaba y no llegó a prepararse: se pide otra sesión, una sola
+    /// vez. Para avisarle a la persona que va a tardar un poco más.
+    fn reintentando(&mut self) {}
 }
 
 /// Pasos de la conexión.
@@ -316,10 +319,30 @@ fn conectar(
 
     receptor.etapa(Etapa::Sesion);
     let mut abierta = Abierta::nueva(sesion::iniciar(token, consola, &opciones.idioma)?);
-    let sesion = abierta.sesion.clone();
 
     receptor.etapa(Etapa::Consola);
-    sesion.esperar_lista(ESPERA_CONSOLA, token_transferencia, &parar)?;
+    if let Err(e) = abierta
+        .sesion
+        .esperar_lista(ESPERA_CONSOLA, &mut *token_transferencia, &parar)
+    {
+        if !no_se_preparo(&e) {
+            return Err(e);
+        }
+        // Justo después de despertarla, la consola a veces no llega a anotarse para el stream
+        // y el servidor se rinde a los 90 s. La sesión siguiente sí anda (20 s en una Xbox One
+        // S): se pide otra, una sola vez.
+        tracing::warn!(
+            "xbox: the console never got ready for the stream ({e}); it is probably still \
+             waking up, asking for a new session once"
+        );
+        receptor.reintentando();
+        drop(abierta);
+        abierta = Abierta::nueva(sesion::iniciar(token, consola, &opciones.idioma)?);
+        abierta
+            .sesion
+            .esperar_lista(ESPERA_CONSOLA, token_transferencia, &parar)?;
+    }
+    let sesion = abierta.sesion.clone();
     if parar() {
         return Err(Error::Cancelado);
     }
@@ -381,6 +404,13 @@ fn conectar(
     par.bucle(inicio, opciones, receptor, &renegociar)
 }
 
+/// `Failed` porque la consola nunca se anotó en el servicio (`ProvisioningTimedOut …
+/// ServerNeverRegistered … WaitingForServerToRegister`): todavía estaba despertando.
+fn no_se_preparo(e: &Error) -> bool {
+    matches!(e, Error::Sesion(m)
+        if m.contains("ServerNeverRegistered") || m.contains("WaitingForServerToRegister"))
+}
+
 /// Pasa todo al receptor de la app y anota en el log cada paso con su número y su tiempo.
 struct ConPasos<'a> {
     receptor: &'a mut dyn Receptor,
@@ -428,6 +458,10 @@ impl Receptor for ConPasos<'_> {
 
     fn vibrar(&mut self, izquierdo: u8, derecho: u8) {
         self.receptor.vibrar(izquierdo, derecho);
+    }
+
+    fn reintentando(&mut self) {
+        self.receptor.reintentando();
     }
 
     fn etapa(&mut self, etapa: Etapa) {
@@ -1758,6 +1792,7 @@ pub fn resumen_sdp(sdp: &str) -> String {
 #[cfg(test)]
 mod pruebas {
     use std::collections::VecDeque;
+    use std::sync::atomic::AtomicU64;
     use std::sync::mpsc;
 
     use str0m::change::SdpOffer;
@@ -1956,6 +1991,7 @@ mod pruebas {
         cuadros: Vec<(usize, bool)>,
         etapas: Vec<Etapa>,
         vibraciones: Vec<(u8, u8)>,
+        reintentos: u32,
     }
 
     impl Receptor for Contador {
@@ -1968,6 +2004,9 @@ mod pruebas {
         }
         fn vibrar(&mut self, izquierdo: u8, derecho: u8) {
             self.vibraciones.push((izquierdo, derecho));
+        }
+        fn reintentando(&mut self) {
+            self.reintentos += 1;
         }
     }
 
@@ -2478,8 +2517,132 @@ mod pruebas {
             "{error:?}"
         );
         assert_eq!(contador.etapas, [Etapa::Sesion, Etapa::Consola]);
+        assert_eq!(contador.reintentos, 0, "otro motivo: no se reintenta");
         // Aunque falle, la sesión se cierra en el servidor.
         assert_eq!(servidor.pedidos().last().unwrap().metodo, "DELETE");
+    }
+
+    /// Lo que contestó el servidor de verdad con una Xbox One S recién despertada.
+    const NO_SE_ANOTO: &str = r#"{"state":"Failed","errorDetails":{"code":"ProvisioningTimedOut","message":"Agent : ServerNeverRegistered : Server never registered with service : State WaitingForServerToRegister"}}"#;
+
+    /// Servidor xHome con sesiones numeradas (S1, S2…) cuyo `/state` contesta `estado(n)`.
+    fn con_sesiones(
+        estado: impl Fn(u64) -> &'static str + Send + 'static,
+    ) -> (crate::falso::Servidor, Arc<AtomicU64>) {
+        let sesiones = Arc::new(AtomicU64::new(0));
+        let contadas = Arc::clone(&sesiones);
+        let servidor = crate::falso::Servidor::nuevo(move |p| {
+            if p.ruta == "/v5/sessions/home/play" {
+                let n = contadas.fetch_add(1, Ordering::Relaxed) + 1;
+                return (200, format!(r#"{{"sessionPath":"v5/sessions/home/S{n}"}}"#));
+            }
+            let n = p
+                .ruta
+                .strip_prefix("/v5/sessions/home/S")
+                .and_then(|r| r.strip_suffix("/state"))
+                .and_then(|n| n.parse().ok());
+            match n {
+                Some(n) => (200, estado(n).into()),
+                // Sin SDP: el stream falla enseguida después del paso 2.
+                None if p.metodo == "DELETE" => (200, "{}".into()),
+                None => (404, r#"{"code":"NotFound"}"#.into()),
+            }
+        });
+        (servidor, sesiones)
+    }
+
+    /// Método y ruta de los pedidos que no son `GET`.
+    fn sin_get(servidor: &crate::falso::Servidor) -> Vec<String> {
+        servidor
+            .pedidos()
+            .into_iter()
+            .filter(|p| p.metodo != "GET")
+            .map(|p| format!("{} {}", p.metodo, p.ruta))
+            .collect()
+    }
+
+    #[test]
+    fn si_la_consola_no_llego_a_prepararse_pide_otra_sesion_una_sola_vez() {
+        let _serie = en_serie();
+        // Las dos sesiones fallan igual: se ve que no reintenta más de una vez.
+        let (servidor, sesiones) = con_sesiones(|_| NO_SE_ANOTO);
+        let opciones = Opciones::nuevas("en-US");
+        let mut contador = Contador::default();
+        let error = transmitir_con(
+            &token_de(&servidor),
+            &mut || panic!("no hace falta el token de transferencia"),
+            "F4000000000000A1",
+            &opciones,
+            &mut contador,
+        )
+        .unwrap_err();
+        assert!(no_se_preparo(&error), "{error:?}");
+        assert_eq!(sesiones.load(Ordering::Relaxed), 2);
+        assert_eq!(contador.reintentos, 1);
+        // Cada sesión se cierra en el servidor, la primera antes de pedir la segunda.
+        assert_eq!(
+            sin_get(&servidor),
+            [
+                "POST /v5/sessions/home/play",
+                "DELETE /v5/sessions/home/S1",
+                "POST /v5/sessions/home/play",
+                "DELETE /v5/sessions/home/S2",
+            ]
+        );
+    }
+
+    #[test]
+    fn el_reintento_sigue_con_la_segunda_sesion() {
+        let _serie = en_serie();
+        // S1 no se anota; S2 queda lista y el stream sigue con ella (acá falla después, en el
+        // SDP, porque el servidor falso no contesta: basta para ver que siguió con S2).
+        let (servidor, sesiones) = con_sesiones(|n| {
+            if n == 1 {
+                NO_SE_ANOTO
+            } else {
+                r#"{"state":"Provisioned"}"#
+            }
+        });
+        let opciones = Opciones::nuevas("en-US");
+        let mut contador = Contador::default();
+        let _ = transmitir_con(
+            &token_de(&servidor),
+            &mut || panic!("no hace falta el token de transferencia"),
+            "F4000000000000A1",
+            &opciones,
+            &mut contador,
+        );
+        assert_eq!(sesiones.load(Ordering::Relaxed), 2);
+        assert_eq!(contador.reintentos, 1);
+        assert!(
+            contador.etapas.contains(&Etapa::Negociando),
+            "{:?}",
+            contador.etapas
+        );
+        let pedidos = sin_get(&servidor);
+        assert!(
+            pedidos.contains(&"POST /v5/sessions/home/S2/sdp".to_owned()),
+            "{pedidos:?}"
+        );
+        assert!(
+            !pedidos
+                .iter()
+                .any(|p| p.starts_with("POST /v5/sessions/home/S1/sdp"))
+        );
+    }
+
+    #[test]
+    fn solo_se_reintenta_si_la_consola_no_se_anoto() {
+        let fallo = |m: &str| Error::Sesion(m.into());
+        assert!(no_se_preparo(&fallo(
+            "ProvisioningTimedOut Agent : ServerNeverRegistered : Server never registered \
+             with service : State WaitingForServerToRegister"
+        )));
+        assert!(!no_se_preparo(&fallo(
+            "NoPlayableConsole The console is off"
+        )));
+        assert!(!no_se_preparo(&fallo("ProvisioningTimedOut")));
+        assert!(!no_se_preparo(&Error::Espera(Esperando::Consola)));
     }
 
     #[test]
