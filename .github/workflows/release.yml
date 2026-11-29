@@ -144,6 +144,13 @@ jobs:
       # exe, hence Start-Process -Wait. A silent install into a scratch folder checks the package
       # before it ships.
       #
+      # axolot-actualizacion.exe: the light update for the in-app updater. The same installer
+      # without FFmpeg and SDL3 (they come from the pinned, checked zips, so they are the same in
+      # every version): it keeps the installed ones when their SHA-256 matches the one it carries,
+      # and otherwise exits with code 4 without touching anything (the updater then gets the full
+      # one). Its name does not start with axolot-setup, so 1.0 and 1.1 keep choosing the full
+      # installer. opus.dll is built here every time, so it always goes inside.
+      #
       # axolot-setup.msi with the same files: per-user by default (%LOCALAPPDATA%\Programs\Axolot),
       # all users with MSIINSTALLPERUSER="". It must pass Microsoft's ICE checks, and a real
       # per-user install (the runner is thrown away) must put every file in place and uninstall.
@@ -162,14 +169,41 @@ jobs:
             }
           }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $reutilizar = @($env:FFMPEG_FILES.Split(' ')) + 'SDL3.dll'
+          $ligero = "dist/axolot-actualizacion-$ver.exe"
           $p = Start-Process -FilePath target/release/axolot-setup.exe -Wait -PassThru -NoNewWindow `
-            -ArgumentList @('--empaquetar', $dir, '--salida', "dist/axolot-setup-$ver.exe", '--msi', "dist/axolot-setup-$ver.msi")
+            -ArgumentList @('--empaquetar', $dir, '--salida', "dist/axolot-setup-$ver.exe", '--msi', "dist/axolot-setup-$ver.msi",
+              '--ligero', $ligero, '--reutilizar', ($reutilizar -join ','))
           if ($p.ExitCode -ne 0) { throw "axolot-setup --empaquetar failed ($($p.ExitCode))" }
+          # What the light update reuses (to compare with an installed Axolot).
+          $reutilizar | ForEach-Object { "{0}  {1}" -f (Get-FileHash "$dir/$_" -Algorithm SHA256).Hash.ToLower(), $_ } | Out-Host
           $prueba = Join-Path $env:RUNNER_TEMP 'axolot-prueba'
-          $p = Start-Process -FilePath "dist/axolot-setup-$ver.exe" -Wait -PassThru -NoNewWindow `
-            -ArgumentList @('--silencioso', '--destino', $prueba, '--sin-accesos', '--sin-registro')
+          $silencioso = @('--silencioso', '--sin-accesos', '--sin-registro')
+          # The light update needs an installed Axolot: on an empty folder, code 4 and nothing made.
+          $vacia = Join-Path $env:RUNNER_TEMP 'axolot-vacia'
+          $p = Start-Process -FilePath $ligero -Wait -PassThru -NoNewWindow -ArgumentList ($silencioso + @('--destino', $vacia))
+          if ($p.ExitCode -ne 4) { throw "light update on an empty folder: expected code 4, got $($p.ExitCode)" }
+          if (Test-Path $vacia) { throw "the light update left $vacia behind" }
+          $t = Measure-Command {
+            $p = Start-Process -FilePath "dist/axolot-setup-$ver.exe" -Wait -PassThru -NoNewWindow -ArgumentList ($silencioso + @('--destino', $prueba))
+          }
           if ($p.ExitCode -ne 0) { throw "silent install failed ($($p.ExitCode))" }
           Test-Igual $prueba
+          "full installer: {0:N1} MB, silent install {1:N2} s" -f ((Get-Item "dist/axolot-setup-$ver.exe").Length / 1MB), $t.TotalSeconds | Out-Host
+          # Over the full install: it reuses FFmpeg and SDL3 and the result is the same.
+          $t = Measure-Command {
+            $p = Start-Process -FilePath $ligero -Wait -PassThru -NoNewWindow -ArgumentList ($silencioso + @('--destino', $prueba))
+          }
+          if ($p.ExitCode -ne 0) { throw "light update failed ($($p.ExitCode))" }
+          Test-Igual $prueba
+          "light update: {0:N1} MB, silent install {1:N2} s" -f ((Get-Item $ligero).Length / 1MB), $t.TotalSeconds | Out-Host
+          # A different SDL3.dll: code 4 and it is left as it was.
+          $sdl = Join-Path $prueba 'SDL3.dll'
+          [IO.File]::AppendAllText($sdl, 'x')
+          $antes = (Get-FileHash $sdl).Hash
+          $p = Start-Process -FilePath $ligero -Wait -PassThru -NoNewWindow -ArgumentList ($silencioso + @('--destino', $prueba))
+          if ($p.ExitCode -ne 4) { throw "light update with another SDL3.dll: expected code 4, got $($p.ExitCode)" }
+          if ((Get-FileHash $sdl).Hash -ne $antes) { throw "the light update touched SDL3.dll" }
 
           $msi = (Resolve-Path "dist/axolot-setup-$ver.msi").Path
           ./scripts/validar-msi.ps1 -Msi $msi -Ignorar ICE57/AxMenu,ICE57/AxEscritorio
