@@ -140,3 +140,6 @@ err_remote_off = "Xbox tana da ayyukan nesa a kashe. Kunna su a Settings > Devic
 err_power = "Xbox ba ta karɓi umarnin wuta ba ({codigo})"
 turned_off = "An kashe Xbox"
 turn_off_failed = "Ba a iya kashe Xbox ba: {error}"
+sleep_requested = "An nemi Xbox ta shiga yanayin hutu. Za ku sami sanarwa idan ta kashe"
+still_on = "Xbox ta karɓi umarnin yanayin hutu amma har yanzu tana kunne: Xbox One wani lokaci tana watsi da yanayin hutu daga nesa. Ku kashe ta da mai sarrafawa"
+retrying = "Xbox ta kunna yanzun nan kuma ba ta shirya ba tukuna. Ana sake gwadawa; zai iya ɗan ɗauki lokaci"

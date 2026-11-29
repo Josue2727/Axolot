@@ -140,3 +140,6 @@ err_remote_off = "Naka-off ang remote features ng Xbox. I-on ang mga ito sa Sett
 err_power = "Hindi tinanggap ng Xbox ang power command ({codigo})"
 turned_off = "Na-off ang Xbox"
 turn_off_failed = "Hindi ma-off ang Xbox: {error}"
+sleep_requested = "Hiniling sa Xbox na mag-rest mode. Aabisuhan ka kapag naka-off na ito"
+still_on = "Natanggap ng Xbox ang utos na mag-rest mode pero naka-on pa rin ito: minsan hindi pinapansin ng Xbox One ang rest mode mula sa malayo. I-off ito gamit ang controller"
+retrying = "Kabubukas lang ng Xbox at hindi pa ito handa. Sinusubukan ulit; baka medyo matagalan"
