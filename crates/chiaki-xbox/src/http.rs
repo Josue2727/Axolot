@@ -4,11 +4,22 @@
 //! El log solo lleva el paso, el código HTTP y el tiempo: nunca URLs con datos, cabeceras ni
 //! cuerpos (los de error pasan por [`sin_datos`]).
 
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::{Error, Result};
 
 const ESPERA: Duration = Duration::from_secs(15);
+
+/// Los pedidos seguidos reusan la conexión (TCP y TLS): la cadena de tokens, el arranque de la
+/// sesión y el sondeo hacen muchos pedidos a los mismos servidores, y cada conexión nueva
+/// cuesta varios viajes de ida y vuelta. Después de esto sin pedidos se empieza con conexiones
+/// nuevas: el servidor pudo cerrar las viejas, y un POST sobre una conexión cerrada que ya
+/// salió no se reintenta.
+const REUSAR_HASTA: Duration = Duration::from_secs(20);
+
+/// El agente compartido y cuándo se usó por última vez.
+static AGENTE: Mutex<Option<(ureq::Agent, Instant)>> = Mutex::new(None);
 
 /// Respuesta cruda: código HTTP y cuerpo como texto.
 pub(crate) struct Respuesta {
@@ -67,7 +78,19 @@ pub(crate) fn sin_datos(texto: &str) -> String {
 }
 
 fn agente() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(ESPERA).build()
+    let mut guardado = AGENTE.lock().unwrap_or_else(|e| e.into_inner());
+    let ahora = Instant::now();
+    match guardado.as_mut() {
+        Some((agente, ultimo)) if ahora.duration_since(*ultimo) < REUSAR_HASTA => {
+            *ultimo = ahora;
+            agente.clone()
+        }
+        _ => {
+            let agente = ureq::AgentBuilder::new().timeout(ESPERA).build();
+            *guardado = Some((agente.clone(), ahora));
+            agente
+        }
+    }
 }
 
 fn enviar(pedido: ureq::Request, cuerpo: Option<(&str, &str)>, que: &str) -> Result<Respuesta> {
@@ -160,7 +183,29 @@ pub(crate) fn codificar(valor: &str) -> String {
 
 #[cfg(test)]
 mod pruebas {
-    use super::{codificar, sin_datos};
+    use super::{codificar, get, post_json, sin_datos};
+    use crate::falso::Servidor;
+
+    #[test]
+    fn los_pedidos_seguidos_usan_la_misma_conexion() {
+        let servidor =
+            Servidor::con_conexiones_vivas(|p| (200, format!(r#"{{"ruta":"{}"}}"#, p.ruta)));
+        for i in 0..3 {
+            let r = get(&format!("{}/estado/{i}", servidor.url), &[], "state").unwrap();
+            assert_eq!(r.cuerpo, format!(r#"{{"ruta":"/estado/{i}"}}"#));
+        }
+        let r = post_json(
+            &format!("{}/sdp", servidor.url),
+            &[],
+            &serde_json::json!({ "sdp": "v=0" }),
+            "offer",
+        )
+        .unwrap();
+        assert!(r.ok());
+        assert_eq!(servidor.pedidos().len(), 4);
+        assert_eq!(servidor.pedidos()[3].json()["sdp"], "v=0");
+        assert_eq!(servidor.conexiones(), 1);
+    }
 
     #[test]
     fn los_errores_no_llevan_ids_ni_tokens() {

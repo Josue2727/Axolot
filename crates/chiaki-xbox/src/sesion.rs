@@ -16,8 +16,12 @@ use crate::cuenta::TokenStream;
 use crate::http::{self, Respuesta};
 use crate::{Error, Esperando, Result};
 
-/// Cada cuánto preguntar el estado y por la respuesta SDP/ICE (Greenlight: 1 s y 750 ms).
-const SONDEO: Duration = Duration::from_millis(750);
+/// Cada cuánto preguntar el estado mientras la consola se prepara (paso 2, de 1 a 20 s;
+/// Greenlight: 1 s). Con la conexión reusada cada pedido es un viaje de ida y vuelta.
+const SONDEO_ESTADO: Duration = Duration::from_millis(500);
+/// Cada cuánto preguntar por la respuesta SDP/ICE (Greenlight: 750 ms). Suele estar lista al
+/// primer pedido; si no, llega en unos cientos de ms y son pocos pedidos.
+const SONDEO_RESPUESTA: Duration = Duration::from_millis(250);
 
 /// Una sesión abierta en el servidor de Xbox. `Debug` no muestra el token.
 #[derive(Clone)]
@@ -208,7 +212,7 @@ impl Sesion {
         loop {
             let estado = self.estado()?;
             if anterior.as_ref() != Some(&estado) {
-                // Solo los cambios: el sondeo pregunta cada 750 ms.
+                // Solo los cambios: el sondeo pregunta cada 500 ms.
                 tracing::info!(
                     "xbox: console state {} after {} ms",
                     estado.nombre(),
@@ -243,7 +247,7 @@ impl Sesion {
                 );
                 return Err(Error::Espera(Esperando::Consola));
             }
-            std::thread::sleep(SONDEO);
+            std::thread::sleep(SONDEO_ESTADO);
         }
     }
 
@@ -303,7 +307,7 @@ impl Sesion {
             if Instant::now() > fin {
                 return Err(Error::Espera(Esperando::RespuestaSdp));
             }
-            std::thread::sleep(SONDEO);
+            std::thread::sleep(SONDEO_RESPUESTA);
         }
     }
 
@@ -330,7 +334,7 @@ impl Sesion {
                     Esperando::CandidatosIce
                 }));
             }
-            std::thread::sleep(SONDEO);
+            std::thread::sleep(SONDEO_RESPUESTA);
         }
     }
 
