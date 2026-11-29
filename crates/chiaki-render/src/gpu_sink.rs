@@ -114,6 +114,18 @@ pub struct SinkStats {
     pub present_dt_max_us: AtomicU32,
     /// EMA von |dt − dt_ema| in µs (Jitter-Magnitude um den Mittelwert).
     pub present_jitter_ema_us: AtomicU32,
+    /// Extra: del submit del hilo de media al Present hecho del primer dibujo que lo muestra
+    /// (espera del hilo de render + copia + ritmo/fluidez + dibujo + Present), en µs: EMA y
+    /// máximo desde el inicio de la sesión. Es el tramo decodificado → pantalla que depende de
+    /// la app; lo que tarda el compositor de Windows después del Present no entra.
+    pub submit_to_present_ema_us: AtomicU32,
+    pub submit_to_present_max_us: AtomicU32,
+}
+
+/// Extra: suma una medida (µs) a la EMA (1/10) y al máximo de la latencia submit → Present.
+fn acumular_latencia(ema: u64, max: u64, us: u64) -> (u64, u64) {
+    let ema = if ema == 0 { us } else { ema * 9 / 10 + us / 10 };
+    (ema, max.max(us))
 }
 
 /// Werte-Snapshot der Sink-Statistik.
@@ -132,6 +144,8 @@ pub struct SinkStatsValues {
     pub present_dt_min_us: u32,
     pub present_dt_max_us: u32,
     pub present_jitter_ema_us: u32,
+    pub submit_to_present_ema_us: u32,
+    pub submit_to_present_max_us: u32,
 }
 
 /// Anzeige-Konfiguration des Sinks (beim Session-Start eingefroren).
@@ -184,6 +198,10 @@ struct SinkShared {
     /// nur im Zoom-Modus (Fit-Skala × Faktor, siehe `sys::draw_and_present`).
     zoom_factor: Mutex<f32>,
     slot: Mutex<Option<FrameInput>>,
+    /// Extra: hora (µs desde `submit_base`) del último submit; se escribe y se lee bajo el
+    /// lock de `slot`, así corresponde al fotograma que hay en él.
+    submit_base: Instant,
+    submit_us: AtomicU64,
     /// Serialisiert CUDA-Interop-Mapping (Media-Thread) gegen das Zeichnen
     /// (Render-Thread) auf der BGRA-Textur.
     interop_lock: Mutex<()>,
@@ -237,6 +255,18 @@ pub struct GpuSinkHandle {
     shared: Arc<SinkShared>,
 }
 
+impl SinkShared {
+    /// Extra: µs desde `submit_base` (ver [`SinkStats::submit_to_present_ema_us`]).
+    fn ahora_us(&self) -> u64 {
+        self.submit_base.elapsed().as_micros() as u64
+    }
+
+    /// Extra: anota la hora del submit; llamar con el lock de `slot` tomado.
+    fn marcar_envio(&self) {
+        self.submit_us.store(self.ahora_us(), Ordering::Relaxed);
+    }
+}
+
 impl GpuSinkHandle {
     /// Neuesten CPU-NV12-Frame ablegen (überschreibt einen älteren).
     pub fn submit_cpu(&self, frame: NV12Frame) {
@@ -245,6 +275,7 @@ impl GpuSinkHandle {
         }
         {
             let mut slot = self.shared.slot.lock().unwrap();
+            self.shared.marcar_envio();
             if slot.replace(FrameInput::Cpu(frame)).is_some() {
                 self.shared.stats.frames_dropped.fetch_add(1, Ordering::Relaxed);
             }
@@ -264,6 +295,7 @@ impl GpuSinkHandle {
         }
         {
             let mut slot = self.shared.slot.lock().unwrap();
+            self.shared.marcar_envio();
             if slot.replace(FrameInput::D3d11 { texture, array_index, tam: None }).is_some() {
                 self.shared.stats.frames_dropped.fetch_add(1, Ordering::Relaxed);
             }
@@ -283,6 +315,7 @@ impl GpuSinkHandle {
         }
         {
             let mut slot = self.shared.slot.lock().unwrap();
+            self.shared.marcar_envio();
             let tam = Some((ancho, alto));
             if slot.replace(FrameInput::D3d11 { texture, array_index, tam }).is_some() {
                 self.shared.stats.frames_dropped.fetch_add(1, Ordering::Relaxed);
@@ -298,6 +331,7 @@ impl GpuSinkHandle {
         }
         {
             let mut slot = self.shared.slot.lock().unwrap();
+            self.shared.marcar_envio();
             *slot = Some(FrameInput::RgbaReady);
         }
         self.wake();
@@ -422,6 +456,8 @@ impl GpuSinkHandle {
             present_dt_min_us: s.present_dt_min_us.load(Ordering::Relaxed),
             present_dt_max_us: s.present_dt_max_us.load(Ordering::Relaxed),
             present_jitter_ema_us: s.present_jitter_ema_us.load(Ordering::Relaxed),
+            submit_to_present_ema_us: s.submit_to_present_ema_us.load(Ordering::Relaxed),
+            submit_to_present_max_us: s.submit_to_present_max_us.load(Ordering::Relaxed),
         }
     }
 
@@ -475,6 +511,8 @@ impl GpuSink {
             zoom: Mutex::new(SinkZoom::Fit),
             zoom_factor: Mutex::new(0.0),
             slot: Mutex::new(None),
+            submit_base: Instant::now(),
+            submit_us: AtomicU64::new(0),
             interop_lock: Mutex::new(()),
             vsync: AtomicBool::new(config.vsync),
             paced: AtomicBool::new(config.paced),
@@ -546,6 +584,8 @@ impl GpuSink {
             present_dt_min_us: s.present_dt_min_us.load(Ordering::Relaxed),
             present_dt_max_us: s.present_dt_max_us.load(Ordering::Relaxed),
             present_jitter_ema_us: s.present_jitter_ema_us.load(Ordering::Relaxed),
+            submit_to_present_ema_us: s.submit_to_present_ema_us.load(Ordering::Relaxed),
+            submit_to_present_max_us: s.submit_to_present_max_us.load(Ordering::Relaxed),
         }
     }
 
@@ -672,6 +712,9 @@ fn render_thread(
     let mut follow_visible = false;
     // Present-Kadenz-Buchhaltung (Render-Thread-lokal).
     let mut last_present: Option<Instant> = None;
+    // Extra: hora del submit del fotograma tomado que todavía no llegó a un Present.
+    let mut envio_pendiente: Option<u64> = None;
+    let (mut latencia_ema_us, mut latencia_max_us) = (0u64, 0u64);
     let mut present_dt_ema_us: u64 = 0;
     let mut present_jitter_ema_us: u64 = 0;
     let mut present_dt_min_us: u64 = 0;
@@ -737,7 +780,16 @@ fn render_thread(
         // --- Frame verarbeiten (falls einer da ist).
         let mut dirty = false;
         let mut nv12_nuevo = false;
-        let input = if toca_real { None } else { shared.slot.lock().unwrap().take() };
+        let input = if toca_real {
+            None
+        } else {
+            let mut slot = shared.slot.lock().unwrap();
+            let input = slot.take();
+            if input.is_some() {
+                envio_pendiente = Some(shared.submit_us.load(Ordering::Relaxed));
+            }
+            input
+        };
         match input {
             Some(FrameInput::Cpu(frame)) => {
                 let result = handle_cpu_frame(&shared, state, frame);
@@ -915,6 +967,13 @@ fn render_thread(
                     shared.stats.frames_presented.fetch_add(1, Ordering::Relaxed);
                     let us = started.elapsed().as_micros() as u64;
                     shared.stats.last_draw_us.store(us, Ordering::Relaxed);
+                    if let Some(envio) = envio_pendiente.take() {
+                        let espera = shared.ahora_us().saturating_sub(envio);
+                        (latencia_ema_us, latencia_max_us) = acumular_latencia(latencia_ema_us, latencia_max_us, espera);
+                        let s = &shared.stats;
+                        s.submit_to_present_ema_us.store(latencia_ema_us.min(u32::MAX as u64) as u32, Ordering::Relaxed);
+                        s.submit_to_present_max_us.store(latencia_max_us.min(u32::MAX as u64) as u32, Ordering::Relaxed);
+                    }
                     // Kadenz: Present-Abstand messen (Pace-Jitter ist die
                     // sichtbare Größe bei Mikro-Ruckeln — Logs im Debug-Overlay).
                     let now = Instant::now();
@@ -1161,4 +1220,20 @@ fn build_state(hwnd: HWND, video_w: u32, video_h: u32) -> SysResult<RenderState>
         rgba,
         active_source: ActiveSource::Nv12,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::acumular_latencia;
+
+    #[test]
+    fn latencia_submit_present_ema_y_maximo() {
+        // La primera medida es la EMA; después pesa 1/10 y el máximo no baja.
+        let (ema, max) = acumular_latencia(0, 0, 900);
+        assert_eq!((ema, max), (900, 900));
+        let (ema, max) = acumular_latencia(ema, max, 1900);
+        assert_eq!((ema, max), (1000, 1900));
+        let (ema, max) = acumular_latencia(ema, max, 0);
+        assert_eq!((ema, max), (900, 1900));
+    }
 }

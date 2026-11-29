@@ -40,6 +40,8 @@ pub struct SinkStatsValues {
     pub present_dt_min_us: u32,
     pub present_dt_max_us: u32,
     pub present_jitter_ema_us: u32,
+    pub submit_to_present_ema_us: u32,
+    pub submit_to_present_max_us: u32,
 }
 
 /// Anzeige-Konfiguration des Sinks (mismos campos que en Windows).
