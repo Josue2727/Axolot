@@ -1,0 +1,17 @@
+# Axolot: die PS3 über eine Capture-Karte (ihre Karte bei „Was möchtest du verbinden?“, die Kabelanleitung, Startseite).
+# Deutsch. {Platzhalter} bitte unverändert lassen.
+# Die PS3-Menüs stehen so da, wie die Konsole sie anzeigt.
+
+[ps3]
+nota = "Über eine Capture-Karte, mit Komponenten- oder AV-Kabel"
+paso_conexion = "Anschluss"
+conexion_titulo = "Schließe deine PS3 an die Capture-Karte an"
+paso1 = "Nimm das Komponentenkabel (grün, blau und rot) oder das AV-Kabel (gelb). Du brauchst eine Capture-Karte mit diesem Eingang."
+paso2 = "Der Ton läuft über die weißen und roten Stecker: Steck sie in den Audioeingang der Capture-Karte."
+paso3 = "Zieh das HDMI-Kabel von der PS3 ab. Bleibt es dran, schickt die Konsole über die anderen Kabel eventuell kein Bild."
+paso4 = "Geh auf der PS3 zu Einstellungen › Anzeige-Einstellungen › Videoausgabe-Einstellungen, wähle „Komponente / D-Terminal“ und hake 720p und 1080i an (mit dem AV-Kabel wählst du „Composite / S-Video“)."
+calidad = "Über Komponente kommt das Bild in 720p oder 1080i, über das AV-Kabel in Standardauflösung."
+hdmi_titulo = "Und über HDMI?"
+hdmi = "Über HDMI schützt die PS3 das Bild immer mit HDCP, deshalb können Capture-Karten es nicht anzeigen. Über Komponente oder AV kommt es ohne diesen Schutz an."
+sin_imagen = "Kein Bild, nachdem du den Ausgang geändert hast? Schalte die PS3 aus und dann wieder ein, indem du die Power-Taste etwa fünf Sekunden gedrückt hältst: Sie kehrt zur Standardauflösung zurück."
+linea = "Über die Capture-Karte, mit Clips und Streaming"

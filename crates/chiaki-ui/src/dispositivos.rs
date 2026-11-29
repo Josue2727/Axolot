@@ -1,6 +1,7 @@
 //! Extra: todo lo que se puede jugar o ver desde Inicio, en una sola lista: las PlayStation
 //! (en la red, agregadas a mano o de la cuenta de PSN), las Xbox de la cuenta (en pruebas) y la
-//! capturadora HDMI si hay una conectada.
+//! capturadora HDMI si hay una conectada. Extra: si por la capturadora llega una PS3 (ver
+//! [`crate::capturadora::Fuente`]), se muestra como «PS3», con el mismo id y el mismo visor.
 //!
 //! Cada uno tiene un id estable: el de [`crate::pages::inicio::id_de`] para las PlayStation,
 //! `xbox:<id>` para las Xbox y `captura` para la capturadora. El orden de la fila lo eligen
@@ -10,6 +11,7 @@ use chiaki_i18n::t;
 use gpui::Context;
 
 use crate::app::AppShell;
+use crate::capturadora::Fuente;
 use crate::components::StatusKind;
 use crate::consola::TipoConsola;
 use crate::lista_ini;
@@ -25,8 +27,8 @@ pub enum Clase {
     /// En una caja: es mucho más grande que las otras.
     Ps(Box<ConsoleEntry>),
     Xbox(chiaki_xbox::Consola),
-    /// La capturadora conectada (su nombre).
-    Captura(String),
+    /// La capturadora conectada (su nombre) y qué llega por ella.
+    Captura(String, Fuente),
 }
 
 /// Algo de la fila de Inicio.
@@ -64,7 +66,8 @@ impl Dispositivo {
         match &self.clase {
             Clase::Ps(e) => e.name.clone(),
             Clase::Xbox(c) => c.nombre.clone(),
-            Clase::Captura(_) => t!("inicio.capturadora").to_owned(),
+            Clase::Captura(_, Fuente::Ps3) => TipoConsola::Ps3.nombre().to_owned(),
+            Clase::Captura(..) => t!("inicio.capturadora").to_owned(),
         }
     }
 
@@ -76,7 +79,7 @@ impl Dispositivo {
                 (StatusKind::Standby, t!("home.xbox_waking"))
             }
             Clase::Xbox(c) => crate::pages::inicio_xbox::estado(c),
-            Clase::Captura(_) => (StatusKind::Ready, t!("inicio.conectada")),
+            Clase::Captura(..) => (StatusKind::Ready, t!("inicio.conectada")),
         }
     }
 
@@ -84,21 +87,23 @@ impl Dispositivo {
         self.estado().0 == StatusKind::Ready
     }
 
-    /// El dibujo que le toca (la capturadora no tiene: usa su ícono).
+    /// El dibujo que le toca (la capturadora no tiene: usa su ícono; la PS3, el suyo).
     pub fn tipo(&self) -> Option<TipoConsola> {
         match &self.clase {
             Clase::Ps(e) => e.tipo(),
             Clase::Xbox(c) => Some(crate::pages::inicio_xbox::tipo(c)),
-            Clase::Captura(_) => None,
+            Clase::Captura(_, Fuente::Ps3) => Some(TipoConsola::Ps3),
+            Clase::Captura(..) => None,
         }
     }
 
-    /// El modelo para la insignia («PS5», «Xbox Series X», «HDMI»).
+    /// El modelo para la insignia («PS5», «Xbox Series X», «HDMI»; la PS3, «Capturadora»).
     pub fn modelo(&self) -> Option<String> {
         match &self.clase {
             Clase::Ps(e) => e.tipo().map(|t| t.nombre().to_owned()),
             Clase::Xbox(c) => Some(c.modelo().to_owned()),
-            Clase::Captura(_) => Some("HDMI".to_owned()),
+            Clase::Captura(_, Fuente::Ps3) => Some(t!("ajustes.capturadora").to_owned()),
+            Clase::Captura(..) => Some("HDMI".to_owned()),
         }
     }
 
@@ -113,7 +118,8 @@ impl Dispositivo {
                 (None, StatusKind::Offline) => t!("inicio.linea_sin_conexion").to_owned(),
             },
             Clase::Xbox(_) => t!("inicio.linea_xbox").to_owned(),
-            Clase::Captura(_) => t!("inicio.linea_captura").to_owned(),
+            Clase::Captura(_, Fuente::Ps3) => t!("ps3.linea").to_owned(),
+            Clase::Captura(..) => t!("inicio.linea_captura").to_owned(),
         }
     }
 
@@ -126,7 +132,7 @@ impl Dispositivo {
                 format!("{} · {}", c.modelo(), t!("settings.extras.xbox_wifi"))
             }
             Clase::Xbox(c) => c.modelo().to_owned(),
-            Clase::Captura(nombre) => nombre.clone(),
+            Clase::Captura(nombre, _) => nombre.clone(),
         }
     }
 
@@ -144,7 +150,7 @@ impl Dispositivo {
                 StatusKind::Offline => Boton::Encender,
                 _ => Boton::Jugar,
             },
-            Clase::Captura(_) => Boton::AbrirVisor,
+            Clase::Captura(..) => Boton::AbrirVisor,
         }
     }
 
@@ -154,7 +160,8 @@ impl Dispositivo {
             Clase::Ps(e) if e.ps5 => recientes::Clase::Ps5,
             Clase::Ps(_) => recientes::Clase::Ps4,
             Clase::Xbox(_) => recientes::Clase::Xbox,
-            Clase::Captura(_) => recientes::Clase::Captura,
+            Clase::Captura(_, Fuente::Ps3) => recientes::Clase::Ps3,
+            Clase::Captura(..) => recientes::Clase::Captura,
         }
     }
 
@@ -176,12 +183,12 @@ impl Dispositivo {
                 }
                 crate::pages::inicio_xbox::jugar(shell, c, cx);
             }
-            (Clase::Captura(_), _) => {
+            (Clase::Captura(..), _) => {
                 recientes::recordar(
                     shell.backend.settings(),
                     ID_CAPTURA,
-                    t!("inicio.capturadora"),
-                    recientes::Clase::Captura,
+                    &self.nombre(),
+                    self.clase_reciente(),
                 );
                 crate::capturadora::abrir(shell, cx);
             }
@@ -193,7 +200,7 @@ impl Dispositivo {
     pub fn opciones(&self, shell: &mut AppShell, cx: &mut Context<AppShell>) {
         match &self.clase {
             Clase::Ps(e) => crate::pages::home::open_host_menu(shell, e, cx),
-            Clase::Xbox(_) | Clase::Captura(_) => shell.navigate(crate::app::Route::Settings, cx),
+            Clase::Xbox(_) | Clase::Captura(..) => shell.navigate(crate::app::Route::Settings, cx),
         }
     }
 }
@@ -226,16 +233,19 @@ pub fn todos(shell: &AppShell, cx: &mut Context<AppShell>) -> Vec<Dispositivo> {
     if invitado {
         lista.clear();
     }
-    let preferida = shell
-        .backend
-        .settings()
-        .lock()
-        .unwrap_or_else(|p| p.into_inner())
-        .plus_captura_dispositivo();
+    let (preferida, consolas) = {
+        let s = shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        (s.plus_captura_dispositivo(), s.plus_captura_consolas())
+    };
     if let Some(nombre) = crate::capturadora::conectada(&preferida, cx) {
+        let fuente = crate::capturadora::fuente_de(&consolas, &nombre);
         lista.push(Dispositivo {
             id: ID_CAPTURA.to_owned(),
-            clase: Clase::Captura(nombre),
+            clase: Clase::Captura(nombre, fuente),
         });
     }
     let (orden, principal) = {

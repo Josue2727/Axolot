@@ -18,6 +18,9 @@ pub enum Clase {
     Ps4,
     Xbox,
     Captura,
+    /// Extra: una PS3 por la capturadora. Una versión anterior de Axolot no la conoce y se la
+    /// salta al leer (como todo lo que no entiende).
+    Ps3,
 }
 
 impl Clase {
@@ -27,22 +30,25 @@ impl Clase {
             Clase::Ps4 => "ps4",
             Clase::Xbox => "xbox",
             Clase::Captura => "captura",
+            Clase::Ps3 => "ps3",
         }
     }
 
     fn de(id: &str) -> Option<Clase> {
-        [Clase::Ps5, Clase::Ps4, Clase::Xbox, Clase::Captura]
+        [Clase::Ps5, Clase::Ps4, Clase::Xbox, Clase::Captura, Clase::Ps3]
             .into_iter()
             .find(|c| c.id() == id)
     }
 
-    /// El modelo para mostrar («PS5», «Xbox», «HDMI»); no se traduce.
+    /// El modelo para mostrar («PS5», «Xbox», «HDMI»); no se traduce. La PS3 dice por dónde
+    /// llega (la capturadora), que sí se traduce.
     pub fn modelo(self) -> &'static str {
         match self {
             Clase::Ps5 => "PS5",
             Clase::Ps4 => "PS4",
             Clase::Xbox => "Xbox",
             Clase::Captura => "HDMI",
+            Clase::Ps3 => chiaki_i18n::t!("ajustes.capturadora"),
         }
     }
 }
@@ -166,6 +172,7 @@ mod tests {
                 1_700_000_100,
             ),
             r("captura", "USB3.0 Capture", Clase::Captura, 5),
+            r("captura", "PS3", Clase::Ps3, 6),
         ];
         let texto = escribir(&lista);
         assert!(!texto.contains([',', ';', ' ']), "{texto}");
@@ -181,6 +188,22 @@ mod tests {
             escribir(&[r("i", "n", Clase::Ps4, 3)])
         );
         assert_eq!(leer(&texto), vec![r("i", "n", Clase::Ps4, 3)]);
+    }
+
+    /// Extra: lo guardado antes de la PS3 se lee igual, y la PS3 se guarda con su propio id
+    /// (una versión anterior se la salta, como a «ps9» en la prueba de arriba).
+    #[test]
+    fn la_ps3_no_cambia_lo_de_antes() {
+        let antes = "captura+captura+Capturadora+5~ps5+a1b2+Sala+4";
+        assert_eq!(
+            leer(antes),
+            vec![
+                r("captura", "Capturadora", Clase::Captura, 5),
+                r("a1b2", "Sala", Clase::Ps5, 4)
+            ]
+        );
+        let texto = escribir(&[r("captura", "PS3", Clase::Ps3, 7)]);
+        assert_eq!(texto, "ps3+captura+PS3+7");
     }
 
     #[test]

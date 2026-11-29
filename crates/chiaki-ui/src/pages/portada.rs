@@ -69,7 +69,7 @@ pub fn dibujo(d: &Dispositivo, ancho: f32, alto: f32) -> AnyElement {
             .items_center()
             .justify_center()
             .child(icons::icon(
-                if matches!(d.clase, Clase::Captura(_)) {
+                if matches!(d.clase, Clase::Captura(..)) {
                     icons::paths::CAPTURA
                 } else {
                     icons::paths::CONSOLE
@@ -88,7 +88,7 @@ pub fn icono(d: &Dispositivo, lado: f32) -> AnyElement {
             crate::consola::icono_consola(tipo, lado, theme::accent_soft()).into_any_element()
         }
         None => icons::icon(
-            if matches!(d.clase, Clase::Captura(_)) {
+            if matches!(d.clase, Clase::Captura(..)) {
                 icons::paths::CAPTURA
             } else {
                 icons::paths::CONSOLE

@@ -8,6 +8,10 @@
 //! * Xbox (en pruebas): Qué conectas → Tu cuenta → Tu consola → Listo, con el mismo inicio de
 //!   sesión de Ajustes (`settings::xbox`). No hay código: las consolas salen de la cuenta.
 //! * Capturadora HDMI: Qué conectas → Dispositivo → Listo.
+//! * Extra: PS3 (por capturadora): Qué conectas → Conexión → Dispositivo → Listo. Es la
+//!   capturadora de siempre, que en Inicio se muestra como «PS3» (ver
+//!   [`crate::capturadora::Fuente`]). Por HDMI la PS3 siempre usa HDCP, así que la guía explica
+//!   cómo conectarla por componentes o AV (ver `docs/PS3.md`).
 //!
 //! Se dibuja a pantalla completa mientras `show_regist_wizard` esté puesto. Los nombres de los
 //! menús de la consola son los de la ayuda oficial de PlayStation («Cómo cambiar los ajustes de
@@ -22,6 +26,7 @@ use gpui::{
 };
 
 use crate::app::AppShell;
+use crate::capturadora::Fuente;
 use crate::components::{Button, ButtonVariant, StatusKind, TextField};
 use crate::consola::TipoConsola;
 use crate::dispositivos::{Clase as ClaseDispositivo, Dispositivo, ID_CAPTURA};
@@ -37,11 +42,15 @@ pub enum Clase {
     Ps4,
     Xbox,
     Captura,
+    /// Extra: una PS3 por la capturadora (componentes o AV).
+    Ps3,
 }
 
 impl Clase {
-    /// Lo que se ofrece en «Qué conectas» (la capturadora, solo donde hay visor; al perfil de
-    /// invitado, solo la capturadora).
+    /// Lo que se ofrece en «Qué conectas»: la capturadora y la PS3, que llega por ella, solo
+    /// donde hay visor. Al perfil de invitado, solo lo que va por la capturadora: no tiene
+    /// cuentas ni consolas vinculadas, y la PS3 por capturadora no necesita ninguna de las dos
+    /// (es el mismo visor, con otro nombre en Inicio).
     pub fn ofrecidas(invitado: bool) -> Vec<Clase> {
         let mut v = if invitado {
             Vec::new()
@@ -49,7 +58,7 @@ impl Clase {
             vec![Clase::Ps5, Clase::Ps4, Clase::Xbox]
         };
         if cfg!(any(windows, target_os = "linux")) {
-            v.push(Clase::Captura);
+            v.extend([Clase::Ps3, Clase::Captura]);
         }
         v
     }
@@ -60,6 +69,7 @@ impl Clase {
             Clase::Ps4 => "PS4",
             Clase::Xbox => "Xbox",
             Clase::Captura => t!("inicio.capturadora"),
+            Clase::Ps3 => "PS3",
         }
     }
 
@@ -69,11 +79,26 @@ impl Clase {
             Clase::Ps4 => t!("agregar.nota_ps4"),
             Clase::Xbox => t!("agregar.nota_xbox"),
             Clase::Captura => t!("agregar.nota_captura"),
+            Clase::Ps3 => t!("ps3.nota"),
         }
     }
 
     pub fn es_ps(self) -> bool {
         matches!(self, Clase::Ps5 | Clase::Ps4)
+    }
+
+    /// Lo que se ve con el visor de la capturadora (la capturadora y la PS3).
+    pub fn por_capturadora(self) -> bool {
+        matches!(self, Clase::Captura | Clase::Ps3)
+    }
+
+    /// Qué llega por la capturadora (solo tiene sentido si [`Clase::por_capturadora`]).
+    fn fuente(self) -> Fuente {
+        if self == Clase::Ps3 {
+            Fuente::Ps3
+        } else {
+            Fuente::Hdmi
+        }
     }
 
     fn tipo(self) -> Option<TipoConsola> {
@@ -82,6 +107,7 @@ impl Clase {
             Clase::Ps4 => Some(TipoConsola::Ps4),
             Clase::Xbox => Some(TipoConsola::XboxSeries),
             Clase::Captura => None,
+            Clase::Ps3 => Some(TipoConsola::Ps3),
         }
     }
 }
@@ -91,6 +117,8 @@ impl Clase {
 pub enum Paso {
     Que,
     Cuenta,
+    /// Extra: cómo se conecta la PS3 a la capturadora.
+    Conexion,
     Consola,
     Codigo,
     Listo,
@@ -108,6 +136,7 @@ pub fn pasos(clase: Option<Clase>) -> &'static [Paso] {
         ],
         Some(Clase::Xbox) => &[Paso::Que, Paso::Cuenta, Paso::Consola, Paso::Listo],
         Some(Clase::Captura) => &[Paso::Que, Paso::Consola, Paso::Listo],
+        Some(Clase::Ps3) => &[Paso::Que, Paso::Conexion, Paso::Consola, Paso::Listo],
     }
 }
 
@@ -115,7 +144,10 @@ fn nombre_paso(paso: Paso, clase: Option<Clase>) -> &'static str {
     match paso {
         Paso::Que => t!("agregar.paso_que"),
         Paso::Cuenta => t!("agregar.paso_cuenta"),
-        Paso::Consola if clase == Some(Clase::Captura) => t!("agregar.paso_dispositivo"),
+        Paso::Conexion => t!("ps3.paso_conexion"),
+        Paso::Consola if clase.is_some_and(Clase::por_capturadora) => {
+            t!("agregar.paso_dispositivo")
+        }
         Paso::Consola => t!("agregar.paso_consola"),
         Paso::Codigo => t!("agregar.paso_codigo"),
         Paso::Listo => t!("agregar.paso_listo"),
@@ -226,7 +258,7 @@ fn elegir_clase(shell: &mut AppShell, clase: Clase, cx: &mut Context<AppShell>) 
     w.host = regist_wizard::BROADCAST.into();
     w.step = 1;
     w.enfocar = true;
-    if clase == Clase::Captura {
+    if clase.por_capturadora() {
         // Con una sola capturadora, ya queda elegida.
         w.elegida = crate::capturadora::todas(cx).into_iter().next();
     }
@@ -277,7 +309,7 @@ fn siguiente_texto(shell: &AppShell) -> Option<&'static str> {
         match clase {
             Clase::Ps5 | Clase::Ps4 => t!("agregar.vincular"),
             Clase::Xbox => t!("agregar.agregar"),
-            Clase::Captura => t!("agregar.usar_esta"),
+            Clase::Captura | Clase::Ps3 => t!("agregar.usar_esta"),
         }
     } else {
         t!("regist.next")
@@ -289,6 +321,8 @@ fn puede_seguir(shell: &AppShell, cx: &mut Context<AppShell>) -> bool {
     let Some(clase) = w.clase else { return false };
     match paso_actual(shell) {
         Paso::Que | Paso::Listo => false,
+        // Solo es la guía de los cables.
+        Paso::Conexion => true,
         Paso::Cuenta if clase.es_ps() => cuenta_ps_lista(shell),
         Paso::Cuenta => crate::pages::settings::xbox::conectado(),
         Paso::Consola if clase.es_ps() => {
@@ -319,9 +353,10 @@ fn siguiente(shell: &mut AppShell, cx: &mut Context<AppShell>) {
                 ir_a(shell, Paso::Listo, cx);
             }
         }
-        Paso::Consola if clase == Some(Clase::Captura) => {
+        Paso::Consola if clase.is_some_and(Clase::por_capturadora) => {
             let nombre = shell.regist_wizard.elegida.clone().unwrap_or_default();
-            crate::capturadora::preferir(shell.backend.settings(), &nombre, cx);
+            let fuente = clase.map(Clase::fuente).unwrap_or_default();
+            crate::capturadora::preferir_con_fuente(shell.backend.settings(), &nombre, fuente, cx);
             ir_a(shell, Paso::Listo, cx);
         }
         _ => {
@@ -414,9 +449,10 @@ pub fn capa(shell: &mut AppShell, window: &mut Window, cx: &mut Context<AppShell
         Paso::Que => paso_que(shell, cx),
         Paso::Cuenta if clase == Some(Clase::Xbox) => paso_cuenta_xbox(shell, cx),
         Paso::Cuenta => paso_cuenta_ps(shell, cx),
+        Paso::Conexion => paso_conexion_ps3(),
         Paso::Consola => match clase {
             Some(Clase::Xbox) => paso_consola_xbox(shell, cx),
-            Some(Clase::Captura) => paso_capturadora(shell, cx),
+            Some(Clase::Captura | Clase::Ps3) => paso_capturadora(shell, cx),
             _ => paso_consola_ps(shell, cx),
         },
         Paso::Codigo => paso_codigo(shell, window, cx),
@@ -563,6 +599,7 @@ fn foco_inicial(shell: &mut AppShell, paso: Paso, cx: &mut Context<AppShell>) ->
             w.focos
                 .de(if lista { FOCO_SIGUIENTE } else { FOCO_ENTRAR }, cx)
         }
+        Paso::Conexion => w.focos.de(FOCO_SIGUIENTE, cx),
         Paso::Consola => w.focos.de(FOCO_LISTA, cx),
         Paso::Codigo => w.codigo_focus.clone(),
         Paso::Listo => w.focos.de(FOCO_LISTO, cx),
@@ -915,8 +952,8 @@ fn color_estado(kind: StatusKind) -> gpui::Hsla {
     }
 }
 
-/// «¿No aparece?»: la ayuda de abajo de la lista, con un enlace opcional.
-fn ayuda(texto_ayuda: &'static str, extra: Option<AnyElement>) -> AnyElement {
+/// Un recuadro de aviso con su título (el de «¿No aparece?» y el de la PS3 por HDMI).
+fn recuadro(titulo_recuadro: &'static str, texto_recuadro: &'static str) -> gpui::Div {
     div()
         .flex()
         .flex_col()
@@ -928,13 +965,48 @@ fn ayuda(texto_ayuda: &'static str, extra: Option<AnyElement>) -> AnyElement {
         .border_1()
         .border_color(theme::warn().opacity(0.3))
         .child(
-            texto(t!("agregar.no_aparece"))
+            texto(titulo_recuadro)
                 .font_weight(FontWeight(theme::WEIGHT_HEADLINE))
                 .text_color(theme::warn()),
         )
-        .child(secundario(texto_ayuda))
+        .child(secundario(texto_recuadro))
+}
+
+/// «¿No aparece?»: la ayuda de abajo de la lista, con un enlace opcional.
+fn ayuda(texto_ayuda: &'static str, extra: Option<AnyElement>) -> AnyElement {
+    recuadro(t!("agregar.no_aparece"), texto_ayuda)
         .children(extra)
         .into_any_element()
+}
+
+/// Instrucciones numeradas (las del código de la consola y las de los cables de la PS3).
+fn pasos_numerados(instrucciones: impl IntoIterator<Item = &'static str>) -> gpui::Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .children(instrucciones.into_iter().enumerate().map(|(i, s)| {
+            div()
+                .flex()
+                .gap_3()
+                .items_start()
+                .child(
+                    div()
+                        .size(px(28.0))
+                        .flex_none()
+                        .rounded_full()
+                        .bg(theme::surface2())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_color(theme::accent_soft())
+                        .font_family(theme::FONT_DISPLAY)
+                        .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
+                        .text_size(px(theme::SIZE_BODY))
+                        .child((i + 1).to_string()),
+                )
+                .child(div().pt(px(3.0)).child(s))
+        }))
 }
 
 fn buscando(texto_linea: &'static str) -> AnyElement {
@@ -1159,6 +1231,25 @@ fn paso_consola_xbox(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyEle
         .into_any_element()
 }
 
+/// Extra: cómo conectar la PS3. Por HDMI siempre usa HDCP y la capturadora no la ve; por
+/// componentes (hasta 1080i) o AV (definición estándar), sí.
+fn paso_conexion_ps3() -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(18.0))
+        .child(titulo(t!("ps3.conexion_titulo")))
+        .child(pasos_numerados([
+            t!("ps3.paso1"),
+            t!("ps3.paso2"),
+            t!("ps3.paso3"),
+            t!("ps3.paso4"),
+        ]))
+        .child(secundario(t!("ps3.calidad")).text_size(px(theme::SIZE_CAPTION)))
+        .child(recuadro(t!("ps3.hdmi_titulo"), t!("ps3.hdmi")))
+        .into_any_element()
+}
+
 fn paso_capturadora(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement {
     let todas = crate::capturadora::todas(cx);
     if shell
@@ -1320,34 +1411,7 @@ fn paso_codigo(
             t!("agregar.ps5_paso3"),
         ]
     };
-    let lista = div()
-        .flex_1()
-        .min_w(px(280.0))
-        .flex()
-        .flex_col()
-        .gap_3()
-        .children(instrucciones.into_iter().enumerate().map(|(i, s)| {
-            div()
-                .flex()
-                .gap_3()
-                .items_start()
-                .child(
-                    div()
-                        .size(px(28.0))
-                        .flex_none()
-                        .rounded_full()
-                        .bg(theme::surface2())
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_color(theme::accent_soft())
-                        .font_family(theme::FONT_DISPLAY)
-                        .font_weight(FontWeight(theme::WEIGHT_DISPLAY))
-                        .text_size(px(theme::SIZE_BODY))
-                        .child((i + 1).to_string()),
-                )
-                .child(div().pt(px(3.0)).child(s))
-        }));
+    let lista = pasos_numerados(instrucciones).flex_1().min_w(px(280.0));
 
     let weak = cx.entity().downgrade();
     let w = &shell.regist_wizard;
@@ -1470,9 +1534,9 @@ fn agregado(shell: &AppShell, cx: &mut Context<AppShell>) -> Option<Dispositivo>
                     clase: ClaseDispositivo::Xbox(c),
                 })
         }
-        Clase::Captura => w.elegida.clone().map(|n| Dispositivo {
+        clase @ (Clase::Captura | Clase::Ps3) => w.elegida.clone().map(|n| Dispositivo {
             id: ID_CAPTURA.to_owned(),
-            clase: ClaseDispositivo::Captura(n),
+            clase: ClaseDispositivo::Captura(n, clase.fuente()),
         }),
     }
 }
@@ -1524,7 +1588,8 @@ fn paso_listo(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement {
     }
 
     let d = agregado(shell, cx);
-    // El nombre que dio la consola al vincularse; si no, el de Inicio (o el de la capturadora).
+    // El nombre que dio la consola al vincularse; si no, el de Inicio (o el de la capturadora;
+    // la PS3 se llama «PS3», como en Inicio).
     let registrada = snapshot.and_then(|s| s.result).and_then(Result::ok);
     let nombre = match clase {
         Clase::Captura => shell.regist_wizard.elegida.clone(),
@@ -1600,6 +1665,7 @@ fn paso_listo(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement {
     let consejo = match clase {
         Clase::Ps5 => Some(t!("agregar.reposo_ps5")),
         Clase::Ps4 => Some(t!("agregar.reposo_ps4")),
+        Clase::Ps3 => Some(t!("ps3.sin_imagen")),
         _ => None,
     };
     div()
@@ -1616,7 +1682,7 @@ fn paso_listo(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement {
             ))
         })
         .child(titulo(t!("agregar.lista", nombre = nombre)))
-        .child(secundario(if clase == Clase::Captura {
+        .child(secundario(if clase.por_capturadora() {
             t!("agregar.lista_captura_desc")
         } else {
             t!("agregar.lista_desc")
@@ -1796,6 +1862,37 @@ mod tests {
         );
         assert_eq!(indice(Some(Clase::Captura), Paso::Listo), 2);
         assert!(!pasos(Some(Clase::Xbox)).contains(&Paso::Codigo));
+        // La PS3: primero los cables, después la capturadora (sin cuenta ni código).
+        assert_eq!(
+            pasos(Some(Clase::Ps3)),
+            [Paso::Que, Paso::Conexion, Paso::Consola, Paso::Listo]
+        );
+        for c in [Clase::Ps5, Clase::Ps4, Clase::Xbox, Clase::Captura] {
+            assert!(!pasos(Some(c)).contains(&Paso::Conexion), "{c:?}");
+        }
+    }
+
+    /// La PS3 va por la capturadora: se ofrece donde hay visor (también al invitado, que ya ve
+    /// la capturadora), justo antes de ella, y se guarda como su fuente.
+    #[test]
+    fn la_ps3_va_con_la_capturadora() {
+        let hay_visor = cfg!(any(windows, target_os = "linux"));
+        for invitado in [false, true] {
+            let v = Clase::ofrecidas(invitado);
+            assert_eq!(v.contains(&Clase::Ps3), hay_visor);
+            assert_eq!(v.contains(&Clase::Captura), hay_visor);
+            if hay_visor {
+                let i = v.iter().position(|c| *c == Clase::Ps3).unwrap();
+                assert_eq!(v.get(i + 1), Some(&Clase::Captura));
+            }
+        }
+        assert!(!Clase::ofrecidas(true).iter().any(|c| c.es_ps()));
+        assert!(Clase::Ps3.por_capturadora() && Clase::Captura.por_capturadora());
+        assert!(!Clase::Ps3.es_ps());
+        assert_eq!(Clase::Ps3.fuente(), Fuente::Ps3);
+        assert_eq!(Clase::Captura.fuente(), Fuente::Hdmi);
+        assert_eq!(Clase::Ps3.tipo(), Some(TipoConsola::Ps3));
+        assert_eq!(Clase::Ps3.nombre(), TipoConsola::Ps3.nombre());
     }
 
     #[test]

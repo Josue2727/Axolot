@@ -1,0 +1,17 @@
+# Axolot: o PS3 pela placa de captura (o cartão em “O que você quer conectar?”, o guia dos cabos, o Início).
+# Português do Brasil. Mantenha os {marcadores} como estão.
+# Os menus do PS3 estão escritos como o console mostra.
+
+[ps3]
+nota = "Pela placa de captura, com cabo componente ou AV"
+paso_conexion = "Conexão"
+conexion_titulo = "Conecte seu PS3 à placa de captura"
+paso1 = "Use o cabo componente (verde, azul e vermelho) ou o cabo AV (amarelo). Você precisa de uma placa de captura com essa entrada."
+paso2 = "O som vai pelos plugues branco e vermelho: conecte-os na entrada de áudio da placa de captura."
+paso3 = "Desconecte o cabo HDMI do PS3. Se ele continuar ligado, o console pode não mandar imagem pelos outros cabos."
+paso4 = "No PS3, vá em Configurações › Configurações de Tela › Configurações de Saída de Vídeo, escolha “Componente / Terminal D” e marque 720p e 1080i (com o cabo AV, escolha “Vídeo Composto / S Video”)."
+calidad = "Pelo componente a imagem chega em 720p ou 1080i; pelo cabo AV, em definição padrão."
+hdmi_titulo = "E pelo HDMI?"
+hdmi = "Pelo HDMI, o PS3 sempre protege a imagem com HDCP, e as placas de captura não conseguem mostrá-la. Pelo componente ou AV ela chega sem essa proteção."
+sin_imagen = "Ficou sem imagem depois de mudar a saída? Desligue o PS3 e ligue de novo segurando o botão de ligar por uns cinco segundos: ele volta à resolução padrão."
+linea = "Pela placa de captura, com clipes e transmissão"
