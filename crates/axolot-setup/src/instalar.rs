@@ -4,7 +4,8 @@
 //! Instalar: se descomprime todo en `.instalando` y luego cada archivo se mueve a su sitio. Si un
 //! archivo está en uso (Axolot abierto), el viejo se renombra a `*.viejo-<n>` y se pone el nuevo
 //! (Windows deja renombrar un exe o una DLL en uso); esos restos se borran en la siguiente
-//! instalación. Lo que ya hay en `data/` (ajustes, consolas, registros) nunca se pisa.
+//! instalación. Lo que ya hay en `data/` (ajustes, consolas, registros) nunca se pisa. Al
+//! actualizar, lo que traía la versión anterior y la nueva ya no se borra.
 
 use std::fs;
 use std::io;
@@ -17,6 +18,13 @@ use crate::paquete;
 pub const LISTA: &str = "instalado.txt";
 pub const DESINSTALADOR: &str = "desinstalar.exe";
 pub const EXE: &str = "axolot.exe";
+/// Marca de «instalado para todos los usuarios», junto a axolot.exe. Con ella Axolot no usa
+/// `data/` junto al exe (la compartirían todos) y cada usuario guarda lo suyo en
+/// `%APPDATA%\Axolot`. El mismo nombre está en `chiaki-settings` (`app_paths.rs`).
+pub const MARCA_TODOS: &str = "todos-los-usuarios.txt";
+/// Lo que dice la marca.
+pub const TEXTO_MARCA_TODOS: &str = "Axolot is installed for all users of this computer.\r\n\
+Each user's settings, consoles and recordings are kept in %APPDATA%\\Axolot.\r\n";
 const PREPARANDO: &str = ".instalando";
 /// Carpetas que crea Axolot al usarse (se borran solo si se pide borrar los datos).
 pub const DATOS: [&str; 2] = ["data", "whisper"];
@@ -96,8 +104,9 @@ fn poner(nuevo: &Path, destino: &Path) -> io::Result<bool> {
 }
 
 /// Instala (o actualiza) el paquete de `exe` en `destino`. `avance` recibe bytes sin comprimir
-/// leídos (de `pie.total`).
-pub fn instalar(exe: &Path, destino: &Path, avance: impl FnMut(u64)) -> io::Result<Instalado> {
+/// leídos (de `pie.total`). `para_todos`: sin `data/` (cada usuario tiene la suya en
+/// `%APPDATA%\Axolot`) y con la marca [`MARCA_TODOS`].
+pub fn instalar(exe: &Path, destino: &Path, para_todos: bool, avance: impl FnMut(u64)) -> io::Result<Instalado> {
     let nueva = !destino.exists();
     fs::create_dir_all(destino)?;
     borrar_viejos(destino);
@@ -112,8 +121,9 @@ pub fn instalar(exe: &Path, destino: &Path, avance: impl FnMut(u64)) -> io::Resu
             let rel_ruta = paquete::ruta_segura(rel)
                 .ok_or_else(|| io::Error::other(format!("unsafe path: {rel}")))?;
             let final_ = destino.join(&rel_ruta);
-            // Los datos del usuario no se pisan (el README de data/ incluido).
-            if rel.starts_with("data/") && final_.exists() {
+            // Los datos del usuario no se pisan (el README de data/ incluido). Para todos, data/
+            // no va.
+            if rel.starts_with("data/") && (para_todos || final_.exists()) {
                 continue;
             }
             hecho.bytes += fs::metadata(preparando.join(&rel_ruta))?.len();
@@ -126,6 +136,14 @@ pub fn instalar(exe: &Path, destino: &Path, avance: impl FnMut(u64)) -> io::Resu
         hecho.bytes += fs::metadata(&des)?.len();
         hecho.en_uso |= poner(&des, &destino.join(DESINSTALADOR))?;
         hecho.archivos.push(DESINSTALADOR.to_owned());
+        let marca = destino.join(MARCA_TODOS);
+        if para_todos {
+            fs::write(&marca, TEXTO_MARCA_TODOS)?;
+            hecho.archivos.push(MARCA_TODOS.to_owned());
+        } else if marca.is_file() {
+            fs::remove_file(&marca)?;
+        }
+        quitar_sobrantes(destino, &hecho.archivos);
         escribir_lista(destino, &hecho.archivos)?;
         Ok(hecho)
     })();
@@ -135,6 +153,33 @@ pub fn instalar(exe: &Path, destino: &Path, avance: impl FnMut(u64)) -> io::Resu
         let _ = fs::remove_dir(destino);
     }
     resultado
+}
+
+/// Borra lo de la lista anterior que la versión nueva (`ahora`) ya no trae, menos `data/`. Lo que
+/// esté en uso queda como `*.viejo-*` (se borra en la próxima). Windows no distingue mayúsculas:
+/// `Foo.dll` → `foo.dll` es el mismo archivo y no se borra.
+fn quitar_sobrantes(destino: &Path, ahora: &[String]) {
+    let Ok(antes) = leer_lista(destino) else {
+        return;
+    };
+    let ahora: std::collections::HashSet<String> = ahora.iter().map(|a| a.to_lowercase()).collect();
+    let mut algo = false;
+    for rel in antes {
+        if rel.starts_with("data/") || ahora.contains(&rel.to_lowercase()) {
+            continue;
+        }
+        let Some(r) = paquete::ruta_segura(&rel) else {
+            continue;
+        };
+        let p = destino.join(r);
+        if fs::remove_file(&p).is_err() && p.is_file() {
+            let _ = fs::rename(&p, nombre_viejo(&p, segundos()));
+        }
+        algo = true;
+    }
+    if algo {
+        borrar_vacias(destino);
+    }
 }
 
 fn escribir_lista(destino: &Path, archivos: &[String]) -> io::Result<()> {
@@ -283,7 +328,7 @@ mod tests {
         let base = temporal("ciclo");
         let destino = base.join("Axolot");
         let v1 = instalador(&base, "1");
-        let hecho = instalar(&v1, &destino, |_| {}).unwrap();
+        let hecho = instalar(&v1, &destino, false, |_| {}).unwrap();
         assert!(!hecho.en_uso);
         assert!(hecho.archivos.contains(&EXE.to_owned()));
         assert_eq!(fs::read_to_string(destino.join(EXE)).unwrap(), "axolot 1");
@@ -300,7 +345,7 @@ mod tests {
         fs::write(destino.join("axolot.viejo-1.exe"), "viejo").unwrap();
 
         let v2 = instalador(&base, "2");
-        instalar(&v2, &destino, |_| {}).unwrap();
+        instalar(&v2, &destino, false, |_| {}).unwrap();
         assert_eq!(fs::read_to_string(destino.join(EXE)).unwrap(), "axolot 2");
         assert_eq!(
             fs::read_to_string(destino.join("SDL3.dll")).unwrap(),
@@ -334,10 +379,86 @@ mod tests {
     }
 
     #[test]
+    fn actualizar_borra_lo_que_ya_no_viene() {
+        let base = temporal("sobrantes");
+        let destino = base.join("Axolot");
+        let stub = base.join("stub.exe");
+        fs::write(&stub, b"MZ desinstalador").unwrap();
+        let paquete_con = |nombre: &str, archivos: &[(&str, &str)]| {
+            let origen = base.join(nombre);
+            for (rel, texto) in archivos {
+                let p = origen.join(rel);
+                fs::create_dir_all(p.parent().unwrap()).unwrap();
+                fs::write(p, texto).unwrap();
+            }
+            let exe = base.join(format!("{nombre}.exe"));
+            paquete::empaquetar(&stub, &origen, &exe).unwrap();
+            exe
+        };
+        let v1 = paquete_con(
+            "v1",
+            &[
+                (EXE, "1"),
+                ("Mayus.dll", "1"),
+                ("solo-v1.txt", "1"),
+                ("sub/hondo/viejo.txt", "1"),
+                ("data/README.txt", "1"),
+            ],
+        );
+        let v2 = paquete_con(
+            "v2",
+            &[(EXE, "2"), ("mayus.dll", "2"), ("nuevo.txt", "2"), ("data/README.txt", "2")],
+        );
+        instalar(&v1, &destino, false, |_| {}).unwrap();
+        fs::write(destino.join("data/settings.ini"), "mío").unwrap();
+        instalar(&v2, &destino, false, |_| {}).unwrap();
+        assert!(!destino.join("solo-v1.txt").exists());
+        assert!(!destino.join("sub").exists(), "empty folders go too");
+        assert_eq!(fs::read_to_string(destino.join("mayus.dll")).unwrap(), "2");
+        assert!(destino.join("nuevo.txt").exists());
+        assert_eq!(fs::read_to_string(destino.join("data/README.txt")).unwrap(), "1");
+        assert!(destino.join("data/settings.ini").exists());
+        let lista = leer_lista(&destino).unwrap();
+        assert!(!lista.iter().any(|l| l == "solo-v1.txt"));
+        // Desinstalar no deja nada fuera de data/.
+        let quedan = desinstalar(&destino, false, &base.join("otro.exe")).unwrap();
+        assert!(quedan.is_empty(), "{quedan:?}");
+        let resto: Vec<_> = fs::read_dir(&destino)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(resto, ["data"]);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn para_todos_sin_data_y_con_marca() {
+        let base = temporal("todos");
+        let destino = base.join("Axolot");
+        let hecho = instalar(&instalador(&base, "1"), &destino, true, |_| {}).unwrap();
+        assert!(destino.join(EXE).exists());
+        assert!(!destino.join("data").exists(), "data/ es de cada usuario");
+        assert_eq!(fs::read_to_string(destino.join(MARCA_TODOS)).unwrap(), TEXTO_MARCA_TODOS);
+        assert!(hecho.archivos.contains(&MARCA_TODOS.to_owned()));
+        assert!(leer_lista(&destino).unwrap().contains(&MARCA_TODOS.to_owned()));
+        // Al desinstalar se va también la marca.
+        let quedan = desinstalar(&destino, false, &base.join("otro.exe")).unwrap();
+        assert!(quedan.is_empty(), "{quedan:?}");
+        assert!(!destino.exists(), "no queda nada");
+        // Si después se instala para el usuario en la misma carpeta, la marca no queda.
+        fs::create_dir_all(&destino).unwrap();
+        fs::write(destino.join(MARCA_TODOS), "vieja").unwrap();
+        instalar(&instalador(&base, "1"), &destino, false, |_| {}).unwrap();
+        assert!(!destino.join(MARCA_TODOS).exists());
+        assert!(destino.join("data/README.txt").exists());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
     fn desinstalar_con_datos_y_sin_tocar_el_desinstalador_en_marcha() {
         let base = temporal("datos");
         let destino = base.join("Axolot");
-        instalar(&instalador(&base, "1"), &destino, |_| {}).unwrap();
+        instalar(&instalador(&base, "1"), &destino, false, |_| {}).unwrap();
         fs::create_dir_all(destino.join("whisper")).unwrap();
         fs::write(destino.join("whisper/modelo.bin"), "m").unwrap();
         fs::write(destino.join("data/settings.ini"), "x").unwrap();

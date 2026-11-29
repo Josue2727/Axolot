@@ -1,68 +1,89 @@
-//! Instalador de Axolot (`axolot-setup.exe`). Instala para el usuario actual en
-//! `%LOCALAPPDATA%\Axolot` sin pedir administrador, con accesos en el menú Inicio (y el escritorio
-//! si se quiere) y una entrada en «Aplicaciones instaladas»; al actualizar conserva `data/`.
+//! Instalador de Axolot (`axolot-setup.exe`). Instala **solo para mí** (`%LOCALAPPDATA%\Axolot`,
+//! sin administrador) o **para todos los usuarios** (`C:\Program Files\Axolot`, Windows pide
+//! permiso; cada usuario guarda lo suyo en `%APPDATA%\Axolot`), con accesos en el menú Inicio (y
+//! el escritorio si se quiere) y una entrada en «Aplicaciones instaladas»; al actualizar conserva
+//! los datos y el modo.
 //!
 //! ```text
-//! axolot-setup.exe                         instalar (con diálogos)
-//! axolot-setup.exe --silencioso [--destino DIR] [--escritorio] [--sin-accesos] [--sin-registro]
+//! axolot-setup.exe                         instalar (con la ventana; --clasico: diálogos)
+//! axolot-setup.exe --silencioso [--todos] [--destino DIR] [--escritorio | --sin-escritorio]
+//!                  [--sin-accesos] [--sin-registro]
 //!                  [--con-obs]                (también OBS Studio con winget; código 3 si falla)
-//! desinstalar.exe --desinstalar [--silencioso] [--borrar-datos] [--destino DIR]
+//! desinstalar.exe --desinstalar [--todos] [--silencioso] [--borrar-datos] [--destino DIR]
 //! axolot-setup.exe --empaquetar CARPETA --salida axolot-setup-X.exe   (para la release)
+//!                  [--msi axolot-X.msi]       (también el .msi; solo el .msi si no hay --salida)
+//!                  [--msi-prueba NOMBRE] [--version-msi X.Y.Z]   (para las pruebas del .msi)
+//! --prueba NOMBRE   otro nombre, otra carpeta y otra entrada: no toca Axolot instalado
 //! ```
 //!
-//! El paquete va pegado al final del exe (ver [`paquete`]); el desinstalador es este mismo
-//! programa sin el paquete. Si OBS Studio no está, ofrece instalarlo también (ver [`obs`]). Los
-//! detalles de los errores van en inglés; el resto, en el idioma de Windows (con las traducciones
-//! de Axolot).
+//! `--todos` en silencio necesita una consola de administrador. El paquete va pegado al final
+//! del exe (ver [`paquete`]); el desinstalador es este mismo programa sin el paquete. El `.msi`
+//! instala lo mismo con Windows Installer (ver [`instalador_msi`]). Si OBS Studio no está,
+//! ofrece instalarlo también (ver [`obs`]). Los detalles de los errores van en inglés; el resto,
+//! en el idioma de Windows (con las traducciones de Axolot).
 
 #![windows_subsystem = "windows"]
 
 #[cfg(windows)]
+mod captura;
+#[cfg(windows)]
+mod clasico;
+#[cfg(windows)]
 mod dialogo;
 #[cfg(windows)]
+mod flujo;
+#[cfg(windows)]
+mod instalador_msi;
+#[cfg(windows)]
 mod instalar;
+#[cfg(windows)]
+mod marca;
 #[cfg(windows)]
 mod obs;
 #[cfg(windows)]
 mod paquete;
 #[cfg(windows)]
 mod sistema;
+#[cfg(windows)]
+mod ventana;
 
 #[cfg(windows)]
 use std::path::{Path, PathBuf};
-#[cfg(windows)]
-use std::sync::atomic::Ordering;
 
 #[cfg(windows)]
 use chiaki_i18n::t;
-#[cfg(windows)]
-use dialogo::{Dialogo, Icono};
-#[cfg(windows)]
-use windows::Win32::UI::WindowsAndMessaging::IDCANCEL;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Código de Windows para «el usuario dijo que no» (ERROR_CANCELLED).
 #[cfg(windows)]
-const BOTON_SI: i32 = 100;
-#[cfg(windows)]
-const BOTON_ABRIR: i32 = 101;
-#[cfg(windows)]
-const BOTON_CON_OBS: i32 = 102;
-#[cfg(windows)]
-const BOTON_DESCARGA: i32 = 103;
+const SIN_PERMISO: i32 = 1223;
 
 #[cfg(windows)]
 #[derive(Debug, Default, PartialEq)]
 struct Opciones {
     desinstalar: bool,
     silencioso: bool,
+    /// Para todos los usuarios.
+    todos: bool,
     destino: Option<PathBuf>,
     escritorio: bool,
+    sin_escritorio: bool,
     sin_accesos: bool,
     sin_registro: bool,
     borrar_datos: bool,
     con_obs: bool,
+    /// Los diálogos de Windows en vez de la ventana.
+    clasico: bool,
+    /// Nombres de prueba (ver `sistema::Nombres::prueba`).
+    prueba: Option<String>,
+    /// Lo usa el instalador que se abre como administrador para contar cómo va.
+    informe: Option<PathBuf>,
     empaquetar: Option<PathBuf>,
     salida: Option<PathBuf>,
+    msi: Option<PathBuf>,
+    /// Arma un `.msi` de prueba (otro nombre y otra clave) que no toca Axolot instalado.
+    msi_prueba: Option<String>,
+    version_msi: Option<String>,
 }
 
 #[cfg(windows)]
@@ -78,16 +99,37 @@ fn leer_opciones(args: &[String]) -> Result<Opciones, String> {
         match a.as_str() {
             "--desinstalar" | "--uninstall" => o.desinstalar = true,
             "--silencioso" | "--silent" => o.silencioso = true,
+            "--todos" | "--all-users" => o.todos = true,
             "--escritorio" | "--desktop" => o.escritorio = true,
+            "--sin-escritorio" | "--no-desktop" => o.sin_escritorio = true,
             "--sin-accesos" | "--no-shortcuts" => o.sin_accesos = true,
             "--sin-registro" | "--no-registry" => o.sin_registro = true,
             "--borrar-datos" | "--delete-data" => o.borrar_datos = true,
             "--con-obs" | "--with-obs" => o.con_obs = true,
+            "--clasico" | "--classic" => o.clasico = true,
             "--destino" | "--dir" => o.destino = Some(valor("--destino")?),
+            "--informe" | "--report" => o.informe = Some(valor("--informe")?),
+            "--prueba" | "--test" => {
+                let p = valor("--prueba")?.to_string_lossy().into_owned();
+                if p.is_empty() || !p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+                    return Err("--prueba: use letters, digits and -".into());
+                }
+                o.prueba = Some(p);
+            }
             "--empaquetar" | "--pack" => o.empaquetar = Some(valor("--empaquetar")?),
             "--salida" | "--out" => o.salida = Some(valor("--salida")?),
+            "--msi" => o.msi = Some(valor("--msi")?),
+            "--msi-prueba" | "--msi-test" => {
+                o.msi_prueba = Some(valor("--msi-prueba")?.to_string_lossy().into_owned());
+            }
+            "--version-msi" | "--msi-version" => {
+                o.version_msi = Some(valor("--version-msi")?.to_string_lossy().into_owned());
+            }
             otro => return Err(format!("unknown option: {otro}")),
         }
+    }
+    if o.escritorio && o.sin_escritorio {
+        return Err("--escritorio and --sin-escritorio can't go together".into());
     }
     Ok(o)
 }
@@ -105,13 +147,13 @@ fn titulo() -> String {
     t!("setup.title", version = VERSION)
 }
 
-/// Linux: no hay instalador; Axolot se instala con el paquete de la distro o con Flatpak
-/// (ver `packaging/linux`).
+/// Linux: este instalador es para Windows; en Linux está `packaging/linux/instalar.sh`, el
+/// paquete de la distro o Flatpak.
 #[cfg(not(windows))]
 fn main() {
     eprintln!(
-        "axolot-setup {VERSION}: this installer is for Windows; on Linux install Axolot with \
-         your distribution's package or Flatpak"
+        "axolot-setup {VERSION}: this installer is for Windows; on Linux use \
+         packaging/linux/instalar.sh from the source code, your distribution's package or Flatpak"
     );
     std::process::exit(1);
 }
@@ -129,20 +171,20 @@ fn main() {
             std::process::exit(2);
         }
     };
-    let codigo = if let Some(carpeta) = &o.empaquetar {
+    if let Some(p) = &o.prueba {
+        sistema::usar_nombres(sistema::Nombres::prueba(p));
+    }
+    if o.silencioso || o.empaquetar.is_some() {
         consola();
-        empaquetar(carpeta, o.salida.as_deref())
+    }
+    let codigo = if let Some(carpeta) = &o.empaquetar {
+        empaquetar(carpeta, &o)
     } else if o.desinstalar {
-        if o.silencioso {
-            consola();
-        }
         desinstalar(&o)
     } else {
-        if o.silencioso {
-            consola();
-        }
         instalar(&o)
     };
+    flujo::al_salir();
     std::process::exit(codigo);
 }
 
@@ -151,22 +193,21 @@ fn exe_actual() -> Result<PathBuf, String> {
     std::env::current_exe().map_err(|e| format!("cannot find this program: {e}"))
 }
 
+/// `--empaquetar`: el `.exe` (con `--salida` o sin `--msi`) y el `.msi` (con `--msi`).
 #[cfg(windows)]
-fn empaquetar(carpeta: &Path, salida: Option<&Path>) -> i32 {
+fn empaquetar(carpeta: &Path, o: &Opciones) -> i32 {
     let resultado = (|| {
-        let exe = exe_actual()?;
         if !carpeta.join(instalar::EXE).is_file() {
             return Err(format!("{} has no {}", carpeta.display(), instalar::EXE));
         }
-        let salida = salida
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| PathBuf::from(format!("axolot-setup-{VERSION}.exe")));
-        let pie = paquete::empaquetar(&exe, carpeta, &salida)
-            .map_err(|e| format!("cannot pack {}: {e}", carpeta.display()))?;
-        Ok((salida, pie))
-    })();
-    match resultado {
-        Ok((salida, pie)) => {
+        if o.salida.is_some() || o.msi.is_none() {
+            let exe = exe_actual()?;
+            let salida = o
+                .salida
+                .clone()
+                .unwrap_or_else(|| PathBuf::from(format!("axolot-setup-{VERSION}.exe")));
+            let pie = paquete::empaquetar(&exe, carpeta, &salida)
+                .map_err(|e| format!("cannot pack {}: {e}", carpeta.display()))?;
             println!(
                 "axolot-setup: {} files, {:.1} MB → {:.1} MB in {}",
                 pie.archivos,
@@ -174,8 +215,28 @@ fn empaquetar(carpeta: &Path, salida: Option<&Path>) -> i32 {
                 pie.largo as f64 / 1e6,
                 salida.display()
             );
-            0
         }
+        if let Some(msi) = &o.msi {
+            let identidad = match &o.msi_prueba {
+                Some(n) => instalador_msi::Identidad::prueba(n),
+                None => instalador_msi::Identidad::axolot(),
+            };
+            let version = o.version_msi.as_deref().unwrap_or(VERSION);
+            let r = instalador_msi::armar(carpeta, msi, &identidad, version)
+                .map_err(|e| format!("cannot build {}: {e}", msi.display()))?;
+            println!(
+                "axolot-setup: {} files, {:.1} MB → {:.1} MB in {} (product {})",
+                r.archivos,
+                r.bytes as f64 / 1e6,
+                r.largo as f64 / 1e6,
+                msi.display(),
+                r.codigo_producto
+            );
+        }
+        Ok(())
+    })();
+    match resultado {
+        Ok(()) => 0,
         Err(e) => {
             eprintln!("axolot-setup: {e}");
             1
@@ -183,46 +244,11 @@ fn empaquetar(carpeta: &Path, salida: Option<&Path>) -> i32 {
     }
 }
 
-/// Instalación completa: archivos, accesos y registro. Devuelve si algo estaba en uso.
+/// ¿La ventana? No con `--clasico` ni con un lector de pantalla (los diálogos de Windows se
+/// leen bien; la ventana, no).
 #[cfg(windows)]
-fn instalar_todo(
-    exe: &Path,
-    destino: &Path,
-    o: &Opciones,
-    // Acceso del escritorio: crear, quitar o (None) dejar el que haya.
-    escritorio: Option<bool>,
-    avance: Option<&dialogo::Avance>,
-) -> Result<bool, String> {
-    let total = paquete::pie_de(exe)
-        .map_err(|e| format!("cannot read this installer: {e}"))?
-        .ok_or("this installer has no package inside (build it with --empaquetar)")?
-        .total
-        .max(1);
-    let hecho = instalar::instalar(exe, destino, |n| {
-        if let Some(a) = avance {
-            a.milesimas
-                .store((n.saturating_mul(1000) / total) as u32, Ordering::Relaxed);
-        }
-    })
-    .map_err(|e| format!("cannot install to {}: {e}", destino.display()))?;
-    if !o.sin_accesos {
-        let app = destino.join(instalar::EXE);
-        let inicio = sistema::acceso_inicio().map_err(|e| format!("Start menu: {e}"))?;
-        sistema::crear_acceso(&inicio, &app, t!("setup.shortcut"))
-            .map_err(|e| format!("Start menu shortcut: {e}"))?;
-        let lnk = sistema::acceso_escritorio().map_err(|e| format!("Desktop: {e}"))?;
-        match escritorio {
-            Some(true) => sistema::crear_acceso(&lnk, &app, t!("setup.shortcut"))
-                .map_err(|e| format!("desktop shortcut: {e}"))?,
-            Some(false) => sistema::quitar_acceso(&lnk, destino),
-            None => {}
-        }
-    }
-    if !o.sin_registro {
-        sistema::registrar(sistema::CLAVE_DESINSTALAR, destino, hecho.bytes)
-            .map_err(|e| format!("Installed apps entry: {e}"))?;
-    }
-    Ok(hecho.en_uso)
+fn con_ventana(o: &Opciones) -> bool {
+    !o.clasico && !sistema::lector_de_pantalla()
 }
 
 #[cfg(windows)]
@@ -231,181 +257,112 @@ fn instalar(o: &Opciones) -> i32 {
         Ok(e) => e,
         Err(e) => return fallo(o, t!("setup.failed_heading"), &e),
     };
-    let destino = match o
-        .destino
-        .clone()
-        .map(Ok)
-        .unwrap_or_else(sistema::carpeta_instalacion)
-    {
-        Ok(d) => d,
+    let plan = match flujo::planear(o.todos, o.destino.as_deref()) {
+        Ok(p) => p,
         Err(e) => {
-            return fallo(
-                o,
-                t!("setup.failed_heading"),
-                &format!("install folder: {e}"),
-            );
+            if let Some(i) = &o.informe {
+                flujo::Informe::Error(e.clone()).escribir(i);
+            }
+            return fallo(o, t!("setup.failed_heading"), &e);
         }
     };
     if o.silencioso {
-        // Sin --escritorio no se toca el del escritorio (una actualización no lo borra).
-        let escritorio = o.escritorio.then_some(true);
-        return match instalar_todo(&exe, &destino, o, escritorio, None) {
-            Ok(en_uso) => {
-                println!(
-                    "axolot-setup: Axolot {VERSION} installed in {}{}",
-                    destino.display(),
-                    if en_uso {
-                        " (restart Axolot to use it)"
-                    } else {
-                        ""
+        return instalar_en_silencio(&exe, plan, o);
+    }
+    if con_ventana(o) {
+        let modo = ventana::Modo::Instalar {
+            exe: exe.clone(),
+            plan: plan.clone(),
+            sin_accesos: o.sin_accesos,
+            sin_registro: o.sin_registro,
+        };
+        if let Some(codigo) = ventana::ejecutar(modo) {
+            return codigo;
+        }
+    }
+    clasico::instalar(&exe, plan, o.sin_accesos, o.sin_registro)
+}
+
+/// `--silencioso`: sin ventanas. Con `--informe` (el instalador como administrador) va
+/// escribiendo cómo va para la ventana que lo lanzó.
+#[cfg(windows)]
+fn instalar_en_silencio(exe: &Path, plan: flujo::Plan, o: &Opciones) -> i32 {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    // Sin --escritorio ni --sin-escritorio no se toca el del escritorio (una actualización no
+    // lo borra).
+    let escritorio = if o.escritorio {
+        Some(true)
+    } else if o.sin_escritorio {
+        Some(false)
+    } else {
+        None
+    };
+    let e = flujo::Eleccion {
+        alcance: plan.alcance,
+        destino: plan.destino.clone(),
+        escritorio,
+        sin_accesos: o.sin_accesos,
+        sin_registro: o.sin_registro,
+    };
+    let avance = flujo::Avance::default();
+    let r = match &o.informe {
+        None => flujo::instalar_todo(exe, &e, plan.msi.as_ref(), &avance),
+        Some(informe) => {
+            let fin = AtomicBool::new(false);
+            let r = std::thread::scope(|s| {
+                s.spawn(|| {
+                    while !fin.load(Ordering::Acquire) {
+                        flujo::Informe::Avance(avance.paso(), avance.milesimas()).escribir(informe);
+                        std::thread::sleep(std::time::Duration::from_millis(150));
                     }
-                );
-                if !o.con_obs {
-                    0
-                } else if obs::instalado() {
-                    println!("axolot-setup: OBS Studio is already installed");
-                    0
+                });
+                let r = flujo::instalar_todo(exe, &e, plan.msi.as_ref(), &avance);
+                fin.store(true, Ordering::Release);
+                r
+            });
+            match &r {
+                Ok(en_uso) => flujo::Informe::Hecho(*en_uso),
+                Err(err) => flujo::Informe::Error(err.clone()),
+            }
+            .escribir(informe);
+            r
+        }
+    };
+    match r {
+        Ok(en_uso) => {
+            println!(
+                "axolot-setup: Axolot {VERSION} installed {} in {}{}",
+                match e.alcance {
+                    sistema::Alcance::Usuario => "for the current user",
+                    sistema::Alcance::Todos => "for all users",
+                },
+                e.destino.display(),
+                if en_uso {
+                    " (restart Axolot to use it)"
                 } else {
-                    match obs::instalar() {
-                        Ok(()) => {
-                            println!("axolot-setup: OBS Studio installed");
-                            0
-                        }
-                        Err(e) => {
-                            eprintln!("axolot-setup: OBS Studio was not installed: {e}");
-                            3
-                        }
+                    ""
+                }
+            );
+            if !o.con_obs {
+                0
+            } else if obs::instalado() {
+                println!("axolot-setup: OBS Studio is already installed");
+                0
+            } else {
+                match obs::instalar() {
+                    Ok(()) => {
+                        println!("axolot-setup: OBS Studio installed");
+                        0
+                    }
+                    Err(e) => {
+                        eprintln!("axolot-setup: OBS Studio was not installed: {e}");
+                        3
                     }
                 }
             }
-            Err(e) => fallo(o, "", &e),
-        };
-    }
-
-    // ¿Escritorio? Sí la primera vez; al actualizar, lo que ya hubiera.
-    let ya = instalar::hay_instalacion(&destino);
-    let con_escritorio = !ya
-        || sistema::acceso_escritorio()
-            .map(|l| l.exists())
-            .unwrap_or(false);
-    let titulo = titulo();
-    let carpeta = destino.display().to_string();
-    // Sin OBS: dos enlaces grandes, «Instalar Axolot» y «Instalar Axolot y OBS Studio».
-    let ofrecer_obs = !obs::instalado();
-    let con_obs_texto = format!(
-        "{}\n{}",
-        t!("setup.install_with_obs"),
-        t!("setup.install_with_obs_note")
-    );
-    let con_obs_botones = [
-        (BOTON_SI, t!("setup.install_only")),
-        (BOTON_CON_OBS, con_obs_texto.as_str()),
-    ];
-    let solo_boton = [(BOTON_SI, t!("setup.install"))];
-    let r = dialogo::mostrar(&Dialogo {
-        titulo: &titulo,
-        encabezado: t!("setup.install_heading"),
-        cuerpo: &t!("setup.install_body", folder = carpeta),
-        icono: Icono::App,
-        botones: if ofrecer_obs {
-            &con_obs_botones
-        } else {
-            &solo_boton
-        },
-        enlaces: ofrecer_obs,
-        cancelar: true,
-        por_defecto: BOTON_SI,
-        casilla: Some((t!("setup.desktop"), con_escritorio)),
-    });
-    if r.boton != BOTON_SI && r.boton != BOTON_CON_OBS {
-        return 1;
-    }
-    let con_obs = r.boton == BOTON_CON_OBS;
-    let escritorio = r.casilla;
-    let (exe2, destino2) = (exe.clone(), destino.clone());
-    let opciones = Opciones {
-        sin_accesos: o.sin_accesos,
-        sin_registro: o.sin_registro,
-        ..Opciones::default()
-    };
-    let resultado = dialogo::con_avance(
-        &titulo,
-        t!("setup.installing_heading"),
-        &t!("setup.installing_body", folder = carpeta),
-        false,
-        move |a| instalar_todo(&exe2, &destino2, &opciones, Some(escritorio), Some(a)),
-    );
-    match resultado {
-        Ok(en_uso) => {
-            let obs_listo = con_obs && instalar_obs(&titulo);
-            let mut cuerpo = if escritorio && !o.sin_accesos {
-                t!("setup.done_body_desktop").to_owned()
-            } else {
-                t!("setup.done_body").to_owned()
-            };
-            if obs_listo {
-                cuerpo.push_str("\n\n");
-                cuerpo.push_str(t!("setup.obs_done"));
-            }
-            if en_uso {
-                cuerpo.push_str("\n\n");
-                cuerpo.push_str(t!("setup.was_open"));
-            }
-            let r = dialogo::mostrar(&Dialogo {
-                titulo: &titulo,
-                encabezado: t!("setup.done_heading"),
-                cuerpo: &cuerpo,
-                icono: Icono::App,
-                botones: &[
-                    (BOTON_ABRIR, t!("setup.open")),
-                    (IDCANCEL.0, t!("setup.close")),
-                ],
-                enlaces: false,
-                cancelar: false,
-                por_defecto: BOTON_ABRIR,
-                casilla: None,
-            });
-            if r.boton == BOTON_ABRIR && !en_uso {
-                let _ = sistema::abrir_axolot(&destino);
-            }
-            0
         }
-        Err(e) => fallo(o, t!("setup.failed_heading"), &e),
+        Err(err) => fallo(o, "", &err),
     }
-}
-
-/// Instala OBS Studio con su diálogo de espera. Si no se puede, lo explica y ofrece la página
-/// oficial. Devuelve si quedó instalado.
-#[cfg(windows)]
-fn instalar_obs(titulo: &str) -> bool {
-    let r = dialogo::con_avance(
-        titulo,
-        t!("setup.installing_obs_heading"),
-        t!("setup.installing_obs_body"),
-        true,
-        |_| obs::instalar(),
-    );
-    let Err(detalle) = r else {
-        return true;
-    };
-    let r = dialogo::mostrar(&Dialogo {
-        titulo,
-        encabezado: t!("setup.obs_failed_heading"),
-        cuerpo: &t!("setup.obs_failed_body", detail = detalle),
-        icono: Icono::Aviso,
-        botones: &[
-            (BOTON_DESCARGA, t!("setup.obs_download")),
-            (IDCANCEL.0, t!("setup.obs_skip")),
-        ],
-        enlaces: false,
-        cancelar: false,
-        por_defecto: BOTON_DESCARGA,
-        casilla: None,
-    });
-    if r.boton == BOTON_DESCARGA {
-        obs::abrir_descarga();
-    }
-    false
 }
 
 /// Error: diálogo (o consola en modo silencioso). Devuelve el código de salida.
@@ -413,29 +370,10 @@ fn instalar_obs(titulo: &str) -> bool {
 fn fallo(o: &Opciones, encabezado: &str, detalle: &str) -> i32 {
     if o.silencioso || o.empaquetar.is_some() {
         eprintln!("axolot-setup: {detalle}");
+        1
     } else {
-        dialogo::avisar(
-            &titulo(),
-            encabezado,
-            detalle,
-            Icono::Error,
-            t!("setup.close"),
-        );
+        clasico::fallo(encabezado, detalle)
     }
-    1
-}
-
-/// Carpeta a desinstalar: `--destino`, la del propio desinstalador si es una instalación, o la
-/// de siempre.
-#[cfg(windows)]
-fn carpeta_a_desinstalar(o: &Opciones, exe: &Path) -> Result<PathBuf, String> {
-    if let Some(d) = &o.destino {
-        return Ok(d.clone());
-    }
-    if let Some(padre) = exe.parent().filter(|p| instalar::hay_instalacion(p)) {
-        return Ok(padre.to_path_buf());
-    }
-    sistema::carpeta_instalacion().map_err(|e| format!("install folder: {e}"))
 }
 
 #[cfg(windows)]
@@ -444,7 +382,7 @@ fn desinstalar(o: &Opciones) -> i32 {
         Ok(e) => e,
         Err(e) => return fallo(o, t!("setup.uninstall_failed_heading"), &e),
     };
-    let destino = match carpeta_a_desinstalar(o, &exe) {
+    let (destino, alcance) = match flujo::a_desinstalar(o.destino.as_deref(), o.todos, &exe) {
         Ok(d) => d,
         Err(e) => return fallo(o, t!("setup.uninstall_failed_heading"), &e),
     };
@@ -452,94 +390,74 @@ fn desinstalar(o: &Opciones) -> i32 {
         let e = format!("no Axolot installation in {}", destino.display());
         return fallo(o, t!("setup.uninstall_failed_heading"), &e);
     }
-    let titulo = titulo();
-    let carpeta = destino.display().to_string();
-    let mut borrar_datos = o.borrar_datos;
-    if !o.silencioso {
-        let r = dialogo::mostrar(&Dialogo {
-            titulo: &titulo,
-            encabezado: t!("setup.uninstall_heading"),
-            cuerpo: &t!("setup.uninstall_body", folder = carpeta),
-            icono: Icono::Aviso,
-            botones: &[(BOTON_SI, t!("setup.uninstall"))],
-            enlaces: false,
-            cancelar: true,
-            por_defecto: IDCANCEL.0,
-            casilla: Some((t!("setup.delete_data"), borrar_datos)),
-        });
-        if r.boton != BOTON_SI {
-            return 1;
-        }
-        borrar_datos = r.casilla;
-    }
-    while instalar::axolot_abierto(&destino) {
-        if o.silencioso {
-            eprintln!("axolot-setup: Axolot is running from {carpeta}; close it first");
-            return 1;
-        }
-        let r = dialogo::mostrar(&Dialogo {
-            titulo: &titulo,
-            encabezado: t!("setup.close_axolot_heading"),
-            cuerpo: t!("setup.close_axolot_body"),
-            icono: Icono::Aviso,
-            botones: &[(BOTON_SI, t!("setup.retry"))],
-            enlaces: false,
-            cancelar: true,
-            por_defecto: BOTON_SI,
-            casilla: None,
-        });
-        if r.boton != BOTON_SI {
-            return 1;
-        }
-    }
-
-    let quedan = match instalar::desinstalar(&destino, borrar_datos, &exe) {
-        Ok(q) => q,
-        Err(e) => {
-            let e = format!("cannot uninstall from {carpeta}: {e}");
-            return fallo(o, t!("setup.uninstall_failed_heading"), &e);
-        }
-    };
-    if !o.sin_accesos {
-        // Los del instalador y los que crea la app (Jugar PS5, capturadora…).
-        for lnk in sistema::accesos_a(&destino) {
-            sistema::quitar_acceso(&lnk, &destino);
-        }
-    }
-    if !o.sin_registro {
-        sistema::quitar_registro(sistema::CLAVE_DESINSTALAR);
-        sistema::quitar_arranque(&destino);
-    }
-    if sistema::dentro_de(&exe, &destino) {
-        let _ = sistema::borrar_al_salir(&exe, &destino);
-    }
-
     if o.silencioso {
-        for q in &quedan {
-            eprintln!("axolot-setup: could not delete {}", q.display());
+        if instalar::axolot_abierto(&destino) {
+            eprintln!(
+                "axolot-setup: Axolot is running from {}; close it first",
+                destino.display()
+            );
+            return 1;
         }
-        println!("axolot-setup: Axolot uninstalled from {carpeta}");
-        return if quedan.is_empty() { 0 } else { 1 };
-    }
-    if quedan.is_empty() {
-        let cuerpo = if borrar_datos {
-            t!("setup.uninstalled_all").to_owned()
-        } else {
-            t!("setup.uninstalled_kept", folder = carpeta)
+        return match flujo::desinstalar_todo(
+            &destino,
+            alcance,
+            o.borrar_datos,
+            &exe,
+            o.sin_accesos,
+            o.sin_registro,
+        ) {
+            Ok(quedan) => {
+                for q in &quedan {
+                    eprintln!("axolot-setup: could not delete {}", q.display());
+                }
+                println!("axolot-setup: Axolot uninstalled from {}", destino.display());
+                i32::from(!quedan.is_empty())
+            }
+            Err(e) => fallo(o, "", &e),
         };
-        dialogo::avisar(
-            &titulo,
-            t!("setup.uninstalled_heading"),
-            &cuerpo,
-            Icono::Info,
-            t!("setup.close"),
-        );
-        0
-    } else {
-        let lista: Vec<String> = quedan.iter().map(|q| q.display().to_string()).collect();
-        let detalle = format!("could not delete:\n{}", lista.join("\n"));
-        fallo(o, t!("setup.uninstall_failed_heading"), &detalle)
     }
+    // Para todos: todo el desinstalador como administrador (Windows pregunta antes de abrirlo).
+    if alcance == sistema::Alcance::Todos && !sistema::elevado() {
+        let mut args: Vec<String> = ["--desinstalar", "--todos", "--destino"]
+            .map(String::from)
+            .into();
+        args.push(destino.display().to_string());
+        for (si, opcion) in [
+            (o.sin_accesos, "--sin-accesos"),
+            (o.sin_registro, "--sin-registro"),
+            (o.clasico, "--clasico"),
+        ] {
+            if si {
+                args.push(opcion.into());
+            }
+        }
+        if let Some(p) = &o.prueba {
+            args.push("--prueba".into());
+            args.push(p.clone());
+        }
+        return match sistema::como_administrador(&args, None) {
+            Ok(Some(codigo)) => codigo as i32,
+            Ok(None) => SIN_PERMISO,
+            Err(e) => fallo(
+                o,
+                t!("setup.uninstall_failed_heading"),
+                &format!("cannot run the uninstaller as administrator: {e}"),
+            ),
+        };
+    }
+    if con_ventana(o) {
+        let modo = ventana::Modo::Desinstalar {
+            exe: exe.clone(),
+            destino: destino.clone(),
+            alcance,
+            sin_accesos: o.sin_accesos,
+            sin_registro: o.sin_registro,
+        };
+        if let Some(codigo) = ventana::ejecutar(modo) {
+            return codigo;
+        }
+    }
+    clasico::desinstalar(&exe, &destino, alcance, o.sin_accesos, o.sin_registro)
 }
 
 #[cfg(all(windows, test))]
@@ -554,20 +472,35 @@ mod tests {
     fn opciones() {
         assert_eq!(leer_opciones(&[]).unwrap(), Opciones::default());
         let o = leer_opciones(&args("--silencioso --destino C:\\x --sin-registro")).unwrap();
-        assert!(o.silencioso && o.sin_registro && !o.desinstalar);
+        assert!(o.silencioso && o.sin_registro && !o.desinstalar && !o.todos);
         assert_eq!(o.destino.as_deref(), Some(Path::new("C:\\x")));
-        let o = leer_opciones(&args("--desinstalar --borrar-datos")).unwrap();
-        assert!(o.desinstalar && o.borrar_datos);
-        let o = leer_opciones(&args("--silencioso --con-obs")).unwrap();
-        assert!(o.silencioso && o.con_obs);
+        let o = leer_opciones(&args("--desinstalar --borrar-datos --todos")).unwrap();
+        assert!(o.desinstalar && o.borrar_datos && o.todos);
+        let o = leer_opciones(&args("--silencioso --con-obs --sin-escritorio --clasico")).unwrap();
+        assert!(o.silencioso && o.con_obs && o.sin_escritorio && o.clasico);
+        let o = leer_opciones(&args("--prueba qa-1 --informe C:\\t\\i.txt")).unwrap();
+        assert_eq!(o.prueba.as_deref(), Some("qa-1"));
+        assert_eq!(o.informe.as_deref(), Some(Path::new("C:\\t\\i.txt")));
+        let o = leer_opciones(&args(
+            "--empaquetar p --msi a.msi --msi-prueba x --version-msi 9.0.1",
+        ))
+        .unwrap();
+        assert_eq!(o.msi.as_deref(), Some(Path::new("a.msi")));
+        assert_eq!(o.msi_prueba.as_deref(), Some("x"));
+        assert_eq!(o.version_msi.as_deref(), Some("9.0.1"));
+        assert!(leer_opciones(&args("--msi")).is_err());
         assert!(leer_opciones(&args("--destino")).is_err());
         assert!(leer_opciones(&args("--rara")).is_err());
+        assert!(leer_opciones(&args("--escritorio --sin-escritorio")).is_err());
+        // El nombre de prueba va en carpetas y claves del registro: solo letras, números y -.
+        assert!(leer_opciones(&args("--prueba a\\b")).is_err());
+        assert!(leer_opciones(&args("--prueba ..")).is_err());
     }
 
     #[test]
     fn textos_del_instalador() {
-        // Todas las claves existen en inglés y en español (si no, saldría la clave).
-        for idioma in ["en", "es-419"] {
+        // Todas las claves existen en todos los idiomas (si no, saldría la clave).
+        for idioma in ["en", "es-419", "de", "fr", "ja", "pt-BR", "zh-CN"] {
             chiaki_i18n::usar(idioma);
             for clave in [
                 t!("setup.install_heading"),
@@ -575,8 +508,20 @@ mod tests {
                 t!("setup.shortcut"),
                 t!("setup.install_with_obs"),
                 t!("setup.obs_download"),
+                t!("setup.scope_heading"),
+                t!("setup.scope_me"),
+                t!("setup.scope_all"),
+                t!("setup.no_permission_heading"),
+                t!("setup.no_permission_body"),
+                t!("setup.waiting_permission"),
+                t!("common.cancel"),
+                t!("msi.installed_for_me"),
+                t!("msi.installed_for_all"),
             ] {
-                assert!(!clave.starts_with("setup."), "{idioma}: {clave}");
+                assert!(
+                    !clave.starts_with("setup.") && !clave.starts_with("msi."),
+                    "{idioma}: {clave}"
+                );
             }
             assert!(titulo().contains(VERSION));
         }

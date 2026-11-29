@@ -30,7 +30,7 @@ tracing-subscriber.workspace = true
 # gpui 0.2.2 von crates.io (DirectX-11-Backend, im Spike S1 verifiziert —
 # siehe spike-s1-results.md). gpui re-exportiert das image-Crate nicht; die
 # image-Version in chiaki-render (0.25.x) muss typidentisch bleiben.
-gpui = "0.2.2"
+gpui.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # PSN-Login-WebView (psn_login.rs — C++: QtWebEngine-Login-Dialog).
@@ -56,7 +56,7 @@ chiaki-captura.workspace = true
 # gpui-Testsimulation (TestAppContext/VisualTestContext) — nur für Tests,
 # ändert den Produktions-Build nicht (Features sind target-gegate).
 [dev-dependencies]
-gpui = { version = "0.2.2", features = ["test-support"] }
+gpui = { workspace = true, features = ["test-support"] }
 # Extra: las pruebas rasterizan el ajolote y las consolas en SVG igual que gpui (que ya trae
 # resvg 0.45: mismo crate y versión, sin dependencias nuevas en Cargo.lock), y el ejemplo
 # `marca` dibuja con él las imágenes de docs/marca y las guarda con png (el de tiny-skia).

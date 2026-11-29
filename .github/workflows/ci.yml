@@ -59,3 +59,45 @@ jobs:
       # Warnings are shown in the log but do not fail the run (the upstream code still has some).
       - name: Clippy
         run: cargo clippy --workspace --locked --all-targets -- -A clippy::not_unsafe_ptr_arg_deref
+
+  # The Windows installers for real: small test .exe and .msi packages (a test name, folder and
+  # registry keys) are installed, updated, repaired and uninstalled, for the current user and for
+  # all users (the runner is an administrator), with desktop shortcuts; then Microsoft's ICE
+  # checks run on the .msi.
+  installers:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: installers
+
+      - name: Build axolot-setup
+        run: cargo build --locked -p axolot-setup
+
+      - name: Install, update and uninstall (.exe and .msi)
+        shell: pwsh
+        run: ./scripts/probar-instaladores.ps1 -Setup target/debug/axolot-setup.exe -Trabajo "$env:RUNNER_TEMP/instaladores" -PorMaquina -Escritorio
+
+      # darice.cub comes with the Windows SDK's MSI tools: an image without them only warns (2);
+      # ICE errors (1) fail.
+      - name: ICE validation of the .msi
+        shell: pwsh
+        run: |
+          ./scripts/validar-msi.ps1 -Msi "$env:RUNNER_TEMP/instaladores/prueba-1.0.1.msi" -Ignorar ICE57/AxMenu,ICE57/AxEscritorio
+          if ($LASTEXITCODE -eq 2) { "::warning::ICE validation skipped: no darice.cub in the Windows SDK"; exit 0 }
+          exit $LASTEXITCODE
+
+      - name: Upload the logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-logs
+          path: |
+            ${{ runner.temp }}/instaladores/*.log
+            ${{ runner.temp }}/instaladores/*.txt
+          if-no-files-found: ignore

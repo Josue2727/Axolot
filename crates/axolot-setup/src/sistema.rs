@@ -1,26 +1,93 @@
 //! Lo que toca Windows fuera de la carpeta: accesos directos, la entrada de «Aplicaciones
-//! instaladas» (HKCU, sin administrador), el arranque con Windows de la cámara virtual y el
-//! borrado del desinstalador al salir.
+//! instaladas», el arranque con Windows de la cámara virtual, el borrado del desinstalador al
+//! salir, pedir permiso de administrador y el `.msi` instalado.
+//!
+//! Para el usuario ([`Alcance::Usuario`]) todo va al perfil y a HKCU, sin administrador. Para
+//! todos ([`Alcance::Todos`]) va a Archivos de programa, al menú Inicio común, al escritorio
+//! público y a HKLM (hace falta administrador).
 
 use std::io;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::OnceLock;
 
 use windows::Win32::System::Com::{
     CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
     CoTaskMemFree, IPersistFile, STGM_READ,
 };
 use windows::Win32::UI::Shell::{
-    FOLDERID_Desktop, FOLDERID_LocalAppData, FOLDERID_Programs, IShellLinkW, KNOWN_FOLDER_FLAG,
+    FOLDERID_CommonPrograms, FOLDERID_Desktop, FOLDERID_LocalAppData, FOLDERID_ProgramFiles,
+    FOLDERID_Programs, FOLDERID_PublicDesktop, IShellLinkW, KNOWN_FOLDER_FLAG,
     SHGetKnownFolderPath, ShellLink,
 };
 use windows::core::{GUID, HSTRING, Interface, PCWSTR};
 
 use crate::instalar;
 
-/// Clave de «Aplicaciones instaladas» (por usuario).
+/// Clave de «Aplicaciones instaladas» de Axolot (en HKCU o en HKLM según el alcance).
 pub const CLAVE_DESINSTALAR: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Axolot";
+
+/// Para quién se instala.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Alcance {
+    /// Solo el usuario actual, sin administrador.
+    #[default]
+    Usuario,
+    /// Todos los usuarios del equipo (administrador).
+    Todos,
+}
+
+/// Los nombres que usa el instalador. Los de prueba (`--prueba NOMBRE`) no chocan con Axolot
+/// instalado: otra carpeta, otra entrada de «Aplicaciones instaladas», otros accesos y el `.msi`
+/// de prueba del mismo nombre (ver `instalador_msi::Identidad::prueba`).
+#[derive(Debug, Clone)]
+pub struct Nombres {
+    /// Nombre visible (accesos y «Aplicaciones instaladas»).
+    pub nombre: String,
+    /// Carpeta de instalación (dentro de `%LOCALAPPDATA%` o de Archivos de programa).
+    pub carpeta: String,
+    pub clave_desinstalar: String,
+    /// UpgradeCode del `.msi` que se reemplaza.
+    pub codigo_msi: String,
+    /// `Some(nombre)` en las pruebas (va también en la orden de desinstalar).
+    pub prueba: Option<String>,
+}
+
+impl Nombres {
+    pub fn axolot() -> Self {
+        Nombres {
+            nombre: "Axolot".into(),
+            carpeta: "Axolot".into(),
+            clave_desinstalar: CLAVE_DESINSTALAR.into(),
+            codigo_msi: crate::instalador_msi::CODIGO_ACTUALIZACION.into(),
+            prueba: None,
+        }
+    }
+
+    pub fn prueba(sufijo: &str) -> Self {
+        let msi = crate::instalador_msi::Identidad::prueba(sufijo);
+        Nombres {
+            nombre: msi.nombre,
+            carpeta: msi.carpeta,
+            clave_desinstalar: msi.clave_exe,
+            codigo_msi: msi.codigo_actualizacion,
+            prueba: Some(sufijo.to_owned()),
+        }
+    }
+}
+
+static NOMBRES: OnceLock<Nombres> = OnceLock::new();
+
+/// Fija los nombres (una vez, al empezar). Sin llamarla, son los de Axolot.
+pub fn usar_nombres(n: Nombres) {
+    let _ = NOMBRES.set(n);
+}
+
+pub fn nombres() -> &'static Nombres {
+    // En las pruebas, siempre los de prueba: ninguna puede tocar Axolot instalado.
+    NOMBRES.get_or_init(|| if cfg!(test) { Nombres::prueba("unidad") } else { Nombres::axolot() })
+}
 /// Arranque con Windows de la cámara virtual (ver `chiaki-virtualcam`).
 const CLAVE_ARRANQUE: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const VALOR_ARRANQUE: &str = "Chiaki Virtual Camera";
@@ -42,19 +109,35 @@ fn carpeta(id: &GUID) -> io::Result<PathBuf> {
     }
 }
 
-/// `%LOCALAPPDATA%\Axolot`: donde se instala (por usuario, sin administrador).
-pub fn carpeta_instalacion() -> io::Result<PathBuf> {
-    Ok(carpeta(&FOLDERID_LocalAppData)?.join("Axolot"))
+/// Donde se instala: `%LOCALAPPDATA%\Axolot` (usuario) o `C:\Program Files\Axolot` (todos).
+pub fn carpeta_instalacion(alcance: Alcance) -> io::Result<PathBuf> {
+    let base = match alcance {
+        Alcance::Usuario => FOLDERID_LocalAppData,
+        Alcance::Todos => FOLDERID_ProgramFiles,
+    };
+    Ok(carpeta(&base)?.join(&nombres().carpeta))
 }
 
-/// Acceso del menú Inicio.
-pub fn acceso_inicio() -> io::Result<PathBuf> {
-    Ok(carpeta(&FOLDERID_Programs)?.join("Axolot.lnk"))
+fn lnk() -> String {
+    format!("{}.lnk", nombres().nombre)
 }
 
-/// Acceso del escritorio.
-pub fn acceso_escritorio() -> io::Result<PathBuf> {
-    Ok(carpeta(&FOLDERID_Desktop)?.join("Axolot.lnk"))
+/// Acceso del menú Inicio (el del usuario o el común).
+pub fn acceso_inicio(alcance: Alcance) -> io::Result<PathBuf> {
+    let base = match alcance {
+        Alcance::Usuario => FOLDERID_Programs,
+        Alcance::Todos => FOLDERID_CommonPrograms,
+    };
+    Ok(carpeta(&base)?.join(lnk()))
+}
+
+/// Acceso del escritorio (el del usuario o el público).
+pub fn acceso_escritorio(alcance: Alcance) -> io::Result<PathBuf> {
+    let base = match alcance {
+        Alcance::Usuario => FOLDERID_Desktop,
+        Alcance::Todos => FOLDERID_PublicDesktop,
+    };
+    Ok(carpeta(&base)?.join(lnk()))
 }
 
 /// Crea (o rehace) un acceso directo a `exe`.
@@ -138,35 +221,77 @@ pub fn accesos_a(instalacion: &Path) -> Vec<PathBuf> {
         }
     }
     let mut sale = Vec::new();
-    if let Ok(d) = carpeta(&FOLDERID_Desktop) {
-        buscar(&d, 0, instalacion, &mut sale);
+    for escritorio in [FOLDERID_Desktop, FOLDERID_PublicDesktop] {
+        if let Ok(d) = carpeta(&escritorio) {
+            buscar(&d, 0, instalacion, &mut sale);
+        }
     }
-    if let Ok(d) = carpeta(&FOLDERID_Programs) {
-        buscar(&d, 2, instalacion, &mut sale);
+    for menu in [FOLDERID_Programs, FOLDERID_CommonPrograms] {
+        if let Ok(d) = carpeta(&menu) {
+            buscar(&d, 2, instalacion, &mut sale);
+        }
     }
     sale
 }
 
+fn raiz(alcance: Alcance) -> &'static windows_registry::Key {
+    match alcance {
+        Alcance::Usuario => windows_registry::CURRENT_USER,
+        Alcance::Todos => windows_registry::LOCAL_MACHINE,
+    }
+}
+
+/// Una instalación hecha con este instalador (su entrada de «Aplicaciones instaladas»).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Registrada {
+    pub alcance: Alcance,
+    pub carpeta: PathBuf,
+    pub version: String,
+}
+
+/// La instalación registrada de este alcance, si hay.
+pub fn registrada(alcance: Alcance) -> Option<Registrada> {
+    let k = raiz(alcance).open(&nombres().clave_desinstalar).ok()?;
+    let carpeta = PathBuf::from(k.get_string("InstallLocation").ok()?);
+    let version = k.get_string("DisplayVersion").unwrap_or_default();
+    Some(Registrada { alcance, carpeta, version })
+}
+
+/// La instalación registrada (primero la del usuario: es la que ve quien instala).
+pub fn alguna_registrada() -> Option<Registrada> {
+    registrada(Alcance::Usuario).or_else(|| registrada(Alcance::Todos))
+}
+
+/// Lo que va después de `desinstalar.exe` en la orden de desinstalar.
+pub fn orden_desinstalar(alcance: Alcance) -> String {
+    let mut o = String::from("--desinstalar");
+    if alcance == Alcance::Todos {
+        o.push_str(" --todos");
+    }
+    if let Some(p) = &nombres().prueba {
+        o.push_str(&format!(" --prueba {}", comillas_arg(p)));
+    }
+    o
+}
+
 /// Entrada de «Aplicaciones instaladas» con su botón de desinstalar.
-pub fn registrar(clave: &str, carpeta: &Path, bytes: u64) -> io::Result<()> {
-    let k = windows_registry::CURRENT_USER
-        .create(clave)
+pub fn registrar(alcance: Alcance, carpeta: &Path, bytes: u64) -> io::Result<()> {
+    let k = raiz(alcance)
+        .create(&nombres().clave_desinstalar)
         .map_err(io::Error::other)?;
     let exe = carpeta.join(instalar::EXE);
     let des = carpeta.join(instalar::DESINSTALADOR);
     let poner = |nombre: &str, valor: &str| k.set_string(nombre, valor).map_err(io::Error::other);
-    poner("DisplayName", "Axolot")?;
+    let orden = orden_desinstalar(alcance);
+    poner("DisplayName", &nombres().nombre)?;
     poner("DisplayVersion", env!("CARGO_PKG_VERSION"))?;
     poner("Publisher", "Axolot")?;
     poner("DisplayIcon", &format!("{},0", exe.display()))?;
     poner("InstallLocation", &carpeta.display().to_string())?;
-    poner(
-        "UninstallString",
-        &format!("\"{}\" --desinstalar", des.display()),
-    )?;
+    poner("UninstallString", &format!("\"{}\" {orden}", des.display()))?;
     poner(
         "QuietUninstallString",
-        &format!("\"{}\" --desinstalar --silencioso", des.display()),
+        &format!("\"{}\" {orden} --silencioso", des.display()),
     )?;
     k.set_u32("NoModify", 1).map_err(io::Error::other)?;
     k.set_u32("NoRepair", 1).map_err(io::Error::other)?;
@@ -174,8 +299,8 @@ pub fn registrar(clave: &str, carpeta: &Path, bytes: u64) -> io::Result<()> {
     k.set_u32("EstimatedSize", kb).map_err(io::Error::other)
 }
 
-pub fn quitar_registro(clave: &str) {
-    let _ = windows_registry::CURRENT_USER.remove_tree(clave);
+pub fn quitar_registro(alcance: Alcance) {
+    let _ = raiz(alcance).remove_tree(&nombres().clave_desinstalar);
 }
 
 /// Quita el arranque con Windows de la cámara virtual si es de esta instalación.
@@ -219,6 +344,244 @@ pub fn borrar_al_salir(exe: &Path, carpeta: &Path) -> io::Result<()> {
         .map(|_| ())
 }
 
+/// Un argumento para la línea de comandos de Windows (las reglas de CommandLineToArgvW).
+pub fn comillas_arg(a: &str) -> String {
+    if !a.is_empty() && !a.contains([' ', '\t', '"']) {
+        return a.to_owned();
+    }
+    let mut o = String::from('"');
+    let mut barras = 0;
+    for c in a.chars() {
+        match c {
+            '\\' => barras += 1,
+            '"' => {
+                o.push_str(&"\\".repeat(barras * 2 + 1));
+                o.push('"');
+                barras = 0;
+            }
+            _ => {
+                o.push_str(&"\\".repeat(barras));
+                o.push(c);
+                barras = 0;
+            }
+        }
+    }
+    o.push_str(&"\\".repeat(barras * 2));
+    o.push('"');
+    o
+}
+
+/// ¿Este proceso corre como administrador (elevado)?
+pub fn elevado() -> bool {
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    // SAFETY: el token se cierra; el búfer es un TOKEN_ELEVATION local de su tamaño.
+    unsafe {
+        let mut token = HANDLE::default();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
+            return false;
+        }
+        let mut e = TOKEN_ELEVATION::default();
+        let mut largo = 0u32;
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            Some(&mut e as *mut TOKEN_ELEVATION as *mut _),
+            size_of::<TOKEN_ELEVATION>() as u32,
+            &mut largo,
+        )
+        .is_ok();
+        let _ = CloseHandle(token);
+        ok && e.TokenIsElevated != 0
+    }
+}
+
+/// Vuelve a abrir este programa como administrador (Windows pregunta) con `args` y espera a que
+/// termine. `Ok(None)` si en la pregunta se dijo que no. Bloquea: no llamarla desde la ventana.
+pub fn como_administrador(args: &[String], ventana: Option<isize>) -> io::Result<Option<u32>> {
+    use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, HWND};
+    use windows::Win32::System::Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject};
+    use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    let exe = std::env::current_exe()?;
+    let linea = args.iter().map(|a| comillas_arg(a)).collect::<Vec<_>>().join(" ");
+    let verbo = HSTRING::from("runas");
+    let archivo = HSTRING::from(exe.as_os_str());
+    let parametros = HSTRING::from(linea);
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
+        hwnd: HWND(ventana.unwrap_or(0) as *mut _),
+        lpVerb: PCWSTR(verbo.as_ptr()),
+        lpFile: PCWSTR(archivo.as_ptr()),
+        lpParameters: PCWSTR(parametros.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    // SAFETY: las cadenas viven hasta el final; el proceso se espera y se cierra.
+    unsafe {
+        if let Err(e) = ShellExecuteExW(&mut info) {
+            if e.code() == ERROR_CANCELLED.to_hresult() {
+                return Ok(None);
+            }
+            return Err(io::Error::other(e));
+        }
+        let proceso = info.hProcess;
+        WaitForSingleObject(proceso, INFINITE);
+        let mut codigo = 0u32;
+        let r = GetExitCodeProcess(proceso, &mut codigo);
+        let _ = CloseHandle(proceso);
+        r.map_err(io::Error::other)?;
+        Ok(Some(codigo))
+    }
+}
+
+/// Axolot instalado con el `.msi`.
+#[derive(Debug, Clone)]
+pub struct ConMsi {
+    pub codigo: String,
+    pub alcance: Alcance,
+    pub carpeta: Option<PathBuf>,
+    pub version: String,
+}
+
+/// ¿Está instalado con el `.msi`? (el de los nombres actuales).
+pub fn msi_instalado() -> Option<ConMsi> {
+    use windows::Win32::System::ApplicationInstallationAndServicing::{
+        INSTALLPROPERTY_INSTALLLOCATION, INSTALLPROPERTY_VERSIONSTRING, MSIINSTALLCONTEXT,
+        MSIINSTALLCONTEXT_MACHINE, MSIINSTALLCONTEXT_USERUNMANAGED, MsiEnumRelatedProductsW,
+        MsiGetProductInfoExW,
+    };
+    use windows::core::PWSTR;
+    let uc = HSTRING::from(nombres().codigo_msi.as_str());
+    let mut buf = [0u16; 39];
+    // SAFETY: búferes locales con su largo.
+    unsafe {
+        if MsiEnumRelatedProductsW(&uc, None, 0, PWSTR(buf.as_mut_ptr())) != 0 {
+            return None;
+        }
+        let codigo = String::from_utf16_lossy(&buf[..38]);
+        let producto = HSTRING::from(codigo.as_str());
+        let dato = |contexto: MSIINSTALLCONTEXT, propiedad: PCWSTR| -> Option<String> {
+            let mut v = vec![0u16; 1024];
+            let mut largo = v.len() as u32;
+            let r = MsiGetProductInfoExW(&producto, PCWSTR::null(), contexto, propiedad, Some(PWSTR(v.as_mut_ptr())), Some(&mut largo));
+            (r == 0).then(|| String::from_utf16_lossy(&v[..largo as usize]))
+        };
+        for (contexto, alcance) in [(MSIINSTALLCONTEXT_USERUNMANAGED, Alcance::Usuario), (MSIINSTALLCONTEXT_MACHINE, Alcance::Todos)] {
+            if let Some(version) = dato(contexto, INSTALLPROPERTY_VERSIONSTRING) {
+                let carpeta = dato(contexto, INSTALLPROPERTY_INSTALLLOCATION).filter(|c| !c.is_empty()).map(PathBuf::from);
+                return Some(ConMsi { codigo, alcance, carpeta, version });
+            }
+        }
+        None
+    }
+}
+
+/// Desinstala la versión del `.msi` (sin ventanas; los datos del usuario se quedan).
+pub fn quitar_msi(codigo: &str) -> io::Result<()> {
+    let r = Command::new("msiexec.exe")
+        .args(["/x", codigo, "/qn", "/norestart"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status()?;
+    // 3010: hace falta reiniciar (no debería con Axolot, pero no es un error).
+    match r.code() {
+        Some(0 | 3010) => Ok(()),
+        c => Err(io::Error::other(format!("msiexec /x {codigo} exited with {c:?}"))),
+    }
+}
+
+/// ¿Hay un lector de pantalla? (entonces se usan los diálogos de Windows, que lee bien).
+pub fn lector_de_pantalla() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{SPI_GETSCREENREADER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW};
+    let mut hay = windows::core::BOOL(0);
+    // SAFETY: SPI_GETSCREENREADER escribe un BOOL.
+    unsafe {
+        SystemParametersInfoW(SPI_GETSCREENREADER, 0, Some(&mut hay as *mut _ as *mut _), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)).is_ok()
+            && hay.as_bool()
+    }
+}
+
+/// El alto del área de trabajo de la pantalla principal (sin la barra de tareas), en píxeles
+/// lógicos (como gpui).
+pub fn alto_de_trabajo() -> Option<f32> {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::HiDpi::GetDpiForSystem;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
+    };
+    let mut r = RECT::default();
+    // SAFETY: el RECT es local y del tamaño que pide SPI_GETWORKAREA.
+    unsafe {
+        SystemParametersInfoW(
+            SPI_GETWORKAREA,
+            0,
+            Some(&mut r as *mut RECT as *mut _),
+            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+        )
+        .ok()?;
+        let escala = GetDpiForSystem().max(96) as f32 / 96.0;
+        Some((r.bottom - r.top) as f32 / escala)
+    }
+}
+
+/// La ventana de este hilo con el título `titulo` (la de gpui, para el marco y el icono).
+pub fn ventana_del_hilo(titulo: &str) -> Option<isize> {
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::System::Threading::GetCurrentThreadId;
+    use windows::Win32::UI::WindowsAndMessaging::{EnumThreadWindows, GetWindowTextW};
+    struct Busca<'a> {
+        titulo: &'a str,
+        hallada: Option<isize>,
+    }
+    unsafe extern "system" fn cada(hwnd: HWND, l: LPARAM) -> windows::core::BOOL {
+        // SAFETY: `l` es el `Busca` de abajo, vivo mientras dura EnumThreadWindows.
+        let b = unsafe { &mut *(l.0 as *mut Busca) };
+        let mut t = [0u16; 256];
+        // SAFETY: búfer local con su largo.
+        let n = unsafe { GetWindowTextW(hwnd, &mut t) };
+        if n > 0 && String::from_utf16_lossy(&t[..n as usize]) == b.titulo {
+            b.hallada = Some(hwnd.0 as isize);
+            return false.into();
+        }
+        true.into()
+    }
+    let mut b = Busca { titulo, hallada: None };
+    // SAFETY: `b` vive hasta que vuelve.
+    unsafe {
+        let _ = EnumThreadWindows(GetCurrentThreadId(), Some(cada), LPARAM(&mut b as *mut Busca as isize));
+    }
+    b.hallada
+}
+
+/// El marco de la ventana como la app: oscuro, la barra de título del color de fondo, y el
+/// icono de Axolot (en la barra de tareas y en Alt+Tab).
+pub fn retocar_marco(hwnd: isize, fondo: u32, texto: u32) {
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::Graphics::Dwm::{
+        DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{ICON_BIG, ICON_SMALL, SendMessageW, WM_SETICON};
+    let hwnd = HWND(hwnd as *mut _);
+    // 0xRRGGBB → COLORREF (0x00BBGGRR).
+    let colorref = |c: u32| ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
+    let oscuro = windows::core::BOOL(1);
+    let (f, t) = (colorref(fondo), colorref(texto));
+    // SAFETY: atributos de la propia ventana con valores locales de su tamaño. En Windows 10 los
+    // colores no existen y fallan sin más.
+    unsafe {
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &oscuro as *const _ as *const _, 4);
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &f as *const u32 as *const _, 4);
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, &t as *const u32 as *const _, 4);
+        if let Some(icono) = icono_app() {
+            for cual in [ICON_SMALL, ICON_BIG] {
+                SendMessageW(hwnd, WM_SETICON, Some(WPARAM(cual as usize)), Some(LPARAM(icono.0 as isize)));
+            }
+        }
+    }
+}
+
 /// Icono de la aplicación (recurso 1 de este exe) para los diálogos.
 pub fn icono_app() -> Option<windows::Win32::UI::WindowsAndMessaging::HICON> {
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -256,9 +619,36 @@ mod tests {
     #[test]
     fn carpetas_de_windows() {
         iniciar_com();
-        let c = carpeta_instalacion().unwrap();
-        assert!(c.ends_with("Axolot"), "{}", c.display());
-        assert!(acceso_inicio().unwrap().ends_with("Axolot.lnk"));
+        // En las pruebas los nombres son los de prueba (ver `nombres`).
+        let c = carpeta_instalacion(Alcance::Usuario).unwrap();
+        assert!(c.ends_with("AxolotPrueba-unidad"), "{}", c.display());
+        let t = carpeta_instalacion(Alcance::Todos).unwrap();
+        assert!(t.ends_with("AxolotPrueba-unidad") && t != c, "{}", t.display());
+        assert!(acceso_inicio(Alcance::Usuario).unwrap().ends_with("Axolot Prueba unidad.lnk"));
+        assert_ne!(acceso_inicio(Alcance::Usuario).unwrap(), acceso_inicio(Alcance::Todos).unwrap());
+        assert_ne!(acceso_escritorio(Alcance::Usuario).unwrap(), acceso_escritorio(Alcance::Todos).unwrap());
+    }
+
+    #[test]
+    fn argumentos_con_comillas() {
+        assert_eq!(comillas_arg("--todos"), "--todos");
+        assert_eq!(comillas_arg(""), "\"\"");
+        assert_eq!(comillas_arg(r"C:\Program Files\Axolot"), r#""C:\Program Files\Axolot""#);
+        // La barra del final se dobla para que no escape la comilla de cierre.
+        assert_eq!(comillas_arg(r"C:\Mi carpeta\"), r#""C:\Mi carpeta\\""#);
+        assert_eq!(comillas_arg(r#"a"b"#), r#""a\"b""#);
+        assert_eq!(comillas_arg(r#"a\"b c"#), r#""a\\\"b c""#);
+    }
+
+    #[test]
+    fn nombres_de_prueba() {
+        let p = Nombres::prueba("x");
+        let a = Nombres::axolot();
+        assert_ne!(p.carpeta, a.carpeta);
+        assert_ne!(p.clave_desinstalar, a.clave_desinstalar);
+        assert_ne!(p.codigo_msi, a.codigo_msi);
+        assert_eq!(p.prueba.as_deref(), Some("x"));
+        assert!(p.clave_desinstalar.starts_with(CLAVE_DESINSTALAR));
     }
 
     /// Crea y lee un acceso directo en una carpeta temporal.
@@ -288,24 +678,27 @@ mod tests {
         assert!(accesos_a(Path::new(r"C:\no\existe\Axolot")).is_empty());
     }
 
-    /// Escribe y borra una clave de prueba en HKCU (no la de Axolot).
+    /// Escribe y borra la entrada de prueba en HKCU (no la de Axolot).
     #[test]
     fn registro_de_prueba() {
-        let clave = format!(
-            r"Software\Microsoft\Windows\CurrentVersion\Uninstall\AxolotPrueba-{}",
-            std::process::id()
-        );
+        let clave = nombres().clave_desinstalar.clone();
+        assert!(clave.ends_with("AxolotPrueba-unidad"), "{clave}");
         let carpeta = Path::new(r"C:\Prueba\Axolot");
-        registrar(&clave, carpeta, 5 * 1024 * 1024).unwrap();
+        registrar(Alcance::Usuario, carpeta, 5 * 1024 * 1024).unwrap();
         let k = windows_registry::CURRENT_USER.open(&clave).unwrap();
-        assert_eq!(k.get_string("DisplayName").unwrap(), "Axolot");
+        assert_eq!(k.get_string("DisplayName").unwrap(), "Axolot Prueba unidad");
         assert_eq!(k.get_u32("EstimatedSize").unwrap(), 5 * 1024);
         assert_eq!(
             k.get_string("UninstallString").unwrap(),
-            "\"C:\\Prueba\\Axolot\\desinstalar.exe\" --desinstalar"
+            "\"C:\\Prueba\\Axolot\\desinstalar.exe\" --desinstalar --prueba unidad"
         );
         drop(k);
-        quitar_registro(&clave);
+        let r = registrada(Alcance::Usuario).unwrap();
+        assert_eq!(r.carpeta, carpeta);
+        assert_eq!(r.version, env!("CARGO_PKG_VERSION"));
+        quitar_registro(Alcance::Usuario);
         assert!(windows_registry::CURRENT_USER.open(&clave).is_err());
+        assert!(registrada(Alcance::Usuario).is_none());
+        assert_eq!(orden_desinstalar(Alcance::Todos), "--desinstalar --todos --prueba unidad");
     }
 }

@@ -20,7 +20,7 @@ chiaki-media.workspace = true
 # falta es poco), ventana de gpui (el parche de vendor/gpui dibuja el NV12 en la GPU), audio con
 # cpal (el mismo crate que usa chiaki-media) y MJPEG con el FFmpeg que ya carga chiaki-media.
 [target.'cfg(target_os = "linux")'.dependencies]
-gpui = "0.2.2"
+gpui.workspace = true
 libc = "0.2"
 cpal = "0.15"
 

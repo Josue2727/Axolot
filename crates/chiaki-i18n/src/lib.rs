@@ -74,6 +74,19 @@ impl Idioma {
         self.textos().get(clave).map(String::as_str)
     }
 
+    /// Extra: el texto de `clave` en este idioma (o en inglés, o la propia clave), sin cambiar
+    /// el idioma en uso. El instalador .msi lleva sus textos en varios idiomas a la vez.
+    pub fn t(&'static self, clave: &'static str) -> &'static str {
+        self.texto(clave)
+            .or_else(|| base().texto(clave))
+            .unwrap_or(clave)
+    }
+
+    /// Extra: ¿tiene este idioma su propia traducción de `clave` (sin caer al inglés)?
+    pub fn tiene(&self, clave: &str) -> bool {
+        self.texto(clave).is_some()
+    }
+
     /// Todas las claves (para las pruebas y para quien traduce).
     pub fn claves(&self) -> impl Iterator<Item = &str> {
         self.textos().keys().map(String::as_str)
