@@ -252,8 +252,8 @@ remote_keyboard_desc = "Play with the keyboard in the capture card viewer, with 
 capture_opening = "Opening the capture card viewer…"
 capture_open_failed = "Couldn't open the capture card viewer"
 
-section_xbox = "Xbox Remote Play (testing)"
-xbox_intro = "Testing: sign in with your Microsoft account and play on your Xbox over the same network, with video, audio and your controller. It uses the same unofficial API as Greenlight, which Microsoft can change at any time."
+section_xbox = "Xbox Remote Play"
+xbox_intro = "Sign in with your Microsoft account and play on your Xbox over the same network, with video, audio, your controller and mic. It uses the same unofficial API as Greenlight, which Microsoft can change at any time."
 xbox_login = "Sign in with Microsoft"
 xbox_login_desc = "Opens microsoft.com/link with the code already filled in. Your password never goes through Axolot, and the session is saved encrypted for your Windows user only"
 xbox_login_button = "Sign in"

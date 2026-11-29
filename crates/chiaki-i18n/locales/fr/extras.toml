@@ -252,8 +252,8 @@ remote_keyboard_desc = "Jouez au clavier dans la visionneuse de carte de capture
 capture_opening = "Ouverture de la visionneuse de carte de capture…"
 capture_open_failed = "Impossible d'ouvrir la visionneuse de carte de capture"
 
-section_xbox = "Jeu à distance Xbox (en test)"
-xbox_intro = "En test : connectez-vous avec votre compte Microsoft et jouez sur votre Xbox depuis le même réseau, avec l'image, le son et votre manette. Cela utilise la même API non officielle que Greenlight, que Microsoft peut modifier à tout moment."
+section_xbox = "Jeu à distance Xbox"
+xbox_intro = "Connectez-vous avec votre compte Microsoft et jouez sur votre Xbox depuis le même réseau, avec l'image, le son, votre manette et le micro. Cela utilise la même API non officielle que Greenlight, que Microsoft peut modifier à tout moment."
 xbox_login = "Se connecter avec Microsoft"
 xbox_login_desc = "Ouvre microsoft.com/link avec le code déjà saisi. Votre mot de passe ne passe jamais par Axolot, et la session est enregistrée chiffrée pour votre seul utilisateur Windows"
 xbox_login_button = "Se connecter"

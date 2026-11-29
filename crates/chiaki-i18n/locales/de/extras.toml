@@ -252,8 +252,8 @@ remote_keyboard_desc = "Spiel mit der Tastatur in der Capture-Ansicht, mit dense
 capture_opening = "Capture-Ansicht wird geöffnet…"
 capture_open_failed = "Capture-Ansicht konnte nicht geöffnet werden"
 
-section_xbox = "Xbox Remote Play (Testphase)"
-xbox_intro = "Testphase: Melde dich mit deinem Microsoft-Konto an und spiele auf deiner Xbox im selben Netzwerk, mit Bild, Ton und deinem Controller. Es nutzt dieselbe inoffizielle API wie Greenlight, die Microsoft jederzeit ändern kann."
+section_xbox = "Xbox Remote Play"
+xbox_intro = "Melde dich mit deinem Microsoft-Konto an und spiele auf deiner Xbox im selben Netzwerk, mit Bild, Ton, deinem Controller und Mikrofon. Es nutzt dieselbe inoffizielle API wie Greenlight, die Microsoft jederzeit ändern kann."
 xbox_login = "Mit Microsoft anmelden"
 xbox_login_desc = "Öffnet microsoft.com/link mit bereits eingetragenem Code. Dein Passwort läuft nie über Axolot, und die Sitzung wird verschlüsselt nur für deinen Windows-Benutzer gespeichert"
 xbox_login_button = "Anmelden"

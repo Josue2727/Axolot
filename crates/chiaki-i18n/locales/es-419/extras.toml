@@ -252,8 +252,8 @@ remote_keyboard_desc = "Juega con el teclado en el visor de capturadora, con las
 capture_opening = "Abriendo la capturadora…"
 capture_open_failed = "No se pudo abrir la capturadora"
 
-section_xbox = "Xbox Remote Play (en pruebas)"
-xbox_intro = "En pruebas: inicia sesión con tu cuenta Microsoft y juega en tu Xbox desde la misma red, con video, audio y tu control. Usa la misma API no oficial que Greenlight, que Microsoft puede cambiar en cualquier momento."
+section_xbox = "Xbox Remote Play"
+xbox_intro = "Inicia sesión con tu cuenta Microsoft y juega en tu Xbox desde la misma red, con video, audio, tu control y micrófono. Usa la misma API no oficial que Greenlight, que Microsoft puede cambiar en cualquier momento."
 xbox_login = "Iniciar sesión con Microsoft"
 xbox_login_desc = "Abre microsoft.com/link con el código ya puesto. Tu contraseña nunca pasa por Axolot, y la sesión se guarda cifrada solo para tu usuario de Windows"
 xbox_login_button = "Iniciar sesión"
