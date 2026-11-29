@@ -69,7 +69,7 @@ También tiene:
 ### En desarrollo
 
 - **Xbox Remote Play**, basado en [Greenlight](https://github.com/unknownskl/greenlight) (en
-  pruebas). Inicias sesión con tu cuenta Microsoft en Ajustes → Extras y tus consolas aparecen
+  pruebas). Inicias sesión con tu cuenta Microsoft en Ajustes → Cuentas y tus consolas aparecen
   en Inicio; con un clic abres el stream de tu Xbox en la misma red: video, audio y tu control
   (con vibración), con las mismas mejoras de imagen, el HUD y las grabaciones que la PS5. El
   micrófono llega en la próxima fase.
@@ -85,7 +85,7 @@ También tiene:
 Axolot nació para jugar, recortar y compartir partidas de **Grand Theft Auto VI** desde una PS5:
 
 - **Discord** muestra *Grand Theft Auto VI* mientras juegas. El nombre se cambia en Ajustes →
-  Extras.
+  Clips y OBS → Discord.
 - **F9** guarda la persecución de la que acabas de salir vivo, hasta los últimos 5 minutos, y
   puede hacer al momento la versión vertical para TikTok.
 - La **fluidez AMD** hace que los modos a 30 fps se vean más suaves en un monitor de PC de alta
@@ -144,7 +144,7 @@ grabar no aparecen; en su lugar sale un botón «Descargar OBS».
   (sigue mandando el control mientras la ventana está detrás de otra). Ver
   [docs/CONTROLES.md](docs/CONTROLES.md).
 - **Teclado y mouse** también funcionan en Remote Play, y el teclado también sirve para jugar con
-  la capturadora (Ajustes → Extras → Control (Xbox / 8BitDo) → **Teclado con la capturadora**). Las teclas son
+  la capturadora (Ajustes → Control → Control (Xbox / 8BitDo) → **Teclado con la capturadora**). Las teclas son
   las mismas en los dos.
 
 Con capturadora, el control de tu PC también puede manejar la consola: menú rápido →
@@ -152,7 +152,7 @@ Con capturadora, el control de tu PC también puede manejar la consola: menú r�
 
 ### Steam y Steam Input
 
-Ajustes → Sistema → Steam agrega **Axolot** y **Axolot · Capturadora** a tu biblioteca de
+Ajustes → Stream → Steam agrega **Axolot** y **Axolot · Capturadora** a tu biblioteca de
 Steam, con sus propias imágenes. Reinicia Steam para verlos.
 
 - **DualSense:** desactiva Steam Input para Axolot (Steam → Axolot → Propiedades → Control →
@@ -188,25 +188,25 @@ un hub ni a los puertos del frente.
 ## Guías y consejos
 
 **Primeros pasos**
-1. En la PS5: **Configuración → Sistema → Juego remoto → Habilitar Juego remoto**, y luego
-   **Vincular dispositivo** para ver el PIN. (Los nombres pueden variar un poco según el idioma
+1. En la PS5: **Configuración → Sistema → Uso a distancia → Activar el Uso a distancia**, y luego
+   **Emparejar dispositivo** para ver el PIN. (Los nombres pueden variar un poco según el idioma
    de la consola.)
 2. En Axolot: **Consolas → Agregar**, y escribe el PIN.
 3. Para prenderla desde el modo de reposo: **Configuración → Sistema → Ahorro de energía → Funciones
-   disponibles en el modo de reposo** → *Permanecer conectado a internet* y *Habilitar el
-   encendido de la PS5 desde la red*.
+   disponibles en modo de reposo** → *Mantenerse conectado a Internet* y *Activar el
+   encendido de tu PS5 desde la red*.
 
 **Mejor Remote Play**
 - Usa **cable de red** en la PS5, en la PC o en las dos. Si es por Wi-Fi, que sea de 5 GHz y
   cerca del router.
 - Empieza con **1080p, 60 fps, HEVC**. Si la imagen se rompe, baja primero la tasa de bits y
   después la resolución.
-- La opción «Nitidez del video (estilo FSR)» de Extras casi no gasta tarjeta gráfica.
+- «Nitidez del video (estilo FSR)», en Ajustes → Imagen, casi no gasta tarjeta gráfica.
 - ¿Juegas a 1080p en una pantalla más grande? La PS5 transmite como mucho a 1080p, así que se amplía
-  en la PC: con una Radeon, **Ajustes → Video → AMD VideoSR**; con una GeForce RTX, **Ajustes →
-  Video → NVIDIA RTX Video Super Resolution** (y RTX Video HDR en una pantalla HDR). Ver
+  en la PC: con una Radeon, **Ajustes → Imagen → AMD VideoSR**; con una GeForce RTX, **Ajustes →
+  Imagen → NVIDIA RTX Video Super Resolution** (y RTX Video HDR en una pantalla HDR). Ver
   [docs/NVIDIA.es.md](docs/NVIDIA.es.md).
-- ¿Un juego a 30 fps? Con una Radeon, **F6** durante el stream (o **Ajustes → Video → Fluidez
+- ¿Un juego a 30 fps? Con una Radeon, **F6** durante el stream (o **Ajustes → Imagen → Fluidez
   AMD**) agrega imágenes intermedias para que se vea como a 60. Suma unos 17 ms de retraso:
   apágala en partidas competitivas.
 - Durante el stream, **H** (o Select + RB en el control, o el botón ⚙) abre el menú rápido:
@@ -245,12 +245,13 @@ En **Ajustes → Apariencia**, con una vista previa de Inicio:
 - El orden de las tarjetas de Inicio (y cuál va primero), qué se ve en Inicio y el tamaño de
   las tarjetas.
 
-En **Ajustes → Extras → Apariencia**:
+También en **Ajustes → Apariencia**:
 - **Idioma:** automático (sigue al de Windows), English, Español (Latinoamérica), Deutsch,
   Français, 日本語, Português (Brasil) o 简体中文.
 
-La primera vez que abres Axolot, una bienvenida corta te pide el idioma, el estilo y cómo juegas
-(**Ajustes → Extras → Apariencia → Bienvenida** la muestra otra vez).
+La primera vez que abres Axolot, una bienvenida corta te pide el idioma, el estilo, cómo juegas
+y si guardar un clip cuando te ríes o gritas (**Ajustes → Apariencia → Bienvenida** la muestra
+otra vez).
 
 Las traducciones son archivos de texto en
 [`crates/chiaki-i18n/locales`](crates/chiaki-i18n/locales). ¿Quieres Axolot en tu idioma? Mira

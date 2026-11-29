@@ -64,7 +64,7 @@ haptics and adaptive triggers, the microphone, NVIDIA VSR and the OBS virtual ca
 ### In development
 
 - **Xbox Remote Play**, based on [Greenlight](https://github.com/unknownskl/greenlight)
-  (testing). Sign in with your Microsoft account in Settings → Extras and your consoles show up
+  (testing). Sign in with your Microsoft account in Settings → Accounts and your consoles show up
   on Home; one click streams your Xbox over the same network: video, audio and your controller
   (with rumble), with the same picture improvements, HUD and recordings as the PS5. The
   microphone comes in the next phase.
@@ -80,7 +80,7 @@ haptics and adaptive triggers, the microphone, NVIDIA VSR and the OBS virtual ca
 Axolot started as a way to play, clip and share **Grand Theft Auto VI** sessions from a PS5:
 
 - **Discord** shows *Grand Theft Auto VI* while you play. You can change the game name in
-  Settings → Extras.
+  Settings → Clips & OBS → Discord.
 - **F9** saves the chase you just survived, up to the last 5 minutes, and can make a vertical
   version for TikTok right away.
 - **AMD smoothness** helps 30 fps modes look smoother on a high-refresh PC monitor.
@@ -128,16 +128,16 @@ recording options stay hidden behind a «Download OBS» button.
   layout, and Select combos give you the PS button, Create and the touchpad.
 - An optional **stick fix** straightens worn, crooked sticks.
 - Sticks reach full tilt in every direction (full left or up used to be read as centered).
-- **Configure controls…** (Settings › Controls) lets you remap controllers and the keyboard from
+- **Configure controls…** (Settings › Controller) lets you remap controllers and the keyboard from
   a controller drawing (click a part or pick a row and press what you want to assign, with a live
   view), save **profiles** per controller or keyboard, and set a **radial dead zone** and
   **range** for each stick.
-- In Settings › Controls you also have **Buttons by position** (follows physical position using the
+- In Settings › Controller you also have **Buttons by position** (follows physical position using the
   controller's button labels, for controllers with A on the right) and **Background controller
   input** (keeps sending the controller while the window is behind another one). See
   [docs/CONTROLS.md](docs/CONTROLS.md).
 - **Keyboard and mouse** work in Remote Play as well, and the keyboard can also play with the
-  capture card (Settings → Extras → Controller (Xbox / 8BitDo) → **Keyboard with the capture card**). The keys
+  capture card (Settings → Controller → Controller (Xbox / 8BitDo) → **Keyboard with the capture card**). The keys
   are the same in both places.
 
 With a capture card, your PC controller can also drive the console: open the quick menu →
@@ -145,7 +145,7 @@ With a capture card, your PC controller can also drive the console: open the qui
 
 ### Steam and Steam Input
 
-Settings → System → Steam adds **Axolot** and **Axolot · Capture card** to your Steam library,
+Settings → Stream → Steam adds **Axolot** and **Axolot · Capture card** to your Steam library,
 with their own artwork. Restart Steam to see them.
 
 - **DualSense:** turn Steam Input off for Axolot (Steam → Axolot → Properties → Controller →
@@ -181,7 +181,7 @@ or a front-panel port.
 ## Guides and tips
 
 **First steps**
-1. On the PS5: **Settings → System → Remote Play → Enable Remote Play**, then **Link device**
+1. On the PS5: **Settings → System → Remote Play → Enable Remote Play**, then **Pair Device**
    to get the PIN.
 2. In Axolot: **Consoles → Add**, then type the PIN.
 3. For waking the console from rest mode: **Settings → System → Power Saving → Features
@@ -193,11 +193,11 @@ or a front-panel port.
   close to the router.
 - Start with **1080p, 60 fps, HEVC**. If the picture breaks up, lower the bitrate before the
   resolution.
-- The «Sharpness (FSR-style)» option in Extras is almost free on the GPU.
+- «Video sharpening (FSR-style)» in Settings → Picture is almost free on the GPU.
 - Playing 1080p on a bigger screen? The PS5 streams at most 1080p, so upscale it on the PC: with a
-  Radeon, **Settings → Video → AMD VideoSR**; with a GeForce RTX, **Settings → Video → NVIDIA RTX
+  Radeon, **Settings → Picture → AMD VideoSR**; with a GeForce RTX, **Settings → Picture → NVIDIA RTX
   Video Super Resolution** (and RTX Video HDR on an HDR screen). See [docs/NVIDIA.md](docs/NVIDIA.md).
-- A 30 fps game? With a Radeon, **F6** during the stream (or **Settings → Video → AMD
+- A 30 fps game? With a Radeon, **F6** during the stream (or **Settings → Picture → AMD
   smoothness**) adds in-between frames so it looks like 60. It adds about 17 ms of delay: turn it
   off for competitive matches.
 - During the stream, **H** (or Select + RB on a controller, or the ⚙ button) opens the quick menu:
@@ -237,13 +237,14 @@ or a front-panel port.
 - The order of the Home cards (and which one comes first), what shows on Home and the card
   size.
 
-**Settings → Extras → Appearance**:
+**Settings → Appearance**, too:
 
 - **Language:** automatic (follows Windows), English, Español (Latinoamérica), Deutsch,
   Français, 日本語, Português (Brasil) or 简体中文.
 
-The first time Axolot opens, a short welcome asks for the language, the look and how you play
-(**Settings → Extras → Appearance → Welcome tour** shows it again).
+The first time Axolot opens, a short welcome asks for the language, the look, how you play
+and whether to save a clip when you laugh or shout (**Settings → Appearance → Welcome tour**
+shows it again).
 
 Translations are plain text files in
 [`crates/chiaki-i18n/locales`](crates/chiaki-i18n/locales). Want Axolot in your language? See
