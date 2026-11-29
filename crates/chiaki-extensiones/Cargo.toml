@@ -1,0 +1,20 @@
+[package]
+name = "chiaki-extensiones"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Extensiones de Axolot: paquetes sin código (temas, fondos y traducciones), su instalación y su registro"
+
+[dependencies]
+# Las rutas de datos y los temas de la comunidad (el formato de los temas se reutiliza tal cual).
+chiaki-settings.workspace = true
+tracing.workspace = true
+toml = "0.8"
+# El lector ZIP propio (src/zip.rs): inflar y comprobar el CRC. Los dos ya están en el proyecto
+# (axolot-setup, png): no suman nada a Cargo.lock. rust-lang/flate2-rs y srijs/rust-crc32fast,
+# MIT o Apache-2.0.
+flate2 = "1"
+crc32fast = "1"
+# `version` y `app = ">=1.1"` del manifiesto. dtolnay/semver, MIT o Apache-2.0, sin dependencias;
+# ya estaba en Cargo.lock.
+semver = "1"

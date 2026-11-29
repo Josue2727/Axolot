@@ -1,0 +1,16 @@
+# Ejemplo de extensión de Axolot (fase 1: sin código). Ver docs/EXTENSIONES-GUIA.md.
+formato = 1
+id = "ejemplo-lago"
+nombre = "Lago al amanecer"
+version = "1.0.0"
+autor = "Axolot"
+licencia = "CC0-1.0"
+descripcion = "Un tema de color con su fondo y un fondo de noche para Inicio."
+app = ">=1.1"
+capacidades = ["temas", "fondos"]
+
+[[fondos]]
+id = "noche"
+nombre = "Lago de noche"
+archivo = "fondos/noche.png"
+opacidad = 0.7

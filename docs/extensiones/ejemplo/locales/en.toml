@@ -1,0 +1,9 @@
+# English texts of this extension (only its own: name, description, themes and backgrounds).
+nombre = "Sunrise lake"
+descripcion = "A color theme with its background, and a night background for Home."
+
+[temas]
+lago = "Sunrise lake"
+
+[fondos]
+noche = "Lake at night"
