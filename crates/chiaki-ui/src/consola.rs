@@ -1,4 +1,5 @@
-//! Extra: qué consola es (PS5, PS4, Xbox One o Xbox Series), con íconos genéricos.
+//! Extra: qué consola es (PS5, PS4, PS3, Xbox One o Xbox Series), con íconos genéricos. La PS3
+//! solo llega por la capturadora (ver [`crate::capturadora::Fuente`]).
 //!
 //! Son siluetas propias, sin logos ni símbolos de ninguna marca, y el modelo siempre se dice
 //! con texto al lado (la insignia). Hay dos dibujos por consola:
@@ -22,14 +23,17 @@ const PLANTILLA: &str = include_str!("../assets/consolas/consolas.svg");
 pub enum TipoConsola {
     Ps5,
     Ps4,
+    /// Extra: por la capturadora (componentes o AV), no por la red.
+    Ps3,
     XboxOne,
     XboxSeries,
 }
 
 impl TipoConsola {
-    pub const TODAS: [TipoConsola; 4] = [
+    pub const TODAS: [TipoConsola; 5] = [
         TipoConsola::Ps5,
         TipoConsola::Ps4,
+        TipoConsola::Ps3,
         TipoConsola::XboxOne,
         TipoConsola::XboxSeries,
     ];
@@ -48,6 +52,7 @@ impl TipoConsola {
         match self {
             TipoConsola::Ps5 => "PS5",
             TipoConsola::Ps4 => "PS4",
+            TipoConsola::Ps3 => "PS3",
             TipoConsola::XboxOne => "Xbox One",
             TipoConsola::XboxSeries => "Xbox Series",
         }
@@ -58,6 +63,7 @@ impl TipoConsola {
         match self {
             TipoConsola::Ps5 => "ps5",
             TipoConsola::Ps4 => "ps4",
+            TipoConsola::Ps3 => "ps3",
             TipoConsola::XboxOne => "xbox-one",
             TipoConsola::XboxSeries => "xbox-series",
         }
@@ -68,6 +74,7 @@ impl TipoConsola {
         match self {
             TipoConsola::Ps5 => icons::paths::CONSOLA_VERTICAL,
             TipoConsola::Ps4 => icons::paths::CONSOLA_PLANA,
+            TipoConsola::Ps3 => icons::paths::CONSOLA_CURVA,
             TipoConsola::XboxOne => icons::paths::CONSOLA_CAJA,
             TipoConsola::XboxSeries => icons::paths::CONSOLA_TORRE,
         }
@@ -78,6 +85,7 @@ impl TipoConsola {
         match self {
             TipoConsola::Ps5 => "vertical",
             TipoConsola::Ps4 => "plana",
+            TipoConsola::Ps3 => "curva",
             TipoConsola::XboxOne => "caja",
             TipoConsola::XboxSeries => "torre",
         }

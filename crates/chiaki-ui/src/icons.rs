@@ -58,6 +58,7 @@ pub mod paths {
     // Extra: consolas genéricas (sin logos), ver `crate::consola`.
     pub const CONSOLA_VERTICAL: &str = "icons/consola-vertical.svg";
     pub const CONSOLA_PLANA: &str = "icons/consola-plana.svg";
+    pub const CONSOLA_CURVA: &str = "icons/consola-curva.svg";
     pub const CONSOLA_CAJA: &str = "icons/consola-caja.svg";
     pub const CONSOLA_TORRE: &str = "icons/consola-torre.svg";
     // Extra: rediseño (barra lateral, Inicio, perfiles, Big Picture).
@@ -111,7 +112,8 @@ const ICON_LIGHTBULB: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox
 const ICON_CHEVRON_RIGHT: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>"##;
 const ICON_MORE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>"##;
 // Extra: consolas genéricas. Vertical con alas (PS5), plana en capas (PS4), caja con rejilla
-// (Xbox One) y torre (Xbox Series).
+// (Xbox One) y torre (Xbox Series). Extra: la de tapa curva con ranura al frente (PS3).
+const ICON_CONSOLA_CURVA: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18v-6c3-3.2 6.6-4.6 10-4.6s7 1.4 10 4.6v6z"/><path d="M6 14.5h12"/></svg>"##;
 const ICON_CONSOLA_VERTICAL: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4a2 2 0 0 1 2 2v14H8V5a2 2 0 0 1 2-2z"/><path d="M8 6.5C6 7.5 5.5 10 5.5 13s.8 5 2.5 6"/><path d="M16 6.5c2 1 2.5 3.5 2.5 6.5s-.8 5-2.5 6"/><path d="M7 22h10"/></svg>"##;
 const ICON_CONSOLA_PLANA: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14l3 4H2z"/><path d="M2 11h20l-1.5 6h-17z"/><path d="M8 9h8"/></svg>"##;
 const ICON_CONSOLA_CAJA: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h14l3 4H2z"/><rect x="2" y="10" width="20" height="9" rx="1.5"/><path d="M5 13h7"/><path d="M5 16h7"/><path d="M18 14.5h.01"/></svg>"##;
@@ -180,6 +182,7 @@ pub static ICONS: &[(&str, &str)] = &[
     (paths::LOG_OUT, ICON_LOG_OUT),
     (paths::CONSOLA_VERTICAL, ICON_CONSOLA_VERTICAL),
     (paths::CONSOLA_PLANA, ICON_CONSOLA_PLANA),
+    (paths::CONSOLA_CURVA, ICON_CONSOLA_CURVA),
     (paths::CONSOLA_CAJA, ICON_CONSOLA_CAJA),
     (paths::CONSOLA_TORRE, ICON_CONSOLA_TORRE),
     (paths::CHEVRON_UP, ICON_CHEVRON_UP),
