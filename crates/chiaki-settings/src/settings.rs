@@ -1894,14 +1894,33 @@ impl Settings {
             .set_value(KEY_ACTUALIZAR_AL_ABRIR, Value::Bool(value));
     }
 
-    /// Extra: al abrir, preguntar «¿Quién juega?» (en la INI base: vale para todos).
+    /// Extra: al abrir, preguntar «¿Quién juega?» si hay más de un perfil (en la INI base: vale
+    /// para todos). Sí por defecto; con `false` se abre [`Self::plus_perfil_predeterminado`] o,
+    /// sin él, el último que se usó.
     pub fn plus_preguntar_perfil(&self) -> bool {
-        self.base_store().bool_or("plus/preguntar_perfil", false)
+        self.base_store().bool_or("plus/preguntar_perfil", true)
     }
 
     pub fn set_plus_preguntar_perfil(&mut self, value: bool) {
         self.base_store_mut()
             .set_value("plus/preguntar_perfil", Value::Bool(value));
+    }
+
+    /// Extra: el perfil con el que abrir siempre cuando no se pregunta (`""` = el principal).
+    /// `None` = el último que se usó.
+    pub fn plus_perfil_predeterminado(&self) -> Option<String> {
+        let base = self.base_store();
+        base.contains(KEY_PERFIL_PREDETERMINADO)
+            .then(|| base.string_or(KEY_PERFIL_PREDETERMINADO, ""))
+    }
+
+    pub fn set_plus_perfil_predeterminado(&mut self, profile: Option<String>) {
+        match profile {
+            Some(p) => self
+                .base_store_mut()
+                .set_value(KEY_PERFIL_PREDETERMINADO, Value::Str(p)),
+            None => self.base_store_mut().remove(KEY_PERFIL_PREDETERMINADO),
+        }
     }
 
     /// `GetCurrentProfile()` (aus der Basis-INI).
@@ -2527,13 +2546,14 @@ fn es_personal(k: &str) -> bool {
         "profiles/",
         "settings/psn_",
     ];
-    const CLAVES: [&str; 14] = [
+    const CLAVES: [&str; 15] = [
         "settings/current_profile",
         "settings/profile_name",
         "settings/this_profile",
         "plus/perfiles",
         "plus/perfil_activo",
         "plus/preguntar_perfil",
+        KEY_PERFIL_PREDETERMINADO,
         "plus/recientes",
         "plus/ultima_id",
         "plus/ultima_nombre",
@@ -2549,6 +2569,8 @@ fn es_personal(k: &str) -> bool {
 
 /// Extra: al abrir, actualizar sola (en la INI base; ver [`Settings::plus_actualizar_al_abrir`]).
 pub const KEY_ACTUALIZAR_AL_ABRIR: &str = "plus/actualizar_al_abrir";
+/// Extra: el perfil con el que abrir siempre (ver [`Settings::plus_perfil_predeterminado`]).
+const KEY_PERFIL_PREDETERMINADO: &str = "plus/perfil_predeterminado";
 
 fn with_ini_suffix(filepath: &Path) -> PathBuf {
     // "append .ini if not already added" (C++ QFileInfo::suffix)

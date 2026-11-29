@@ -14,7 +14,7 @@ use gpui::{
 
 use crate::app::AppShell;
 use crate::barra::avatar;
-use crate::components::{Button, ButtonVariant, Dialog, DialogButton, Focos, TextField, Toggle};
+use crate::components::{Button, ButtonVariant, Dialog, DialogButton, Focos, Select, TextField};
 use crate::icons;
 use crate::mascota::{self, Pose};
 use crate::perfiles::{self, Borrador, Icono, Perfil};
@@ -47,6 +47,8 @@ pub struct Estado {
     indice_actual: usize,
     /// Se está preparando la imagen elegida para el ícono.
     preparando: bool,
+    /// La lista de «Al abrir» está abierta.
+    al_abrir_abierto: bool,
     focos: Focos,
     foco_nombre: FocusHandle,
     enfocar: bool,
@@ -63,6 +65,7 @@ impl Estado {
             indice_actual: 0,
             focos: Focos::default(),
             preparando: false,
+            al_abrir_abierto: false,
             foco_nombre: crate::components::foco(cx),
             enfocar: true,
         }
@@ -73,7 +76,6 @@ impl Estado {
 const FOCO_PERFIL: usize = 0;
 const FOCO_AGREGAR: usize = 60;
 const FOCO_ADMINISTRAR: usize = 61;
-const FOCO_PREGUNTAR: usize = 62;
 const FOCO_IR: usize = 130;
 const FOCO_OTRO: usize = 131;
 const FOCO_COLOR: usize = 140;
@@ -100,9 +102,13 @@ pub fn abrir(shell: &mut AppShell, vista: Vista, cx: &mut Context<AppShell>) {
     cx.notify();
 }
 
-/// Al arrancar: «¿Quién juega?» solo si se pidió preguntar y hay más de un perfil.
+/// Al arrancar: «¿Quién juega?» si hay más de un perfil, salvo que en «Al abrir» se haya
+/// elegido entrar directo o se haya abierto con `--profile`.
 pub fn al_arrancar(s: &chiaki_settings::Settings) -> Option<Vista> {
-    (s.plus_preguntar_perfil() && perfiles::lista(s).len() > 1).then_some(Vista::Elegir)
+    (perfiles::AlAbrir::de(s) == perfiles::AlAbrir::Preguntar
+        && !perfiles::pedido()
+        && perfiles::lista(s).len() > 1)
+        .then_some(Vista::Elegir)
 }
 
 /// El estado para abrir en `vista` al arrancar (ver [`al_arrancar`]).
@@ -609,13 +615,13 @@ fn foco_inicial(e: &mut Estado, cx: &mut Context<AppShell>) -> FocusHandle {
 
 /// La cuadrícula de perfiles.
 fn vista_elegir(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement {
-    let (lista, preguntar) = {
+    let (lista, al_abrir, opciones_al_abrir) = {
         let s = shell
             .backend
             .settings()
             .lock()
             .unwrap_or_else(|p| p.into_inner());
-        (perfiles::lista(&s), s.plus_preguntar_perfil())
+        (perfiles::lista(&s), perfiles::AlAbrir::de(&s), perfiles::AlAbrir::opciones(&s))
     };
     let actual = perfiles::actual();
     let xbox = crate::pages::settings::xbox::conectado();
@@ -733,7 +739,8 @@ fn vista_elegir(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement 
     );
 
     let foco_admin = e.focos.de(FOCO_ADMINISTRAR, cx);
-    let foco_preguntar = e.focos.de(FOCO_PREGUNTAR, cx);
+    let al_abrir_abierto = e.al_abrir_abierto;
+    let weak_abrir = weak.clone();
     div()
         .flex()
         .flex_col()
@@ -754,19 +761,32 @@ fn vista_elegir(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement 
                 .focus_handle(foco_admin)
                 .on_click(cx.listener(|shell, _, _, cx| ir(shell, Vista::Administrar, cx))),
         )
+        // «Al abrir»: preguntar, el último o siempre uno (como elegir la cuenta al abrir).
         .child(
             div()
                 .flex()
                 .items_center()
                 .gap(px(theme::SP_3))
+                .child(texto(t!("perfiles.al_abrir")).text_color(theme::text_primary()))
                 .child(
-                    Toggle::new("quien-preguntar", preguntar)
-                        .focus_handle(foco_preguntar)
-                        .on_change(move |v, _, cx| {
-                            let _ = weak.update(cx, |shell, cx| fijar_preguntar(shell, v, cx));
+                    Select::new("quien-al-abrir")
+                        .options(opciones_al_abrir)
+                        .selected(al_abrir.valor())
+                        .open(al_abrir_abierto)
+                        .width(280.0)
+                        .on_open_change(move |abierto, _, cx| {
+                            let _ = weak_abrir.update(cx, |shell, cx| {
+                                if let Some(e) = shell.quien_juega.as_mut() {
+                                    e.al_abrir_abierto = abierto;
+                                }
+                                cx.notify();
+                            });
+                        })
+                        .on_select(move |v, _, cx| {
+                            let v = v.to_string();
+                            let _ = weak.update(cx, |shell, cx| fijar_al_abrir(shell, &v, cx));
                         }),
-                )
-                .child(texto(t!("perfiles.preguntar")).text_color(theme::text_primary())),
+                ),
         )
         .child(
             secundario(t!("perfiles.que_es_de_cada_uno"))
@@ -776,15 +796,18 @@ fn vista_elegir(shell: &mut AppShell, cx: &mut Context<AppShell>) -> AnyElement 
         .into_any_element()
 }
 
-fn fijar_preguntar(shell: &mut AppShell, v: bool, cx: &mut Context<AppShell>) {
+fn fijar_al_abrir(shell: &mut AppShell, valor: &str, cx: &mut Context<AppShell>) {
+    if let Some(e) = shell.quien_juega.as_mut() {
+        e.al_abrir_abierto = false;
+    }
     let r = shell
         .backend
         .settings()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
-        .update(|s| s.set_plus_preguntar_perfil(v));
+        .update(|s| perfiles::fijar_al_abrir(s, valor));
     if let Err(e) = r {
-        tracing::warn!("profiles: could not save the ask-on-start setting: {e}");
+        tracing::warn!("profiles: could not save the on-start profile setting: {e}");
     }
     cx.notify();
 }
