@@ -181,6 +181,7 @@ fn pasar(
                                     g,
                                 );
                             }
+                            oir_juego(std::slice::from_raw_parts(p, n as usize * bloque), muestra);
                             sal.render.ReleaseBuffer(n, 0)?;
                         }
                         Ok(true)
@@ -304,6 +305,22 @@ pub fn tipo_muestra(etiqueta: u16, bits: u16, sub: Option<u32>) -> Muestra {
         (3, 32) => Muestra::F32,
         (1, 16) => Muestra::I16,
         _ => Muestra::Otra,
+    }
+}
+
+/// Extra: lo que suena por la salida, para que los momentos automáticos descarten lo que el
+/// micrófono oye de los parlantes. Solo el volumen, y nada si están apagados.
+fn oir_juego(buf: &[u8], m: Muestra) {
+    use chiaki_plus::reacciones::oir_juego_f32;
+    match m {
+        Muestra::F32 => oir_juego_f32(buf.as_chunks::<4>().0.iter().map(|c| f32::from_le_bytes(*c))),
+        Muestra::I16 => oir_juego_f32(
+            buf.as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| f32::from(i16::from_le_bytes(*c)) / 32768.0),
+        ),
+        Muestra::Otra => {}
     }
 }
 

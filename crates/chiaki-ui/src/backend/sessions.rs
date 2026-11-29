@@ -1916,6 +1916,9 @@ struct MediaTimings {
                             if let Ok(pcm) = opus.decode_frame(&packet) {
                                 if let Some(out) = &audio_out {
                                     out.push(pcm);
+                                    // Extra: el volumen del juego, para que los momentos
+                                    // automáticos descarten lo que el micro oye de los parlantes.
+                                    chiaki_plus::reacciones::oir_juego_i16(pcm);
                                     telemetry
                                         .audio_fill_ms_x10
                                         .store((out.current_buffer_fill_ms() * 10.0) as u32, Ordering::Relaxed);

@@ -112,6 +112,10 @@ grabar no aparecen; en su lugar sale un botón «Descargar OBS».
    guarda los últimos 5 minutos en memoria, no en disco. Luego Axolot recorta lo que elegiste.
 4. **Capítulos.** Cada clip y cada reacción automática agregan un capítulo a la grabación (con
    OBS 30.2 o más nuevo y Hybrid MP4).
+   Las reacciones automáticas vienen apagadas hasta que las enciendas (la bienvenida pregunta).
+   Encendidas, un modelo de sonidos en tu PC reconoce risas y gritos en tu micrófono, y no
+   cuentan hablar normal, la música ni el juego que sale de tus parlantes. El audio no se graba
+   ni se envía. El modelo (7,5 MB) se baja una sola vez.
 5. **Tus carpetas.** Las grabaciones y los clips van donde diga tu perfil de OBS (de entrada,
    tu carpeta Videos), con los nombres y el formato de OBS. Para los clips puedes elegir otra
    carpeta en Ajustes. Las versiones para TikTok y YouTube van a carpetas al lado.
@@ -343,6 +347,10 @@ Axolot se apoya en el trabajo de otros, que hicieron lo difícil:
 - [**SoundCraft**](https://github.com/storytold/soundcraft) (MIT o Apache-2.0): con su
   sintetizador y su reverb de placa se hicieron los sonidos de «clip guardado». Las sesiones y
   el script están en `crates/chiaki-plus/assets/sonidos`.
+- [**YAMNet**](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet), de
+  Google (Apache-2.0), en la conversión a ONNX de [audiojs/yamnet](https://huggingface.co/audiojs/yamnet):
+  el modelo de sonidos que reconoce risas y gritos para las reacciones automáticas. Corre con un
+  motor propio en Rust y se baja una vez; no viene incluido.
 - **AMD**: FidelityFX CAS (MIT, con su aviso en los shaders) y el runtime AMF del driver
   Adrenalin (cabeceras MIT).
 - **NVIDIA**: RTX Video Super Resolution y RTX Video HDR con el driver (la extensión del

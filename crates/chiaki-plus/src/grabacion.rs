@@ -1324,19 +1324,23 @@ impl Grabacion {
     }
 }
 
-/// Momentos automáticos (clip al reaccionar fuerte al micrófono), si están activados junto
-/// con los clips. Devuelve la escucha en marcha; al soltarla se detiene.
+/// Momentos automáticos (clip al reírte o gritar), si están activados junto con los clips.
+/// Devuelve la escucha en marcha; al soltarla se detiene.
 pub fn reacciones_de(
     s: &chiaki_settings::Settings,
     g: &'static Grabacion,
 ) -> Option<crate::reacciones::Reacciones> {
+    use crate::reacciones::juez::{Que, Sensibilidad};
     if !(s.plus_reacciones() && s.plus_clips()) {
         return None;
     }
-    let margen = s.plus_reacciones_margen().clamp(8.0, 40.0) as f32;
-    match crate::reacciones::Reacciones::iniciar(margen, move || g.guardar_momento()) {
+    let o = crate::reacciones::Opciones {
+        que: Que::desde(&s.plus_reacciones_que()),
+        sensibilidad: Sensibilidad::desde(&s.plus_reacciones_sensibilidad()),
+    };
+    match crate::reacciones::Reacciones::iniciar(o, move |_| g.guardar_momento()) {
         Ok(r) => {
-            tracing::info!("plus: automatic moments on (margin {margen:.0} dB)");
+            tracing::info!("plus: automatic moments on");
             Some(r)
         }
         Err(e) => {

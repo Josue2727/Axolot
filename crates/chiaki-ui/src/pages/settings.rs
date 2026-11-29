@@ -662,7 +662,13 @@ fn set_bool(s: &mut chiaki_settings::settings::Settings, id: &str, value: bool) 
         "plus-vertical" => s.set_plus_vertical(value),
         "plus-discord" => s.set_plus_discord(value),
         "plus-rendimiento" => s.set_plus_rendimiento(value),
-        "plus-reacciones" => s.set_plus_reacciones(value),
+        "plus-reacciones" => {
+            s.set_plus_reacciones(value);
+            // El modelo de sonidos se baja ya (7,5 MB), no al empezar la sesión.
+            if value && !cfg!(test) {
+                chiaki_plus::sonidos::preparar();
+            }
+        }
         "plus-subtitulos" => s.set_plus_subtitulos(value),
         "plus-resumen" => s.set_plus_resumen(value),
         "plus-momentos" => s.set_plus_momentos_auto(value),
@@ -1489,7 +1495,8 @@ mod tests {
         "ajustes-capturadora-consola", "audio-in-device", "audio-out-device",
         "controls-rumble-intensity", "general-audio-video", "general-disconnect-action",
         "general-suspend-action", "plus-ajolote", "plus-al-abrir", "plus-captura-formato",
-        "plus-clip-sonido-tipo", "plus-fondo", "plus-partida-calidad",
+        "plus-clip-sonido-tipo", "plus-fondo", "plus-partida-calidad", "plus-reacciones-que",
+        "plus-reacciones-sensibilidad",
         "plus-subtitulos-idioma", "plus-tema", "plus-upscaler", "plus-vertical-audio",
         "plus-vertical-encuadre", "plus-whisper-dispositivo", "stream-codec-local",
         "stream-codec-remote", "stream-fps-local", "stream-fps-remote", "stream-res-local",
@@ -1513,6 +1520,9 @@ mod tests {
     ) -> (Vec<String>, Vec<String>) {
         let mut s = test_settings();
         s.set_plus_bienvenida_hecha(true);
+        // Con clips y reacciones se ven también sus selectores (si hay OBS en esta PC).
+        s.set_plus_clips(true);
+        s.set_plus_reacciones(true);
         // Los ajustes y los de base (ahí van, por ejemplo, los de los perfiles).
         let inis = [s.paths().settings.clone(), s.paths().default_settings.clone()];
         let settings = std::sync::Arc::new(std::sync::Mutex::new(s));
@@ -1636,6 +1646,15 @@ mod tests {
         let (probados, fallas) = probar_selectores(cx, None);
         assert!(probados.len() >= 25, "se probaron pocos: {probados:?}");
         assert!(fallas.is_empty(), "fallas:\n{}", fallas.join("\n"));
+        // Los de clips (y reacciones) solo se ven con OBS instalado.
+        if chiaki_plus::obs::instalado() {
+            for id in ["plus-reacciones-que", "plus-reacciones-sensibilidad"] {
+                assert!(
+                    probados.iter().any(|p| p.ends_with(&format!(":{id}"))),
+                    "{id} no se probó: {probados:?}"
+                );
+            }
+        }
     }
 
     /// Con la ventana de siempre (1280×800): hay que bajar, y la lista no cabe debajo.

@@ -106,6 +106,10 @@ recording options stay hidden behind a «Download OBS» button.
    the last 5 minutes in memory, not on disk. Axolot then cuts the length you picked.
 4. **Chapters.** Each clip and each automatic reaction adds a chapter marker to the recording,
    with OBS 30.2+ and Hybrid MP4.
+   Automatic reactions are off until you turn them on (the welcome screen asks). When on, a sound
+   model on your PC hears laughs and shouts in your microphone and ignores normal talk, music
+   and the game coming from your speakers. The audio is not recorded or sent. The model
+   (7.5 MB) is downloaded once.
 5. **Your folders.** Recordings and clips go where your OBS profile says (your Videos folder by
    default), with OBS's own file names and format. You can pick another folder for clips in
    Settings. TikTok and YouTube versions go to folders next to it.
@@ -334,6 +338,10 @@ Axolot is built on the work of others, who did all of the hard part:
 - [**SoundCraft**](https://github.com/storytold/soundcraft) (MIT or Apache-2.0): the clip-saved
   sounds were made with its synth and plate reverb. The sessions and the script are in
   `crates/chiaki-plus/assets/sonidos`.
+- [**YAMNet**](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet) by
+  Google (Apache-2.0), in the ONNX conversion of [audiojs/yamnet](https://huggingface.co/audiojs/yamnet):
+  the sound model that recognizes laughs and shouts for automatic reactions. It runs on its own
+  Rust engine and is downloaded once, not bundled.
 - **AMD**: FidelityFX CAS (MIT, notice kept in the shaders) and the AMF runtime from the
   Adrenalin driver (headers MIT).
 - **NVIDIA**: RTX Video Super Resolution and RTX Video HDR through the driver (the Direct3D 11

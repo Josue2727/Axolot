@@ -20,6 +20,8 @@ rand.workspace = true
 # Control de OBS por obs-websocket 5 (tungstenite: MIT o Apache-2.0).
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 sha2.workspace = true
+# Pesos float16 del modelo de sonidos (YAMNet) de los momentos automáticos.
+half = "2.7"
 base64.workspace = true
 
 [target.'cfg(windows)'.dependencies]

@@ -40,6 +40,7 @@ pub mod recorte;
 pub mod rendimiento;
 pub mod resumen;
 pub mod retencion;
+pub mod sonidos;
 pub mod subtitulos;
 pub mod vertical;
 

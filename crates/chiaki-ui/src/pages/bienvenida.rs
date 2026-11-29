@@ -1,6 +1,7 @@
 //! Extra: bienvenida del primer arranque. Antes de usar Axolot por primera vez pide, paso a paso,
-//! el idioma, el estilo (tema, color del ajolote y fondo de Inicio) y cómo se juega (qué hacer
-//! al abrir, el mando del PC con la capturadora y despertar la consola). Cada elección se aplica
+//! el idioma, el estilo (tema, color del ajolote y fondo de Inicio), cómo se juega (qué hacer
+//! al abrir, el mando del PC con la capturadora y despertar la consola) y si guardar un clip solo
+//! al reírse o gritar (momentos automáticos, apagados si no se dice que sí). Cada elección se aplica
 //! y se guarda al momento; «Saltar» deja lo que haya. Se marca hecha con `plus/bienvenida_hecha`
 //! y se puede repetir desde Ajustes › Extras › Apariencia.
 //!
@@ -17,8 +18,8 @@ use crate::app::AppShell;
 use crate::components::{Button, ButtonVariant, Toggle};
 use crate::{icons, theme};
 
-/// Pasos: idioma, estilo, cómo juegas y listo.
-pub const PASOS: u8 = 4;
+/// Pasos: idioma, estilo, cómo juegas, reacciones y listo.
+pub const PASOS: u8 = 5;
 
 /// Valores de «Al abrir Axolot» (`plus/al_abrir`).
 const AL_ABRIR: [&str; 3] = ["inicio", "capturadora", "ultima"];
@@ -125,6 +126,28 @@ fn elegir_al_abrir(shell: &mut AppShell, id: &str, cx: &mut Context<AppShell>) {
     guardar(shell, cx, |s| s.set_plus_al_abrir(id));
 }
 
+fn reacciones_guardadas(shell: &AppShell) -> bool {
+    shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .plus_reacciones()
+}
+
+/// Sí: momentos automáticos y clips encendidos, y el modelo de sonidos se empieza a bajar.
+fn elegir_reacciones(shell: &mut AppShell, si: bool, cx: &mut Context<AppShell>) {
+    guardar(shell, cx, |s| {
+        s.set_plus_reacciones(si);
+        if si {
+            s.set_plus_clips(true);
+        }
+    });
+    if si && !cfg!(test) {
+        chiaki_plus::sonidos::preparar();
+    }
+}
+
 /// Abre la bienvenida en el primer paso (desde Ajustes).
 pub fn abrir(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     shell.bienvenida = Some(0);
@@ -188,6 +211,10 @@ pub fn tecla(shell: &mut AppShell, tecla: &str, cx: &mut Context<AppShell>) -> b
                 let actual = al_abrir_guardado(shell);
                 let nuevo = vecina(&AL_ABRIR, &actual, mas).to_owned();
                 elegir_al_abrir(shell, &nuevo, cx);
+            }
+            (3, Some(_)) => {
+                let si = !reacciones_guardadas(shell);
+                elegir_reacciones(shell, si, cx);
             }
             // En el último paso las flechas no hacen nada; Tab, letras… siguen su camino.
             _ => return mas.is_some(),
@@ -461,6 +488,34 @@ fn paso_juego(shell: &AppShell, cx: &mut Context<AppShell>) -> gpui::AnyElement 
         .into_any_element()
 }
 
+fn paso_reacciones(shell: &AppShell, cx: &mut Context<AppShell>) -> gpui::AnyElement {
+    let si = reacciones_guardadas(shell);
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .child(opcion(
+            "bienvenida-reacciones-si",
+            si,
+            texto(t!("welcome.clips_yes")),
+            cx,
+            |shell, cx| elegir_reacciones(shell, true, cx),
+        ))
+        .child(opcion(
+            "bienvenida-reacciones-no",
+            !si,
+            texto(t!("welcome.clips_no")),
+            cx,
+            |shell, cx| elegir_reacciones(shell, false, cx),
+        ))
+        .child(
+            texto(t!("welcome.clips_note"))
+                .text_size(px(theme::SIZE_CAPTION))
+                .text_color(theme::text_secondary()),
+        )
+        .into_any_element()
+}
+
 fn paso_listo(shell: &AppShell) -> gpui::AnyElement {
     let idioma = chiaki_i18n::actual().nombre.clone();
     let linea = |s: String| {
@@ -488,6 +543,14 @@ fn paso_listo(shell: &AppShell) -> gpui::AnyElement {
             "welcome.summary_video",
             detail = video_del_equipo(shell)
         )))
+        .child(linea(
+            if reacciones_guardadas(shell) {
+                t!("welcome.summary_reactions_on")
+            } else {
+                t!("welcome.summary_reactions_off")
+            }
+            .to_owned(),
+        ))
         .into_any_element()
 }
 
@@ -543,6 +606,11 @@ pub fn capa(shell: &mut AppShell, paso: u8, cx: &mut Context<AppShell>) -> gpui:
             t!("welcome.play_title"),
             t!("welcome.play_desc"),
             paso_juego(shell, cx),
+        ),
+        3 => (
+            t!("welcome.clips_title"),
+            t!("welcome.clips_desc"),
+            paso_reacciones(shell, cx),
         ),
         _ => (
             t!("welcome.done_title"),
@@ -671,6 +739,62 @@ mod tests {
         assert_eq!(vecina(&ids, "a", false), "c");
         // Si la actual no está, se parte de la primera.
         assert_eq!(vecina(&ids, "x", true), "b");
+    }
+
+    fn ajustes_de_prueba() -> Settings {
+        let base = std::env::temp_dir().join(format!(
+            "chiaki-ui-bienvenida-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&base).unwrap();
+        Settings::open_at(chiaki_settings::settings::SettingsPaths {
+            settings: base.join("settings.ini"),
+            default_settings: base.join("settings.default.ini"),
+            placebo: base.join("placebo_render_params.ini"),
+            base,
+        })
+        .unwrap()
+    }
+
+    /// La bienvenida pregunta por las reacciones (apagadas de fábrica); Sí las enciende con los
+    /// clips, No las apaga, y con las flechas se cambia. Se dibuja cada paso.
+    #[gpui::test]
+    fn pregunta_por_las_reacciones_y_vienen_apagadas(cx: &mut gpui::TestAppContext) {
+        let settings = std::sync::Arc::new(std::sync::Mutex::new(ajustes_de_prueba()));
+        let backend = crate::backend::Backend::de_prueba(settings.clone());
+        let (shell, vcx) = cx.add_window_view(|_, cx| AppShell::new(backend, cx));
+        vcx.run_until_parked();
+        let paso = |vcx: &mut gpui::VisualTestContext| vcx.update(|_, cx| shell.read(cx).bienvenida);
+        assert_eq!(paso(vcx), Some(0), "sale en el primer arranque");
+        let estado = || {
+            let s = settings.lock().unwrap();
+            (s.plus_reacciones(), s.plus_clips())
+        };
+        assert_eq!(estado(), (false, false), "de fábrica, apagadas");
+        for n in 1..=3u8 {
+            vcx.update(|_, cx| shell.update(cx, |s, cx| assert!(tecla(s, "enter", cx))));
+            vcx.run_until_parked();
+            assert_eq!(paso(vcx), Some(n));
+        }
+        vcx.update(|_, cx| shell.update(cx, |s, cx| elegir_reacciones(s, true, cx)));
+        vcx.run_until_parked();
+        assert_eq!(estado(), (true, true), "sí: reacciones y clips");
+        vcx.update(|_, cx| shell.update(cx, |s, cx| assert!(tecla(s, "right", cx))));
+        vcx.run_until_parked();
+        assert_eq!(estado(), (false, true), "con la flecha, no (los clips quedan)");
+        vcx.update(|_, cx| shell.update(cx, |s, cx| assert!(tecla(s, "left", cx))));
+        assert!(estado().0);
+        // Al último paso y a terminar.
+        for _ in 0..2 {
+            vcx.update(|_, cx| shell.update(cx, |s, cx| assert!(tecla(s, "enter", cx))));
+            vcx.run_until_parked();
+        }
+        assert_eq!(paso(vcx), None);
+        assert!(settings.lock().unwrap().plus_bienvenida_hecha());
     }
 
     #[test]
