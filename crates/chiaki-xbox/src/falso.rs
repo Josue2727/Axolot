@@ -3,7 +3,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -39,6 +39,7 @@ pub struct Servidor {
     /// `http://127.0.0.1:<puerto>`, sin `/` al final.
     pub url: String,
     pedidos: Arc<Mutex<Vec<Pedido>>>,
+    conexiones: Arc<AtomicUsize>,
     parar: Arc<AtomicBool>,
     hilo: Option<JoinHandle<()>>,
 }
@@ -60,10 +61,11 @@ impl Servidor {
                         break;
                     }
                     let Ok(conexion) = conexion else { continue };
-                    if let Some(pedido) = leer(&conexion) {
+                    let mut lector = BufReader::new(&conexion);
+                    if let Some(pedido) = leer(&mut lector) {
                         let (codigo, cuerpo) = responder(&pedido);
                         pedidos.lock().unwrap().push(pedido);
-                        contestar(conexion, codigo, &cuerpo);
+                        contestar(&conexion, codigo, &cuerpo, true);
                     }
                 }
             })
@@ -71,9 +73,60 @@ impl Servidor {
         Servidor {
             url,
             pedidos,
+            conexiones: Arc::new(AtomicUsize::new(0)),
             parar,
             hilo: Some(hilo),
         }
+    }
+
+    /// Como [`Servidor::nuevo`], pero deja las conexiones abiertas (HTTP/1.1 keep-alive) y
+    /// cuenta cuántas se abrieron ([`Servidor::conexiones`]).
+    pub fn con_conexiones_vivas(
+        responder: impl FnMut(&Pedido) -> (u16, String) + Send + 'static,
+    ) -> Self {
+        let escucha = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", escucha.local_addr().unwrap());
+        let pedidos = Arc::new(Mutex::new(Vec::new()));
+        let conexiones = Arc::new(AtomicUsize::new(0));
+        let parar = Arc::new(AtomicBool::new(false));
+        let responder: Arc<Mutex<Responder>> = Arc::new(Mutex::new(Box::new(responder)));
+        let hilo = {
+            let (pedidos, conexiones, parar) = (
+                Arc::clone(&pedidos),
+                Arc::clone(&conexiones),
+                Arc::clone(&parar),
+            );
+            std::thread::spawn(move || {
+                for conexion in escucha.incoming() {
+                    if parar.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    let Ok(conexion) = conexion else { continue };
+                    conexiones.fetch_add(1, Ordering::SeqCst);
+                    let (pedidos, responder) = (Arc::clone(&pedidos), Arc::clone(&responder));
+                    std::thread::spawn(move || {
+                        let mut lector = BufReader::new(&conexion);
+                        while let Some(pedido) = leer(&mut lector) {
+                            let (codigo, cuerpo) = (responder.lock().unwrap())(&pedido);
+                            pedidos.lock().unwrap().push(pedido);
+                            contestar(&conexion, codigo, &cuerpo, false);
+                        }
+                    });
+                }
+            })
+        };
+        Servidor {
+            url,
+            pedidos,
+            conexiones,
+            parar,
+            hilo: Some(hilo),
+        }
+    }
+
+    /// Conexiones abiertas hasta ahora (solo con [`Servidor::con_conexiones_vivas`]).
+    pub fn conexiones(&self) -> usize {
+        self.conexiones.load(Ordering::SeqCst)
     }
 
     /// Los pedidos que llegaron hasta ahora, en orden.
@@ -93,11 +146,11 @@ impl Drop for Servidor {
     }
 }
 
-fn leer(conexion: &TcpStream) -> Option<Pedido> {
-    conexion
+fn leer(lector: &mut BufReader<&TcpStream>) -> Option<Pedido> {
+    lector
+        .get_ref()
         .set_read_timeout(Some(Duration::from_secs(5)))
         .ok()?;
-    let mut lector = BufReader::new(conexion);
     let mut linea = String::new();
     lector.read_line(&mut linea).ok()?;
     let mut partes = linea.split_whitespace();
@@ -130,11 +183,12 @@ fn leer(conexion: &TcpStream) -> Option<Pedido> {
     })
 }
 
-fn contestar(mut conexion: TcpStream, codigo: u16, cuerpo: &str) {
+fn contestar(mut conexion: &TcpStream, codigo: u16, cuerpo: &str, cerrar: bool) {
     let respuesta = format!(
         "HTTP/1.1 {codigo} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
-         Connection: close\r\n\r\n{cuerpo}",
-        cuerpo.len()
+         {}\r\n{cuerpo}",
+        cuerpo.len(),
+        if cerrar { "Connection: close\r\n" } else { "" }
     );
     let _ = conexion.write_all(respuesta.as_bytes());
     let _ = conexion.flush();
