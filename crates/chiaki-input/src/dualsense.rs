@@ -1547,6 +1547,8 @@ pub mod haptics {
         tx: mpsc::Sender<Vec<u8>>,
         device_name: String,
         frames_pushed: Arc<AtomicUsize>,
+        /// Extra: bloques tirados por llegar atrasados (más de 60 ms esperando).
+        tirados: Arc<AtomicUsize>,
         thread: Option<std::thread::JoinHandle<()>>,
     }
 
@@ -1584,10 +1586,12 @@ pub mod haptics {
             let (tx, rx) = mpsc::channel::<Vec<u8>>();
             let frames_pushed = Arc::new(AtomicUsize::new(0));
             let counter = Arc::clone(&frames_pushed);
+            let tirados = Arc::new(AtomicUsize::new(0));
+            let tirados_hilo = Arc::clone(&tirados);
             let thread = std::thread::Builder::new()
                 .name("chiaki-input-haptics".into())
                 .spawn(move || {
-                    worker(hwo, rx, counter);
+                    worker(hwo, rx, counter, tirados_hilo);
                 })
                 .map_err(|e| NativeError::Audio(e.to_string()))?;
 
@@ -1596,6 +1600,7 @@ pub mod haptics {
                 tx,
                 device_name,
                 frames_pushed,
+                tirados,
                 thread: Some(thread),
             })
         }
@@ -1639,6 +1644,11 @@ pub mod haptics {
             self.frames_pushed.load(Ordering::Relaxed)
         }
 
+        /// Extra: bloques tirados por llegar atrasados.
+        pub fn atrasos_tirados(&self) -> usize {
+            self.tirados.load(Ordering::Relaxed)
+        }
+
         /// Schließt die Ausgabe (wie DisconnectHaptics).
         pub fn close(mut self) {
             self.tx.send(Vec::new()).ok(); // Stop-Signal (leerer Chunk)
@@ -1677,8 +1687,39 @@ pub mod haptics {
         out
     }
 
+    /// Extra: bloques de 10 ms que pueden esperar además de los WAVE_BUFFERS ya entregados:
+    /// 4 + 2 = 60 ms, el tope de chiaki-ng 1.10.1.
+    const PENDIENTES_MAX: usize = 2;
+
+    /// Extra: junta lo que espera en el canal y deja solo los `PENDIENTES_MAX` más nuevos. Sin
+    /// esto, tras un corte de red los hápticos llegaban juntos y quedaban atrasados el resto de
+    /// la sesión (el canal no tiene tope). `None`: hay que parar (bloque vacío o canal cerrado);
+    /// si no, cuántos bloques viejos se tiraron.
+    fn recibir_al_dia(
+        rx: &mpsc::Receiver<Vec<u8>>,
+        pendientes: &mut std::collections::VecDeque<Vec<u8>>,
+    ) -> Option<usize> {
+        if pendientes.is_empty() {
+            pendientes.push_back(rx.recv().ok()?);
+        }
+        while let Ok(bloque) = rx.try_recv() {
+            pendientes.push_back(bloque);
+        }
+        if pendientes.iter().any(|b| b.is_empty()) {
+            return None; // Stop-Signal
+        }
+        let sobran = pendientes.len().saturating_sub(PENDIENTES_MAX);
+        pendientes.drain(..sobran);
+        Some(sobran)
+    }
+
     /// Ausgabe-Worker: Ring aus WAVE_BUFFERS vorbereiteten Headern.
-    fn worker(hwo: ffi::SendHandle, rx: mpsc::Receiver<Vec<u8>>, counter: Arc<AtomicUsize>) {
+    fn worker(
+        hwo: ffi::SendHandle,
+        rx: mpsc::Receiver<Vec<u8>>,
+        counter: Arc<AtomicUsize>,
+        tirados: Arc<AtomicUsize>,
+    ) {
         let mut ring: Vec<(Box<WAVEHDR>, Box<[u8]>)> = Vec::new();
         for _ in 0..WAVE_BUFFERS {
             let mut storage = vec![0u8; OUTPUT_CHUNK_BYTES].into_boxed_slice();
@@ -1695,10 +1736,19 @@ pub mod haptics {
         }
 
         let mut next = 0usize;
-        while let Ok(chunk) = rx.recv() {
-            if chunk.is_empty() {
-                break; // Stop-Signal
+        let mut pendientes = std::collections::VecDeque::new();
+        let mut avisado = false;
+        while let Some(sobran) = recibir_al_dia(&rx, &mut pendientes) {
+            if sobran > 0 {
+                tirados.fetch_add(sobran, Ordering::Relaxed);
+                if !avisado {
+                    avisado = true;
+                    tracing::warn!("Haptics: dropped {sobran} late frames to stay in step (further drops are only counted)");
+                }
             }
+            let Some(chunk) = pendientes.pop_front() else {
+                continue;
+            };
             let (header, storage) = &mut ring[next % WAVE_BUFFERS];
             // Warten bis der Header frei ist (max ~100 ms, sonst Frame droppen).
             for _ in 0..100 {
@@ -1734,6 +1784,29 @@ pub mod haptics {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        /// Extra: tras un corte llegan 10 bloques juntos: quedan los 2 más nuevos, en orden.
+        #[test]
+        fn hapticos_atrasados_se_tiran_y_queda_lo_nuevo() {
+            let (tx, rx) = mpsc::channel();
+            let mut pendientes = std::collections::VecDeque::new();
+            for i in 1..=10u8 {
+                tx.send(vec![i; 4]).unwrap();
+            }
+            assert_eq!(recibir_al_dia(&rx, &mut pendientes), Some(8));
+            assert_eq!(pendientes, [vec![9u8; 4], vec![10u8; 4]]);
+            // Al día: un bloque por vez no tira nada.
+            pendientes.clear();
+            tx.send(vec![11; 4]).unwrap();
+            assert_eq!(recibir_al_dia(&rx, &mut pendientes), Some(0));
+            assert_eq!(pendientes.len(), 1);
+            // Bloque vacío (parar) o canal cerrado: None.
+            tx.send(Vec::new()).unwrap();
+            assert_eq!(recibir_al_dia(&rx, &mut pendientes), None);
+            pendientes.clear();
+            drop(tx);
+            assert_eq!(recibir_al_dia(&rx, &mut pendientes), None);
+        }
 
         #[test]
         fn resample_16x_length_and_dc() {
