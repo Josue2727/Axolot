@@ -8,7 +8,7 @@ opcionalmente una imagen de fondo para Inicio.
 
 ## Dónde van
 
-En **Ajustes → Extras → Apariencia → Carpeta de temas**, el botón **Abrir** abre la carpeta (y la
+En **Ajustes → Apariencia → Carpeta de temas**, el botón **Abrir** abre la carpeta (y la
 crea si no existe). Es la carpeta `temas` dentro de los datos de Axolot:
 
 - Instalado o portable en Windows: `data\temas` junto a `axolot.exe` (con el instalador,

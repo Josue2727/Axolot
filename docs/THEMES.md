@@ -11,7 +11,7 @@ was born; the tables below explain each one.
 
 ## Where they go
 
-In **Settings → Extras → Appearance → Themes folder**, the **Open** button opens the folder (and
+In **Settings → Appearance → Themes folder**, the **Open** button opens the folder (and
 creates it if needed). It's the `temas` folder inside Axolot's data:
 
 - Installed or portable on Windows: `data\temas` next to `axolot.exe` (with the installer,
