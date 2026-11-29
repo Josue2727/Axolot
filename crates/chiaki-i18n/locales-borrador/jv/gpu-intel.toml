@@ -1,0 +1,17 @@
+# Axolot — Basa Jawa (jv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Super resolusi Intel"
+intel_vsr_desc = "Yen jendhela luwih gedhe tinimbang stream, driver Intel nggedhekake nganggo super resolusi tinimbang mung dimulur. Ing grafis terpadu mung mlaku kanggo video nganti 960×540: pilih 540p utawa 360p ing Setelan › Stream (migunani yen Wi-Fi alon). Butuh kurang saka 0,2 ms saben frame. Butuh Intel Arc utawa grafis terpadu Intel Xe; lumaku wiwit stream sabanjure"
+intel_status_ready = "Status: siap; ing kertu grafis iki mlaku kanggo video nganti {tam}."
+intel_status_nada = "Status: driver Intel nampa super resolusi, nanging ora ngganti gambar ing ukuran video apa wae (1080p, 720p, 540p utawa 360p)."
+intel_status_no_intel = "Status: Axolot nganggo {gpu}, sing dudu Intel, mula super resolusi Intel ora kasedhiya."
+
+[stream.menu]
+intel_vsr = "Super resolusi Intel"
+intel_vsr_on = "Super resolusi Intel urip: video nganti {tam} digedhekake driver Intel nganti saukuran jendhela. F7 kanggo mateni"
+intel_vsr_off = "Super resolusi Intel mati (F7)"
+intel_no_disponible = "Super resolusi Intel ora kasedhiya ing kertu grafis iki"
+
+[capture.rtx]
+intel_hasta = "Mung nganti {tam}"

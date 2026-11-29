@@ -1,0 +1,12 @@
+# Axolot — 한국어 (ko). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[mascot]
+color = "아홀로틀 색상"
+color_desc = "AXOLOT 옆, 홈과 환영 화면에 나오는 마스코트입니다. “테마와 같게”를 선택하면 테마마다 색이 바뀝니다"
+by_theme = "테마와 같게"
+pink = "분홍"
+blue = "파랑"
+jade = "비취"
+lavender = "라벤더"
+golden = "금색"
+white = "흰색"

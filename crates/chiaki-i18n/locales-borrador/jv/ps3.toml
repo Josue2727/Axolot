@@ -1,0 +1,15 @@
+# Axolot — Basa Jawa (jv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Liwat kertu capture, nganggo kabel component utawa AV"
+paso_conexion = "Sambungan"
+conexion_titulo = "Sambungna PS3 menyang kertu capture"
+paso1 = "Enggo kabel component (ijo, biru lan abang) utawa kabel AV (kuning). Panjenengan butuh kertu capture sing duwe input kuwi."
+paso2 = "Swara liwat colokan putih lan abang: sambungna menyang input audio kertu capture."
+paso3 = "Copot kabel HDMI saka PS3. Yen isih kasambung, konsol bisa ora ngirim gambar liwat kabel liyane."
+paso4 = "Ing PS3, menyang Settings › Display Settings › Video Output Settings, pilih “Component / D-Terminal” lan centhang 720p lan 1080i (nganggo kabel AV, pilih “Composite / S Video”)."
+calidad = "Liwat component entuk 720p utawa 1080i; liwat kabel AV, definisi standar."
+hdmi_titulo = "Lha HDMI piye?"
+hdmi = "Liwat HDMI, PS3 tansah nglindhungi gambar nganggo HDCP, mula kertu capture ora bisa nampilake. Liwat component utawa AV gambar teka tanpa pangayoman kuwi."
+sin_imagen = "Ora ana gambar sawise ngganti output? Pateni PS3, banjur uripna maneh kanthi nyekel tombol daya kira-kira limang detik: bali menyang resolusi standar."
+linea = "Liwat kertu capture, karo klip lan siaran langsung"

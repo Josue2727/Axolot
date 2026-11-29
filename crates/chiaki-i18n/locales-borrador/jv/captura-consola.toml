@@ -1,0 +1,14 @@
+# Axolot — Basa Jawa (jv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Konsol endi sing mlebu kertu capture?"
+porque = "Supaya katon nganggo jenenge ing Ngarep lan Konsol, lan penampil menehi tips sing pas (HDCP, kabel). Apa PS3? Bali lan pilih “PS3”."
+ps5 = "Liwat HDMI. HDCP kudu dipateni ing setelane: dituduhake carane"
+ps4 = "Liwat HDMI. HDCP kudu dipateni ing setelane: dituduhake carane"
+xbox = "One utawa Series, liwat HDMI"
+switch = "Ing dock-e, liwat HDMI"
+otra = "Konsol liyane"
+otra_desc = "Retro, PC utawa apa wae sing tekan kertu capture"
+ajuste = "Konsol sing kasambung"
+ajuste_desc = "Sing mlebu liwat kertu capture sing lagi dienggo. Penampil nganggo iki kanggo tips (HDCP, kabel), folder gambar layar lan Discord."
+sin_elegir = "Durung dipilih"

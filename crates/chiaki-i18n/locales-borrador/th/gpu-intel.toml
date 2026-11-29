@@ -1,0 +1,17 @@
+# Axolot — ไทย (th). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Intel ซูเปอร์เรโซลูชัน"
+intel_vsr_desc = "เมื่อหน้าต่างใหญ่กว่าสตรีม ไดรเวอร์ Intel จะขยายภาพด้วยซูเปอร์เรโซลูชันแทนการยืดเฉยๆ บนกราฟิกในตัวจะใช้ได้กับวิดีโอไม่เกิน 960×540 เท่านั้น: เลือก 540p หรือ 360p ใน การตั้งค่า › สตรีม (เหมาะกับ Wi-Fi ช้า) ใช้เวลาไม่ถึง 0.2 ms ต่อเฟรม ต้องใช้ Intel Arc หรือกราฟิกในตัว Intel Xe มีผลตั้งแต่สตรีมครั้งถัดไป"
+intel_status_ready = "สถานะ: พร้อม บนการ์ดจอนี้ใช้ได้กับวิดีโอไม่เกิน {tam}"
+intel_status_nada = "สถานะ: ไดรเวอร์ Intel รับซูเปอร์เรโซลูชัน แต่ภาพไม่เปลี่ยนในทุกขนาดวิดีโอ (1080p, 720p, 540p หรือ 360p)"
+intel_status_no_intel = "สถานะ: Axolot ใช้ {gpu} ซึ่งไม่ใช่ Intel จึงใช้ Intel ซูเปอร์เรโซลูชันไม่ได้"
+
+[stream.menu]
+intel_vsr = "Intel ซูเปอร์เรโซลูชัน"
+intel_vsr_on = "เปิด Intel ซูเปอร์เรโซลูชัน: วิดีโอไม่เกิน {tam} จะถูกไดรเวอร์ Intel ขยายให้เท่าหน้าต่าง กด F7 เพื่อปิด"
+intel_vsr_off = "ปิด Intel ซูเปอร์เรโซลูชัน (F7)"
+intel_no_disponible = "การ์ดจอนี้ใช้ Intel ซูเปอร์เรโซลูชันไม่ได้"
+
+[capture.rtx]
+intel_hasta = "ไม่เกิน {tam} เท่านั้น"

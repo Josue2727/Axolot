@@ -1,0 +1,6 @@
+# Axolot — 한국어 (ko). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[language]
+name = "한국어"
+auto = "자동 (Windows 언어)"
+auto_system = "자동 (시스템 언어)"

@@ -1,0 +1,51 @@
+# Axolot — ไทย (th). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "ยกเลิก"
+ok = "ตกลง"
+select = "เลือก"
+
+[common.status]
+ready = "พร้อม"
+standby = "โหมดพัก"
+offline = "ออฟไลน์"
+unregistered = "ยังไม่ลงทะเบียน"
+
+[nav]
+home = "หน้าหลัก"
+consoles = "คอนโซล"
+settings = "การตั้งค่า"
+about = "เกี่ยวกับ"
+
+[theme]
+vice = "Vice (พระอาทิตย์ตก)"
+azulejo = "Azulejo (น้ำเงิน)"
+xochimilco = "Xochimilco (หยก)"
+neon = "Neon (ม่วง)"
+grafito = "กราไฟต์ (ส้ม)"
+azul_clasico = "น้ำเงินคลาสสิก"
+verde_consola = "เขียวคอนโซล"
+rojo_portatil = "แดงเครื่องพกพา"
+retro = "เรโทร 8 บิต"
+ciudad = "เมืองยามค่ำคืน"
+nordico = "อาณาจักรเหนือ"
+espartano = "สปาร์ตัน"
+velocidad = "ความเร็ว"
+dorado = "ดินแดนทองคำ"
+espiritu = "วิญญาณแห่งป่า"
+
+[app]
+tagline = "ไคลเอนต์ PS Remote Play"
+play_anywhere = "เล่นได้ทุกที่"
+connection_ended = "การเชื่อมต่อสิ้นสุดแล้ว"
+pin_required = "ต้องใช้ PIN"
+
+[startup]
+capture_failed = "เปิดการ์ดแคปเจอร์ไม่ได้: {error}"
+capture_unsupported = "ตัวแสดงผลการ์ดแคปเจอร์ยังใช้บน Linux ไม่ได้"
+settings_open_failed = "เปิด settings.ini ไม่ได้: {error}"
+settings_save_failed = "บันทึก settings.ini ไม่ได้: {error}"
+pswrap_imported = "นำเข้าจาก PS-WRAP แล้ว:\n\n• คอนโซล: {consoles}\n• การตั้งค่า: {settings}\n• เซสชัน PSN: {psn}"
+none = "ไม่มี"
+yes = "ใช่"
+no = "ไม่"

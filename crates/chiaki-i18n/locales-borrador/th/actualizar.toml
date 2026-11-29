@@ -1,0 +1,41 @@
+# Axolot — ไทย (th). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "มีเวอร์ชัน {version} แล้ว"
+hay_actualizar = "อัปเดตเลย"
+hay_permiso = "อัปเดต (ขอสิทธิ์ผู้ดูแลระบบ)"
+hay_ver = "ดูสิ่งใหม่"
+bajando = "กำลังดาวน์โหลดเวอร์ชัน {version}"
+instalando = "กำลังติดตั้งเวอร์ชัน {version}"
+instalando_desc = "ระหว่างนี้คุณใช้ Axolot ต่อได้"
+lista = "ติดตั้งเวอร์ชัน {version} แล้ว"
+reiniciar = "รีสตาร์ทเพื่อใช้งาน"
+fallo = "อัปเดตไม่ได้"
+reintentar = "ลองอีกครั้ง"
+toast_hay_desc = "อยู่ในแถบด้านซ้าย เหนือโปรไฟล์ของคุณ"
+toast_al_dia = "คุณใช้เวอร์ชันล่าสุดแล้ว"
+toast_al_dia_desc = "Axolot {version}"
+toast_no_se_pudo = "ตรวจหาอัปเดตไม่ได้"
+toast_no_se_pudo_desc = "ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง"
+toast_sola = "กำลังอัปเดตเป็นเวอร์ชัน {version}"
+toast_sola_desc = "Axolot จะรีสตาร์ทเองเมื่อเสร็จ"
+toast_lista = "ติดตั้ง Axolot {version} แล้ว"
+toast_lista_desc = "รีสตาร์ท Axolot เพื่อใช้งาน การตั้งค่า โปรไฟล์ และคอนโซลยังอยู่เหมือนเดิม"
+toast_huella_desc = "ไฟล์ที่ดาวน์โหลดไม่ตรงกับไฟล์ที่เผยแพร่ จึงไม่ได้ติดตั้งอะไรเลย"
+toast_fallo_desc = "ไม่ได้ติดตั้งอะไรเลย ลองอีกครั้ง หรือดาวน์โหลดจากหน้ารีลีส"
+toast_admin = "เปิดตัวติดตั้งแล้ว"
+toast_admin_desc = "Axolot ติดตั้งไว้สำหรับผู้ใช้ทุกคน Windows จึงจะขอสิทธิ์จากคุณ"
+toast_reiniciar_fallo = "รีสตาร์ท Axolot ไม่ได้"
+toast_reiniciar_fallo_desc = "ปิดแล้วเปิดใหม่เพื่อใช้เวอร์ชันใหม่"
+
+[settings.system]
+section_updates = "การอัปเดต"
+auto_update = "อัปเดตอัตโนมัติเมื่อเปิดแอป"
+auto_update_desc = "เมื่อเปิด Axolot แล้วมีเวอร์ชันใหม่ จะดาวน์โหลด ตรวจสอบกับไฟล์ที่เผยแพร่ แล้วติดตั้งเอง จากนั้น Axolot จะรีสตาร์ท (ยกเว้นตอนที่คุณกำลังเล่น) ถ้าติดตั้งไว้สำหรับผู้ใช้ทุกคนหรืออยู่ในโฟลเดอร์พกพา จะแค่แจ้งให้คุณทราบ"
+check_update = "ตรวจหาอัปเดต"
+check_update_desc = "คุณใช้เวอร์ชัน {version}"
+check_now = "ตรวจหาเลย"
+
+[setup]
+auto_update = "อัปเดต Axolot อัตโนมัติเมื่อเปิด"
+auto_update_note = "เมื่อมีเวอร์ชันใหม่ จะดาวน์โหลด ตรวจสอบ และติดตั้งเอง เปลี่ยนได้ในการตั้งค่า"

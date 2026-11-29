@@ -1,0 +1,17 @@
+# Axolot — 한국어 (ko). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Intel 슈퍼 해상도"
+intel_vsr_desc = "창이 스트림보다 크면 Intel 드라이버가 단순히 늘리는 대신 슈퍼 해상도로 확대합니다. 내장 그래픽에서는 960×540 이하 영상에서만 작동합니다: 설정 › 스트림에서 540p 또는 360p를 선택하세요(느린 Wi-Fi에서 유용). 프레임당 0.2ms 미만이 듭니다. Intel Arc 또는 Intel Xe 내장 그래픽이 필요하며, 다음 스트림부터 적용됩니다"
+intel_status_ready = "상태: 준비됨. 이 그래픽 카드에서는 {tam} 이하 영상에서 작동합니다."
+intel_status_nada = "상태: Intel 드라이버가 슈퍼 해상도를 받아들였지만 어떤 영상 크기(1080p, 720p, 540p, 360p)에서도 화면이 바뀌지 않았습니다."
+intel_status_no_intel = "상태: Axolot은 Intel이 아닌 {gpu}을(를) 사용하므로 Intel 슈퍼 해상도를 쓸 수 없습니다."
+
+[stream.menu]
+intel_vsr = "Intel 슈퍼 해상도"
+intel_vsr_on = "Intel 슈퍼 해상도 켜짐: {tam} 이하 영상을 Intel 드라이버가 창 크기로 확대합니다. 끄려면 F7"
+intel_vsr_off = "Intel 슈퍼 해상도 꺼짐 (F7)"
+intel_no_disponible = "이 그래픽 카드에서는 Intel 슈퍼 해상도를 쓸 수 없습니다"
+
+[capture.rtx]
+intel_hasta = "{tam}까지만"

@@ -1,0 +1,22 @@
+# Axolot — 한국어 (ko). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "정보 및 시작하기"
+subtitle = "첫 스트림에 필요한 모든 것"
+welcome_title = "환영 및 포터블 모드"
+welcome_desc = "Axolot은 모든 것(설정, 등록된 콘솔, 로그)을 한 폴더에 보관합니다: 포터블 모드에서는 앱 옆에, 그 외에는 사용자 폴더에 저장합니다."
+mode = "모드"
+portable = "포터블"
+user_dir = "사용자 폴더"
+data_folder = "데이터 폴더"
+psn_title = "PSN 연결"
+psn_desc = "PSN 계정으로 로그인하면 인터넷을 통해 리모트 플레이를 사용할 수 있습니다(등록에 필요한 PSN 계정 ID도 가져옵니다)."
+psn_button = "PSN 로그인 시작"
+regist_desc = "콘솔에서 리모트 플레이를 켜고 8자리 PIN을 표시한 다음 마법사를 따라가세요. 그게 전부입니다."
+get_started = "시작하기"
+about = "정보"
+version = "버전"
+log_dir = "로그 폴더"
+credits = "Windows 전용 · Axolot은 chiaki-ng의 Rust 포트인 chiaki-rust의 포크입니다 · AGPL-3.0 (OpenSSL 예외 포함)"
+credits_linux = "Linux · Axolot은 chiaki-ng의 Rust 포트인 chiaki-rust의 포크입니다 · AGPL-3.0 (OpenSSL 예외 포함)"
+free_notice = "무료 오픈 소스입니다. 공식 페이지({url})에서만 다운로드하세요. 돈을 냈다면 사기를 당한 것입니다."

@@ -1,0 +1,51 @@
+# Axolot — Basa Jawa (jv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Batal"
+ok = "OK"
+select = "Pilih"
+
+[common.status]
+ready = "Siap"
+standby = "Mode ngaso"
+offline = "Offline"
+unregistered = "Durung kadhaftar"
+
+[nav]
+home = "Ngarep"
+consoles = "Konsol"
+settings = "Setelan"
+about = "Babagan"
+
+[theme]
+vice = "Vice (srengenge surup)"
+azulejo = "Azulejo (biru)"
+xochimilco = "Xochimilco (giok)"
+neon = "Neon (wungu)"
+grafito = "Grafit (oranye)"
+azul_clasico = "Biru klasik"
+verde_consola = "Ijo konsol"
+rojo_portatil = "Abang genggam"
+retro = "Retro 8-bit"
+ciudad = "Kutha ing wengi"
+nordico = "Karajan lor"
+espartano = "Spartan"
+velocidad = "Kacepetan"
+dorado = "Tanah emas"
+espiritu = "Roh alas"
+
+[app]
+tagline = "Klien PS Remote Play"
+play_anywhere = "Dolanan ing ngendi wae"
+connection_ended = "Sambungan rampung"
+pin_required = "Butuh PIN"
+
+[startup]
+capture_failed = "Ora bisa mbukak kertu capture: {error}"
+capture_unsupported = "Penampil kertu capture durung kasedhiya ing Linux."
+settings_open_failed = "Ora bisa mbukak settings.ini: {error}"
+settings_save_failed = "Ora bisa nyimpen settings.ini: {error}"
+pswrap_imported = "Diimpor saka PS-WRAP:\n\n• Konsol: {consoles}\n• Setelan: {settings}\n• Sesi PSN: {psn}"
+none = "ora ana"
+yes = "iya"
+no = "ora"

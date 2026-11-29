@@ -1,0 +1,22 @@
+# Axolot — ไทย (th). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "ข้อมูลและเริ่มต้นใช้งาน"
+subtitle = "ทุกอย่างที่ต้องใช้สำหรับการสตรีมครั้งแรก"
+welcome_title = "ยินดีต้อนรับและโหมดพกพา"
+welcome_desc = "Axolot เก็บทุกอย่าง (การตั้งค่า คอนโซลที่ลงทะเบียน ล็อก) ไว้ในโฟลเดอร์เดียว: ข้างแอปในโหมดพกพา ไม่อย่างนั้นจะอยู่ในโฟลเดอร์ผู้ใช้ของคุณ"
+mode = "โหมด"
+portable = "พกพา"
+user_dir = "โฟลเดอร์ผู้ใช้"
+data_folder = "โฟลเดอร์ข้อมูล"
+psn_title = "เชื่อมต่อ PSN"
+psn_desc = "ลงชื่อเข้าใช้ด้วยบัญชี PSN เพื่อใช้การเล่นระยะไกลผ่านอินเทอร์เน็ต (และรับ ID บัญชี PSN สำหรับการลงทะเบียนด้วย)"
+psn_button = "เริ่มลงชื่อเข้าใช้ PSN"
+regist_desc = "เปิดการเล่นระยะไกลบนคอนโซล แสดง PIN 8 หลัก แล้วทำตามตัวช่วย แค่นั้นเอง"
+get_started = "เริ่มต้น"
+about = "เกี่ยวกับ"
+version = "เวอร์ชัน"
+log_dir = "โฟลเดอร์ล็อก"
+credits = "Windows เท่านั้น · Axolot เป็น fork ของ chiaki-rust ซึ่งเป็นพอร์ต Rust ของ chiaki-ng · AGPL-3.0 พร้อมข้อยกเว้น OpenSSL"
+credits_linux = "Linux · Axolot เป็น fork ของ chiaki-rust ซึ่งเป็นพอร์ต Rust ของ chiaki-ng · AGPL-3.0 พร้อมข้อยกเว้น OpenSSL"
+free_notice = "ฟรีและเป็นโอเพนซอร์ส ดาวน์โหลดจากหน้าทางการเท่านั้น ({url}) ถ้าคุณเสียเงินซื้อมา แสดงว่าคุณถูกหลอก"
