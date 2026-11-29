@@ -244,7 +244,8 @@ fn make_request(
         Err(ureq::Error::Status(code, resp)) => {
             let resp_body = resp.into_string().unwrap_or_default();
             tracing::error!(
-                "[E] : Url ({url}) returned error ({resp_body}) with error code ({code})"
+                "[E] : Url ({}) returned error ({resp_body}) with error code ({code})",
+                url_para_log(url)
             );
             // C++: ProtocolInvalidOperationError (HTTP 400, z.B. abgelaufener
             // Refresh-Token) löst zusätzlich UnauthorizedError aus. Das
@@ -253,9 +254,18 @@ fn make_request(
             Err(ChiakiError::HttpNonok)
         }
         Err(e) => {
-            tracing::error!("{url}: failed with transport error {e}");
+            tracing::error!("{}: failed with transport error {e}", url_para_log(url));
             Err(ChiakiError::Network)
         }
+    }
+}
+
+/// Extra: la URL sin lo secreto, para el log: la de la cuenta lleva el access token en la ruta
+/// ([`account_info_url`]).
+fn url_para_log(url: &str) -> String {
+    match url.strip_prefix(PSN_TOKEN_URL) {
+        Some(resto) if resto.starts_with('/') => format!("{PSN_TOKEN_URL}/<token>"),
+        _ => url.split('?').next().unwrap_or(url).to_owned(),
     }
 }
 
@@ -276,7 +286,8 @@ pub fn now_unix() -> u64 {
 /// Redirect-URL des PSN-Logins) gegen Access-/Refresh-Token tauschen.
 pub fn exchange_authorization_code(redirect_code: &str) -> ChiakiResult<RefreshedPsnToken> {
     let body = authorization_code_body(redirect_code);
-    tracing::trace!("psn_auth: exchanging authorization code, body:\n{body}");
+    // Extra: el cuerpo lleva el código de autorización; no va al log.
+    tracing::trace!("psn_auth: exchanging authorization code");
     let response = make_request(
         true,
         PSN_TOKEN_URL,
@@ -284,7 +295,8 @@ pub fn exchange_authorization_code(redirect_code: &str) -> ChiakiResult<Refreshe
         FORM_CONTENT_TYPE,
         Some(&body),
     )?;
-    tracing::trace!("psn_auth: token response:\n{response}");
+    // Extra: la respuesta trae los tokens; solo su tamaño.
+    tracing::trace!("psn_auth: token response ({} bytes)", response.len());
     parse_token_response(&response, now_unix())
 }
 
@@ -292,7 +304,8 @@ pub fn exchange_authorization_code(redirect_code: &str) -> ChiakiResult<Refreshe
 /// erneuern.
 pub fn refresh_psn_token(refresh_token: &str) -> ChiakiResult<RefreshedPsnToken> {
     let body = refresh_token_body(refresh_token);
-    tracing::trace!("psn_auth: refreshing PSN token, body:\n{body}");
+    // Extra: el cuerpo lleva el refresh token; no va al log.
+    tracing::trace!("psn_auth: refreshing PSN token");
     let response = make_request(
         true,
         PSN_TOKEN_URL,
@@ -300,7 +313,8 @@ pub fn refresh_psn_token(refresh_token: &str) -> ChiakiResult<RefreshedPsnToken>
         FORM_CONTENT_TYPE,
         Some(&body),
     )?;
-    tracing::trace!("psn_auth: token response:\n{response}");
+    // Extra: la respuesta trae los tokens; solo su tamaño.
+    tracing::trace!("psn_auth: token response ({} bytes)", response.len());
     parse_token_response(&response, now_unix())
 }
 
@@ -311,7 +325,7 @@ pub fn refresh_psn_token(refresh_token: &str) -> ChiakiResult<RefreshedPsnToken>
 pub fn fetch_psn_account_id(access_token: &str) -> ChiakiResult<[u8; 8]> {
     let url = account_info_url(access_token);
     let response = make_request(false, &url, &psn_basic_auth_header(), JSON_CONTENT_TYPE, None)?;
-    tracing::trace!("psn_auth: account info response:\n{response}");
+    tracing::trace!("psn_auth: account info response ({} bytes)", response.len());
     parse_account_id(&response)
 }
 
@@ -409,6 +423,17 @@ redirect_uri=https://remoteplay.dl.playstation.net/remoteplay/redirect&"
         assert_eq!(
             generate_bearer_auth_header("tok123"),
             "Bearer tok123".to_owned()
+        );
+    }
+
+    #[test]
+    fn el_token_no_sale_en_el_log() {
+        let url = account_info_url("at.secreto");
+        assert!(!url_para_log(&url).contains("secreto"));
+        assert_eq!(url_para_log(PSN_TOKEN_URL), PSN_TOKEN_URL);
+        assert_eq!(
+            url_para_log("https://example.com/a?access_token=secreto"),
+            "https://example.com/a"
         );
     }
 

@@ -119,9 +119,16 @@ fn reference_ini_is_parsed_and_resaved_byte_identical() {
     assert_eq!(settings.auto_connect_host(), RegisteredHost::default());
 
     // Speichern ohne Änderungen → byte-identische Datei
+    // Extra: salvo los secretos, que quedan cifrados; abiertos, es el mismo archivo.
     settings.save().unwrap();
     let saved = std::fs::read_to_string(base.join("settings.ini")).unwrap();
-    assert_eq!(saved, REFERENCE_INI);
+    if cfg!(windows) {
+        assert!(!saved.contains("test-refresh-token"));
+        assert!(!saved.contains("eVr/5uFEAHE="));
+    }
+    let mut abierto = crate::ini::IniStore::parse(&saved);
+    crate::secretos::abrir(&mut abierto);
+    assert_eq!(abierto.to_ini_string(), REFERENCE_INI);
 
     let _ = std::fs::remove_dir_all(&base);
 }

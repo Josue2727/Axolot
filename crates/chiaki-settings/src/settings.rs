@@ -776,10 +776,42 @@ impl Settings {
     pub fn peek_log_verbose(profile: Option<&str>) -> bool {
         let base = app_paths::base_path().to_path_buf();
         let path = app_paths::settings_file_in(&base, profile.unwrap_or(""));
-        match read_ini_or_empty(&path) {
-            Ok(store) => store.bool_or("settings/log_verbose", false),
+        // Extra: sin descifrar los secretos (solo hace falta esta clave).
+        match std::fs::read_to_string(&path) {
+            Ok(text) => IniStore::parse(&text).bool_or("settings/log_verbose", false),
             Err(_) => false,
         }
+    }
+
+    /// Extra: lee una clave sí/no de un archivo de ajustes sin abrirlo entero (el instalador).
+    pub fn peek_bool_in(path: &Path, key: &str, default: bool) -> bool {
+        match std::fs::read_to_string(path) {
+            Ok(text) => IniStore::parse(&text).bool_or(key, default),
+            Err(_) => default,
+        }
+    }
+
+    /// Extra: pone una clave en un archivo de ajustes y deja el resto tal cual (los secretos
+    /// siguen como estaban, sin descifrarlos). Lo usa el instalador; si el archivo no existe,
+    /// lo crea.
+    pub fn poner_en_archivo(path: &Path, key: &str, value: Value) -> Result<()> {
+        let mut store = match std::fs::read_to_string(path) {
+            Ok(text) => IniStore::parse(&text),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => IniStore::new(),
+            Err(e) => return Err(Error::Io(e)),
+        };
+        store.set_value(key, value);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let texto = store.to_ini_string();
+        let temporal = path.with_extension("ini.tmp");
+        std::fs::write(&temporal, &texto)?;
+        if std::fs::rename(&temporal, path).is_err() {
+            let _ = std::fs::remove_file(&temporal);
+            std::fs::write(path, texto)?;
+        }
+        Ok(())
     }
 
     /// Öffnet die Settings für ein Profil (wie `Settings::Settings(conf)`).
@@ -857,18 +889,19 @@ impl Settings {
         if self.same_settings_file {
             // Nur ein logischer Store (siehe open_at) — Basis-Keys liegen
             // bereits im settings-Store.
-            std::fs::write(&self.paths.settings, self.store.to_ini_string())?;
+            // Extra: con los secretos cifrados (ver `secretos`).
+            crate::secretos::escribir(&self.paths.settings, &self.store)?;
         } else {
-            std::fs::write(&self.paths.settings, self.store.to_ini_string())?;
+            crate::secretos::escribir(&self.paths.settings, &self.store)?;
             if let Some(parent) = self.paths.default_settings.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            std::fs::write(&self.paths.default_settings, self.default_store.to_ini_string())?;
+            crate::secretos::escribir(&self.paths.default_settings, &self.default_store)?;
         }
         if let Some(parent) = self.paths.placebo.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        std::fs::write(&self.paths.placebo, self.placebo.to_ini_string())?;
+        crate::secretos::escribir(&self.paths.placebo, &self.placebo)?;
         Ok(())
     }
 
@@ -1849,6 +1882,18 @@ impl Settings {
             .set_value("plus/perfil_activo", Value::Str(profile));
     }
 
+    /// Extra: al abrir, bajar e instalar sola una versión nueva (ver chiaki-ui/actualizacion).
+    /// En la INI base: es de la app, vale para todos los perfiles. También la pone el
+    /// instalador ([`Settings::poner_en_archivo`]).
+    pub fn plus_actualizar_al_abrir(&self) -> bool {
+        self.base_store().bool_or(KEY_ACTUALIZAR_AL_ABRIR, false)
+    }
+
+    pub fn set_plus_actualizar_al_abrir(&mut self, value: bool) {
+        self.base_store_mut()
+            .set_value(KEY_ACTUALIZAR_AL_ABRIR, Value::Bool(value));
+    }
+
     /// Extra: al abrir, preguntar «¿Quién juega?» (en la INI base: vale para todos).
     pub fn plus_preguntar_perfil(&self) -> bool {
         self.base_store().bool_or("plus/preguntar_perfil", false)
@@ -1891,7 +1936,7 @@ impl Settings {
         self.save_controller_mappings_to(&mut pstore);
         pstore.remove("settings");
         std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
-        std::fs::write(&path, pstore.to_ini_string())?;
+        crate::secretos::escribir(&path, &pstore)?;
 
         self.profiles.retain(|p| p != profile);
         self.save_profiles();
@@ -1925,7 +1970,7 @@ impl Settings {
             IniStore::new()
         };
         std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
-        std::fs::write(&path, nuevo.to_ini_string())?;
+        crate::secretos::escribir(&path, &nuevo)?;
         if !self.profiles.iter().any(|p| p == destino) {
             self.profiles.push(destino.to_owned());
             self.save_profiles();
@@ -2160,6 +2205,12 @@ impl Settings {
         self.save_manual_hosts_to(&mut out);
         self.save_controller_mappings_to(&mut out);
         for (k, raw) in self.store.entries() {
+            // Extra: sin los tokens de PSN: el archivo exportado va en claro (para llevarlo a
+            // otra PC) y con ellos daría acceso a la cuenta. En la otra PC se vuelve a iniciar
+            // sesión; las consolas registradas sí van.
+            if k == crate::psn::KEY_PSN_AUTH_TOKEN || k == crate::psn::KEY_PSN_REFRESH_TOKEN {
+                continue;
+            }
             out.set_raw_value(k, raw.clone());
         }
         out.set_value("settings/hw_decoder", Value::Str("auto".to_string()));
@@ -2208,7 +2259,7 @@ impl Settings {
                 pstore.set_raw_value(k, raw.clone());
             }
             std::fs::create_dir_all(path.parent().unwrap_or(Path::new(".")))?;
-            std::fs::write(&path, pstore.to_ini_string())?;
+            crate::secretos::escribir(&path, &pstore)?;
             self.set_current_profile(profile);
         }
         Ok(())
@@ -2453,12 +2504,12 @@ impl Settings {
         if let Some(profiles) = profiles {
             for profile in profiles {
                 let path = self.profile_file(profile);
-                let Ok(mut pstore) = std::fs::read_to_string(&path).map(|t| IniStore::parse(&t)) else {
+                let Ok(mut pstore) = crate::secretos::leer(&path) else {
                     continue;
                 };
                 if allow_overwrite || !pstore.contains("settings/placebo_frame_mixer") {
                     pstore.set_value("settings/placebo_frame_mixer", Value::Str(mapped.to_string()));
-                    let _ = std::fs::write(&path, pstore.to_ini_string());
+                    let _ = crate::secretos::escribir(&path, &pstore);
                 }
             }
         }
@@ -2476,7 +2527,7 @@ fn es_personal(k: &str) -> bool {
         "profiles/",
         "settings/psn_",
     ];
-    const CLAVES: [&str; 13] = [
+    const CLAVES: [&str; 14] = [
         "settings/current_profile",
         "settings/profile_name",
         "settings/this_profile",
@@ -2490,9 +2541,14 @@ fn es_personal(k: &str) -> bool {
         "plus/inicio_orden",
         "plus/inicio_principal",
         "plus/fondo_propio",
+        // De la app (en la INI base), no de un perfil.
+        KEY_ACTUALIZAR_AL_ABRIR,
     ];
     PREFIJOS.iter().any(|p| k.starts_with(p)) || CLAVES.contains(&k)
 }
+
+/// Extra: al abrir, actualizar sola (en la INI base; ver [`Settings::plus_actualizar_al_abrir`]).
+pub const KEY_ACTUALIZAR_AL_ABRIR: &str = "plus/actualizar_al_abrir";
 
 fn with_ini_suffix(filepath: &Path) -> PathBuf {
     // "append .ini if not already added" (C++ QFileInfo::suffix)
@@ -2507,8 +2563,9 @@ fn with_ini_suffix(filepath: &Path) -> PathBuf {
 }
 
 fn read_ini_or_empty(path: &Path) -> Result<IniStore> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => Ok(IniStore::parse(&text)),
+    // Extra: descifra los secretos (ver `secretos`).
+    match crate::secretos::leer(path) {
+        Ok(store) => Ok(store),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(IniStore::new()),
         Err(e) => Err(Error::Io(e)),
     }
