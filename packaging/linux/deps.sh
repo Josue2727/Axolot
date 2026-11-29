@@ -2,7 +2,7 @@
 # Instala lo que hace falta para compilar y probar Axolot en esta distro (como root o con sudo):
 #
 #   sudo packaging/linux/deps.sh            # compilar y correr las pruebas
-#   sudo packaging/linux/deps.sh --humo     # además, lo necesario para packaging/linux/humo.sh
+#   sudo packaging/linux/deps.sh --humo     # además, lo de humo.sh y probar-instalar.sh
 #
 # Lo usan el CI (.github/workflows/linux.yml) y las pruebas en máquinas virtuales, así que lo que
 # pasa en CI se puede repetir en local. Distros: Debian, Ubuntu, Fedora y Arch (CachyOS).
@@ -24,7 +24,7 @@ case " $familia " in
       libxkbcommon-dev libxkbcommon-x11-dev libssl-dev libzstd-dev libvulkan-dev libudev-dev
       libva-dev libdrm-dev libopus0"
     [ -n "$humo" ] && paquetes="$paquetes xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri
-      libwayland-client0 libvulkan1 fonts-dejavu-core"
+      libwayland-client0 libvulkan1 fonts-dejavu-core desktop-file-utils"
     # shellcheck disable=SC2086
     apt-get install -y -qq --no-install-recommends $paquetes
     # FFmpeg 7.1 y SDL3 solo donde la distro los trae (Debian 13); si no, ffmpeg.sh y gilrs.
@@ -39,7 +39,7 @@ case " $familia " in
       libxkbcommon-devel libxkbcommon-x11-devel openssl-devel libzstd-devel vulkan-loader-devel
       vulkan-headers systemd-devel libva-devel libdrm-devel opus SDL3"
     [ -n "$humo" ] && paquetes="$paquetes xorg-x11-server-Xvfb mesa-vulkan-drivers
-      mesa-dri-drivers vulkan-loader libwayland-client dejavu-sans-fonts"
+      mesa-dri-drivers vulkan-loader libwayland-client dejavu-sans-fonts desktop-file-utils"
     # shellcheck disable=SC2086
     dnf install -y -q --setopt=install_weak_deps=False $paquetes
     ;;
@@ -47,7 +47,8 @@ case " $familia " in
     paquetes="base-devel clang cmake pkgconf git curl nasm alsa-lib fontconfig freetype2 wayland
       libxcb libxkbcommon libxkbcommon-x11 openssl zstd vulkan-headers vulkan-icd-loader
       systemd-libs libva libdrm opus sdl3"
-    [ -n "$humo" ] && paquetes="$paquetes xorg-server-xvfb vulkan-swrast mesa ttf-dejavu"
+    [ -n "$humo" ] && paquetes="$paquetes xorg-server-xvfb vulkan-swrast mesa ttf-dejavu
+      desktop-file-utils"
     # shellcheck disable=SC2086
     pacman -Syu --noconfirm --needed $paquetes
     ;;

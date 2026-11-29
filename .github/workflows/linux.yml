@@ -93,3 +93,21 @@ jobs:
 
       - name: Smoke test (Xvfb + software Vulkan)
         run: sh packaging/linux/humo.sh target/debug/axolot
+
+      # instalar.sh for the user and, as root (the container), for all users, with sysctl.d.
+      - name: Install script
+        env:
+          AXOLOT_PRUEBA_SYSCTL: "1"
+        run: sh packaging/linux/probar-instalar.sh target/debug/axolot
+
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ShellCheck the install scripts
+        run: shellcheck -s sh packaging/linux/instalar.sh packaging/linux/probar-instalar.sh
