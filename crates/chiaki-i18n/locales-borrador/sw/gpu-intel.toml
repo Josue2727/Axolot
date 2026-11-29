@@ -1,17 +1,17 @@
 # Axolot — Kiswahili (sw). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
 
 [settings.video]
-intel_vsr = "Ubora wa juu wa Intel"
-intel_vsr_desc = "Dirisha likiwa kubwa kuliko mtiririko, kiendeshi cha Intel hukikuza kwa ubora wake wa juu badala ya kukinyoosha tu. Kwenye michoro iliyojengewa ndani inafanya kazi na video hadi 960×540 tu: chagua 540p au 360p kwenye Mipangilio › Mtiririko (inafaa kwenye Wi-Fi ya polepole). Inagharimu chini ya ms 0.2 kwa kila fremu. Inahitaji Intel Arc au michoro iliyojengewa ndani ya Intel Xe; inatumika kuanzia mtiririko unaofuata"
+intel_vsr = "Intel super resolution"
+intel_vsr_desc = "Dirisha likiwa kubwa kuliko mtiririko, kiendeshi cha Intel hukikuza kwa super resolution yake badala ya kukinyoosha tu. Kwenye michoro iliyojengewa ndani inafanya kazi na video hadi 960×540 tu: chagua 540p au 360p kwenye Mipangilio › Mtiririko (inafaa kwenye Wi-Fi ya polepole). Inagharimu chini ya ms 0.2 kwa kila fremu. Inahitaji Intel Arc au michoro iliyojengewa ndani ya Intel Xe; inatumika kuanzia mtiririko unaofuata"
 intel_status_ready = "Hali: tayari; kwenye kadi hii ya michoro inafanya kazi na video hadi {tam}."
-intel_status_nada = "Hali: kiendeshi cha Intel kinakubali ubora wa juu, lakini hakikubadilisha picha kwa ukubwa wowote wa video (1080p, 720p, 540p au 360p)."
-intel_status_no_intel = "Hali: Axolot inatumia {gpu}, ambayo si Intel, kwa hiyo ubora wa juu wa Intel haupatikani."
+intel_status_nada = "Hali: kiendeshi cha Intel kinakubali super resolution, lakini hakikubadilisha picha kwa ukubwa wowote wa video (1080p, 720p, 540p au 360p)."
+intel_status_no_intel = "Hali: Axolot inatumia {gpu}, ambayo si Intel, kwa hiyo Intel super resolution haipatikani."
 
 [stream.menu]
-intel_vsr = "Ubora wa juu wa Intel"
-intel_vsr_on = "Ubora wa juu wa Intel umewashwa: kwa video hadi {tam}, kiendeshi cha Intel huikuza hadi ukubwa wa dirisha. F7 kuzima"
-intel_vsr_off = "Ubora wa juu wa Intel umezimwa (F7)"
-intel_no_disponible = "Ubora wa juu wa Intel haupatikani kwenye kadi hii ya michoro"
+intel_vsr = "Intel super resolution"
+intel_vsr_on = "Intel super resolution imewashwa: kwa video hadi {tam}, kiendeshi cha Intel huikuza hadi ukubwa wa dirisha. F7 kuzima"
+intel_vsr_off = "Intel super resolution imezimwa (F7)"
+intel_no_disponible = "Intel super resolution haipatikani kwenye kadi hii ya michoro"
 
 [capture.rtx]
 intel_hasta = "Hadi {tam} tu"
