@@ -9,7 +9,8 @@ manual de la PS3.
 - **Lo que ya funciona: la PS3 por capturadora.** Con el cable de componentes o el cable AV y
   una capturadora que tenga esa entrada, la PS3 se ve en el visor de siempre (clips, grabación,
   transmisión). En «Qué conectas» hay una tarjeta «PS3» con la guía de los cables, y en Inicio
-  aparece como «PS3».
+  y en Consolas aparece como «PS3». El visor la nombra en sus avisos y da el consejo que le toca
+  (componentes o AV, nada de HDCP de la PS5).
 - **Por HDMI no se puede.** La PS3 protege siempre su salida HDMI con HDCP, así que las
   capturadoras no la muestran. Este proyecto no documenta ni recomienda aparatos para quitar
   HDCP.
@@ -52,11 +53,15 @@ el manual de la capturadora. 720p es progresivo y evita el desentrelazado (ver L
 
 - La capturadora elegida sigue en `plus/captura_dispositivo`, como antes.
 - Nuevo: `plus/captura_consolas` dice qué llega por cada capturadora, como lista corta
-  (`chiaki_ui::lista_ini`) de `nombre + fuente`. Por ahora la única fuente es `ps3`; sin la clave,
-  o sin esa capturadora en la lista, es HDMI. Así lo guardado antes se lee igual (lo prueban
-  `capturadora::tests::sin_la_clave_es_hdmi_como_antes` y
+  (`chiaki_settings::lista_ini`) de `nombre + fuente` (ver `chiaki_settings::captura`). Las
+  fuentes son `ps3` (de esta tarjeta) y, desde «Agregar» › Capturadora › «Tu consola», `ps5`,
+  `ps4`, `xbox`, `switch` u `otra`. Sin la clave, o sin esa capturadora en la lista, la consola no
+  se sabe y todo sigue como antes. Así lo guardado antes se lee igual (lo prueban
+  `captura::tests::sin_la_clave_no_se_sabe_como_antes` y
   `settings_tests::plus_captura_consolas_es_compatible_con_lo_guardado`), y una fuente que esta
-  versión no conozca se lee como HDMI sin borrarla.
+  versión no conozca se lee como «no se sabe» sin borrarla.
+- El visor (otro proceso) lee la misma clave y la confirma con la capturadora que abre de
+  verdad (`chiaki_captura::consola`).
 - Va por capturadora y no para todas: con dos capturadoras (una con la PS3 por componentes y
   otra por HDMI), elegir una en Ajustes › Capturadora muestra la que corresponde.
 - En Inicio la capturadora conserva su id (`captura`), así que la principal, el orden y los
@@ -71,11 +76,22 @@ El invitado solo ve lo que va por la capturadora, y también ve la PS3. Su lími
 cuentas (PSN, Xbox) ni consolas vinculadas con sus claves; la PS3 por capturadora no usa
 ninguna de las dos: es el mismo visor local, con otro nombre y otro dibujo en Inicio.
 
+### Lo que el visor dice de la PS3
+
+- Sin señal: «Sin señal de la PS3» y revisar el cable de componentes o AV. Imagen negra: que la
+  PS3 no deja quitar el HDCP por HDMI y que va por componentes o AV.
+- Las capturas van a `Imágenes\PS3` (`PS3 2026-….png`) y los clips sin juego se llaman «PS3 …».
+  Lo de antes, sin consola elegida, sigue en `Imágenes\PS5`.
+- Discord nombra la PS3 (por ejemplo «PS3 · Capturadora») y usa el juego fijo de Ajustes, si
+  hay: no se busca nada en la red.
+- No hay fila «Control de la PC → PS5»: ese control va por Remote Play de la PS5 o la PS4.
+
 ### Limitaciones
 
 - **Sin desentrelazar.** El visor no desentrelaza. Si la capturadora entrega cuadros
   entrelazados (480i, 576i o 1080i sin procesar), se verán peines en los movimientos. Muchas
-  capturadoras con entrada analógica desentrelazan solas; si no, conviene 720p.
+  capturadoras con entrada analógica desentrelazan solas; si no, conviene 720p. Quedó para la
+  fase 1 (ver abajo por qué no entró todavía).
 - **Señal analógica.** Por componentes la imagen es buena, pero no igual que por HDMI. Por AV es
   definición estándar.
 - **Sin probar.** Ni la guía ni el visor se probaron con una PS3: hace falta una consola, el
@@ -183,10 +199,15 @@ implementado se pudiera verificar sin consola. La licencia está, pero el resto 
 
 ### Plan por fases
 
-- **Fase 0 (hecha):** la PS3 por capturadora en «Qué conectas» e Inicio, y este documento.
+- **Fase 0 (hecha):** la PS3 por capturadora en «Qué conectas», Inicio y Consolas, el visor con
+  los textos de cada consola, y este documento.
 - **Fase 1 (capturadora, sin consola):** desentrelazado en el visor para 480i, 576i y 1080i, con
   pruebas sobre cuadros entrelazados sintéticos. Es lo que más mejora la PS3 por componentes o
-  AV, y también sirve para otras consolas analógicas.
+  AV, y también sirve para otras consolas analógicas. No entró todavía porque no es un cambio
+  chico: muchas capturadoras USB dicen que su imagen es progresiva aunque traiga los dos campos
+  mezclados, así que hace falta un interruptor en el menú del visor (no basta con leer
+  `MF_MT_INTERLACE_MODE` o el `field` de V4L2), un sombreador en los dos dibujantes (D3D11 en
+  Windows y gpui en Linux) y probarlo con una capturadora que entregue cuadros entrelazados.
 - **Fase 2 (Remote Play, solo si cambia algo):** empezar solo si aparece un registro abierto
   que no necesite hardware modificado, con licencia compatible. Las claves estáticas nunca irían
   en el repositorio: las pondría cada persona en un archivo propio. Entonces sí: crate
