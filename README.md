@@ -80,7 +80,8 @@ haptics and adaptive triggers, the microphone, NVIDIA VSR and the OBS virtual ca
   with your Microsoft account in Settings → Accounts and your consoles show up on Home; one click
   streams your Xbox over the same network: video, audio, your controller (with rumble) and the
   microphone, with the same picture improvements, HUD and recordings as the PS5. You can also
-  wake it from Home and put it to sleep. Tested on an Xbox One; the Xbox Series X|S use the same
+  turn it on from Home (an Xbox One sometimes ignores the remote sleep request, so turn it off
+  with the controller if it stays on). Tested on an Xbox One; the Xbox Series X|S use the same
   Remote Play but haven't been tested yet.
 - **PS3** through a capture card, with the component or AV cable: its HDMI output always has
   HDCP, so capture cards can't show it. Choose **PS3** in **Add console** for the cable guide.
