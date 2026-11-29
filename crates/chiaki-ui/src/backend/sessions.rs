@@ -2705,7 +2705,7 @@ struct MediaTimings {
                     let sink_line = gpu_handle.as_ref().map(|g| {
                         let s = g.stats_values();
                         format!(
-                            " | Sink: presented {}, uploads {}, d3d11-copies {}, rgba {}, drops {}, too-fast {}, dt-ema {} µs, dt {}..{} µs, jitter-ema {} µs",
+                            " | Sink: presented {}, uploads {}, d3d11-copies {}, rgba {}, drops {}, too-fast {}, dt-ema {} µs, dt {}..{} µs, jitter-ema {} µs, submit-to-present ema {} µs max {} µs",
                             s.frames_presented,
                             s.cpu_uploads,
                             s.d3d11_copies,
@@ -2716,6 +2716,8 @@ struct MediaTimings {
                             s.present_dt_min_us,
                             s.present_dt_max_us,
                             s.present_jitter_ema_us,
+                            s.submit_to_present_ema_us,
+                            s.submit_to_present_max_us,
                         )
                     });
                     // Audio-Bilanz (HANDOFF P1): pushed vs. pulled je Fenster.
