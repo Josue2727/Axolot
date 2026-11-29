@@ -1,0 +1,108 @@
+# Axolot — Filipino (fil). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "I-configure ang mga control…"
+abrir_desc = "I-assign ang bawat button, stick at trigger ng controller o keyboard, may live view at mga profile"
+abrir_boton = "Buksan"
+titulo = "I-configure ang mga control"
+subtitulo = "Mag-click ng bahagi ng drawing o pumili ng row, saka pindutin ang gusto mong gamitin. Agad na sine-save ang mga pagbabago."
+cerrar = "Isara"
+dispositivo = "Device"
+teclado = "Keyboard"
+mando_sin_nombre = "Controller"
+sin_mandos = "Walang nakakonektang controller. Magkonekta ng isa para i-configure ito."
+desconectado = "Nadiskonekta ang controller: keyboard na ang ipinapakita."
+esperando = "Naghihintay…"
+sin_asignar = "Hindi naka-assign"
+cancelar = "Kanselahin"
+error_guardar = "Hindi ma-save ang mapping."
+restablecer_pregunta = "Ibalik sa factory mapping ang device na ito?"
+restablecido = "Factory mapping"
+restablecer_mandos_desc = "Inaalis ang custom na mapping ng bawat controller (hindi gagalawin ang keyboard)"
+restablecer_mandos_hecho = "Na-reset ang mapping ng mga controller"
+segundo_plano_desc = "Patuloy na ipinapadala ang controller sa console kahit nasa likod ng ibang window ang window"
+por_posicion_desc = "Sumusunod ang mga face button sa puwesto nila (ibaba = ✕), hindi sa letrang nakaimprenta. Mahalaga lang ito sa mga controller na nasa kanan ang A"
+vibrar = "Subukan ang vibration"
+vibrando = "Nagba-vibrate…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profile"
+ninguno = "Walang profile"
+nuevo = "Bago"
+guardar = "I-save"
+borrar = "Burahin"
+restablecer = "I-reset"
+modificado = "May mga pagbabagong hindi pa naka-save ang profile"
+sugerido = "Profile"
+nombre_titulo = "Pangalan ng profile"
+nombre_ayuda = "Mag-type ng pangalan at pindutin ang Enter. Sa controller, sine-save ito ng ✕ gamit ang iminungkahing pangalan."
+error_vacio = "Mag-type ng pangalan."
+error_largo = "Masyadong mahaba ang pangalan (hanggang {n} character lang)."
+error_caracteres = "Hindi puwedeng may line break o control character ang pangalan."
+error_repetido = "May profile nang may ganyang pangalan."
+guardado = "Na-save ang profile"
+creado = "Nagawa ang profile na “{nombre}”"
+borrado = "Nabura ang profile"
+cargado = "Na-load ang profile na “{nombre}”"
+borrar_pregunta = "Burahin ang profile na “{nombre}”? Hindi magbabago ang kasalukuyang mapping."
+
+[asignacion.grupo]
+botones = "Mga button"
+cruceta = "D-pad"
+palancas = "Mga stick"
+gatillos = "Mga trigger at bumper"
+sistema = "System"
+
+[asignacion.fuente]
+izq_arriba = "Kaliwang stick ↑"
+izq_abajo = "Kaliwang stick ↓"
+izq_izquierda = "Kaliwang stick ←"
+izq_derecha = "Kaliwang stick →"
+der_arriba = "Kanang stick ↑"
+der_abajo = "Kanang stick ↓"
+der_izquierda = "Kanang stick ←"
+der_derecha = "Kanang stick →"
+
+[asignacion.captura]
+titulo = "I-assign: {destino}"
+mando = "Pumindot ng button o igalaw ang stick o trigger sa controller."
+teclado = "Pumindot ng key."
+palanca = "Igalaw dito ang stick na gusto mong gamitin."
+soltar = "Bitawan para i-assign ang {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Esc o click sa labas: kanselahin."
+cancelar_mando = "Anumang pindutin mo sa controller ang maa-assign. Para kanselahin: Esc, click sa labas, o hintaying maubos ang oras."
+nada = "Walang dumating: walang nagbago."
+
+[asignacion.conflicto]
+titulo = "Ginagamit na ang {entrada}"
+texto = "Ginagamit ito ngayon ng {otros}. Gamitin ito para sa {destino}?"
+intercambiar = "Pagpalitin"
+intercambiar_ayuda = "Pagpalitin: makukuha ng {otros} ang {entrada}."
+mover = "Dito lang gamitin"
+mover_ayuda = "Dito lang gamitin: maiiwang walang assignment ang {otros}."
+
+[asignacion.palancas]
+titulo = "Mga stick"
+izquierda = "Kaliwang stick"
+derecha = "Kanang stick"
+zona = "Dead zone"
+zona_general = "pangkalahatan ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Range"
+invertir = "Baligtarin ang taas at baba"
+ayuda = "Dead zone: ang hindi pinapansin sa paligid ng gitna. Range: kapag mas mababa sa 100 %, mas maagang naaabot ang maximum; kapag mas mataas, mas malambot. Ibinabalik ng Enter ang karaniwang value."
+
+[asignacion.vivo]
+teclado = "Umiilaw ang ibinibigay ng bawat key kapag pinindot mo ito."
+leyenda = "Umiilaw ang pinipindot mo. Sa mga stick: ang abo ay kung nasaan ito, ang kulay ay ang natatanggap ng console, ang may markang bahagi ay ang dead zone."
+
+[asignacion.ayuda]
+teclado = "Keyboard: ↑ ↓ o Tab para gumalaw · Enter nag-a-assign · Del nag-aalis · Esc lumabas"
+mando = "Controller: D-pad para gumalaw · ✕ nag-a-assign · i-hold ang ○ para lumabas"
+raton = "Mouse: click nag-a-assign · right-click nag-aalis"

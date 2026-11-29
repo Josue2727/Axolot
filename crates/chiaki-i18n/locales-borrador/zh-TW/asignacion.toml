@@ -1,0 +1,108 @@
+# Axolot — 繁體中文（台灣）(zh-TW). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "設定操作方式…"
+abrir_desc = "為控制器或鍵盤的每個按鈕、類比搖桿和扳機指派功能，附即時預覽和設定檔"
+abrir_boton = "開啟"
+titulo = "設定操作方式"
+subtitulo = "按一下圖上的某個部位或選擇一列，然後按下您想用的按鍵。變更會立即儲存。"
+cerrar = "關閉"
+dispositivo = "裝置"
+teclado = "鍵盤"
+mando_sin_nombre = "控制器"
+sin_mandos = "沒有連接控制器。連接一個即可設定。"
+desconectado = "控制器已中斷連接：現在顯示鍵盤。"
+esperando = "等待中…"
+sin_asignar = "未指派"
+cancelar = "取消"
+error_guardar = "無法儲存按鍵配置。"
+restablecer_pregunta = "要將此裝置恢復為原廠按鍵配置嗎？"
+restablecido = "原廠按鍵配置"
+restablecer_mandos_desc = "移除所有控制器的自訂按鍵配置（鍵盤維持不變）"
+restablecer_mandos_hecho = "已重設控制器按鍵配置"
+segundo_plano_desc = "即使視窗在其他視窗後面，也會繼續將控制器輸入傳送到主機"
+por_posicion_desc = "正面按鈕依位置（下方 = ✕）而非印在上面的字母來判斷。只影響 A 在右邊的控制器"
+vibrar = "測試震動"
+vibrando = "震動中…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "設定檔"
+ninguno = "沒有設定檔"
+nuevo = "新增"
+guardar = "儲存"
+borrar = "刪除"
+restablecer = "重設"
+modificado = "設定檔有尚未儲存的變更"
+sugerido = "設定檔"
+nombre_titulo = "設定檔名稱"
+nombre_ayuda = "輸入名稱並按 Enter。使用控制器時，按 ✕ 會以建議的名稱儲存。"
+error_vacio = "請輸入名稱。"
+error_largo = "名稱太長（最多 {n} 個字元）。"
+error_caracteres = "名稱不能包含換行或控制字元。"
+error_repetido = "已經有同名的設定檔。"
+guardado = "已儲存設定檔"
+creado = "已建立設定檔「{nombre}」"
+borrado = "已刪除設定檔"
+cargado = "已載入設定檔「{nombre}」"
+borrar_pregunta = "要刪除設定檔「{nombre}」嗎？目前的按鍵配置會維持不變。"
+
+[asignacion.grupo]
+botones = "按鈕"
+cruceta = "方向按鈕"
+palancas = "類比搖桿"
+gatillos = "扳機和肩部按鈕"
+sistema = "系統"
+
+[asignacion.fuente]
+izq_arriba = "左類比搖桿 ↑"
+izq_abajo = "左類比搖桿 ↓"
+izq_izquierda = "左類比搖桿 ←"
+izq_derecha = "左類比搖桿 →"
+der_arriba = "右類比搖桿 ↑"
+der_abajo = "右類比搖桿 ↓"
+der_izquierda = "右類比搖桿 ←"
+der_derecha = "右類比搖桿 →"
+
+[asignacion.captura]
+titulo = "指派：{destino}"
+mando = "按下控制器上的按鈕，或移動類比搖桿或扳機。"
+teclado = "按下一個鍵。"
+palanca = "在這裡移動您想用的類比搖桿。"
+soltar = "放開即可指派 {entrada}。"
+cuenta = "{n} 秒"
+cancelar_teclado = "Esc 或按一下外側：取消。"
+cancelar_mando = "您在控制器上按下的任何按鍵都會被指派。若要取消：按 Esc、按一下外側，或等待時間結束。"
+nada = "沒有收到輸入：沒有任何變更。"
+
+[asignacion.conflicto]
+titulo = "{entrada} 已在使用中"
+texto = "目前由 {otros} 使用。要改用於 {destino} 嗎？"
+intercambiar = "交換"
+intercambiar_ayuda = "交換：{otros} 會改用 {entrada}。"
+mover = "只用在這裡"
+mover_ayuda = "只用在這裡：{otros} 會變成未指派。"
+
+[asignacion.palancas]
+titulo = "類比搖桿"
+izquierda = "左類比搖桿"
+derecha = "右類比搖桿"
+zona = "無效區"
+zona_general = "一般（{n} %）"
+porcentaje = "{n} %"
+recorrido = "行程"
+invertir = "上下反轉"
+ayuda = "無效區：中心周圍會被忽略的範圍。行程：低於 100 % 時會更早達到最大值；高於 100 % 時會更柔和。按 Enter 恢復一般值。"
+
+[asignacion.vivo]
+teclado = "按下按鍵時，它對應的功能會亮起。"
+leyenda = "您按下的會亮起。在類比搖桿上：灰色是目前位置，彩色是主機收到的位置，標示的區域是無效區。"
+
+[asignacion.ayuda]
+teclado = "鍵盤：↑ ↓ 或 Tab 移動 · Enter 指派 · Del 移除 · Esc 離開"
+mando = "控制器：方向按鈕移動 · ✕ 指派 · 按住 ○ 離開"
+raton = "滑鼠：按一下指派 · 按右鍵移除"
