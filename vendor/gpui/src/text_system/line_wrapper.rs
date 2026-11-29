@@ -65,7 +65,10 @@ impl LineWrapper {
                             }
                         } else {
                             // CJK may not be space separated, e.g.: `Hello world你好世界`
-                            if c != ' ' && first_non_whitespace_ix.is_some() {
+                            if c != ' '
+                                && first_non_whitespace_ix.is_some()
+                                && Self::can_break_before(prev_c, c)
+                            {
                                 last_candidate_ix = ix;
                                 last_candidate_width = width;
                             }
@@ -165,6 +168,107 @@ impl LineWrapper {
 
     /// Any character in this list should be treated as a word character,
     /// meaning it can be part of a word that should not be wrapped.
+    /// Axolot patch: whether a line may break between `prev` and a non-word `c`. Closing
+    /// punctuation stays with the text before it (`entfernt;`, `(os error 5)`, `你好。`) and
+    /// opening punctuation with the text after it (`「漢字」`), as in UAX #14 / kinsoku.
+    pub(crate) fn can_break_before(prev: char, c: char) -> bool {
+        !Self::is_closing_punctuation(c) && !Self::is_opening_punctuation(prev)
+    }
+
+    fn is_closing_punctuation(c: char) -> bool {
+        matches!(
+            c,
+            ';' | '!'
+                | '?'
+                | ')'
+                | ']'
+                | '}'
+                | '»'
+                | '›'
+                | '\u{201D}' // ”
+                | '\u{2019}' // ’
+                | '…'
+                | '‼'
+                | '⁇'
+                | '、'
+                | '。'
+                | '，'
+                | '．'
+                | '：'
+                | '；'
+                | '！'
+                | '？'
+                | '）'
+                | '］'
+                | '｝'
+                | '」'
+                | '』'
+                | '】'
+                | '〉'
+                | '》'
+                | '〕'
+                | '〗'
+                | '〙'
+                | '〛'
+                | 'ー'
+                | '・'
+                | '々'
+                | 'ゝ'
+                | 'ゞ'
+                | 'ヽ'
+                | 'ヾ'
+                | 'ぁ'
+                | 'ぃ'
+                | 'ぅ'
+                | 'ぇ'
+                | 'ぉ'
+                | 'っ'
+                | 'ゃ'
+                | 'ゅ'
+                | 'ょ'
+                | 'ゎ'
+                | 'ァ'
+                | 'ィ'
+                | 'ゥ'
+                | 'ェ'
+                | 'ォ'
+                | 'ッ'
+                | 'ャ'
+                | 'ュ'
+                | 'ョ'
+                | 'ヮ'
+                | 'ヵ'
+                | 'ヶ'
+        )
+    }
+
+    fn is_opening_punctuation(c: char) -> bool {
+        matches!(
+            c,
+            '(' | '['
+                | '{'
+                | '«'
+                | '‹'
+                | '\u{201C}' // “
+                | '\u{2018}' // ‘
+                | '\u{201E}' // „
+                | '¿'
+                | '¡'
+                | '（'
+                | '［'
+                | '｛'
+                | '「'
+                | '『'
+                | '【'
+                | '〈'
+                | '《'
+                | '〔'
+                | '〖'
+                | '〘'
+                | '〚'
+        )
+    }
+
     pub(crate) fn is_word_char(c: char) -> bool {
         // ASCII alphanumeric characters, for English, numbers: `Hello123`, etc.
         c.is_ascii_alphanumeric() ||
@@ -617,6 +721,30 @@ mod tests {
         // Runs res: Run0 { string: abcd, len: 4, ... }, Run1 { string: efgh, len:
         // 4, ... }, Run2 { string: …, len: 3, ... }
         perform_test("abcdefgh…", &[4, 4, 4], &[4, 4, 3]);
+    }
+
+    #[test]
+    fn test_punctuation_stays_with_its_word() {
+        // Axolot patch: never start a line with closing punctuation, nor end one with an
+        // opening one.
+        assert!(!LineWrapper::can_break_before('t', ';'));
+        assert!(!LineWrapper::can_break_before('5', ')'));
+        assert!(!LineWrapper::can_break_before('好', '。'));
+        assert!(!LineWrapper::can_break_before('し', 'ょ'));
+        assert!(!LineWrapper::can_break_before('「', '漢'));
+        assert!(LineWrapper::can_break_before(' ', '('));
+        assert!(LineWrapper::can_break_before('。', '次'));
+        assert!(LineWrapper::can_break_before('你', '好'));
+
+        let mut wrapper = build_wrapper();
+        // 6 columns (9.6px each): before the patch the second line was `aaaaa` and the third
+        // started with `;`.
+        assert_eq!(
+            wrapper
+                .wrap_line(&[LineFragment::text("aa aaaaa; bb")], px(63.))
+                .collect::<Vec<_>>(),
+            &[Boundary::new(3, 0), Boundary::new(9, 0)],
+        );
     }
 
     #[test]
