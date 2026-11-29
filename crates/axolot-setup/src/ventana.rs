@@ -322,6 +322,8 @@ struct Vista {
     /// La carpeta la eligió la persona (no cambia al cambiar para quién).
     destino_propio: bool,
     escritorio: bool,
+    /// «Actualizar automáticamente al abrir» (empieza con lo que había; nuevo: no).
+    actualizar_solo: bool,
     con_obs: bool,
     hay_obs: bool,
     borrar_datos: bool,
@@ -377,6 +379,7 @@ impl Vista {
             ),
         };
         let desinstalar = matches!(modo, Modo::Desinstalar { .. });
+        let actualizar_solo = !desinstalar && sistema::actualizar_solo_actual(&destino);
         let mut v = Vista {
             modo,
             pantalla,
@@ -384,6 +387,7 @@ impl Vista {
             destino,
             destino_propio: false,
             escritorio,
+            actualizar_solo,
             con_obs: false,
             hay_obs: desinstalar || obs::instalado(),
             borrar_datos: false,
@@ -607,6 +611,7 @@ impl Vista {
             match r {
                 Ok(ComoAdministrador::Hecho(en_uso)) => {
                     v.en_uso = en_uso;
+                    v.dejar_actualizar_solo();
                     v.salida.set(Some(0));
                     if v.con_obs && !v.hay_obs {
                         v.instalar_obs(window, cx);
@@ -628,6 +633,20 @@ impl Vista {
                 ),
             }
         });
+    }
+
+    /// Deja «Actualizar automáticamente al abrir» para Axolot (no con `--sin-registro`). Solo
+    /// se actualiza solo lo instalado para tu usuario; para todos, Axolot solo avisa.
+    fn dejar_actualizar_solo(&self) {
+        let Modo::Instalar { sin_registro, .. } = &self.modo else {
+            return;
+        };
+        if *sin_registro || self.alcance != Alcance::Usuario {
+            return;
+        }
+        if let Err(e) = sistema::dejar_actualizar_solo(self.actualizar_solo) {
+            eprintln!("axolot-setup: could not save the auto-update choice: {e}");
+        }
     }
 
     fn instalar_obs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1228,6 +1247,17 @@ impl Vista {
                 cx,
                 |v| v.escritorio = !v.escritorio,
             ));
+        // Solo lo instalado para tu usuario se actualiza sin pedir permiso.
+        if self.alcance == Alcance::Usuario {
+            opciones = opciones.child(self.casilla(
+                "actualizar-solo",
+                self.actualizar_solo,
+                t!("setup.auto_update"),
+                Some(t!("setup.auto_update_note")),
+                cx,
+                |v| v.actualizar_solo = !v.actualizar_solo,
+            ));
+        }
         if !self.hay_obs {
             opciones = opciones.child(self.casilla(
                 "obs",

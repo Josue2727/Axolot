@@ -1,0 +1,42 @@
+# Axolot: neue Versionen (die Karte in der Seitenleiste, Einstellungen und der Installer).
+# Du-Form. {Platzhalter} bitte so lassen.
+
+[actualizar]
+hay = "Version {version} verfügbar"
+hay_actualizar = "Jetzt aktualisieren"
+hay_permiso = "Aktualisieren (fragt nach Administratorrechten)"
+hay_ver = "Neuerungen ansehen"
+bajando = "Version {version} wird heruntergeladen"
+instalando = "Version {version} wird installiert"
+instalando_desc = "Du kannst Axolot währenddessen weiter benutzen."
+lista = "Version {version} installiert"
+reiniciar = "Neu starten, um sie zu nutzen"
+fallo = "Aktualisierung fehlgeschlagen"
+reintentar = "Erneut versuchen"
+toast_hay_desc = "Sie ist in der linken Leiste, über deinem Profil."
+toast_al_dia = "Du hast die neueste Version"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Suche nach Updates fehlgeschlagen"
+toast_no_se_pudo_desc = "Prüfe deine Internetverbindung und versuch es noch einmal."
+toast_sola = "Aktualisierung auf Version {version}"
+toast_sola_desc = "Axolot startet danach von selbst neu."
+toast_lista = "Axolot {version} ist installiert"
+toast_lista_desc = "Starte Axolot neu, um sie zu nutzen. Deine Einstellungen, Profile und Konsolen bleiben, wie sie sind."
+toast_huella_desc = "Die heruntergeladene Datei stimmt nicht mit der veröffentlichten überein, deshalb wurde nichts installiert."
+toast_fallo_desc = "Es wurde nichts installiert. Versuch es noch einmal oder lade sie von der Versionsseite herunter."
+toast_admin = "Der Installer ist geöffnet"
+toast_admin_desc = "Axolot ist für alle Benutzer installiert, deshalb fragt Windows nach deiner Erlaubnis."
+toast_reiniciar_fallo = "Axolot konnte nicht neu gestartet werden"
+toast_reiniciar_fallo_desc = "Schließe es und öffne es wieder, um die neue Version zu nutzen."
+
+[settings.system]
+section_updates = "Updates"
+auto_update = "Beim Start automatisch aktualisieren"
+auto_update_desc = "Wenn Axolot startet und es eine neue Version gibt, wird sie heruntergeladen, mit der veröffentlichten Datei verglichen und von selbst installiert; danach startet Axolot neu (außer du spielst gerade). Ist Axolot für alle Benutzer oder in einem portablen Ordner installiert, sagt es dir nur Bescheid."
+check_update = "Nach Updates suchen"
+check_update_desc = "Du hast Version {version}."
+check_now = "Jetzt suchen"
+
+[setup]
+auto_update = "Axolot beim Start automatisch aktualisieren"
+auto_update_note = "Gibt es eine neue Version, wird sie heruntergeladen, geprüft und von selbst installiert. Du kannst das in den Einstellungen ändern."

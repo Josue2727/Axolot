@@ -333,6 +333,65 @@ pub fn quitar_registro(alcance: Alcance) {
     let _ = raiz(alcance).remove_tree(&nombres().clave_desinstalar);
 }
 
+/// «Actualizar automáticamente al abrir», elegido en el instalador. Queda en
+/// `HKCU\Software\<carpeta>` hasta que Axolot lo pasa a sus ajustes al abrir (ver
+/// `chiaki_plus::actualizar::tomar_eleccion_del_instalador`): así no choca con un Axolot
+/// abierto, que al guardar pisaría un `settings.ini` cambiado por fuera.
+const VALOR_ACTUALIZAR: &str = "ActualizarAlAbrir";
+
+fn clave_eleccion() -> String {
+    format!(r"Software\{}", nombres().carpeta)
+}
+
+/// Deja lo elegido para que Axolot lo tome al abrir.
+pub fn dejar_actualizar_solo(si: bool) -> io::Result<()> {
+    let k = windows_registry::CURRENT_USER
+        .create(clave_eleccion())
+        .map_err(io::Error::other)?;
+    k.set_u32(VALOR_ACTUALIZAR, u32::from(si))
+        .map_err(io::Error::other)
+}
+
+/// Lo que hay elegido ahora: lo que dejó otro instalador y Axolot todavía no tomó, o lo de los
+/// ajustes de lo instalado en `destino`. Una instalación nueva: no.
+pub fn actualizar_solo_actual(destino: &Path) -> bool {
+    if let Ok(v) = windows_registry::CURRENT_USER
+        .open(clave_eleccion())
+        .and_then(|k| k.get_u32(VALOR_ACTUALIZAR))
+    {
+        return v != 0;
+    }
+    // Solo si ya está instalado ahí: antes de instalar no se crea ninguna carpeta.
+    if !destino.join("axolot.exe").is_file() {
+        return false;
+    }
+    use chiaki_settings::app_paths;
+    let ajustes = app_paths::settings_file_in(&app_paths::base_para_exe(destino), "");
+    chiaki_settings::Settings::peek_bool_in(
+        &ajustes,
+        chiaki_settings::settings::KEY_ACTUALIZAR_AL_ABRIR,
+        false,
+    )
+}
+
+/// Al desinstalar: lo que haya quedado sin tomar (y la clave, si queda vacía).
+pub fn quitar_actualizar_solo() {
+    let clave = clave_eleccion();
+    let Ok(k) = windows_registry::CURRENT_USER.open(&clave) else {
+        return;
+    };
+    if k.get_u32(VALOR_ACTUALIZAR).is_ok()
+        && let Ok(k) = windows_registry::CURRENT_USER.create(&clave)
+    {
+        let _ = k.remove_value(VALOR_ACTUALIZAR);
+    }
+    let vacia = k.values().is_ok_and(|mut v| v.next().is_none())
+        && k.keys().is_ok_and(|mut s| s.next().is_none());
+    if vacia {
+        let _ = windows_registry::CURRENT_USER.remove_tree(&clave);
+    }
+}
+
 /// Quita el arranque con Windows de la cámara virtual si es de esta instalación.
 pub fn quitar_arranque(carpeta: &Path) {
     let Ok(k) = windows_registry::CURRENT_USER.create(CLAVE_ARRANQUE) else {

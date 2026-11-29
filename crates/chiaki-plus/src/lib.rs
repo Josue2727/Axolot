@@ -10,6 +10,7 @@
 //!
 //! Comentarios en español (los del resto del repo siguen en alemán).
 
+pub mod actualizar;
 pub mod calidad;
 pub mod carpetas;
 pub mod catalogo;

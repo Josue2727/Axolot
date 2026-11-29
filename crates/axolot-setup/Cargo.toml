@@ -12,6 +12,8 @@ path = "src/main.rs"
 # Solo Windows: en Linux Axolot se instala con paquetes (ver packaging/linux).
 [target.'cfg(windows)'.dependencies]
 chiaki-i18n.workspace = true
+# Extra: leer «Actualizar automáticamente al abrir» de los ajustes de lo ya instalado.
+chiaki-settings.workspace = true
 crc32fast = "1"
 flate2 = "1"
 windows-registry = "0.6"

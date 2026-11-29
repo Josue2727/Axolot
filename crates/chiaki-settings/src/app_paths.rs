@@ -141,17 +141,26 @@ pub fn base_path() -> &'static Path {
             return BASE_CACHE.get_or_init(|| p.clone());
         }
     }
-    BASE_CACHE.get_or_init(|| {
-        if let Some(exe_dir) = exe_dir() {
-            let data_dir = exe_dir.join("data");
-            if !instalado_para_todos(&exe_dir) && usar_data_junto_al_exe(&data_dir) {
-                return data_dir;
-            }
+    BASE_CACHE.get_or_init(|| match exe_dir() {
+        Some(exe_dir) => base_para_exe(&exe_dir),
+        None => {
+            let app_data = fallback_app_data();
+            let _ = std::fs::create_dir_all(&app_data);
+            app_data
         }
-        let app_data = fallback_app_data();
-        let _ = std::fs::create_dir_all(&app_data);
-        app_data
     })
+}
+
+/// Extra: la carpeta de datos de un Axolot con el exe en `exe_dir` (la misma regla que
+/// [`base_path`], sin la caché). La usa el instalador para dejar un ajuste.
+pub fn base_para_exe(exe_dir: &Path) -> PathBuf {
+    let data_dir = exe_dir.join("data");
+    if !instalado_para_todos(exe_dir) && usar_data_junto_al_exe(&data_dir) {
+        return data_dir;
+    }
+    let app_data = fallback_app_data();
+    let _ = std::fs::create_dir_all(&app_data);
+    app_data
 }
 
 /// True, wenn `base_path()` zum `data`-Ordner neben der exe aufgelöst hat.

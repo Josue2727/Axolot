@@ -1,0 +1,42 @@
+# Axolot: versões novas (o cartão da barra lateral, Configurações e o instalador).
+# Português do Brasil: você. Deixe os {marcadores} como estão.
+
+[actualizar]
+hay = "Versão {version} disponível"
+hay_actualizar = "Atualizar agora"
+hay_permiso = "Atualizar (pede permissão de administrador)"
+hay_ver = "Ver o que há de novo"
+bajando = "Baixando a versão {version}"
+instalando = "Instalando a versão {version}"
+instalando_desc = "Você pode continuar usando o Axolot enquanto isso."
+lista = "Versão {version} instalada"
+reiniciar = "Reiniciar para usá-la"
+fallo = "Não foi possível atualizar"
+reintentar = "Tentar de novo"
+toast_hay_desc = "Está na barra da esquerda, acima do seu perfil."
+toast_al_dia = "Você tem a versão mais recente"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Não foi possível procurar atualizações"
+toast_no_se_pudo_desc = "Verifique a conexão com a internet e tente de novo."
+toast_sola = "Atualizando para a versão {version}"
+toast_sola_desc = "O Axolot vai reiniciar sozinho quando terminar."
+toast_lista = "Axolot {version} foi instalado"
+toast_lista_desc = "Reinicie o Axolot para usá-lo. Suas configurações, perfis e consoles continuam iguais."
+toast_huella_desc = "O arquivo baixado não bate com o publicado, então nada foi instalado."
+toast_fallo_desc = "Nada foi instalado. Tente de novo ou baixe pela página da versão."
+toast_admin = "O instalador foi aberto"
+toast_admin_desc = "O Axolot está instalado para todos os usuários, então o Windows vai pedir permissão."
+toast_reiniciar_fallo = "Não foi possível reiniciar o Axolot"
+toast_reiniciar_fallo_desc = "Feche e abra de novo para usar a versão nova."
+
+[settings.system]
+section_updates = "Atualizações"
+auto_update = "Atualizar automaticamente ao abrir"
+auto_update_desc = "Ao abrir o Axolot, se houver uma versão nova, ela é baixada, conferida com a publicada e instalada sozinha; depois o Axolot reinicia (se você não estiver jogando). Se estiver instalado para todos os usuários ou numa pasta portátil, só avisa."
+check_update = "Procurar atualizações"
+check_update_desc = "Você tem a versão {version}."
+check_now = "Procurar agora"
+
+[setup]
+auto_update = "Atualizar o Axolot automaticamente ao abrir"
+auto_update_note = "Quando houver uma versão nova, ela é baixada, conferida e instalada sozinha. Dá para mudar isso nas Configurações."
