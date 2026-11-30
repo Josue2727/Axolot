@@ -1,0 +1,135 @@
+// El mundo de las extensiones con código, versión 0.1.
+//
+// Licencia: MIT OR Apache-2.0 (como el resto del SDK).
+//
+// Es la frontera de seguridad: una extensión solo puede usar lo que está aquí, y cada interfaz
+// la da la app solo si el usuario aceptó su capacidad. No hay WASI (ni archivos, ni red, ni
+// procesos, ni reloj del sistema). Una prueba de la app lee este archivo y falla si aparece algo
+// que no debe estar (cuentas, claves, ajustes de la app, entrada a la consola, red…).
+//
+// Las versiones 0.x se rompen entre sí: una extensión hecha para 0.1 pide `@0.1.x`.
+
+package axolot:extension@0.1.0;
+
+/// Lo que la app le cuenta a la extensión.
+interface tipos {
+    /// De dónde viene una sesión.
+    enum consola {
+        ps5,
+        ps4,
+        xbox,
+        capturadora,
+        otra,
+    }
+
+    /// Una sesión de juego.
+    record sesion {
+        consola: consola,
+        /// El nombre de la consola tal como se ve en la app.
+        nombre: string,
+        /// El juego, si se conoce.
+        juego: option<string>,
+    }
+
+    /// Una sesión que terminó.
+    record sesion-terminada {
+        sesion: sesion,
+        /// Cuánto duró, en segundos.
+        segundos: u32,
+    }
+
+    /// Cómo quedó una consola.
+    enum estado {
+        encendida,
+        reposo,
+        apagada,
+        desconocido,
+    }
+
+    /// Una consola cambió de estado.
+    record cambio-de-consola {
+        consola: consola,
+        nombre: string,
+        estado: estado,
+    }
+
+    /// Un clip guardado. Nunca el video: solo su nombre y su duración.
+    record clip {
+        /// Solo el nombre del archivo, sin la carpeta.
+        archivo: string,
+        segundos: u32,
+        juego: option<string>,
+    }
+
+    /// Lo que pasó. Solo llegan los de las capacidades aceptadas.
+    variant evento {
+        /// Empezó una sesión (`eventos.sesion`).
+        sesion-iniciada(sesion),
+        /// Terminó una sesión (`eventos.sesion`).
+        sesion-terminada(sesion-terminada),
+        /// Una consola cambió de estado (`eventos.consola`).
+        consola(cambio-de-consola),
+        /// Se guardó un clip (`eventos.grabacion`).
+        clip-guardado(clip),
+        /// Empezó una grabación de la partida (`eventos.grabacion`).
+        grabacion-iniciada,
+        /// Terminó la grabación, con los segundos grabados (`eventos.grabacion`).
+        grabacion-detenida(u32),
+    }
+}
+
+/// Avisos de la app (capacidad `notificar`).
+interface avisos {
+    /// Muestra un aviso con el nombre de la extensión. El título se corta en 80 caracteres y el
+    /// texto en 300. Como mucho 5 por minuto: los demás se descartan.
+    notificar: func(titulo: string, texto: string);
+}
+
+/// Datos propios que quedan entre sesiones y al actualizar la extensión (capacidad `almacen`).
+/// Hasta 1 MiB en total, 256 claves y 64 KiB por valor.
+interface almacen {
+    enum fallo {
+        /// Se pasaría de 1 MiB o de 256 claves.
+        lleno,
+        /// La clave tiene que tener de 1 a 64 caracteres: a-z, 0-9, `.`, `_` y `-`.
+        clave-invalida,
+        /// El valor tiene más de 64 KiB.
+        valor-grande,
+        /// No se pudo escribir en el disco.
+        no-se-pudo,
+    }
+
+    guardar: func(clave: string, valor: list<u8>) -> result<_, fallo>;
+    leer: func(clave: string) -> option<list<u8>>;
+    borrar: func(clave: string);
+    claves: func() -> list<string>;
+}
+
+/// Los valores de los ajustes declarados en `extension.toml` (capacidad `ajustes`). Los cambia
+/// el usuario en Ajustes → Extensiones; la extensión solo los lee.
+interface ajustes {
+    /// El valor actual como texto: `true`/`false`, un número, el `id` de una opción o el texto.
+    valor: func(clave: string) -> option<string>;
+}
+
+/// El registro de la app, con el id de la extensión delante. Siempre disponible. Cada línea se
+/// corta en 500 caracteres; como mucho 30 por minuto.
+interface registro {
+    escribir: func(texto: string);
+}
+
+world extension {
+    use tipos.{evento};
+
+    import avisos;
+    import almacen;
+    import ajustes;
+    import registro;
+
+    /// Al cargarse: al abrir la app, al encenderla o al instalarla. Hasta 1 s.
+    export iniciar: func();
+    /// Un evento de las capacidades aceptadas. Hasta 100 ms por evento.
+    export al-evento: func(e: evento);
+    /// El usuario cambió uno de sus ajustes. Hasta 1 s.
+    export al-cambiar-ajuste: func(clave: string, valor: string);
+}
