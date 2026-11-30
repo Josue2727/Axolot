@@ -30,6 +30,7 @@ nitidez = "ความคมชัด AMD (CAS)"
 fluidez = "ความลื่นไหล AMD (เฟรมแทรก)"
 rtx_vsr = "NVIDIA RTX Video (ขยายภาพ)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (ขยายภาพ)"
 volumen = "ระดับเสียง"
 volumen_valor = "{n}%"
 silenciado = "ปิดเสียง"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "ปิด NVIDIA RTX Video Super Resolution (F7)"
 hdr_encendido = "เปิด NVIDIA RTX Video HDR: บนจอที่เปิด HDR ของ Windows ภาพจะถูกแปลงเป็น HDR กด F8 เพื่อปิด"
 hdr_apagado_aviso = "ปิด NVIDIA RTX Video HDR (F8)"
 no_nvidia_aviso = "RTX Video ต้องใช้การ์ดจอ NVIDIA GeForce RTX (ไดรเวอร์ 530 ขึ้นไป)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "ปิด"
+activo = "เปิด"
+sin_ampliar = "เปิด (หน้าต่างไม่ได้ใหญ่กว่า)"
+no_amd = "AMD เท่านั้น"
+sin_fsr4 = "Radeon RX 9000 เท่านั้น"
+fallo_corto = "ข้อผิดพลาด (ดูล็อก)"
+encendido = "เปิด AMD FSR 4: ภาพจากการ์ดแคปเจอร์ถูกขยายด้วย AI ให้เท่าขนาดหน้าต่าง โดยใช้เวกเตอร์การเคลื่อนไหวที่ Axolot คำนวณเอง ใช้ GPU มากขึ้นเล็กน้อย กด F7 เพื่อปิด"
+apagado_aviso = "ปิด AMD FSR 4 (F7)"
+no_amd_aviso = "FSR 4 ต้องใช้การ์ดจอ AMD Radeon (ไดรเวอร์ Adrenalin)"
+sin_fsr4_aviso = "FSR 4 ต้องใช้ AMD Radeon RX 9000 (RDNA 4) และไดรเวอร์ Adrenalin รุ่นใหม่"
+fallo = "AMD FSR 4 หยุดทำงานและถูกปิดแล้ว (รายละเอียดในล็อก)"
 
 [capture.aviso]
 ayuda = "Tab หรือ Select + RB: เมนู · F9 คลิป · F12 ภาพหน้าจอ · F11 เต็มจอ · F7/F8 NVIDIA RTX Video · + − ระดับเสียง · Ctrl+Q ออก"

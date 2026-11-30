@@ -30,6 +30,7 @@ nitidez = "AMD keskinleştirme (CAS)"
 fluidez = "AMD akıcılık (ara kare)"
 rtx_vsr = "NVIDIA RTX Video (büyütme)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (büyütme)"
 volumen = "Ses düzeyi"
 volumen_valor = "%{n}"
 silenciado = "Sessiz"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution kapalı (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR açık: Windows HDR’ı açık bir ekranda görüntü HDR’a dönüştürülür. Kapatmak için F8"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR kapalı (F8)"
 no_nvidia_aviso = "RTX Video için NVIDIA GeForce RTX grafik kartı gerekir (530 veya daha yeni sürücü)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "Kapalı"
+activo = "Açık"
+sin_ampliar = "Açık (pencere daha büyük değil)"
+no_amd = "Yalnızca AMD"
+sin_fsr4 = "Yalnızca Radeon RX 9000"
+fallo_corto = "Hata (günlüğe bakın)"
+encendido = "AMD FSR 4 açık: yakalama kartının görüntüsü yapay zekâyla pencere boyutuna büyütülür; hareket vektörlerini Axolot hesaplar. Biraz daha fazla GPU kullanır. Kapatmak için F7"
+apagado_aviso = "AMD FSR 4 kapalı (F7)"
+no_amd_aviso = "FSR 4 için AMD Radeon grafik kartı gerekir (Adrenalin sürücüsü)"
+sin_fsr4_aviso = "FSR 4 için AMD Radeon RX 9000 (RDNA 4) ve güncel bir Adrenalin sürücüsü gerekir"
+fallo = "AMD FSR 4 çalışmayı durdurdu ve kapatıldı (ayrıntılar günlükte)"
 
 [capture.aviso]
 ayuda = "Tab veya Select + RB: menü · F9 klip · F12 ekran görüntüsü · F11 tam ekran · F7/F8 NVIDIA RTX Video · + − ses düzeyi · Ctrl+Q çık"

@@ -30,6 +30,7 @@ nitidez = "AMD 선명도 (CAS)"
 fluidez = "AMD 부드러움 (보간)"
 rtx_vsr = "NVIDIA RTX Video (업스케일)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (업스케일)"
 volumen = "음량"
 volumen_valor = "{n}%"
 silenciado = "음소거"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX 비디오 슈퍼 해상도 꺼짐 (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR 켜짐: Windows HDR이 켜진 화면에서는 영상을 HDR로 바꿉니다. 끄려면 F8"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR 꺼짐 (F8)"
 no_nvidia_aviso = "RTX Video에는 NVIDIA GeForce RTX 그래픽 카드(드라이버 530 이상)가 필요합니다"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "꺼짐"
+activo = "켜짐"
+sin_ampliar = "켜짐 (창이 더 크지 않음)"
+no_amd = "AMD 전용"
+sin_fsr4 = "Radeon RX 9000 전용"
+fallo_corto = "오류 (로그 확인)"
+encendido = "AMD FSR 4 켜짐: 캡처 카드 화면을 AI로 창 크기에 맞게 확대합니다(모션 벡터는 Axolot이 계산). GPU를 조금 더 씁니다. 끄려면 F7"
+apagado_aviso = "AMD FSR 4 꺼짐 (F7)"
+no_amd_aviso = "FSR 4에는 AMD Radeon 그래픽 카드(Adrenalin 드라이버)가 필요합니다"
+sin_fsr4_aviso = "FSR 4에는 AMD Radeon RX 9000(RDNA 4)과 최신 Adrenalin 드라이버가 필요합니다"
+fallo = "AMD FSR 4가 작동을 멈춰 꺼졌습니다(자세한 내용은 로그)"
 
 [capture.aviso]
 ayuda = "Tab 또는 Select + RB: 메뉴 · F9 클립 · F12 스크린샷 · F11 전체 화면 · F7/F8 NVIDIA RTX Video · + − 음량 · Ctrl+Q 끝내기"

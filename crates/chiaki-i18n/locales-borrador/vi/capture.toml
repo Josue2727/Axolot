@@ -30,6 +30,7 @@ nitidez = "Làm nét AMD (CAS)"
 fluidez = "Độ mượt AMD (nội suy)"
 rtx_vsr = "NVIDIA RTX Video (phóng to)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (phóng to)"
 volumen = "Âm lượng"
 volumen_valor = "{n}%"
 silenciado = "Đã tắt tiếng"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "Đã tắt NVIDIA RTX Video Super Resolution (F7)"
 hdr_encendido = "Đã bật NVIDIA RTX Video HDR: trên màn hình đang bật HDR của Windows, hình được chuyển sang HDR. Nhấn F8 để tắt"
 hdr_apagado_aviso = "Đã tắt NVIDIA RTX Video HDR (F8)"
 no_nvidia_aviso = "RTX Video cần card đồ họa NVIDIA GeForce RTX (driver 530 trở lên)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "Tắt"
+activo = "Bật"
+sin_ampliar = "Bật (cửa sổ không lớn hơn)"
+no_amd = "Chỉ AMD"
+sin_fsr4 = "Chỉ Radeon RX 9000"
+fallo_corto = "Lỗi (xem nhật ký)"
+encendido = "Đã bật AMD FSR 4: hình từ card capture được AI phóng to theo kích thước cửa sổ, với vector chuyển động do Axolot tự tính. Dùng GPU nhiều hơn một chút. Nhấn F7 để tắt"
+apagado_aviso = "Đã tắt AMD FSR 4 (F7)"
+no_amd_aviso = "FSR 4 cần card đồ họa AMD Radeon (driver Adrenalin)"
+sin_fsr4_aviso = "FSR 4 cần AMD Radeon RX 9000 (RDNA 4) và driver Adrenalin mới"
+fallo = "AMD FSR 4 ngừng hoạt động và đã được tắt (chi tiết trong nhật ký)"
 
 [capture.aviso]
 ayuda = "Tab hoặc Select + RB: menu · F9 clip · F12 chụp màn hình · F11 toàn màn hình · F7/F8 NVIDIA RTX Video · + − âm lượng · Ctrl+Q thoát"
