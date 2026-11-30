@@ -192,7 +192,6 @@ steam_updated = "อัปเดตทางลัดแล้ว รีสต�
 steam_capture = "เพิ่มตัวแสดงผลการ์ดแคปเจอร์ใน Steam"
 steam_capture_desc = "ทางลัด Steam อันที่สองที่เปิดตัวแสดงผลการ์ดแคปเจอร์โดยตรง"
 steam_capture_name = "Axolot · การ์ดแคปเจอร์"
-steam_input_hint = "Steam Input: ถ้าใช้ DualSense ให้ปิดสำหรับ Axolot (Steam → Axolot → Properties → Controller → Disable Steam Input) เพื่อให้ยังมีการสั่น HD ทริกเกอร์แบบปรับได้ ไจโร และทัชแพด คอนโทรลเลอร์ Xbox และ 8BitDo ใช้ได้ทั้งสองแบบ Steam จะยึดปุ่ม Guide ไว้: กด Select + Start แทนปุ่ม PS"
 steam_input_on = "DualSense ของคุณผ่าน Steam Input อยู่ การสั่น HD ทริกเกอร์แบบปรับได้ ไจโร และทัชแพดจึงใช้ไม่ได้ ปิดได้ที่ Steam → Axolot → Properties → Controller → Disable Steam Input แล้วเปิด Axolot ใหม่"
 section_data = "ข้อมูล"
 open_data = "เปิดโฟลเดอร์ข้อมูล"

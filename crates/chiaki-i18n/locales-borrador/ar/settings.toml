@@ -193,7 +193,6 @@ steam_updated = "حُدّث الاختصار. أعد تشغيل Steam لتراه
 steam_capture = "إضافة عارض بطاقة الالتقاط إلى Steam"
 steam_capture_desc = "اختصار Steam ثانٍ يفتح عارض بطاقة الالتقاط مباشرة"
 steam_capture_name = "Axolot · بطاقة الالتقاط"
-steam_input_hint = "Steam Input: مع DualSense أوقفه لـ Axolot ‏(Steam › Axolot › Properties › Controller › Disable Steam Input) لتحتفظ بالاهتزاز عالي الدقة والمشغّلات التكيفية والجيروسكوب ولوحة اللمس. تعمل وحدات تحكم Xbox و8BitDo في الحالتين. يحتفظ Steam بزر الدليل: اضغط Select + Start لزر PS"
 steam_input_on = "يصل DualSense عبر Steam Input، لذا لا يعمل الاهتزاز عالي الدقة والمشغّلات التكيفية والجيروسكوب ولوحة اللمس. أوقفه في Steam › Axolot › Properties › Controller › Disable Steam Input، ثم افتح Axolot مجددًا"
 section_data = "البيانات"
 open_data = "فتح مجلد البيانات"

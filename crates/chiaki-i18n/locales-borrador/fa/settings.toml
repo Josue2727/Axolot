@@ -192,7 +192,6 @@ steam_updated = "میان‌بر به‌روز شد. برای دیدنش Steam �
 steam_capture = "افزودن نمایشگر کارت کپچر به Steam"
 steam_capture_desc = "میان‌بر دوم Steam که مستقیم نمایشگر کارت کپچر را باز می‌کند"
 steam_capture_name = "Axolot · کارت کپچر"
-steam_input_hint = "Steam Input: با DualSense، آن را برای Axolot خاموش کنید ‏(Steam → Axolot → Properties → Controller → Disable Steam Input) تا لرزش HD، ماشه‌های تطبیقی، ژیروسکوپ و تاچ‌پد بمانند. دسته‌های Xbox و 8BitDo در هر دو حالت کار می‌کنند. Steam دکمهٔ Guide را برای خودش نگه می‌دارد: برای دکمهٔ PS، ‏Select + Start را بزنید"
 steam_input_on = "DualSense شما از راه Steam Input می‌آید، برای همین لرزش HD، ماشه‌های تطبیقی، ژیروسکوپ و تاچ‌پد کار نمی‌کنند. آن را در Steam → Axolot → Properties → Controller → Disable Steam Input خاموش کنید و بعد Axolot را دوباره باز کنید"
 section_data = "داده‌ها"
 open_data = "باز کردن پوشهٔ داده‌ها"

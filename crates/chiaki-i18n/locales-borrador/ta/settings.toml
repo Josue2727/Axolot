@@ -192,7 +192,6 @@ steam_updated = "குறுக்குவழி புதுப்பிக�
 steam_capture = "கேப்சர் கார்டு வியூவரை Steam இல் சேர்"
 steam_capture_desc = "கேப்சர் கார்டு வியூவரை நேரடியாகத் திறக்கும் இரண்டாவது Steam குறுக்குவழி"
 steam_capture_name = "Axolot · கேப்சர் கார்டு"
-steam_input_hint = "Steam Input: DualSense உடன், Axolot க்கு அதை அணையுங்கள் (Steam → Axolot → Properties → Controller → Disable Steam Input), HD அதிர்வு, தகவமைக்கும் ட்ரிக்கர்கள், கைரோ, டச்பேட் ஆகியவை தொடர. Xbox, 8BitDo கண்ட்ரோலர்கள் இரண்டு வழியிலும் வேலை செய்யும். Steam Guide பட்டனை எடுத்துக்கொள்ளும்: PS பட்டனுக்கு Select + Start ஐ அழுத்துங்கள்"
 steam_input_on = "உங்கள் DualSense Steam Input வழியாக வருகிறது, அதனால் HD அதிர்வு, தகவமைக்கும் ட்ரிக்கர்கள், கைரோ, டச்பேட் வேலை செய்யாது. Steam → Axolot → Properties → Controller → Disable Steam Input இல் அணைத்து, பிறகு Axolot ஐ மீண்டும் திறங்கள்"
 section_data = "தரவு"
 open_data = "தரவுக் கோப்புறையைத் திற"

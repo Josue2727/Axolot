@@ -192,7 +192,6 @@ steam_updated = "አቋራጩ ተዘምኗል። ለማየት Steamን እንደ
 steam_capture = "የካፕቸር ካርድ መመልከቻውን ወደ Steam ያክሉ"
 steam_capture_desc = "የካፕቸር ካርድ መመልከቻውን በቀጥታ የሚከፍት ሁለተኛ የSteam አቋራጭ"
 steam_capture_name = "Axolot · ካፕቸር ካርድ"
-steam_input_hint = "Steam Input: በDualSense፣ ለAxolot ያጥፉት (Steam → Axolot → Properties → Controller → Disable Steam Input) የHD ንዝረትን፣ ተለዋዋጭ ትሪገሮችን፣ ጋይሮን እና የመዳሰሻ ሰሌዳውን ለመጠበቅ። የXbox እና የ8BitDo መቆጣጠሪያዎች በሁለቱም መንገድ ይሠራሉ። Steam የGuide አዝራሩን ይይዛል: ለPS አዝራሩ Select + Start ይጫኑ"
 steam_input_on = "DualSenseዎ በSteam Input በኩል እየመጣ ነው፣ ስለዚህ የHD ንዝረት፣ ተለዋዋጭ ትሪገሮች፣ ጋይሮ እና የመዳሰሻ ሰሌዳው አይሠሩም። በSteam → Axolot → Properties → Controller → Disable Steam Input ውስጥ ያጥፉት፣ ከዚያ Axolotን እንደገና ይክፈቱ"
 section_data = "ውሂብ"
 open_data = "የውሂብ አቃፊን ይክፈቱ"

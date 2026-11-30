@@ -192,7 +192,6 @@ steam_updated = "શૉર્ટકટ અપડેટ થયો. તેને �
 steam_capture = "કૅપ્ચર કાર્ડ વ્યૂઅર Steam માં ઉમેરો"
 steam_capture_desc = "બીજો Steam શૉર્ટકટ જે સીધું કૅપ્ચર કાર્ડ વ્યૂઅર ખોલે છે"
 steam_capture_name = "Axolot · કૅપ્ચર કાર્ડ"
-steam_input_hint = "Steam Input: DualSense સાથે, તેને Axolot માટે બંધ કરો (Steam → Axolot → Properties → Controller → Disable Steam Input) જેથી HD વાઇબ્રેશન, ઍડેપ્ટિવ ટ્રિગર, ગાયરો અને ટચપૅડ રહે. Xbox અને 8BitDo કંટ્રોલર બંને રીતે ચાલે છે. Steam Guide બટન પોતાની પાસે રાખે છે: PS બટન માટે Select + Start દબાવો"
 steam_input_on = "તમારું DualSense Steam Input દ્વારા આવી રહ્યું છે, તેથી HD વાઇબ્રેશન, ઍડેપ્ટિવ ટ્રિગર, ગાયરો અને ટચપૅડ ચાલતાં નથી. તેને Steam → Axolot → Properties → Controller → Disable Steam Input માં બંધ કરો, પછી Axolot ફરી ખોલો"
 section_data = "ડેટા"
 open_data = "ડેટા ફોલ્ડર ખોલો"
