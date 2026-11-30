@@ -39,6 +39,33 @@ pub use local::SteamInput;
 // Fehler
 // ---------------------------------------------------------------------------
 
+/// Extra: una ruta para el log y los errores sin el ID de la cuenta de Steam: la carpeta que
+/// sigue a `userdata` (o a `Steam Controller Configs`) sale como `<user>`. Los logs se pueden
+/// compartir para pedir ayuda y el ID identifica la cuenta.
+pub fn ruta_log(p: &Path) -> String {
+    let mut out = PathBuf::new();
+    let mut ocultar = false;
+    let mut oculto = false;
+    for c in p.components() {
+        let s = c.as_os_str();
+        if ocultar && matches!(c, std::path::Component::Normal(_)) {
+            out.push("<user>");
+            oculto = true;
+        } else {
+            out.push(s);
+        }
+        let nombre = s.to_string_lossy();
+        ocultar = nombre.eq_ignore_ascii_case("userdata")
+            || nombre.eq_ignore_ascii_case("Steam Controller Configs");
+    }
+    // Sin nada que ocultar, la ruta sale tal cual (sin cambiar las barras).
+    if oculto {
+        out.display().to_string()
+    } else {
+        p.display().to_string()
+    }
+}
+
 /// Fehler der Steam-Shortcut-Verwaltung.
 #[derive(Debug, thiserror::Error)]
 pub enum SteamError {
@@ -48,7 +75,7 @@ pub enum SteamError {
     #[error("no Steam user found in {path:?} (loginusers.vdf missing or no most-recent user)")]
     NoSteamUser { path: PathBuf },
 
-    #[error("io error for {path:?}: {source}")]
+    #[error("io error for {}: {source}", ruta_log(.path))]
     Io {
         path: PathBuf,
         source: std::io::Error,
@@ -1471,7 +1498,8 @@ impl SteamShortcuts {
         let data = match fs::read(&self.shortcut_file) {
             Ok(data) => data,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                warn!("Error opening file: {}", self.shortcut_file.display());
+                // Sin accesos directos todavía (lo normal): no es un problema.
+                debug!("no shortcuts file yet: {}", ruta_log(&self.shortcut_file));
                 return Ok(Vec::new());
             }
             Err(e) => {
@@ -1501,7 +1529,7 @@ impl SteamShortcuts {
                 .shortcut_file
                 .with_file_name(format!("shortcuts.vdf.{}.bak", backup_timestamp()));
             match fs::copy(&self.shortcut_file, &backup) {
-                Ok(_) => info!("shortcuts.vdf backed up at '{}'", backup.display()),
+                Ok(_) => info!("shortcuts.vdf backed up at '{}'", ruta_log(&backup)),
                 Err(e) => error!("Error backing up shortcuts.vdf: {e}"),
             }
         }
@@ -1510,7 +1538,7 @@ impl SteamShortcuts {
             path: self.shortcut_file.clone(),
             source: e,
         })?;
-        info!("File '{}' updated successfully.", self.shortcut_file.display());
+        info!("File '{}' updated successfully.", ruta_log(&self.shortcut_file));
         Ok(())
     }
 
@@ -1719,10 +1747,10 @@ impl SteamShortcuts {
             match fs::copy(&controller_file, &backup) {
                 Ok(_) => info!(
                     "{} backed up at {}",
-                    controller_file.display(),
-                    backup.display()
+                    ruta_log(&controller_file),
+                    ruta_log(&backup)
                 ),
-                Err(e) => error!("Error backing up {}: {e}", controller_file.display()),
+                Err(e) => error!("Error backing up {}: {e}", ruta_log(&controller_file)),
             }
             let out = write_vdf(&root);
             fs::write(&controller_file, out).map_err(|e| SteamError::Io {
@@ -1787,7 +1815,7 @@ impl SteamShortcuts {
                     path: file.clone(),
                     source: e,
                 })?;
-                info!("Saved {} to {}", kind.name(), file.display());
+                info!("Saved {} to {}", kind.name(), ruta_log(&file));
                 if kind == ArtworkKind::Icon {
                     icon_path = Some(file);
                 }
@@ -1901,6 +1929,24 @@ fn quoted_exe(exe: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ruta_log_oculta_el_id_de_la_cuenta() {
+        let p = Path::new("C:/Steam/userdata/12345678/config/shortcuts.vdf");
+        let r = ruta_log(p);
+        assert!(!r.contains("12345678"), "{r}");
+        assert!(r.contains("<user>") && r.ends_with("shortcuts.vdf"), "{r}");
+        let c = Path::new("/home/x/.steam/steam/steamapps/common/Steam Controller Configs/987/config/a.vdf");
+        assert!(!ruta_log(c).contains("987"), "{}", ruta_log(c));
+        // Sin `userdata`, la ruta queda igual.
+        let l = Path::new("/home/x/.steam/steam/steamapps/libraryfolders.vdf");
+        assert_eq!(ruta_log(l), l.display().to_string());
+        let e = SteamError::Io {
+            path: p.to_path_buf(),
+            source: std::io::Error::other("x"),
+        };
+        assert!(!e.to_string().contains("12345678"), "{e}");
+    }
     use std::sync::atomic::{AtomicU32, Ordering};
 
     static TEMP_COUNTER: AtomicU32 = AtomicU32::new(0);
