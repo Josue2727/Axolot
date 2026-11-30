@@ -1,20 +1,31 @@
 //! Extra: Ajustes › Extensiones. Instalar desde un archivo (con el diálogo de capacidades),
-//! abrir la carpeta y, por cada extensión instalada, su estado, lo que trae, activarla o
-//! desactivarla y quitarla. El flujo está en [`crate::extensiones`].
+//! abrir la carpeta y, por cada extensión instalada, su estado (y el de su código, si lleva), lo
+//! que trae, sus ajustes, activarla o desactivarla y quitarla. El flujo está en
+//! [`crate::extensiones`].
 
+use std::cell::RefCell;
+
+use chiaki_extensiones::manifiesto::{AjusteDeclarado, TipoAjuste};
 use chiaki_extensiones::{marca, Estado, Instalada};
+use chiaki_extensiones_codigo as codigo;
 use chiaki_i18n::t;
 use gpui::{
-    div, img, prelude::FluentBuilder as _, px, AnyElement, Context, FontWeight, Hsla,
-    IntoElement, ObjectFit, ParentElement as _, SharedString, Styled, StyledImage as _,
+    div, img, prelude::FluentBuilder as _, px, AnyElement, App, Context, ElementId, FontWeight,
+    Hsla, IntoElement, ObjectFit, ParentElement as _, SharedString, Styled, StyledImage as _,
+    WeakEntity, Window,
 };
 
 use crate::app::AppShell;
-use crate::components::{Button, ButtonVariant, Toggle};
+use crate::components::{Button, ButtonVariant, Focos, Select, SelectOption, Slider, TextField, Toggle};
 use crate::icons;
 use crate::theme;
 
 use super::{custom_row, info_row, Section};
+
+thread_local! {
+    /// Los focos de los controles de los ajustes de las extensiones (por orden en la página).
+    static FOCOS: RefCell<Focos> = RefCell::new(Focos::default());
+}
 
 /// Palabras para la búsqueda de Ajustes.
 const ETIQUETAS: &str = "extensiones extensions extensión extension paquete package temas themes \
@@ -144,6 +155,164 @@ fn estado(e: &Instalada, modo_seguro: bool) -> (SharedString, Hsla, Option<Strin
     }
 }
 
+/// Cómo está su código (solo las que llevan y se cargaron en esta sesión).
+fn estado_codigo(e: &Instalada, modo_seguro: bool) -> Option<(SharedString, Hsla, Option<String>)> {
+    if e.codigo.is_none() || modo_seguro {
+        return None;
+    }
+    Some(match codigo::estado(&e.id)? {
+        codigo::Estado::Cargando => (t!("extensiones.codigo_cargando").into(), theme::text_secondary(), None),
+        codigo::Estado::Corriendo => (t!("extensiones.codigo_corriendo").into(), theme::success(), None),
+        codigo::Estado::NoCargada(m) => (
+            t!("extensiones.codigo_no_cargada").into(),
+            theme::danger(),
+            Some(crate::extensiones::motivo_codigo(&m)),
+        ),
+        codigo::Estado::Detenida(m) => (
+            t!("extensiones.codigo_detenida").into(),
+            theme::warn(),
+            Some(crate::extensiones::motivo_codigo(&m)),
+        ),
+    })
+}
+
+/// Abre o cierra la lista `id` (solo una abierta a la vez, como las demás de Ajustes).
+fn abrir_lista(id: String) -> impl Fn(bool, &mut Window, &mut App) + 'static {
+    move |abierta, _, cx| {
+        super::mutate_state(cx, |s| {
+            if abierta {
+                s.open_select = Some(id.clone());
+            } else if s.open_select.as_deref() == Some(id.as_str()) {
+                s.open_select = None;
+            }
+        });
+    }
+}
+
+/// El control de un ajuste, con su valor actual.
+fn control(
+    shell: WeakEntity<AppShell>,
+    e: &Instalada,
+    a: &AjusteDeclarado,
+    valor: &str,
+    foco: usize,
+    cx: &mut Context<AppShell>,
+) -> AnyElement {
+    let id_ui = format!("extension-ajuste-{}-{}", e.id, a.clave);
+    let (ext, clave) = (e.id.clone(), a.clave.clone());
+    let cambiar = move |v: String, cx: &mut App| {
+        let (ext, clave) = (ext.clone(), clave.clone());
+        let _ = shell.update(cx, |shell, cx| {
+            crate::extensiones::cambiar_ajuste(shell, &ext, &clave, &v, cx);
+        });
+    };
+    let foco = FOCOS.with(|f| f.borrow_mut().de(foco, cx));
+    match &a.tipo {
+        TipoAjuste::Interruptor { .. } => Toggle::new(ElementId::Name(id_ui.into()), valor == "true")
+            .focus_handle(foco)
+            .on_change(move |v, _, cx| cambiar(v.to_string(), cx))
+            .into_any_element(),
+        TipoAjuste::Numero { min, max, paso, .. } => {
+            let n = valor.parse::<i64>().unwrap_or(*min);
+            div()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(
+                    Slider::new(ElementId::Name(id_ui.into()), n as f64, *min as f64, *max as f64)
+                        .step(*paso as f64)
+                        .focus_handle(foco)
+                        .on_change(move |v, _, cx| cambiar((v.round() as i64).to_string(), cx)),
+                )
+                .child(
+                    div()
+                        .min_w(px(40.0))
+                        .text_size(px(theme::SIZE_CAPTION))
+                        .text_color(theme::text_secondary())
+                        .child(n.to_string()),
+                )
+                .into_any_element()
+        }
+        TipoAjuste::Lista { opciones, .. } => {
+            let idioma = crate::extensiones::idioma();
+            let opciones = opciones
+                .iter()
+                .map(|(id, nombre)| {
+                    let nombre = e
+                        .textos
+                        .ajuste(&format!("{}.{id}", a.clave), idioma)
+                        .unwrap_or(nombre);
+                    SelectOption::new(id.clone(), nombre.to_owned())
+                })
+                .collect();
+            Select::new(ElementId::Name(id_ui.clone().into()))
+                .options(opciones)
+                .selected(valor.to_owned())
+                .open(super::is_open_cached(&id_ui))
+                .focus_handle(foco)
+                .on_open_change(abrir_lista(id_ui))
+                .on_select(move |v, _, cx| cambiar(v.to_string(), cx))
+                .into_any_element()
+        }
+        TipoAjuste::Texto { .. } => TextField::new(ElementId::Name(id_ui.into()))
+            .value(valor.to_owned())
+            .width(220.0)
+            .focus_handle(foco)
+            .on_change(move |v, _, cx| cambiar(v.to_string(), cx))
+            .into_any_element(),
+    }
+}
+
+/// Los ajustes que declara la extensión, cada uno con su control.
+fn ajustes(e: &Instalada, focos: &mut usize, cx: &mut Context<AppShell>) -> Option<AnyElement> {
+    let m = e.manifiesto.as_ref()?;
+    if m.ajustes.is_empty() || !matches!(e.estado, Estado::Activa | Estado::Desactivada) {
+        return None;
+    }
+    let idioma = crate::extensiones::idioma();
+    let valores = crate::extensiones::valores_de(e);
+    let shell = cx.entity().downgrade();
+    let mut col = div()
+        .mt(px(theme::SP_2))
+        .pt(px(theme::SP_2))
+        .border_t_1()
+        .border_color(theme::hairline())
+        .flex()
+        .flex_col()
+        .gap(px(theme::SP_3))
+        .child(
+            div()
+                .text_size(px(theme::SIZE_CAPTION))
+                .font_weight(FontWeight(600.0))
+                .text_color(theme::text_secondary())
+                .child(t!("extensiones.ajustes")),
+        );
+    for a in &m.ajustes {
+        let nombre = e.textos.ajuste(&a.clave, idioma).unwrap_or(&a.nombre).to_owned();
+        let descripcion = e
+            .textos
+            .ajuste(&format!("{}.descripcion", a.clave), idioma)
+            .unwrap_or(&a.descripcion)
+            .to_owned();
+        let valor = valores.get(&a.clave).cloned().unwrap_or_else(|| a.defecto());
+        let c = control(shell.clone(), e, a, &valor, *focos, cx);
+        *focos += 1;
+        col = col.child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(theme::SP_4))
+                .child(
+                    super::label_col(&nombre, (!descripcion.is_empty()).then_some(descripcion.as_str()))
+                        .flex_1(),
+                )
+                .child(div().flex_shrink_0().child(c)),
+        );
+    }
+    Some(col.into_any_element())
+}
+
 fn chip(texto: SharedString, color: Hsla) -> AnyElement {
     div()
         .px(px(8.0))
@@ -171,6 +340,7 @@ fn instaladas(
         return sec;
     }
     let idioma = crate::extensiones::idioma();
+    let mut focos = 0;
     for (i, e) in cargadas.extensiones.iter().enumerate() {
         let nombre = e.nombre(idioma).to_owned();
         let descripcion = e.descripcion(idioma).to_owned();
@@ -187,14 +357,22 @@ fn instaladas(
         let se_puede = !cargadas.modo_seguro
             && matches!(e.estado, Estado::Activa | Estado::Desactivada);
         let encendida = matches!(e.estado, Estado::Activa);
-        let resumen = e.manifiesto.as_ref().map(|_| {
-            t!(
-                "extensiones.resumen",
-                themes = e.cuantos_temas,
-                backgrounds = e.cuantos_fondos,
-                languages = e.textos.idiomas.len()
-            )
+        let resumen = e.manifiesto.as_ref().map(|m| {
+            if m.con_codigo() && e.cuantos_temas == 0 && e.cuantos_fondos == 0 {
+                t!("extensiones.resumen_codigo", languages = e.textos.idiomas.len())
+            } else {
+                t!(
+                    "extensiones.resumen",
+                    themes = e.cuantos_temas,
+                    backgrounds = e.cuantos_fondos,
+                    languages = e.textos.idiomas.len()
+                )
+            }
         });
+        let codigo = estado_codigo(e, cargadas.modo_seguro);
+        let por_que_codigo = codigo.as_ref().and_then(|(_, c, p)| p.clone().map(|p| (p, *c)));
+        let chip_codigo = codigo.map(|(t, c, _)| chip(t, c));
+        let ajustes = ajustes(e, &mut focos, cx);
         let icono: AnyElement = match &e.icono {
             Some(ruta) => img(ruta.clone())
                 .size(px(40.0))
@@ -247,7 +425,8 @@ fn instaladas(
                                         .text_color(theme::text_primary())
                                         .child(nombre.clone()),
                                 )
-                                .child(chip(texto_estado, color)),
+                                .child(chip(texto_estado, color))
+                                .children(chip_codigo),
                         )
                         .when_some(datos, |el, d| {
                             el.child(
@@ -280,7 +459,16 @@ fn instaladas(
                                     .text_color(color)
                                     .child(p),
                             )
-                        }),
+                        })
+                        .when_some(por_que_codigo, |el, (p, c)| {
+                            el.child(
+                                div()
+                                    .text_size(px(theme::SIZE_CAPTION))
+                                    .text_color(c)
+                                    .child(p),
+                            )
+                        })
+                        .children(ajustes),
                 )
                 .child(
                     div()

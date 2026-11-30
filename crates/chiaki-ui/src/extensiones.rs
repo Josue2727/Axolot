@@ -1,29 +1,223 @@
-//! Extra: las extensiones en la app (fase 1: temas, fondos y traducciones, sin código). El
-//! formato, la instalación y las comprobaciones están en [`chiaki_extensiones`]; aquí, cargarlas
-//! al arrancar, el flujo de instalar (elegir el archivo, el diálogo de capacidades), quitarlas,
-//! activarlas y los textos de cada problema. La página es `pages::settings::extensiones`.
+//! Extra: las extensiones en la app: temas, fondos y traducciones, y las que llevan código
+//! (fase 2). El formato, la instalación y las comprobaciones están en [`chiaki_extensiones`]; el
+//! código corre en [`chiaki_extensiones_codigo`]. Aquí: cargarlas al arrancar, el flujo de
+//! instalar y de actualizar (elegir el archivo, el diálogo de capacidades), quitarlas,
+//! activarlas, sus ajustes, lo que pasa en la app que les llega (sesiones, consolas, grabación),
+//! sus avisos y los textos de cada problema. La página es `pages::settings::extensiones`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
+use std::sync::Once;
 use std::time::Duration;
 
+use chiaki_core::discovery::{DiscoveryHost, DiscoveryHostState};
+use chiaki_extensiones::codigo::ErrorCodigo;
 use chiaki_extensiones::manifiesto::ErrorManifiesto;
 use chiaki_extensiones::zip::{ErrorZip, NoSoportado};
-use chiaki_extensiones::{marca, paquete, Capacidad, Incompatible, Paquete, Problema};
+use chiaki_extensiones::{marca, paquete, Capacidad, Incompatible, Instalada, Paquete, Plan, Problema};
+use chiaki_extensiones_codigo as codigo;
 use chiaki_i18n::t;
+use chiaki_settings::hosts::HostMac;
 use gpui::{AsyncApp, Context, PathPromptOptions, WeakEntity};
 
 use crate::app::AppShell;
+use crate::backend::sessions::ConnectRequest;
+use crate::backend::HostId;
 use crate::components::{ButtonVariant, Dialog, DialogButton, ToastData, ToastKind};
 
 /// Cuántos nombres de temas o fondos se ponen en el diálogo (el resto se cuenta).
 const MAX_EN_LISTA: usize = 5;
 
+thread_local! {
+    /// Los valores de los ajustes de cada extensión (se leen una vez; se vacía al recargar).
+    static VALORES: RefCell<HashMap<String, BTreeMap<String, String>>> = RefCell::new(HashMap::new());
+    /// El último [`codigo::cambios`] que se miró.
+    static VISTO: Cell<u64> = const { Cell::new(0) };
+}
+
 /// Lee las extensiones instaladas y deja sus temas y fondos listos (al arrancar, antes de leer
-/// los temas de la comunidad y de elegir el tema y el fondo guardados).
+/// los temas de la comunidad y de elegir el tema y el fondo guardados), y carga las que llevan
+/// código (en su hilo: no espera a que se compilen).
 pub fn cargar() {
-    chiaki_extensiones::cargar();
+    let cargadas = chiaki_extensiones::cargar();
     crate::fondos::cargar_de_extensiones();
+    VALORES.with(|v| v.borrow_mut().clear());
+    escuchar_grabacion();
+    codigo::recargar(codigo::cargas_de(&cargadas, &chiaki_extensiones::carpeta()));
+}
+
+/// Al cerrar la app: el hilo de las extensiones guarda lo que falte y termina.
+pub fn al_salir() {
+    codigo::parar();
+}
+
+/// La grabación (en `chiaki-plus`) avisa lo que pasa; aquí se pasa a las extensiones.
+fn escuchar_grabacion() {
+    static UNA_VEZ: Once = Once::new();
+    UNA_VEZ.call_once(|| {
+        chiaki_plus::sucesos::escuchar(|s| {
+            use chiaki_plus::sucesos::Suceso as S;
+            codigo::enviar(match s {
+                S::GrabacionIniciada => codigo::Evento::GrabacionIniciada,
+                S::GrabacionDetenida { segundos } => codigo::Evento::GrabacionDetenida { segundos },
+                S::ClipGuardado { archivo, segundos, juego } => {
+                    codigo::Evento::ClipGuardado { archivo, segundos, juego }
+                }
+            });
+        });
+    });
+}
+
+/// Empezó un stream. A las extensiones solo les llega el tipo de consola, su apodo y el juego:
+/// nada más del pedido (ni la dirección, ni la MAC, ni las claves).
+pub(crate) fn sesion_iniciada(s: &chiaki_settings::Settings, request: Option<&ConnectRequest>) {
+    let ps = |r: &ConnectRequest| if r.ps5 { codigo::Consola::Ps5 } else { codigo::Consola::Ps4 };
+    let (consola, nombre) = match request {
+        None => (codigo::Consola::Otra, String::new()),
+        Some(r) => match &r.host_id {
+            HostId::Xbox { nombre, .. } => (codigo::Consola::Xbox, nombre.clone()),
+            HostId::Registered { mac } => (
+                ps(r),
+                s.registered_host(HostMac::new(*mac))
+                    .map(|h| h.server_nickname.clone())
+                    .unwrap_or_default(),
+            ),
+            _ => (ps(r), String::new()),
+        },
+    };
+    codigo::sesion_iniciada(codigo::Sesion { consola, nombre, juego: chiaki_plus::clips::juego() });
+}
+
+/// Terminó el stream.
+pub(crate) fn sesion_terminada() {
+    codigo::sesion_terminada();
+}
+
+/// Una consola de la red cambió de estado (`None`: ya no responde). Desde el hilo del
+/// descubrimiento.
+pub(crate) fn consola_cambio(host: &DiscoveryHost, estado: Option<DiscoveryHostState>) {
+    codigo::enviar(codigo::Evento::Consola {
+        consola: if host.is_ps5() { codigo::Consola::Ps5 } else { codigo::Consola::Ps4 },
+        nombre: host.host_name.clone().unwrap_or_default(),
+        estado: match estado {
+            Some(DiscoveryHostState::Ready) => codigo::EstadoConsola::Encendida,
+            Some(DiscoveryHostState::Standby) => codigo::EstadoConsola::Reposo,
+            Some(DiscoveryHostState::Unknown) => codigo::EstadoConsola::Desconocido,
+            None => codigo::EstadoConsola::Apagada,
+        },
+    });
+}
+
+/// 1×/cuadro: los avisos de las extensiones con código y las que se detuvieron. Si no hubo nada
+/// nuevo, no hace nada.
+pub(crate) fn revisar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    let cambios = codigo::cambios();
+    if VISTO.with(|v| v.replace(cambios)) == cambios {
+        return;
+    }
+    let cargadas = chiaki_extensiones::cargadas();
+    let nombre = |id: &str, de_entrada: &str| {
+        cargadas
+            .buscar(id)
+            .map_or_else(|| de_entrada.to_owned(), |e| e.nombre(idioma()).to_owned())
+    };
+    let mut detenida = false;
+    for a in codigo::tomar_avisos() {
+        match a {
+            codigo::Aviso::DeExtension(a) => shell.push_toast(
+                ToastData::new(
+                    ToastKind::Info,
+                    t!("extensiones.aviso_de", name = nombre(&a.id, &a.nombre), title = a.titulo),
+                )
+                .message(a.texto)
+                .timeout(Duration::from_secs(8)),
+                cx,
+            ),
+            codigo::Aviso::Detenida(d) => {
+                detenida = true;
+                shell.push_toast(
+                    ToastData::new(
+                        ToastKind::Warn,
+                        t!("extensiones.detenida", name = nombre(&d.id, &d.nombre)),
+                    )
+                    .message(format!(
+                        "{} {}",
+                        motivo_codigo(&d.motivo),
+                        t!("extensiones.detenida_desc")
+                    ))
+                    .timeout(Duration::from_secs(12)),
+                    cx,
+                );
+            }
+        }
+    }
+    if detenida {
+        // Quedó desactivada: la lista de Ajustes › Extensiones lo muestra.
+        recargar(shell, cx);
+    } else {
+        cx.notify();
+    }
+}
+
+/// Por qué una extensión con código no corre, traducido.
+pub(crate) fn motivo_codigo(m: &codigo::Motivo) -> String {
+    match m {
+        codigo::Motivo::Modificada => t!("extensiones.motivo_modificada").to_owned(),
+        codigo::Motivo::Invalida(_) => t!("extensiones.motivo_invalida").to_owned(),
+        codigo::Motivo::Lenta => t!("extensiones.motivo_lenta").to_owned(),
+        codigo::Motivo::Fallo(_) => t!("extensiones.motivo_fallo").to_owned(),
+        codigo::Motivo::SinMotor => t!("extensiones.motivo_sin_motor").to_owned(),
+    }
+}
+
+/// Los valores de los ajustes de `e` (los guardados o los de entrada).
+pub(crate) fn valores_de(e: &Instalada) -> BTreeMap<String, String> {
+    let Some(m) = e.manifiesto.as_ref() else {
+        return BTreeMap::new();
+    };
+    VALORES.with(|v| {
+        v.borrow_mut()
+            .entry(e.id.clone())
+            .or_insert_with(|| chiaki_extensiones::ajustes::valores(&e.id, m))
+            .clone()
+    })
+}
+
+/// El usuario cambió el ajuste `clave` de `id`: se guarda y, si la extensión corre, se le avisa.
+/// Un valor que no vale (un texto demasiado largo) no se guarda.
+pub(crate) fn cambiar_ajuste(
+    shell: &mut AppShell,
+    id: &str,
+    clave: &str,
+    valor: &str,
+    cx: &mut Context<AppShell>,
+) {
+    let cargadas = chiaki_extensiones::cargadas();
+    let Some(m) = cargadas.buscar(id).and_then(|e| e.manifiesto.as_ref()) else {
+        return;
+    };
+    match chiaki_extensiones::ajustes::guardar(id, m, clave, valor) {
+        Ok(Some(v)) => {
+            VALORES.with(|c| {
+                c.borrow_mut()
+                    .entry(id.to_owned())
+                    .or_insert_with(|| chiaki_extensiones::ajustes::valores(id, m))
+                    .insert(clave.to_owned(), v.clone());
+            });
+            codigo::cambiar_ajuste(id, clave, &v);
+            cx.notify();
+        }
+        Ok(None) => {}
+        Err(e) => {
+            tracing::warn!("extensions: could not save an option of {id}: {e}");
+            shell.push_toast(
+                ToastData::new(ToastKind::Danger, t!("extensiones.ajuste_no_guardado"))
+                    .message(e.to_string()),
+                cx,
+            );
+        }
+    }
 }
 
 /// Después de instalar, quitar, activar o desactivar: vuelve a leerlas, rehace las listas de
@@ -85,12 +279,12 @@ pub fn elegir_paquete(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
             .background_executor()
             .spawn(async move {
                 let p = chiaki_extensiones::analizar(&ruta)?;
-                chiaki_extensiones::instalar::comprobar(&p)?;
-                Ok::<Paquete, Problema>(p)
+                let plan = chiaki_extensiones::instalar::comprobar(&p)?;
+                Ok::<(Paquete, Plan), Problema>((p, plan))
             })
             .await;
         let _ = this.update(cx, |shell, cx| match resultado {
-            Ok(p) => confirmar(shell, p, cx),
+            Ok((p, plan)) => confirmar(shell, p, plan, cx),
             Err(e) => {
                 tracing::warn!("extensions: package rejected: {e}");
                 avisar_problema(shell, t!("extensiones.no_se_puede"), &e, cx);
@@ -123,12 +317,14 @@ fn lista(nombres: Vec<String>) -> String {
     texto
 }
 
-/// Lo que trae el paquete, para el diálogo (con los nombres en el idioma de la app).
-pub(crate) fn lo_que_trae(p: &Paquete) -> Vec<String> {
+/// Lo que trae el paquete, para el diálogo (con los nombres en el idioma de la app). Lo de
+/// `nuevas` (lo que pide una actualización y no se había aceptado) va marcado.
+pub(crate) fn lo_que_trae(p: &Paquete, nuevas: &[Capacidad]) -> Vec<String> {
     let idioma = idioma();
     let m = &p.manifiesto;
     let mut items = Vec::new();
     for c in &m.capacidades {
+        let antes = items.len();
         match c {
             Capacidad::Temas if !p.temas.is_empty() => {
                 let nombres = p
@@ -151,8 +347,35 @@ pub(crate) fn lo_que_trae(p: &Paquete) -> Vec<String> {
                     .collect();
                 items.push(t!("extensiones.cap_fondos", list = lista(nombres)));
             }
+            Capacidad::EventosSesion => {
+                items.push(t!("extensiones.cap_eventos_sesion").to_owned())
+            }
+            Capacidad::EventosConsola => {
+                items.push(t!("extensiones.cap_eventos_consola").to_owned())
+            }
+            Capacidad::EventosGrabacion => {
+                items.push(t!("extensiones.cap_eventos_grabacion").to_owned())
+            }
+            Capacidad::Notificar => items.push(t!("extensiones.cap_notificar").to_owned()),
+            Capacidad::Almacen => items.push(t!(
+                "extensiones.cap_almacen",
+                n = codigo::almacen::MAX_TOTAL >> 20
+            )),
+            Capacidad::Ajustes if !m.ajustes.is_empty() => {
+                let nombres = m
+                    .ajustes
+                    .iter()
+                    .map(|a| p.textos.ajuste(&a.clave, idioma).unwrap_or(&a.nombre).to_owned())
+                    .collect();
+                items.push(t!("extensiones.cap_ajustes", list = lista(nombres)));
+            }
             // Pide la capacidad, pero no trae nada de eso.
             _ => {}
+        }
+        if nuevas.contains(c) {
+            for i in &mut items[antes..] {
+                *i = t!("extensiones.nueva", item = i);
+            }
         }
     }
     if !p.textos.idiomas.is_empty() {
@@ -168,43 +391,74 @@ pub(crate) fn lo_que_trae(p: &Paquete) -> Vec<String> {
             .collect();
         items.push(t!("extensiones.cap_idiomas", list = lista(nombres)));
     }
-    items.push(t!("extensiones.sin_codigo").to_owned());
+    items.push(if p.codigo.is_some() {
+        t!("extensiones.con_codigo").to_owned()
+    } else {
+        t!("extensiones.sin_codigo").to_owned()
+    });
     items
 }
 
-/// El diálogo de capacidades: qué es, qué trae y el aviso de que no está verificada.
-pub(crate) fn confirmar(shell: &mut AppShell, p: Paquete, cx: &mut Context<AppShell>) {
+/// El diálogo de capacidades: qué es, qué trae y el aviso de que no está verificada. Si es una
+/// actualización: de qué versión a cuál, lo nuevo que pide marcado y un aviso si cambió el autor.
+pub(crate) fn confirmar(shell: &mut AppShell, p: Paquete, plan: Plan, cx: &mut Context<AppShell>) {
     let idioma = idioma();
     let m = &p.manifiesto;
     let nombre = p.textos.nombre(idioma).unwrap_or(&m.nombre).to_owned();
-    let mut cuerpo = t!(
-        "extensiones.instalar_cuerpo",
-        version = m.version,
-        author = m.autor,
-        license = m.licencia
-    );
+    let (titulo, mut cuerpo, boton, nuevas, aviso) = match &plan {
+        Plan::Nueva => (
+            t!("extensiones.instalar_titulo", name = nombre),
+            t!(
+                "extensiones.instalar_cuerpo",
+                version = m.version,
+                author = m.autor,
+                license = m.licencia
+            ),
+            t!("extensiones.instalar_boton"),
+            Vec::new(),
+            t!("extensiones.sin_verificar").to_owned(),
+        ),
+        Plan::Actualizar { version, nuevas, autor } => (
+            t!("extensiones.actualizar_titulo", name = nombre),
+            t!(
+                "extensiones.actualizar_cuerpo",
+                old = version,
+                version = m.version,
+                author = m.autor,
+                license = m.licencia
+            ),
+            t!("extensiones.actualizar_boton"),
+            nuevas.clone(),
+            if *autor != m.autor {
+                format!(
+                    "{}\n\n{}",
+                    t!("extensiones.otro_autor", old = autor, author = m.autor),
+                    t!("extensiones.sin_verificar")
+                )
+            } else {
+                t!("extensiones.sin_verificar").to_owned()
+            },
+        ),
+    };
     let descripcion = p.textos.descripcion(idioma).unwrap_or(&m.descripcion);
     if !descripcion.is_empty() {
         cuerpo = format!("{descripcion}\n\n{cuerpo}");
     }
-    let items = lo_que_trae(&p);
+    let items = lo_que_trae(&p, &nuevas);
+    let actualizar = matches!(plan, Plan::Actualizar { .. });
     let weak = cx.entity().downgrade();
     let paquete = Rc::new(RefCell::new(Some(p)));
-    let dialogo = Dialog::new(
-        "extension-instalar",
-        t!("extensiones.instalar_titulo", name = nombre),
-        cuerpo,
-    )
+    let dialogo = Dialog::new("extension-instalar", titulo, cuerpo)
     .items(items)
-    .aviso(t!("extensiones.sin_verificar"))
+    .aviso(aviso)
     .button(DialogButton::new(t!("common.cancel"), ButtonVariant::Ghost))
     .button(
-        DialogButton::new(t!("extensiones.instalar_boton"), ButtonVariant::Primary).action(
+        DialogButton::new(boton, ButtonVariant::Primary).action(
             move |_, cx| {
                 let Some(p) = paquete.borrow_mut().take() else {
                     return;
                 };
-                let _ = weak.update(cx, |shell, cx| instalar(shell, p, cx));
+                let _ = weak.update(cx, |shell, cx| instalar(shell, p, actualizar, cx));
             },
         ),
     );
@@ -213,12 +467,26 @@ pub(crate) fn confirmar(shell: &mut AppShell, p: Paquete, cx: &mut Context<AppSh
 
 /// Instala el paquete ya aceptado (escribe los bytes que se comprobaron, no vuelve a leer el
 /// archivo).
-fn instalar(_shell: &mut AppShell, p: Paquete, cx: &mut Context<AppShell>) {
+fn instalar(_shell: &mut AppShell, p: Paquete, actualizar: bool, cx: &mut Context<AppShell>) {
     let nombre = p
         .textos
         .nombre(idioma())
         .unwrap_or(&p.manifiesto.nombre)
         .to_owned();
+    let (titulo, desc) = match (actualizar, p.codigo.is_some()) {
+        (true, _) => (
+            t!("extensiones.actualizada", name = nombre),
+            t!("extensiones.actualizada_desc"),
+        ),
+        (false, true) => (
+            t!("extensiones.instalada", name = nombre),
+            t!("extensiones.instalada_desc_codigo"),
+        ),
+        (false, false) => (
+            t!("extensiones.instalada", name = nombre),
+            t!("extensiones.instalada_desc"),
+        ),
+    };
     cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
         let resultado = cx
             .background_executor()
@@ -229,14 +497,7 @@ fn instalar(_shell: &mut AppShell, p: Paquete, cx: &mut Context<AppShell>) {
         let _ = this.update(cx, |shell, cx| match resultado {
             Ok(_) => {
                 recargar(shell, cx);
-                shell.push_toast(
-                    ToastData::new(
-                        ToastKind::Success,
-                        t!("extensiones.instalada", name = nombre),
-                    )
-                    .message(t!("extensiones.instalada_desc")),
-                    cx,
-                );
+                shell.push_toast(ToastData::new(ToastKind::Success, titulo).message(desc), cx);
             }
             Err(e) => avisar_problema(shell, t!("extensiones.no_se_instalo"), &e, cx),
         });
@@ -329,6 +590,26 @@ fn manifiesto(e: &ErrorManifiesto) -> String {
             "extensiones.m_muchos_fondos",
             n = chiaki_extensiones::manifiesto::MAX_FONDOS
         ),
+        ErrorManifiesto::SinCodigo(c) => t!("extensiones.m_sin_codigo", name = c.id()),
+        ErrorManifiesto::AjusteRepetido(k) => t!("extensiones.m_ajuste_repetido", key = k),
+        ErrorManifiesto::DemasiadosAjustes => t!(
+            "extensiones.m_muchos_ajustes",
+            n = chiaki_extensiones::manifiesto::MAX_AJUSTES
+        ),
+    }
+}
+
+/// Por qué el código no vale, traducido.
+fn codigo_invalido(e: &ErrorCodigo) -> String {
+    match e {
+        ErrorCodigo::NoEsComponente => t!("extensiones.c_no_componente").to_owned(),
+        ErrorCodigo::Invalido(_) => t!("extensiones.c_invalido").to_owned(),
+        ErrorCodigo::ImportaDesconocido(n) => t!("extensiones.c_importa", name = n),
+        ErrorCodigo::MundoDistinto(w) => t!("extensiones.c_mundo", world = w),
+        ErrorCodigo::FaltaExport(n) => t!("extensiones.c_falta_export", name = n),
+        ErrorCodigo::SinCapacidad { interfaz, capacidad } => {
+            t!("extensiones.c_sin_capacidad", name = interfaz, cap = capacidad.id())
+        }
     }
 }
 
@@ -343,7 +624,7 @@ pub fn incompatible(i: &Incompatible) -> String {
             version = chiaki_extensiones::manifiesto::VERSION_APP
         ),
         Incompatible::Capacidad(c) => t!("extensiones.i_capacidad", name = c),
-        Incompatible::Codigo => t!("extensiones.i_codigo").to_owned(),
+        Incompatible::Mundo(w) => t!("extensiones.i_mundo", world = w),
     }
 }
 
@@ -393,6 +674,18 @@ pub fn motivo(p: &Problema) -> String {
             n = chiaki_extensiones::textos::MAX_IDIOMAS
         ),
         Problema::SinDeclarar(_) => t!("extensiones.p_sin_declarar", file = marca::MANIFIESTO),
+        Problema::FaltaCodigo => {
+            t!("extensiones.p_falta_codigo", file = chiaki_extensiones::codigo::ARCHIVO)
+        }
+        Problema::CodigoSinMundo => {
+            t!("extensiones.p_codigo_sin_mundo", file = chiaki_extensiones::codigo::ARCHIVO)
+        }
+        Problema::Codigo(e) => {
+            format!("{}: {}", chiaki_extensiones::codigo::ARCHIVO, codigo_invalido(e))
+        }
+        Problema::VersionNoNueva { instalada, nueva } => {
+            t!("extensiones.p_version_no_nueva", version = nueva, old = instalada)
+        }
         Problema::YaInstalada(id) => t!("extensiones.p_ya", id = id),
         Problema::DemasiadasInstaladas => t!(
             "extensiones.p_demasiadas",
@@ -435,16 +728,31 @@ mod tests {
             Problema::Manifiesto(ErrorManifiesto::FondoRepetido("x".into())),
             Problema::Manifiesto(ErrorManifiesto::DemasiadosFondos),
             Problema::Manifiesto(ErrorManifiesto::Toml { linea: Some(2), detalle: "x".into() }),
+            Problema::Manifiesto(ErrorManifiesto::SinCodigo(Capacidad::Notificar)),
+            Problema::Manifiesto(ErrorManifiesto::AjusteRepetido("x".into())),
+            Problema::Manifiesto(ErrorManifiesto::DemasiadosAjustes),
             Problema::Incompatible(Incompatible::FormatoNuevo(2)),
             Problema::Incompatible(Incompatible::VersionApp(">=9".into())),
             Problema::Incompatible(Incompatible::Capacidad("red".into())),
-            Problema::Incompatible(Incompatible::Codigo),
+            Problema::Incompatible(Incompatible::Mundo("otro:mundo@9.0.0".into())),
             Problema::TemaRepetido("x".into()),
             Problema::DemasiadosTemas,
             Problema::FondoDeTema { archivo: "temas/a.toml".into(), problema: Fondo::Tipo },
             Problema::Fondo { id: "x".into(), problema: Fondo::Medidas },
             Problema::DemasiadosIdiomas,
             Problema::SinDeclarar(Capacidad::Temas),
+            Problema::FaltaCodigo,
+            Problema::CodigoSinMundo,
+            Problema::Codigo(ErrorCodigo::NoEsComponente),
+            Problema::Codigo(ErrorCodigo::Invalido("x".into())),
+            Problema::Codigo(ErrorCodigo::ImportaDesconocido("wasi:cli/environment@0.2.0".into())),
+            Problema::Codigo(ErrorCodigo::MundoDistinto("0.2.0".into())),
+            Problema::Codigo(ErrorCodigo::FaltaExport("iniciar")),
+            Problema::Codigo(ErrorCodigo::SinCapacidad {
+                interfaz: "avisos",
+                capacidad: Capacidad::Notificar,
+            }),
+            Problema::VersionNoNueva { instalada: "1.0.0".into(), nueva: "1.0.0".into() },
             Problema::YaInstalada("x".into()),
             Problema::DemasiadasInstaladas,
             Problema::Escribir(io()),
@@ -456,6 +764,16 @@ mod tests {
             let texto = motivo(p);
             assert!(!texto.contains("extensiones."), "{p:?}: {texto}");
             assert!(!texto.contains('{'), "{p:?}: {texto}");
+        }
+        for m in [
+            codigo::Motivo::Modificada,
+            codigo::Motivo::Invalida("x".into()),
+            codigo::Motivo::Lenta,
+            codigo::Motivo::Fallo("x".into()),
+            codigo::Motivo::SinMotor,
+        ] {
+            let texto = motivo_codigo(&m);
+            assert!(!texto.contains("extensiones."), "{m:?}: {texto}");
         }
     }
 }

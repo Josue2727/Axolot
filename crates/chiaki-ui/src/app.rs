@@ -440,6 +440,8 @@ impl AppShell {
         for toast in crate::plus::toasts() {
             self.push_toast(toast, cx);
         }
+        // Extra: los avisos de las extensiones con código y las que se detuvieron.
+        crate::extensiones::revisar(self, cx);
         let events = self.backend.poll_events();
         if events.is_empty() {
             return;

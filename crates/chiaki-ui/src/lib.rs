@@ -169,6 +169,7 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
             let backend = backend_for_quit.clone();
             async move {
                 crate::plus::al_salir();
+                crate::extensiones::al_salir();
                 backend.shutdown();
             }
         })
@@ -244,6 +245,7 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
                     // Kein Stream: Schließen = App-Ende; bounded Teardown zuerst.
                     // Extras: parar la grabación de OBS que abrimos (si no, sigue grabando).
                     crate::plus::al_salir();
+                    crate::extensiones::al_salir();
                     backend_for_close.shutdown_bounded(Duration::from_secs(4));
                     true
                 });

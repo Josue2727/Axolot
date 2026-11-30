@@ -222,6 +222,8 @@ pub fn al_conectar(backend: &Backend, request: Option<&ConnectRequest>) {
     if let Some(req) = request {
         chiaki_plus::clips::poner_consola(if req.ps5 { "PS5" } else { "PS4" });
     }
+    // Extra: las extensiones con código se enteran (sin nada secreto del pedido).
+    crate::extensiones::sesion_iniciada(&s, request);
     *REACCIONES.lock().unwrap_or_else(|e| e.into_inner()) = grabacion::reacciones_de(&s, g);
     if !s.plus_discord() {
         return;
@@ -343,6 +345,7 @@ pub fn al_terminar() {
         return;
     }
     REACCIONES.lock().unwrap_or_else(|e| e.into_inner()).take();
+    crate::extensiones::sesion_terminada();
     if let Some(g) = GRABACION.get() {
         g.sesion_terminada();
     }
