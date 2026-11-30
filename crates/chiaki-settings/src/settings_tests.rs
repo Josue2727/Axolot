@@ -369,7 +369,9 @@ fn nv_vsr_quality_and_stick_deadzone_default_and_clamp() {
     s.set_nv_vsr_quality(9);
     assert_eq!(s.nv_vsr_quality(), 3, "auf den SDK-Bereich geklemmt");
     s.set_stick_deadzone(80);
-    assert_eq!(s.stick_deadzone(), 50);
+    assert_eq!(s.stick_deadzone(), 80);
+    s.set_stick_deadzone(150);
+    assert_eq!(s.stick_deadzone(), 100);
     s.set_stick_deadzone(-5);
     assert_eq!(s.stick_deadzone(), 0);
 

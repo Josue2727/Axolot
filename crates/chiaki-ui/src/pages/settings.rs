@@ -766,6 +766,35 @@ pub(crate) fn slider_row(
     )
 }
 
+/// Extra: como [`slider_row`], pero con un recuadro para escribir el número (con `unidad`
+/// detrás) en lugar del texto del valor.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn slider_row_campo(
+    id: &'static str,
+    label: &str,
+    subtitle: Option<&str>,
+    tags: &str,
+    visible: bool,
+    value: f64,
+    (min, max, step): (f64, f64, f64),
+    unidad: &str,
+    on_change: impl Fn(f64, &mut chiaki_settings::settings::Settings) + 'static,
+) -> SRow {
+    row(
+        label,
+        subtitle,
+        tags,
+        visible,
+        Slider::new(id, value, min, max)
+            .step(step)
+            .campo(unidad.to_owned())
+            .on_change(move |v: f64, _w: &mut Window, cx: &mut App| {
+                commit_setting(cx, |s| on_change(v, s));
+            })
+            .into_any_element(),
+    )
+}
+
 /// Text-Row (kontrolliertes TextField; schreibt bei jeder Änderung).
 pub(crate) fn text_row(
     id: &'static str,

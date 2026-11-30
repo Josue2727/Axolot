@@ -46,7 +46,7 @@ the ring marks the dead zone. **Test vibration** rumbles the selected controller
 
 ## Sticks
 
-- **Dead zone**: what is ignored around the center (0–50 %). Unless you change it, the general
+- **Dead zone**: what is ignored around the center (0–100 %). Unless you change it, the general
   one from Settings › Controls is used.
 - **Range**: below 100 % the maximum comes sooner; above, it is softer (50–150 %).
 - **Invert up and down**.

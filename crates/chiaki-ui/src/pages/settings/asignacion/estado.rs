@@ -1058,7 +1058,7 @@ mod tests {
         p.zona_general = 10;
         p.cambiar_zona(Palanca::Izq, true);
         assert_eq!(p.mapa.mando().unwrap().zona_muerta, [Some(11), None]);
-        for _ in 0..80 {
+        for _ in 0..120 {
             p.cambiar_zona(Palanca::Izq, true);
         }
         assert_eq!(p.mapa.mando().unwrap().zona_muerta[0], Some(a::ZONA_MAX));
