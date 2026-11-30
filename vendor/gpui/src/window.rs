@@ -1107,7 +1107,9 @@ impl Window {
 
                         SystemWindowTabController::update_last_active(cx, window.handle.id);
                     })
-                    .log_err();
+                    // Axolot: al cerrar, Windows avisa «ya no está activa» cuando la ventana ya
+                    // salió de la app; escribía «window not found» en el log en cada cierre.
+                    .ok();
             }
         }));
         platform_window.on_hover_status_change(Box::new({
@@ -1118,7 +1120,8 @@ impl Window {
                         window.hovered.set(active);
                         window.refresh();
                     })
-                    .log_err();
+                    // Axolot: igual que arriba (el mouse «sale» de una ventana ya cerrada).
+                    .ok();
             }
         }));
         platform_window.on_input({
