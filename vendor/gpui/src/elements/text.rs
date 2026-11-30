@@ -46,10 +46,10 @@ impl Element for &'static str {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         text_layout: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        text_layout.prepaint(bounds, self)
+        text_layout.prepaint(bounds, self, window)
     }
 
     fn paint(
@@ -112,10 +112,10 @@ impl Element for SharedString {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         text_layout: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        text_layout.prepaint(bounds, self.as_ref())
+        text_layout.prepaint(bounds, self.as_ref(), window)
     }
 
     fn paint(
@@ -279,10 +279,10 @@ impl Element for StyledText {
         _inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         _: &mut Self::RequestLayoutState,
-        _window: &mut Window,
+        window: &mut Window,
         _cx: &mut App,
     ) {
-        self.layout.prepaint(bounds, &self.text)
+        self.layout.prepaint(bounds, &self.text, window)
     }
 
     fn paint(
@@ -433,13 +433,17 @@ impl TextLayout {
         })
     }
 
-    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str) {
+    fn prepaint(&self, bounds: Bounds<Pixels>, text: &str, window: &Window) {
         let mut element_state = self.0.borrow_mut();
         let element_state = element_state
             .as_mut()
             .with_context(|| format!("measurement has not been performed on {text}"))
             .unwrap();
         element_state.bounds = Some(bounds);
+        #[cfg(any(test, feature = "test-support"))]
+        aplastados::revisar(text, bounds, element_state.line_height, window.content_mask().bounds);
+        #[cfg(not(any(test, feature = "test-support")))]
+        let _ = window;
     }
 
     fn paint(&self, text: &str, window: &mut Window, cx: &mut App) {
@@ -910,5 +914,49 @@ impl IntoElement for InteractiveText {
 
     fn into_element(self) -> Self::Element {
         self
+    }
+}
+
+/// Axolot: detector de textos aplastados, solo para las pruebas (`test-support`). Es el error
+/// de Ajustes › Cuentas del 2026-11-30: una columna de 0 px de ancho y el texto pintado letra
+/// por letra, uno debajo de otro. Se mira con el tamaño final (al pintar), no al medir: al
+/// medir, el layout prueba anchos chicos a propósito.
+#[cfg(any(test, feature = "test-support"))]
+pub mod aplastados {
+    use crate::{Bounds, Pixels};
+    use std::cell::RefCell;
+
+    thread_local! {
+        static LISTA: RefCell<Vec<(String, Bounds<Pixels>)>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Un texto de 6 letras o más que quedó más angosto que 3 renglones y más alto que 3,5.
+    /// No cuentan los que un contenedor recorta a nada (`mascara` sin área: textos ocultos a
+    /// propósito, como los de los lectores de pantalla) ni los que quedan fuera de la ventana
+    /// a lo ancho; los de más abajo del borde visible (dentro de un scroll) sí.
+    pub(crate) fn revisar(
+        text: &str,
+        bounds: Bounds<Pixels>,
+        line_height: Pixels,
+        mascara: Bounds<Pixels>,
+    ) {
+        let letras = text.chars().filter(|c| !c.is_whitespace()).count();
+        let x = bounds.origin.x;
+        if letras >= 6
+            && mascara.size.width > Pixels::ZERO
+            && mascara.size.height > Pixels::ZERO
+            && x >= mascara.left()
+            && x < mascara.right()
+            && bounds.size.width < line_height * 3.0
+            && bounds.size.height > line_height * 3.5
+        {
+            LISTA.with(|l| l.borrow_mut().push((text.to_owned(), bounds)));
+        }
+    }
+
+    /// Los textos aplastados que se pintaron en este hilo desde la última llamada (y vacía la
+    /// lista). Cada prueba de gpui corre en su hilo.
+    pub fn tomar() -> Vec<(String, Bounds<Pixels>)> {
+        LISTA.with(|l| std::mem::take(&mut *l.borrow_mut()))
     }
 }
