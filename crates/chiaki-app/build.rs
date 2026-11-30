@@ -33,5 +33,11 @@ fn main() {
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../crates/chiaki-ui/assets/logo.ico");
     res.set_manifest(MANIFIESTO);
+    // Extra: el nombre con el que el exe se presenta a Windows (aviso del firewall,
+    // Administrador de tareas, «Abrir con»). Sin esto, cargo pone el del paquete: «chiaki-app».
+    res.set("FileDescription", "Axolot");
+    res.set("ProductName", "Axolot");
+    res.set("InternalName", "axolot");
+    res.set("OriginalFilename", "axolot.exe");
     res.compile().expect("winresource: embedding logo.ico");
 }
