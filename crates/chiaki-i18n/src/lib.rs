@@ -23,6 +23,10 @@
 //! toda clave escrita
 //! como `t!("…")` en el workspace exista en `en`.
 //!
+//! Extra: `locales-borrador/<código>/` tiene los idiomas traducidos con IA y sin revisión nativa
+//! ([`Idioma::borrador`]). Se cargan igual que los otros; las pruebas les piden casi todas las
+//! claves y los mismos marcadores. Cuando alguien nativo revisa uno, pasa a `locales/`.
+//!
 //! Como el idioma cambia en vivo, ningún texto traducible se guarda en un `const`/`static`:
 //! se pide con `t!` al pintar.
 //!
@@ -44,19 +48,70 @@ pub const BASE: &str = "en";
 /// pueden ir a medias: lo que falte sale en inglés.
 pub const COMPLETOS: [&str; 6] = ["es-419", "de", "fr", "ja", "pt-BR", "zh-CN"];
 
+/// Extra: parte de las claves de `en` que como mínimo tiene cada borrador (`locales-borrador/`).
+/// Deja margen para que una función nueva llegue antes en inglés y en los [`COMPLETOS`].
+pub const COBERTURA_MINIMA_BORRADOR: f64 = 0.98;
+
+/// Extra: idiomas que se escriben de derecha a izquierda (subetiqueta principal BCP 47).
+const DE_DERECHA_A_IZQUIERDA: [&str; 10] =
+    ["ar", "fa", "ur", "he", "ps", "sd", "ug", "yi", "dv", "ckb"];
+
+/// Extra: marca de derecha a izquierda (RLM, U+200F). No se ve; fija la dirección del párrafo.
+pub const RLM: char = '\u{200F}';
+
 /// Un idioma disponible. Sus textos se leen la primera vez que se piden: al abrir Axolot solo
-/// se lee el idioma en uso (y el inglés si a ese le faltara algo), no los siete.
+/// se lee el idioma en uso (y el inglés si a ese le faltara algo), no todos.
 #[derive(Debug)]
 pub struct Idioma {
     /// Código BCP 47 (nombre del archivo).
     pub id: &'static str,
     /// Nombre en su propio idioma (`[language] name`).
     pub nombre: String,
+    /// Extra: traducción automática sin revisión nativa (`locales-borrador/`).
+    pub borrador: bool,
     partes: &'static [(&'static str, &'static str)],
     textos: OnceLock<HashMap<String, String>>,
 }
 
+/// Extra: ¿se escribe `codigo` de derecha a izquierda? (`ar`, `fa-IR`, `ur_PK`…)
+pub fn es_rtl(codigo: &str) -> bool {
+    let lengua = codigo.trim().split(['-', '_']).next().unwrap_or("");
+    DE_DERECHA_A_IZQUIERDA
+        .iter()
+        .any(|l| l.eq_ignore_ascii_case(lengua))
+}
+
+/// Extra: en un idioma de derecha a izquierda, una línea con letras de ese alfabeto que empieza
+/// con una latina o un `{marcador}` («{name} متصل», «Axolot موجود…») se leería de izquierda a
+/// derecha, porque la dirección de un párrafo la decide su primera letra (UAX #9, reglas P2 y
+/// P3; gpui hace lo mismo). Con una [`RLM`] delante se lee como el resto del idioma. `None` si no
+/// hace falta.
+fn con_direccion_rtl(texto: &str) -> Option<String> {
+    use unicode_bidi::{bidi_class, get_base_direction, BidiClass, Direction};
+    let mut cambiado = false;
+    let lineas: Vec<String> = texto
+        .split('\n')
+        .map(|linea| {
+            let rtl = linea
+                .chars()
+                .any(|c| matches!(bidi_class(c), BidiClass::R | BidiClass::AL));
+            if rtl && get_base_direction(linea) == Direction::Ltr {
+                cambiado = true;
+                format!("{RLM}{linea}")
+            } else {
+                linea.to_owned()
+            }
+        })
+        .collect();
+    cambiado.then(|| lineas.join("\n"))
+}
+
 impl Idioma {
+    /// Extra: ¿se escribe de derecha a izquierda? (árabe, persa, urdu…)
+    pub fn rtl(&self) -> bool {
+        es_rtl(self.id)
+    }
+
     /// Los textos del idioma (se leen la primera vez). Un archivo roto no tumba la app: el
     /// idioma queda vacío y todo sale en inglés.
     fn textos(&self) -> &HashMap<String, String> {
@@ -121,6 +176,13 @@ fn cargar(id: &str, partes: &[(&str, &str)]) -> Result<HashMap<String, String>, 
             .map_err(|e| format!("locales/{id}/{archivo}: {e}"))?;
         let mut nuevos = HashMap::new();
         aplanar("", &tabla, &mut nuevos);
+        if es_rtl(id) {
+            for v in nuevos.values_mut() {
+                if let Some(con_rlm) = con_direccion_rtl(v) {
+                    *v = con_rlm;
+                }
+            }
+        }
         if let Some(k) = nuevos.keys().find(|k| textos.contains_key(*k)) {
             return Err(format!(
                 "locales/{id}/{archivo}: '{k}' is already defined in another file"
@@ -146,9 +208,10 @@ fn nombre_de(id: &str, partes: &[(&str, &str)]) -> String {
 static IDIOMAS: LazyLock<Vec<Idioma>> = LazyLock::new(|| {
     let mut v: Vec<Idioma> = ARCHIVOS
         .iter()
-        .map(|(id, partes)| Idioma {
+        .map(|(id, borrador, partes)| Idioma {
             id,
             nombre: nombre_de(id, partes),
+            borrador: *borrador,
             partes,
             textos: OnceLock::new(),
         })
@@ -177,15 +240,67 @@ fn base() -> &'static Idioma {
     &idiomas()[0]
 }
 
-/// Elige el idioma que mejor encaja con un código: exacto (`es-419`), luego otro del mismo
-/// idioma (`es-GT` → `es-419`) y si no, inglés.
+/// Extra: lo que el sistema puede pedir con otro nombre que el de la carpeta: la escritura del
+/// chino (`zh-Hant`, `zh-HK` → `zh-TW`; `zh-Hans`, `zh-SG`, `zh` → `zh-CN`) y códigos viejos o
+/// de ISO 639-3 del mismo idioma (`tl` → `fil`, `jw` → `jv`, `in` → `id`, `prs` → `fa`…).
+/// `Some("")`: ese idioma en esa escritura no está (el panyabí de Pakistán se escribe con el
+/// alfabeto árabe y el de aquí, en gurmukhi). `escritura` en minúsculas y `region` en mayúsculas.
+fn equivalente(lengua: &str, escritura: &str, region: &str) -> Option<&'static str> {
+    Some(match lengua {
+        "zh" | "cmn" => {
+            let tradicional = escritura == "hant"
+                || (escritura.is_empty() && matches!(region, "TW" | "HK" | "MO"));
+            if tradicional {
+                "zh-TW"
+            } else {
+                "zh-CN"
+            }
+        }
+        "pa" if escritura == "arab" || (escritura.is_empty() && region == "PK") => "",
+        "tl" => "fil",
+        "jw" => "jv",
+        "in" => "id",
+        "iw" => "he",
+        "pes" | "prs" => "fa",
+        "arb" => "ar",
+        "swh" => "sw",
+        _ => return None,
+    })
+}
+
+/// Elige el idioma que mejor encaja con un código: exacto (`es-419`), luego su equivalente
+/// (`zh-HK` → `zh-TW`, `tl` → `fil`), luego otro del mismo idioma (`es-GT` → `es-419`) y si no,
+/// inglés.
 pub fn mejor(codigo: &str) -> usize {
     let codigo = codigo.trim().replace('_', "-");
     let v = idiomas();
-    if let Some(i) = v.iter().position(|x| x.id.eq_ignore_ascii_case(&codigo)) {
+    let exacto = |c: &str| v.iter().position(|x| x.id.eq_ignore_ascii_case(c));
+    if let Some(i) = exacto(&codigo) {
         return i;
     }
-    let lengua = codigo.split('-').next().unwrap_or("");
+    let mut subetiquetas = codigo.split('-');
+    let mut lengua = subetiquetas.next().unwrap_or("").to_ascii_lowercase();
+    let (mut escritura, mut region) = (String::new(), String::new());
+    for s in subetiquetas {
+        let letras = s.chars().all(|c| c.is_ascii_alphabetic());
+        if s.len() == 4 && letras && escritura.is_empty() && region.is_empty() {
+            escritura = s.to_ascii_lowercase();
+        } else if region.is_empty()
+            && ((s.len() == 2 && letras) || (s.len() == 3 && s.chars().all(|c| c.is_ascii_digit())))
+        {
+            region = s.to_ascii_uppercase();
+        }
+    }
+    if let Some(otro) = equivalente(&lengua, &escritura, &region) {
+        if otro.is_empty() {
+            return 0;
+        }
+        if let Some(i) = exacto(otro) {
+            return i;
+        }
+        lengua = otro.split('-').next().unwrap_or("").to_owned();
+    }
+    let lengua = lengua.as_str();
     v.iter()
         .position(|x| {
             !lengua.is_empty()
@@ -556,8 +671,109 @@ mod tests {
         assert_eq!(id("fr-CA"), "fr");
         assert_eq!(id("pt-PT"), "pt-BR");
         assert_eq!(id("zh-Hans-CN"), "zh-CN");
-        assert_eq!(id("ko-KR"), "en");
+        assert_eq!(id("ko-KR"), "ko");
+        assert_eq!(id("pl-PL"), "en");
         assert_eq!(id(""), "en");
+    }
+
+    /// Extra: lo que piden Windows y Linux para los idiomas nuevos, con su escritura y sus
+    /// códigos viejos.
+    #[test]
+    fn idiomas_del_sistema_con_otro_nombre() {
+        let id = |c: &str| idiomas()[mejor(c)].id;
+        // Chino: la escritura manda; sin ella, la región.
+        assert_eq!(id("zh-TW"), "zh-TW");
+        assert_eq!(id("zh-Hant"), "zh-TW");
+        assert_eq!(id("zh-Hant-TW"), "zh-TW");
+        assert_eq!(id("zh-HK"), "zh-TW");
+        assert_eq!(id("zh_HK.UTF-8".split('.').next().unwrap()), "zh-TW");
+        assert_eq!(id("zh-MO"), "zh-TW");
+        assert_eq!(id("zh-Hans-HK"), "zh-CN");
+        assert_eq!(id("zh-SG"), "zh-CN");
+        assert_eq!(id("zh"), "zh-CN");
+        // Códigos viejos o de ISO 639-3.
+        assert_eq!(id("tl"), "fil");
+        assert_eq!(id("tl-PH"), "fil");
+        assert_eq!(id("fil-PH"), "fil");
+        assert_eq!(id("jw"), "jv");
+        assert_eq!(id("in-ID"), "id");
+        assert_eq!(id("prs-AF"), "fa");
+        // Con región o escritura: el idioma.
+        assert_eq!(id("ar-SA"), "ar");
+        assert_eq!(id("fa-IR"), "fa");
+        assert_eq!(id("ur-PK"), "ur");
+        assert_eq!(id("ha-Latn-NG"), "ha");
+        assert_eq!(id("sw-KE"), "sw");
+        assert_eq!(id("am-ET"), "am");
+        assert_eq!(id("ta-LK"), "ta");
+        assert_eq!(id("bn-BD"), "bn");
+        assert_eq!(id("pa-IN"), "pa");
+        assert_eq!(id("pa-Guru-IN"), "pa");
+        assert_eq!(id("ru-RU"), "ru");
+        assert_eq!(id("tr-TR"), "tr");
+        assert_eq!(id("vi-VN"), "vi");
+        assert_eq!(id("it-CH"), "it");
+        // El panyabí de Pakistán (alfabeto árabe) no es el de aquí (gurmukhi).
+        assert_eq!(id("pa-Arab-PK"), "en");
+        assert_eq!(id("pa-PK"), "en");
+        assert_eq!(id("pa_PK"), "en");
+    }
+
+    #[test]
+    fn derecha_a_izquierda() {
+        for c in ["ar", "fa", "ur", "fa-IR", "ar_EG"] {
+            assert!(es_rtl(c), "{c}");
+        }
+        for c in ["en", "es-419", "ja", "hi", "ta", "zh-TW", "am", ""] {
+            assert!(!es_rtl(c), "{c}");
+        }
+        let rtl: Vec<&str> = idiomas().iter().filter(|i| i.rtl()).map(|i| i.id).collect();
+        assert_eq!(rtl, ["ar", "fa", "ur"]);
+        // Empieza con algo latino o un marcador: RLM delante. En árabe desde el principio, o
+        // sin letras árabes: igual.
+        let rlm = |s: &str| format!("{RLM}{s}");
+        assert_eq!(con_direccion_rtl("{name} متصل"), Some(rlm("{name} متصل")));
+        assert_eq!(con_direccion_rtl("Axolot موجود"), Some(rlm("Axolot موجود")));
+        assert_eq!(con_direccion_rtl("3 ثوانٍ"), None);
+        assert_eq!(con_direccion_rtl("متصل بـ PS5"), None);
+        assert_eq!(con_direccion_rtl("Steam"), None);
+        assert_eq!(con_direccion_rtl("{n} fps"), None);
+        assert_eq!(con_direccion_rtl(&rlm("F7 للإيقاف")), None);
+        // Cada línea por su cuenta.
+        assert_eq!(
+            con_direccion_rtl("وحدة التحكم\nSelect + RB أو Tab"),
+            Some(format!("وحدة التحكم\n{RLM}Select + RB أو Tab"))
+        );
+        // Así quedan al cargarlos: ninguna línea árabe empieza de izquierda a derecha.
+        for i in idiomas().iter().filter(|i| i.rtl()) {
+            for k in i.claves() {
+                assert_eq!(con_direccion_rtl(i.texto(k).unwrap()), None, "{}: {k}", i.id);
+            }
+        }
+    }
+
+    /// Extra: los borradores (traducción automática) tienen casi todas las claves de `en`; lo
+    /// que falte sale en inglés. Ver `locales-borrador/REVISION.md`.
+    #[test]
+    fn los_borradores_estan_casi_completos() {
+        let en = base();
+        let total = en.claves().count();
+        let borradores: Vec<&Idioma> = idiomas().iter().filter(|i| i.borrador).collect();
+        assert!(borradores.len() >= 23, "{}", borradores.len());
+        for i in borradores {
+            assert!(!COMPLETOS.contains(&i.id), "{} es borrador y completo", i.id);
+            let faltan: Vec<&str> = en.claves().filter(|k| i.texto(k).is_none()).collect();
+            let cobertura = 1.0 - faltan.len() as f64 / total as f64;
+            assert!(
+                cobertura >= COBERTURA_MINIMA_BORRADOR,
+                "{}: solo {:.1} % de las claves; faltan {faltan:?}",
+                i.id,
+                cobertura * 100.0
+            );
+        }
+        for c in COMPLETOS {
+            assert!(idiomas().iter().any(|i| i.id == c && !i.borrador), "{c}");
+        }
     }
 
     /// Extra: «Automático» con el idioma de pantalla y el formato regional de Windows.
@@ -575,8 +791,12 @@ mod tests {
         assert_eq!(id(Some("de-DE"), Some("es-AR")), "de");
         assert_eq!(id(Some("ja-JP"), Some("ja-JP")), "ja");
         // Un idioma sin traducción: el del formato regional, y si no, inglés.
-        assert_eq!(id(Some("ko-KR"), Some("es-AR")), "es-419");
-        assert_eq!(id(Some("ko-KR"), Some("ko-KR")), "en");
+        assert_eq!(id(Some("pl-PL"), Some("es-AR")), "es-419");
+        assert_eq!(id(Some("pl-PL"), Some("pl-PL")), "en");
+        // Extra: los idiomas nuevos, también desde el formato regional.
+        assert_eq!(id(Some("ko-KR"), Some("ko-KR")), "ko");
+        assert_eq!(id(Some("en-US"), Some("zh-HK")), "zh-TW");
+        assert_eq!(id(Some("pa-Arab-PK"), Some("ur-PK")), "ur");
         assert_eq!(id(None, None), "en");
     }
 
