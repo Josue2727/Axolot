@@ -107,7 +107,7 @@ pub(crate) fn paquete_de_ejemplo() -> Option<chiaki_extensiones::Paquete> {
 fn actualizacion_del_ejemplo(datos: &std::path::Path) -> Option<chiaki_extensiones::Paquete> {
     let dir = datos.join("actualizacion");
     let _ = std::fs::remove_dir_all(&dir);
-    for f in ["extension.toml", "extension.wasm", "LICENSE", "locales/en.toml"] {
+    for f in ["extension.toml", "extension.wasm", "LICENSE", "locales/en.toml", "locales/es-419.toml"] {
         let destino = dir.join(f);
         std::fs::create_dir_all(destino.parent()?).ok()?;
         std::fs::copy(ejemplo_codigo().join(f), destino).ok()?;
