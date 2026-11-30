@@ -1,0 +1,17 @@
+# Axolot — Bahasa Melayu (ms). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Resolusi super Intel"
+intel_vsr_desc = "Apabila tetingkap lebih besar daripada strim, pemacu Intel membesarkannya dengan resolusi supernya dan bukan sekadar meregangkannya. Pada grafik bersepadu ia hanya berfungsi dengan video sehingga 960×540: pilih 540p atau 360p dalam Tetapan › Strim (berguna pada Wi-Fi perlahan). Kosnya kurang daripada 0.2 ms setiap bingkai. Memerlukan Intel Arc atau grafik bersepadu Intel Xe; berkuat kuasa dari strim seterusnya"
+intel_status_ready = "Status: sedia; pada kad grafik ini ia berfungsi dengan video sehingga {tam}."
+intel_status_nada = "Status: pemacu Intel menerima resolusi super, tetapi ia tidak mengubah gambar pada mana-mana saiz video (1080p, 720p, 540p atau 360p)."
+intel_status_no_intel = "Status: Axolot menggunakan {gpu}, yang bukan Intel, jadi resolusi super Intel tidak tersedia."
+
+[stream.menu]
+intel_vsr = "Resolusi super Intel"
+intel_vsr_on = "Resolusi super Intel dihidupkan: dengan video sehingga {tam}, pemacu Intel membesarkannya ke saiz tetingkap. F7 untuk mematikan"
+intel_vsr_off = "Resolusi super Intel dimatikan (F7)"
+intel_no_disponible = "Resolusi super Intel tidak tersedia pada kad grafik ini"
+
+[capture.rtx]
+intel_hasta = "Hanya sehingga {tam}"
