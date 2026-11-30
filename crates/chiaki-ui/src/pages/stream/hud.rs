@@ -14,8 +14,15 @@
 //! Settings-Lock sieht. Die Badge-Reihe bricht bei schmalen Fenstern um
 //! (`flex_wrap`), statt zu clippen; sind alle Badges aus, entfällt sie ganz
 //! (kein leerer Streifen).
+//!
+//! Extra (extensiones, fase 3): los widgets de las extensiones van en su propia fila, debajo de
+//! las estadísticas y con el borde del color de acento, para no confundirlos con los de la app
+//! ([`widgets_ext`]).
 
-use gpui::{div, px, App, ClickEvent, IntoElement, ParentElement as _, Styled, Window};
+use gpui::{
+    div, px, App, ClickEvent, InteractiveElement as _, IntoElement, ParentElement as _, Styled,
+    Window,
+};
 
 use chiaki_settings::settings::Settings;
 
@@ -23,6 +30,7 @@ use crate::components::{IconButton, StatusBadge, StatusKind};
 use crate::theme;
 use chiaki_i18n::t;
 
+use super::extensiones::WidgetExt;
 use super::state::{HudStats, StreamSnapshot};
 
 // ---------------------------------------------------------------------------
@@ -165,6 +173,78 @@ pub(super) fn stat_badge(label: &str, value: String) -> gpui::AnyElement {
                 .child(value),
         )
         .into_any_element()
+}
+
+/// Ancho de la barra de un widget `barra`.
+const ANCHO_BARRA: f32 = 56.0;
+
+/// Extra: un widget de una extensión: su ícono, su nombre, su valor y, si es una barra, cuánto
+/// está llena.
+fn widget_ext(i: usize, w: &WidgetExt) -> gpui::AnyElement {
+    let barra = w.barra.map(|f| {
+        div()
+            .w(px(ANCHO_BARRA))
+            .h(px(4.0))
+            .rounded(px(2.0))
+            .bg(gpui::white().opacity(0.18))
+            .debug_selector(move || format!("hud-widget-{i}-barra"))
+            .child(
+                div()
+                    .h_full()
+                    .w(px(ANCHO_BARRA * f.clamp(0.0, 1.0)))
+                    .rounded(px(2.0))
+                    .bg(theme::accent())
+                    .debug_selector(move || format!("hud-widget-{i}-relleno")),
+            )
+    });
+    div()
+        .flex()
+        .items_center()
+        .gap_2()
+        .px(px(theme::SP_2))
+        .py(px(theme::SP_1))
+        .rounded(px(theme::RADIUS_SM))
+        .bg(gpui::black().opacity(0.35))
+        .border_1()
+        .border_color(theme::accent().opacity(0.5))
+        .debug_selector(move || format!("hud-widget-{i}"))
+        .children(w.icono.map(|p| crate::icons::icon(p, 14.0, theme::text_secondary())))
+        .child(
+            div()
+                .text_size(px(theme::SIZE_CAPTION))
+                .font_weight(gpui::FontWeight(theme::WEIGHT_CAPTION))
+                .text_color(theme::text_secondary())
+                .whitespace_nowrap()
+                .child(w.nombre.clone()),
+        )
+        .child(
+            div()
+                .min_w(px(24.0))
+                .text_size(px(theme::SIZE_CAPTION))
+                .font_weight(gpui::FontWeight(theme::WEIGHT_CAPTION))
+                .text_color(theme::text_primary())
+                .whitespace_nowrap()
+                .child(w.valor.clone()),
+        )
+        .children(barra)
+        .into_any_element()
+}
+
+/// Extra: la fila de los widgets de las extensiones (`None` si no hay ninguno). Como la de las
+/// estadísticas, se parte en varias líneas si la ventana es angosta.
+pub(super) fn widgets_ext(widgets: &[WidgetExt]) -> Option<gpui::AnyElement> {
+    if widgets.is_empty() {
+        return None;
+    }
+    Some(
+        div()
+            .flex()
+            .flex_wrap()
+            .gap(px(theme::SP_1))
+            .debug_selector(|| "hud-extensiones".to_owned())
+            .children(widgets.iter().enumerate().map(|(i, w)| widget_ext(i, w)))
+            .into_any_element(),
+    )
 }
 
 /// Format-Helfer: F32 mit einer Nachkommastelle.
@@ -421,5 +501,37 @@ mod tests {
         let cfg = OverlayConfig::from_settings(&s);
         assert!(cfg.debug);
         assert!(!cfg.any_badge());
+    }
+
+    /// Los widgets de las extensiones: uno por valor, en su fila; la barra, llena según su
+    /// valor; sin widgets, no hay fila.
+    #[gpui::test]
+    fn se_dibujan_los_widgets_de_las_extensiones(cx: &mut gpui::TestAppContext) {
+        use gpui::{Context, Render};
+        struct Hud(Vec<WidgetExt>);
+        impl Render for Hud {
+            fn render(&mut self, _w: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                div().w(px(720.0)).flex().flex_col().children(widgets_ext(&self.0))
+            }
+        }
+        let w = |valor: &str, barra| WidgetExt {
+            clave: 0,
+            nombre: "Clips".into(),
+            icono: Some(crate::icons::paths::SCISSORS),
+            valor: valor.into(),
+            barra,
+        };
+        let (_, vcx) = cx.add_window_view(|_, _| Hud(vec![w("3", None), w("1 / 4", Some(0.25))]));
+        vcx.run_until_parked();
+        assert!(vcx.debug_bounds("hud-extensiones").is_some());
+        assert!(vcx.debug_bounds("hud-widget-0").is_some());
+        assert!(vcx.debug_bounds("hud-widget-0-barra").is_none(), "un número no lleva barra");
+        let barra = vcx.debug_bounds("hud-widget-1-barra").expect("sin la barra");
+        let relleno = vcx.debug_bounds("hud-widget-1-relleno").unwrap();
+        assert_eq!(barra.size.width, px(ANCHO_BARRA));
+        assert_eq!(relleno.size.width, px(ANCHO_BARRA * 0.25));
+        let (_, vcx) = cx.add_window_view(|_, _| Hud(Vec::new()));
+        vcx.run_until_parked();
+        assert!(vcx.debug_bounds("hud-extensiones").is_none());
     }
 }

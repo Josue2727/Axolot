@@ -9,6 +9,8 @@ use std::fmt;
 
 use chiaki_settings::temas::comunidad;
 
+use crate::codigo::VersionMundo;
+
 /// Versión del formato de paquete que lee esta versión de Axolot.
 pub const FORMATO: i64 = 1;
 /// Versión de la app, para `app = ">=1.1"` (la del workspace).
@@ -32,10 +34,34 @@ pub const MAX_OPCIONES: usize = 20;
 pub const MAX_TEXTO_AJUSTE: usize = 200;
 /// Largo de la clave de un ajuste (y de una clave del almacén).
 pub const MAX_CLAVE: usize = 64;
+/// Cuántos comandos del menú del stream puede declarar (`[[comandos]]`).
+pub const MAX_COMANDOS: usize = 8;
+/// Cuántos widgets del HUD puede declarar (`[[widgets]]`).
+pub const MAX_WIDGETS: usize = 4;
+/// Largo del nombre de un widget (lo que se ve a su izquierda en el HUD).
+pub const MAX_NOMBRE_WIDGET: usize = 24;
+/// Largo de la unidad de un widget `numero` o `barra` (`clips`, `%`, `min`…).
+pub const MAX_UNIDAD: usize = 8;
+/// Decimales que puede mostrar un widget `numero` o `barra`.
+pub const MAX_DECIMALES: u8 = 3;
+/// Lo más grande (en valor absoluto) que puede ser el `min` o el `max` de una barra.
+pub const MAX_ABS_WIDGET: f64 = 1e9;
+/// Lo más grande (en valor absoluto) que muestra un widget `numero`.
+pub const MAX_ABS_NUMERO: f64 = 1e12;
+
+/// Los íconos que puede llevar un comando o un widget: los de la app, por su nombre. Una extensión
+/// no trae imágenes para esto (así no puede imitar los de la app ni meter algo ilegible).
+pub const ICONOS: [&str; 20] = [
+    "comando", "estrella", "reloj", "idea", "pulso", "grafica", "marcador", "clip", "pelicula",
+    "grabar", "mando", "recargar", "destellos", "sol", "luna", "mas", "listo", "info", "editar",
+    "usuarios",
+];
+/// El ícono de un comando que no dice cuál.
+pub const ICONO_COMANDO: &str = "comando";
 
 /// Lo que una extensión puede pedir (las que esta versión sabe dar). Las de eventos, avisos,
-/// almacén y ajustes necesitan código (`mundo` y `extension.wasm`); las demás del diseño
-/// (`red`, `menu.stream`, `hud`…) llegan en las fases siguientes.
+/// almacén, ajustes, menú y HUD necesitan código (`mundo` y `extension.wasm`); las del menú y el
+/// HUD, del mundo 0.2 o más nuevo. Las demás del diseño (`red`…) llegan en las fases siguientes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Capacidad {
     /// Temas de color (`temas/*.toml`).
@@ -54,10 +80,14 @@ pub enum Capacidad {
     Almacen,
     /// Sus ajustes, declarados en `[[ajustes]]`.
     Ajustes,
+    /// Comandos en el menú del stream, declarados en `[[comandos]]` (mundo 0.2).
+    MenuStream,
+    /// Widgets en el HUD del stream, declarados en `[[widgets]]` (mundo 0.2).
+    Hud,
 }
 
 impl Capacidad {
-    pub const TODAS: [Capacidad; 8] = [
+    pub const TODAS: [Capacidad; 10] = [
         Capacidad::Temas,
         Capacidad::Fondos,
         Capacidad::EventosSesion,
@@ -66,6 +96,8 @@ impl Capacidad {
         Capacidad::Notificar,
         Capacidad::Almacen,
         Capacidad::Ajustes,
+        Capacidad::MenuStream,
+        Capacidad::Hud,
     ];
 
     pub fn id(self) -> &'static str {
@@ -78,6 +110,8 @@ impl Capacidad {
             Capacidad::Notificar => "notificar",
             Capacidad::Almacen => "almacen",
             Capacidad::Ajustes => "ajustes",
+            Capacidad::MenuStream => "menu.stream",
+            Capacidad::Hud => "hud",
         }
     }
 
@@ -88,6 +122,64 @@ impl Capacidad {
     /// ¿Solo tiene sentido con código?
     pub fn de_codigo(self) -> bool {
         !matches!(self, Capacidad::Temas | Capacidad::Fondos)
+    }
+
+    /// La primera versión del mundo que la tiene (`None`: cualquiera, o no lleva código).
+    pub fn mundo_minimo(self) -> Option<VersionMundo> {
+        match self {
+            Capacidad::MenuStream | Capacidad::Hud => Some(VersionMundo::V0_2),
+            _ => None,
+        }
+    }
+}
+
+/// Un comando del menú del stream (`[[comandos]]`). La app dibuja su fila (en el grupo de la
+/// extensión) y, al elegirla, llama a `al-comando` con su `id`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComandoDeclarado {
+    /// Las reglas del `id` de un tema (hasta 32).
+    pub id: String,
+    pub nombre: String,
+    /// Uno de [`ICONOS`].
+    pub icono: &'static str,
+}
+
+/// Cómo se dibuja un widget del HUD.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TipoWidget {
+    /// Un texto corto.
+    Texto,
+    /// Un número con `decimales` y su `unidad` (puede quedar vacía).
+    Numero { decimales: u8, unidad: String },
+    /// Una barra de `min` a `max`, con el número al lado.
+    Barra { min: f64, max: f64, decimales: u8, unidad: String },
+}
+
+/// Un widget del HUD del stream (`[[widgets]]`). La app lo dibuja; la extensión solo pone su
+/// valor.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WidgetDeclarado {
+    /// Las reglas del `id` de un tema (hasta 32).
+    pub id: String,
+    /// Hasta [`MAX_NOMBRE_WIDGET`].
+    pub nombre: String,
+    /// Uno de [`ICONOS`], o ninguno.
+    pub icono: Option<&'static str>,
+    pub tipo: TipoWidget,
+}
+
+impl WidgetDeclarado {
+    /// El valor `v` acotado a lo que puede mostrar (entre `min` y `max` en una barra, y nunca más
+    /// de [`MAX_ABS_NUMERO`]), o `None` si no es un número o el widget es de texto.
+    pub fn acotar(&self, v: f64) -> Option<f64> {
+        if !v.is_finite() {
+            return None;
+        }
+        match &self.tipo {
+            TipoWidget::Texto => None,
+            TipoWidget::Numero { .. } => Some(v.clamp(-MAX_ABS_NUMERO, MAX_ABS_NUMERO)),
+            TipoWidget::Barra { min, max, .. } => Some(v.clamp(*min, *max)),
+        }
     }
 }
 
@@ -127,6 +219,10 @@ pub struct Manifiesto {
     pub fondos: Vec<FondoDeclarado>,
     /// Los ajustes que declara (`[[ajustes]]`), en orden.
     pub ajustes: Vec<AjusteDeclarado>,
+    /// Sus comandos del menú del stream (`[[comandos]]`), en orden.
+    pub comandos: Vec<ComandoDeclarado>,
+    /// Sus widgets del HUD (`[[widgets]]`), en orden.
+    pub widgets: Vec<WidgetDeclarado>,
 }
 
 /// Qué tipo de control es un ajuste y sus valores posibles.
@@ -181,7 +277,7 @@ impl AjusteDeclarado {
             TipoAjuste::Texto { max, .. } => {
                 let limpio: String = valor
                     .chars()
-                    .map(|c| if c.is_control() { ' ' } else { c })
+                    .map(|c| if caracter_raro(c) { ' ' } else { c })
                     .collect();
                 (limpio.chars().count() <= *max).then_some(limpio)
             }
@@ -216,6 +312,12 @@ pub enum ErrorManifiesto {
     AjusteRepetido(String),
     /// Más de [`MAX_AJUSTES`] ajustes.
     DemasiadosAjustes,
+    /// Dos entradas de `[[clave]]` (`comandos`, `widgets`) con el mismo `id`.
+    Repetido { clave: &'static str, id: String },
+    /// Más entradas de `[[clave]]` de las que se pueden (`max`).
+    Demasiados { clave: &'static str, max: usize },
+    /// Pide una capacidad que necesita una versión del mundo más nueva que la de `mundo`.
+    NecesitaMundo(Capacidad),
 }
 
 impl fmt::Display for ErrorManifiesto {
@@ -236,6 +338,14 @@ impl fmt::Display for ErrorManifiesto {
             }
             ErrorManifiesto::AjusteRepetido(k) => write!(f, "two options with key `{k}`"),
             ErrorManifiesto::DemasiadosAjustes => write!(f, "more than {MAX_AJUSTES} options"),
+            ErrorManifiesto::Repetido { clave, id } => write!(f, "two [[{clave}]] with id `{id}`"),
+            ErrorManifiesto::Demasiados { clave, max } => write!(f, "more than {max} [[{clave}]]"),
+            ErrorManifiesto::NecesitaMundo(c) => write!(
+                f,
+                "`{}` needs `mundo` {} or newer",
+                c.id(),
+                c.mundo_minimo().unwrap_or(VersionMundo::ULTIMA).texto()
+            ),
         }
     }
 }
@@ -264,9 +374,8 @@ impl fmt::Display for Incompatible {
             }
             Incompatible::Capacidad(c) => write!(f, "capability `{c}` is not supported"),
             Incompatible::Mundo(m) => {
-                let (a, b, c) = crate::codigo::MUNDO;
                 let p = crate::marca::PAQUETE_WIT;
-                write!(f, "code made for `{m}` (this app runs {p}@{a}.{b}.{c})")
+                write!(f, "code made for `{m}` (this app runs {p}@{})", crate::codigo::versiones_que_se_dan())
             }
         }
     }
@@ -295,14 +404,21 @@ pub fn id_local_valido(s: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
 }
 
-/// Texto sin espacios a los lados, con los caracteres de control cambiados por espacios, de
-/// hasta `max` caracteres.
+/// ¿Un carácter que no se dibuja como texto normal? Los de control y los que cambian la dirección
+/// del texto (con ellos un nombre se podría leer al revés de lo que es).
+pub fn caracter_raro(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
+}
+
+/// Texto sin espacios a los lados, con los caracteres raros (ver [`caracter_raro`]) cambiados por
+/// espacios, de hasta `max` caracteres.
 pub(crate) fn texto(v: Option<&toml::Value>, max: usize) -> Option<String> {
     let s: String = v?
         .as_str()?
         .trim()
         .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
+        .map(|c| if caracter_raro(c) { ' ' } else { c })
         .collect();
     (s.chars().count() <= max).then_some(s)
 }
@@ -415,6 +531,13 @@ pub fn leer(texto_toml: &str) -> Result<Manifiesto, ErrorManifiesto> {
             return Err(ErrorManifiesto::SinCodigo(*c));
         }
     }
+    // Lo del menú y el HUD no existe en un mundo anterior (un mundo que esta app no conoce queda
+    // incompatible, no mal escrito).
+    if let Some(v) = mundo.as_deref().and_then(version_del_mundo) {
+        if let Some(c) = capacidades.iter().find(|c| c.mundo_minimo().is_some_and(|m| m > v)) {
+            return Err(ErrorManifiesto::NecesitaMundo(*c));
+        }
+    }
     let fondos = match t.get("fondos") {
         None => Vec::new(),
         Some(Value::Array(lista)) => {
@@ -454,6 +577,14 @@ pub fn leer(texto_toml: &str) -> Result<Manifiesto, ErrorManifiesto> {
     if !ajustes.is_empty() && !capacidades.contains(&Capacidad::Ajustes) {
         return Err(ErrorManifiesto::Invalido("ajustes"));
     }
+    let comandos = lista(&t, "comandos", MAX_COMANDOS, comando, |c| &c.id)?;
+    if !comandos.is_empty() && !capacidades.contains(&Capacidad::MenuStream) {
+        return Err(ErrorManifiesto::Invalido("comandos"));
+    }
+    let widgets = lista(&t, "widgets", MAX_WIDGETS, widget, |w| &w.id)?;
+    if !widgets.is_empty() && !capacidades.contains(&Capacidad::Hud) {
+        return Err(ErrorManifiesto::Invalido("widgets"));
+    }
     Ok(Manifiesto {
         formato,
         id,
@@ -469,7 +600,109 @@ pub fn leer(texto_toml: &str) -> Result<Manifiesto, ErrorManifiesto> {
         mundo,
         fondos,
         ajustes,
+        comandos,
+        widgets,
     })
+}
+
+/// Una lista `[[clave]]` de hasta `max` entradas, leídas con `leer`, sin dos con el mismo id.
+fn lista<T>(
+    t: &toml::Table,
+    clave: &'static str,
+    max: usize,
+    leer: fn(&toml::Value) -> Result<T, ErrorManifiesto>,
+    id: fn(&T) -> &String,
+) -> Result<Vec<T>, ErrorManifiesto> {
+    let lista = match t.get(clave) {
+        None => return Ok(Vec::new()),
+        Some(toml::Value::Array(l)) => l,
+        _ => return Err(ErrorManifiesto::Invalido(clave)),
+    };
+    if lista.len() > max {
+        return Err(ErrorManifiesto::Demasiados { clave, max });
+    }
+    let mut v: Vec<T> = Vec::new();
+    for x in lista {
+        let x = leer(x)?;
+        if v.iter().any(|y| id(y) == id(&x)) {
+            return Err(ErrorManifiesto::Repetido { clave, id: id(&x).clone() });
+        }
+        v.push(x);
+    }
+    Ok(v)
+}
+
+/// El `icono` de la tabla `t` (uno de [`ICONOS`]), o `None` si no hay.
+fn icono(t: &toml::Table, error: &'static str) -> Result<Option<&'static str>, ErrorManifiesto> {
+    match t.get("icono") {
+        None => Ok(None),
+        Some(toml::Value::String(s)) => {
+            ICONOS.iter().copied().find(|i| i == s).map(Some).ok_or(ErrorManifiesto::Invalido(error))
+        }
+        Some(_) => Err(ErrorManifiesto::Invalido(error)),
+    }
+}
+
+fn comando(v: &toml::Value) -> Result<ComandoDeclarado, ErrorManifiesto> {
+    let t = v.as_table().ok_or(ErrorManifiesto::Invalido("comandos"))?;
+    let id = t
+        .get("id")
+        .and_then(toml::Value::as_str)
+        .filter(|s| id_local_valido(s))
+        .ok_or(ErrorManifiesto::Invalido("comandos.id"))?
+        .to_owned();
+    let nombre = texto(t.get("nombre"), comunidad::MAX_TEXTO)
+        .filter(|s| !s.is_empty())
+        .ok_or(ErrorManifiesto::Invalido("comandos.nombre"))?;
+    let icono = icono(t, "comandos.icono")?.unwrap_or(ICONO_COMANDO);
+    Ok(ComandoDeclarado { id, nombre, icono })
+}
+
+fn widget(v: &toml::Value) -> Result<WidgetDeclarado, ErrorManifiesto> {
+    use toml::Value;
+    let t = v.as_table().ok_or(ErrorManifiesto::Invalido("widgets"))?;
+    let id = t
+        .get("id")
+        .and_then(Value::as_str)
+        .filter(|s| id_local_valido(s))
+        .ok_or(ErrorManifiesto::Invalido("widgets.id"))?
+        .to_owned();
+    let nombre = texto(t.get("nombre"), MAX_NOMBRE_WIDGET)
+        .filter(|s| !s.is_empty())
+        .ok_or(ErrorManifiesto::Invalido("widgets.nombre"))?;
+    let icono = icono(t, "widgets.icono")?;
+    let decimales = match t.get("decimales") {
+        None => 0,
+        Some(Value::Integer(n)) if (0..=i64::from(MAX_DECIMALES)).contains(n) => *n as u8,
+        _ => return Err(ErrorManifiesto::Invalido("widgets.decimales")),
+    };
+    let unidad = match t.get("unidad") {
+        None => String::new(),
+        v => texto(v, MAX_UNIDAD).ok_or(ErrorManifiesto::Invalido("widgets.unidad"))?,
+    };
+    let numero = |k: &'static str, defecto: f64| -> Result<f64, ErrorManifiesto> {
+        match t.get(k) {
+            None => Ok(defecto),
+            Some(v) => v
+                .as_float()
+                .or_else(|| v.as_integer().map(|i| i as f64))
+                .filter(|n| n.is_finite() && n.abs() <= MAX_ABS_WIDGET)
+                .ok_or(ErrorManifiesto::Invalido("widgets.barra")),
+        }
+    };
+    let tipo = match t.get("tipo").and_then(Value::as_str) {
+        Some("texto") => TipoWidget::Texto,
+        Some("numero") => TipoWidget::Numero { decimales, unidad },
+        Some("barra") => {
+            let (min, max) = (numero("min", 0.0)?, numero("max", 100.0)?);
+            if min >= max {
+                return Err(ErrorManifiesto::Invalido("widgets.barra"));
+            }
+            TipoWidget::Barra { min, max, decimales, unidad }
+        }
+        _ => return Err(ErrorManifiesto::Invalido("widgets.tipo")),
+    };
+    Ok(WidgetDeclarado { id, nombre, icono, tipo })
 }
 
 fn ajuste(v: &toml::Value) -> Result<AjusteDeclarado, ErrorManifiesto> {
@@ -643,18 +876,23 @@ impl Manifiesto {
     pub fn ajuste(&self, clave: &str) -> Option<&AjusteDeclarado> {
         self.ajustes.iter().find(|a| a.clave == clave)
     }
+
+    /// La versión del mundo de su código, si es una que da esta app.
+    pub fn version_mundo(&self) -> Option<VersionMundo> {
+        self.mundo.as_deref().and_then(version_del_mundo)
+    }
 }
 
-/// ¿`mundo` (`<paquete>@<versión>`) es uno que esta app sabe dar? El mismo paquete y la misma
-/// serie 0.x, no más nueva que la de la app.
+/// La versión de `mundo` (`<paquete>@<versión>`) si es del paquete de la app y una que da.
+pub fn version_del_mundo(mundo: &str) -> Option<VersionMundo> {
+    let version = mundo.strip_prefix(crate::marca::PAQUETE_WIT)?.strip_prefix('@')?;
+    VersionMundo::de(version)
+}
+
+/// ¿`mundo` (`<paquete>@<versión>`) es uno que esta app sabe dar? El mismo paquete y una de sus
+/// series 0.x (ver [`VersionMundo`]), no más nueva.
 pub fn mundo_que_se_da(mundo: &str) -> bool {
-    let Some(version) = mundo
-        .strip_prefix(crate::marca::PAQUETE_WIT)
-        .and_then(|r| r.strip_prefix('@'))
-    else {
-        return false;
-    };
-    crate::codigo::version_que_se_da(version)
+    version_del_mundo(mundo).is_some()
 }
 
 #[cfg(test)]
@@ -744,7 +982,9 @@ archivo = "fondos/lago.png"
         for (mundo, sirve) in [
             ("0.1.0", true),
             ("0.1.1", false),
-            ("0.2.0", false),
+            ("0.2.0", true),
+            ("0.2.1", false),
+            ("0.3.0", false),
             ("1.0.0", false),
             ("0.1.0-rc.1", false),
             ("x", false),
@@ -825,6 +1065,144 @@ max = 20
         for c in Capacidad::TODAS {
             assert_eq!(Capacidad::de(c.id()), Some(c));
         }
+    }
+
+    const CON_MENU_Y_HUD: &str = r#"
+formato = 1
+id = "marcas"
+nombre = "Marcas"
+version = "1.0.0"
+autor = "Alguien"
+licencia = "MIT"
+mundo = "axolot:extension@0.2.0"
+capacidades = ["menu.stream", "hud"]
+
+[[comandos]]
+id = "marcar"
+nombre = "Marcar el momento"
+icono = "marcador"
+
+[[comandos]]
+id = "borrar"
+nombre = "Borrar las marcas"
+
+[[widgets]]
+id = "marcas"
+tipo = "numero"
+nombre = "Marcas"
+icono = "marcador"
+
+[[widgets]]
+id = "meta"
+tipo = "barra"
+nombre = "Meta"
+min = 0
+max = 5.5
+decimales = 1
+unidad = "clips"
+
+[[widgets]]
+id = "ultima"
+tipo = "texto"
+nombre = "Última"
+"#;
+
+    #[test]
+    fn comandos_y_widgets() {
+        let m = leer(CON_MENU_Y_HUD).unwrap();
+        assert!(m.incompatible().is_none(), "{:?}", m.incompatible());
+        assert_eq!(m.capacidades, [Capacidad::MenuStream, Capacidad::Hud]);
+        assert_eq!(m.version_mundo(), Some(VersionMundo::V0_2));
+        assert_eq!(
+            m.comandos,
+            [
+                ComandoDeclarado { id: "marcar".into(), nombre: "Marcar el momento".into(), icono: "marcador" },
+                ComandoDeclarado { id: "borrar".into(), nombre: "Borrar las marcas".into(), icono: ICONO_COMANDO },
+            ]
+        );
+        assert_eq!(m.widgets.len(), 3);
+        assert_eq!(m.widgets[0].tipo, TipoWidget::Numero { decimales: 0, unidad: String::new() });
+        assert_eq!(
+            m.widgets[1].tipo,
+            TipoWidget::Barra { min: 0.0, max: 5.5, decimales: 1, unidad: "clips".into() }
+        );
+        assert_eq!((m.widgets[1].icono, m.widgets[2].icono), (None, None));
+        assert_eq!(m.widgets[2].tipo, TipoWidget::Texto);
+        // Acotar: en la barra, a su rango; NaN e infinito no son números; el texto no tiene.
+        let (numero, barra, texto) = (&m.widgets[0], &m.widgets[1], &m.widgets[2]);
+        assert_eq!(barra.acotar(9.0), Some(5.5));
+        assert_eq!(barra.acotar(-1.0), Some(0.0));
+        assert_eq!(numero.acotar(1e300), Some(MAX_ABS_NUMERO));
+        assert_eq!(numero.acotar(f64::NAN), None);
+        assert_eq!(numero.acotar(f64::INFINITY), None);
+        assert_eq!(texto.acotar(1.0), None);
+        for c in Capacidad::TODAS {
+            assert_eq!(Capacidad::de(c.id()), Some(c));
+        }
+    }
+
+    #[test]
+    fn los_comandos_y_los_widgets_se_comprueban() {
+        let caso = |t: String| leer(&t).unwrap_err();
+        // Sin pedir su capacidad.
+        assert_eq!(caso(CON_MENU_Y_HUD.replace("\"menu.stream\", ", "")), ErrorManifiesto::Invalido("comandos"));
+        assert_eq!(caso(CON_MENU_Y_HUD.replace(", \"hud\"", "")), ErrorManifiesto::Invalido("widgets"));
+        // Con el mundo 0.1 no existen; sin mundo, no hay código.
+        assert_eq!(
+            caso(CON_MENU_Y_HUD.replace("@0.2.0", "@0.1.0")),
+            ErrorManifiesto::NecesitaMundo(Capacidad::MenuStream)
+        );
+        assert_eq!(
+            caso(CON_MENU_Y_HUD.replace("mundo = \"axolot:extension@0.2.0\"\n", "")),
+            ErrorManifiesto::SinCodigo(Capacidad::MenuStream)
+        );
+        // Con un mundo que esta app no conoce: se lee, pero queda incompatible.
+        let m = leer(&CON_MENU_Y_HUD.replace("@0.2.0", "@0.9.0")).unwrap();
+        assert!(matches!(m.incompatible(), Some(Incompatible::Mundo(_))));
+        assert_eq!(
+            caso(CON_MENU_Y_HUD.replace("id = \"borrar\"", "id = \"marcar\"")),
+            ErrorManifiesto::Repetido { clave: "comandos", id: "marcar".into() }
+        );
+        assert_eq!(
+            caso(CON_MENU_Y_HUD.replace("id = \"ultima\"", "id = \"meta\"")),
+            ErrorManifiesto::Repetido { clave: "widgets", id: "meta".into() }
+        );
+        for (de, a, error) in [
+            ("id = \"marcar\"", "id = \"Marcar\"", "comandos.id"),
+            ("id = \"marcar\"", "id = \"\"", "comandos.id"),
+            ("nombre = \"Marcar el momento\"", "nombre = \"  \"", "comandos.nombre"),
+            ("nombre = \"Marcar el momento\"", "nombre = \"Un nombre larguísimo que no entra en la fila\"", "comandos.nombre"),
+            ("icono = \"marcador\"\n\n[[comandos]]", "icono = \"https://example.com/x.png\"\n\n[[comandos]]", "comandos.icono"),
+            ("icono = \"marcador\"\n\n[[comandos]]", "icono = 3\n\n[[comandos]]", "comandos.icono"),
+            ("tipo = \"numero\"", "tipo = \"imagen\"", "widgets.tipo"),
+            ("nombre = \"Meta\"", "nombre = \"Un nombre demasiado largo\"", "widgets.nombre"),
+            ("decimales = 1", "decimales = 4", "widgets.decimales"),
+            ("decimales = 1", "decimales = -1", "widgets.decimales"),
+            ("unidad = \"clips\"", "unidad = \"muchísimos\"", "widgets.unidad"),
+            ("max = 5.5", "max = 0", "widgets.barra"),
+            ("max = 5.5", "max = 1e12", "widgets.barra"),
+            ("max = 5.5", "max = nan", "widgets.barra"),
+            ("max = 5.5", "max = \"5\"", "widgets.barra"),
+        ] {
+            assert_eq!(caso(CON_MENU_Y_HUD.replacen(de, a, 1)), ErrorManifiesto::Invalido(error), "{a}");
+        }
+        let muchos: String = (0..MAX_COMANDOS)
+            .map(|i| format!("\n[[comandos]]\nid = \"c{i}\"\nnombre = \"C\"\n"))
+            .collect();
+        assert_eq!(
+            caso(format!("{CON_MENU_Y_HUD}{muchos}")),
+            ErrorManifiesto::Demasiados { clave: "comandos", max: MAX_COMANDOS }
+        );
+        let muchos: String = (0..MAX_WIDGETS)
+            .map(|i| format!("\n[[widgets]]\nid = \"w{i}\"\ntipo = \"texto\"\nnombre = \"W\"\n"))
+            .collect();
+        assert_eq!(
+            caso(format!("{CON_MENU_Y_HUD}{muchos}")),
+            ErrorManifiesto::Demasiados { clave: "widgets", max: MAX_WIDGETS }
+        );
+        // Los caracteres que cambian la dirección del texto no llegan a los nombres.
+        let m = leer(&CON_MENU_Y_HUD.replace("Marcar el momento", "Marcar\u{202e}otnemom")).unwrap();
+        assert_eq!(m.comandos[0].nombre, "Marcar otnemom");
     }
 
     #[test]

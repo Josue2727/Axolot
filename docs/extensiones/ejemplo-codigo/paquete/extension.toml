@@ -1,15 +1,15 @@
-# Ejemplo de extensión con código (fase 2). La fuente está en ../src/lib.rs; ver
+# Ejemplo de extensión con código (fases 2 y 3). La fuente está en ../src/lib.rs; ver
 # docs/EXTENSIONES-GUIA.md para compilarla.
 formato = 1
 id = "contador-de-clips"
 nombre = "Contador de clips"
-version = "1.0.0"
+version = "1.1.0"
 autor = "Josue2727"
 licencia = "MIT OR Apache-2.0"
-descripcion = "Cuenta los clips de cada sesión y avisa cada tantos. Al terminar, dice cuánto jugaste."
+descripcion = "Cuenta los clips de cada sesión, los muestra en el HUD y avisa cada tantos. Al terminar, dice cuánto jugaste."
 app = ">=1.1"
-mundo = "axolot:extension@0.1.0"
-capacidades = ["eventos.sesion", "eventos.grabacion", "notificar", "almacen", "ajustes"]
+mundo = "axolot:extension@0.2.0"
+capacidades = ["eventos.sesion", "eventos.grabacion", "notificar", "almacen", "ajustes", "menu.stream", "hud"]
 
 [[ajustes]]
 clave = "avisar"
@@ -38,3 +38,16 @@ tipo = "lista"
 nombre = "Idioma de los avisos"
 opciones = [{ id = "es", nombre = "Español" }, { id = "en", nombre = "English" }]
 defecto = "es"
+
+# Un comando en el menú del stream (capacidad `menu.stream`).
+[[comandos]]
+id = "reiniciar"
+nombre = "Contar desde cero"
+icono = "recargar"
+
+# Un widget en el HUD del stream (capacidad `hud`).
+[[widgets]]
+id = "clips"
+tipo = "numero"
+nombre = "Clips"
+icono = "clip"

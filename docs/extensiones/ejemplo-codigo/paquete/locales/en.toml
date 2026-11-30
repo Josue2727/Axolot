@@ -1,6 +1,6 @@
 # English texts of this extension (its name, description and settings).
 nombre = "Clip counter"
-descripcion = "Counts the clips of each session and lets you know every so many. At the end, it tells you how long you played."
+descripcion = "Counts the clips of each session, shows them on the HUD and lets you know every so many. At the end, it tells you how long you played."
 
 [ajustes]
 avisar = "Notify every few clips"
@@ -10,3 +10,9 @@ resumen = "Summary when the session ends"
 idioma = "Language of the notices"
 "idioma.es" = "Spanish"
 "idioma.en" = "English"
+
+[comandos]
+reiniciar = "Count from zero"
+
+[widgets]
+clips = "Clips"

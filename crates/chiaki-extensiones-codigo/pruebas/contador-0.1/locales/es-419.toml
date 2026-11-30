@@ -1,0 +1,13 @@
+# Textos en español de esta extensión (los mismos del manifiesto: sin este archivo, con la app en
+# español se verían los de en.toml).
+nombre = "Contador de clips"
+descripcion = "Cuenta los clips de cada sesión y avisa cada tantos. Al terminar, dice cuánto jugaste."
+
+[ajustes]
+avisar = "Avisar cada tantos clips"
+cada = "Cada cuántos clips"
+resumen = "Resumen al terminar la sesión"
+"resumen.descripcion" = "Cuánto duró y cuántos clips guardaste."
+idioma = "Idioma de los avisos"
+"idioma.es" = "Español"
+"idioma.en" = "Inglés"
