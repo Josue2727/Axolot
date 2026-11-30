@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
-//! Extra: Axolot abierto desde Steam (Ajustes → Sistema → Steam → «Agregar a Steam»).
+//! Extra: Axolot abierto desde Steam (Ajustes → Stream → Opciones avanzadas → Steam).
 //!
 //! Con Steam Input encendido, Steam se queda con el mando real y le da al programa un mando
 //! virtual tipo Xbox (USB `28de:11ff`). Con un DualSense eso significa perder la vibración HD,
