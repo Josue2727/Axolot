@@ -26,8 +26,9 @@ members = [
     "crates/axolot-setup",
     # Extra: ajustes de stream según lo que puede hacer el PC.
     "crates/chiaki-equipo",
-    # Extra: extensiones (fase 1: temas, fondos y traducciones, sin código).
+    # Extra: extensiones (temas, fondos y traducciones; y con código, en su propio crate por wasmtime).
     "crates/chiaki-extensiones",
+    "crates/chiaki-extensiones-codigo",
 ]
 
 [workspace.package]
@@ -53,6 +54,7 @@ chiaki-nvidia = { path = "crates/chiaki-nvidia" }
 chiaki-xbox = { path = "crates/chiaki-xbox" }
 chiaki-equipo = { path = "crates/chiaki-equipo" }
 chiaki-extensiones = { path = "crates/chiaki-extensiones" }
+chiaki-extensiones-codigo = { path = "crates/chiaki-extensiones-codigo" }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "time"] }

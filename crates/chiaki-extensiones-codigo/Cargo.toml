@@ -1,0 +1,39 @@
+[package]
+name = "chiaki-extensiones-codigo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Extensiones con código (fase 2): corre los componentes de WebAssembly en su propio hilo, con límites de CPU y memoria"
+
+[dependencies]
+chiaki-extensiones.workspace = true
+tracing.workspace = true
+# bytecodealliance/wasmtime, Apache-2.0 WITH LLVM-exception. La versión 48 es LTS (salió el
+# 20/08/2026; las LTS reciben arreglos de seguridad 24 meses). Solo lo necesario: el runtime,
+# Cranelift para compilar y el modelo de componentes. Sin WASI, sin async, sin GC, sin hilos,
+# sin la caché propia de wasmtime (la de la app está en src/cache.rs) y sin el formato de texto.
+wasmtime = { version = "48.0.10", default-features = false, features = [
+    "runtime",
+    "cranelift",
+    "component-model",
+    "std",
+] }
+# El HMAC de la caché del código compilado. Ya están en el proyecto (chiaki-core).
+hmac.workspace = true
+sha2.workspace = true
+# La clave de la caché. rust-random/getrandom, MIT o Apache-2.0; ya en Cargo.lock (ring, rand).
+getrandom = "0.2"
+crc32fast = "1"
+
+[target.'cfg(windows)'.dependencies]
+# Prioridad baja para el hilo de las extensiones (Win32_System_Threading ya está en el workspace).
+windows.workspace = true
+
+[dev-dependencies]
+# Componentes de prueba escritos a mano (la misma serie 0.254 que usa wasmtime 48).
+wat = "~1.254.2"
+# Pruebas con datos al azar (fuzzing) de las funciones de la app y del formato del almacén.
+# proptest-rs/proptest, MIT o Apache-2.0.
+proptest = "1.12"
+# examples/reposo.rs: la memoria del proceso (ya está en el workspace).
+sysinfo.workspace = true
