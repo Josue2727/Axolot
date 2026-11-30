@@ -50,7 +50,6 @@ remote_play_ask_desc = "پیش از شروع جلسهٔ Remote Play از راه 
 remote_play_ask_reason = "شروع Remote Play تأیید نمی‌خواهد"
 steam_shortcut_ask = "پیشنهاد میان‌بر Steam"
 steam_shortcut_ask_desc = "بعد از راه‌اندازی، افزودن برنامه به کتابخانهٔ Steam را پیشنهاد کند"
-steam_shortcut_ask_reason = "روند میان‌بر Steam هنوز وصل نشده است"
 section_stream_menu = "منوی استریم"
 stream_menu_enabled = "میان‌بر منوی استریم"
 stream_menu_enabled_desc = "منوی داخل استریم را با ترکیب دکمه‌های دسته باز کنید"

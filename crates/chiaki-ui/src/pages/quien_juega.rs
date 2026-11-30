@@ -139,6 +139,8 @@ fn ir(shell: &mut AppShell, vista: Vista, cx: &mut Context<AppShell>) {
 
 fn cerrar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     shell.quien_juega = None;
+    // Extra: con el perfil elegido, ¿agregarlo a Steam? (una sola vez).
+    crate::pages::settings::steam::ofrecer(shell, cx);
     cx.notify();
 }
 

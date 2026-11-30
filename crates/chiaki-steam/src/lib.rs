@@ -1442,6 +1442,27 @@ impl SteamShortcuts {
         Ok(())
     }
 
+    /// Extra: borra las imágenes de `grid` que [`SteamShortcuts::add_to_library`] puso para
+    /// este acceso (al quitarlo, para no dejarlas sueltas). Devuelve cuántas borró.
+    pub fn remove_artwork(&self, entry: &SteamShortcutEntry) -> usize {
+        let (Some(exe), Some(nombre)) = (entry.exe(), entry.app_name()) else {
+            return 0;
+        };
+        let id = generate_short_app_id(exe, nombre);
+        let grid = self.shortcut_file.with_file_name("grid");
+        let tipos = [
+            ArtworkKind::Icon,
+            ArtworkKind::Landscape,
+            ArtworkKind::Portrait,
+            ArtworkKind::Hero,
+            ArtworkKind::Logo,
+        ];
+        tipos
+            .into_iter()
+            .filter(|t| fs::remove_file(grid.join(grid_file_name(&id, *t))).is_ok())
+            .count()
+    }
+
     /// `parseShortcuts()`: alle Non-Steam-Shortcuts des Users lesen.
     ///
     /// Fehlende Datei → leere Liste (mit Warnung) — so legt der erste Add sauber an.
@@ -2388,6 +2409,28 @@ mod tests {
             entry.icon(),
             Some(grid.join("2573349430_icon.png").to_string_lossy().as_ref())
         );
+    }
+
+    #[test]
+    fn quitar_imagenes_borra_las_del_acceso() {
+        let dir = fake_steam("artwork-quitar");
+        let shortcuts = SteamShortcuts::at(dir.path()).unwrap();
+        let artwork = Artwork {
+            icon: Some(b"\x89PNG icon"),
+            landscape: Some(b"\x89PNG landscape"),
+            portrait: Some(b"\x89PNG portrait"),
+            hero: Some(b"\x89PNG hero"),
+            logo: Some(b"\x89PNG logo"),
+        };
+        shortcuts.add_shortcut(&test_shortcut("C:\\Games\\chiaki.exe", ""), Some(&artwork)).unwrap();
+        let grid = dir.path().join("userdata").join("39734272").join("config").join("grid");
+        // Una imagen de otro juego no se toca.
+        fs::write(grid.join("123.png"), b"otro").unwrap();
+        let entry = shortcuts.all_shortcuts().unwrap().remove(0);
+        assert_eq!(shortcuts.remove_artwork(&entry), 5);
+        assert!(!grid.join("2573349430p.png").exists());
+        assert!(grid.join("123.png").is_file());
+        assert_eq!(shortcuts.remove_artwork(&entry), 0);
     }
 
     #[test]

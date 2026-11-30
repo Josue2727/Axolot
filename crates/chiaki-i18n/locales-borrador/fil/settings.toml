@@ -50,7 +50,6 @@ remote_play_ask_desc = "Humingi ng kumpirmasyon bago magsimula ng Remote Play se
 remote_play_ask_reason = "hindi humihingi ng kumpirmasyon ang pagsisimula ng Remote Play"
 steam_shortcut_ask = "Mag-alok ng Steam shortcut"
 steam_shortcut_ask_desc = "Mag-alok na idagdag ang app sa Steam library mo pagkatapos ng setup"
-steam_shortcut_ask_reason = "hindi pa nakakabit ang proseso ng Steam shortcut"
 section_stream_menu = "Menu ng stream"
 stream_menu_enabled = "Shortcut ng menu ng stream"
 stream_menu_enabled_desc = "Buksan ang menu sa loob ng stream gamit ang kombinasyon ng button sa controller"

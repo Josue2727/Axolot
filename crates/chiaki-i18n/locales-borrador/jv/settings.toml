@@ -50,7 +50,6 @@ remote_play_ask_desc = "Njaluk konfirmasi sadurunge miwiti sesi Remote Play liwa
 remote_play_ask_reason = "miwiti Remote Play ora njaluk konfirmasi"
 steam_shortcut_ask = "Nawakake shortcut Steam"
 steam_shortcut_ask_desc = "Nawakake nambahake app menyang perpustakaan Steam sawise disetel"
-steam_shortcut_ask_reason = "alur shortcut Steam durung kasambung"
 section_stream_menu = "Menu stream"
 stream_menu_enabled = "Shortcut menu stream"
 stream_menu_enabled_desc = "Bukak menu ing stream nganggo kombinasi tombol ing kontroler"

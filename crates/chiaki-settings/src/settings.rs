@@ -1491,6 +1491,8 @@ impl Settings {
     acc_bool!(plus_inicio_ajolote, set_plus_inicio_ajolote, "plus/inicio_ajolote", true);
     // Abierto desde Big Picture (o la Steam Deck en modo juego): empezar en el Modo TV.
     acc_bool!(plus_tv_desde_steam, set_plus_tv_desde_steam, "plus/tv_desde_steam", true);
+    // Ya se ofreció agregar Axolot a Steam (una sola vez, después de configurarlo).
+    acc_bool!(plus_steam_ofrecido, set_plus_steam_ofrecido, "plus/steam_ofrecido", false);
     // Tamaño de las tarjetas de Inicio: "s", "m" (o vacío) o "l".
     acc_string!(plus_inicio_tamano, set_plus_inicio_tamano, "plus/inicio_tamano");
     // Lo último que jugaste, para la barra lateral (ver `chiaki_ui::recientes`).

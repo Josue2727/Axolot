@@ -51,7 +51,6 @@ remote_play_ask_desc = "Запрашивать подтверждение пер
 remote_play_ask_reason = "запуск дистанционной игры не запрашивает подтверждения"
 steam_shortcut_ask = "Предлагать ярлык Steam"
 steam_shortcut_ask_desc = "Предлагать добавить приложение в библиотеку Steam после настройки"
-steam_shortcut_ask_reason = "добавление ярлыка Steam пока не подключено"
 section_stream_menu = "Меню трансляции"
 stream_menu_enabled = "Сочетание для меню трансляции"
 stream_menu_enabled_desc = "Открывать меню во время трансляции сочетанием кнопок на контроллере"

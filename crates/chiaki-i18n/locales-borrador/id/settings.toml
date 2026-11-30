@@ -51,7 +51,6 @@ remote_play_ask_desc = "Minta konfirmasi sebelum memulai sesi Remote Play lewat 
 remote_play_ask_reason = "memulai Remote Play tidak meminta konfirmasi"
 steam_shortcut_ask = "Tawarkan pintasan Steam"
 steam_shortcut_ask_desc = "Tawarkan menambahkan aplikasi ke pustaka Steam Anda setelah penyiapan"
-steam_shortcut_ask_reason = "alur pintasan Steam belum tersambung"
 section_stream_menu = "Menu stream"
 stream_menu_enabled = "Pintasan menu stream"
 stream_menu_enabled_desc = "Buka menu dalam stream dengan kombinasi tombol di pengontrol"

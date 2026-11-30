@@ -50,7 +50,6 @@ remote_play_ask_desc = "ขอการยืนยันก่อนเริ�
 remote_play_ask_reason = "การเริ่มการเล่นระยะไกลไม่ได้ขอการยืนยัน"
 steam_shortcut_ask = "เสนอทางลัด Steam"
 steam_shortcut_ask_desc = "เสนอให้เพิ่มแอปในคลัง Steam หลังตั้งค่า"
-steam_shortcut_ask_reason = "ขั้นตอนทางลัด Steam ยังไม่ได้เชื่อมต่อ"
 section_stream_menu = "เมนูสตรีม"
 stream_menu_enabled = "ทางลัดเมนูสตรีม"
 stream_menu_enabled_desc = "เปิดเมนูในสตรีมด้วยการกดปุ่มรวมบนคอนโทรลเลอร์"

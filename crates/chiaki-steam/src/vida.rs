@@ -35,6 +35,9 @@ pub fn cerrar(steam_dir: &Path, corriendo: &dyn Fn() -> bool, espera: Duration) 
     tracing::info!("steam: asking Steam to shut down");
     std::process::Command::new(&exe)
         .arg("-shutdown")
+        // Steam escribe su registro en la consola de quien lo abre: aquí no hace falta.
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
         .spawn()
         .map_err(|e| SteamError::Io { path: exe.clone(), source: e })?;
     let inicio = Instant::now();
@@ -58,6 +61,9 @@ pub fn abrir(steam_dir: &Path) -> Result<(), SteamError> {
     let exe = steam_dir.join("steam.exe");
     std::process::Command::new(&exe)
         .arg("-silent")
+        // Steam escribe su registro en la consola de quien lo abre: aquí no hace falta.
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
         .spawn()
         .map_err(|e| SteamError::Io { path: exe.clone(), source: e })?;
     tracing::info!("steam: started again");

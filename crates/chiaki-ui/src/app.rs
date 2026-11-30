@@ -99,6 +99,8 @@ pub struct AppShell {
     pub big_picture: Option<pages::big_picture::Estado>,
     /// Extra: entrar al Modo TV en el primer cuadro (abierto desde Big Picture).
     tv_al_abrir: bool,
+    /// Extra: ¿ofrecer agregar Axolot a Steam? (una vez, ver `settings::steam::ofrecer`).
+    ofrecer_steam: bool,
     /// Extra: moverse con el mando fuera del stream (ver `crate::navegacion_mando`).
     mando: crate::navegacion_mando::Mando,
     mando_pendiente: Vec<crate::navegacion_mando::Accion>,
@@ -177,6 +179,7 @@ impl AppShell {
             quien_juega: None,
             big_picture: None,
             tv_al_abrir: false,
+            ofrecer_steam: true,
             mando: Default::default(),
             mando_pendiente: Vec::new(),
             actualizacion: Default::default(),
@@ -569,6 +572,9 @@ impl Render for AppShell {
         if std::mem::take(&mut self.tv_al_abrir) {
             tracing::info!("big picture: opened from Steam Big Picture");
             cx.defer_in(window, pages::big_picture::entrar);
+        }
+        if std::mem::take(&mut self.ofrecer_steam) {
+            cx.defer_in(window, |shell, _, cx| pages::settings::steam::ofrecer(shell, cx));
         }
         // Backend-Events anwenden (Poll 1×/Frame — Spec-Architektur).
         self.apply_events(cx);

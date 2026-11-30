@@ -50,7 +50,6 @@ remote_play_ask_desc = "透過 PSN 開始遙控遊玩工作階段前要求確認
 remote_play_ask_reason = "開始遙控遊玩時不會要求確認"
 steam_shortcut_ask = "提供 Steam 捷徑"
 steam_shortcut_ask_desc = "設定完成後，提議將應用程式加入您的 Steam 收藏庫"
-steam_shortcut_ask_reason = "Steam 捷徑流程尚未串接"
 section_stream_menu = "串流選單"
 stream_menu_enabled = "串流選單快捷鍵"
 stream_menu_enabled_desc = "用控制器上的按鈕組合開啟串流中的選單"

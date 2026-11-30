@@ -174,6 +174,8 @@ tu biblioteca de Steam, con sus propias imágenes, y te dice si ya están. Steam
 biblioteca al abrirse, así que en Windows Axolot ofrece cerrarlo un momento y volver a abrirlo
 en la bandeja. **Quitar de Steam** saca los accesos.
 
+- Después de configurarlo, Axolot pregunta una vez si lo agrega a Steam. **Ofrecer un acceso
+  directo en Steam**, en Ajustes, lo apaga.
 - **DualSense:** si agregas los accesos con un control de PlayStation conectado, Axolot les
   apaga Steam Input; también está el interruptor **Apagar Steam Input para Axolot**. Con Steam
   Input activo, Steam se queda con el control y pierdes la vibración HD, los gatillos

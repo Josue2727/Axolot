@@ -50,7 +50,6 @@ remote_play_ask_desc = "Hỏi xác nhận trước khi bắt đầu phiên Remot
 remote_play_ask_reason = "việc bắt đầu Remote Play không hỏi xác nhận"
 steam_shortcut_ask = "Đề xuất lối tắt Steam"
 steam_shortcut_ask_desc = "Đề xuất thêm ứng dụng vào thư viện Steam của bạn sau khi thiết lập"
-steam_shortcut_ask_reason = "quy trình lối tắt Steam chưa được kết nối"
 section_stream_menu = "Menu stream"
 stream_menu_enabled = "Phím tắt menu stream"
 stream_menu_enabled_desc = "Mở menu trong stream bằng tổ hợp nút trên tay cầm"

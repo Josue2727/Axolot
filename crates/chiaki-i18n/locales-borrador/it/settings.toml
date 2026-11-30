@@ -50,7 +50,6 @@ remote_play_ask_desc = "Chiede conferma prima di avviare una sessione di Riprodu
 remote_play_ask_reason = "l'avvio della Riproduzione remota non chiede conferma"
 steam_shortcut_ask = "Proponi un collegamento Steam"
 steam_shortcut_ask_desc = "Propone di aggiungere l'app alla libreria di Steam dopo la configurazione"
-steam_shortcut_ask_reason = "il flusso del collegamento Steam non è ancora collegato"
 section_stream_menu = "Menu dello stream"
 stream_menu_enabled = "Scorciatoia del menu dello stream"
 stream_menu_enabled_desc = "Apre il menu nello stream con una combinazione di tasti del controller"

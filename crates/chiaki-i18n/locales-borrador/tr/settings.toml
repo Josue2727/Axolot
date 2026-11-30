@@ -50,7 +50,6 @@ remote_play_ask_desc = "PSN üzerinden bir Uzaktan Oynama oturumu başlatmadan �
 remote_play_ask_reason = "Uzaktan Oynama’yı başlatmak onay istemiyor"
 steam_shortcut_ask = "Steam kısayolu öner"
 steam_shortcut_ask_desc = "Kurulumdan sonra uygulamayı Steam kitaplığınıza eklemeyi önerir"
-steam_shortcut_ask_reason = "Steam kısayolu akışı henüz bağlanmadı"
 section_stream_menu = "Akış menüsü"
 stream_menu_enabled = "Akış menüsü kısayolu"
 stream_menu_enabled_desc = "Akış içi menüyü kumandadaki bir düğme kombinasyonuyla açar"

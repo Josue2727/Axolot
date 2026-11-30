@@ -131,14 +131,15 @@ pub(crate) fn sections(
         true,
         remote_play_ask,
     ), t!("settings.general.remote_play_ask_reason")));
-    behaviour.push(inactive(toggle_row(
+    // Extra: conectado (ver settings::steam::ofrecer).
+    behaviour.push(toggle_row(
         "general-add-steam-shortcut-ask",
         t!("settings.general.steam_shortcut_ask"),
         Some(t!("settings.general.steam_shortcut_ask_desc")),
         "steam shortcut library acceso directo biblioteca",
         true,
         add_steam_ask,
-    ), t!("settings.general.steam_shortcut_ask_reason")));
+    ));
 
     let mut menu = Section::new(t!("settings.general.section_stream_menu"));
     menu.push(inactive(toggle_row(
