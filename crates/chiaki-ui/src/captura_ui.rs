@@ -17,7 +17,8 @@
 //!   `capacidades` (el diálogo al instalar el ejemplo), `codigo` (el diálogo al instalar el
 //!   ejemplo con código), `actualizar` (el de actualizarlo a una versión que pide algo más y es
 //!   de otro autor), `quitar` (el de desinstalar), `apariencia` (Apariencia con el tema del
-//!   ejemplo puesto) o `inicio` (Inicio con el fondo del ejemplo).
+//!   ejemplo puesto), `inicio` (Inicio con el fondo del ejemplo) o `steam` (Ajustes buscando
+//!   «steam»: la sección Steam con lo que hay en la biblioteca de Steam, solo leída).
 //! - `AXOLOT_CAPTURA_IDIOMA`: el idioma de los textos (`de`, `ja`…).
 //!
 //! Lo lanza `capturar-app.ps1` (en el scratchpad de quien revisa), que antes mira que Axolot no
@@ -261,6 +262,8 @@ pub(crate) fn empezar(
             match p.pantalla.as_str() {
                 "apariencia" => crate::pages::settings::abrir_pestana(shell, "apariencia", cx),
                 "inicio" => {}
+                // La sección Steam (lee la biblioteca de Steam de verdad, sin cambiar nada).
+                "steam" => crate::pages::settings::buscar(shell, "steam", cx),
                 _ => crate::pages::settings::abrir_pestana(shell, "extensiones", cx),
             }
             match p.pantalla.as_str() {

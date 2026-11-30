@@ -163,14 +163,20 @@ With a capture card, your PC controller can also drive the console: open the qui
 ### Steam and Steam Input
 
 Settings → Stream → Advanced options → Steam adds **Axolot** and **Axolot · Capture card** to
-your Steam library, with their own artwork. Restart Steam to see them.
+your Steam library, with their own artwork, and tells you whether they're already there. Steam
+only reads its library when it opens, so on Windows Axolot offers to close Steam for a moment
+and open it again in the tray. **Remove from Steam** takes the shortcuts out.
 
-- **DualSense:** turn Steam Input off for Axolot (Steam → Axolot → Properties → Controller →
-  Disable Steam Input). With it on, Steam keeps the controller and you lose HD rumble, adaptive
-  triggers, gyro and the touchpad. Axolot still works and tells you in Settings.
+- **DualSense:** if you add the shortcuts with a PlayStation controller connected, Axolot turns
+  Steam Input off for them; there's also a **Turn off Steam Input for Axolot** switch. With
+  Steam Input on, Steam keeps the controller and you lose HD rumble, adaptive triggers, gyro and
+  the touchpad.
 - **Xbox and 8BitDo:** they work with Steam Input on or off. Steam keeps the Guide button, so
   use **Select + Start** for the PS button.
-- If you move the Axolot folder, press the button again: it updates the shortcut.
+- **Big Picture and Steam Deck:** opened from Big Picture (or a Steam Deck in Game Mode), Axolot
+  starts in TV mode. **TV mode from Big Picture** turns that off.
+- If you move the Axolot folder, the section tells you: press **Update**.
+- On Linux, close Steam yourself before changing these.
 
 ## Capture cards: what to buy
 

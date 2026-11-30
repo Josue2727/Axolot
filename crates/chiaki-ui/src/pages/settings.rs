@@ -30,6 +30,7 @@ mod controls;
 pub(crate) mod extras;
 mod general;
 mod psn;
+pub(crate) mod steam;
 mod stream;
 mod system;
 mod video;
@@ -170,6 +171,13 @@ pub(crate) fn abrir_pestana(shell: &mut AppShell, id: &str, cx: &mut Context<App
         state.avanzadas = false;
     }
     shell.navigate(crate::app::Route::Settings, cx);
+    cx.notify();
+}
+
+/// Extra: los Ajustes con `texto` en la búsqueda (para el modo de captura de desarrollo).
+pub(crate) fn buscar(shell: &mut AppShell, texto: &str, cx: &mut Context<AppShell>) {
+    abrir_pestana(shell, "stream", cx);
+    cx.global_mut::<SettingsUiState>().search = texto.to_owned();
     cx.notify();
 }
 
@@ -588,6 +596,31 @@ pub(crate) fn toggle_row_with(
         Toggle::new(id, checked)
             .on_change(move |value: bool, _w: &mut Window, cx: &mut App| {
                 commit_setting(cx, |s| on_change(value, s));
+            })
+            .into_any_element(),
+    )
+}
+
+/// Extra: interruptor que llama a `on_change` con la shell (para lo que no es solo un ajuste,
+/// como Steam Input, que cierra Steam).
+pub(crate) fn toggle_row_shell(
+    id: &'static str,
+    label: &str,
+    subtitle: Option<&str>,
+    tags: &str,
+    visible: bool,
+    checked: bool,
+    on_change: impl Fn(bool, &mut AppShell, &mut Context<AppShell>) + Clone + 'static,
+) -> SRow {
+    row(
+        label,
+        subtitle,
+        tags,
+        visible,
+        Toggle::new(id, checked)
+            .on_change(move |value: bool, _w: &mut Window, cx: &mut App| {
+                let f = on_change.clone();
+                update_shell(cx, move |shell, cx| f(value, shell, cx));
             })
             .into_any_element(),
     )

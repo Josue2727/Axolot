@@ -174,53 +174,8 @@ pub(crate) fn sections(
         verbose,
     ));
 
-    let mut steam = Section::new(t!("settings.system.section_steam"));
-    // Add to Steam library: chiaki-steam ist eigener Crate (kein Dep-Zyklus
-    // mehr über chiaki-app) — der Port von QmlBackend::createSteamShortcut:
-    // Exe = laufendes chiaki.exe, StartDir = Exe-Verzeichnis, Launch-Options
-    // mit dem aktuellen Profil, Controller-Layout-Workshop-ID wird gesetzt.
-    // Grid-Artwork bleibt bewusst leer (das C++ nutzte eingebettete Qt-
-    // Ressourcen; Steam zeigt dann sein Standard-Bild).
-    // Extra: dos accesos (la app y el visor de capturadora), con las imágenes de Axolot en la
-    // biblioteca, y lo que conviene saber de Steam Input.
-    let profile_for_steam = current.clone();
-    steam.push(action_row(
-        "system-steam-shortcut",
-        t!("settings.system.steam_shortcut"),
-        Some(t!("settings.system.steam_shortcut_desc")),
-        "steam shortcut library big picture acceso directo biblioteca",
-        true,
-        t!("settings.system.steam_create"),
-        false,
-        move |shell, cx| {
-            let launch_options = if profile_for_steam.is_empty() {
-                String::new()
-            } else {
-                format!("--profile {}", profile_for_steam)
-            };
-            agregar_a_steam(shell, cx, "Axolot", &launch_options);
-        },
-    ));
-    steam.push(action_row(
-        "system-steam-capture",
-        t!("settings.system.steam_capture"),
-        Some(t!("settings.system.steam_capture_desc")),
-        "steam capturadora capture card visor viewer acceso directo shortcut biblioteca library",
-        true,
-        t!("settings.system.steam_create"),
-        false,
-        |shell, cx| {
-            agregar_a_steam(shell, cx, t!("settings.system.steam_capture_name"), "--capturadora");
-        },
-    ));
-    steam.push(info_row(
-        if chiaki_input::steam::dualsense_por_steam_input() {
-            t!("settings.system.steam_input_on")
-        } else {
-            t!("settings.system.steam_input_hint")
-        },
-        "steam input mando control controller dualsense xbox 8bitdo vibracion vibración rumble gatillos triggers giroscopio gyro",
-    ));
+    // Extra: Steam (biblioteca, Steam Input y Modo TV) en su propio archivo.
+    let steam = super::steam::section(shell, &current);
 
     let mut data = Section::new(t!("settings.system.section_data"));
     data.push(action_row(
@@ -273,58 +228,11 @@ pub(crate) fn sections(
 }
 
 /// Extra: imágenes de la biblioteca de Steam (`docs/marca/steam.py`).
-const STEAM_ICONO: &[u8] = include_bytes!("../../../assets/logo.png");
-const STEAM_PORTADA: &[u8] = include_bytes!("../../../assets/steam/portada.png");
-const STEAM_CAPSULA: &[u8] = include_bytes!("../../../assets/steam/capsula.png");
-const STEAM_CABECERA: &[u8] = include_bytes!("../../../assets/steam/cabecera.png");
-const STEAM_LOGO: &[u8] = include_bytes!("../../../assets/steam/logo.png");
-
-/// Crea o actualiza el acceso de Steam `nombre` (con las mismas opciones y el mismo nombre o
-/// exe se reemplaza el que había) y lo avisa con un toast.
-fn agregar_a_steam(
-    shell: &mut AppShell,
-    cx: &mut gpui::Context<AppShell>,
-    nombre: &str,
-    opciones: &str,
-) {
-    let result = chiaki_steam::SteamShortcuts::open(None).and_then(|steam| {
-        let artwork = chiaki_steam::Artwork {
-            icon: Some(STEAM_ICONO),
-            landscape: Some(STEAM_CAPSULA),
-            portrait: Some(STEAM_PORTADA),
-            hero: Some(STEAM_CABECERA),
-            logo: Some(STEAM_LOGO),
-        };
-        steam.add_to_library(nombre, opciones, &artwork)
-    });
-    match result {
-        Ok(action) => {
-            let text = match action {
-                chiaki_steam::SteamShortcutAction::Added => t!("settings.system.steam_added"),
-                chiaki_steam::SteamShortcutAction::Updated => t!("settings.system.steam_updated"),
-            };
-            shell.push_toast(
-                crate::components::ToastData::new(
-                    crate::components::ToastKind::Success,
-                    t!("settings.system.steam_shortcut"),
-                )
-                .message(text),
-                cx,
-            );
-        }
-        Err(err) => {
-            tracing::error!("Steam shortcut failed: {err}");
-            shell.push_toast(
-                crate::components::ToastData::new(
-                    crate::components::ToastKind::Danger,
-                    t!("settings.system.steam_shortcut"),
-                )
-                .message(err.to_string()),
-                cx,
-            );
-        }
-    }
-}
+pub(super) const STEAM_ICONO: &[u8] = include_bytes!("../../../assets/logo.png");
+pub(super) const STEAM_PORTADA: &[u8] = include_bytes!("../../../assets/steam/portada.png");
+pub(super) const STEAM_CAPSULA: &[u8] = include_bytes!("../../../assets/steam/capsula.png");
+pub(super) const STEAM_CABECERA: &[u8] = include_bytes!("../../../assets/steam/cabecera.png");
+pub(super) const STEAM_LOGO: &[u8] = include_bytes!("../../../assets/steam/logo.png");
 
 fn export_path_display() -> std::path::PathBuf {
     app_paths::base_path().join("settings-export.ini")
