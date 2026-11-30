@@ -1,0 +1,41 @@
+# Axolot — Nederlands (nl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Versie {version} beschikbaar"
+hay_actualizar = "Nu bijwerken"
+hay_permiso = "Bijwerken (vraagt om beheerdersrechten)"
+hay_ver = "Bekijk wat er nieuw is"
+bajando = "Versie {version} downloaden"
+instalando = "Versie {version} installeren"
+instalando_desc = "Je kunt Axolot intussen gewoon blijven gebruiken."
+lista = "Versie {version} geïnstalleerd"
+reiniciar = "Start opnieuw om hem te gebruiken"
+fallo = "Bijwerken is mislukt"
+reintentar = "Opnieuw proberen"
+toast_hay_desc = "Je vindt hem in de linkerzijbalk, boven je profiel."
+toast_al_dia = "Je hebt de nieuwste versie"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Kan niet op updates controleren"
+toast_no_se_pudo_desc = "Controleer je internetverbinding en probeer het opnieuw."
+toast_sola = "Bijwerken naar versie {version}"
+toast_sola_desc = "Axolot start vanzelf opnieuw als het klaar is."
+toast_lista = "Axolot {version} is geïnstalleerd"
+toast_lista_desc = "Start Axolot opnieuw om hem te gebruiken. Je instellingen, profielen en consoles blijven hetzelfde."
+toast_huella_desc = "Het gedownloade bestand komt niet overeen met het gepubliceerde, dus er is niets geïnstalleerd."
+toast_fallo_desc = "Er is niets geïnstalleerd. Probeer het opnieuw of download hem van de releasepagina."
+toast_admin = "Het installatieprogramma is geopend"
+toast_admin_desc = "Axolot is voor alle gebruikers geïnstalleerd, dus Windows vraagt je om toestemming."
+toast_reiniciar_fallo = "Kan Axolot niet opnieuw starten"
+toast_reiniciar_fallo_desc = "Sluit hem en open hem opnieuw om de nieuwe versie te gebruiken."
+
+[settings.system]
+section_updates = "Updates"
+auto_update = "Automatisch bijwerken bij het starten"
+auto_update_desc = "Als Axolot opent en er een nieuwe versie is, wordt die gedownload, vergeleken met het gepubliceerde bestand en vanzelf geïnstalleerd; daarna start Axolot opnieuw (tenzij je aan het spelen bent). Als hij voor alle gebruikers of in een draagbare map is geïnstalleerd, laat hij het alleen weten."
+check_update = "Op updates controleren"
+check_update_desc = "Je hebt versie {version}."
+check_now = "Nu controleren"
+
+[setup]
+auto_update = "Axolot automatisch bijwerken bij het openen"
+auto_update_note = "Als er een nieuwe versie is, wordt die vanzelf gedownload, gecontroleerd en geïnstalleerd. Je kunt dit wijzigen in Instellingen."

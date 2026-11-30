@@ -1,0 +1,108 @@
+# Axolot — Polski (pl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Skonfiguruj sterowanie…"
+abrir_desc = "Przypisz każdy przycisk, gałkę i spust kontrolera lub klawiatury, z podglądem na żywo i profilami"
+abrir_boton = "Otwórz"
+titulo = "Konfiguracja sterowania"
+subtitulo = "Kliknij część rysunku lub wybierz wiersz, a potem naciśnij to, czego chcesz używać. Zmiany zapisują się od razu."
+cerrar = "Zamknij"
+dispositivo = "Urządzenie"
+teclado = "Klawiatura"
+mando_sin_nombre = "Kontroler"
+sin_mandos = "Brak podłączonych kontrolerów. Podłącz jeden, aby go skonfigurować."
+desconectado = "Kontroler został odłączony: teraz widać klawiaturę."
+esperando = "Czekam…"
+sin_asignar = "Nieprzypisany"
+cancelar = "Anuluj"
+error_guardar = "Nie udało się zapisać przypisań."
+restablecer_pregunta = "Przywrócić fabryczne przypisania dla tego urządzenia?"
+restablecido = "Przypisania fabryczne"
+restablecer_mandos_desc = "Usuwa własne przypisania wszystkich kontrolerów (klawiatura zostaje bez zmian)"
+restablecer_mandos_hecho = "Przypisania kontrolerów przywrócone"
+segundo_plano_desc = "Wysyła sygnał kontrolera do konsoli nawet wtedy, gdy okno jest pod innym oknem"
+por_posicion_desc = "Przyciski akcji działają według położenia (dolny = ✕), a nie nadrukowanej litery. Ma znaczenie tylko w kontrolerach z A po prawej"
+vibrar = "Testuj wibracje"
+vibrando = "Wibruje…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profil"
+ninguno = "Bez profilu"
+nuevo = "Nowy"
+guardar = "Zapisz"
+borrar = "Usuń"
+restablecer = "Przywróć"
+modificado = "Profil ma niezapisane zmiany"
+sugerido = "Profil"
+nombre_titulo = "Nazwa profilu"
+nombre_ayuda = "Wpisz nazwę i naciśnij Enter. Na kontrolerze ✕ zapisuje go z proponowaną nazwą."
+error_vacio = "Wpisz nazwę."
+error_largo = "Nazwa jest za długa (maksymalnie {n} znaków)."
+error_caracteres = "Nazwa nie może zawierać podziałów wiersza ani znaków sterujących."
+error_repetido = "Profil o tej nazwie już istnieje."
+guardado = "Profil zapisany"
+creado = "Utworzono profil „{nombre}”"
+borrado = "Profil usunięty"
+cargado = "Wczytano profil „{nombre}”"
+borrar_pregunta = "Usunąć profil „{nombre}”? Bieżące przypisania pozostaną bez zmian."
+
+[asignacion.grupo]
+botones = "Przyciski"
+cruceta = "Krzyżak"
+palancas = "Gałki"
+gatillos = "Spusty i przyciski boczne"
+sistema = "System"
+
+[asignacion.fuente]
+izq_arriba = "Lewa gałka ↑"
+izq_abajo = "Lewa gałka ↓"
+izq_izquierda = "Lewa gałka ←"
+izq_derecha = "Lewa gałka →"
+der_arriba = "Prawa gałka ↑"
+der_abajo = "Prawa gałka ↓"
+der_izquierda = "Prawa gałka ←"
+der_derecha = "Prawa gałka →"
+
+[asignacion.captura]
+titulo = "Przypisz: {destino}"
+mando = "Naciśnij przycisk albo porusz gałką lub spustem na kontrolerze."
+teclado = "Naciśnij klawisz."
+palanca = "Porusz tutaj gałką, której chcesz używać."
+soltar = "Puść, aby przypisać {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Esc lub kliknięcie poza oknem: anuluj."
+cancelar_mando = "Przypisane zostanie wszystko, co naciśniesz na kontrolerze. Aby anulować: Esc, kliknięcie poza oknem albo odczekaj, aż skończy się czas."
+nada = "Nic nie dotarło: nic się nie zmieniło."
+
+[asignacion.conflicto]
+titulo = "{entrada} jest już używane"
+texto = "Teraz używa go {otros}. Użyć go dla {destino}?"
+intercambiar = "Zamień"
+intercambiar_ayuda = "Zamień: {otros} dostaje {entrada}."
+mover = "Użyj tylko tutaj"
+mover_ayuda = "Użyj tylko tutaj: {otros} zostaje bez przypisania."
+
+[asignacion.palancas]
+titulo = "Gałki"
+izquierda = "Lewa gałka"
+derecha = "Prawa gałka"
+zona = "Martwa strefa"
+zona_general = "ogólna ({n}%)"
+porcentaje = "{n}%"
+recorrido = "Zakres"
+invertir = "Odwróć górę i dół"
+ayuda = "Martwa strefa: to, co jest ignorowane wokół środka. Zakres: poniżej 100% maksimum przychodzi szybciej; powyżej jest łagodniej. Enter przywraca zwykłą wartość."
+
+[asignacion.vivo]
+teclado = "To, co daje każdy klawisz, podświetla się po jego naciśnięciu."
+leyenda = "To, co naciskasz, się podświetla. Na gałkach: szary to jej położenie, kolor to to, co dostaje konsola, zaznaczony obszar to martwa strefa."
+
+[asignacion.ayuda]
+teclado = "Klawiatura: ↑ ↓ lub Tab, aby się przesuwać · Enter przypisuje · Del usuwa · Esc wychodzi"
+mando = "Kontroler: krzyżak, aby się przesuwać · ✕ przypisuje · przytrzymaj ○, aby wyjść"
+raton = "Mysz: kliknięcie przypisuje · prawy przycisk usuwa"
