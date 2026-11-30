@@ -32,6 +32,23 @@ use std::{
     sync::Arc,
 };
 
+/// Axolot patch: whether a paragraph reads right to left: its first strong character is
+/// right-to-left (Arabic, Hebrew, an RLM mark…), as in UAX #9 rules P2 and P3. cosmic-text
+/// (Linux) decides it the same way; on Windows DirectWrite is told so.
+pub fn paragraph_is_rtl(text: &str) -> bool {
+    unicode_bidi::get_base_direction(text) == unicode_bidi::Direction::Rtl
+}
+
+/// Axolot patch: whether `text` has any strong right-to-left character.
+pub(crate) fn has_rtl(text: &str) -> bool {
+    text.chars().any(|c| {
+        matches!(
+            unicode_bidi::bidi_class(c),
+            unicode_bidi::BidiClass::R | unicode_bidi::BidiClass::AL
+        )
+    })
+}
+
 /// An opaque identifier for a specific font.
 #[derive(Hash, PartialEq, Eq, Clone, Copy, Debug)]
 #[repr(C)]

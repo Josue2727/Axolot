@@ -555,6 +555,7 @@ impl DirectWriteState {
                 ..Default::default()
             });
         }
+        let paragraph_is_rtl = crate::text_system::paragraph_is_rtl(text);
         unsafe {
             let text_renderer = self.components.text_renderer.clone();
             let text_wide = text.encode_utf16().collect_vec();
@@ -584,6 +585,12 @@ impl DirectWriteState {
                     .cast()?;
                 if let Some(ref fallbacks) = font_info.fallbacks {
                     format.SetFontFallback(fallbacks)?;
+                }
+                // Axolot patch: a paragraph whose first strong character is right-to-left
+                // (Arabic, Hebrew, an RLM…) is laid out right to left, as UAX #9 (P2, P3) and
+                // cosmic-text on Linux do.
+                if paragraph_is_rtl {
+                    format.SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT)?;
                 }
 
                 let layout = self.components.factory.CreateTextLayout(
@@ -640,6 +647,21 @@ impl DirectWriteState {
                 text_layout.SetFontStyle(font_info.font_face.GetStyle(), text_range)?;
                 text_layout.SetFontWeight(font_info.font_face.GetWeight(), text_range)?;
                 text_layout.SetTypography(&font_info.features, text_range)?;
+            }
+
+            // Axolot patch: right to left, the line starts at the right edge of the layout box.
+            // With an infinite box that edge (and every glyph) would be at infinity, so the line
+            // is measured in a wide box and then the box is made exactly as wide as the line. It
+            // never wraps: gpui wraps on its own.
+            if paragraph_is_rtl {
+                text_layout.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+                text_layout.SetMaxWidth(1.0e6)?;
+                let mut metrics = DWRITE_TEXT_METRICS::default();
+                text_layout.GetMetrics(&mut metrics)?;
+                let width = metrics.widthIncludingTrailingWhitespace;
+                if width.is_finite() && width > 0.0 {
+                    text_layout.SetMaxWidth(width)?;
+                }
             }
 
             let mut runs = Vec::new();
@@ -1495,6 +1517,15 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
         let mut utf16_idx = desc.textPosition as usize;
         let mut glyph_idx = 0;
         let mut glyphs = Vec::with_capacity(glyph_count);
+        // Axolot patch: glyphs go where DirectWrite puts them. A run starts at its baseline
+        // origin; a right-to-left run (odd bidi level: Arabic, Hebrew…) keeps its glyphs in
+        // logical order but advances to the left from its right edge. The vertical offset
+        // (ascenderOffset, up) lifts stacked marks (Thai tone marks, Devanagari signs).
+        let right_to_left = glyphrun.bidiLevel % 2 == 1;
+        let mut pen = _baselineoriginx;
+        if context.index_converter.utf16_ix > utf16_idx {
+            context.index_converter = StringIndexConverter::new(context.index_converter.text);
+        }
         for (cluster_utf16_len, cluster_glyph_count) in cluster_analyzer {
             context.index_converter.advance_to_utf16_ix(utf16_idx);
             utf16_idx += cluster_utf16_len;
@@ -1507,16 +1538,21 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
                 let is_emoji = color_font
                     && is_color_glyph(font_face, id, &context.text_system.components.factory);
                 let this_glyph_idx = glyph_idx + cluster_glyph_idx;
+                let advance = glyph_advances[this_glyph_idx];
+                let offset = &glyph_offsets[this_glyph_idx];
+                let x = if right_to_left {
+                    pen - advance - offset.advanceOffset
+                } else {
+                    pen + offset.advanceOffset
+                };
                 glyphs.push(ShapedGlyph {
                     id,
-                    position: point(
-                        px(context.width + glyph_offsets[this_glyph_idx].advanceOffset),
-                        px(0.0),
-                    ),
+                    position: point(px(x), px(-offset.ascenderOffset)),
                     index: context.index_converter.utf8_ix,
                     is_emoji,
                 });
-                context.width += glyph_advances[this_glyph_idx];
+                pen += if right_to_left { -advance } else { advance };
+                context.width += advance;
             }
             glyph_idx += cluster_glyph_count;
         }
@@ -1883,6 +1919,80 @@ const DEFAULT_LOCALE_NAME: PCWSTR = windows::core::w!("en-US");
 #[cfg(test)]
 mod tests {
     use crate::platform::windows::direct_write::ClusterAnalyzer;
+
+    /// Axolot patch: right-to-left text with the real DirectWrite (Segoe UI and its fallbacks
+    /// come with Windows). Arabic letters: م (index 0) … ا (index 8).
+    #[test]
+    fn test_right_to_left_layout() {
+        use crate::{FontRun, LineLayout, PlatformTextSystem, font, px};
+        let devices = crate::platform::windows::DirectXDevices::new().unwrap();
+        let text_system = super::DirectWriteTextSystem::new(&devices).unwrap();
+        let font_id = text_system.font_id(&font("Segoe UI")).unwrap();
+        let layout = |text: &str| -> LineLayout {
+            text_system.layout_line(
+                text,
+                px(16.),
+                &[FontRun {
+                    len: text.len(),
+                    font_id,
+                }],
+            )
+        };
+        let x_of = |layout: &LineLayout, index: usize| -> f32 {
+            layout
+                .runs
+                .iter()
+                .flat_map(|r| &r.glyphs)
+                .find(|g| g.index == index)
+                .unwrap_or_else(|| panic!("no glyph for byte {index}"))
+                .position
+                .x
+                .0
+        };
+        let inside = |layout: &LineLayout| {
+            let xs: Vec<(f32, usize)> = layout
+                .runs
+                .iter()
+                .flat_map(|r| &r.glyphs)
+                .map(|g| (g.position.x.0, g.index))
+                .collect();
+            assert!(
+                xs.iter().all(|&(x, _)| x >= -0.5 && x < layout.width.0),
+                "glyphs {xs:?} outside 0..{:?}",
+                layout.width
+            );
+        };
+
+        let arabic = "\u{0645}\u{0631}\u{062D}\u{0628}\u{0627}";
+        let line = layout(arabic);
+        inside(&line);
+        assert!(x_of(&line, 0) > x_of(&line, 8), "the first letter goes on the right");
+
+        // Left-to-right paragraph with Arabic in the middle.
+        let mixed = format!("abc {arabic} def");
+        let line = layout(&mixed);
+        inside(&line);
+        assert!(x_of(&line, 0) < x_of(&line, 12));
+        assert!(x_of(&line, 4) > x_of(&line, 12), "Arabic reads right to left");
+        assert!(x_of(&line, 4) < x_of(&line, 15), "and stays before `def`");
+
+        // Right-to-left paragraph (first strong letter Arabic): `abc` goes on the left.
+        let rtl = format!("{arabic} abc");
+        let line = layout(&rtl);
+        inside(&line);
+        assert!(x_of(&line, 11) < x_of(&line, 8));
+        assert!(x_of(&line, 0) > x_of(&line, 8));
+
+        // Thai tone mark over a vowel over a consonant: the mark is lifted.
+        let thai = layout("\u{0E17}\u{0E35}\u{0E48}");
+        assert!(
+            thai.runs
+                .iter()
+                .flat_map(|r| &r.glyphs)
+                .any(|g| g.position.y.0 < 0.),
+            "stacked marks keep their vertical offset"
+        );
+    }
 
     #[test]
     fn test_cluster_map() {
