@@ -1,0 +1,40 @@
+# Ejemplo de extensión con código (fase 2). La fuente está en ../src/lib.rs; ver
+# docs/EXTENSIONES-GUIA.md para compilarla.
+formato = 1
+id = "contador-de-clips"
+nombre = "Contador de clips"
+version = "1.0.0"
+autor = "Josue2727"
+licencia = "MIT OR Apache-2.0"
+descripcion = "Cuenta los clips de cada sesión y avisa cada tantos. Al terminar, dice cuánto jugaste."
+app = ">=1.1"
+mundo = "axolot:extension@0.1.0"
+capacidades = ["eventos.sesion", "eventos.grabacion", "notificar", "almacen", "ajustes"]
+
+[[ajustes]]
+clave = "avisar"
+tipo = "interruptor"
+nombre = "Avisar cada tantos clips"
+defecto = true
+
+[[ajustes]]
+clave = "cada"
+tipo = "numero"
+nombre = "Cada cuántos clips"
+min = 1
+max = 50
+defecto = 5
+
+[[ajustes]]
+clave = "resumen"
+tipo = "interruptor"
+nombre = "Resumen al terminar la sesión"
+descripcion = "Cuánto duró y cuántos clips guardaste."
+defecto = true
+
+[[ajustes]]
+clave = "idioma"
+tipo = "lista"
+nombre = "Idioma de los avisos"
+opciones = [{ id = "es", nombre = "Español" }, { id = "en", nombre = "English" }]
+defecto = "es"
