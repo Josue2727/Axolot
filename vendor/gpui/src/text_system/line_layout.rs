@@ -504,11 +504,22 @@ impl LineLayoutCache {
         } else {
             drop(current_frame);
             let text = SharedString::from(text);
-            let unwrapped_layout = self.layout_line::<&SharedString>(&text, font_size, runs, None);
-            let wrap_boundaries = if let Some(wrap_width) = wrap_width {
-                unwrapped_layout.compute_wrap_boundaries(text.as_ref(), wrap_width, max_lines)
-            } else {
-                SmallVec::new()
+            let mut unwrapped_layout =
+                self.layout_line::<&SharedString>(&text, font_size, runs, None);
+            let wrap_boundaries = match wrap_width {
+                // Axolot patch: see `wrap_bidi_line`.
+                Some(wrap_width)
+                    if unwrapped_layout.width > wrap_width && super::has_rtl(text.as_ref()) =>
+                {
+                    let (layout, boundaries) =
+                        self.wrap_bidi_line(text.as_ref(), font_size, runs, wrap_width, max_lines);
+                    unwrapped_layout = Arc::new(layout);
+                    boundaries
+                }
+                Some(wrap_width) => {
+                    unwrapped_layout.compute_wrap_boundaries(text.as_ref(), wrap_width, max_lines)
+                }
+                None => SmallVec::new(),
             };
             let layout = Arc::new(WrappedLineLayout {
                 unwrapped_layout,
@@ -567,6 +578,9 @@ impl LineLayoutCache {
             let mut layout = self
                 .platform_text_system
                 .layout_line(&text, font_size, runs);
+            if super::has_rtl(&text) {
+                sort_glyphs_left_to_right(&mut layout);
+            }
 
             if let Some(force_width) = force_width {
                 let mut glyph_pos = 0;
@@ -591,6 +605,183 @@ impl LineLayoutCache {
             current_frame.lines.insert(key.clone(), layout.clone());
             current_frame.used_lines.push(key);
             layout
+        }
+    }
+}
+
+impl LineLayoutCache {
+    /// Axolot patch: wraps a line that has right-to-left text (Arabic, Hebrew…). Wrapping the
+    /// laid out line (`compute_wrap_boundaries`) goes from left to right on screen, so a
+    /// right-to-left paragraph would show its end on the first line. Here the text is cut in
+    /// logical order, each piece is laid out on its own (with the paragraph's direction), and the
+    /// pieces are put one after the other, each one a wrapped line.
+    fn wrap_bidi_line(
+        &self,
+        text: &str,
+        font_size: Pixels,
+        runs: &[FontRun],
+        wrap_width: Pixels,
+        max_lines: Option<usize>,
+    ) -> (LineLayout, SmallVec<[WrapBoundary; 1]>) {
+        let rtl = super::paragraph_is_rtl(text);
+        let measure = |range: Range<usize>| self.lay_out_piece(text, range, rtl, font_size, runs);
+        // Where a line may start: after a space, or before a character of a script that breaks
+        // anywhere (CJK), never before closing punctuation (as in `compute_wrap_boundaries`).
+        let mut starts = Vec::new();
+        let mut prev = '\0';
+        for (ix, c) in text.char_indices() {
+            if ix > 0 && !c.is_whitespace() {
+                let after_space = prev.is_whitespace();
+                let anywhere = !LineWrapper::is_word_char(c) && LineWrapper::can_break_before(prev, c);
+                if after_space || anywhere {
+                    starts.push(ix);
+                }
+            }
+            prev = c;
+        }
+        starts.push(text.len());
+
+        let mut lines: Vec<Range<usize>> = Vec::new();
+        let mut start = 0;
+        let mut next = 0;
+        while start < text.len() {
+            if max_lines.is_some_and(|max| lines.len() + 1 >= max) {
+                lines.push(start..text.len());
+                break;
+            }
+            while next < starts.len() && starts[next] <= start {
+                next += 1;
+            }
+            // The longest piece that fits; a single word wider than the line goes alone.
+            let mut end = starts[next.min(starts.len() - 1)];
+            let mut candidate = next;
+            while candidate < starts.len() {
+                let stop = starts[candidate];
+                if candidate > next && measure(start..stop).width > wrap_width {
+                    break;
+                }
+                end = stop;
+                candidate += 1;
+            }
+            lines.push(start..end);
+            start = end;
+        }
+
+        let mut layout = LineLayout {
+            font_size,
+            len: text.len(),
+            ..Default::default()
+        };
+        let mut boundaries = SmallVec::new();
+        for (ix, range) in lines.into_iter().enumerate() {
+            let piece = measure(range);
+            let first_run = layout.runs.len();
+            let offset = layout.width;
+            for mut run in piece.runs {
+                for glyph in &mut run.glyphs {
+                    glyph.position.x += offset;
+                }
+                layout.runs.push(run);
+            }
+            if ix > 0 && layout.runs.len() > first_run {
+                boundaries.push(WrapBoundary {
+                    run_ix: first_run,
+                    glyph_ix: 0,
+                });
+            }
+            layout.width += piece.width;
+            layout.ascent = layout.ascent.max(piece.ascent);
+            layout.descent = layout.descent.max(piece.descent);
+        }
+        (layout, boundaries)
+    }
+
+    /// Axolot patch: lays out `text[range]` (without its trailing spaces) as one line, in the
+    /// paragraph's direction even if the piece starts with a letter of the other one (an RLM or
+    /// LRM mark in front, then dropped), with glyph indices into the whole `text`.
+    fn lay_out_piece(
+        &self,
+        text: &str,
+        range: Range<usize>,
+        rtl: bool,
+        font_size: Pixels,
+        runs: &[FontRun],
+    ) -> LineLayout {
+        let piece = text[range.clone()].trim_end();
+        let end = range.start + piece.len();
+        let mut piece_runs: SmallVec<[FontRun; 4]> = SmallVec::new();
+        let mut run_start = 0;
+        for run in runs {
+            let run_end = run_start + run.len;
+            let (a, b) = (run_start.max(range.start), run_end.min(end));
+            if a < b {
+                piece_runs.push(FontRun {
+                    len: b - a,
+                    font_id: run.font_id,
+                });
+            }
+            run_start = run_end;
+        }
+        if piece_runs.is_empty() {
+            return LineLayout {
+                font_size,
+                ..Default::default()
+            };
+        }
+        let mark = if rtl { "\u{200F}" } else { "\u{200E}" };
+        let prefix = if super::paragraph_is_rtl(piece) != rtl && !piece.is_empty() {
+            mark
+        } else {
+            ""
+        };
+        piece_runs[0].len += prefix.len();
+        let marked = format!("{prefix}{piece}");
+        let mut layout = self
+            .platform_text_system
+            .layout_line(&marked, font_size, &piece_runs);
+        for run in &mut layout.runs {
+            run.glyphs.retain(|g| g.index >= prefix.len());
+            for glyph in &mut run.glyphs {
+                glyph.index = glyph.index - prefix.len() + range.start;
+            }
+        }
+        layout.runs.retain(|r| !r.glyphs.is_empty());
+        sort_glyphs_left_to_right(&mut layout);
+        layout.len = piece.len();
+        layout
+    }
+}
+
+/// Axolot patch: with right-to-left text the platforms give the glyphs in drawing order, not
+/// from left to right (DirectWrite keeps each right-to-left run in logical order; cosmic-text
+/// lays a right-to-left paragraph out from its right edge). Wrapping and hit testing expect them
+/// from left to right, so they are sorted by x (stable) and grouped again by font.
+pub(crate) fn sort_glyphs_left_to_right(layout: &mut LineLayout) {
+    let mut last = None;
+    let sorted = layout.runs.iter().flat_map(|r| &r.glyphs).all(|g| {
+        let ok = last.is_none_or(|x| x <= g.position.x);
+        last = Some(g.position.x);
+        ok
+    });
+    if sorted {
+        return;
+    }
+    let mut glyphs: Vec<(FontId, ShapedGlyph)> = layout
+        .runs
+        .drain(..)
+        .flat_map(|r| {
+            let font_id = r.font_id;
+            r.glyphs.into_iter().map(move |g| (font_id, g))
+        })
+        .collect();
+    glyphs.sort_by(|a, b| a.1.position.x.0.total_cmp(&b.1.position.x.0));
+    for (font_id, glyph) in glyphs {
+        match layout.runs.last_mut() {
+            Some(run) if run.font_id == font_id => run.glyphs.push(glyph),
+            _ => layout.runs.push(ShapedRun {
+                font_id,
+                glyphs: vec![glyph],
+            }),
         }
     }
 }
@@ -671,5 +862,117 @@ impl<'a> Borrow<dyn AsCacheKeyRef + 'a> for Arc<CacheKey> {
 impl AsCacheKeyRef for CacheKeyRef<'_> {
     fn as_cache_key_ref(&self) -> CacheKeyRef<'_> {
         *self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::platform::NoopTextSystem;
+
+    fn glyph(x: f32, index: usize) -> ShapedGlyph {
+        ShapedGlyph {
+            id: GlyphId(1),
+            position: point(px(x), px(0.)),
+            index,
+            is_emoji: false,
+        }
+    }
+
+    fn indices(layout: &LineLayout) -> Vec<(usize, Vec<usize>)> {
+        layout
+            .runs
+            .iter()
+            .map(|r| (r.font_id.0, r.glyphs.iter().map(|g| g.index).collect()))
+            .collect()
+    }
+
+    #[test]
+    fn test_glyphs_sorted_from_left_to_right() {
+        // Axolot patch: as DirectWrite gives `ab גד`, the Hebrew run (another font) in logical
+        // order from its right edge.
+        let mut layout = LineLayout {
+            runs: vec![
+                ShapedRun {
+                    font_id: FontId(0),
+                    glyphs: vec![glyph(0., 0), glyph(10., 1), glyph(20., 2)],
+                },
+                ShapedRun {
+                    font_id: FontId(1),
+                    glyphs: vec![glyph(40., 3), glyph(30., 5)],
+                },
+            ],
+            ..Default::default()
+        };
+        sort_glyphs_left_to_right(&mut layout);
+        assert_eq!(indices(&layout), vec![(0, vec![0, 1, 2]), (1, vec![5, 3])]);
+    }
+
+    #[test]
+    fn test_right_to_left_wraps_in_reading_order() {
+        // Axolot patch: NoopTextSystem gives every letter 6px at 10px. Words of 3 letters are
+        // 18px; two words and a space (42px) fit in 50px, three don't. The first line must hold
+        // the first words of the text (not the last ones, as wrapping on screen would).
+        let cache = LineLayoutCache::new(Arc::new(NoopTextSystem));
+        let text = "אבג דהו זחט יכל";
+        let runs = [FontRun {
+            len: text.len(),
+            font_id: FontId(0),
+        }];
+        let layout = cache.layout_wrapped_line(text, px(10.), &runs, Some(px(50.)), None);
+        assert_eq!(layout.wrap_boundaries.len(), 1);
+        let boundary = layout.wrap_boundaries[0];
+        let lines: Vec<Vec<usize>> = {
+            let glyphs: Vec<(usize, usize, usize)> = layout
+                .unwrapped_layout
+                .runs
+                .iter()
+                .enumerate()
+                .flat_map(|(r, run)| {
+                    run.glyphs
+                        .iter()
+                        .enumerate()
+                        .map(move |(g, glyph)| (r, g, glyph.index))
+                })
+                .collect();
+            let split = glyphs
+                .iter()
+                .position(|&(r, g, _)| r == boundary.run_ix && g == boundary.glyph_ix)
+                .unwrap();
+            vec![
+                glyphs[..split].iter().map(|g| g.2).collect(),
+                glyphs[split..].iter().map(|g| g.2).collect(),
+            ]
+        };
+        let second = text.find("זחט").unwrap();
+        assert!(lines[0].iter().all(|&ix| ix < second), "{lines:?}");
+        assert!(lines[1].iter().all(|&ix| ix >= second), "{lines:?}");
+        // x goes up from left to right on each line, so `index_for_x` and painting work.
+        let xs: Vec<f32> = layout
+            .unwrapped_layout
+            .runs
+            .iter()
+            .flat_map(|r| r.glyphs.iter().map(|g| g.position.x.0))
+            .collect();
+        assert!(xs.windows(2).all(|w| w[0] <= w[1]), "{xs:?}");
+        // Short right-to-left text is not wrapped.
+        let short_runs = [FontRun {
+            len: "אבג".len(),
+            font_id: FontId(0),
+        }];
+        let short = cache.layout_wrapped_line("אבג", px(10.), &short_runs, Some(px(50.)), None);
+        assert!(short.wrap_boundaries.is_empty());
+    }
+
+    #[test]
+    fn test_right_to_left_respects_max_lines() {
+        let cache = LineLayoutCache::new(Arc::new(NoopTextSystem));
+        let text = "אבג דהו זחט יכל מנס עפצ";
+        let runs = [FontRun {
+            len: text.len(),
+            font_id: FontId(0),
+        }];
+        let layout = cache.layout_wrapped_line(text, px(10.), &runs, Some(px(20.)), Some(2));
+        assert_eq!(layout.wrap_boundaries.len(), 1);
     }
 }

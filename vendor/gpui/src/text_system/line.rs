@@ -118,6 +118,17 @@ pub struct WrappedLine {
 }
 
 impl WrappedLine {
+    /// Axolot patch: `TextAlign::Left` (the default) means the start of the line, which is the
+    /// right side for a right-to-left paragraph (Arabic, Hebrew…), like `text-align: start`
+    /// with `dir="auto"` on the web. Centered and right-aligned text stay as they are.
+    fn start_align(&self, align: TextAlign) -> TextAlign {
+        if align == TextAlign::Left && crate::paragraph_is_rtl(&self.text) {
+            TextAlign::Right
+        } else {
+            align
+        }
+    }
+
     /// The length of the underlying, unwrapped layout, in utf-8 bytes.
     #[allow(clippy::len_without_is_empty)]
     pub fn len(&self) -> usize {
@@ -143,7 +154,7 @@ impl WrappedLine {
             origin,
             &self.layout.unwrapped_layout,
             line_height,
-            align,
+            self.start_align(align),
             align_width,
             &self.decoration_runs,
             &self.wrap_boundaries,
@@ -173,7 +184,7 @@ impl WrappedLine {
             origin,
             &self.layout.unwrapped_layout,
             line_height,
-            align,
+            self.start_align(align),
             align_width,
             &self.decoration_runs,
             &self.wrap_boundaries,
@@ -369,6 +380,13 @@ fn paint_line(
 
                 let content_mask = window.content_mask();
                 if max_glyph_bounds.intersects(&content_mask.bounds) {
+                    // Axolot patch: the glyph's own vertical offset (stacked marks: Thai tone
+                    // marks, Devanagari signs) on Windows and Linux; macOS stays as it was.
+                    let glyph_origin = if cfg!(target_os = "macos") {
+                        glyph_origin
+                    } else {
+                        point(glyph_origin.x, glyph_origin.y + glyph.position.y)
+                    };
                     if glyph.is_emoji {
                         window.paint_emoji(
                             glyph_origin + baseline_offset,
