@@ -1737,4 +1737,48 @@ mod tests {
         assert!(probados.len() >= 25, "se probaron pocos: {probados:?}");
         assert!(fallas.is_empty(), "fallas:\n{}", fallas.join("\n"));
     }
+
+    /// La pestaña Cuentas con PSN conectada (datos inventados), en la ventana de siempre
+    /// (1280×800): el nombre de la cuenta no se aplasta letra por letra (captura del 30/11).
+    #[gpui::test]
+    fn en_cuentas_el_nombre_de_la_cuenta_se_lee(cx: &mut gpui::TestAppContext) {
+        let mut s = test_settings();
+        s.set_plus_bienvenida_hecha(true);
+        s.set_psn_refresh_token("token-inventado-de-prueba".to_owned());
+        s.set_psn_account_id("AAAAAAAAAAA=".to_owned());
+        let settings = std::sync::Arc::new(std::sync::Mutex::new(s));
+        let cuentas = pestanas::PESTANAS.iter().position(|p| *p == "cuentas").unwrap();
+        for ancho in [1280.0, 900.0] {
+            let backend = crate::backend::Backend::de_prueba(settings.clone());
+            let (shell, vcx) = cx.add_window_view(|_, cx| AppShell::new(backend, cx));
+            vcx.update(|_, cx| {
+                let mut st = SettingsUiState::new(shell.downgrade(), cx);
+                st.category = cuentas;
+                cx.set_global(st);
+                shell.update(cx, |s, cx| {
+                    s.navigate(crate::app::Route::Settings, cx);
+                    s.transition = None;
+                });
+            });
+            vcx.simulate_resize(gpui::size(px(ancho), px(800.0)));
+            vcx.run_until_parked();
+            let nombre = vcx
+                .debug_bounds("cuenta-nombre")
+                .unwrap_or_else(|| panic!("{ancho}: no se dibujó la cuenta de PSN"));
+            assert!(
+                nombre.size.width > px(120.0) && nombre.size.height < px(60.0),
+                "{ancho}: el nombre de la cuenta quedó aplastado: {nombre:?}"
+            );
+            // Los botones («Cambiar cuenta», «Cerrar sesión») se ven y quedan dentro de la fila.
+            let fila = vcx.debug_bounds("cuenta-fila").expect("no se dibujó la fila");
+            let botones = vcx.debug_bounds("cuenta-botones").expect("no se dibujaron los botones");
+            assert!(
+                botones.size.width > px(150.0)
+                    && botones.left() >= fila.left()
+                    && botones.right() <= fila.right()
+                    && botones.bottom() <= fila.bottom(),
+                "{ancho}: los botones quedaron fuera de la fila: {botones:?} en {fila:?}"
+            );
+        }
+    }
 }
