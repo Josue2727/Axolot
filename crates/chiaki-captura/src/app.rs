@@ -324,6 +324,8 @@ struct Config {
     /// Extra: NVIDIA RTX Video HDR (F8). De entrada, encendido si la GPU lo tiene (solo actúa en
     /// un monitor con el HDR de Windows).
     rtx_hdr: bool,
+    /// Extra: AMD FSR 4 con flujo óptico (F7 sin NVIDIA). Apagado de entrada: usa GPU.
+    fsr: bool,
     /// Modo limpio (F3): sin avisos temporales, para grabar o compartir en Discord.
     limpio: bool,
     /// Veces abierto: la ayuda de teclas solo sale las primeras.
@@ -391,6 +393,7 @@ fn cargar_config() -> Config {
             .get("rtx_hdr")
             .and_then(Json::as_bool)
             .unwrap_or_else(|| chiaki_nvidia::resumen::resumen().rtx_hdr()),
+        fsr: j.get("fsr").and_then(Json::as_bool).unwrap_or(false),
         aperturas: j.get("aperturas").and_then(Json::as_u64).unwrap_or(0),
     }
 }
@@ -407,6 +410,7 @@ fn guardar_config(c: &Config) {
         "fluidez": c.fluidez,
         "rtx_vsr": c.rtx_vsr,
         "rtx_hdr": c.rtx_hdr,
+        "fsr": c.fsr,
         "aperturas": c.aperturas,
     });
     let _ = std::fs::write(super::ruta_config(), j.to_string());
@@ -765,6 +769,7 @@ fn textos_gpu(
         fluidez: texto_fluidez(cfg.fluidez, fluidez, fluidez_no),
         rtx_vsr: r.texto_vsr(),
         rtx_hdr: r.texto_hdr(pantalla.monitor_hdr()),
+        fsr: pantalla.gpu.fsr.borrow().texto(),
     }
 }
 
@@ -773,6 +778,7 @@ struct TextosGpu {
     fluidez: String,
     rtx_vsr: String,
     rtx_hdr: String,
+    fsr: String,
 }
 
 /// Lo que muestra el menú rápido.
@@ -804,6 +810,7 @@ fn datos_menu(
         fluidez: gpu.fluidez,
         rtx_vsr: gpu.rtx_vsr,
         rtx_hdr: gpu.rtx_hdr,
+        fsr: gpu.fsr,
         nvidia: chiaki_nvidia::resumen::resumen().es_nvidia(),
         silencio: cfg.silencio,
         volumen: cfg.volumen,
@@ -913,6 +920,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         r.vsr = cfg.rtx_vsr;
         r.hdr = cfg.rtx_hdr;
     }
+    // Extra: AMD FSR 4 como quedó la última vez (apagado de entrada).
+    pantalla.gpu.fsr.borrow_mut().pedido = cfg.fsr;
     // Extra: opciones de Ajustes → Extras → Visor de capturadora (se releen si cambian).
     let (mut vigia, mut opciones) = opciones::Vigia::nuevo();
     aplicar_opciones(hwnd, &mut pantalla, &opciones);
@@ -1169,6 +1178,14 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     if let Some(t) = para_menu {
                         teclas_menu.push(t);
                     } else if let Some(a) = accion_de_tecla(vk, ctrl, alt, completa) {
+                        // Extra: sin NVIDIA, F7 es AMD FSR 4 (la superresolución de esa GPU).
+                        let a = if a == Accion::RtxVsr
+                            && !chiaki_nvidia::resumen::resumen().es_nvidia()
+                        {
+                            Accion::Fsr
+                        } else {
+                            a
+                        };
                         acciones.push((a, false));
                     }
                 }
@@ -1336,6 +1353,32 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         toast = Some(t!("capture.fluidez.apagada_aviso").to_owned());
                     }
                     guardar_config(&cfg);
+                }
+                // Extra: AMD FSR 4 (fila del menú; F7 con una GPU que no es NVIDIA). Al
+                // encenderlo se carga ya, para que el aviso diga si esta GPU lo tiene.
+                Accion::Fsr => {
+                    cfg.fsr = !cfg.fsr;
+                    guardar_config(&cfg);
+                    let estado = {
+                        let mut f = pantalla.gpu.fsr.borrow_mut();
+                        f.pedido = cfg.fsr;
+                        if cfg.fsr {
+                            f.cargar(&pantalla.gpu.disp);
+                        }
+                        f.estado()
+                    };
+                    toast = Some(
+                        match (cfg.fsr, estado) {
+                            (false, _) => t!("capture.fsr.apagado_aviso"),
+                            (true, crate::escalado::Estado::NoAmd) => t!("capture.fsr.no_amd_aviso"),
+                            (true, crate::escalado::Estado::SinFsr4) => {
+                                t!("capture.fsr.sin_fsr4_aviso")
+                            }
+                            (true, crate::escalado::Estado::Fallo) => t!("capture.fsr.fallo"),
+                            (true, _) => t!("capture.fsr.encendido"),
+                        }
+                        .to_owned(),
+                    );
                 }
                 Accion::RtxVsr | Accion::RtxHdr => {
                     // Extra: RTX Video (NVIDIA).

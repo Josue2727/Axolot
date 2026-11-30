@@ -31,6 +31,7 @@ nitidez = "AMDシャープネス（CAS）"
 fluidez = "AMDなめらか表示（フレーム補間）"
 rtx_vsr = "NVIDIA RTX Video（アップスケール）"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4（アップスケール）"
 volumen = "音量"
 volumen_valor = "{n}%"
 silenciado = "ミュート中"
@@ -85,6 +86,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution：オフ（F7）"
 hdr_encendido = "NVIDIA RTX Video HDR：オン。WindowsのHDRがオンの画面では、映像をHDRに変換します。F8でオフ"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR：オフ（F8）"
 no_nvidia_aviso = "RTX VideoにはNVIDIA GeForce RTXグラフィックカードが必要です（ドライバー530以降）"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "オフ"
+activo = "オン"
+sin_ampliar = "オン（ウィンドウが大きくない）"
+no_amd = "AMDのみ"
+sin_fsr4 = "Radeon RX 9000のみ"
+fallo_corto = "エラー（ログを確認）"
+encendido = "AMD FSR 4：オン。キャプチャーボードの映像をAIでウィンドウのサイズまでアップスケールします（動きのベクトルはAxolotが計算）。GPUを少し多く使います。F7でオフ"
+apagado_aviso = "AMD FSR 4：オフ（F7）"
+no_amd_aviso = "FSR 4にはAMD Radeonグラフィックカードが必要です（Adrenalinドライバー）"
+sin_fsr4_aviso = "FSR 4にはAMD Radeon RX 9000（RDNA 4）と最新のAdrenalinドライバーが必要です"
+fallo = "AMD FSR 4が動作しなくなったため、オフにしました（詳細はログにあります）"
 
 # 画面下部に表示される短い通知。
 [capture.aviso]

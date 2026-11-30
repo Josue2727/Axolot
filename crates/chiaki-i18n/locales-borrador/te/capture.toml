@@ -30,6 +30,7 @@ nitidez = "AMD షార్పెనింగ్ (CAS)"
 fluidez = "AMD సున్నితత్వం (మధ్య ఫ్రేమ్‌లు)"
 rtx_vsr = "NVIDIA RTX Video (అప్‌స్కేలింగ్)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (అప్‌స్కేలింగ్)"
 volumen = "వాల్యూమ్"
 volumen_valor = "{n} %"
 silenciado = "మ్యూట్"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution ఆఫ్ (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR ఆన్: Windows HDR ఆన్‌లో ఉన్న స్క్రీన్‌పై చిత్రం HDRగా మారుతుంది. ఆఫ్ చేయడానికి F8"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR ఆఫ్ (F8)"
 no_nvidia_aviso = "RTX Videoకి NVIDIA GeForce RTX గ్రాఫిక్స్ కార్డ్ కావాలి (డ్రైవర్ 530 లేదా కొత్తది)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "ఆఫ్"
+activo = "ఆన్"
+sin_ampliar = "ఆన్ (విండో పెద్దది కాదు)"
+no_amd = "AMD మాత్రమే"
+sin_fsr4 = "Radeon RX 9000 మాత్రమే"
+fallo_corto = "లోపం (లాగ్ చూడండి)"
+encendido = "AMD FSR 4 ఆన్: క్యాప్చర్ కార్డ్ చిత్రాన్ని AI విండో సైజుకు పెంచుతుంది, మోషన్ వెక్టర్లను Axolot లెక్కిస్తుంది. కొంచెం ఎక్కువ GPU వాడుతుంది. ఆఫ్ చేయడానికి F7"
+apagado_aviso = "AMD FSR 4 ఆఫ్ (F7)"
+no_amd_aviso = "FSR 4కి AMD Radeon గ్రాఫిక్స్ కార్డ్ కావాలి (Adrenalin డ్రైవర్)"
+sin_fsr4_aviso = "FSR 4కి AMD Radeon RX 9000 (RDNA 4), కొత్త Adrenalin డ్రైవర్ కావాలి"
+fallo = "AMD FSR 4 పనిచేయడం ఆగిపోయింది, దాన్ని ఆఫ్ చేశాం (వివరాలు లాగ్‌లో)"
 
 [capture.aviso]
 ayuda = "Tab లేదా Select + RB: మెనూ · F9 క్లిప్ · F12 స్క్రీన్‌షాట్ · F11 పూర్తి స్క్రీన్ · F7/F8 NVIDIA RTX Video · + − వాల్యూమ్ · Ctrl+Q నిష్క్రమించు"
