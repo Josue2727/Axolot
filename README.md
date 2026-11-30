@@ -48,6 +48,7 @@ https://github.com/user-attachments/assets/ab2a9ca6-6ba3-4acb-b3a1-a9e3d42d5e38
 - [Themes and languages](#themes-and-languages)
 - [Install and build](#install-and-build)
 - [Please be patient](#please-be-patient)
+- [Measured performance](#measured-performance)
 - [Credits](#credits)
 - [Disclaimer](#disclaimer)
 - [Made with AI](#made-with-ai)
@@ -333,6 +334,17 @@ FFmpeg 7.1 (shared win64 build) and Opus are loaded at run time from next to the
 Axolot is a **hobby**: one person, in their free time, with no schedule. Issues and pull requests
 are welcome and will be read, but answers can take a while. Bug reports with the log from
 `data\log` help a lot. Thank you for trying it!
+
+## Measured performance
+
+We measured Axolot next to other Remote Play clients on one PC, one PS5 and one Xbox One S on a
+home network, with small test programs that receive and decode the stream for 60 s without
+drawing it. On the PS5, with ASTRO BOT moving at 1080p60, Axolot and chiaki-ng 1.10.1 each used
+about 34 ms of CPU per second and chiaki-rust 7b95e82 used 154; when it copies each frame to
+system memory, Axolot uses more CPU than chiaki-ng. On the Xbox Home screen, Axolot showed the
+first frame in 3.2 s and Greenlight 2.4.2 in 5.7 s, with 61 and 199 ms/s of CPU. These are one
+machine's numbers: the tables, the method and the limits are in
+[About › Measured performance](https://docs.mjosue.me/about/performance/).
 
 ## Credits
 
