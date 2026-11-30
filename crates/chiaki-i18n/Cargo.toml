@@ -7,6 +7,8 @@ description = "Traducciones de Axolot: un archivo TOML por idioma en locales/ (e
 
 [dependencies]
 toml = "0.8"
+# Dirección de los textos (árabe, persa, urdu): la clase bidi de cada carácter (UAX #9).
+unicode-bidi = "0.3"
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true, features = ["Win32_Globalization"] }

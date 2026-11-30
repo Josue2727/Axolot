@@ -1380,6 +1380,7 @@ name = "chiaki-i18n"
 version = "1.2.0"
 dependencies = [
  "toml 0.8.23",
+ "unicode-bidi",
  "windows 0.58.0",
 ]
 
