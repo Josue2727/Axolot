@@ -20,6 +20,8 @@ pub mod diagnostico;
 #[cfg(windows)]
 pub mod dispositivo;
 #[cfg(windows)]
+pub mod escalado;
+#[cfg(windows)]
 pub mod fluidez;
 pub mod formato;
 #[cfg(windows)]

@@ -286,6 +286,10 @@ pub struct Gpu {
     pub nitidez: Option<f32>,
     /// Extra: RTX Video (NVIDIA): superresolución y HDR (ver [`crate::rtx`]).
     pub rtx: std::cell::RefCell<crate::rtx::RtxVisor>,
+    /// Extra: AMD FSR 4 con flujo óptico (ver [`crate::escalado`]).
+    pub fsr: std::cell::RefCell<crate::escalado::FsrVisor>,
+    /// Extra: cuenta los fotogramas subidos (FSR no procesa dos veces el mismo).
+    subidos: std::cell::Cell<u64>,
     /// Extra: la swapchain está en HDR10 (lo pone [`Pantalla`] antes de dibujar).
     pub salida_hdr: std::cell::Cell<bool>,
     /// Extra: el último dibujo fue HDR10 (salida de RTX Video HDR).
@@ -407,6 +411,8 @@ impl Gpu {
                 fuente_rgb: None,
                 nitidez: None,
                 rtx: Default::default(),
+                fsr: Default::default(),
+                subidos: Default::default(),
                 salida_hdr: Default::default(),
                 dibujo_hdr: Default::default(),
                 ajuste: Ajuste::default(),
@@ -673,6 +679,9 @@ impl Gpu {
                 .collect::<Result<_>>()?;
             self.copia = Some(self.objetivo_rgb(w, h)?);
         }
+        // Extra: FSR mira si es un corte de escena (solo si está pedido).
+        self.fsr.get_mut().mirar(f);
+        self.subidos.set(self.subidos.get().wrapping_add(1));
         let Some(t) = &self.tex else { return Ok(()) };
         let mut desde = 0usize;
         for p in &t.planos {
@@ -734,6 +743,41 @@ impl Gpu {
         )
     }
 
+    /// Extra: pasa el cuadro actual por AMD FSR 4, si está pedido y hace falta. Devuelve la
+    /// imagen ampliada (del tamaño de la caja) y su tamaño; `None` = dibujar como siempre.
+    fn fsr_video(
+        &self,
+        matriz: [[f32; 4]; 3],
+        video: (u32, u32),
+        caja: Caja,
+    ) -> Option<(ID3D11ShaderResourceView, (u32, u32))> {
+        let mut fsr = self.fsr.borrow_mut();
+        if !fsr.pedido {
+            fsr.apagar();
+            return None;
+        }
+        let entrada = fsr.preparar(&self.disp, video, (caja.2, caja.3))?;
+        let salida = crate::escalado::ampliar(video, (caja.2, caja.3))?;
+        let origen = self.fuente_rgb.as_ref().map_or(0, |v| v.as_raw() as usize);
+        let clave = (self.subidos.get(), origen, video, salida);
+        if let Some(hecho) = fsr.ya_hecho(clave) {
+            return Some(hecho);
+        }
+        // El cuadro en RGB (el de la fluidez o el convertido ahora), 1:1 y sin nitidez, en la
+        // entrada de FSR.
+        let lleno = (0.0, 0.0, video.0 as f32, video.1 as f32);
+        match &self.fuente_rgb {
+            Some(v) => {
+                self.pasada_de(&entrada, lleno, &self.ps_rgb, &[Some(v.clone())], None, matriz, video)
+            }
+            None => self.pasada(&entrada, lleno, &self.yuv_ps(), &self.vistas_yuv(), None, matriz),
+        }
+        // La entrada la lee ahora el flujo óptico: no puede quedar enlazada como destino.
+        // SAFETY: contexto inmediato del visor, en su hilo.
+        unsafe { self.ctx.OMSetRenderTargets(None, None) };
+        fsr.procesar(clave)
+    }
+
     /// Dibuja el video encajado (sin deformar) en `rtv` de tamaño `destino`.
     pub fn dibujar(
         &self,
@@ -760,6 +804,14 @@ impl Gpu {
             // En HDR10 la imagen está en PQ: sin nitidez CAS (pensada para SDR).
             let nitidez = if hdr { None } else { self.nitidez };
             self.pasada_de(rtv, caja, &self.ps_rgb, &[Some(v)], nitidez, matriz, tam);
+            return;
+        }
+        // Extra: AMD FSR 4: la imagen ampliada se dibuja 1:1 (con la nitidez CAS si está puesta).
+        // Con escalado entero no, como RTX Video.
+        if !self.entero
+            && let Some((v, tam)) = self.fsr_video(matriz, (t.ancho, t.alto), caja)
+        {
+            self.pasada_de(rtv, caja, &self.ps_rgb, &[Some(v)], self.nitidez, matriz, tam);
             return;
         }
         let escala = (caja.2 - t.ancho as f32).abs() > 0.5 || (caja.3 - t.alto as f32).abs() > 0.5;
@@ -1513,5 +1565,60 @@ mod tests {
         gpu.dibujar(&igual, (w, h), mat);
         assert_eq!(gpu.rtx.borrow().estado(), Estado::EnEspera);
         assert!(!gpu.dibujo_hdr());
+    }
+
+    /// Extra: el visor con AMD FSR 4 en una Radeon RX 9000: 1080p de la capturadora dibujado a
+    /// 4K por FSR (con el flujo óptico), con el mismo brillo medio que el escalado bilineal; a
+    /// 1:1 no hace falta, y apagado vuelve al camino normal.
+    /// `cargo test -p chiaki-captura fsr_en_el_visor -- --ignored --nocapture`
+    #[test]
+    #[ignore = "necesita una AMD Radeon RX 9000 con driver Adrenalin reciente"]
+    fn fsr_en_el_visor() {
+        use crate::escalado::Estado;
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        let (w, h) = (1920u32, 1080u32);
+        let cuadro = |desplazar: u32| {
+            let mut datos = Vec::with_capacity((w * h * 2) as usize);
+            for y in 0..h {
+                for x in 0..w / 2 {
+                    let l = |px: u32| (40 + ((px + desplazar) * 7 + y * 3) % 180) as u8;
+                    datos.extend_from_slice(&[l(2 * x), 128, l(2 * x + 1), 128]);
+                }
+            }
+            Fotograma {
+                datos,
+                sub: Sub::Yuy2,
+                ancho: w,
+                alto: h,
+                ..Fotograma::vacio()
+            }
+        };
+        let media = |v: &[[f32; 3]]| v.iter().map(|p| p[0] + p[1] + p[2]).sum::<f32>() / v.len() as f32;
+        gpu.subir(&cuadro(0)).unwrap();
+        let bilineal = media(&dibujar_y_leer(&gpu, 3840, 2160));
+        gpu.fsr.borrow_mut().pedido = true;
+        for i in 0..4 {
+            gpu.subir(&cuadro(i * 4)).unwrap();
+            let con_fsr = media(&dibujar_y_leer(&gpu, 3840, 2160));
+            let estado = gpu.fsr.borrow().estado();
+            println!(
+                "FSR {:?} {estado:?}: media {con_fsr:.3} (bilineal {bilineal:.3})",
+                gpu.fsr.borrow().version()
+            );
+            assert_eq!(estado, Estado::Activo);
+            assert!(con_fsr > 0.1, "salió negra");
+            assert!((con_fsr - bilineal).abs() < 0.1, "{con_fsr} contra {bilineal}");
+        }
+        // Otro dibujo del mismo cuadro (un aviso, el menú): no vuelve a pasar por FSR.
+        let otra = media(&dibujar_y_leer(&gpu, 3840, 2160));
+        assert!((otra - bilineal).abs() < 0.1);
+        // Ventana como el video: no hace falta.
+        dibujar_y_leer(&gpu, w, h);
+        assert_eq!(gpu.fsr.borrow().estado(), Estado::EnEspera);
+        // Apagado: camino normal y suelta FSR.
+        gpu.fsr.borrow_mut().pedido = false;
+        let apagado = media(&dibujar_y_leer(&gpu, 3840, 2160));
+        assert_eq!(gpu.fsr.borrow().estado(), Estado::Apagado);
+        assert!((apagado - bilineal).abs() < 0.1);
     }
 }

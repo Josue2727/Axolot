@@ -35,6 +35,8 @@ pub enum Accion {
     RtxVsr,
     /// Extra: NVIDIA RTX Video HDR (F8).
     RtxHdr,
+    /// Extra: AMD FSR 4 con flujo óptico (F7 sin NVIDIA).
+    Fsr,
     Sonido,
     VolumenMas,
     VolumenMenos,
@@ -91,7 +93,9 @@ pub struct Datos {
     /// Extra: RTX Video (NVIDIA): «Apagada», «Activa», «Solo NVIDIA RTX»…
     pub rtx_vsr: String,
     pub rtx_hdr: String,
-    /// Extra: la GPU en uso es NVIDIA (filas de RTX Video en vez de la fluidez AMD).
+    /// Extra: AMD FSR 4: «Apagado», «Activo», «Solo AMD»…
+    pub fsr: String,
+    /// Extra: la GPU en uso es NVIDIA (filas de RTX Video en vez de la fluidez AMD y FSR).
     pub nvidia: bool,
     pub silencio: bool,
     /// Volumen del audio de la consola (0–100 %).
@@ -115,6 +119,8 @@ pub mod icono {
     pub const FLUIDEZ: char = '\u{EC4A}';
     pub const RTX_VSR: char = '\u{E71E}';
     pub const RTX_HDR: char = '\u{E706}';
+    /// Ampliar, como RTX Video (nunca salen las dos filas juntas).
+    pub const FSR: char = '\u{E71E}';
     pub const VOLUMEN: char = '\u{E767}';
     pub const SILENCIO: char = '\u{E74F}';
     pub const ESTADISTICAS: char = '\u{E9D9}';
@@ -246,6 +252,13 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             "F6",
         ),
         fila(
+            Accion::Fsr,
+            icono::FSR,
+            t!("capture.menu.fsr"),
+            d.fsr.clone(),
+            "F7",
+        ),
+        fila(
             Accion::RtxVsr,
             icono::RTX_VSR,
             t!("capture.menu.rtx_vsr"),
@@ -297,9 +310,10 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
         ),
     ];
     // Extra: solo lo que sirve con la GPU en uso (y así el menú cabe en 1080p): con una NVIDIA,
-    // RTX Video y no la fluidez AMD (F6 sigue respondiendo y avisa); con otras, como antes.
+    // RTX Video y no la fluidez AMD (F6 sigue respondiendo y avisa); con otras, como antes (y
+    // AMD FSR 4, con F7).
     v.retain(|f| match f.accion {
-        Accion::Fluidez => !d.nvidia,
+        Accion::Fluidez | Accion::Fsr => !d.nvidia,
         Accion::RtxVsr | Accion::RtxHdr => d.nvidia,
         // Extra: el control de la PC va por Remote Play: con otra consola no sirve.
         Accion::Mando => d.remote_play,
@@ -621,6 +635,7 @@ mod tests {
             fluidez: "Apagada".into(),
             rtx_vsr: "Apagada".into(),
             rtx_hdr: "Apagada".into(),
+            fsr: "Apagada".into(),
             nvidia: true,
             silencio: false,
             volumen: 100,
@@ -795,6 +810,7 @@ mod tests {
             Accion::Fluidez,
             Accion::RtxVsr,
             Accion::RtxHdr,
+            Accion::Fsr,
             Accion::Sonido,
             Accion::VolumenMas,
             Accion::Mando,

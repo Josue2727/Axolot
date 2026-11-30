@@ -31,6 +31,7 @@ nitidez = "Резкость AMD (CAS)"
 fluidez = "Плавность AMD (интерполяция)"
 rtx_vsr = "NVIDIA RTX Video (увеличение)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (увеличение)"
 volumen = "Громкость"
 volumen_valor = "{n} %"
 silenciado = "Без звука"
@@ -83,6 +84,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution выключено (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR включено: на экране с включенным HDR Windows изображение превращается в HDR. F8 — выключить"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR выключено (F8)"
 no_nvidia_aviso = "Для RTX Video нужна видеокарта NVIDIA GeForce RTX (драйвер 530 или новее)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "Выкл."
+activo = "Вкл."
+sin_ampliar = "Вкл. (окно не больше)"
+no_amd = "Только AMD"
+sin_fsr4 = "Только Radeon RX 9000"
+fallo_corto = "Ошибка (см. журнал)"
+encendido = "AMD FSR 4 включён: изображение с карты захвата увеличивается с помощью ИИ до размера окна, векторы движения считает Axolot. Немного больше нагружает GPU. F7 — выключить"
+apagado_aviso = "AMD FSR 4 выключен (F7)"
+no_amd_aviso = "Для FSR 4 нужна видеокарта AMD Radeon (драйвер Adrenalin)"
+sin_fsr4_aviso = "Для FSR 4 нужна AMD Radeon RX 9000 (RDNA 4) и свежий драйвер Adrenalin"
+fallo = "AMD FSR 4 перестал работать и был выключен (подробности в журнале)"
 
 [capture.aviso]
 ayuda = "Tab или Select + RB: меню · F9 клип · F12 снимок · F11 во весь экран · F7/F8 NVIDIA RTX Video · + − громкость · Ctrl+Q выход"

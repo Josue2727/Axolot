@@ -30,6 +30,7 @@ nitidez = "AMD கூர்மை (CAS)"
 fluidez = "AMD மென்மை (இடைச்செருகல்)"
 rtx_vsr = "NVIDIA RTX Video (பெரிதாக்கல்)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (பெரிதாக்கல்)"
 volumen = "ஒலியளவு"
 volumen_valor = "{n}%"
 silenciado = "ஒலி முடக்கப்பட்டது"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution அணைக்கப்�
 hdr_encendido = "NVIDIA RTX Video HDR இயக்கத்தில்: Windows HDR இயக்கத்தில் உள்ள திரையில், படம் HDR ஆக மாற்றப்படுகிறது. அணைக்க F8"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR அணைக்கப்பட்டது (F8)"
 no_nvidia_aviso = "RTX Video க்கு NVIDIA GeForce RTX கிராபிக்ஸ் கார்டு தேவை (டிரைவர் 530 அல்லது புதியது)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "அணைப்பு"
+activo = "இயக்கத்தில்"
+sin_ampliar = "இயக்கத்தில் (சாளரம் பெரியதாக இல்லை)"
+no_amd = "AMD மட்டும்"
+sin_fsr4 = "Radeon RX 9000 மட்டும்"
+fallo_corto = "பிழை (லாக்கைப் பாருங்கள்)"
+encendido = "AMD FSR 4 இயக்கத்தில்: கேப்சர் கார்டு படம் AI மூலம் சாளர அளவுக்குப் பெரிதாக்கப்படுகிறது; இயக்க வெக்டர்களை Axolot கணக்கிடுகிறது. சற்று அதிக GPU பயன்படுத்தும். அணைக்க F7"
+apagado_aviso = "AMD FSR 4 அணைக்கப்பட்டது (F7)"
+no_amd_aviso = "FSR 4 க்கு AMD Radeon கிராபிக்ஸ் கார்டு தேவை (Adrenalin டிரைவர்)"
+sin_fsr4_aviso = "FSR 4 க்கு AMD Radeon RX 9000 (RDNA 4) மற்றும் புதிய Adrenalin டிரைவர் தேவை"
+fallo = "AMD FSR 4 வேலை செய்வதை நிறுத்தியதால் அணைக்கப்பட்டது (விவரங்கள் லாக்கில்)"
 
 [capture.aviso]
 ayuda = "Tab அல்லது Select + RB: மெனு · F9 கிளிப் · F12 ஸ்கிரீன்ஷாட் · F11 முழுத் திரை · F7/F8 NVIDIA RTX Video · + − ஒலியளவு · Ctrl+Q வெளியேறு"
