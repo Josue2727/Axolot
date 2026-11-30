@@ -55,6 +55,10 @@ use uuid::Uuid;
 
 mod prompts;
 
+/// Axolot: how far a real mouse must move (in logical pixels) to take the UI out of touch mode.
+/// Windows can send a mouse move without movement (a window appearing under the cursor).
+const MOUSE_MODALITY_SLOP: f64 = 3.0;
+
 use crate::util::atomic_incr_if_not_zero;
 pub use prompts::*;
 
@@ -563,6 +567,12 @@ impl Hitbox {
     pub fn should_handle_scroll(&self, window: &Window) -> bool {
         self.id.should_handle_scroll(window)
     }
+
+    /// Axolot: whether this is the front-most hitbox under the mouse (or under the touch being
+    /// dispatched). A touch area uses it so that buttons drawn on top of it keep their touches.
+    pub fn is_topmost(&self, window: &Window) -> bool {
+        window.mouse_hit_test.ids.first() == Some(&self.id)
+    }
 }
 
 /// How the hitbox affects mouse behavior.
@@ -853,6 +863,17 @@ pub struct Window {
     default_prevented: bool,
     mouse_position: Point<Pixels>,
     mouse_hit_test: HitTest,
+    // Axolot: pantallas táctiles (ver `gestures.rs` y `dispatch_touch_event`).
+    touch_gestures: crate::gestures::TouchGestureRecognizer,
+    touch_long_press_timer: Option<Task<()>>,
+    /// Toques que tomó un elemento en su `Started`: el resto de ese toque va solo a él.
+    claimed_touches: SmallVec<[crate::TouchId; 4]>,
+    touch_momentum_scheduled: bool,
+    /// El último puntero fue un dedo (hasta que el mouse se mueva o haga clic).
+    pointer_is_touch: bool,
+    last_real_mouse_position: Option<Point<Pixels>>,
+    /// Un desplazamiento que viene de deslizar el dedo (los contenedores no lo pasan al otro eje).
+    pub(crate) dispatching_touch_scroll: bool,
     modifiers: Modifiers,
     capslock: Capslock,
     scale_factor: f32,
@@ -1239,6 +1260,13 @@ impl Window {
             default_prevented: true,
             mouse_position,
             mouse_hit_test: HitTest::default(),
+            touch_gestures: crate::gestures::TouchGestureRecognizer::new(Default::default()),
+            touch_long_press_timer: None,
+            claimed_touches: SmallVec::new(),
+            touch_momentum_scheduled: false,
+            pointer_is_touch: false,
+            last_real_mouse_position: None,
+            dispatching_touch_scroll: false,
             modifiers,
             capslock,
             scale_factor,
@@ -3616,6 +3644,34 @@ impl Window {
         // Handlers may set this to true by calling `prevent_default`.
         self.default_prevented = false;
 
+        // Axolot: los toques de pantalla van por su propio camino (gestos o el elemento que los
+        // tomó); el mouse de verdad vuelve a poner la interfaz en modo mouse.
+        let event = match event {
+            PlatformInput::Touch(touch) => {
+                self.dispatch_touch_event(touch, cx);
+                return DispatchEventResult {
+                    propagate: cx.propagate_event,
+                    default_prevented: self.default_prevented,
+                };
+            }
+            PlatformInput::MouseMove(ref mouse_move) => {
+                let moved = self.last_real_mouse_position.is_none_or(|last| {
+                    (mouse_move.position - last).magnitude() > MOUSE_MODALITY_SLOP
+                });
+                self.last_real_mouse_position = Some(mouse_move.position);
+                if moved {
+                    self.set_pointer_is_touch(false, cx);
+                }
+                event
+            }
+            PlatformInput::MouseDown(ref mouse_down) => {
+                self.last_real_mouse_position = Some(mouse_down.position);
+                self.set_pointer_is_touch(false, cx);
+                event
+            }
+            other => other,
+        };
+
         let event = match event {
             // Track the mouse position with our own state, since accessing the platform
             // API for the mouse position can only occur on the main thread.
@@ -3690,7 +3746,9 @@ impl Window {
                     PlatformInput::FileDrop(FileDropEvent::Exited)
                 }
             },
-            PlatformInput::KeyDown(_) | PlatformInput::KeyUp(_) => event,
+            PlatformInput::KeyDown(_) | PlatformInput::KeyUp(_) | PlatformInput::Touch(_) => {
+                event
+            }
         };
 
         if let Some(any_mouse_event) = event.mouse_event() {
@@ -3703,6 +3761,151 @@ impl Window {
             propagate: cx.propagate_event,
             default_prevented: self.default_prevented,
         }
+    }
+
+    /// Axolot: whether the last pointer input came from a touch screen (until the mouse moves or
+    /// clicks again). Apps use it to make what is touched bigger.
+    pub fn last_pointer_was_touch(&self) -> bool {
+        self.pointer_is_touch
+    }
+
+    /// Axolot: asks the platform to show its on-screen keyboard (best effort: Windows shows it
+    /// only without a hardware keyboard; other platforms do nothing).
+    pub fn request_virtual_keyboard(&self) {
+        self.platform_window.show_soft_keyboard();
+    }
+
+    /// Axolot: asks the platform to hide its on-screen keyboard.
+    pub fn dismiss_virtual_keyboard(&self) {
+        self.platform_window.hide_soft_keyboard();
+    }
+
+    /// Axolot (tests): whether the on-screen keyboard was last requested (`Some(true)`) or
+    /// dismissed (`Some(false)`) on a test window; `None` on other windows.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn test_virtual_keyboard_visible(&mut self) -> Option<bool> {
+        self.platform_window
+            .as_test()
+            .map(|window| window.0.lock().soft_keyboard_visible)
+    }
+
+    fn set_pointer_is_touch(&mut self, touch: bool, cx: &mut App) {
+        if self.pointer_is_touch != touch {
+            self.pointer_is_touch = touch;
+            self.refresh();
+        }
+        if !touch {
+            // A real mouse takes over: a fling stops where it is.
+            if let Some(gesture) = self.touch_gestures.stop_momentum() {
+                self.dispatch_recognized_touch_gesture(gesture, cx);
+                cx.propagate_event = true;
+                self.default_prevented = false;
+            }
+        }
+    }
+
+    /// Axolot: a raw touch. Its `Started` goes first to the elements (hit-tested where it
+    /// starts); an element that claims it (`prevent_default` or `stop_propagation`) gets the rest
+    /// of that touch. Unclaimed touches become taps, pans with momentum and long presses
+    /// (`gestures.rs`), dispatched as mouse and scroll events.
+    fn dispatch_touch_event(&mut self, event: crate::TouchEvent, cx: &mut App) {
+        use crate::TouchPhase;
+        self.set_pointer_is_touch(true, cx);
+        if self.claimed_touches.contains(&event.id) {
+            self.dispatch_mouse_event(&event, cx);
+            if matches!(event.phase, TouchPhase::Ended | TouchPhase::Cancelled) {
+                self.claimed_touches.retain(|id| *id != event.id);
+            }
+            return;
+        }
+        if event.phase == TouchPhase::Started {
+            self.mouse_position = event.position;
+            cx.propagate_event = true;
+            self.default_prevented = false;
+            self.dispatch_mouse_event(&event, cx);
+            if self.default_prevented || !cx.propagate_event {
+                self.claimed_touches.push(event.id);
+                return;
+            }
+        }
+        for gesture in self.touch_gestures.handle_event(&event) {
+            self.dispatch_recognized_touch_gesture(gesture, cx);
+        }
+        if event.phase == TouchPhase::Started {
+            self.schedule_long_press_timer(cx);
+        } else if self.touch_gestures.pending_long_press().is_none() {
+            self.touch_long_press_timer.take();
+        }
+        if self.touch_gestures.has_momentum() {
+            self.schedule_touch_momentum_tick();
+        }
+        cx.propagate_event = true;
+        self.default_prevented = false;
+    }
+
+    /// Dispatches what the recognizer made of a touch through the ordinary mouse path.
+    fn dispatch_recognized_touch_gesture(
+        &mut self,
+        gesture: crate::gestures::RecognizedTouchGesture,
+        cx: &mut App,
+    ) {
+        use crate::gestures::RecognizedTouchGesture;
+        cx.propagate_event = true;
+        self.default_prevented = false;
+        match gesture {
+            RecognizedTouchGesture::Scroll(scroll) => {
+                self.mouse_position = scroll.position;
+                self.dispatching_touch_scroll = true;
+                self.dispatch_mouse_event(&scroll, cx);
+                self.dispatching_touch_scroll = false;
+            }
+            RecognizedTouchGesture::MouseDown(down) => {
+                self.mouse_position = down.position;
+                self.dispatch_mouse_event(&down, cx);
+            }
+            RecognizedTouchGesture::MouseMove(mouse_move) => {
+                self.mouse_position = mouse_move.position;
+                self.dispatch_mouse_event(&mouse_move, cx);
+            }
+            RecognizedTouchGesture::MouseUp(up) => {
+                self.mouse_position = up.position;
+                self.dispatch_mouse_event(&up, cx);
+            }
+        }
+    }
+
+    fn schedule_long_press_timer(&mut self, cx: &mut App) {
+        self.touch_long_press_timer.take();
+        let Some((touch_id, duration)) = self.touch_gestures.pending_long_press() else {
+            return;
+        };
+        self.touch_long_press_timer = Some(self.spawn(cx, async move |cx| {
+            cx.background_executor().timer(duration).await;
+            cx.update(move |window, _cx| {
+                window.touch_long_press_timer.take();
+                if window.touch_gestures.long_press_elapsed(touch_id) {
+                    // Nothing to dispatch until the finger lifts (right click) or moves (drag).
+                    window.refresh();
+                }
+            })
+            .log_err();
+        }));
+    }
+
+    fn schedule_touch_momentum_tick(&mut self) {
+        if self.touch_momentum_scheduled {
+            return;
+        }
+        self.touch_momentum_scheduled = true;
+        self.on_next_frame(|window, cx| {
+            window.touch_momentum_scheduled = false;
+            if let Some(gesture) = window.touch_gestures.tick_momentum() {
+                window.dispatch_recognized_touch_gesture(gesture, cx);
+            }
+            if window.touch_gestures.has_momentum() {
+                window.schedule_touch_momentum_tick();
+            }
+        });
     }
 
     fn dispatch_mouse_event(&mut self, event: &dyn Any, cx: &mut App) {

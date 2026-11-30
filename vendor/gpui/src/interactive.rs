@@ -77,7 +77,9 @@ impl Deref for ModifiersChangedEvent {
 
 /// The phase of a touch motion event.
 /// Based on the winit enum of the same name.
-#[derive(Clone, Copy, Debug, Default)]
+// Axolot: `Cancelled`, `PartialEq` y `Eq` como en gpui upstream (zed-industries/zed, «gpui: Touch
+// events», #63373), para los toques de pantalla de `TouchEvent`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TouchPhase {
     /// The touch started.
     Started,
@@ -86,7 +88,50 @@ pub enum TouchPhase {
     Moved,
     /// The touch phase has ended
     Ended,
+    /// The touch was cancelled: the system took it and it will not end normally. Consumers
+    /// must unwind any in-progress interaction, as if the touch never committed.
+    Cancelled,
 }
+
+// Axolot: toques de pantalla (backport reducido de gpui upstream, Apache-2.0: `TouchId` y
+// `TouchEvent` de crates/gpui/src/interactive.rs). La plataforma manda `PlatformInput::Touch`;
+// la ventana los convierte en clics, desplazamiento con inercia y clic derecho (ver
+// `gestures.rs`). Un elemento puede quedarse con un toque entero (sus movimientos y su fin) si
+// en el evento `Started` llama a `Window::prevent_default` o a `App::stop_propagation`: así lo
+// usan el panel táctil del mando y el mando en pantalla de Axolot.
+
+/// Identifies one touch (finger contact) for its lifetime, from [`TouchPhase::Started`] through
+/// [`TouchPhase::Ended`] or [`TouchPhase::Cancelled`]. A platform window must not reuse an
+/// identifier for a later touch.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct TouchId(pub u64);
+
+/// A raw touch event from the platform (a finger on a touch screen).
+///
+/// Listeners registered with [`Window::on_mouse_event`] receive every raw touch that starts
+/// while the window has no claim on it. Claiming the [`TouchPhase::Started`] event (with
+/// [`Window::prevent_default`] or [`App::stop_propagation`]) delivers the rest of that touch to
+/// the listeners only; otherwise the window recognizes taps, pans and long presses from it.
+#[derive(Clone, Debug, Default)]
+pub struct TouchEvent {
+    /// Which touch this event belongs to.
+    pub id: TouchId,
+    /// The phase of the touch.
+    pub phase: TouchPhase,
+    /// The position of the touch in window coordinates.
+    pub position: Point<Pixels>,
+    /// When the platform sampled the touch, if it knows (coalesced samples arrive late, and the
+    /// fling velocity needs their real times).
+    pub time: Option<std::time::Instant>,
+}
+
+impl Sealed for TouchEvent {}
+impl InputEvent for TouchEvent {
+    fn to_platform_input(self) -> PlatformInput {
+        PlatformInput::Touch(self)
+    }
+}
+impl MouseEvent for TouchEvent {}
 
 /// A mouse down event from the platform
 #[derive(Clone, Debug, Default)]
@@ -563,6 +608,8 @@ pub enum PlatformInput {
     ScrollWheel(ScrollWheelEvent),
     /// Files were dragged and dropped onto the window.
     FileDrop(FileDropEvent),
+    /// Axolot: a finger touched, moved on or left a touch screen.
+    Touch(TouchEvent),
 }
 
 impl PlatformInput {
@@ -577,6 +624,7 @@ impl PlatformInput {
             PlatformInput::MouseExited(event) => Some(event),
             PlatformInput::ScrollWheel(event) => Some(event),
             PlatformInput::FileDrop(event) => Some(event),
+            PlatformInput::Touch(event) => Some(event),
         }
     }
 
@@ -591,6 +639,7 @@ impl PlatformInput {
             PlatformInput::MouseExited(_) => None,
             PlatformInput::ScrollWheel(_) => None,
             PlatformInput::FileDrop(_) => None,
+            PlatformInput::Touch(_) => None,
         }
     }
 }

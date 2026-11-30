@@ -24,6 +24,8 @@ mod element;
 mod elements;
 mod executor;
 mod geometry;
+// Axolot: gestos táctiles (backport reducido de gpui upstream).
+mod gestures;
 mod global;
 mod input;
 mod inspector;
