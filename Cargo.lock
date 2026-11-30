@@ -1273,6 +1273,7 @@ version = "1.2.0"
 dependencies = [
  "chiaki-amf",
  "chiaki-core",
+ "chiaki-escalado",
  "chiaki-i18n",
  "chiaki-input",
  "chiaki-media",
@@ -1340,6 +1341,15 @@ version = "1.2.0"
 dependencies = [
  "chiaki-nvidia",
  "chiaki-settings",
+ "tracing",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "chiaki-escalado"
+version = "1.2.0"
+dependencies = [
+ "libloading",
  "tracing",
  "windows 0.62.2",
 ]
