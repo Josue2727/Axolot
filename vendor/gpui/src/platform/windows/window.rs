@@ -51,6 +51,8 @@ pub struct WindowsWindowState {
     pub renderer: DirectXRenderer,
 
     pub click_state: ClickState,
+    // Axolot: los dedos en la pantalla táctil (ver `handle_pointer_msg` en events.rs).
+    pub touch: super::events::WindowsTouchState,
     pub current_cursor: Option<HCURSOR>,
     pub nc_button_pressed: Option<u32>,
 
@@ -137,6 +139,7 @@ impl WindowsWindowState {
             hovered,
             renderer,
             click_state,
+            touch: Default::default(),
             current_cursor,
             nc_button_pressed,
             display,
@@ -863,6 +866,30 @@ impl PlatformWindow for WindowsWindow {
 
     fn update_ime_position(&self, _bounds: Bounds<Pixels>) {
         // There is no such thing on Windows.
+    }
+
+    // Axolot: el teclado táctil de Windows (`InputPane` por `IInputPaneInterop`, Windows 10
+    // 1607+). Windows lo muestra solo si no hay un teclado de verdad conectado.
+    fn show_soft_keyboard(&self) {
+        soft_keyboard(self.0.hwnd, true);
+    }
+
+    fn hide_soft_keyboard(&self) {
+        soft_keyboard(self.0.hwnd, false);
+    }
+}
+
+/// Axolot: pide mostrar u ocultar el teclado táctil de Windows para la ventana `hwnd`.
+fn soft_keyboard(hwnd: HWND, show: bool) {
+    use windows::UI::ViewManagement::InputPane;
+    use windows::Win32::System::WinRT::IInputPaneInterop;
+    let result = (|| -> windows::core::Result<bool> {
+        let interop = windows::core::factory::<InputPane, IInputPaneInterop>()?;
+        let pane: InputPane = unsafe { interop.GetForWindow(hwnd)? };
+        if show { pane.TryShow() } else { pane.TryHide() }
+    })();
+    if let Err(error) = result {
+        log::warn!("touch keyboard request failed: {error}");
     }
 }
 

@@ -29,6 +29,8 @@ pub(crate) struct TestWindowState {
     moved_callback: Option<Box<dyn FnMut()>>,
     input_handler: Option<PlatformInputHandler>,
     is_fullscreen: bool,
+    // Axolot: el teclado en pantalla pedido (para las pruebas).
+    pub(crate) soft_keyboard_visible: bool,
 }
 
 #[derive(Clone)]
@@ -74,6 +76,7 @@ impl TestWindow {
             moved_callback: None,
             input_handler: None,
             is_fullscreen: false,
+            soft_keyboard_visible: false,
         })))
     }
 
@@ -293,6 +296,14 @@ impl PlatformWindow for TestWindow {
 
     fn gpu_specs(&self) -> Option<GpuSpecs> {
         None
+    }
+
+    fn show_soft_keyboard(&self) {
+        self.0.lock().soft_keyboard_visible = true;
+    }
+
+    fn hide_soft_keyboard(&self) {
+        self.0.lock().soft_keyboard_visible = false;
     }
 }
 
