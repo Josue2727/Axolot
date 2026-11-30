@@ -2777,6 +2777,11 @@ fn initialize_placebo_settings(placebo: &mut IniStore) {
 mod asignacion_ajustes;
 pub use asignacion_ajustes::{PerfilEntrada, TIPO_MANDO, TIPO_TECLADO};
 
+// Extra: pantallas táctiles (modo tablet, panel táctil en el juego y mando en pantalla).
+#[path = "tactil_ajustes.rs"]
+mod tactil_ajustes;
+pub use tactil_ajustes::{MandoEnPantalla, ModoTactil, PantallaEnJuego, OPACIDAD_POR_DEFECTO};
+
 #[cfg(test)]
 #[path = "settings_tests.rs"]
 mod tests;

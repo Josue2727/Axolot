@@ -153,6 +153,35 @@ impl RenderOnce for Slider {
         let con_foco_propio = self.focus.is_some();
         let disabled = self.disabled;
         let knob_px = (fraction * track_w).min(track_w - 12.0);
+        // Extra: en modo táctil (`crate::tactil`), la pista de 48 de alto y el botón de 24.
+        let knob = if crate::tactil::activo() { 24.0 } else { 16.0 };
+        let on_change_toque = on_change.clone();
+        let bounds_toque = Rc::clone(&bounds);
+        let zona_toque = (!disabled).then(|| {
+            crate::tactil::zona((self.id.clone(), "toque"), window, cx, move |ev, _, window, cx| {
+                // Con el dedo se arrastra directo (sin esperar ni desplazar la página).
+                if ev.phase == gpui::TouchPhase::Cancelled {
+                    return;
+                }
+                let Some(b) = bounds_toque.get() else { return };
+                let nuevo = valor_en(
+                    f32::from(ev.position.x),
+                    f32::from(b.origin.x),
+                    f32::from(b.size.width),
+                    min,
+                    max,
+                    step,
+                );
+                if nuevo != valor {
+                    if let Some(cb) = on_change_toque.as_ref() {
+                        cb(nuevo, window, cx);
+                        window.refresh();
+                    }
+                }
+            })
+            .absolute()
+            .inset_0()
+        });
         let id_arrastre = self.id.clone();
         let selector_pista = format!("slider-pista-{}", self.id);
         let selector_campo = format!("slider-campo-{}", self.id);
@@ -166,10 +195,11 @@ impl RenderOnce for Slider {
 
         let pista = div()
             .id(self.id)
+            .relative()
             .flex()
             .items_center()
             .w(px(track_w + 16.0))
-            .h(px(24.0))
+            .h(px(crate::tactil::alto(24.0)))
             .when_some(self.focus, |el, fh| {
                 el.track_focus(&fh).focus(move |s| theme::con_foco(s, theme::accent()))
             })
@@ -271,15 +301,17 @@ impl RenderOnce for Slider {
                     .child(
                         div()
                             .absolute()
-                            .left(px(knob_px))
-                            .top(px(-5.0))
-                            .size(px(16.0))
+                            .left(px(knob_px - (knob - 16.0) / 2.0))
+                            .top(px(-(knob - 6.0) / 2.0))
+                            .size(px(knob))
                             .rounded_full()
                             .bg(if disabled { theme::text_disabled() } else { gpui::white() })
                             .border_2()
                             .border_color(if disabled { theme::surface() } else { theme::accent() }),
                     ),
-            );
+            )
+            // Extra: encima de todo, la zona que toma los toques (`crate::tactil::zona`).
+            .children(zona_toque);
 
         let Some((unidad, estado)) = campo else {
             return pista.into_any_element();

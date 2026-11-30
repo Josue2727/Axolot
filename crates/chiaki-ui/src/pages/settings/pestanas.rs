@@ -111,6 +111,8 @@ const UBICACION: &[(&str, &str, &str, bool)] = &[
         "control",
         true,
     ),
+    // Extra: pantallas táctiles (interfaz táctil, panel táctil en el juego, mando en pantalla).
+    ("Controls", "tactil.seccion", "control", true),
     (
         "Extras",
         "settings.extras.section_controller",

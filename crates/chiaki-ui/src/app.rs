@@ -611,6 +611,14 @@ impl Render for AppShell {
 
         // Extra: el ancho de la ventana, para las cuadrículas de las páginas.
         crate::pages::anotar_ventana(window);
+        // Extra: ¿la interfaz va en modo táctil? (lo leen los componentes al dibujarse).
+        let modo_tactil = self
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .modo_tactil();
+        crate::tactil::anotar(window, modo_tactil);
 
         // Extra: lo que pidió el mando, fuera de este update (ver `usar_mando`).
         if !self.mando_pendiente.is_empty() {

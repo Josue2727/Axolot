@@ -123,8 +123,9 @@ impl RenderOnce for Button {
             .whitespace_nowrap()
             .rounded(px(theme::RADIUS_MD))
             .px(px(theme::SP_4))
-            // Extra: 40 px de alto y la letra en seminegrita, como en la maqueta.
-            .h(px(40.0))
+            // Extra: 40 px de alto y la letra en seminegrita, como en la maqueta (48 en modo
+            // táctil, ver `crate::tactil`).
+            .h(px(crate::tactil::alto(40.0)))
             .min_w(px(96.0))
             .text_size(px(theme::SIZE_BODY))
             .font_weight(FontWeight(theme::WEIGHT_TITLE))

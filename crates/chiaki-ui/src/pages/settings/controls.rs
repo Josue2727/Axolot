@@ -39,6 +39,7 @@ pub(crate) fn sections(
     let rumble = rumble_value(s.rumble_haptics_intensity());
     let haptic = s.haptic_override();
     let deadzone = s.stick_deadzone();
+    let tactil = Tactil::de(&s);
     drop(s);
 
     let mut keyboard_section = Section::new(t!("settings.controls.section_keyboard"));
@@ -254,7 +255,162 @@ pub(crate) fn sections(
         |v, s| s.set_haptic_override((v * 10.0).round() / 10.0),
     ));
 
-    vec![keyboard_section, keymap_section, controller, dpad, haptics]
+    vec![keyboard_section, keymap_section, controller, dpad, haptics, seccion_tactil(tactil)]
+}
+
+/// Extra: lo de las pantallas táctiles (ver `crate::tactil` y `pages::stream::pantalla`).
+struct Tactil {
+    modo: chiaki_settings::settings::ModoTactil,
+    en_juego: chiaki_settings::settings::PantallaEnJuego,
+    mando: chiaki_settings::settings::MandoEnPantalla,
+    opacidad: u8,
+    perfiles: Vec<String>,
+    perfil: String,
+}
+
+impl Tactil {
+    fn de(s: &chiaki_settings::settings::Settings) -> Self {
+        Tactil {
+            modo: s.modo_tactil(),
+            en_juego: s.pantalla_en_juego(),
+            mando: s.mando_en_pantalla(),
+            opacidad: s.mando_en_pantalla_opacidad(),
+            perfiles: s.perfiles_mando_pantalla().into_iter().map(|(nombre, _)| nombre).collect(),
+            perfil: s.perfil_mando_pantalla(),
+        }
+    }
+}
+
+fn seccion_tactil(t: Tactil) -> Section {
+    use chiaki_settings::settings::{MandoEnPantalla, ModoTactil, PantallaEnJuego};
+    let auto_si_no = || {
+        opts(&[
+            ("auto", t!("tactil.auto")),
+            ("siempre", t!("tactil.siempre")),
+            ("nunca", t!("tactil.nunca")),
+        ])
+    };
+    let mut sec = Section::new(t!("tactil.seccion"));
+    sec.push(select_row(
+        "controls-touch-mode",
+        t!("tactil.modo"),
+        Some(t!("tactil.modo_desc")),
+        "touch touchscreen tablet finger keyboard tactil táctil pantalla tableta dedo teclado",
+        true,
+        auto_si_no(),
+        match t.modo {
+            ModoTactil::Automatico => "auto",
+            ModoTactil::Siempre => "siempre",
+            ModoTactil::Nunca => "nunca",
+        },
+        |v, s| {
+            s.set_modo_tactil(match v {
+                "siempre" => ModoTactil::Siempre,
+                "nunca" => ModoTactil::Nunca,
+                _ => ModoTactil::Automatico,
+            })
+        },
+    ));
+    sec.push(select_row(
+        "controls-touch-ingame",
+        t!("tactil.en_juego"),
+        Some(t!("tactil.en_juego_desc")),
+        "touch touchscreen touchpad trackpad game tactil táctil pantalla panel juego",
+        true,
+        opts(&[
+            ("directo", t!("tactil.directo")),
+            ("trackpad", t!("tactil.trackpad")),
+            ("nada", t!("tactil.nada")),
+        ]),
+        match t.en_juego {
+            PantallaEnJuego::PanelDirecto => "directo",
+            PantallaEnJuego::PanelTrackpad => "trackpad",
+            PantallaEnJuego::Nada => "nada",
+        },
+        |v, s| {
+            s.set_pantalla_en_juego(match v {
+                "trackpad" => PantallaEnJuego::PanelTrackpad,
+                "nada" => PantallaEnJuego::Nada,
+                _ => PantallaEnJuego::PanelDirecto,
+            })
+        },
+    ));
+    sec.push(select_row(
+        "controls-touch-gamepad",
+        t!("tactil.mando"),
+        Some(t!("tactil.mando_desc")),
+        "touch on-screen controller gamepad buttons tactil táctil control mando pantalla botones",
+        true,
+        auto_si_no(),
+        match t.mando {
+            MandoEnPantalla::Automatico => "auto",
+            MandoEnPantalla::Siempre => "siempre",
+            MandoEnPantalla::Nunca => "nunca",
+        },
+        |v, s| {
+            s.set_mando_en_pantalla(match v {
+                "siempre" => MandoEnPantalla::Siempre,
+                "nunca" => MandoEnPantalla::Nunca,
+                _ => MandoEnPantalla::Automatico,
+            })
+        },
+    ));
+    let mando_posible = t.mando != MandoEnPantalla::Nunca;
+    sec.push(slider_row_campo(
+        "controls-touch-gamepad-opacity",
+        t!("tactil.opacidad"),
+        None,
+        "touch on-screen controller opacity transparency tactil táctil control opacidad transparencia",
+        mando_posible,
+        f64::from(t.opacidad),
+        (10.0, 100.0, 5.0),
+        "%",
+        |v, s| s.set_mando_en_pantalla_opacidad(v.round().clamp(10.0, 100.0) as u8),
+    ));
+    // La disposición se edita en el juego («Editar» sobre el mando en pantalla) y se guarda
+    // como perfil; acá se elige cuál usar o se borra.
+    let mut opciones = vec![crate::components::SelectOption::new("", t!("tactil.de_fabrica"))];
+    opciones.extend(
+        t.perfiles
+            .iter()
+            .map(|n| crate::components::SelectOption::new(n.clone(), n.clone())),
+    );
+    let elegido = if t.perfiles.contains(&t.perfil) { t.perfil.clone() } else { String::new() };
+    let hay_perfil = !elegido.is_empty();
+    sec.push(select_row(
+        "controls-touch-gamepad-profile",
+        t!("tactil.perfil"),
+        Some(t!("tactil.perfil_desc")),
+        "touch on-screen controller layout profile tactil táctil control disposicion disposición perfil",
+        mando_posible,
+        opciones,
+        elegido,
+        |v, s| s.set_perfil_mando_pantalla(v.to_owned()),
+    ));
+    sec.push(action_row(
+        "controls-touch-gamepad-delete",
+        t!("tactil.borrar_perfil"),
+        None,
+        "touch on-screen controller layout delete tactil táctil disposicion disposición borrar",
+        mando_posible && hay_perfil,
+        t!("tactil.borrar"),
+        true,
+        |shell, cx| {
+            let settings = shell.backend.settings().clone();
+            let result = settings.lock().unwrap_or_else(|e| e.into_inner()).update(|s| {
+                let perfil = s.perfil_mando_pantalla();
+                let quedan: Vec<_> =
+                    s.perfiles_mando_pantalla().into_iter().filter(|(n, _)| *n != perfil).collect();
+                s.set_perfiles_mando_pantalla(&quedan);
+                s.set_perfil_mando_pantalla(String::new());
+            });
+            if let Err(e) = result {
+                tracing::warn!("on-screen controller: could not delete the layout: {e}");
+            }
+            cx.notify();
+        },
+    ));
+    sec
 }
 
 /// Eine Keymap-Row: Button-Name links, Taste rechts als „Aufzeichnen“-Button.
