@@ -21,8 +21,8 @@
 #          [-Version 1.0.0] [-SmokeTest]
 
 param(
-    # Versions-Suffix für Ordner- und Zipname: Version des Workspace (Axolot 1.1.0).
-    [string]$Version = "1.1.0",
+    # Versions-Suffix für Ordner- und Zipname: Version des Workspace (Axolot 1.2.0).
+    [string]$Version = "1.2.0",
     # Workspace-Root (Default: eine Ebene über scripts/).
     [string]$WorkspaceRoot = (Split-Path -Parent $PSScriptRoot),
     # FFmpeg n7.1 Shared-Build (avutil-59/avcodec-61/swscale-8/swresample-5).

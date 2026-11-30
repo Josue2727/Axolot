@@ -39,6 +39,7 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.2.0" date="2026-11-29" type="development"/>
     <release version="1.1.0" date="2026-11-27">
       <description>
         <p>First build for Linux (testing).</p>
