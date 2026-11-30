@@ -20,6 +20,7 @@
 pub mod holepunch;
 pub mod psn;
 pub mod psn_auth;
+pub mod red;
 pub mod regist_psn;
 pub mod rudp;
 pub mod rudpsendbuffer;

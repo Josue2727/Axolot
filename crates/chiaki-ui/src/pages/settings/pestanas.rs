@@ -76,6 +76,8 @@ const UBICACION: &[(&str, &str, &str, bool)] = &[
     ("Stream", "settings.stream.section_local", "stream", true),
     // «Ajustado a esta PC», debajo de lo básico (como en la maqueta).
     ("Stream", "settings.stream.section_pc", "stream", true),
+    // Extra: «Jugar fuera de casa» (la prueba de la red), también de lo básico.
+    ("PSN & Network", "red.seccion", "stream", true),
     (
         "General",
         "settings.general.section_diagnostics",

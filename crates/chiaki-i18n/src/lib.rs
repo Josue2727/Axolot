@@ -637,7 +637,7 @@ mod tests {
     }
 
     /// Ninguna clave usada en el código queda sin texto: recorre los `.rs` del workspace
-    /// (menos `target/` y carpetas ocultas) y busca cada `t!("…")` en `locales/en/`.
+    /// (menos `target/`, `notas-locales/` y carpetas ocultas) y busca cada `t!("…")` en `locales/en/`.
     #[test]
     fn las_claves_del_codigo_existen_en_ingles() {
         let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -651,7 +651,9 @@ mod tests {
                 let ruta = e.path();
                 let nombre = e.file_name().to_string_lossy().into_owned();
                 if ruta.is_dir() {
-                    if !nombre.starts_with('.') && nombre != "target" {
+                    // `notas-locales/` son notas y borradores sueltos fuera de git (en la PC de
+                    // Josue), no código de la app.
+                    if !nombre.starts_with('.') && nombre != "target" && nombre != "notas-locales" {
                         pendientes.push(ruta);
                     }
                 } else if nombre.ends_with(".rs") {
