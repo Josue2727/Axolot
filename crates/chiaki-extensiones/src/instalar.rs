@@ -8,9 +8,14 @@
 //! - Junto a los archivos queda `.instalacion.toml`: de dónde vino, qué capacidades se
 //!   aceptaron y el tamaño y el CRC de cada archivo. Si después cambia algo, la extensión queda
 //!   como dañada y no se carga.
-//! - Quitar solo borra `extensiones/<id>`, con un id válido y si es una carpeta de verdad (no un
-//!   enlace ni una unión).
+//! - Actualizar (el mismo id con una versión mayor) escribe la nueva igual, aparta la anterior y
+//!   pone la nueva en su lugar; si algo falla, vuelve la anterior. Sus datos (`.datos/<id>/`)
+//!   quedan; su código compilado (`.cache/<id>.*`) se borra.
+//! - Quitar solo borra `extensiones/<id>` (y sus datos y su caché), con un id válido y si es una
+//!   carpeta de verdad (no un enlace ni una unión).
 //! - Las desactivadas se guardan en `extensiones/estado.toml`, no en los ajustes de la app.
+//!
+//! Las carpetas `.datos` y `.cache` empiezan por `.`, así que nunca chocan con un id.
 
 use std::fs;
 use std::io::{self, Write};
@@ -29,12 +34,59 @@ pub const REGISTRO: &str = ".instalacion.toml";
 /// Qué extensiones están desactivadas.
 pub const ESTADO: &str = "estado.toml";
 
+/// Los datos propios de cada extensión (su almacén y los valores de sus ajustes).
+pub const DATOS: &str = ".datos";
+/// El código ya compilado por la app (nunca viene en un paquete).
+pub const CACHE: &str = ".cache";
+
 const PREFIJO_INSTALANDO: &str = ".instalando-";
 const PREFIJO_BORRANDO: &str = ".borrando-";
 
 /// La carpeta de las extensiones (`extensiones` en la carpeta de datos).
 pub fn carpeta() -> PathBuf {
     chiaki_settings::app_paths::path_for(marca::CARPETA)
+}
+
+/// La carpeta de los datos de `id` dentro de `base` (no la crea).
+pub fn datos_en(base: &Path, id: &str) -> PathBuf {
+    base.join(DATOS).join(id)
+}
+
+/// [`datos_en`] en la carpeta de extensiones.
+pub fn datos(id: &str) -> PathBuf {
+    datos_en(&carpeta(), id)
+}
+
+/// La carpeta del código compilado dentro de `base`.
+pub fn cache_en(base: &Path) -> PathBuf {
+    base.join(CACHE)
+}
+
+/// Borra el código compilado de `id` (`.cache/<id>.<…>`; el `.` no puede ir en un id, así que
+/// no toca el de otra extensión).
+pub fn borrar_cache_en(base: &Path, id: &str) {
+    let Ok(leer) = fs::read_dir(cache_en(base)) else {
+        return;
+    };
+    let prefijo = format!("{id}.");
+    for e in leer.flatten() {
+        let nombre = e.file_name();
+        if nombre.to_str().is_some_and(|n| n.starts_with(&prefijo))
+            && e.file_type().is_ok_and(|t| t.is_file())
+        {
+            let _ = fs::remove_file(e.path());
+        }
+    }
+}
+
+/// Borra los datos de `id` en `base`, si son una carpeta de verdad.
+fn borrar_datos_en(base: &Path, id: &str) {
+    let dir = datos_en(base, id);
+    if fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir()) {
+        if let Err(e) = fs::remove_dir_all(&dir) {
+            tracing::warn!("extensions: could not remove the data of {id}: {e}");
+        }
+    }
 }
 
 /// De dónde vino una extensión.
@@ -146,19 +198,58 @@ impl Registro {
     }
 }
 
-/// ¿Se puede instalar `p` en `base`? (que no haya otra con su id y que quede sitio).
-pub fn comprobar_en(base: &Path, p: &Paquete) -> Result<(), Problema> {
-    if fs::symlink_metadata(base.join(&p.manifiesto.id)).is_ok() {
-        return Err(Problema::YaInstalada(p.manifiesto.id.clone()));
+/// Qué hace instalar un paquete.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Plan {
+    /// No hay otra con su id.
+    Nueva,
+    /// Hay una versión anterior: se cambia por esta y se conservan sus datos.
+    Actualizar {
+        /// La versión instalada.
+        version: semver::Version,
+        /// Lo que pide y no se había aceptado (hay que volver a preguntar).
+        nuevas: Vec<Capacidad>,
+        /// El autor de la instalada (el diálogo avisa si cambia).
+        autor: String,
+    },
+}
+
+/// ¿Se puede instalar `p` en `base`, y cómo? Con el mismo id solo si es una versión mayor de
+/// una extensión que está bien instalada.
+pub fn comprobar_en(base: &Path, p: &Paquete) -> Result<Plan, Problema> {
+    let id = &p.manifiesto.id;
+    let dir = base.join(id);
+    match fs::symlink_metadata(&dir) {
+        Err(_) => {}
+        Ok(m) if !m.is_dir() => return Err(Problema::YaInstalada(id.clone())),
+        Ok(_) => {
+            // Solo se actualiza una que está bien: con su registro y su manifiesto.
+            let (registro, instalado) = crate::registro::comprobar(&dir, id)
+                .map_err(|_| Problema::YaInstalada(id.clone()))?;
+            if p.manifiesto.version <= instalado.version {
+                return Err(Problema::VersionNoNueva {
+                    instalada: instalado.version.to_string(),
+                    nueva: p.manifiesto.version.to_string(),
+                });
+            }
+            let nuevas = p
+                .manifiesto
+                .capacidades
+                .iter()
+                .copied()
+                .filter(|c| !registro.capacidades.contains(c))
+                .collect();
+            return Ok(Plan::Actualizar { version: instalado.version, nuevas, autor: instalado.autor });
+        }
     }
     if ids_en(base).len() >= MAX_INSTALADAS {
         return Err(Problema::DemasiadasInstaladas);
     }
-    Ok(())
+    Ok(Plan::Nueva)
 }
 
 /// [`comprobar_en`] en la carpeta de extensiones.
-pub fn comprobar(p: &Paquete) -> Result<(), Problema> {
+pub fn comprobar(p: &Paquete) -> Result<Plan, Problema> {
     comprobar_en(&carpeta(), p)
 }
 
@@ -213,7 +304,7 @@ pub fn instalar_en(base: &Path, p: &Paquete, origen: Origen) -> Result<PathBuf, 
         return Err(Problema::Manifiesto(manifiesto::ErrorManifiesto::Invalido("id")));
     }
     fs::create_dir_all(base).map_err(Problema::Escribir)?;
-    comprobar_en(base, p)?;
+    let plan = comprobar_en(base, p)?;
     let destino = base.join(id);
     let tmp = temporal(base, PREFIJO_INSTALANDO, id);
     fs::create_dir(&tmp).map_err(Problema::Escribir)?;
@@ -228,22 +319,39 @@ pub fn instalar_en(base: &Path, p: &Paquete, origen: Origen) -> Result<PathBuf, 
             )))),
         }
     });
-    let hecho = hecho.and_then(|()| {
-        // Otra instalación pudo ganar entre medio (y en Linux `rename` pisa una carpeta vacía).
-        if fs::symlink_metadata(&destino).is_ok() {
-            return Err(Problema::YaInstalada(id.clone()));
+    let hecho = hecho.and_then(|()| match &plan {
+        Plan::Nueva => {
+            // Otra instalación pudo ganar entre medio (y en Linux `rename` pisa una carpeta
+            // vacía).
+            if fs::symlink_metadata(&destino).is_ok() {
+                return Err(Problema::YaInstalada(id.clone()));
+            }
+            renombrar(&tmp, &destino).map_err(Problema::Escribir)
         }
-        renombrar(&tmp, &destino).map_err(Problema::Escribir)
+        Plan::Actualizar { .. } => cambiar(base, &tmp, &destino, id),
     });
     match hecho {
         Ok(()) => {
-            // Si estaba desactivada de antes (se quitó a mano), vuelve activa.
-            let _ = fijar_activa_en(base, id, true);
-            tracing::info!(
-                "extensions: installed {id} {} ({} files)",
-                p.manifiesto.version,
-                p.archivos.len()
-            );
+            match &plan {
+                // Si estaba desactivada de antes (se quitó a mano), vuelve activa.
+                Plan::Nueva => {
+                    let _ = fijar_activa_en(base, id, true);
+                    tracing::info!(
+                        "extensions: installed {id} {} ({} files)",
+                        p.manifiesto.version,
+                        p.archivos.len()
+                    );
+                }
+                // Actualizada: queda como estaba (activa o apagada), sin su código compilado.
+                Plan::Actualizar { version, .. } => {
+                    borrar_cache_en(base, id);
+                    tracing::info!(
+                        "extensions: updated {id} {version} -> {} ({} files)",
+                        p.manifiesto.version,
+                        p.archivos.len()
+                    );
+                }
+            }
             Ok(destino)
         }
         Err(e) => {
@@ -252,6 +360,23 @@ pub fn instalar_en(base: &Path, p: &Paquete, origen: Origen) -> Result<PathBuf, 
             Err(e)
         }
     }
+}
+
+/// Cambia la instalada (`destino`) por la nueva (`tmp`): aparta la instalada, pone la nueva y,
+/// si eso falla, vuelve a poner la instalada.
+fn cambiar(base: &Path, tmp: &Path, destino: &Path, id: &str) -> Result<(), Problema> {
+    let apartada = temporal(base, PREFIJO_BORRANDO, id);
+    renombrar(destino, &apartada).map_err(Problema::Escribir)?;
+    if let Err(e) = renombrar(tmp, destino) {
+        if let Err(e2) = renombrar(&apartada, destino) {
+            tracing::error!("extensions: could not put {id} back after a failed update: {e2}");
+        }
+        return Err(Problema::Escribir(e));
+    }
+    if let Err(e) = fs::remove_dir_all(&apartada) {
+        tracing::warn!("extensions: the old version of {id} stays until next start: {e}");
+    }
+    Ok(())
 }
 
 fn escribir(tmp: &Path, p: &Paquete, origen: Origen) -> Result<(), Problema> {
@@ -332,6 +457,9 @@ pub fn desinstalar_en(base: &Path, id: &str) -> Result<(), Problema> {
     if let Err(e) = fs::remove_dir_all(&apartada) {
         tracing::warn!("extensions: {id} uninstalled but some files stay until next start: {e}");
     }
+    // Sus datos y su código compilado se van con ella.
+    borrar_datos_en(base, id);
+    borrar_cache_en(base, id);
     let _ = fijar_activa_en(base, id, true);
     tracing::info!("extensions: uninstalled {id}");
     Ok(())
@@ -397,6 +525,10 @@ pub fn fijar_activa(id: &str, activa: bool) -> io::Result<()> {
 /// [`fijar_activa`] en otra carpeta. Escribe `estado.toml` entero en un temporal y lo cambia
 /// por el anterior, así nunca queda a medias.
 pub fn fijar_activa_en(base: &Path, id: &str, activa: bool) -> io::Result<()> {
+    // La interfaz y el hilo de las extensiones con código (que desactiva la que falla) pueden
+    // escribirlo a la vez: de a uno, así ninguno pisa el cambio del otro.
+    static ESCRIBIENDO: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _uno = ESCRIBIENDO.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut ids = desactivadas_en(base);
     let antes = ids.clone();
     ids.retain(|d| d != id);
@@ -439,10 +571,10 @@ mod tests {
     }
 
     fn sin_temporales(base: &Path) -> bool {
-        fs::read_dir(base)
-            .unwrap()
-            .flatten()
-            .all(|e| !e.file_name().to_string_lossy().starts_with('.'))
+        fs::read_dir(base).unwrap().flatten().all(|e| {
+            let n = e.file_name().to_string_lossy().into_owned();
+            !n.starts_with(PREFIJO_INSTALANDO) && !n.starts_with(PREFIJO_BORRANDO)
+        })
     }
 
     #[test]
@@ -459,13 +591,13 @@ mod tests {
         assert_eq!(r.archivos.len(), p.archivos.len());
         assert!(sin_temporales(&base));
 
-        // Otra vez con el mismo id: se rechaza y no se toca la instalada.
+        // Otra vez con el mismo id y la misma versión: se rechaza y no se toca la instalada.
         let otra = analizar_bytes(&con("LICENSE", b"otra")).unwrap();
         assert!(matches!(
             instalar_en(&base, &otra, Origen::Archivo),
-            Err(Problema::YaInstalada(id)) if id == "prueba"
+            Err(Problema::VersionNoNueva { instalada, nueva }) if instalada == "1.0.0" && nueva == "1.0.0"
         ));
-        assert!(matches!(comprobar_en(&base, &otra), Err(Problema::YaInstalada(_))));
+        assert!(matches!(comprobar_en(&base, &otra), Err(Problema::VersionNoNueva { .. })));
         assert_eq!(fs::read(dir.join("LICENSE")).unwrap(), b"CC0");
         assert!(sin_temporales(&base));
 
@@ -567,6 +699,75 @@ mod tests {
         }
         let p = analizar_bytes(&zip_de(&archivos())).unwrap();
         assert!(matches!(comprobar_en(&base, &p), Err(Problema::DemasiadasInstaladas)));
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// Actualizar: solo a una versión mayor, conserva los datos y el estado, borra la caché y
+    /// dice qué capacidades son nuevas.
+    #[test]
+    fn actualizar_desde_un_archivo() {
+        use crate::codigo::pruebas::vacio;
+        let base = carpeta_temporal("actualizar");
+        let v1 = analizar_bytes(&con_codigo("1.0.0", "\"eventos.sesion\"", &vacio())).unwrap();
+        assert_eq!(comprobar_en(&base, &v1).unwrap(), Plan::Nueva);
+        let dir = instalar_en(&base, &v1, Origen::Archivo).unwrap();
+        // Lo que guardó la extensión y su código compilado.
+        let datos = datos_en(&base, "codigo");
+        fs::create_dir_all(&datos).unwrap();
+        fs::write(datos.join("almacen.bin"), b"datos").unwrap();
+        fs::create_dir_all(cache_en(&base)).unwrap();
+        fs::write(cache_en(&base).join("codigo.abc.cwasm"), b"x").unwrap();
+        fs::write(cache_en(&base).join("codigo-otra.abc.cwasm"), b"x").unwrap();
+        fijar_activa_en(&base, "codigo", false).unwrap();
+
+        // La misma versión o una menor: no.
+        for v in ["1.0.0", "0.9.0"] {
+            let p = analizar_bytes(&con_codigo(v, "\"eventos.sesion\"", &vacio())).unwrap();
+            assert!(matches!(comprobar_en(&base, &p), Err(Problema::VersionNoNueva { .. })), "{v}");
+        }
+        // Una mayor que pide algo más.
+        let v2 = analizar_bytes(&con_codigo("1.1.0", "\"eventos.sesion\", \"almacen\"", &vacio())).unwrap();
+        let plan = comprobar_en(&base, &v2).unwrap();
+        assert_eq!(
+            plan,
+            Plan::Actualizar {
+                version: semver::Version::new(1, 0, 0),
+                nuevas: vec![Capacidad::Almacen],
+                autor: "Alguien".into()
+            }
+        );
+        instalar_en(&base, &v2, Origen::Archivo).unwrap();
+        let r = Registro::leer(&dir).unwrap();
+        assert_eq!(r.version, "1.1.0");
+        assert_eq!(r.capacidades, [Capacidad::EventosSesion, Capacidad::Almacen]);
+        assert_eq!(fs::read(datos.join("almacen.bin")).unwrap(), b"datos");
+        assert!(!cache_en(&base).join("codigo.abc.cwasm").exists());
+        assert!(cache_en(&base).join("codigo-otra.abc.cwasm").exists());
+        assert_eq!(desactivadas_en(&base), ["codigo"]);
+        assert!(sin_temporales(&base));
+        // Cargada sin problemas.
+        let c = crate::registro::cargar_de(&base, false);
+        assert!(matches!(c.extensiones[0].estado, crate::registro::Estado::Desactivada));
+
+        // Quitar se lleva sus datos y su caché, no las de otra.
+        fs::write(cache_en(&base).join("codigo.def.cwasm"), b"x").unwrap();
+        desinstalar_en(&base, "codigo").unwrap();
+        assert!(!datos.exists());
+        assert!(!cache_en(&base).join("codigo.def.cwasm").exists());
+        assert!(cache_en(&base).join("codigo-otra.abc.cwasm").exists());
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// Una instalada dañada no se actualiza (hay que quitarla primero).
+    #[test]
+    fn no_actualiza_una_danada() {
+        let base = carpeta_temporal("actualizar-danada");
+        let p = analizar_bytes(&zip_de(&archivos())).unwrap();
+        let dir = instalar_en(&base, &p, Origen::Archivo).unwrap();
+        fs::remove_file(dir.join(REGISTRO)).unwrap();
+        let m = MANIFIESTO.replace("version = \"1.0.0\"", "version = \"2.0.0\"");
+        let v2 = analizar_bytes(&con("extension.toml", m.as_bytes())).unwrap();
+        assert!(matches!(comprobar_en(&base, &v2), Err(Problema::YaInstalada(_))));
         fs::remove_dir_all(&base).unwrap();
     }
 }

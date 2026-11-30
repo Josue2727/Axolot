@@ -15,3 +15,7 @@ pub const MANIFIESTO: &str = "extension.toml";
 
 /// Opciones de la línea de comandos que arrancan sin extensiones (modo seguro).
 pub const OPCIONES_MODO_SEGURO: [&str; 2] = ["--sin-extensiones", "--no-extensions"];
+
+/// El paquete del mundo WIT de las extensiones con código, sin la versión. Tiene que ser el
+/// mismo que dice `crates/extension-sdk/wit/extension.wit` (una prueba lo comprueba).
+pub const PAQUETE_WIT: &str = "axolot:extension";

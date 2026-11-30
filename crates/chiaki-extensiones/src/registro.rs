@@ -13,6 +13,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use chiaki_settings::temas::{self, comunidad, Tema};
 
+use crate::codigo;
 use crate::instalar::{self, Registro, REGISTRO};
 use crate::manifiesto::{self, Capacidad, Incompatible, Manifiesto};
 use crate::marca;
@@ -52,6 +53,32 @@ pub struct FondoDeExtension {
     pub opacidad: f32,
 }
 
+/// El código de una extensión instalada (lo carga `chiaki-extensiones-codigo`, en su hilo).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodigoInstalado {
+    pub ruta: PathBuf,
+    /// Tamaño y CRC del registro de la instalación: si no cuadran, no se carga.
+    pub tamano: u64,
+    pub crc: u32,
+}
+
+/// Lee el código de una extensión instalada y comprueba que sea el que se instaló.
+pub fn leer_codigo(c: &CodigoInstalado) -> Result<Vec<u8>, Problema> {
+    let modificada = || Problema::Modificada(codigo::ARCHIVO.to_owned());
+    if c.tamano > codigo::MAX_CODIGO {
+        return Err(modificada());
+    }
+    let meta = fs::symlink_metadata(&c.ruta).map_err(|_| modificada())?;
+    if !meta.is_file() || meta.len() != c.tamano {
+        return Err(modificada());
+    }
+    let bytes = fs::read(&c.ruta).map_err(|_| modificada())?;
+    if bytes.len() as u64 != c.tamano || crc32fast::hash(&bytes) != c.crc {
+        return Err(modificada());
+    }
+    Ok(bytes)
+}
+
 /// Una extensión instalada.
 #[derive(Debug)]
 pub struct Instalada {
@@ -71,6 +98,8 @@ pub struct Instalada {
     pub cuantos_fondos: usize,
     /// Su `icono.png`, si trae.
     pub icono: Option<PathBuf>,
+    /// Su código, si trae.
+    pub codigo: Option<CodigoInstalado>,
 }
 
 impl Instalada {
@@ -117,6 +146,14 @@ impl Cargadas {
         self.extensiones
             .iter()
             .flat_map(|e| e.fondos.iter().map(move |f| (e, f)))
+    }
+
+    /// Las activas que llevan código (en modo seguro, ninguna).
+    pub fn con_codigo(&self) -> impl Iterator<Item = &Instalada> {
+        let modo_seguro = self.modo_seguro;
+        self.extensiones
+            .iter()
+            .filter(move |e| !modo_seguro && e.estado.activa() && e.codigo.is_some())
     }
 
     /// La extensión que trae el tema `id_global` (`<extensión>:<tema>`) y el id del tema dentro
@@ -202,6 +239,7 @@ fn vacia(dir: &Path, id: &str, estado: Estado) -> Instalada {
         cuantos_temas: 0,
         cuantos_fondos: 0,
         icono: None,
+        codigo: None,
     }
 }
 
@@ -247,7 +285,7 @@ fn en_disco(dir: &Path) -> Result<Vec<(String, u64)>, Problema> {
 }
 
 /// El registro y el manifiesto, comprobados entre sí y contra lo que hay en el disco.
-fn comprobar(dir: &Path, id: &str) -> Result<(Registro, Manifiesto), Problema> {
+pub(crate) fn comprobar(dir: &Path, id: &str) -> Result<(Registro, Manifiesto), Problema> {
     let registro = Registro::leer(dir)?;
     if registro.id != id {
         return Err(Problema::SinRegistro);
@@ -294,6 +332,11 @@ fn con_manifiesto(dir: &Path, id: &str, registro: &Registro, m: Manifiesto, esta
             .iter()
             .any(|a| a.ruta == "icono.png")
             .then(|| dir.join("icono.png")),
+        codigo: registro
+            .archivos
+            .iter()
+            .find(|a| a.ruta == codigo::ARCHIVO)
+            .map(|a| CodigoInstalado { ruta: dir.join(&a.ruta), tamano: a.tamano, crc: a.crc }),
         manifiesto: Some(m),
         ..vacia(dir, id, estado)
     }
@@ -329,6 +372,12 @@ pub fn leer_instalada(dir: &Path, id: &str, apagada: bool) -> Instalada {
     if let Some(c) = m.capacidades.iter().find(|c| !registro.capacidades.contains(c)) {
         tracing::warn!("extensions: {id} asks for `{}`, which was not accepted", c.id());
         return con_manifiesto(dir, id, &registro, m, Estado::Danada(Problema::SinRegistro));
+    }
+    // El código está si y solo si el manifiesto lo dice.
+    let trae_codigo = registro.archivos.iter().any(|a| a.ruta == codigo::ARCHIVO);
+    if trae_codigo != m.con_codigo() {
+        let p = if trae_codigo { Problema::CodigoSinMundo } else { Problema::FaltaCodigo };
+        return con_manifiesto(dir, id, &registro, m, Estado::Danada(p));
     }
     match contenido(dir, id, &registro, &m, !apagada) {
         Ok((temas, fondos, textos)) => {
@@ -539,6 +588,38 @@ mod tests {
         let ids: Vec<_> = c.extensiones.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(ids, ["otra", "prueba"]);
         assert!(matches!(c.extensiones[0].estado, Estado::Danada(Problema::SinRegistro)));
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn instalada_con_codigo() {
+        let base = carpeta_temporal("codigo");
+        let wasm = crate::codigo::pruebas::vacio();
+        let p = analizar_bytes(&con_codigo("1.0.0", "\"eventos.sesion\"", &wasm)).unwrap();
+        let dir = instalar_en(&base, &p, Origen::Archivo).unwrap();
+        let c = cargar_de(&base, false);
+        let e = &c.extensiones[0];
+        assert!(e.estado.activa(), "{:?}", e.estado);
+        let codigo = e.codigo.clone().unwrap();
+        assert_eq!(leer_codigo(&codigo).unwrap(), wasm);
+        assert_eq!(c.con_codigo().count(), 1);
+        // En modo seguro se lista, pero no hay código que correr.
+        let seguro = cargar_de(&base, true);
+        assert!(seguro.extensiones[0].codigo.is_some());
+        assert_eq!(seguro.con_codigo().count(), 0);
+        // Apagada: tampoco.
+        fijar_activa_en(&base, "codigo", false).unwrap();
+        assert_eq!(cargar_de(&base, false).con_codigo().count(), 0);
+        fijar_activa_en(&base, "codigo", true).unwrap();
+        // El mismo tamaño con otro contenido: no se lee.
+        let mut cambiado = wasm.clone();
+        let ultimo = cambiado.len() - 1;
+        cambiado[ultimo] ^= 0xff;
+        fs::write(dir.join("extension.wasm"), &cambiado).unwrap();
+        assert!(matches!(leer_codigo(&codigo), Err(Problema::Modificada(_))));
+        // Sin el código, dañada.
+        fs::remove_file(dir.join("extension.wasm")).unwrap();
+        assert!(matches!(cargar_de(&base, false).extensiones[0].estado, Estado::Danada(_)));
         fs::remove_dir_all(&base).unwrap();
     }
 }
