@@ -184,6 +184,8 @@ impl RenderOnce for ModalLayer {
                 div()
                     .w(px(480.0))
                     .max_w(px(640.0))
+                    // Extra (extensiones): si no entra en la ventana, la lista se desplaza.
+                    .max_h(gpui::relative(0.92))
                     .flex()
                     .flex_col()
                     .gap_4()
@@ -211,10 +213,18 @@ impl RenderOnce for ModalLayer {
                             .text_color(theme::text_secondary())
                             .child(self.view.body),
                     )
-                    // Extra (extensiones): la lista y el aviso.
+                    // Extra (extensiones): la lista (la única parte que se encoge y se desplaza) y
+                    // el aviso.
                     .when(!self.view.items.is_empty(), |el| {
                         el.child(
-                            div().flex().flex_col().gap_1().children(
+                            div()
+                                .id(ElementId::Name(format!("modal-items-{}", self.view.id).into()))
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .min_h_0()
+                                .overflow_y_scroll()
+                                .children(
                                 self.view.items.into_iter().map(|item| {
                                     div()
                                         .flex()
