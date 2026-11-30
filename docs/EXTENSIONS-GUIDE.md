@@ -10,7 +10,8 @@ An extension is a package (a ZIP file) that adds things to Axolot. It can bring:
 - **Translations of its own texts** (its name, its description and the names of its themes,
   backgrounds and options). They can't change any text of the app.
 - **Code** (since phase 2): a WebAssembly component that hears about what happens (sessions,
-  consoles, recording) and can show notifications, keep its own data and have options. See
+  consoles, recording) and can show notifications, keep its own data and have options. Since
+  phase 3 it can also add commands to the stream menu and show values on the HUD. See
   [Extensions with code](#extensions-with-code).
 
 No extension can read your accounts, keys, codes or the app's settings, read your files, use the
@@ -125,9 +126,11 @@ opacidad = 0.7
 | `fuente` | No | Where its source files or its page are, with `https://`. |
 | `app` | No | Which Axolot versions work, as a semver requirement (`">=1.1"`, `">=1.1, <2"`). With a version that doesn't match it shows as **Incompatible**. |
 | `capacidades` | Yes | What it asks for: `"temas"` (themes), `"fondos"` (backgrounds) and, with code, the ones in [Extensions with code](#capabilities). A capability this version doesn't know makes it **Incompatible**. |
-| `mundo` | With code | Which version of the WIT world its code is for: `"axolot:extension@0.1.0"`. |
+| `mundo` | With code | Which version of the WIT world its code is for: `"axolot:extension@0.2.0"` (or `@0.1.0`, the phase 2 one, which still works). |
 | `[[fondos]]` | No | The standalone backgrounds, one block each (up to 20). |
 | `[[ajustes]]` | No | Its options, one block each (up to 20). See [Options](#options). |
+| `[[comandos]]` | No | Its stream menu commands, one block each (up to 8). See [Stream menu commands](#stream-menu-commands). |
+| `[[widgets]]` | No | Its HUD widgets, one block each (up to 4). See [HUD widgets](#hud-widgets). |
 
 Each `[[fondos]]`:
 
@@ -184,14 +187,32 @@ avisar = "Notify every few clips"
 "idioma.es" = "Spanish"
 ```
 
+The names of its commands go in `[comandos]` (under their `id`) and the names of its widgets in
+`[widgets]` (under their `id`; the unit of a number or a bar under `"<id>.unidad"`):
+
+```toml
+[comandos]
+reiniciar = "Count from zero"
+
+[widgets]
+clips = "Clips"
+"meta.unidad" = "clips"
+```
+
 ## Extensions with code
 
 An extension can bring a **WebAssembly component** (`extension.wasm`) made for Axolot's WIT world,
 [`crates/extension-sdk/wit/extension.wit`](../crates/extension-sdk/wit/extension.wit) (version
-0.1). The code hears about what happens and can answer with what it asked for in `capacidades`,
+0.2). The code hears about what happens and can answer with what it asked for in `capacidades`,
 nothing else. There's a complete example in
 [`docs/extensiones/ejemplo-codigo`](extensiones/ejemplo-codigo): it counts the clips of each
-session, lets you know every so many and, at the end, tells you how long you played.
+session, shows them on the HUD, lets you know every so many, tells you at the end how long you
+played and adds **Count from zero** to the stream menu.
+
+Extensions made for version 0.1 (the phase 2 one,
+[`wit/v0.1/extension.wit`](../crates/extension-sdk/wit/v0.1/extension.wit), which won't change
+anymore) keep working the same: Axolot gives them the version their `mundo` says. Only 0.2 has
+the menu and the HUD.
 
 ### Capabilities
 
@@ -203,6 +224,8 @@ session, lets you know every so many and, at the end, tells you how long you pla
 | `notificar` | Show notifications in Axolot. | Up to 5 a minute; the title is cut at 80 characters and the text at 300. |
 | `almacen` | Keep its own data between sessions. | Up to 1 MiB, 256 keys and 64 KiB per value. Kept when it's updated and deleted when it's uninstalled. |
 | `ajustes` | Have options the user changes on its card. | It can only read the values; it hears when they change. |
+| `menu.stream` | Add its commands (`[[comandos]]`) to the stream's quick menu. World 0.2. | Which one the user picked. It can change the text on the right of each row and gray it out. |
+| `hud` | Show its widgets (`[[widgets]]`) on the stream HUD. World 0.2. | Nothing: it only sets their values, and Axolot draws them. |
 
 It can always write to Axolot's log (with its `id` in front; up to 30 lines a minute of 500
 characters). It never gets the console's address, its MAC, any key or code, or the app's
@@ -242,12 +265,90 @@ defecto = 5
 
 The code reads the value as text (`"true"`, `"5"`, `"es"`…). It needs the `ajustes` capability.
 
+### Stream menu commands
+
+Each `[[comandos]]` adds a row to the stream's quick menu (H, the ⚙ button or Select + RB on the
+controller). The rows of each extension go together, after **Clips and live**, under the title
+**Extension · <its name>**, so they're never mistaken for Axolot's. When one is picked, the code
+gets `al-comando` with its `id`; the menu stays open so you see the new value.
+
+```toml
+[[comandos]]
+id = "reiniciar"
+nombre = "Count from zero"
+icono = "recargar"
+```
+
+| Key | Required? | What it is |
+|---|---|---|
+| `id` | Yes | What the code gets (the rules of a theme's `id`, up to 32). |
+| `nombre` | Yes | The row's text. Up to 40 characters. |
+| `icono` | No | One of Axolot's icons (see below); `comando` if missing. |
+
+From the code (`extension_sdk::menu`):
+
+- `poner_valor(comando, valor)`: the gray text on the right of the row (up to 24 characters; empty
+  to remove it).
+- `activar(comando, activo)`: grayed out (`false`), the row can be selected but not used. When
+  loaded, all of them can be used.
+
+If the extension isn't running (starting, stopped), its rows are grayed out with the reason. An
+`id` it didn't declare is ignored.
+
+### HUD widgets
+
+Each `[[widgets]]` is a value on the stream HUD, in its own row below the statistics, with an
+accent-colored border. The widget isn't shown until the code gives it a value.
+
+```toml
+[[widgets]]
+id = "meta"
+tipo = "barra"
+nombre = "Goal"
+icono = "estrella"
+min = 0
+max = 10
+unidad = "clips"
+```
+
+| Key | Required? | What it is |
+|---|---|---|
+| `id` | Yes | How the code names it (the rules of a theme's `id`, up to 32). |
+| `tipo` | Yes | `texto` (text), `numero` (number) or `barra` (a number with a bar that fills from `min` to `max`). |
+| `nombre` | Yes | What's shown on the left. Up to 24 characters. |
+| `icono` | No | One of Axolot's icons. No icon if missing. |
+| `decimales` | No | For `numero` and `barra`: 0 to 3 (0 if missing). |
+| `unidad` | No | For `numero` and `barra`: what goes after the number (`clips`, `%`…), up to 8 characters. |
+| `min`, `max` | No | For `barra` (0 and 100 if missing; `min` below `max`, up to a billion). |
+
+From the code (`extension_sdk::hud`):
+
+- `poner_texto(widget, texto)`: the value of a `texto` (up to 32 characters).
+- `poner_numero(widget, valor)`: the value of a `numero` or a `barra` (on a bar it stays between
+  `min` and `max`; `NaN` and infinity are ignored).
+- `ocultar(widget)`: hides it until the next value.
+
+An `id` it didn't declare or a value of the other type is ignored. The HUD reads the values again
+at most 4 times a second: if they change faster, you see the last one.
+
+The icons are always Axolot's (an extension doesn't bring images for this): `comando`, `estrella`,
+`reloj`, `idea`, `pulso`, `grafica`, `marcador`, `clip`, `pelicula`, `grabar`, `mando`, `recargar`,
+`destellos`, `sol`, `luna`, `mas`, `listo`, `info`, `editar` and `usuarios`. Texts that come from
+the code are cut and lose control characters and the ones that change the text's direction.
+
 ### Limits
 
 | What | Limit | If it goes over |
 |---|---|---|
 | Each event | 100 ms | It's cut. With 3 cuts in 10 minutes it's turned off. |
-| `iniciar` and each option change | 1 s | The same. |
+| `iniciar`, each option change and each command | 1 s | The same. |
+| Commands per extension | 8 | The package isn't installed. |
+| Widgets per extension | 4 | The package isn't installed. |
+| Extension rows in the stream menu, all together | 16 | The extra ones aren't shown (in the order of the extensions list). |
+| Widgets on the HUD, all together | 8 | The same. |
+| Text on the right of a command | 24 characters | It's cut. |
+| Text of a widget | 32 characters | It's cut. |
+| HUD reads | 4 times a second | The last value is shown. |
 | Memory | 32 MiB | It fails: it's turned off. |
 | Stack | 512 KiB | It fails: it's turned off. |
 | `extension.wasm` | 8 MB | The package isn't installed. |
@@ -256,7 +357,9 @@ The code reads the value as text (`"true"`, `"5"`, `"es"`…). It needs the `aju
 If the code fails (a `panic`, an `unreachable`, it runs out of memory or stack), Axolot turns it
 off right away, saves what it had in its store and shows a notice; the other extensions keep
 going. It stays off the next time too, until you turn it on again. No extension can slow the
-stream down: they run on their own thread, with low priority.
+stream down: they run on their own thread, with low priority. Picking one of its commands doesn't
+wait for it to finish, and if it stops in the middle of a stream, its widgets disappear and its
+commands are grayed out; the stream goes on.
 
 Threads, shared memory, `memory64`, GC, exceptions and the component model's async functions
 aren't allowed either.
@@ -281,6 +384,36 @@ impl Extension for Hello {
 }
 
 extension_sdk::exportar!(Hello);
+```
+
+With a command and a widget (declared in `extension.toml`, with `menu.stream` and `hud`):
+
+```rust
+use extension_sdk::{hud, menu, Evento, Extension};
+
+struct Marks;
+
+impl Extension for Marks {
+    fn iniciar() {
+        menu::activar("borrar", false);
+    }
+
+    fn al_evento(e: Evento) {
+        if let Evento::ClipGuardado(_) = e {
+            hud::poner_numero("clips", 1.0);
+            menu::activar("borrar", true);
+        }
+    }
+
+    fn al_comando(comando: String) {
+        if comando == "borrar" {
+            hud::ocultar("clips");
+            menu::activar("borrar", false);
+        }
+    }
+}
+
+extension_sdk::exportar!(Marks);
 ```
 
 To build it (with stable Rust and [`wasm-tools`](https://github.com/bytecodealliance/wasm-tools)):
@@ -348,5 +481,6 @@ nothing.
 - **The capture card viewer** uses the default theme if the chosen one comes from an extension
   (it does use the ones from the themes folder), and its sessions and clips don't reach
   extensions with code yet.
-- Commands in the stream menu, widgets, network, a catalog and signatures come in the next phases
-  ([EXTENSIONES.md](EXTENSIONES.md)).
+- **The capture card viewer** doesn't show extension commands or widgets either: only the Remote
+  Play stream does.
+- Network, a catalog and signatures come in the next phases ([EXTENSIONES.md](EXTENSIONES.md)).
