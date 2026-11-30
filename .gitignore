@@ -59,3 +59,6 @@ grabaciones-chiaki.txt
 /repo-flatpak/
 /.flatpak-builder/
 *.flatpak
+
+# Notas y archivos de trabajo locales (no se suben).
+/notas-locales/
