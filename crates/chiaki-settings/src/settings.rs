@@ -1059,12 +1059,13 @@ impl Settings {
     /// `settings/stick_deadzone` — tote Zone der Analog-Sticks in Prozent
     /// (0..=50; 0 = aus, wie im C++-Client; dokumentierte Rust-Erweiterung).
     pub fn stick_deadzone(&self) -> i64 {
-        self.store.int_or("settings/stick_deadzone", 0).clamp(0, 50)
+        // Extra: hasta 100 % (antes 50).
+        self.store.int_or("settings/stick_deadzone", 0).clamp(0, 100)
     }
 
     pub fn set_stick_deadzone(&mut self, percent: i64) {
         self.store
-            .set_value("settings/stick_deadzone", Value::Int(percent.clamp(0, 50)));
+            .set_value("settings/stick_deadzone", Value::Int(percent.clamp(0, 100)));
     }
 
     /// `GetLogLevelMask()`: alles außer VERBOSE, wenn nicht log_verbose.

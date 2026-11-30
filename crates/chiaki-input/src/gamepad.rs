@@ -588,8 +588,12 @@ pub fn stick_for_ps(axis: gilrs::Axis, value: f32) -> i16 {
 
 /// Optionaler Deadzone-Rescale (C++ macht das nicht: Default 0.0 = 1:1).
 pub fn apply_deadzone(value: f32, deadzone: f32) -> f32 {
-    if deadzone <= 0.0 || deadzone >= 1.0 {
+    if deadzone <= 0.0 {
         return value;
+    }
+    // Extra: con 100 % la palanca no hace nada (antes se ignoraba la zona).
+    if deadzone >= 1.0 {
+        return 0.0;
     }
     let mag = value.abs();
     if mag <= deadzone {
@@ -714,6 +718,7 @@ mod tests {
         let v = apply_deadzone(0.55, 0.1);
         assert!((v - 0.5).abs() < 1e-6, "0.55 mit dz 0.1 -> 0.5, got {v}");
         assert_eq!(apply_deadzone(0.0, 0.0), 0.0, "1:1-Modus (Default)");
+        assert_eq!(apply_deadzone(0.9, 1.0), 0.0, "100 %: la palanca no hace nada");
     }
 
     #[test]

@@ -1179,7 +1179,7 @@ impl StreamUiState {
         let (zona, en_segundo_plano, toques) = {
             let s = self.backend.settings().lock().unwrap_or_else(|e| e.into_inner());
             (
-                s.stick_deadzone().clamp(0, 50) as u8,
+                s.stick_deadzone().clamp(0, 100) as u8,
                 s.allow_joystick_background_events(),
                 // Extra (chiaki-ng #894): sin «Touchpad touch» solo llega el clic del touchpad.
                 s.touchpad_touch_enabled(),

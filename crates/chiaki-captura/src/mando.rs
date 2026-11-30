@@ -126,7 +126,7 @@ impl Mando {
             consola: ajustes.as_ref().and_then(consola_registrada),
             zona_muerta: ajustes
                 .as_ref()
-                .map_or(0, |s| s.stick_deadzone().clamp(0, 50) as u8),
+                .map_or(0, |s| s.stick_deadzone().clamp(0, 100) as u8),
             // Extra: la asignación de cada mando (Ajustes › Control › «Configurar controles…»).
             mapas: ajustes.as_ref().map(mapas_de).unwrap_or_default(),
         };

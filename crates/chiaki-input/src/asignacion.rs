@@ -483,7 +483,7 @@ impl Asignacion<Key> {
 // ---------------------------------------------------------------------------
 
 /// Zona muerta máxima (%), como `settings/stick_deadzone`.
-pub const ZONA_MAX: u8 = 50;
+pub const ZONA_MAX: u8 = 100;
 /// Recorrido de las palancas (%): cuánto hay que empujar para dar el máximo.
 pub const RANGO_MIN: u8 = 50;
 pub const RANGO_MAX: u8 = 150;
@@ -691,7 +691,8 @@ pub fn procesar_palanca(x: i16, y: i16, zona: u8, rango: u8) -> (i16, i16) {
     let (fx, fy) = (f32::from(x) / 32767.0, f32::from(y) / 32767.0);
     let r = fx.hypot(fy);
     let dz = f32::from(zona.min(ZONA_MAX)) / 100.0;
-    if r <= dz || r == 0.0 {
+    // Extra: con 100 % la palanca no hace nada (y no se divide entre cero).
+    if r <= dz || r == 0.0 || dz >= 1.0 {
         return (0, 0);
     }
     let m = ((r - dz) / (1.0 - dz) * 100.0 / f32::from(rango)).min(1.0);
@@ -1142,7 +1143,7 @@ mod tests {
         // Valores raros: se ignoran o se acotan.
         let raro = MapaMando::desde_pares(&[
             ("cross", "x.y"),
-            ("zona_der", "99"),
+            ("zona_der", "150"),
             ("rango_izq", "3"),
             ("perfil", "Mi perfil"),
         ]);

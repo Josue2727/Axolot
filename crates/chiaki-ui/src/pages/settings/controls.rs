@@ -10,7 +10,7 @@ use crate::app::AppShell;
 use crate::theme;
 
 use super::{
-    action_row, combo_select, custom_row, inactive, label_col, opts, select_row, slider_row,
+    action_row, combo_select, custom_row, inactive, label_col, opts, select_row, slider_row, slider_row_campo,
     toggle_row, Section, SRow,
 };
 
@@ -152,17 +152,16 @@ pub(crate) fn sections(
     ));
     // Stick-Deadzone: wird live im Stream-Input-Loop auf den kombinierten
     // Controller-State angewendet (Rescale oberhalb der Zone; 0 = aus).
-    controller.push(slider_row(
+    // Extra: se arrastra o se escribe el % (0–100).
+    controller.push(slider_row_campo(
         "controls-stick-deadzone",
         t!("settings.controls.deadzone"),
         Some(t!("settings.controls.deadzone_desc")),
-        "deadzone stick axis analog drift zona muerta palanca",
+        "deadzone stick axis analog drift zona muerta palanca porcentaje percent",
         true,
         deadzone as f64,
-        0.0,
-        50.0,
-        1.0,
-        t!("settings.controls.deadzone_value", n = deadzone),
+        (0.0, 100.0, 1.0),
+        "%",
         |v, s| s.set_stick_deadzone(v.round() as i64),
     ));
 

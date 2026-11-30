@@ -46,7 +46,7 @@ y el anillo marca la zona muerta. **Probar vibración** hace vibrar el control e
 
 ## Palancas
 
-- **Zona muerta**: lo que se ignora alrededor del centro (0–50 %). Si no la cambias, usa la
+- **Zona muerta**: lo que se ignora alrededor del centro (0–100 %). Si no la cambias, usa la
   general de Ajustes › Control.
 - **Recorrido**: con menos de 100 % se llega al máximo antes; con más, es más suave (50–150 %).
 - **Invertir arriba y abajo**.
