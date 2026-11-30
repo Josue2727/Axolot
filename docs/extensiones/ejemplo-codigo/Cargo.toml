@@ -1,7 +1,7 @@
 # Ejemplo de extensión con código. Licencia: MIT OR Apache-2.0 (como el SDK).
 [package]
 name = "contador-de-clips"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 publish = false

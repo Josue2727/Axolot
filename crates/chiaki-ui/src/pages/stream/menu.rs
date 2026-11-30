@@ -17,7 +17,10 @@
 //!   ajustes y `crate::plus` (clip, grabación, directo, modo streamer).
 //! * Lo que no se puede usar ahora (sin consola, con otra GPU) sale gris con el motivo; lo
 //!   que corta el juego (reposo) o sale al aire (directo) pide presionar otra vez.
+//! * Extra (extensiones, fase 3): los comandos de las extensiones van después de «Clips y
+//!   directo», un grupo por extensión con su nombre en el título (ver `extensiones.rs`).
 
+use std::borrow::Cow;
 use std::time::{Duration, Instant};
 
 use chiaki_core::controller::{
@@ -37,6 +40,7 @@ use gpui::{
 use crate::icons::{self, paths};
 use crate::theme;
 
+use super::extensiones::ComandoExt;
 use super::state::{Stage, StreamSnapshot, StreamUiState, ZoomMode};
 
 /// Tiempo para presionar otra vez lo que pide confirmación (reposo, directo).
@@ -56,18 +60,31 @@ pub enum Grupo {
     Sonido,
     Imagen,
     Clips,
+    /// Extra: los comandos de una extensión (la clave de la extensión); el título lleva su
+    /// nombre ([`Fila::extension`]).
+    Extension(u64),
     Sesion,
 }
 
 impl Grupo {
+    /// El título de un grupo de la app (el de una extensión sale de [`titulo_de`]).
     pub fn titulo(self) -> &'static str {
         match self {
             Grupo::Consola => t!("stream.menu.group_console"),
             Grupo::Sonido => t!("stream.menu.group_sound"),
             Grupo::Imagen => t!("stream.menu.group_picture"),
             Grupo::Clips => t!("stream.menu.group_clips"),
+            Grupo::Extension(_) => t!("stream.menu.group_extensions"),
             Grupo::Sesion => t!("stream.menu.group_session"),
         }
+    }
+}
+
+/// El título del grupo de la fila `f` («Extensión · Nombre» en el de una extensión).
+pub fn titulo_de(f: &Fila) -> String {
+    match &f.extension {
+        Some(nombre) => t!("stream.menu.group_extension", name = nombre),
+        None => f.grupo.titulo().to_owned(),
     }
 }
 
@@ -104,6 +121,8 @@ pub enum Accion {
     Reposo,
     /// Abre la confirmación de siempre (Desconectar / Modo reposo / Cancelar).
     Desconectar,
+    /// Extra: un comando de una extensión ([`ComandoExt::clave`]).
+    Extension(u64),
 }
 
 /// Cómo se ve y se comporta una fila.
@@ -132,13 +151,16 @@ pub struct Fila {
     pub grupo: Grupo,
     /// Ícono (ruta de [`crate::icons::paths`]).
     pub icono: &'static str,
-    pub texto: &'static str,
+    /// Los de la app son fijos; los de las extensiones, los de su manifiesto o sus traducciones.
+    pub texto: Cow<'static, str>,
     pub valor: String,
     pub estado: EstadoFila,
     /// Atajo de teclado (se muestra aparte, en gris).
     pub tecla: &'static str,
     /// Corta el juego: texto en el color de peligro.
     pub peligro: bool,
+    /// Extra: el nombre de la extensión de un comando suyo (para el título del grupo).
+    pub extension: Option<String>,
 }
 
 /// Fabricante de la GPU en uso (decide qué filas de mejora de imagen salen).
@@ -184,6 +206,8 @@ pub struct Datos {
     pub streamer: bool,
     /// Acción que espera la segunda pulsación.
     pub confirmar: Option<Accion>,
+    /// Extra: los comandos de las extensiones (ver `extensiones.rs`).
+    pub extensiones: Vec<ComandoExt>,
 }
 
 fn si_no(v: bool) -> String {
@@ -340,15 +364,16 @@ fn intel_video_grande() -> String {
 /// Las filas del menú, agrupadas y en orden.
 pub fn filas(d: &Datos) -> Vec<Fila> {
     let fila =
-        |accion, grupo, icono, texto, (valor, estado): (String, EstadoFila), tecla, peligro| Fila {
+        |accion, grupo, icono, texto: &'static str, (valor, estado): (String, EstadoFila), tecla, peligro| Fila {
             accion,
             grupo,
             icono,
-            texto,
+            texto: Cow::Borrowed(texto),
             valor,
             estado,
             tecla,
             peligro,
+            extension: None,
         };
     let consola = || {
         if d.sesion {
@@ -563,6 +588,20 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             "",
             false,
         ),
+    ]);
+    // Extra: los comandos de las extensiones, antes de lo que corta la sesión.
+    v.extend(d.extensiones.iter().map(|c| Fila {
+        accion: Accion::Extension(c.clave),
+        grupo: Grupo::Extension(c.grupo),
+        icono: c.icono,
+        texto: Cow::Owned(c.texto.clone()),
+        valor: c.valor.clone(),
+        estado: if c.disponible { EstadoFila::Comando } else { EstadoFila::NoDisponible },
+        tecla: "",
+        peligro: false,
+        extension: Some(c.nombre_ext.clone()),
+    }));
+    v.extend([
         fila(
             Accion::Reposo,
             Grupo::Sesion,
@@ -864,6 +903,7 @@ pub(super) fn datos(s: &StreamUiState) -> Datos {
         directo: crate::plus::directo(),
         streamer,
         confirmar: s.menu.pendiente_en(Instant::now()),
+        extensiones: super::extensiones::comandos(),
     }
 }
 
@@ -969,6 +1009,9 @@ fn ejecutar(s: &mut StreamUiState, a: Accion, p: Paso) -> bool {
             }
         }
         Accion::Desconectar => s.pedir_desconexion = true,
+        // Extra: le llega a la extensión en su hilo; el menú queda abierto para ver el valor
+        // nuevo de la fila.
+        Accion::Extension(clave) => super::extensiones::usar(clave),
     }
     cierra_al_elegir(a, confirmado)
 }
@@ -1120,7 +1163,7 @@ fn color_valor(estado: EstadoFila) -> gpui::Hsla {
     }
 }
 
-fn titulo_grupo(g: Grupo) -> AnyElement {
+fn titulo_grupo(f: &Fila, i: usize) -> AnyElement {
     div()
         .pt(px(theme::SP_2))
         .pb(px(theme::SP_1))
@@ -1128,7 +1171,10 @@ fn titulo_grupo(g: Grupo) -> AnyElement {
         .text_size(px(theme::SIZE_CAPTION))
         .font_weight(gpui::FontWeight(theme::WEIGHT_CAPTION))
         .text_color(theme::text_secondary())
-        .child(g.titulo().to_uppercase())
+        .overflow_hidden()
+        .whitespace_nowrap()
+        .debug_selector(move || format!("stream-menu-grupo-{i}"))
+        .child(titulo_de(f).to_uppercase())
         .into_any_element()
 }
 
@@ -1169,6 +1215,7 @@ fn fila_vista(f: &Fila, i: usize, elegida: bool, titulo: bool) -> AnyElement {
             gpui::transparent_black()
         })
         .when(elegida, |d| d.bg(theme::surface2()))
+        .debug_selector(move || format!("stream-menu-fila-{i}"))
         .child(icons::icon(f.icono, 18.0, color_icono))
         .child(
             div()
@@ -1183,7 +1230,7 @@ fn fila_vista(f: &Fila, i: usize, elegida: bool, titulo: bool) -> AnyElement {
                     theme::WEIGHT_BODY
                 }))
                 .text_color(color_texto)
-                .child(f.texto),
+                .child(f.texto.to_string()),
         )
         .when(!valor.is_empty(), |d| {
             d.child(
@@ -1228,7 +1275,7 @@ fn fila_vista(f: &Fila, i: usize, elegida: bool, titulo: bool) -> AnyElement {
     div()
         .flex()
         .flex_col()
-        .when(titulo, |d| d.child(titulo_grupo(f.grupo)))
+        .when(titulo, |d| d.child(titulo_grupo(f, i)))
         .child(fila)
         .into_any_element()
 }
@@ -1416,7 +1463,30 @@ mod tests {
             directo: None,
             streamer: false,
             confirmar: None,
+            extensiones: Vec::new(),
         }
+    }
+
+    /// Dos extensiones: «Marcas» con dos comandos (el segundo en gris) y «Otra» con uno.
+    fn con_extensiones() -> Datos {
+        let c = |grupo: u64, clave: u64, nombre: &str, texto: &str, disponible: bool| ComandoExt {
+            clave,
+            grupo,
+            ext: nombre.to_lowercase(),
+            comando: texto.to_lowercase(),
+            nombre_ext: nombre.into(),
+            texto: texto.into(),
+            icono: paths::MAP_PIN,
+            valor: if disponible { "3".into() } else { String::new() },
+            disponible,
+        };
+        let mut d = datos();
+        d.extensiones = vec![
+            c(1, 11, "Marcas", "Marcar", true),
+            c(1, 12, "Marcas", "Borrar", false),
+            c(2, 21, "Otra", "Hacer", true),
+        ];
+        d
     }
 
     #[test]
@@ -1927,9 +1997,83 @@ mod tests {
             Grupo::Sonido,
             Grupo::Imagen,
             Grupo::Clips,
+            Grupo::Extension(0),
             Grupo::Sesion,
         ] {
             assert!(!g.titulo().starts_with("stream.menu."), "{g:?} sin texto");
         }
+    }
+
+    /// Los comandos de las extensiones van después de «Clips y directo» y antes de la sesión, en
+    /// un grupo por extensión con su nombre; el que está en gris se elige pero no se usa.
+    #[test]
+    fn comandos_de_las_extensiones() {
+        let d = con_extensiones();
+        let f = filas(&d);
+        let titulos: Vec<(Grupo, String)> = (0..f.len())
+            .filter(|&i| primera_del_grupo(&f, i))
+            .map(|i| (f[i].grupo, titulo_de(&f[i])))
+            .collect();
+        let grupos: Vec<Grupo> = titulos.iter().map(|(g, _)| *g).collect();
+        assert_eq!(
+            grupos,
+            [
+                Grupo::Consola,
+                Grupo::Sonido,
+                Grupo::Imagen,
+                Grupo::Clips,
+                Grupo::Extension(1),
+                Grupo::Extension(2),
+                Grupo::Sesion
+            ]
+        );
+        assert!(titulos[4].1.contains("Marcas") && titulos[5].1.contains("Otra"), "{titulos:?}");
+        assert_ne!(titulos[4].1, "Marcas", "el título dice que es una extensión");
+        assert!(!titulos[4].1.contains("stream.menu."));
+        assert_eq!(f.last().map(|x| x.accion), Some(Accion::Desconectar));
+        let i = f.iter().position(|x| x.accion == Accion::Extension(11)).unwrap();
+        assert_eq!((f[i].texto.as_ref(), f[i].valor.as_str(), f[i].estado), ("Marcar", "3", EstadoFila::Comando));
+        assert_eq!(f[i + 1].estado, EstadoFila::NoDisponible);
+        assert!(!f[i].peligro && f[i].tecla.is_empty());
+        let mut m = MenuStream { sel: i, ..Default::default() };
+        assert_eq!(m.tecla(Tecla::Aceptar, &f), Respuesta::Elegir(Accion::Extension(11), Paso::Usar));
+        assert_eq!(m.tecla(Tecla::Abajo, &f), Respuesta::Movida);
+        assert_eq!(m.tecla(Tecla::Aceptar, &f), Respuesta::Nada, "en gris no se usa");
+        assert_eq!(m.tecla(Tecla::Derecha, &f), Respuesta::Nada);
+        assert!(!cierra_al_elegir(Accion::Extension(11), false), "queda abierto para ver el valor");
+        // Sin extensiones, nada de eso.
+        assert!(!filas(&datos()).iter().any(|x| matches!(x.grupo, Grupo::Extension(_))));
+    }
+
+    /// Las filas de las extensiones se dibujan como las de la app: con el título de su grupo
+    /// encima y del mismo alto.
+    #[gpui::test]
+    fn se_dibujan_las_filas_de_las_extensiones(cx: &mut gpui::TestAppContext) {
+        use gpui::{Context, IntoElement, ParentElement as _, Render, Styled as _};
+        struct Lista(Vec<Fila>);
+        impl Render for Lista {
+            fn render(&mut self, _w: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+                let f = &self.0;
+                div()
+                    .w(px(ANCHO))
+                    .flex()
+                    .flex_col()
+                    .children((0..f.len()).map(|i| fila_vista(&f[i], i, i == 0, primera_del_grupo(f, i))))
+            }
+        }
+        // `debug_bounds` pide un `&'static str`.
+        let sel = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+        let f = filas(&con_extensiones());
+        let i = f.iter().position(|x| x.accion == Accion::Extension(11)).unwrap();
+        let (_, vcx) = cx.add_window_view(|_, _| Lista(f.clone()));
+        vcx.run_until_parked();
+        let fila = vcx.debug_bounds(sel(format!("stream-menu-fila-{i}"))).expect("sin la fila");
+        assert_eq!(fila.size.height, px(ALTO_FILA));
+        let titulo = vcx.debug_bounds(sel(format!("stream-menu-grupo-{i}"))).expect("sin el título del grupo");
+        assert!(titulo.bottom() <= fila.top(), "el título va encima");
+        assert!(vcx.debug_bounds(sel(format!("stream-menu-grupo-{}", i + 1))).is_none(), "uno por grupo");
+        assert!(vcx.debug_bounds(sel(format!("stream-menu-grupo-{}", i + 2))).is_some(), "la otra extensión");
+        let normal = vcx.debug_bounds("stream-menu-fila-0").unwrap();
+        assert_eq!(normal.size, fila.size);
     }
 }

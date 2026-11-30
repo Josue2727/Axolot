@@ -6,6 +6,12 @@
 //! - [`recargar`] deja cargadas las activas (en modo seguro, ninguna).
 //! - [`tomar_avisos`] da lo que la interfaz tiene que mostrar (los avisos de las extensiones y las
 //!   que se detuvieron), y [`estado`] cómo está cada una.
+//! - Fase 3: [`comando`] pasa a una extensión el comando que el usuario eligió en el menú del
+//!   stream, y [`panel`] dice cómo están sus comandos y qué valores tienen sus widgets del HUD
+//!   (ver [`panel`](mod@panel)). Ninguna de las dos espera a la extensión.
+//!
+//! La app da dos versiones del mundo: la 0.1 (la de la fase 2, sin menú ni HUD) y la 0.2. Cada
+//! extensión corre con la de su manifiesto ([`chiaki_extensiones::codigo::VersionMundo`]).
 //!
 //! Lo que una extensión puede usar está en el WIT y nada más: no hay WASI (ni archivos, ni red, ni
 //! procesos, ni reloj), ni nada de los ajustes de la app o sus secretos.
@@ -15,6 +21,7 @@ pub mod cache;
 pub mod eventos;
 pub mod host;
 pub mod motor;
+pub mod panel;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -24,15 +31,28 @@ use std::time::Instant;
 pub use eventos::{Consola, EstadoConsola, Evento, Sesion};
 pub use host::AvisoDeExtension;
 pub use motor::Carga;
+pub use panel::{EstadoComando, Panel, ValorWidget};
 
-/// El código generado del mundo WIT. La marca solo aparece en el nombre del paquete del WIT; el
-/// resto del crate usa `mundo`.
+/// El código generado de cada versión del mundo WIT. La marca solo aparece en el nombre del
+/// paquete del WIT; el resto del crate usa `mundo`.
 pub(crate) mod bindings {
-    wasmtime::component::bindgen!({
-        path: "../extension-sdk/wit",
-        world: "extension",
-    });
-    pub(crate) use self::axolot::extension as mundo;
+    /// La 0.1 (congelada: `wit/v0.1/extension.wit`).
+    pub(crate) mod v01 {
+        wasmtime::component::bindgen!({
+            path: "../extension-sdk/wit/v0.1",
+            world: "extension",
+        });
+        pub(crate) use self::axolot::extension as mundo;
+    }
+
+    /// La 0.2 (la de ahora: `wit/extension.wit`).
+    pub(crate) mod v02 {
+        wasmtime::component::bindgen!({
+            path: "../extension-sdk/wit",
+            world: "extension",
+        });
+        pub(crate) use self::axolot::extension as mundo;
+    }
 }
 
 /// Por qué una extensión no corre.
@@ -89,6 +109,10 @@ pub struct Salidas {
     pub(crate) ticks: AtomicU64,
     /// Sube con cada aviso o cambio de estado (la interfaz solo redibuja si cambió).
     cambios: AtomicU64,
+    /// Lo que muestra cada extensión en el stream (sus comandos y sus widgets).
+    paneles: Mutex<HashMap<String, Panel>>,
+    /// Sube cada vez que cambia un panel.
+    cambios_panel: AtomicU64,
 }
 
 impl Salidas {
@@ -130,6 +154,24 @@ impl Salidas {
     pub(crate) fn descartado(&self) -> u64 {
         self.descartados.fetch_add(1, Ordering::Relaxed) + 1
     }
+
+    pub(crate) fn fijar_panel(&self, id: &str, p: Panel) {
+        let mut paneles = self.paneles.lock().unwrap_or_else(PoisonError::into_inner);
+        if paneles.get(id) != Some(&p) {
+            paneles.insert(id.to_owned(), p);
+            self.cambios_panel.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    pub(crate) fn quitar_panel(&self, id: &str) {
+        if self.paneles.lock().unwrap_or_else(PoisonError::into_inner).remove(id).is_some() {
+            self.cambios_panel.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    pub(crate) fn panel(&self, id: &str) -> Option<Panel> {
+        self.paneles.lock().unwrap_or_else(PoisonError::into_inner).get(id).cloned()
+    }
 }
 
 /// El motor, si se creó (solo cuando hay alguna extensión con código activa).
@@ -153,9 +195,12 @@ pub fn cargas_de(cargadas: &chiaki_extensiones::Cargadas, base: &std::path::Path
                 id: e.id.clone(),
                 nombre: e.nombre(idioma_neutro).to_owned(),
                 codigo,
+                version: m.version_mundo()?,
                 capacidades: m.capacidades.clone(),
                 ajustes: m.ajustes.clone(),
                 valores: chiaki_extensiones::ajustes::valores_en(base, &e.id, m),
+                comandos: m.comandos.clone(),
+                widgets: m.widgets.clone(),
                 base: base.to_path_buf(),
             })
         })
@@ -212,6 +257,26 @@ pub fn cambiar_ajuste(id: &str, clave: &str, valor: &str) {
     if let Some(m) = MOTOR.get() {
         m.orden(motor::Orden::Ajuste { id: id.to_owned(), clave: clave.to_owned(), valor: valor.to_owned() });
     }
+}
+
+/// El usuario eligió el comando `comando` de la extensión `id` en el menú del stream. Nunca
+/// espera: la extensión lo recibe en su hilo (si corre, si lo declaró y si está activo). Un
+/// comando que ya estaba esperando no se pide dos veces.
+pub fn comando(id: &str, comando: &str) {
+    if let Some(m) = MOTOR.get() {
+        m.orden(motor::Orden::Comando { id: id.to_owned(), comando: comando.to_owned() });
+    }
+}
+
+/// Cómo están los comandos y qué muestran los widgets de la extensión `id` (`None`: no corre o
+/// todavía no cambió nada).
+pub fn panel(id: &str) -> Option<Panel> {
+    MOTOR.get()?.salidas.panel(id)
+}
+
+/// Un número que cambia cada vez que cambia algún [`panel`] (para no leerlos cada cuadro).
+pub fn cambios_panel() -> u64 {
+    MOTOR.get().map_or(0, |m| m.salidas.cambios_panel.load(Ordering::Relaxed))
 }
 
 /// Lo que la interfaz tiene que mostrar desde la última vez.

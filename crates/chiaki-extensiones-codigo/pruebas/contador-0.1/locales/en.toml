@@ -1,0 +1,12 @@
+# English texts of this extension (its name, description and settings).
+nombre = "Clip counter"
+descripcion = "Counts the clips of each session and lets you know every so many. At the end, it tells you how long you played."
+
+[ajustes]
+avisar = "Notify every few clips"
+cada = "Every how many clips"
+resumen = "Summary when the session ends"
+"resumen.descripcion" = "How long it lasted and how many clips you saved."
+idioma = "Language of the notices"
+"idioma.es" = "Spanish"
+"idioma.en" = "English"

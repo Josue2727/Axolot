@@ -1,4 +1,4 @@
-//! SDK para hacer extensiones con código en Rust (mundo WIT 0.1, `wit/extension.wit`).
+//! SDK para hacer extensiones con código en Rust (mundo WIT 0.2, `wit/extension.wit`).
 //!
 //! Licencia: MIT OR Apache-2.0.
 //!
@@ -24,9 +24,13 @@
 //! Se compila para `wasm32-unknown-unknown` (no para `wasm32-wasip2`: la app no da WASI) y se
 //! convierte en componente con `wasm-tools component new`. La guía tiene los pasos.
 //!
-//! Lo que hay: los eventos de las capacidades aceptadas, [`avisos`], [`almacen`], [`ajustes`] y
-//! [`registro`]. Usar una interfaz sin pedir su capacidad en `extension.toml` hace que la app
-//! rechace el paquete.
+//! Lo que hay: los eventos de las capacidades aceptadas, [`avisos`], [`almacen`], [`ajustes`],
+//! [`registro`] y, desde la 0.2, los comandos del menú del stream ([`menu`] y
+//! [`Extension::al_comando`]) y los widgets del HUD ([`hud`]). Usar una interfaz sin pedir su
+//! capacidad en `extension.toml` hace que la app rechace el paquete.
+//!
+//! Las extensiones hechas con la versión anterior del SDK (mundo 0.1) siguen funcionando igual: la
+//! app da los dos mundos.
 
 extern crate self as extension_sdk;
 
@@ -61,6 +65,10 @@ pub trait Extension {
 
     /// El usuario cambió uno de sus ajustes (declarados en `extension.toml`). Tiene hasta 1 s.
     fn al_cambiar_ajuste(_clave: String, _valor: String) {}
+
+    /// El usuario eligió uno de sus comandos en el menú del stream (el `id` de su
+    /// `[[comandos]]`). Tiene hasta 1 s. Necesita la capacidad `menu.stream`.
+    fn al_comando(_comando: String) {}
 }
 
 /// Exporta el tipo que implementa [`Extension`]. Va una sola vez, en la raíz del crate.
@@ -81,6 +89,10 @@ macro_rules! exportar {
 
                 fn al_cambiar_ajuste(clave: ::std::string::String, valor: ::std::string::String) {
                     <$tipo as $crate::Extension>::al_cambiar_ajuste(clave, valor)
+                }
+
+                fn al_comando(comando: ::std::string::String) {
+                    <$tipo as $crate::Extension>::al_comando(comando)
                 }
             }
 
@@ -160,5 +172,42 @@ pub mod ajustes {
 pub mod registro {
     pub fn escribir(texto: &str) {
         super::mundo::registro::escribir(texto);
+    }
+}
+
+/// Sus comandos en el menú del stream (capacidad `menu.stream`), declarados en `[[comandos]]` de
+/// `extension.toml`. La app dibuja las filas y llama a [`Extension::al_comando`]; aquí solo se
+/// cambia lo que se ve a la derecha de la fila y si se puede usar.
+pub mod menu {
+    /// El texto de la derecha de la fila del comando (vacío: ninguno). Se corta en 24
+    /// caracteres.
+    pub fn poner_valor(comando: &str, valor: &str) {
+        super::mundo::menu::poner_valor(comando, valor);
+    }
+
+    /// Si el comando se puede usar ahora (el que no, sale en gris). Al cargarse, todos sí.
+    pub fn activar(comando: &str, activo: bool) {
+        super::mundo::menu::activar(comando, activo);
+    }
+}
+
+/// Sus widgets en el HUD del stream (capacidad `hud`), declarados en `[[widgets]]` de
+/// `extension.toml` con su tipo (`texto`, `numero` o `barra`). La app los dibuja; aquí solo se
+/// ponen sus valores. Están ocultos hasta el primer valor, y la app los redibuja como mucho 4
+/// veces por segundo.
+pub mod hud {
+    /// El texto de un widget `texto` (se corta en 32 caracteres).
+    pub fn poner_texto(widget: &str, texto: &str) {
+        super::mundo::hud::poner_texto(widget, texto);
+    }
+
+    /// El valor de un widget `numero` o `barra` (se acota entre su `min` y su `max`).
+    pub fn poner_numero(widget: &str, valor: f64) {
+        super::mundo::hud::poner_numero(widget, valor);
+    }
+
+    /// Lo oculta hasta el próximo valor.
+    pub fn ocultar(widget: &str) {
+        super::mundo::hud::ocultar(widget);
     }
 }

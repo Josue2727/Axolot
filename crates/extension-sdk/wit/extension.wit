@@ -1,4 +1,4 @@
-// El mundo de las extensiones con código, versión 0.1.
+// El mundo de las extensiones con código, versión 0.2.
 //
 // Licencia: MIT OR Apache-2.0 (como el resto del SDK).
 //
@@ -7,9 +7,12 @@
 // procesos, ni reloj del sistema). Una prueba de la app lee este archivo y falla si aparece algo
 // que no debe estar (cuentas, claves, ajustes de la app, entrada a la consola, red…).
 //
-// Las versiones 0.x se rompen entre sí: una extensión hecha para 0.1 pide `@0.1.x`.
+// Qué cambió desde la 0.1 (que la app sigue dando tal cual, ver `v0.1/extension.wit`): los
+// comandos del menú del stream (`menu` y `al-comando`) y los widgets del HUD (`hud`). Lo demás es
+// igual. Las versiones 0.x se rompen entre sí: una extensión hecha para 0.2 pide `@0.2.x`, y la
+// app da las dos.
 
-package axolot:extension@0.1.0;
+package axolot:extension@0.2.0;
 
 /// Lo que la app le cuenta a la extensión.
 interface tipos {
@@ -118,6 +121,33 @@ interface registro {
     escribir: func(texto: string);
 }
 
+/// Sus comandos en el menú del stream (capacidad `menu.stream`). Los comandos se declaran en
+/// `[[comandos]]` de `extension.toml` (hasta 8): la app dibuja sus filas, con su nombre y su
+/// ícono, y llama a `al-comando` cuando el usuario elige uno. Aquí solo se cambia lo que se ve a
+/// la derecha de la fila y si se puede usar. Un comando que no está declarado se ignora.
+interface menu {
+    /// El texto de la derecha de la fila (vacío: ninguno). Se corta en 24 caracteres.
+    poner-valor: func(comando: string, valor: string);
+    /// Si se puede usar ahora (el que no, sale en gris y no llega a `al-comando`). Al cargarse,
+    /// todos se pueden usar.
+    activar: func(comando: string, activo: bool);
+}
+
+/// Sus widgets en el HUD del stream (capacidad `hud`). Se declaran en `[[widgets]]` de
+/// `extension.toml` (hasta 4), con su tipo (`texto`, `numero` o `barra`), su nombre y su ícono:
+/// la app los dibuja y la extensión solo pone sus valores. Al cargarse están ocultos; aparecen
+/// con el primer valor. La app los redibuja como mucho 4 veces por segundo (vale el último
+/// valor). Un widget que no está declarado, o de otro tipo, se ignora.
+interface hud {
+    /// El texto de un widget `texto`. Se corta en 32 caracteres.
+    poner-texto: func(widget: string, texto: string);
+    /// El valor de un widget `numero` o `barra`. Se acota entre su `min` y su `max`; un valor que
+    /// no es un número (NaN o infinito) se ignora.
+    poner-numero: func(widget: string, valor: f64);
+    /// Lo oculta hasta el próximo valor.
+    ocultar: func(widget: string);
+}
+
 world extension {
     use tipos.{evento};
 
@@ -125,6 +155,8 @@ world extension {
     import almacen;
     import ajustes;
     import registro;
+    import menu;
+    import hud;
 
     /// Al cargarse: al abrir la app, al encenderla o al instalarla. Hasta 1 s.
     export iniciar: func();
@@ -132,4 +164,6 @@ world extension {
     export al-evento: func(e: evento);
     /// El usuario cambió uno de sus ajustes. Hasta 1 s.
     export al-cambiar-ajuste: func(clave: string, valor: string);
+    /// El usuario eligió uno de sus comandos en el menú del stream (su `id`). Hasta 1 s.
+    export al-comando: func(comando: string);
 }
