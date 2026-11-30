@@ -3424,7 +3424,7 @@ fn send_session_message_from_thread(
 // Mini-UPnP-IGD-Client (Ersatz für miniupnpc)
 // ---------------------------------------------------------------------------
 
-mod upnp {
+pub(crate) mod upnp {
     //! Minimaler UPnP-IGD-Client (SSDP-Discovery + SOAP/WANIPConnection),
     //! 1:1 an den miniupnpc-Aufrufstellen in holepunch.c:
     //! upnpDiscover → UPNP_GetValidIGD, UPNP_GetExternalIPAddress,

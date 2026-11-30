@@ -30,6 +30,8 @@ mod controls;
 pub(crate) mod extras;
 mod general;
 mod psn;
+/// Extra: «Probar la red para jugar fuera de casa».
+mod red;
 pub(crate) mod steam;
 mod stream;
 mod system;
@@ -1778,6 +1780,44 @@ mod tests {
                     && botones.right() <= fila.right()
                     && botones.bottom() <= fila.bottom(),
                 "{ancho}: los botones quedaron fuera de la fila: {botones:?} en {fila:?}"
+            );
+        }
+    }
+
+    /// Ajustes › Stream con una prueba de red ya hecha (resultado inventado, el peor: NAT
+    /// estricto con otro NAT y sin UPnP, que tiene más consejos): el resultado se dibuja y se lee.
+    #[gpui::test]
+    fn en_stream_se_ve_el_resultado_de_la_prueba_de_red(cx: &mut gpui::TestAppContext) {
+        use chiaki_remote::red::{Diagnostico, Nat, OtroNat};
+        let mut s = test_settings();
+        s.set_plus_bienvenida_hecha(true);
+        let settings = std::sync::Arc::new(std::sync::Mutex::new(s));
+        let stream = pestanas::PESTANAS.iter().position(|p| *p == "stream").unwrap();
+        for ancho in [1280.0, 900.0] {
+            let backend = crate::backend::Backend::de_prueba(settings.clone());
+            let (shell, vcx) = cx.add_window_view(|_, cx| AppShell::new(backend, cx));
+            vcx.update(|_, cx| {
+                let mut st = SettingsUiState::new(shell.downgrade(), cx);
+                st.category = stream;
+                cx.set_global(st);
+                cx.set_global(red::EstadoRed(red::Estado::Listo(Diagnostico {
+                    nat: Nat::Estricto,
+                    upnp: false,
+                    otro_nat: OtroNat::Si,
+                })));
+                shell.update(cx, |s, cx| {
+                    s.navigate(crate::app::Route::Settings, cx);
+                    s.transition = None;
+                });
+            });
+            vcx.simulate_resize(gpui::size(px(ancho), px(800.0)));
+            vcx.run_until_parked();
+            let r = vcx
+                .debug_bounds("red-resultado")
+                .unwrap_or_else(|| panic!("{ancho}: no se dibujó el resultado de la prueba de red"));
+            assert!(
+                r.size.width > px(300.0) && r.size.height > px(60.0) && r.size.height < px(500.0),
+                "{ancho}: el resultado de la prueba de red quedó aplastado: {r:?}"
             );
         }
     }

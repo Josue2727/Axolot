@@ -14,7 +14,7 @@ use super::{action_row, info_row, slider_row, toggle_row, Section};
 pub(crate) fn sections(
     shell: &mut AppShell,
     _needle: &str,
-    _cx: &mut gpui::Context<AppShell>,
+    cx: &mut gpui::Context<AppShell>,
 ) -> Vec<Section> {
     let settings = shell.backend.settings().clone();
     let s = settings.lock().unwrap_or_else(|e| e.into_inner());
@@ -136,8 +136,13 @@ pub(crate) fn sections(
         t!("settings.psn.socket_count_value", n = socket_count),
         |v, s| s.set_port_guess_socket_count(v.round() as i64),
     ));
+    // Extra: la prueba de la red para jugar fuera de casa, en su sección (de lo básico).
+    let mut lejos = Section::new(chiaki_i18n::t!("red.seccion"));
+    for fila in super::red::filas(port_guessing, cx) {
+        lejos.push(fila);
+    }
 
-    vec![account_section, holepunch]
+    vec![account_section, holepunch, lejos]
 }
 
 /// Status-Zeile: Punkt (success/warn) + Text + Ablaufdatum/Account-ID.
