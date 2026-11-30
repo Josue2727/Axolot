@@ -162,8 +162,8 @@ With a capture card, your PC controller can also drive the console: open the qui
 
 ### Steam and Steam Input
 
-Settings → Stream → Steam adds **Axolot** and **Axolot · Capture card** to your Steam library,
-with their own artwork. Restart Steam to see them.
+Settings → Stream → Advanced options → Steam adds **Axolot** and **Axolot · Capture card** to
+your Steam library, with their own artwork. Restart Steam to see them.
 
 - **DualSense:** turn Steam Input off for Axolot (Steam → Axolot → Properties → Controller →
   Disable Steam Input). With it on, Steam keeps the controller and you lose HD rumble, adaptive

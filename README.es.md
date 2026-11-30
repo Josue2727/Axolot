@@ -169,8 +169,8 @@ Con capturadora, el control de tu PC también puede manejar la consola: menú r�
 
 ### Steam y Steam Input
 
-Ajustes → Stream → Steam agrega **Axolot** y **Axolot · Capturadora** a tu biblioteca de
-Steam, con sus propias imágenes. Reinicia Steam para verlos.
+Ajustes → Stream → Opciones avanzadas → Steam agrega **Axolot** y **Axolot · Capturadora** a
+tu biblioteca de Steam, con sus propias imágenes. Reinicia Steam para verlos.
 
 - **DualSense:** desactiva Steam Input para Axolot (Steam → Axolot → Propiedades → Control →
   Desactivar Steam Input). Si lo dejas activo, Steam se queda con el control y pierdes la
