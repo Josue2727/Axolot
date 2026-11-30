@@ -30,6 +30,7 @@ nitidez = "Nitidez AMD (CAS)"
 fluidez = "Fluidez AMD (interpolación)"
 rtx_vsr = "NVIDIA RTX Video (ampliar)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (ampliar)"
 volumen = "Volumen"
 volumen_valor = "{n} %"
 silenciado = "Silenciado"
@@ -84,6 +85,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution apagada (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR activado: en una pantalla con el HDR de Windows encendido, la imagen se convierte en HDR. F8 para apagarlo"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR apagado (F8)"
 no_nvidia_aviso = "RTX Video necesita una tarjeta gráfica NVIDIA GeForce RTX (driver 530 o más nuevo)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "Apagado"
+activo = "Activo"
+sin_ampliar = "Activo (ventana no más grande)"
+no_amd = "Solo AMD"
+sin_fsr4 = "Solo Radeon RX 9000"
+fallo_corto = "Error (mira el log)"
+encendido = "AMD FSR 4 activado: la imagen de la capturadora se amplía con IA al tamaño de la ventana, con vectores de movimiento que calcula Axolot. Usa algo más de GPU. F7 para apagarlo"
+apagado_aviso = "AMD FSR 4 apagado (F7)"
+no_amd_aviso = "FSR 4 necesita una tarjeta gráfica AMD Radeon (driver Adrenalin)"
+sin_fsr4_aviso = "FSR 4 necesita una AMD Radeon RX 9000 (RDNA 4) y un driver Adrenalin reciente"
+fallo = "AMD FSR 4 dejó de funcionar y se apagó (detalles en el log)"
 
 # Avisos cortos abajo de la pantalla.
 [capture.aviso]

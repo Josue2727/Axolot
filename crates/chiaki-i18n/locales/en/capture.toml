@@ -30,6 +30,7 @@ nitidez = "AMD sharpening (CAS)"
 fluidez = "AMD smoothness (interpolation)"
 rtx_vsr = "NVIDIA RTX Video (upscaling)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (upscaling)"
 volumen = "Volume"
 volumen_valor = "{n}%"
 silenciado = "Muted"
@@ -84,6 +85,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution off (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR on: on a screen with Windows HDR on, the picture is turned into HDR. F8 to turn off"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR off (F8)"
 no_nvidia_aviso = "RTX Video needs an NVIDIA GeForce RTX graphics card (driver 530 or newer)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "Off"
+activo = "On"
+sin_ampliar = "On (window not bigger)"
+no_amd = "AMD only"
+sin_fsr4 = "Radeon RX 9000 only"
+fallo_corto = "Error (see the log)"
+encendido = "AMD FSR 4 on: the capture card picture is upscaled with AI to the window size, with motion vectors computed by Axolot. Uses a bit more GPU. F7 to turn off"
+apagado_aviso = "AMD FSR 4 off (F7)"
+no_amd_aviso = "FSR 4 needs an AMD Radeon graphics card (Adrenalin driver)"
+sin_fsr4_aviso = "FSR 4 needs an AMD Radeon RX 9000 (RDNA 4) and a recent Adrenalin driver"
+fallo = "AMD FSR 4 stopped working and was turned off (details in the log)"
 
 # Short notices at the bottom of the screen.
 [capture.aviso]

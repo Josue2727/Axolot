@@ -30,6 +30,7 @@ nitidez = "وضوح AMD ‏(CAS)"
 fluidez = "روانی AMD (درون‌یابی)"
 rtx_vsr = "NVIDIA RTX Video (بزرگ‌نمایی)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (بزرگ‌نمایی)"
 volumen = "صدا"
 volumen_valor = "{n}%"
 silenciado = "بی‌صدا"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution خاموش است ‏(F7)
 hdr_encendido = "NVIDIA RTX Video HDR روشن است: روی صفحه‌ای که HDR ویندوز در آن روشن است، تصویر به HDR تبدیل می‌شود. F8 برای خاموش کردن"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR خاموش است ‏(F8)"
 no_nvidia_aviso = "RTX Video به کارت گرافیک NVIDIA GeForce RTX نیاز دارد (درایور 530 یا جدیدتر)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "خاموش"
+activo = "روشن"
+sin_ampliar = "روشن (پنجره بزرگ‌تر نیست)"
+no_amd = "فقط AMD"
+sin_fsr4 = "فقط Radeon RX 9000"
+fallo_corto = "خطا (لاگ را ببینید)"
+encendido = "AMD FSR 4 روشن است: تصویر کارت کپچر با هوش مصنوعی به اندازهٔ پنجره بزرگ می‌شود، با بردارهای حرکتی که Axolot حساب می‌کند. کمی بیشتر از GPU استفاده می‌کند. F7 برای خاموش کردن"
+apagado_aviso = "AMD FSR 4 خاموش است ‏(F7)"
+no_amd_aviso = "FSR 4 به کارت گرافیک AMD Radeon نیاز دارد (درایور Adrenalin)"
+sin_fsr4_aviso = "FSR 4 به AMD Radeon RX 9000 ‏(RDNA 4) و درایور جدید Adrenalin نیاز دارد"
+fallo = "AMD FSR 4 از کار افتاد و خاموش شد (جزئیات در لاگ)"
 
 [capture.aviso]
 ayuda = "Tab یا Select + RB: منو · F9 کلیپ · F12 اسکرین‌شات · F11 تمام‌صفحه · F7/F8 NVIDIA RTX Video · + − صدا · Ctrl+Q خروج"

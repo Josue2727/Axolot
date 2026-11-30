@@ -377,6 +377,7 @@ impl Visor {
             fluidez: String::new(),
             rtx_vsr: String::new(),
             rtx_hdr: String::new(),
+            fsr: String::new(),
             nvidia: false,
             silencio: self.comp.silencio.load(Ordering::Relaxed),
             volumen: self.comp.volumen.load(Ordering::Relaxed),
@@ -552,6 +553,7 @@ impl Visor {
             | Accion::Fluidez
             | Accion::RtxVsr
             | Accion::RtxHdr
+            | Accion::Fsr
             | Accion::Limpio => {}
         }
         if desde_menu && menu::cierra_al_elegir(accion) {
@@ -1049,6 +1051,7 @@ mod pruebas {
             fluidez: String::new(),
             rtx_vsr: String::new(),
             rtx_hdr: String::new(),
+            fsr: String::new(),
             nvidia: false,
             silencio: false,
             volumen: 100,

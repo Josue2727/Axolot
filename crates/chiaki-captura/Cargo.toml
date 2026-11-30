@@ -29,6 +29,8 @@ cpal = "0.15"
 chiaki-amf = { path = "../chiaki-amf" }
 # Extra: elegir la GPU, RTX Video y HDR.
 chiaki-nvidia.workspace = true
+# Extra: AMD FSR 4 con flujo óptico propio (F7 sin NVIDIA).
+chiaki-escalado.workspace = true
 chiaki-core.workspace = true
 chiaki-input.workspace = true
 serde_json.workspace = true

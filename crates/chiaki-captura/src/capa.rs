@@ -734,6 +734,7 @@ mod tests {
             fluidez: t!("capture.fluidez.ritmo", de = 30, a = 60),
             rtx_vsr: "Apagada".into(),
             rtx_hdr: "Apagada".into(),
+            fsr: "Apagada".into(),
             nvidia: true,
             silencio: false,
             volumen: 80,

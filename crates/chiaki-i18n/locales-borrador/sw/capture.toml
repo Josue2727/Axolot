@@ -30,6 +30,7 @@ nitidez = "Unoaji wa AMD (CAS)"
 fluidez = "Ulaini wa AMD (interpolation)"
 rtx_vsr = "NVIDIA RTX Video (kukuza)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (kukuza)"
 volumen = "Sauti"
 volumen_valor = "{n}%"
 silenciado = "Imenyamazishwa"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution imezimwa (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR imewashwa: kwenye skrini yenye HDR ya Windows imewashwa, picha inageuzwa kuwa HDR. F8 kuzima"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR imezimwa (F8)"
 no_nvidia_aviso = "RTX Video inahitaji kadi ya michoro ya NVIDIA GeForce RTX (kiendeshi 530 au mpya zaidi)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "Imezimwa"
+activo = "Imewashwa"
+sin_ampliar = "Imewashwa (dirisha si kubwa zaidi)"
+no_amd = "AMD tu"
+sin_fsr4 = "Radeon RX 9000 tu"
+fallo_corto = "Hitilafu (angalia kumbukumbu)"
+encendido = "AMD FSR 4 imewashwa: picha ya kadi ya kunasa inakuzwa kwa AI hadi ukubwa wa dirisha, kwa vekta za mwendo zinazohesabiwa na Axolot. Inatumia GPU kidogo zaidi. F7 kuzima"
+apagado_aviso = "AMD FSR 4 imezimwa (F7)"
+no_amd_aviso = "FSR 4 inahitaji kadi ya michoro ya AMD Radeon (kiendeshi cha Adrenalin)"
+sin_fsr4_aviso = "FSR 4 inahitaji AMD Radeon RX 9000 (RDNA 4) na kiendeshi kipya cha Adrenalin"
+fallo = "AMD FSR 4 iliacha kufanya kazi na imezimwa (maelezo kwenye kumbukumbu)"
 
 [capture.aviso]
 ayuda = "Tab au Select + RB: menyu · F9 klipu · F12 picha ya skrini · F11 skrini nzima · F7/F8 NVIDIA RTX Video · + − sauti · Ctrl+Q toka"

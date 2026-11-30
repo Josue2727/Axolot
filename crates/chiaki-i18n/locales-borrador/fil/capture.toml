@@ -30,6 +30,7 @@ nitidez = "AMD sharpening (CAS)"
 fluidez = "AMD smoothness (interpolation)"
 rtx_vsr = "NVIDIA RTX Video (upscaling)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (upscaling)"
 volumen = "Volume"
 volumen_valor = "{n}%"
 silenciado = "Naka-mute"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "Naka-off ang NVIDIA RTX Video Super Resolution (F7)"
 hdr_encendido = "Naka-on ang NVIDIA RTX Video HDR: sa screen na naka-on ang Windows HDR, ginagawang HDR ang larawan. F8 para i-off"
 hdr_apagado_aviso = "Naka-off ang NVIDIA RTX Video HDR (F8)"
 no_nvidia_aviso = "Kailangan ng RTX Video ang NVIDIA GeForce RTX graphics card (driver 530 o mas bago)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "Naka-off"
+activo = "Naka-on"
+sin_ampliar = "Naka-on (hindi mas malaki ang window)"
+no_amd = "AMD lang"
+sin_fsr4 = "Radeon RX 9000 lang"
+fallo_corto = "Error (tingnan ang log)"
+encendido = "Naka-on ang AMD FSR 4: pinalalaki ng AI ang larawan ng capture card sa laki ng window, gamit ang motion vectors na kinukuwenta ng Axolot. Gumagamit ng kaunting dagdag na GPU. F7 para i-off"
+apagado_aviso = "Naka-off ang AMD FSR 4 (F7)"
+no_amd_aviso = "Kailangan ng FSR 4 ang AMD Radeon graphics card (Adrenalin driver)"
+sin_fsr4_aviso = "Kailangan ng FSR 4 ang AMD Radeon RX 9000 (RDNA 4) at bagong Adrenalin driver"
+fallo = "Huminto sa paggana ang AMD FSR 4 at na-off ito (detalye sa log)"
 
 [capture.aviso]
 ayuda = "Tab o Select + RB: menu · F9 clip · F12 screenshot · F11 full screen · F7/F8 NVIDIA RTX Video · + − volume · Ctrl+Q lumabas"

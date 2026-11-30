@@ -30,6 +30,7 @@ nitidez = "Nitidezza AMD (CAS)"
 fluidez = "Fluidità AMD (interpolazione)"
 rtx_vsr = "NVIDIA RTX Video (upscaling)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (upscaling)"
 volumen = "Volume"
 volumen_valor = "{n}%"
 silenciado = "Muto"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution disattivata (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR attivo: su uno schermo con l'HDR di Windows attivo, l'immagine viene trasformata in HDR. F8 per disattivarlo"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR disattivato (F8)"
 no_nvidia_aviso = "RTX Video richiede una scheda video NVIDIA GeForce RTX (driver 530 o successivo)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "No"
+activo = "Sì"
+sin_ampliar = "Sì (finestra non più grande)"
+no_amd = "Solo AMD"
+sin_fsr4 = "Solo Radeon RX 9000"
+fallo_corto = "Errore (vedi il log)"
+encendido = "AMD FSR 4 attivo: l'immagine della scheda di acquisizione viene ingrandita con l'IA alla dimensione della finestra, con vettori di movimento calcolati da Axolot. Usa un po' più di GPU. F7 per disattivarlo"
+apagado_aviso = "AMD FSR 4 disattivato (F7)"
+no_amd_aviso = "FSR 4 richiede una scheda video AMD Radeon (driver Adrenalin)"
+sin_fsr4_aviso = "FSR 4 richiede una AMD Radeon RX 9000 (RDNA 4) e un driver Adrenalin recente"
+fallo = "AMD FSR 4 ha smesso di funzionare ed è stato disattivato (dettagli nel log)"
 
 [capture.aviso]
 ayuda = "Tab o Select + RB: menu · F9 clip · F12 screenshot · F11 schermo intero · F7/F8 NVIDIA RTX Video · + − volume · Ctrl+Q esci"

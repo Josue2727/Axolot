@@ -31,6 +31,7 @@ nitidez = "حدة AMD ‏(CAS)"
 fluidez = "سلاسة AMD (استيفاء)"
 rtx_vsr = "NVIDIA RTX Video (تكبير)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (تكبير)"
 volumen = "مستوى الصوت"
 volumen_valor = "{n}%"
 silenciado = "صامت"
@@ -83,6 +84,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution متوقف (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR مفعّل: على شاشة مفعّل فيها HDR في Windows، تتحول الصورة إلى HDR. ‏F8 للإيقاف"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR متوقف (F8)"
 no_nvidia_aviso = "يحتاج RTX Video إلى بطاقة رسوميات NVIDIA GeForce RTX ‏(برنامج تشغيل 530 أو أحدث)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "متوقف"
+activo = "مفعّل"
+sin_ampliar = "مفعّل (النافذة ليست أكبر)"
+no_amd = "AMD فقط"
+sin_fsr4 = "Radeon RX 9000 فقط"
+fallo_corto = "خطأ (راجع السجل)"
+encendido = "AMD FSR 4 مفعّل: تُكبَّر صورة بطاقة الالتقاط بالذكاء الاصطناعي إلى حجم النافذة، بمتجهات حركة يحسبها Axolot. يستهلك قدرًا أكبر قليلًا من GPU. ‏F7 للإيقاف"
+apagado_aviso = "AMD FSR 4 متوقف (F7)"
+no_amd_aviso = "يحتاج FSR 4 إلى بطاقة رسوميات AMD Radeon ‏(برنامج تشغيل Adrenalin)"
+sin_fsr4_aviso = "يحتاج FSR 4 إلى AMD Radeon RX 9000 ‏(RDNA 4) وبرنامج تشغيل Adrenalin حديث"
+fallo = "توقف AMD FSR 4 عن العمل وأُوقف (التفاصيل في السجل)"
 
 [capture.aviso]
 ayuda = "Tab أو Select + RB: القائمة · F9 مقطع · F12 لقطة شاشة · F11 ملء الشاشة · F7/F8 NVIDIA RTX Video · + − مستوى الصوت · Ctrl+Q خروج"

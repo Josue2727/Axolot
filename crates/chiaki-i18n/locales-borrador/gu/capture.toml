@@ -30,6 +30,7 @@ nitidez = "AMD શાર્પનિંગ (CAS)"
 fluidez = "AMD સ્મૂથનેસ (ઇન્ટરપોલેશન)"
 rtx_vsr = "NVIDIA RTX Video (અપસ્કેલિંગ)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (અપસ્કેલિંગ)"
 volumen = "અવાજ"
 volumen_valor = "{n}%"
 silenciado = "મ્યૂટ"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution બંધ (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR ચાલુ: Windows HDR ચાલુ હોય તેવી સ્ક્રીન પર ચિત્ર HDR માં ફેરવાય છે. બંધ કરવા F8"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR બંધ (F8)"
 no_nvidia_aviso = "RTX Video માટે NVIDIA GeForce RTX ગ્રાફિક્સ કાર્ડ જોઈએ (ડ્રાઇવર 530 કે નવું)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "બંધ"
+activo = "ચાલુ"
+sin_ampliar = "ચાલુ (વિન્ડો મોટી નથી)"
+no_amd = "ફક્ત AMD"
+sin_fsr4 = "ફક્ત Radeon RX 9000"
+fallo_corto = "ભૂલ (લૉગ જુઓ)"
+encendido = "AMD FSR 4 ચાલુ: કૅપ્ચર કાર્ડનું ચિત્ર AI થી વિન્ડોના કદ સુધી મોટું કરાય છે, મોશન વેક્ટર Axolot ગણે છે. થોડું વધુ GPU વાપરે છે. બંધ કરવા F7"
+apagado_aviso = "AMD FSR 4 બંધ (F7)"
+no_amd_aviso = "FSR 4 માટે AMD Radeon ગ્રાફિક્સ કાર્ડ જોઈએ (Adrenalin ડ્રાઇવર)"
+sin_fsr4_aviso = "FSR 4 માટે AMD Radeon RX 9000 (RDNA 4) અને નવું Adrenalin ડ્રાઇવર જોઈએ"
+fallo = "AMD FSR 4 એ કામ કરવાનું બંધ કર્યું અને તેને બંધ કરવામાં આવ્યું (વિગતો લૉગમાં)"
 
 [capture.aviso]
 ayuda = "Tab અથવા Select + RB: મેનૂ · F9 ક્લિપ · F12 સ્ક્રીનશૉટ · F11 પૂર્ણ સ્ક્રીન · F7/F8 NVIDIA RTX Video · + − અવાજ · Ctrl+Q બહાર"

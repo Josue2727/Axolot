@@ -31,6 +31,7 @@ nitidez = "AMD-Schärfung (CAS)"
 fluidez = "AMD-Zwischenbilder (Interpolation)"
 rtx_vsr = "NVIDIA RTX Video (Hochskalierung)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (Hochskalierung)"
 volumen = "Lautstärke"
 volumen_valor = "{n} %"
 silenciado = "Stumm"
@@ -85,6 +86,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution aus (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR an: Auf einem Bildschirm mit eingeschaltetem Windows-HDR wird das Bild in HDR umgewandelt. F8 zum Ausschalten"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR aus (F8)"
 no_nvidia_aviso = "RTX Video braucht eine NVIDIA-GeForce-RTX-Grafikkarte (Treiber 530 oder neuer)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "Aus"
+activo = "An"
+sin_ampliar = "An (Fenster nicht größer)"
+no_amd = "Nur AMD"
+sin_fsr4 = "Nur Radeon RX 9000"
+fallo_corto = "Fehler (siehe Log)"
+encendido = "AMD FSR 4 an: Das Bild der Capture-Karte wird per KI auf die Fenstergröße hochskaliert, mit Bewegungsvektoren, die Axolot selbst berechnet. Braucht etwas mehr GPU. F7 zum Ausschalten"
+apagado_aviso = "AMD FSR 4 aus (F7)"
+no_amd_aviso = "FSR 4 braucht eine AMD-Radeon-Grafikkarte (Adrenalin-Treiber)"
+sin_fsr4_aviso = "FSR 4 braucht eine AMD Radeon RX 9000 (RDNA 4) und einen aktuellen Adrenalin-Treiber"
+fallo = "AMD FSR 4 funktionierte nicht mehr und wurde ausgeschaltet (Details im Log)"
 
 # Kurze Hinweise unten auf dem Bildschirm.
 [capture.aviso]

@@ -30,6 +30,7 @@ nitidez = "Kaifin AMD (CAS)"
 fluidez = "Santsin AMD (cike firam)"
 rtx_vsr = "NVIDIA RTX Video (ƙara girma)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (ƙara girma)"
 volumen = "Ƙarar sauti"
 volumen_valor = "{n}%"
 silenciado = "An yi shiru"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution a kashe (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR a kunne: a allo mai Windows HDR a kunne, ana mai da hoton zuwa HDR. F8 don kashewa"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR a kashe (F8)"
 no_nvidia_aviso = "RTX Video yana buƙatar katin zane na NVIDIA GeForce RTX (direba 530 ko sabo)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "A kashe"
+activo = "A kunne"
+sin_ampliar = "A kunne (taga bai fi girma ba)"
+no_amd = "AMD kawai"
+sin_fsr4 = "Radeon RX 9000 kawai"
+fallo_corto = "Kuskure (duba log)"
+encendido = "AMD FSR 4 a kunne: ana ƙara girman hoton katin ɗaukar bidiyo da AI zuwa girman taga, da vectors na motsi da Axolot ke lissafawa. Yana amfani da ƙarin GPU kaɗan. F7 don kashewa"
+apagado_aviso = "AMD FSR 4 a kashe (F7)"
+no_amd_aviso = "FSR 4 yana buƙatar katin zane na AMD Radeon (direban Adrenalin)"
+sin_fsr4_aviso = "FSR 4 yana buƙatar AMD Radeon RX 9000 (RDNA 4) da sabon direban Adrenalin"
+fallo = "AMD FSR 4 ya daina aiki kuma an kashe shi (bayanai a log)"
 
 [capture.aviso]
 ayuda = "Tab ko Select + RB: menu · F9 gajeren bidiyo · F12 hoton allo · F11 cikakken allo · F7/F8 NVIDIA RTX Video · + − ƙara · Ctrl+Q fita"

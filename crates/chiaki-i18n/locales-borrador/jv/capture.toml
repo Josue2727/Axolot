@@ -30,6 +30,7 @@ nitidez = "Ketajaman AMD (CAS)"
 fluidez = "Kelancaran AMD (interpolasi)"
 rtx_vsr = "NVIDIA RTX Video (upscaling)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (upscaling)"
 volumen = "Volume"
 volumen_valor = "{n}%"
 silenciado = "Bisu"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution mati (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR urip: ing layar sing HDR Windows-e urip, gambar diowahi dadi HDR. F8 kanggo mateni"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR mati (F8)"
 no_nvidia_aviso = "RTX Video butuh kertu grafis NVIDIA GeForce RTX (driver 530 utawa luwih anyar)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "Mati"
+activo = "Urip"
+sin_ampliar = "Urip (jendhela ora luwih gedhe)"
+no_amd = "Mung AMD"
+sin_fsr4 = "Mung Radeon RX 9000"
+fallo_corto = "Kesalahan (deleng log)"
+encendido = "AMD FSR 4 urip: gambar kertu capture digedhekake nganggo AI nganti saukuran jendhela, nganggo vektor obah sing diétung Axolot. Nganggo GPU rada luwih akèh. F7 kanggo mateni"
+apagado_aviso = "AMD FSR 4 mati (F7)"
+no_amd_aviso = "FSR 4 butuh kertu grafis AMD Radeon (driver Adrenalin)"
+sin_fsr4_aviso = "FSR 4 butuh AMD Radeon RX 9000 (RDNA 4) lan driver Adrenalin sing anyar"
+fallo = "AMD FSR 4 mandheg mlaku lan dipateni (rinciane ing log)"
 
 [capture.aviso]
 ayuda = "Tab utawa Select + RB: menu · F9 klip · F12 gambar layar · F11 layar kebak · F7/F8 NVIDIA RTX Video · + − volume · Ctrl+Q metu"

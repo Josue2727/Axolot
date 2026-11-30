@@ -30,6 +30,7 @@ nitidez = "የAMD ጥርትነት (CAS)"
 fluidez = "የAMD ልስላሴ (ኢንተርፖሌሽን)"
 rtx_vsr = "NVIDIA RTX Video (ማስፋት)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (ማስፋት)"
 volumen = "የድምፅ መጠን"
 volumen_valor = "{n}%"
 silenciado = "ድምፅ ጠፍቷል"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution ጠፍቷል (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR በርቷል: Windows HDR በበራበት ማያ ገጽ ላይ ምስሉ ወደ HDR ይቀየራል። ለማጥፋት F8"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR ጠፍቷል (F8)"
 no_nvidia_aviso = "RTX Video የNVIDIA GeForce RTX ግራፊክስ ካርድ ይፈልጋል (ሾፌር 530 ወይም አዲስ)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "ጠፍቷል"
+activo = "በርቷል"
+sin_ampliar = "በርቷል (መስኮቱ አልበለጠም)"
+no_amd = "AMD ብቻ"
+sin_fsr4 = "Radeon RX 9000 ብቻ"
+fallo_corto = "ስህተት (ምዝግብ ማስታወሻውን ይመልከቱ)"
+encendido = "AMD FSR 4 በርቷል: የካፕቸር ካርዱ ምስል በAI ወደ መስኮቱ መጠን ይሰፋል፤ የእንቅስቃሴ ቬክተሮችን Axolot ያሰላል። ትንሽ ተጨማሪ GPU ይጠቀማል። ለማጥፋት F7"
+apagado_aviso = "AMD FSR 4 ጠፍቷል (F7)"
+no_amd_aviso = "FSR 4 የAMD Radeon ግራፊክስ ካርድ ይፈልጋል (የAdrenalin ሾፌር)"
+sin_fsr4_aviso = "FSR 4 AMD Radeon RX 9000 (RDNA 4) እና አዲስ የAdrenalin ሾፌር ይፈልጋል"
+fallo = "AMD FSR 4 መሥራት አቁሞ ጠፍቷል (ዝርዝሮች በምዝግብ ማስታወሻው ውስጥ)"
 
 [capture.aviso]
 ayuda = "Tab ወይም Select + RB: ምናሌ · F9 ቅንጥብ · F12 ስክሪንሾት · F11 ሙሉ ማያ ገጽ · F7/F8 NVIDIA RTX Video · + − የድምፅ መጠን · Ctrl+Q ይውጡ"

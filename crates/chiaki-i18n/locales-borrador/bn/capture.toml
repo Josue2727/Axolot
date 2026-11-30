@@ -31,6 +31,7 @@ nitidez = "AMD শার্পনিং (CAS)"
 fluidez = "AMD মসৃণতা (ইন্টারপোলেশন)"
 rtx_vsr = "NVIDIA RTX Video (আপস্কেলিং)"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4 (আপস্কেলিং)"
 volumen = "ভলিউম"
 volumen_valor = "{n}%"
 silenciado = "মিউট"
@@ -83,6 +84,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution বন্ধ (F7)"
 hdr_encendido = "NVIDIA RTX Video HDR চালু: Windows HDR চালু থাকা স্ক্রিনে ছবিটি HDR-এ বদলানো হয়। বন্ধ করতে F8"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR বন্ধ (F8)"
 no_nvidia_aviso = "RTX Video-র জন্য NVIDIA GeForce RTX গ্রাফিক্স কার্ড লাগে (ড্রাইভার 530 বা নতুন)"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "বন্ধ"
+activo = "চালু"
+sin_ampliar = "চালু (উইন্ডো বড় নয়)"
+no_amd = "শুধু AMD"
+sin_fsr4 = "শুধু Radeon RX 9000"
+fallo_corto = "ত্রুটি (লগ দেখুন)"
+encendido = "AMD FSR 4 চালু: ক্যাপচার কার্ডের ছবি AI দিয়ে উইন্ডোর আকারে বড় করা হয়, মোশন ভেক্টর হিসাব করে Axolot। একটু বেশি GPU লাগে। বন্ধ করতে F7"
+apagado_aviso = "AMD FSR 4 বন্ধ (F7)"
+no_amd_aviso = "FSR 4-এর জন্য AMD Radeon গ্রাফিক্স কার্ড লাগে (Adrenalin ড্রাইভার)"
+sin_fsr4_aviso = "FSR 4-এর জন্য AMD Radeon RX 9000 (RDNA 4) আর নতুন Adrenalin ড্রাইভার লাগে"
+fallo = "AMD FSR 4 কাজ করা বন্ধ করেছে আর বন্ধ করে দেওয়া হয়েছে (বিস্তারিত লগে)"
 
 [capture.aviso]
 ayuda = "Tab বা Select + RB: মেনু · F9 ক্লিপ · F12 স্ক্রিনশট · F11 পূর্ণ স্ক্রিন · F7/F8 NVIDIA RTX Video · + − ভলিউম · Ctrl+Q বেরোন"

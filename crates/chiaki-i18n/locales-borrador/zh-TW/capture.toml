@@ -30,6 +30,7 @@ nitidez = "AMD 銳利化（CAS）"
 fluidez = "AMD 流暢度（插補）"
 rtx_vsr = "NVIDIA RTX Video（放大）"
 rtx_hdr = "NVIDIA RTX Video HDR"
+fsr = "AMD FSR 4（放大）"
 volumen = "音量"
 volumen_valor = "{n}%"
 silenciado = "已靜音"
@@ -82,6 +83,20 @@ vsr_apagada_aviso = "NVIDIA RTX Video Super Resolution 已關閉（F7）"
 hdr_encendido = "NVIDIA RTX Video HDR 已開啟：在已開啟 Windows HDR 的螢幕上，畫面會轉為 HDR。按 F8 關閉"
 hdr_apagado_aviso = "NVIDIA RTX Video HDR 已關閉（F8）"
 no_nvidia_aviso = "RTX Video 需要 NVIDIA GeForce RTX 顯示卡（驅動程式 530 或更新版本）"
+
+# Extra: AMD FSR 4 en el visor (F7 sin NVIDIA).
+[capture.fsr]
+apagado = "關閉"
+activo = "開啟"
+sin_ampliar = "開啟（視窗沒有比較大）"
+no_amd = "僅限 AMD"
+sin_fsr4 = "僅限 Radeon RX 9000"
+fallo_corto = "錯誤（請查看記錄檔）"
+encendido = "AMD FSR 4 已開啟：以 AI 將擷取卡畫面放大到視窗大小，動態向量由 Axolot 計算。會多用一些 GPU。按 F7 關閉"
+apagado_aviso = "AMD FSR 4 已關閉（F7）"
+no_amd_aviso = "FSR 4 需要 AMD Radeon 顯示卡（Adrenalin 驅動程式）"
+sin_fsr4_aviso = "FSR 4 需要 AMD Radeon RX 9000（RDNA 4）與較新的 Adrenalin 驅動程式"
+fallo = "AMD FSR 4 停止運作，已自動關閉（詳細資料在記錄檔中）"
 
 [capture.aviso]
 ayuda = "Tab 或 Select + RB：選單 · F9 片段 · F12 螢幕截圖 · F11 全螢幕 · F7/F8 NVIDIA RTX Video · + − 音量 · Ctrl+Q 結束"
