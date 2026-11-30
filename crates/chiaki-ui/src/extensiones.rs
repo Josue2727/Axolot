@@ -369,6 +369,23 @@ pub(crate) fn lo_que_trae(p: &Paquete, nuevas: &[Capacidad]) -> Vec<String> {
                     .collect();
                 items.push(t!("extensiones.cap_ajustes", list = lista(nombres)));
             }
+            // Fase 3: lo que agrega al menú del stream y al HUD, con sus nombres.
+            Capacidad::MenuStream if !m.comandos.is_empty() => {
+                let nombres = m
+                    .comandos
+                    .iter()
+                    .map(|c| p.textos.comando(&c.id, idioma).unwrap_or(&c.nombre).to_owned())
+                    .collect();
+                items.push(t!("extensiones.cap_menu", list = lista(nombres)));
+            }
+            Capacidad::Hud if !m.widgets.is_empty() => {
+                let nombres = m
+                    .widgets
+                    .iter()
+                    .map(|w| p.textos.widget(&w.id, idioma).unwrap_or(&w.nombre).to_owned())
+                    .collect();
+                items.push(t!("extensiones.cap_hud", list = lista(nombres)));
+            }
             // Pide la capacidad, pero no trae nada de eso.
             _ => {}
         }
@@ -596,6 +613,20 @@ fn manifiesto(e: &ErrorManifiesto) -> String {
             "extensiones.m_muchos_ajustes",
             n = chiaki_extensiones::manifiesto::MAX_AJUSTES
         ),
+        ErrorManifiesto::Repetido { clave, id } => {
+            t!("extensiones.m_repetido", key = clave, id = id)
+        }
+        ErrorManifiesto::Demasiados { clave, max } => {
+            t!("extensiones.m_demasiados", key = clave, n = max)
+        }
+        ErrorManifiesto::NecesitaMundo(c) => t!(
+            "extensiones.m_necesita_mundo",
+            name = c.id(),
+            version = c
+                .mundo_minimo()
+                .unwrap_or(chiaki_extensiones::codigo::VersionMundo::ULTIMA)
+                .texto()
+        ),
     }
 }
 
@@ -731,6 +762,9 @@ mod tests {
             Problema::Manifiesto(ErrorManifiesto::SinCodigo(Capacidad::Notificar)),
             Problema::Manifiesto(ErrorManifiesto::AjusteRepetido("x".into())),
             Problema::Manifiesto(ErrorManifiesto::DemasiadosAjustes),
+            Problema::Manifiesto(ErrorManifiesto::Repetido { clave: "comandos", id: "x".into() }),
+            Problema::Manifiesto(ErrorManifiesto::Demasiados { clave: "widgets", max: 4 }),
+            Problema::Manifiesto(ErrorManifiesto::NecesitaMundo(Capacidad::Hud)),
             Problema::Incompatible(Incompatible::FormatoNuevo(2)),
             Problema::Incompatible(Incompatible::VersionApp(">=9".into())),
             Problema::Incompatible(Incompatible::Capacidad("red".into())),
@@ -774,6 +808,26 @@ mod tests {
         ] {
             let texto = motivo_codigo(&m);
             assert!(!texto.contains("extensiones."), "{m:?}: {texto}");
+        }
+    }
+
+    /// El diálogo de capacidades del ejemplo de la guía dice qué agrega al menú del stream y al
+    /// HUD, con sus nombres.
+    #[test]
+    fn lo_que_trae_el_ejemplo() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../docs/extensiones/ejemplo-codigo/paquete");
+        let p = paquete::analizar_bytes(&paquete::empaquetar(&dir).unwrap()).unwrap();
+        let items = lo_que_trae(&p, &[Capacidad::MenuStream]);
+        let idioma = idioma();
+        let comando = p.textos.comando("reiniciar", idioma).unwrap_or("Contar desde cero");
+        let widget = p.textos.widget("clips", idioma).unwrap_or("Clips");
+        let menu = items.iter().find(|i| i.contains(comando)).expect("sin el comando");
+        assert!(items.iter().any(|i| i.contains(widget) && i != menu), "sin el widget: {items:?}");
+        // Lo nuevo de una actualización va marcado.
+        assert_ne!(menu.as_str(), t!("extensiones.cap_menu", list = comando));
+        for i in &items {
+            assert!(!i.contains("extensiones.") && !i.contains('{'), "{i}");
         }
     }
 }

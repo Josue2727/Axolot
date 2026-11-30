@@ -17,6 +17,14 @@
 //! avisar = "Notify"
 //! "avisar.descripcion" = "Every few clips."
 //! "idioma.es" = "Spanish"
+//!
+//! # Sus comandos del menú del stream y sus widgets del HUD (con la unidad de un número).
+//! [comandos]
+//! reiniciar = "Count from zero"
+//!
+//! [widgets]
+//! clips = "Clips"
+//! "meta.unidad" = "clips"
 //! ```
 
 use std::collections::BTreeMap;
@@ -24,7 +32,7 @@ use std::fmt;
 
 use chiaki_settings::temas::comunidad;
 
-use crate::manifiesto::{tabla_toml, texto, MAX_DESCRIPCION, MAX_NOMBRE};
+use crate::manifiesto::{tabla_toml, texto, MAX_DESCRIPCION, MAX_NOMBRE, MAX_NOMBRE_WIDGET};
 
 /// Cuántos idiomas puede traer una extensión.
 pub const MAX_IDIOMAS: usize = 40;
@@ -43,6 +51,10 @@ pub struct Idioma {
     /// Clave de un ajuste → nombre; `<clave>.descripcion` → su descripción; `<clave>.<opción>`
     /// → el nombre de una opción.
     pub ajustes: BTreeMap<String, String>,
+    /// Id de un comando del menú del stream → su nombre.
+    pub comandos: BTreeMap<String, String>,
+    /// Id de un widget del HUD → su nombre; `<id>.unidad` → su unidad.
+    pub widgets: BTreeMap<String, String>,
 }
 
 /// Por qué un archivo de idioma no vale.
@@ -112,6 +124,8 @@ pub fn leer(texto_toml: &str) -> Result<Idioma, ErrorTextos> {
         temas: mapa("temas", comunidad::MAX_TEXTO)?,
         fondos: mapa("fondos", comunidad::MAX_TEXTO)?,
         ajustes: mapa("ajustes", MAX_DESCRIPCION)?,
+        comandos: mapa("comandos", comunidad::MAX_TEXTO)?,
+        widgets: mapa("widgets", MAX_NOMBRE_WIDGET)?,
     })
 }
 
@@ -163,6 +177,24 @@ impl Textos {
     pub fn ajuste(&self, clave: &str, idioma: &str) -> Option<&str> {
         self.elegir(idioma).find_map(|i| i.ajustes.get(clave).map(String::as_str))
     }
+
+    /// El nombre del comando `id`.
+    pub fn comando(&self, id: &str, idioma: &str) -> Option<&str> {
+        self.elegir(idioma).find_map(|i| i.comandos.get(id).map(String::as_str))
+    }
+
+    /// El texto `clave` de los widgets (`clips` o `clips.unidad`). La unidad no puede ser más
+    /// larga que la del manifiesto.
+    pub fn widget(&self, clave: &str, idioma: &str) -> Option<&str> {
+        let max = if clave.ends_with(".unidad") {
+            crate::manifiesto::MAX_UNIDAD
+        } else {
+            MAX_NOMBRE_WIDGET
+        };
+        self.elegir(idioma)
+            .find_map(|i| i.widgets.get(clave).map(String::as_str))
+            .filter(|t| t.chars().count() <= max)
+    }
 }
 
 #[cfg(test)]
@@ -194,6 +226,25 @@ mod tests {
         // Lo que falta en español sale en inglés.
         assert_eq!(t.fondo("f", "es-419"), Some("Dawn"));
         assert_eq!(t.tema("otro", "es-419"), None);
+    }
+
+    #[test]
+    fn comandos_y_widgets() {
+        let en = leer(
+            "[comandos]\nmarcar = \"Mark\"\n[widgets]\nmarcas = \"Marks\"\n\"meta.unidad\" = \"clips\"\n\"otra.unidad\" = \"much too long\"\n",
+        )
+        .unwrap();
+        let t = Textos { idiomas: [("en".to_owned(), en)].into() };
+        assert_eq!(t.comando("marcar", "de"), Some("Mark"));
+        assert_eq!(t.widget("marcas", "de"), Some("Marks"));
+        assert_eq!(t.widget("meta.unidad", "de"), Some("clips"));
+        // Una unidad más larga que lo que cabe se ignora (queda la del manifiesto).
+        assert_eq!(t.widget("otra.unidad", "de"), None);
+        // Un nombre de widget más largo de lo que cabe: el archivo no vale.
+        assert_eq!(
+            leer(&format!("[widgets]\nx = \"{}\"", "a".repeat(25))).unwrap_err(),
+            ErrorTextos::Valor("widgets.x".into())
+        );
     }
 
     #[test]

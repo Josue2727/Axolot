@@ -8,6 +8,10 @@
 //! - Si una extensión se pasa del plazo, la llamada se corta y la instancia se rehace; con
 //!   [`MAX_CORTES`] cortes en [`VENTANA_CORTES`] se desactiva. Cualquier otro fallo (un trap, un
 //!   pánico, pasarse de memoria) la desactiva enseguida. Las demás siguen.
+//! - Los comandos del menú del stream llegan como órdenes ([`Orden::Comando`]), con el plazo
+//!   largo; lo que cambian en el menú y el HUD se publica al terminar cada llamada que salió
+//!   bien (una llamada cortada no deja nada a medias). Si la extensión se detiene, sus widgets
+//!   desaparecen y sus comandos quedan en gris.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -16,14 +20,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use chiaki_extensiones::manifiesto::AjusteDeclarado;
+use chiaki_extensiones::codigo::VersionMundo;
+use chiaki_extensiones::manifiesto::{AjusteDeclarado, ComandoDeclarado, WidgetDeclarado};
 use chiaki_extensiones::registro::CodigoInstalado;
 use chiaki_extensiones::{codigo, Capacidad};
 use wasmtime::component::{Component, HasSelf, Linker};
 use wasmtime::{Config, Engine, Store, Trap};
 
 use crate::almacen::Almacen;
-use crate::bindings::{mundo, Extension};
+use crate::bindings::{v01, v02};
 use crate::eventos::Evento;
 use crate::host::Datos;
 use crate::{cache, Aviso, Detenida, Estado, Motivo, Salidas};
@@ -34,7 +39,7 @@ pub const MAX_COLA: usize = 64;
 pub const TICK: Duration = Duration::from_millis(10);
 /// Plazo de un evento (en ticks): 100 ms.
 pub const PLAZO_EVENTO: u64 = 10;
-/// Plazo de `iniciar` y de un cambio de ajuste: 1 s.
+/// Plazo de `iniciar`, de un cambio de ajuste y de un comando: 1 s.
 pub const PLAZO_LARGO: u64 = 100;
 /// Cortes por tiempo antes de desactivarla.
 pub const MAX_CORTES: usize = 3;
@@ -44,16 +49,21 @@ pub const MAX_PILA: usize = 512 * 1024;
 const PILA_HILO: usize = 8 * 1024 * 1024;
 
 /// Lo que hace falta para cargar una extensión.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Carga {
     pub id: String,
     pub nombre: String,
     pub codigo: CodigoInstalado,
+    /// La versión del mundo de su código (la de su manifiesto).
+    pub version: VersionMundo,
     /// Las capacidades del manifiesto (ya aceptadas al instalar).
     pub capacidades: Vec<Capacidad>,
     pub ajustes: Vec<AjusteDeclarado>,
     /// Los valores guardados de sus ajustes (se completan con los de entrada).
     pub valores: BTreeMap<String, String>,
+    /// Sus comandos del menú del stream y sus widgets del HUD (los del manifiesto).
+    pub comandos: Vec<ComandoDeclarado>,
+    pub widgets: Vec<WidgetDeclarado>,
     /// La carpeta de extensiones (para sus datos, la caché y el estado).
     pub base: PathBuf,
 }
@@ -62,11 +72,22 @@ impl Carga {
     fn pide(&self, c: Capacidad) -> bool {
         self.capacidades.contains(&c)
     }
+
+    /// ¿Es la misma extensión, con lo mismo? (si no, se vuelve a cargar).
+    fn igual_que(&self, otra: &Carga) -> bool {
+        self.codigo == otra.codigo
+            && self.version == otra.version
+            && self.capacidades == otra.capacidades
+            && self.comandos == otra.comandos
+            && self.widgets == otra.widgets
+    }
 }
 
 pub(crate) enum Orden {
     Cargar(Vec<Carga>),
     Ajuste { id: String, clave: String, valor: String },
+    /// El usuario eligió un comando suyo en el menú del stream.
+    Comando { id: String, comando: String },
 }
 
 #[derive(Default)]
@@ -108,6 +129,15 @@ impl Compartido {
             Orden::Ajuste { id, clave, .. } => c.ordenes.retain(
                 |p| !matches!(p, Orden::Ajuste { id: i, clave: k, .. } if i == id && k == clave),
             ),
+            // Un comando que ya espera no se pide otra vez (un clic de más mientras la extensión
+            // está ocupada): así la cola nunca tiene más que los comandos declarados.
+            Orden::Comando { id, comando } => {
+                if c.ordenes.iter().any(
+                    |p| matches!(p, Orden::Comando { id: i, comando: k } if i == id && k == comando),
+                ) {
+                    return;
+                }
+            }
         }
         c.ordenes.push_back(o);
         drop(c);
@@ -122,6 +152,11 @@ impl Compartido {
     #[cfg(test)]
     pub(crate) fn pendientes(&self) -> usize {
         self.colas.lock().unwrap_or_else(PoisonError::into_inner).eventos.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn ordenes_pendientes(&self) -> usize {
+        self.colas.lock().unwrap_or_else(PoisonError::into_inner).ordenes.len()
     }
 
     /// Lo siguiente que hacer (las órdenes antes que los eventos); `None` para terminar.
@@ -210,22 +245,97 @@ pub fn configuracion() -> Config {
     c
 }
 
-/// El enlazador de una extensión: solo las interfaces de lo que pidió (`registro` y los tipos,
-/// siempre). Lo que no está aquí no se puede importar: instanciar falla.
-pub fn enlazador(engine: &Engine, capacidades: &[Capacidad]) -> wasmtime::Result<Linker<Datos>> {
+/// Agrega al enlazador `$l` las interfaces de la versión `$v` que tienen las dos versiones, según
+/// las capacidades `$caps`.
+macro_rules! enlazar_comunes {
+    ($v:ident, $l:expr, $caps:expr) => {{
+        use $v::mundo as m;
+        m::tipos::add_to_linker::<Datos, HasSelf<Datos>>($l, |d| d)?;
+        m::registro::add_to_linker::<Datos, HasSelf<Datos>>($l, |d| d)?;
+        if $caps.contains(&Capacidad::Notificar) {
+            m::avisos::add_to_linker::<Datos, HasSelf<Datos>>($l, |d| d)?;
+        }
+        if $caps.contains(&Capacidad::Almacen) {
+            m::almacen::add_to_linker::<Datos, HasSelf<Datos>>($l, |d| d)?;
+        }
+        if $caps.contains(&Capacidad::Ajustes) {
+            m::ajustes::add_to_linker::<Datos, HasSelf<Datos>>($l, |d| d)?;
+        }
+    }};
+}
+
+/// El enlazador de una extensión de la versión `version` del mundo: solo las interfaces de lo que
+/// pidió (`registro` y los tipos, siempre) y de esa versión. Lo que no está aquí no se puede
+/// importar: instanciar falla.
+pub fn enlazador(
+    engine: &Engine,
+    version: VersionMundo,
+    capacidades: &[Capacidad],
+) -> wasmtime::Result<Linker<Datos>> {
     let mut l = Linker::<Datos>::new(engine);
-    mundo::tipos::add_to_linker::<Datos, HasSelf<Datos>>(&mut l, |d| d)?;
-    mundo::registro::add_to_linker::<Datos, HasSelf<Datos>>(&mut l, |d| d)?;
-    if capacidades.contains(&Capacidad::Notificar) {
-        mundo::avisos::add_to_linker::<Datos, HasSelf<Datos>>(&mut l, |d| d)?;
-    }
-    if capacidades.contains(&Capacidad::Almacen) {
-        mundo::almacen::add_to_linker::<Datos, HasSelf<Datos>>(&mut l, |d| d)?;
-    }
-    if capacidades.contains(&Capacidad::Ajustes) {
-        mundo::ajustes::add_to_linker::<Datos, HasSelf<Datos>>(&mut l, |d| d)?;
+    match version {
+        VersionMundo::V0_1 => enlazar_comunes!(v01, &mut l, capacidades),
+        VersionMundo::V0_2 => {
+            enlazar_comunes!(v02, &mut l, capacidades);
+            if capacidades.contains(&Capacidad::MenuStream) {
+                v02::mundo::menu::add_to_linker::<Datos, HasSelf<Datos>>(&mut l, |d| d)?;
+            }
+            if capacidades.contains(&Capacidad::Hud) {
+                v02::mundo::hud::add_to_linker::<Datos, HasSelf<Datos>>(&mut l, |d| d)?;
+            }
+        }
     }
     Ok(l)
+}
+
+/// Una instancia viva, de la versión del mundo de su extensión.
+pub enum Instancia {
+    V01(v01::Extension),
+    V02(v02::Extension),
+}
+
+impl Instancia {
+    /// Instancia `componente` con los tipos de `version`.
+    pub fn instanciar(
+        store: &mut Store<Datos>,
+        componente: &Component,
+        linker: &Linker<Datos>,
+        version: VersionMundo,
+    ) -> wasmtime::Result<Instancia> {
+        Ok(match version {
+            VersionMundo::V0_1 => Instancia::V01(v01::Extension::instantiate(store, componente, linker)?),
+            VersionMundo::V0_2 => Instancia::V02(v02::Extension::instantiate(store, componente, linker)?),
+        })
+    }
+
+    pub fn iniciar(&self, s: &mut Store<Datos>) -> wasmtime::Result<()> {
+        match self {
+            Instancia::V01(b) => b.call_iniciar(s),
+            Instancia::V02(b) => b.call_iniciar(s),
+        }
+    }
+
+    pub fn al_evento(&self, s: &mut Store<Datos>, e: &Evento) -> wasmtime::Result<()> {
+        match self {
+            Instancia::V01(b) => b.call_al_evento(s, &a_wit_v01(e)),
+            Instancia::V02(b) => b.call_al_evento(s, &a_wit_v02(e)),
+        }
+    }
+
+    pub fn al_cambiar_ajuste(&self, s: &mut Store<Datos>, clave: &str, valor: &str) -> wasmtime::Result<()> {
+        match self {
+            Instancia::V01(b) => b.call_al_cambiar_ajuste(s, clave, valor),
+            Instancia::V02(b) => b.call_al_cambiar_ajuste(s, clave, valor),
+        }
+    }
+
+    /// Un comando del menú del stream. La 0.1 no tiene: no hace nada.
+    pub fn al_comando(&self, s: &mut Store<Datos>, comando: &str) -> wasmtime::Result<()> {
+        match self {
+            Instancia::V01(_) => Ok(()),
+            Instancia::V02(b) => b.call_al_comando(s, comando),
+        }
+    }
 }
 
 /// Cómo salió una llamada.
@@ -245,7 +355,7 @@ struct Cargada {
     componente: Component,
     linker: Linker<Datos>,
     /// La instancia viva (se rehace después de un corte por tiempo).
-    viva: Option<(Store<Datos>, Extension)>,
+    viva: Option<(Store<Datos>, Instancia)>,
     cortes: VecDeque<Instant>,
 }
 
@@ -276,6 +386,7 @@ pub(crate) fn arrancar(compartido: Arc<Compartido>) -> std::io::Result<()> {
                 match trabajo {
                     Ok(Orden::Cargar(lista)) => h.cargar(lista),
                     Ok(Orden::Ajuste { id, clave, valor }) => h.ajuste(&id, &clave, &valor),
+                    Ok(Orden::Comando { id, comando }) => h.comando(&id, &comando),
                     Err(e) => h.evento(&e),
                 }
             }
@@ -283,6 +394,7 @@ pub(crate) fn arrancar(compartido: Arc<Compartido>) -> std::io::Result<()> {
                 if let Some((store, _)) = &mut c.viva {
                     store.data_mut().escribir_almacen();
                 }
+                h.compartido.salidas.quitar_panel(&c.carga.id);
             }
             tracing::info!("extensions: stopped");
         })?;
@@ -313,7 +425,7 @@ impl Hilo {
         let mut quedan = Vec::new();
         for mut c in antes {
             if let Some(nueva) = lista.iter().find(|n| n.id == c.carga.id) {
-                if nueva.codigo == c.carga.codigo && nueva.capacidades == c.carga.capacidades {
+                if nueva.igual_que(&c.carga) {
                     c.carga = nueva.clone();
                     quedan.push(c);
                     continue;
@@ -323,6 +435,7 @@ impl Hilo {
                 store.data_mut().escribir_almacen();
             }
             self.compartido.salidas.quitar_estado(&c.carga.id);
+            self.compartido.salidas.quitar_panel(&c.carga.id);
             tracing::info!("extensions: {} unloaded", c.carga.id);
         }
         self.cargadas = quedan;
@@ -355,6 +468,7 @@ impl Hilo {
         let wasm = chiaki_extensiones::registro::leer_codigo(&carga.codigo)
             .map_err(|_| Motivo::Modificada)?;
         let info = codigo::revisar(&wasm).map_err(|e| Motivo::Invalida(e.to_string()))?;
+        codigo::para_mundo(&info, carga.version).map_err(|e| Motivo::Invalida(e.to_string()))?;
         codigo::con_capacidades(&info, &carga.capacidades)
             .map_err(|e| Motivo::Invalida(e.to_string()))?;
         let dir = chiaki_extensiones::instalar::cache_en(&carga.base);
@@ -371,7 +485,8 @@ impl Hilo {
                 cache::Origen::Compilado => "compiled",
             }
         );
-        let linker = enlazador(&self.engine, &carga.capacidades).map_err(|e| Motivo::Invalida(e.to_string()))?;
+        let linker = enlazador(&self.engine, carga.version, &carga.capacidades)
+            .map_err(|e| Motivo::Invalida(e.to_string()))?;
         Ok(Cargada { carga: carga.clone(), componente, linker, viva: None, cortes: VecDeque::new() })
     }
 
@@ -386,18 +501,25 @@ impl Hilo {
         let almacen = c.carga.pide(Capacidad::Almacen).then(|| {
             Almacen::abrir(&chiaki_extensiones::instalar::datos_en(&c.carga.base, &c.carga.id))
         });
+        // Sus comandos y widgets solo si pidió su capacidad; lo que mostraba antes (si se rehace
+        // después de un corte), tal cual.
+        let comandos = if c.carga.pide(Capacidad::MenuStream) { c.carga.comandos.clone() } else { Vec::new() };
+        let widgets = if c.carga.pide(Capacidad::Hud) { c.carga.widgets.clone() } else { Vec::new() };
+        let panel = self.compartido.salidas.panel(&c.carga.id).unwrap_or_default();
         let datos = Datos::new(
             c.carga.id.clone(),
             c.carga.nombre.clone(),
             almacen,
             valores,
             self.compartido.salidas.clone(),
-        );
+        )
+        .con_panel(comandos, widgets, panel);
         let mut store = Store::new(&self.engine, datos);
         store.limiter(|d| &mut d.limites);
         store.epoch_deadline_trap();
         store.set_epoch_deadline(PLAZO_LARGO);
-        let r = llamar(&self.reloj, &mut store, |s| Extension::instantiate(s, &c.componente, &c.linker));
+        let version = c.carga.version;
+        let r = llamar(&self.reloj, &mut store, |s| Instancia::instanciar(s, &c.componente, &c.linker, version));
         let bindings = match r {
             Ok(b) => b,
             Err(f) => {
@@ -406,7 +528,7 @@ impl Hilo {
             }
         };
         c.viva = Some((store, bindings));
-        self.llamar_en(i, PLAZO_LARGO, |s, b| b.call_iniciar(s))
+        self.llamar_en(i, PLAZO_LARGO, |s, b| b.iniciar(s))
     }
 
     /// Llama a la extensión `i` con su instancia viva (la rehace si hace falta).
@@ -414,7 +536,7 @@ impl Hilo {
         &mut self,
         i: usize,
         plazo: u64,
-        f: impl FnOnce(&mut Store<Datos>, &Extension) -> wasmtime::Result<()>,
+        f: impl FnOnce(&mut Store<Datos>, &Instancia) -> wasmtime::Result<()>,
     ) -> bool {
         if self.cargadas[i].viva.is_none() && !self.instanciar(i) {
             return false;
@@ -429,7 +551,14 @@ impl Hilo {
         let r = llamar(&self.reloj, store, |s| f(s, b));
         store.data_mut().escribir_almacen();
         match r {
-            Ok(()) => true,
+            Ok(()) => {
+                // Lo que cambió en el menú y el HUD, de una vez (solo si la llamada terminó bien).
+                let d = store.data_mut();
+                if std::mem::take(&mut d.panel_cambio) {
+                    self.compartido.salidas.fijar_panel(&c.carga.id, d.panel.clone());
+                }
+                true
+            }
             Err(fallo) => {
                 self.fallo(i, fallo);
                 false
@@ -470,6 +599,7 @@ impl Hilo {
             }
         };
         let c = self.cargadas.remove(i);
+        self.compartido.salidas.quitar_panel(&id);
         // Queda desactivada también para la próxima vez (el usuario la puede volver a activar).
         if let Err(e) = chiaki_extensiones::instalar::fijar_activa_en(&c.carga.base, &id, false) {
             tracing::warn!("extensions: could not turn {id} off: {e}");
@@ -482,12 +612,11 @@ impl Hilo {
 
     fn evento(&mut self, e: &Evento) {
         let cap = e.capacidad();
-        let wit = a_wit(e);
         let mut i = 0;
         while i < self.cargadas.len() {
             let antes = self.cargadas.len();
             if self.cargadas[i].carga.pide(cap) {
-                self.llamar_en(i, PLAZO_EVENTO, |s, b| b.call_al_evento(s, &wit));
+                self.llamar_en(i, PLAZO_EVENTO, |s, b| b.al_evento(s, e));
             }
             // Si se desactivó, la siguiente quedó en su lugar.
             if self.cargadas.len() == antes {
@@ -513,8 +642,24 @@ impl Hilo {
         }
         if c.carga.pide(Capacidad::Ajustes) {
             let clave = clave.to_owned();
-            self.llamar_en(i, PLAZO_LARGO, move |s, b| b.call_al_cambiar_ajuste(s, &clave, &valor));
+            self.llamar_en(i, PLAZO_LARGO, move |s, b| b.al_cambiar_ajuste(s, &clave, &valor));
         }
+    }
+
+    /// Un comando del menú del stream: solo si la extensión corre, pidió `menu.stream`, lo
+    /// declaró y no lo desactivó.
+    fn comando(&mut self, id: &str, comando: &str) {
+        let Some(i) = self.cargadas.iter().position(|c| c.carga.id == id) else {
+            return;
+        };
+        let c = &self.cargadas[i];
+        let declarado = c.carga.pide(Capacidad::MenuStream) && c.carga.comandos.iter().any(|k| k.id == comando);
+        let activo = self.compartido.salidas.panel(id).unwrap_or_default().comando(comando).activo;
+        if !declarado || !activo {
+            tracing::info!("extensions: {id}: command `{comando}` ignored (not declared or disabled)");
+            return;
+        }
+        self.llamar_en(i, PLAZO_LARGO, |s, b| b.al_comando(s, comando));
     }
 }
 
@@ -537,10 +682,19 @@ fn llamar<R>(
     }
 }
 
-/// El evento como lo pide el WIT.
-pub(crate) fn a_wit(e: &Evento) -> mundo::tipos::Evento {
+/// El evento como lo pide el WIT de la versión `$v` (los tipos son iguales en las dos, pero
+/// cada una tiene los suyos generados).
+macro_rules! a_wit {
+    ($nombre:ident, $v:ident) => {
+        pub(crate) fn $nombre(e: &Evento) -> $v::mundo::tipos::Evento {
+            use $v::mundo::tipos as t;
+            a_wit!(@cuerpo e, t)
+        }
+    };
+    (@cuerpo $e:ident, $t:ident) => {{
     use crate::eventos::{Consola as C, EstadoConsola as E};
-    use mundo::tipos as t;
+    use $t as t;
+    let e = $e;
     let consola = |c: C| match c {
         C::Ps5 => t::Consola::Ps5,
         C::Ps4 => t::Consola::Ps4,
@@ -576,4 +730,8 @@ pub(crate) fn a_wit(e: &Evento) -> mundo::tipos::Evento {
         Evento::GrabacionIniciada => t::Evento::GrabacionIniciada,
         Evento::GrabacionDetenida { segundos } => t::Evento::GrabacionDetenida(*segundos),
     }
+    }};
 }
+
+a_wit!(a_wit_v01, v01);
+a_wit!(a_wit_v02, v02);
