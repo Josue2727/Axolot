@@ -621,6 +621,7 @@ fn fila_cuenta(
     botones: gpui::Div,
 ) -> gpui::Div {
     div()
+        .debug_selector(|| "cuenta-fila".into())
         .flex()
         .flex_wrap()
         .items_center()
@@ -631,16 +632,23 @@ fn fila_cuenta(
         .rounded(px(14.0))
         .bg(theme::surface2())
         .child(
+            // El círculo y el nombre crecen y nunca bajan de 280 px: si no caben con los
+            // botones, los botones bajan a otra línea (antes el nombre quedaba en 0 px y salía
+            // letra por letra).
             div()
                 .flex()
+                .flex_grow()
+                .flex_basis(px(280.0))
+                .min_w(px(280.0))
                 .items_center()
                 .gap(px(theme::SP_3))
-                .min_w_0()
                 .child(circulo)
                 .child(
                     div()
+                        .debug_selector(|| "cuenta-nombre".into())
                         .flex()
                         .flex_col()
+                        .flex_1()
                         .gap(px(2.0))
                         .min_w_0()
                         .child(
@@ -657,7 +665,7 @@ fn fila_cuenta(
                         ),
                 ),
         )
-        .child(botones)
+        .child(botones.debug_selector(|| "cuenta-botones".into()))
 }
 
 /// La cabecera de una tarjeta de cuenta: nombre, para qué sirve y si está conectada.
