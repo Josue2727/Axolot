@@ -1928,6 +1928,11 @@ pub fn resolve_request(backend: &Backend, host: &HostId) -> Result<(ConnectReque
 /// transportiert es hex-dekodiert als rp-registkey — wie im C++).
 /// Läuft in einem Wegwerf-Thread (getaddrinfo blockt).
 fn send_wakeup(request: &ConnectRequest) {
+    // En las pruebas no se manda nada por la red: el paquete abría un socket en 0.0.0.0:9303 y
+    // Windows preguntaba por el firewall con cada binario de pruebas nuevo (chiaki_ui-<hash>.exe).
+    if cfg!(test) {
+        return;
+    }
     let host = request.host.clone();
     let ps5 = request.ps5;
     let mut credential = 0u64;

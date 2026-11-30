@@ -195,6 +195,10 @@ impl DiscoveryHandle {
     /// für das eine Paket aufgesetzt.
     pub fn wake(&self, host: &str, regist_key: &[u8; 16], ps5: bool) -> Result<(), DiscoveryError> {
         let credential = wakeup_credential(regist_key)?;
+        // En las pruebas no se manda nada por la red (abría 0.0.0.0:9303: aviso del firewall).
+        if cfg!(test) {
+            return Ok(());
+        }
         chiaki_core::discovery::wakeup(None, host, credential, ps5)
             .map_err(DiscoveryError::Wake)
     }
