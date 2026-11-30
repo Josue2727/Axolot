@@ -192,7 +192,6 @@ steam_updated = "Kısayol güncellendi. Görmek için Steam’i yeniden başlat�
 steam_capture = "Yakalama kartı görüntüleyicisini Steam’e ekle"
 steam_capture_desc = "Yakalama kartı görüntüleyicisini doğrudan açan ikinci bir Steam kısayolu"
 steam_capture_name = "Axolot · Yakalama kartı"
-steam_input_hint = "Steam Input: DualSense ile Axolot için kapatın (Steam → Axolot → Properties → Controller → Disable Steam Input); böylece HD titreşim, uyarlanabilir tetikler, jiroskop ve dokunmatik yüzey korunur. Xbox ve 8BitDo kumandaları her iki durumda da çalışır. Steam, Guide düğmesini kendine ayırır: PS tuşu için Select + Start’a basın"
 steam_input_on = "DualSense’iniz Steam Input üzerinden geliyor, bu yüzden HD titreşim, uyarlanabilir tetikler, jiroskop ve dokunmatik yüzey çalışmıyor. Steam → Axolot → Properties → Controller → Disable Steam Input yolundan kapatın, sonra Axolot’u yeniden açın"
 section_data = "Veriler"
 open_data = "Veri klasörünü aç"

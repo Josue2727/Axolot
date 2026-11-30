@@ -192,7 +192,6 @@ steam_updated = "Đã cập nhật lối tắt. Khởi động lại Steam để
 steam_capture = "Thêm trình xem card capture vào Steam"
 steam_capture_desc = "Lối tắt Steam thứ hai mở thẳng trình xem card capture"
 steam_capture_name = "Axolot · Card capture"
-steam_input_hint = "Steam Input: với DualSense, hãy tắt nó cho Axolot (Steam → Axolot → Properties → Controller → Disable Steam Input) để giữ rung HD, cò thích ứng, con quay hồi chuyển và touchpad. Tay cầm Xbox và 8BitDo hoạt động cả hai cách. Steam giữ nút Guide: nhấn Select + Start để có nút PS"
 steam_input_on = "DualSense của bạn đang đi qua Steam Input nên rung HD, cò thích ứng, con quay hồi chuyển và touchpad không hoạt động. Hãy tắt nó trong Steam → Axolot → Properties → Controller → Disable Steam Input, rồi mở lại Axolot"
 section_data = "Dữ liệu"
 open_data = "Mở thư mục dữ liệu"

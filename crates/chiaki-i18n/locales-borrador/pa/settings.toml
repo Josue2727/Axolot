@@ -192,7 +192,6 @@ steam_updated = "ਸ਼ਾਰਟਕੱਟ ਅੱਪਡੇਟ ਹੋ ਗਿਆ।
 steam_capture = "ਕੈਪਚਰ ਕਾਰਡ ਵਿਊਅਰ Steam ਵਿੱਚ ਜੋੜੋ"
 steam_capture_desc = "ਦੂਜਾ Steam ਸ਼ਾਰਟਕੱਟ ਜੋ ਸਿੱਧਾ ਕੈਪਚਰ ਕਾਰਡ ਵਿਊਅਰ ਖੋਲ੍ਹਦਾ ਹੈ"
 steam_capture_name = "Axolot · ਕੈਪਚਰ ਕਾਰਡ"
-steam_input_hint = "Steam Input: DualSense ਨਾਲ, ਇਸਨੂੰ Axolot ਲਈ ਬੰਦ ਕਰੋ (Steam → Axolot → Properties → Controller → Disable Steam Input) ਤਾਂ ਜੋ HD ਵਾਈਬ੍ਰੇਸ਼ਨ, ਅਡੈਪਟਿਵ ਟ੍ਰਿਗਰ, ਜਾਇਰੋ ਅਤੇ ਟੱਚਪੈਡ ਰਹਿਣ। Xbox ਅਤੇ 8BitDo ਕੰਟਰੋਲਰ ਦੋਵੇਂ ਤਰ੍ਹਾਂ ਚੱਲਦੇ ਹਨ। Steam Guide ਬਟਨ ਆਪਣੇ ਕੋਲ ਰੱਖਦਾ ਹੈ: PS ਬਟਨ ਲਈ Select + Start ਦਬਾਓ"
 steam_input_on = "ਤੁਹਾਡਾ DualSense Steam Input ਰਾਹੀਂ ਆ ਰਿਹਾ ਹੈ, ਇਸ ਲਈ HD ਵਾਈਬ੍ਰੇਸ਼ਨ, ਅਡੈਪਟਿਵ ਟ੍ਰਿਗਰ, ਜਾਇਰੋ ਅਤੇ ਟੱਚਪੈਡ ਨਹੀਂ ਚੱਲਦੇ। ਇਸਨੂੰ Steam → Axolot → Properties → Controller → Disable Steam Input ਵਿੱਚ ਬੰਦ ਕਰੋ, ਫਿਰ Axolot ਦੁਬਾਰਾ ਖੋਲ੍ਹੋ"
 section_data = "ਡੇਟਾ"
 open_data = "ਡੇਟਾ ਫੋਲਡਰ ਖੋਲ੍ਹੋ"

@@ -193,7 +193,6 @@ steam_updated = "Ярлык обновлен. Перезапустите Steam, 
 steam_capture = "Добавить просмотр карты захвата в Steam"
 steam_capture_desc = "Второй ярлык Steam, который сразу открывает просмотр карты захвата"
 steam_capture_name = "Axolot · Карта захвата"
-steam_input_hint = "Steam Input: с DualSense выключите его для Axolot (Steam → Axolot → Properties → Controller → Disable Steam Input), чтобы сохранить HD-вибрацию, адаптивные курки, гироскоп и сенсорную панель. Контроллеры Xbox и 8BitDo работают в любом случае. Steam забирает кнопку Guide: для кнопки PS нажмите Select + Start"
 steam_input_on = "Ваш DualSense идет через Steam Input, поэтому HD-вибрация, адаптивные курки, гироскоп и сенсорная панель не работают. Выключите его в Steam → Axolot → Properties → Controller → Disable Steam Input, затем снова откройте Axolot"
 section_data = "Данные"
 open_data = "Открыть папку данных"

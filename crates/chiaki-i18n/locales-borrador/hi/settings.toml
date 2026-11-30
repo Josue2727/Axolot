@@ -193,7 +193,6 @@ steam_updated = "शॉर्टकट अपडेट हुआ। इसे �
 steam_capture = "कैप्चर कार्ड व्यूअर को Steam में जोड़ें"
 steam_capture_desc = "दूसरा Steam शॉर्टकट जो सीधे कैप्चर कार्ड व्यूअर खोलता है"
 steam_capture_name = "Axolot · कैप्चर कार्ड"
-steam_input_hint = "Steam Input: DualSense के साथ इसे Axolot के लिए बंद करें (Steam → Axolot → Properties → Controller → Disable Steam Input) ताकि HD रंबल, अडैप्टिव ट्रिगर, जायरो और टचपैड बने रहें। Xbox और 8BitDo कंट्रोलर दोनों तरह चलते हैं। Steam गाइड बटन अपने पास रखता है: PS बटन के लिए Select + Start दबाएँ"
 steam_input_on = "आपका DualSense Steam Input से होकर आ रहा है, इसलिए HD रंबल, अडैप्टिव ट्रिगर, जायरो और टचपैड काम नहीं करते। इसे Steam → Axolot → Properties → Controller → Disable Steam Input में बंद करें, फिर Axolot दोबारा खोलें"
 section_data = "डेटा"
 open_data = "डेटा फ़ोल्डर खोलें"

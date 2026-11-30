@@ -192,7 +192,6 @@ steam_updated = "شارٹ کٹ اپ ڈیٹ ہو گیا۔ اسے دیکھنے ک�
 steam_capture = "کیپچر کارڈ ویوور کو Steam میں شامل کریں"
 steam_capture_desc = "دوسرا Steam شارٹ کٹ جو کیپچر کارڈ ویوور کو سیدھا کھولتا ہے"
 steam_capture_name = "Axolot · کیپچر کارڈ"
-steam_input_hint = "Steam Input: DualSense کے ساتھ اسے Axolot کے لیے بند کریں ‏(Steam › Axolot › Properties › Controller › Disable Steam Input) تاکہ HD رمبل، اڈاپٹیو ٹریگرز، جائرو اور ٹچ پیڈ برقرار رہیں۔ Xbox اور 8BitDo کنٹرولرز دونوں طرح کام کرتے ہیں۔ Steam، Guide بٹن اپنے پاس رکھتا ہے: PS بٹن کے لیے Select + Start دبائیں"
 steam_input_on = "آپ کا DualSense، Steam Input کے ذریعے آ رہا ہے، اس لیے HD رمبل، اڈاپٹیو ٹریگرز، جائرو اور ٹچ پیڈ کام نہیں کرتے۔ اسے Steam › Axolot › Properties › Controller › Disable Steam Input میں بند کریں، پھر Axolot دوبارہ کھولیں"
 section_data = "ڈیٹا"
 open_data = "ڈیٹا فولڈر کھولیں"

@@ -192,7 +192,6 @@ steam_updated = "바로 가기를 업데이트했습니다. 보려면 Steam을 �
 steam_capture = "캡처 카드 뷰어를 Steam에 추가"
 steam_capture_desc = "캡처 카드 뷰어를 바로 여는 두 번째 Steam 바로 가기"
 steam_capture_name = "Axolot · 캡처 카드"
-steam_input_hint = "Steam Input: DualSense라면 Axolot에서 끄세요(Steam → Axolot → 속성 → 컨트롤러 → Steam 입력 비활성화). 그래야 HD 진동, 적응형 트리거, 자이로, 터치패드가 유지됩니다. Xbox와 8BitDo 컨트롤러는 어느 쪽이든 작동합니다. Steam이 가이드 버튼을 가져가므로 PS 버튼은 Select + Start를 누르세요"
 steam_input_on = "DualSense가 Steam Input을 거치고 있어 HD 진동, 적응형 트리거, 자이로, 터치패드가 작동하지 않습니다. Steam → Axolot → 속성 → 컨트롤러 → Steam 입력 비활성화에서 끈 다음 Axolot을 다시 여세요"
 section_data = "데이터"
 open_data = "데이터 폴더 열기"

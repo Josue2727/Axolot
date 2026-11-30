@@ -193,7 +193,6 @@ steam_updated = "শর্টকাট আপডেট হয়েছে। দ
 steam_capture = "ক্যাপচার কার্ড ভিউয়ার Steam-এ যোগ করুন"
 steam_capture_desc = "দ্বিতীয় একটি Steam শর্টকাট যা সরাসরি ক্যাপচার কার্ড ভিউয়ার খোলে"
 steam_capture_name = "Axolot · ক্যাপচার কার্ড"
-steam_input_hint = "Steam Input: DualSense থাকলে Axolot-এর জন্য এটি বন্ধ করুন (Steam → Axolot → Properties → Controller → Disable Steam Input), তাতে HD রাম্বল, অ্যাডাপটিভ ট্রিগার, জাইরো আর টাচপ্যাড থাকে। Xbox আর 8BitDo কন্ট্রোলার দুইভাবেই চলে। Steam গাইড বোতাম নিজের কাছে রাখে: PS বোতামের জন্য Select + Start চাপুন"
 steam_input_on = "আপনার DualSense Steam Input দিয়ে আসছে, তাই HD রাম্বল, অ্যাডাপটিভ ট্রিগার, জাইরো আর টাচপ্যাড কাজ করে না। Steam → Axolot → Properties → Controller → Disable Steam Input-এ এটি বন্ধ করুন, তারপর Axolot আবার খুলুন"
 section_data = "ডেটা"
 open_data = "ডেটা ফোল্ডার খুলুন"

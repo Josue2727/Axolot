@@ -192,7 +192,6 @@ steam_updated = "షార్ట్‌కట్ అప్‌డేట్ అయ�
 steam_capture = "క్యాప్చర్ కార్డ్ వ్యూయర్‌ను Steamకి జోడించండి"
 steam_capture_desc = "క్యాప్చర్ కార్డ్ వ్యూయర్‌ను నేరుగా తెరిచే రెండో Steam షార్ట్‌కట్"
 steam_capture_name = "Axolot · క్యాప్చర్ కార్డ్"
-steam_input_hint = "Steam Input: DualSenseతో అయితే Axolot కోసం దాన్ని ఆఫ్ చేయండి (Steam → Axolot → Properties → Controller → Disable Steam Input), అప్పుడు HD రంబుల్, అడాప్టివ్ ట్రిగ్గర్‌లు, గైరో, టచ్‌ప్యాడ్ అలాగే ఉంటాయి. Xbox, 8BitDo కంట్రోలర్‌లు రెండు విధాలా పనిచేస్తాయి. Guide బటన్‌ను Steam తన దగ్గరే ఉంచుకుంటుంది: PS బటన్ కోసం Select + Start నొక్కండి"
 steam_input_on = "మీ DualSense Steam Input ద్వారా వస్తోంది, అందుకే HD రంబుల్, అడాప్టివ్ ట్రిగ్గర్‌లు, గైరో, టచ్‌ప్యాడ్ పనిచేయడం లేదు. దాన్ని Steam → Axolot → Properties → Controller → Disable Steam Inputలో ఆఫ్ చేసి, Axolotను మళ్లీ తెరవండి"
 section_data = "డేటా"
 open_data = "డేటా ఫోల్డర్‌ను తెరవండి"
