@@ -11,6 +11,12 @@
 //!
 //! [fondos]
 //! lago = "Lake at sunrise"
+//!
+//! # Los ajustes de una extensión con código: el nombre, su descripción y sus opciones.
+//! [ajustes]
+//! avisar = "Notify"
+//! "avisar.descripcion" = "Every few clips."
+//! "idioma.es" = "Spanish"
 //! ```
 
 use std::collections::BTreeMap;
@@ -34,6 +40,9 @@ pub struct Idioma {
     pub temas: BTreeMap<String, String>,
     /// Id del fondo → nombre.
     pub fondos: BTreeMap<String, String>,
+    /// Clave de un ajuste → nombre; `<clave>.descripcion` → su descripción; `<clave>.<opción>`
+    /// → el nombre de una opción.
+    pub ajustes: BTreeMap<String, String>,
 }
 
 /// Por qué un archivo de idioma no vale.
@@ -81,13 +90,13 @@ pub fn leer(texto_toml: &str) -> Result<Idioma, ErrorTextos> {
                 .ok_or_else(|| ErrorTextos::Valor(clave.to_owned())),
         }
     };
-    let mapa = |clave: &str| -> Result<BTreeMap<String, String>, ErrorTextos> {
+    let mapa = |clave: &str, max: usize| -> Result<BTreeMap<String, String>, ErrorTextos> {
         let mut m = BTreeMap::new();
         match t.get(clave) {
             None => {}
             Some(toml::Value::Table(tabla)) => {
                 for (id, v) in tabla {
-                    let s = texto(Some(v), comunidad::MAX_TEXTO)
+                    let s = texto(Some(v), max)
                         .filter(|s| !s.is_empty())
                         .ok_or_else(|| ErrorTextos::Valor(format!("{clave}.{id}")))?;
                     m.insert(id.clone(), s);
@@ -100,8 +109,9 @@ pub fn leer(texto_toml: &str) -> Result<Idioma, ErrorTextos> {
     Ok(Idioma {
         nombre: opcional("nombre", MAX_NOMBRE)?,
         descripcion: opcional("descripcion", MAX_DESCRIPCION)?,
-        temas: mapa("temas")?,
-        fondos: mapa("fondos")?,
+        temas: mapa("temas", comunidad::MAX_TEXTO)?,
+        fondos: mapa("fondos", comunidad::MAX_TEXTO)?,
+        ajustes: mapa("ajustes", MAX_DESCRIPCION)?,
     })
 }
 
@@ -147,6 +157,11 @@ impl Textos {
 
     pub fn fondo(&self, id: &str, idioma: &str) -> Option<&str> {
         self.elegir(idioma).find_map(|i| i.fondos.get(id).map(String::as_str))
+    }
+
+    /// El texto `clave` de los ajustes (`avisar`, `avisar.descripcion`, `idioma.es`…).
+    pub fn ajuste(&self, clave: &str, idioma: &str) -> Option<&str> {
+        self.elegir(idioma).find_map(|i| i.ajustes.get(clave).map(String::as_str))
     }
 }
 

@@ -18,3 +18,11 @@ crc32fast = "1"
 # `version` y `app = ">=1.1"` del manifiesto. dtolnay/semver, MIT o Apache-2.0, sin dependencias;
 # ya estaba en Cargo.lock.
 semver = "1"
+# Comprobar el código de las extensiones (`extension.wasm`) sin ejecutarlo: que sea un componente
+# válido y qué importa. bytecodealliance/wasm-tools, Apache-2.0 WITH LLVM-exception, Apache-2.0
+# o MIT; la misma versión que ya trae wasmtime 48 (no suma otra copia).
+wasmparser = { version = "0.254.2", default-features = false, features = ["std", "validate", "features", "component-model", "simd"] }
+
+[dev-dependencies]
+# Componentes de prueba escritos a mano en el formato de texto (la misma serie 0.254).
+wat = "~1.254.2"

@@ -13,6 +13,10 @@
 //! | `temas/*.toml` y sus imágenes `temas/*.png|jpg|jpeg` | Temas de color, en el formato de siempre |
 //! | `fondos/*.png|jpg|jpeg` | Fondos de Inicio declarados en `[[fondos]]` |
 //! | `locales/<idioma>.toml` | Traducciones de los textos de la extensión |
+//! | `extension.wasm` | El código: un componente del mundo WIT de la app (ver [`crate::codigo`]) |
+//!
+//! Un `.cwasm` (código ya compilado para una máquina) nunca se acepta: la app compila el
+//! `extension.wasm` ella misma y guarda lo compilado en su propia caché.
 //!
 //! Si el ZIP trae todo dentro de una sola carpeta (lo que pasa al comprimir la carpeta entera),
 //! esa carpeta se quita. Lo que agregan macOS y Windows (`__MACOSX/`, `.DS_Store`, `Thumbs.db`,
@@ -25,6 +29,7 @@ use std::path::Path;
 
 use chiaki_settings::temas::comunidad;
 
+use crate::codigo::{self, ErrorCodigo, InfoCodigo};
 use crate::manifiesto::{self, Capacidad, ErrorManifiesto, Incompatible, Manifiesto};
 use crate::marca;
 use crate::textos::{self, ErrorTextos, Textos};
@@ -50,7 +55,7 @@ pub const MAX_COMPONENTE: usize = 64;
 /// Textos sin extensión que se aceptan en la raíz (sin distinguir mayúsculas).
 const TEXTOS_SIN_EXTENSION: [&str; 5] = ["LICENSE", "COPYING", "NOTICE", "README", "AUTHORS"];
 /// Extensiones que existen en un paquete (en su sitio). Las demás, nunca.
-const PERMITIDAS: [&str; 6] = ["toml", "png", "jpg", "jpeg", "txt", "md"];
+const PERMITIDAS: [&str; 7] = ["toml", "png", "jpg", "jpeg", "txt", "md", "wasm"];
 
 /// Por qué no se pudo usar un paquete (o una extensión instalada). El texto (`Display`) es para
 /// el registro, en inglés; la app traduce cada caso.
@@ -99,6 +104,14 @@ pub enum Problema {
     DemasiadosIdiomas,
     /// Trae temas o fondos sin pedir esa capacidad.
     SinDeclarar(Capacidad),
+    /// El manifiesto dice `mundo` pero no viene `extension.wasm`.
+    FaltaCodigo,
+    /// Trae `extension.wasm` pero el manifiesto no dice `mundo`.
+    CodigoSinMundo,
+    /// El código no vale.
+    Codigo(ErrorCodigo),
+    /// Ya está instalada una versión igual o más nueva (para actualizar hace falta una mayor).
+    VersionNoNueva { instalada: String, nueva: String },
     /// Ya hay una extensión con ese id.
     YaInstalada(String),
     /// Ya hay [`crate::instalar::MAX_INSTALADAS`].
@@ -148,6 +161,14 @@ impl fmt::Display for Problema {
             Problema::SinDeclarar(c) => {
                 write!(f, "brings {} without asking for that capability", c.id())
             }
+            Problema::FaltaCodigo => write!(f, "`mundo` is set but {} is missing", codigo::ARCHIVO),
+            Problema::CodigoSinMundo => {
+                write!(f, "brings {} but {} has no `mundo`", codigo::ARCHIVO, marca::MANIFIESTO)
+            }
+            Problema::Codigo(e) => write!(f, "{e}"),
+            Problema::VersionNoNueva { instalada, nueva } => {
+                write!(f, "version {instalada} is installed; {nueva} is not newer")
+            }
             Problema::YaInstalada(id) => write!(f, "`{id}` is already installed"),
             Problema::DemasiadasInstaladas => write!(
                 f,
@@ -172,6 +193,7 @@ pub(crate) enum Tipo {
     ImagenDeTema,
     Fondo,
     Idioma,
+    Codigo,
 }
 
 impl Tipo {
@@ -182,6 +204,7 @@ impl Tipo {
             Tipo::Texto => MAX_TEXTO,
             Tipo::Icono => MAX_ICONO,
             Tipo::ImagenDeTema | Tipo::Fondo => comunidad::MAX_FONDO,
+            Tipo::Codigo => codigo::MAX_CODIGO,
         }
     }
 
@@ -216,6 +239,8 @@ pub struct Paquete {
     pub temas: Vec<TemaDelPaquete>,
     pub textos: Textos,
     pub icono: bool,
+    /// Lo que importa su código, si trae (ya comprobado contra sus capacidades).
+    pub codigo: Option<InfoCodigo>,
 }
 
 impl Paquete {
@@ -270,7 +295,7 @@ fn extension_de(nombre: &str) -> String {
 fn clasificar(ruta: &str, carpeta: Option<&str>, nombre: &str) -> Result<Tipo, Problema> {
     let ext = extension_de(nombre);
     let tipo = match (carpeta, ext.as_str()) {
-        (_, "wasm") => return Err(Problema::Incompatible(Incompatible::Codigo)),
+        (None, "wasm") if nombre == codigo::ARCHIVO => Some(Tipo::Codigo),
         (None, "toml") if nombre == marca::MANIFIESTO => Some(Tipo::Manifiesto),
         (None, "png") if nombre == "icono.png" => Some(Tipo::Icono),
         (None, "txt" | "md") => Some(Tipo::Texto),
@@ -474,6 +499,19 @@ pub fn analizar_bytes(bytes: &[u8]) -> Result<Paquete, Problema> {
         return Err(Problema::SinDeclarar(Capacidad::Fondos));
     }
 
+    // El código: tiene que venir si (y solo si) el manifiesto dice `mundo`, y ser un componente
+    // de este mundo que solo use lo que pide.
+    let info_codigo = match (archivos.get(codigo::ARCHIVO), manifiesto.con_codigo()) {
+        (None, false) => None,
+        (None, true) => return Err(Problema::FaltaCodigo),
+        (Some(_), false) => return Err(Problema::CodigoSinMundo),
+        (Some((_, bytes)), true) => {
+            let info = codigo::revisar(bytes).map_err(Problema::Codigo)?;
+            codigo::con_capacidades(&info, &manifiesto.capacidades).map_err(Problema::Codigo)?;
+            Some(info)
+        }
+    };
+
     let icono = archivos.contains_key("icono.png");
     Ok(Paquete {
         manifiesto,
@@ -484,6 +522,7 @@ pub fn analizar_bytes(bytes: &[u8]) -> Result<Paquete, Problema> {
         temas,
         textos,
         icono,
+        codigo: info_codigo,
     })
 }
 
@@ -579,6 +618,24 @@ text_secondary = "#B6A9D6"
             ("locales/en.toml".into(), b"nombre = \"Test\"\n[temas]\nnoche = \"Night\"\n".to_vec()),
             ("LICENSE".into(), b"CC0".to_vec()),
         ]
+    }
+
+    /// Un manifiesto con código que pide `capacidades` (ya escritas como TOML).
+    pub fn manifiesto_con_codigo(version: &str, capacidades: &str) -> String {
+        format!(
+            "formato = 1\nid = \"codigo\"\nnombre = \"Con código\"\nversion = \"{version}\"\n\
+             autor = \"Alguien\"\nlicencia = \"MIT\"\nmundo = \"{}@0.1.0\"\n\
+             capacidades = [{capacidades}]\n",
+            crate::marca::PAQUETE_WIT
+        )
+    }
+
+    /// Un paquete con código: el manifiesto y el componente.
+    pub fn con_codigo(version: &str, capacidades: &str, wasm: &[u8]) -> Vec<u8> {
+        zip_de(&[
+            ("extension.toml".into(), manifiesto_con_codigo(version, capacidades).into_bytes()),
+            ("extension.wasm".into(), wasm.to_vec()),
+        ])
     }
 
     pub fn zip_de(archivos: &[(String, Vec<u8>)]) -> Vec<u8> {
@@ -686,10 +743,17 @@ mod tests {
                 otro => panic!("{malo}: {otro}"),
             }
         }
-        // El código Wasm llega en la fase 2: por ahora, incompatible.
+        // Código ya compilado (`.cwasm`), nunca; `.wasm` solo en la raíz y con ese nombre.
+        for malo in ["extension.cwasm", "a.cwasm", "temas/a.cwasm"] {
+            assert!(matches!(error(&con(malo, b"\x7fELF")), Problema::TipoNoPermitido(_)), "{malo}");
+        }
+        for fuera in ["otro.wasm", "temas/extension.wasm"] {
+            assert!(matches!(error(&con(fuera, b"\0asm")), Problema::RutaInesperada(_)), "{fuera}");
+        }
+        // Sin `mundo` en el manifiesto, el código sobra.
         assert!(matches!(
-            error(&con("extension.wasm", b"\0asm")),
-            Problema::Incompatible(Incompatible::Codigo)
+            error(&con("extension.wasm", &crate::codigo::pruebas::vacio())),
+            Problema::CodigoSinMundo
         ));
         // Un tipo bueno en un sitio que no es el suyo.
         for fuera in ["otra/a.png", "temas/sub/a.toml", "fondos/a.toml", "a.png", "locales/en.md"] {
@@ -836,5 +900,61 @@ mod tests {
         }
         assert!(componente_seguro("console.png"));
         assert!(componente_seguro("COM.png"));
+    }
+
+    #[test]
+    fn paquetes_con_codigo() {
+        use crate::codigo::pruebas::{que_importa, vacio};
+        use crate::codigo::{ErrorCodigo, Interfaz};
+        let p = analizar_bytes(&con_codigo("1.0.0", "\"eventos.sesion\"", &vacio())).unwrap();
+        assert_eq!(p.manifiesto.capacidades, [Capacidad::EventosSesion]);
+        assert_eq!(p.codigo.as_ref().map(|c| c.importa.len()), Some(1));
+        // Importa avisos: hace falta `notificar`.
+        let avisos = que_importa(&format!("{}/avisos@0.1.0", crate::marca::PAQUETE_WIT));
+        assert!(matches!(
+            error(&con_codigo("1.0.0", "\"eventos.sesion\"", &avisos)),
+            Problema::Codigo(ErrorCodigo::SinCapacidad { capacidad: Capacidad::Notificar, .. })
+        ));
+        let p = analizar_bytes(&con_codigo("1.0.0", "\"notificar\"", &avisos)).unwrap();
+        assert_eq!(p.codigo.unwrap().importa, [Interfaz::Tipos, Interfaz::Avisos]);
+        // WASI u otra cosa que la app no da.
+        assert!(matches!(
+            error(&con_codigo("1.0.0", "", &que_importa("wasi:filesystem/types@0.2.0"))),
+            Problema::Codigo(ErrorCodigo::ImportaDesconocido(_))
+        ));
+        // Un módulo suelto o lo que deja wasmtime al compilar con el nombre del código.
+        let modulo = wat::parse_str("(module)").unwrap();
+        assert!(matches!(
+            error(&con_codigo("1.0.0", "", &modulo)),
+            Problema::Codigo(ErrorCodigo::NoEsComponente)
+        ));
+        assert!(matches!(
+            error(&con_codigo("1.0.0", "", b"\x7fELF\x02\x01\x01\0")),
+            Problema::Codigo(ErrorCodigo::NoEsComponente)
+        ));
+        // `mundo` sin código.
+        let solo = zip_de(&[(
+            "extension.toml".into(),
+            manifiesto_con_codigo("1.0.0", "").into_bytes(),
+        )]);
+        assert!(matches!(error(&solo), Problema::FaltaCodigo));
+        // Más grande que el límite del código.
+        let mut grande = vacio();
+        grande.resize(crate::codigo::MAX_CODIGO as usize + 1, 0);
+        assert!(matches!(
+            error(&con_codigo("1.0.0", "", &grande)),
+            Problema::ArchivoGrande(r) if r == "extension.wasm"
+        ));
+        // Para otra versión del mundo: incompatible.
+        let otro = zip_de(&[
+            (
+                "extension.toml".into(),
+                manifiesto_con_codigo("1.0.0", "")
+                    .replace("@0.1.0", "@0.2.0")
+                    .into_bytes(),
+            ),
+            ("extension.wasm".into(), vacio()),
+        ]);
+        assert!(matches!(error(&otro), Problema::Incompatible(Incompatible::Mundo(_))));
     }
 }

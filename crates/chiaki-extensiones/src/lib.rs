@@ -1,5 +1,6 @@
-//! Extensiones de Axolot, fase 1: paquetes sin código (temas de color, fondos de Inicio y las
-//! traducciones de sus propios textos). El diseño está en `docs/EXTENSIONES.md`; la guía para
+//! Extensiones de Axolot: paquetes con temas de color, fondos de Inicio y las traducciones de
+//! sus propios textos (fase 1) y, desde la fase 2, código: un componente de WebAssembly
+//! (`extension.wasm`) que se comprueba aquí ([`codigo`]) y corre en `chiaki-extensiones-codigo`. El diseño está en `docs/EXTENSIONES.md`; la guía para
 //! quien las hace, en `docs/EXTENSIONES-GUIA.md` (en inglés, `docs/EXTENSIONS-GUIDE.md`).
 //!
 //! El flujo:
@@ -16,6 +17,8 @@
 //! Nada de esto toca los ajustes de la app ni sus secretos: las extensiones viven en su propia
 //! carpeta (`<datos>/extensiones`), con su propio `estado.toml` para las desactivadas.
 
+pub mod ajustes;
+pub mod codigo;
 pub mod instalar;
 pub mod manifiesto;
 pub mod marca;
@@ -26,10 +29,10 @@ pub mod zip;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub use instalar::{carpeta, desinstalar, fijar_activa, instalar, Origen};
+pub use instalar::{carpeta, desinstalar, fijar_activa, instalar, Origen, Plan};
 pub use manifiesto::{Capacidad, Incompatible, Manifiesto};
 pub use paquete::{analizar, Paquete, Problema};
-pub use registro::{cargadas, cargar, Cargadas, Estado, FondoDeExtension, Instalada};
+pub use registro::{cargadas, cargar, Cargadas, CodigoInstalado, Estado, FondoDeExtension, Instalada};
 
 static MODO_SEGURO: AtomicBool = AtomicBool::new(false);
 
@@ -95,6 +98,8 @@ mod tests {
         let permitidos = ["chiaki_settings::app_paths::path_for", "chiaki_settings::temas"];
         let fuentes = [
             ("lib.rs", include_str!("lib.rs")),
+            ("ajustes.rs", include_str!("ajustes.rs")),
+            ("codigo.rs", include_str!("codigo.rs")),
             ("instalar.rs", include_str!("instalar.rs")),
             ("manifiesto.rs", include_str!("manifiesto.rs")),
             ("marca.rs", include_str!("marca.rs")),
