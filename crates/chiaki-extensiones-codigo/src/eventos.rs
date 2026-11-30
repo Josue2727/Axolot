@@ -4,6 +4,7 @@
 //! Solo llevan lo que dice el WIT: tipo y nombre visible de la consola, el juego, duraciones y el
 //! nombre de un clip (sin su carpeta). Nunca direcciones, claves, cuentas ni contenido.
 
+use chiaki_extensiones::manifiesto::caracter_raro;
 use chiaki_extensiones::Capacidad;
 
 /// Largo máximo del nombre de una consola.
@@ -49,13 +50,19 @@ pub enum Evento {
     GrabacionDetenida { segundos: u32 },
 }
 
-/// Hasta `max` caracteres, sin caracteres de control ni espacios a los lados.
+/// Hasta `max` caracteres, sin caracteres de control ni de los que cambian la dirección del
+/// texto (ver [`caracter_raro`]) y sin espacios a los lados.
 pub(crate) fn cortar(s: &str, max: usize) -> String {
-    s.trim()
+    let r: String = s
+        .trim()
         .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
         .take(max)
-        .collect()
+        .map(|c| if caracter_raro(c) { ' ' } else { c })
+        .collect();
+    match r.trim() {
+        t if t.len() == r.len() => r,
+        t => t.to_owned(),
+    }
 }
 
 fn juego(j: Option<String>) -> Option<String> {

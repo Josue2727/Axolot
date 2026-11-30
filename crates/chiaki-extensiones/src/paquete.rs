@@ -507,6 +507,11 @@ pub fn analizar_bytes(bytes: &[u8]) -> Result<Paquete, Problema> {
         (Some(_), false) => return Err(Problema::CodigoSinMundo),
         (Some((_, bytes)), true) => {
             let info = codigo::revisar(bytes).map_err(Problema::Codigo)?;
+            // La versión del mundo del código tiene que ser la del manifiesto (si no es una que la
+            // app da, el paquete ya quedó incompatible).
+            if let Some(v) = manifiesto.version_mundo() {
+                codigo::para_mundo(&info, v).map_err(Problema::Codigo)?;
+            }
             codigo::con_capacidades(&info, &manifiesto.capacidades).map_err(Problema::Codigo)?;
             Some(info)
         }
@@ -945,12 +950,31 @@ mod tests {
             error(&con_codigo("1.0.0", "", &grande)),
             Problema::ArchivoGrande(r) if r == "extension.wasm"
         ));
+        // El código de la 0.1 con un manifiesto que dice 0.2 (y al revés): no.
+        let cambiado = |mundo: &str, wasm: Vec<u8>| {
+            zip_de(&[
+                (
+                    "extension.toml".into(),
+                    manifiesto_con_codigo("1.0.0", "").replace("@0.1.0", mundo).into_bytes(),
+                ),
+                ("extension.wasm".into(), wasm),
+            ])
+        };
+        assert!(matches!(
+            error(&cambiado("@0.2.0", vacio())),
+            Problema::Codigo(ErrorCodigo::MundoDistinto(v)) if v == "0.1.0"
+        ));
+        assert!(matches!(
+            error(&cambiado("@0.1.0", crate::codigo::pruebas::vacio_02())),
+            Problema::Codigo(ErrorCodigo::MundoDistinto(v)) if v == "0.2.0"
+        ));
+        assert!(analizar_bytes(&cambiado("@0.2.0", crate::codigo::pruebas::vacio_02())).is_ok());
         // Para otra versión del mundo: incompatible.
         let otro = zip_de(&[
             (
                 "extension.toml".into(),
                 manifiesto_con_codigo("1.0.0", "")
-                    .replace("@0.1.0", "@0.2.0")
+                    .replace("@0.1.0", "@0.3.0")
                     .into_bytes(),
             ),
             ("extension.wasm".into(), vacio()),

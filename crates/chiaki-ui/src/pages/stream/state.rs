@@ -306,6 +306,8 @@ pub struct StreamSnapshot {
     /// Debug-Zeile unterm HUD (`settings/overlay_debug`, Zusammenbau in
     /// `update_stats`); `None` = aus.
     pub debug_line: Option<String>,
+    /// Extra: los widgets de las extensiones (fase 3; se leen como mucho cada 250 ms).
+    pub ext_widgets: std::sync::Arc<Vec<super::extensiones::WidgetExt>>,
 }
 
 /// Das Stream-UI-Global (siehe Modul-Doku).
@@ -398,6 +400,8 @@ pub struct StreamUiState {
     /// Pfad — dort presentet der Sink, der Presenter bleibt bei 0).
     last_sink_presented: u64,
     sink_fps_ema: f32,
+    /// Extra: los widgets de las extensiones en el HUD (ver `extensiones.rs`).
+    ext_hud: super::extensiones::HudExt,
 
     started_at: Instant,
 }
@@ -472,6 +476,7 @@ impl StreamUiState {
             debug_line: None,
             last_sink_presented: 0,
             sink_fps_ema: 0.0,
+            ext_hud: Default::default(),
             started_at: Instant::now(),
         };
 
@@ -709,6 +714,8 @@ impl StreamUiState {
         }
 
         self.update_stats();
+        // Extra: los widgets de las extensiones (solo si cambió algo; como mucho cada 250 ms).
+        self.ext_hud.actualizar(Instant::now());
         self.send_controller_state(window.is_window_active());
     }
 
@@ -1698,6 +1705,7 @@ impl StreamUiState {
             video_size: self.presenter.as_ref().map(|p| p.size()).unwrap_or((0, 0)),
             overlay,
             debug_line: self.debug_line.clone(),
+            ext_widgets: self.ext_hud.widgets.clone(),
         }
     }
 

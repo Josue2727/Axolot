@@ -20,6 +20,7 @@
 
 pub(crate) mod connecting;
 pub(crate) mod dialogs;
+pub(crate) mod extensiones;
 pub(crate) mod fake;
 pub(crate) mod hud;
 pub(crate) mod menu;
@@ -256,6 +257,8 @@ pub fn page(
                 .max_w(px(720.0))
                 .child(top_left)
                 .children(hud::stats_row(&snap))
+                // Extra: los widgets de las extensiones, en su propia fila (fase 3).
+                .children(hud::widgets_ext(&snap.ext_widgets))
                 // Debug-Zeile (settings/overlay_debug) unterm HUD — monospaced
                 // Caption-Werte aus Presenter-/Sink-/Slot-Statistik.
                 .children(snap.debug_line.clone().map(|line| hud::debug_line(&line)))

@@ -1,11 +1,11 @@
 [package]
 name = "extension-sdk"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 # El SDK, el WIT y los ejemplos van con una licencia permisiva (ver docs/EXTENSIONES.md §9): no
 # llevan código de la app.
 license = "MIT OR Apache-2.0"
-description = "SDK para hacer extensiones con código (mundo WIT 0.1) en Rust"
+description = "SDK para hacer extensiones con código (mundo WIT 0.2) en Rust"
 publish = false
 
 [dependencies]
