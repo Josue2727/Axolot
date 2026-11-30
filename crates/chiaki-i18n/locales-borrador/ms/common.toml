@@ -1,0 +1,51 @@
+# Axolot — Bahasa Melayu (ms). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Batal"
+ok = "OK"
+select = "Pilih"
+
+[common.status]
+ready = "Sedia"
+standby = "Siap sedia"
+offline = "Luar talian"
+unregistered = "Tidak berdaftar"
+
+[nav]
+home = "Laman Utama"
+consoles = "Konsol"
+settings = "Tetapan"
+about = "Perihal"
+
+[theme]
+vice = "Vice (senja)"
+azulejo = "Azulejo (biru)"
+xochimilco = "Xochimilco (jed)"
+neon = "Neon (ungu)"
+grafito = "Grafit (oren)"
+azul_clasico = "Biru klasik"
+verde_consola = "Hijau konsol"
+rojo_portatil = "Merah mudah alih"
+retro = "Retro 8-bit"
+ciudad = "Bandar waktu malam"
+nordico = "Alam Nordik"
+espartano = "Sparta"
+velocidad = "Kelajuan"
+dorado = "Tanah keemasan"
+espiritu = "Semangat hutan"
+
+[app]
+tagline = "Klien PS Remote Play"
+play_anywhere = "Main di mana-mana"
+connection_ended = "Sambungan tamat"
+pin_required = "PIN diperlukan"
+
+[startup]
+capture_failed = "Tidak dapat membuka kad tangkapan: {error}"
+capture_unsupported = "Pemapar kad tangkapan belum tersedia di Linux."
+settings_open_failed = "Tidak dapat membuka settings.ini: {error}"
+settings_save_failed = "Tidak dapat menyimpan settings.ini: {error}"
+pswrap_imported = "Diimport daripada PS-WRAP:\n\n• Konsol: {consoles}\n• Tetapan: {settings}\n• Sesi PSN: {psn}"
+none = "tiada"
+yes = "ya"
+no = "tidak"

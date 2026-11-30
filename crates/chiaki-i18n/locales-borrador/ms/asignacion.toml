@@ -1,0 +1,108 @@
+# Axolot — Bahasa Melayu (ms). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Konfigurasikan kawalan…"
+abrir_desc = "Tetapkan setiap butang, kayu dan picu pengawal atau papan kekunci, dengan paparan langsung dan profil"
+abrir_boton = "Buka"
+titulo = "Konfigurasikan kawalan"
+subtitulo = "Klik satu bahagian lukisan atau pilih satu baris, kemudian tekan apa yang anda mahu gunakan. Perubahan disimpan serta-merta."
+cerrar = "Tutup"
+dispositivo = "Peranti"
+teclado = "Papan kekunci"
+mando_sin_nombre = "Pengawal"
+sin_mandos = "Tiada pengawal disambungkan. Sambungkan satu untuk mengkonfigurasikannya."
+desconectado = "Pengawal telah diputuskan: kini menunjukkan papan kekunci."
+esperando = "Menunggu…"
+sin_asignar = "Tidak ditetapkan"
+cancelar = "Batal"
+error_guardar = "Tidak dapat menyimpan pemetaan."
+restablecer_pregunta = "Kembali ke pemetaan kilang untuk peranti ini?"
+restablecido = "Pemetaan kilang"
+restablecer_mandos_desc = "Membuang pemetaan tersuai bagi setiap pengawal (papan kekunci kekal seperti sedia ada)"
+restablecer_mandos_hecho = "Pemetaan pengawal ditetapkan semula"
+segundo_plano_desc = "Terus menghantar pengawal ke konsol walaupun tetingkap berada di belakang tetingkap lain"
+por_posicion_desc = "Butang tindakan mengikut kedudukannya (bawah = ✕), bukan huruf yang dicetak padanya. Hanya penting pada pengawal dengan A di sebelah kanan"
+vibrar = "Uji getaran"
+vibrando = "Bergetar…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profil"
+ninguno = "Tiada profil"
+nuevo = "Baharu"
+guardar = "Simpan"
+borrar = "Padam"
+restablecer = "Tetapkan semula"
+modificado = "Profil ini ada perubahan yang belum disimpan"
+sugerido = "Profil"
+nombre_titulo = "Nama profil"
+nombre_ayuda = "Taip nama dan tekan Enter. Dengan pengawal, ✕ menyimpannya dengan nama yang dicadangkan."
+error_vacio = "Taip satu nama."
+error_largo = "Nama terlalu panjang (paling banyak {n} aksara)."
+error_caracteres = "Nama tidak boleh mengandungi pemisah baris atau aksara kawalan."
+error_repetido = "Sudah ada profil dengan nama itu."
+guardado = "Profil disimpan"
+creado = "Profil “{nombre}” dicipta"
+borrado = "Profil dipadam"
+cargado = "Profil “{nombre}” dimuatkan"
+borrar_pregunta = "Padam profil “{nombre}”? Pemetaan semasa kekal seperti sedia ada."
+
+[asignacion.grupo]
+botones = "Butang"
+cruceta = "Pad arah"
+palancas = "Kayu"
+gatillos = "Picu dan bumper"
+sistema = "Sistem"
+
+[asignacion.fuente]
+izq_arriba = "Kayu kiri ↑"
+izq_abajo = "Kayu kiri ↓"
+izq_izquierda = "Kayu kiri ←"
+izq_derecha = "Kayu kiri →"
+der_arriba = "Kayu kanan ↑"
+der_abajo = "Kayu kanan ↓"
+der_izquierda = "Kayu kanan ←"
+der_derecha = "Kayu kanan →"
+
+[asignacion.captura]
+titulo = "Tetapkan: {destino}"
+mando = "Tekan butang atau gerakkan kayu atau picu pada pengawal."
+teclado = "Tekan satu kekunci."
+palanca = "Gerakkan kayu yang anda mahu gunakan di sini."
+soltar = "Lepaskan untuk menetapkan {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Esc atau klik di luar: batal."
+cancelar_mando = "Apa sahaja yang anda tekan pada pengawal akan ditetapkan. Untuk membatalkan: Esc, klik di luar, atau tunggu sehingga masa tamat."
+nada = "Tiada apa-apa diterima: tiada apa-apa berubah."
+
+[asignacion.conflicto]
+titulo = "{entrada} sudah digunakan"
+texto = "{otros} sedang menggunakannya. Gunakan untuk {destino}?"
+intercambiar = "Tukar"
+intercambiar_ayuda = "Tukar: {otros} mendapat {entrada}."
+mover = "Gunakan di sini sahaja"
+mover_ayuda = "Gunakan di sini sahaja: {otros} dibiarkan tanpa tetapan."
+
+[asignacion.palancas]
+titulo = "Kayu"
+izquierda = "Kayu kiri"
+derecha = "Kayu kanan"
+zona = "Zon mati"
+zona_general = "umum ({n}%)"
+porcentaje = "{n}%"
+recorrido = "Julat"
+invertir = "Songsangkan atas dan bawah"
+ayuda = "Zon mati: apa yang diabaikan di sekitar tengah. Julat: di bawah 100% maksimum dicapai lebih awal; di atasnya, lebih lembut. Enter kembali ke nilai biasa."
+
+[asignacion.vivo]
+teclado = "Apa yang diberikan oleh setiap kekunci menyala apabila anda menekannya."
+leyenda = "Apa yang anda tekan akan menyala. Pada kayu: kelabu ialah kedudukannya, warna ialah apa yang diterima konsol, kawasan bertanda ialah zon mati."
+
+[asignacion.ayuda]
+teclado = "Papan kekunci: ↑ ↓ atau Tab untuk bergerak · Enter menetapkan · Del membuang · Esc keluar"
+mando = "Pengawal: pad arah untuk bergerak · ✕ menetapkan · tahan ○ untuk keluar"
+raton = "Tetikus: klik menetapkan · klik kanan membuang"

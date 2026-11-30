@@ -1,0 +1,14 @@
+# Axolot — Bahasa Melayu (ms). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Konsol mana yang masuk ke kad tangkapan?"
+porque = "Dengan itu ia muncul dengan namanya di Laman Utama dan Konsol, dan pemapar memberi petua yang betul (HDCP, kabel). Adakah ia PS3? Kembali dan pilih “PS3”."
+ps5 = "Melalui HDMI. HDCP perlu dimatikan dalam tetapannya: kami akan tunjukkan caranya"
+ps4 = "Melalui HDMI. HDCP perlu dimatikan dalam tetapannya: kami akan tunjukkan caranya"
+xbox = "One atau Series, melalui HDMI"
+switch = "Dalam dok, melalui HDMI"
+otra = "Konsol lain"
+otra_desc = "Retro, PC atau apa sahaja yang sampai ke kad tangkapan"
+ajuste = "Konsol yang disambungkan"
+ajuste_desc = "Konsol yang masuk melalui kad tangkapan yang digunakan. Pemapar menggunakannya untuk petua (HDCP, kabel), folder tangkapan skrin dan Discord."
+sin_elegir = "Belum dipilih"
