@@ -1821,4 +1821,62 @@ mod tests {
             );
         }
     }
+
+    /// Red para errores como el de Ajustes › Cuentas (30/11): todas las pestañas de Ajustes y
+    /// las páginas principales, con una cuenta de PSN conectada y una carpeta de clips larga
+    /// (datos inventados), a 900 y 1280 px. Ningún texto puede quedar aplastado en una columna
+    /// angosta (letra por letra): lo detecta `gpui::aplastados` al pintar.
+    #[gpui::test]
+    fn ningun_texto_queda_aplastado(cx: &mut gpui::TestAppContext) {
+        let mut s = test_settings();
+        s.set_plus_bienvenida_hecha(true);
+        s.set_psn_refresh_token("token-inventado-de-prueba".to_owned());
+        s.set_psn_account_id("AAAAAAAAAAA=".to_owned());
+        s.set_plus_clips_carpeta(
+            "C:/Users/alguien/Videos/Axolot/Clips de prueba con un nombre bastante largo".to_owned(),
+        );
+        let settings = std::sync::Arc::new(std::sync::Mutex::new(s));
+        let mut vistas: Vec<(String, Option<usize>, crate::app::Route)> = pestanas::PESTANAS
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| pestanas::visible(*i))
+            .map(|(i, p)| (format!("Ajustes › {p}"), Some(i), crate::app::Route::Settings))
+            .collect();
+        for (nombre, ruta) in [
+            ("Inicio", crate::app::Route::Home),
+            ("Consolas", crate::app::Route::Consoles),
+            ("Clips", crate::app::Route::Clips),
+            ("Info", crate::app::Route::Info),
+        ] {
+            vistas.push((nombre.to_owned(), None, ruta));
+        }
+        let mut malos = Vec::new();
+        for ancho in [900.0, 1280.0] {
+            for (nombre, pestana, ruta) in &vistas {
+                let backend = crate::backend::Backend::de_prueba(settings.clone());
+                let (shell, vcx) = cx.add_window_view(|_, cx| AppShell::new(backend, cx));
+                gpui::aplastados::tomar();
+                vcx.update(|_, cx| {
+                    if let Some(i) = pestana {
+                        let mut st = SettingsUiState::new(shell.downgrade(), cx);
+                        st.category = *i;
+                        cx.set_global(st);
+                    }
+                    shell.update(cx, |s, cx| {
+                        s.navigate(ruta.clone(), cx);
+                        s.transition = None;
+                    });
+                });
+                vcx.simulate_resize(gpui::size(px(ancho), px(800.0)));
+                vcx.run_until_parked();
+                for (texto, b) in gpui::aplastados::tomar() {
+                    let corto: String = texto.chars().take(40).collect();
+                    malos.push(format!("{ancho} px, {nombre}: «{corto}» en {b:?}"));
+                }
+            }
+        }
+        assert!(malos.is_empty(), "textos aplastados:
+{}", malos.join("
+"));
+    }
 }

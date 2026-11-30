@@ -156,6 +156,11 @@ pub fn actual() -> &'static Paleta {
 
 /// Cambia de tema por su id (`vice`, `azulejo`…). Uno desconocido o vacío pone el de por
 /// defecto. La ventana toma los colores nuevos en el siguiente repintado.
+/// Solo en las pruebas (corren en paralelo): la prueba del tema lo toma entera y
+/// `AppShell::new` mientras elige el tema, para que no se pisen el tema global.
+#[cfg(test)]
+pub(crate) static PRUEBAS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub fn usar(id: &str) {
     let lista = paletas();
     let p = lista.iter().find(|p| p.id.eq_ignore_ascii_case(id.trim())).unwrap_or(&lista[0]);
@@ -437,7 +442,9 @@ mod tests {
 
     #[test]
     fn cambiar_de_tema() {
-        // Un solo test toca el tema global (los tests corren en paralelo).
+        // Un solo test toca el tema global (los tests corren en paralelo); `AppShell::new`
+        // también lo elige, así que se espera a que termine.
+        let _bloqueo = PRUEBAS.lock().unwrap_or_else(|e| e.into_inner());
         assert_eq!(actual().id, "vice", "por defecto");
         usar("Neon");
         assert_eq!(actual().id, "neon");
