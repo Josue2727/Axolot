@@ -1781,4 +1781,62 @@ mod tests {
             );
         }
     }
+
+    /// Extra (pantallas táctiles, con la app de verdad): en «Interfaz táctil: Automático» los
+    /// selectores siguen de 38 hasta tocar la pantalla; un toque abre la lista y otro elige, y
+    /// en modo táctil miden 48 (el mouse los devuelve a 38 salvo con «Siempre»).
+    #[gpui::test]
+    fn en_modo_tactil_lo_que_se_toca_crece_y_los_toques_eligen(cx: &mut gpui::TestAppContext) {
+        use chiaki_settings::settings::ModoTactil;
+        use gpui::{TouchEvent, TouchId, TouchPhase};
+        let mut s = test_settings();
+        s.set_plus_bienvenida_hecha(true);
+        let settings = std::sync::Arc::new(std::sync::Mutex::new(s));
+        let control = pestanas::PESTANAS.iter().position(|p| *p == "control").unwrap();
+        let backend = crate::backend::Backend::de_prueba(settings.clone());
+        let (shell, vcx) = cx.add_window_view(|_, cx| AppShell::new(backend, cx));
+        vcx.update(|_, cx| {
+            let mut st = SettingsUiState::new(shell.downgrade(), cx);
+            st.category = control;
+            cx.set_global(st);
+            shell.update(cx, |s, cx| {
+                s.navigate(crate::app::Route::Settings, cx);
+                s.transition = None;
+            });
+        });
+        // Alta, para que se vea toda la pestaña sin bajar.
+        vcx.simulate_resize(gpui::size(px(1280.0), px(6000.0)));
+        vcx.run_until_parked();
+        const SELECTOR: &str = "select-trigger-controls-touch-mode";
+        let caja = |vcx: &mut gpui::VisualTestContext, sel: &'static str| {
+            vcx.debug_bounds(sel).unwrap_or_else(|| panic!("no se dibujó «{sel}»"))
+        };
+        let tocar = |vcx: &mut gpui::VisualTestContext, id: u64, p: gpui::Point<gpui::Pixels>| {
+            for phase in [TouchPhase::Started, TouchPhase::Ended] {
+                vcx.simulate_event(TouchEvent { id: TouchId(id), phase, position: p, time: None });
+            }
+            vcx.run_until_parked();
+        };
+        assert_eq!(caja(vcx, SELECTOR).size.height, px(38.0), "con el mouse, como siempre");
+
+        let c = caja(vcx, SELECTOR).center();
+        tocar(vcx, 1, c);
+        assert_eq!(lista_abierta(vcx).as_deref(), Some("controls-touch-mode"), "un toque abre");
+        assert_eq!(caja(vcx, SELECTOR).size.height, px(48.0), "después de tocar, 48");
+        let opcion = caja(vcx, "select-opt-siempre");
+        assert!(opcion.size.height >= px(48.0), "las opciones también: {opcion:?}");
+        tocar(vcx, 2, opcion.center());
+        assert_eq!(settings.lock().unwrap().modo_tactil(), ModoTactil::Siempre, "otro toque elige");
+
+        // Con «Siempre», el mouse no lo achica; en «Automático», sí.
+        let m = gpui::Modifiers::default();
+        vcx.simulate_mouse_move(gpui::point(px(5.0), px(5.0)), None, m);
+        vcx.simulate_mouse_move(gpui::point(px(60.0), px(5.0)), None, m);
+        vcx.run_until_parked();
+        assert_eq!(caja(vcx, SELECTOR).size.height, px(48.0));
+        settings.lock().unwrap().set_modo_tactil(ModoTactil::Automatico);
+        vcx.update(|window, _| window.refresh());
+        vcx.run_until_parked();
+        assert_eq!(caja(vcx, SELECTOR).size.height, px(38.0));
+    }
 }

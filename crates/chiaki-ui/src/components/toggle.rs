@@ -64,13 +64,16 @@ impl RenderOnce for Toggle {
         let checked = self.checked;
         let disabled = self.disabled;
 
+        // Extra: en modo táctil (`crate::tactil`), 60×36 con el botón de 28.
+        let tactil = crate::tactil::activo();
+        let (ancho, alto, boton) = if tactil { (60.0, 36.0, 28.0) } else { (48.0, 28.0, 20.0) };
         div()
             .id(self.id)
             // Extra: 48×28 con el botón de 20, como en la maqueta. El borde (transparente) solo
             // se ve con el foco.
-            .w(px(48.0))
-            .h(px(28.0))
-            .rounded(px(14.0))
+            .w(px(ancho))
+            .h(px(alto))
+            .rounded(px(alto / 2.0))
             .bg(track)
             .border_2()
             .border_color(gpui::transparent_black())
@@ -94,6 +97,6 @@ impl RenderOnce for Toggle {
             .when_some(self.focus, |el, fh| {
                 el.track_focus(&fh).focus(move |s| theme::con_foco(s, theme::accent()))
             })
-            .child(div().size(px(20.0)).rounded_full().bg(knob))
+            .child(div().size(px(boton)).rounded_full().bg(knob))
     }
 }

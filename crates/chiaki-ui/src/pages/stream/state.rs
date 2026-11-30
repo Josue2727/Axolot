@@ -366,6 +366,8 @@ pub struct StreamUiState {
     keys: HashSet<InKey>,
     /// Extra: el hilo que manda el mando a la sesión (id de la sesión y el hilo).
     envio: Option<(u64, chiaki_input::envio::EnvioMando)>,
+    /// Extra: la pantalla táctil (panel táctil y mando en pantalla, `super::pantalla`).
+    pub(crate) pantalla: super::pantalla::PantallaTactil,
     /// Nach Overlay-Schluss den Stream-Fokus wiederherstellen (page).
     pub(crate) refocus_pending: bool,
 
@@ -415,7 +417,13 @@ impl StreamUiState {
             .map(|v| !v.is_empty() && v != "0")
             .unwrap_or(false);
 
+        // Extra: la pantalla táctil, con sus ajustes (con una Xbox no hay panel táctil).
+        let pantalla = super::pantalla::PantallaTactil::desde_ajustes(
+            &backend.settings().lock().unwrap_or_else(|e| e.into_inner()),
+            matches!(host, HostId::Xbox { .. }),
+        );
         let mut state = Self {
+            pantalla,
             host_label: host_label(&backend, &host),
             host_id: host,
             fake,
@@ -1213,6 +1221,8 @@ impl StreamUiState {
             panel_abierto,
             toques,
             teclado,
+            // Extra: los dedos sobre la imagen (panel táctil y mando en pantalla).
+            pantalla: self.pantalla.estado(ahora),
             pulso: self.menu.pulso(),
             publicada: ahora,
         };

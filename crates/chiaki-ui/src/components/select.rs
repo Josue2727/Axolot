@@ -210,7 +210,8 @@ impl RenderOnce for Select {
                     // Extra: como en la maqueta: 38 px de alto, esquinas de 10, el borde de los
                     // botones y la letra en seminegrita.
                     .px(px(14.0))
-                    .h(px(38.0))
+                    // Extra: 48 en modo táctil (`crate::tactil`).
+                    .h(px(crate::tactil::alto(38.0)))
                     .rounded(px(theme::RADIUS_MD))
                     .bg(theme::surface2())
                     .border_1()
@@ -338,6 +339,10 @@ impl RenderOnce for Select {
                                 .justify_between()
                                 .px(px(theme::SP_3))
                                 .py(px(theme::SP_2))
+                                // Extra: opciones de 48 en modo táctil (`crate::tactil`).
+                                .when(crate::tactil::activo(), |el| {
+                                    el.min_h(px(crate::tactil::MINIMO))
+                                })
                                 .text_size(px(theme::SIZE_BODY))
                                 .text_color(if is_selected {
                                     theme::text_primary()

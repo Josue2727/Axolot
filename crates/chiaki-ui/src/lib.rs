@@ -65,6 +65,8 @@ pub mod psn_login;
 mod recientes;
 // Extra: temas de la comunidad (aviso al arrancar, abrir su carpeta, exportar).
 mod temas_comunidad;
+// Extra: pantallas táctiles (modo táctil, zonas que toman los toques, teclado en pantalla).
+pub mod tactil;
 pub mod theme;
 // Extra (Linux): barra de título propia donde el escritorio no pone una (GNOME en Wayland).
 mod ventana_linux;
