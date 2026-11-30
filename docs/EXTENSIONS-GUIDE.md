@@ -2,18 +2,22 @@
 
 > Leer en español: [EXTENSIONES-GUIA.md](EXTENSIONES-GUIA.md).
 
-An extension is a package (a ZIP file) that adds things to Axolot without building anything. For
-now (phase 1) it can bring:
+An extension is a package (a ZIP file) that adds things to Axolot. It can bring:
 
 - **Color themes**, in the same format as the ones in the themes folder ([THEMES.md](THEMES.md)),
   with their background image if you want.
 - Standalone **Home backgrounds**, listed under **Home background** next to the ones Axolot ships.
-- **Translations of its own texts** (its name, its description and the names of its themes and
-  backgrounds). They can't change any text of the app.
+- **Translations of its own texts** (its name, its description and the names of its themes,
+  backgrounds and options). They can't change any text of the app.
+- **Code** (since phase 2): a WebAssembly component that hears about what happens (sessions,
+  consoles, recording) and can show notifications, keep its own data and have options. See
+  [Extensions with code](#extensions-with-code).
 
-An extension **doesn't run code** and can't read your accounts, consoles, codes or settings:
-Axolot only copies its files into their own folder and reads themes, images and texts from there.
-The full design, with what comes next (WebAssembly code, a signed catalog), is in
+No extension can read your accounts, keys, codes or the app's settings, read your files, use the
+network or control the console. The ones that only bring themes, backgrounds and texts don't run
+anything: Axolot copies their files into their own folder and reads from there. The ones with code
+run it isolated, with time and memory limits, and only with what you accepted when installing
+them. The full design, with what comes next (a signed catalog, network), is in
 [EXTENSIONES.md](EXTENSIONES.md) (Spanish).
 
 ## Installing, turning off and removing
@@ -26,7 +30,12 @@ In **Settings → Extensions**:
   you trust). With **Install**, its themes and backgrounds show up in **Appearance** right away.
 - Each extension has a switch to **turn it off** without removing it, and an **Uninstall**
   button. If you were using one of its themes or backgrounds, the default one comes back (and if
-  you turn it on again, yours does).
+  you turn it on again, yours does). Uninstalling also deletes the data it saved.
+- If the extension has **options**, they're below, on its card.
+- **Updating**: install the file of a newer version of the same extension (the same `id`). The
+  dialog says from which version to which, marks with **New** what it asks for that it didn't
+  before, and warns if the author changed. Its data, its options and whether it was on or off are
+  kept. A version that is the same as or older than the installed one isn't installed.
 - **Open folder** opens the extensions folder (`extensiones` in Axolot's data, next to `temas`).
 
 The state of each one:
@@ -35,8 +44,12 @@ The state of each one:
 |---|---|
 | **On** | Loaded: its themes and backgrounds are in Appearance. |
 | **Off** | Installed but turned off. |
-| **Incompatible** | It asks for something this version of Axolot doesn't have (another app version, a newer format, code). The reason is shown. |
+| **Incompatible** | It asks for something this version of Axolot doesn't have (another app version, a newer format, code for another version of the world). The reason is shown. |
 | **Damaged** | Something is missing or changed since it was installed. The file is shown. Uninstall it and install it again. |
+
+The ones with code also have a second state: **Starting…**, **Running**, **Didn't start** (its
+code isn't valid for this version, or it changed) or **Stopped** (it failed or took too long and
+turned itself off; it says why, and you can turn it on again).
 
 Don't copy extensions into the folder by hand: when installing, Axolot records the size and CRC
 of every file, and a folder that wasn't installed from the app (or that changed afterwards) shows
@@ -50,8 +63,8 @@ If an extension keeps Axolot from opening, start it without extensions:
 axolot --no-extensions
 ```
 
-(`--sin-extensiones` works too.) None is loaded, but they're listed in Settings → Extensions so
-you can remove the one causing trouble.
+(`--sin-extensiones` works too.) None is loaded, nor its code, but they're listed in Settings →
+Extensions so you can remove the one causing trouble.
 
 ## Making one
 
@@ -111,8 +124,10 @@ opacidad = 0.7
 | `descripcion` | No | One or two sentences. Up to 300 characters. |
 | `fuente` | No | Where its source files or its page are, with `https://`. |
 | `app` | No | Which Axolot versions work, as a semver requirement (`">=1.1"`, `">=1.1, <2"`). With a version that doesn't match it shows as **Incompatible**. |
-| `capacidades` | Yes | What it asks for. In phase 1: `"temas"` (themes) and `"fondos"` (backgrounds). A capability this version doesn't know makes it **Incompatible**. |
+| `capacidades` | Yes | What it asks for: `"temas"` (themes), `"fondos"` (backgrounds) and, with code, the ones in [Extensions with code](#capabilities). A capability this version doesn't know makes it **Incompatible**. |
+| `mundo` | With code | Which version of the WIT world its code is for: `"axolot:extension@0.1.0"`. |
 | `[[fondos]]` | No | The standalone backgrounds, one block each (up to 20). |
+| `[[ajustes]]` | No | Its options, one block each (up to 20). See [Options](#options). |
 
 Each `[[fondos]]`:
 
@@ -158,6 +173,135 @@ Everything is optional. Axolot looks for the app's language, then another one of
 language (`es-MX` → `es-419`), then English and, if there's none, uses what the manifest says.
 Other keys are ignored: an extension never changes the app's texts.
 
+The options of an extension with code go in `[ajustes]`: the name under its key, the description
+under `"<key>.descripcion"` and the name of each choice of a list under `"<key>.<id>"` (in quotes,
+because of the dot):
+
+```toml
+[ajustes]
+avisar = "Notify every few clips"
+"resumen.descripcion" = "How long it lasted and how many clips you saved."
+"idioma.es" = "Spanish"
+```
+
+## Extensions with code
+
+An extension can bring a **WebAssembly component** (`extension.wasm`) made for Axolot's WIT world,
+[`crates/extension-sdk/wit/extension.wit`](../crates/extension-sdk/wit/extension.wit) (version
+0.1). The code hears about what happens and can answer with what it asked for in `capacidades`,
+nothing else. There's a complete example in
+[`docs/extensiones/ejemplo-codigo`](extensiones/ejemplo-codigo): it counts the clips of each
+session, lets you know every so many and, at the end, tells you how long you played.
+
+### Capabilities
+
+| Capability | What it can do | What it gets |
+|---|---|---|
+| `eventos.sesion` | Know when a stream starts and ends. | The type of console (`ps5`, `ps4`, `xbox`), its nickname, the game (if known) and, at the end, how many seconds it lasted. |
+| `eventos.consola` | Know when a console on the network turns on, goes into rest mode or stops answering. | The type, the name it announces and the state. |
+| `eventos.grabacion` | Know when a recording starts or stops and when a clip is saved. | The clip's file name (without the folder), its length and the game. |
+| `notificar` | Show notifications in Axolot. | Up to 5 a minute; the title is cut at 80 characters and the text at 300. |
+| `almacen` | Keep its own data between sessions. | Up to 1 MiB, 256 keys and 64 KiB per value. Kept when it's updated and deleted when it's uninstalled. |
+| `ajustes` | Have options the user changes on its card. | It can only read the values; it hears when they change. |
+
+It can always write to Axolot's log (with its `id` in front; up to 30 lines a minute of 500
+characters). It never gets the console's address, its MAC, any key or code, or the app's
+settings.
+
+What the WIT doesn't have doesn't exist for the extension: there's no WASI (no files, network,
+clock, processes or environment variables) and no way to send buttons to the console. Axolot
+checks the component when installing it and rejects the package if it imports something that isn't
+in the world, uses an interface without asking for its capability, or is for another version of
+the world.
+
+### Options
+
+Each `[[ajustes]]` declares an option that shows on the extension's card:
+
+```toml
+[[ajustes]]
+clave = "cada"
+tipo = "numero"
+nombre = "Every how many clips"
+descripcion = "You're told when the session reaches a multiple of this number."
+min = 1
+max = 50
+defecto = 5
+```
+
+| Key | Required? | What it is |
+|---|---|---|
+| `clave` | Yes | How the code reads it: `a-z`, `0-9`, `.`, `_` and `-`, up to 64. |
+| `tipo` | Yes | `interruptor` (switch), `numero` (number), `lista` (list) or `texto` (text). |
+| `nombre` | Yes | What's shown. Up to 40 characters. |
+| `descripcion` | No | One line below it. Up to 300 characters. |
+| `defecto` | No | The default value: `true`/`false`, a number, the `id` of a choice or a text. |
+| `min`, `max`, `paso` | No | For `numero` (0, 100 and 1 by default). |
+| `opciones` | With `lista` | `[{ id = "es", nombre = "Español" }, …]`, up to 20. |
+| `max` | No | For `texto`: how many characters (1 to 200; 200 if missing). |
+
+The code reads the value as text (`"true"`, `"5"`, `"es"`…). It needs the `ajustes` capability.
+
+### Limits
+
+| What | Limit | If it goes over |
+|---|---|---|
+| Each event | 100 ms | It's cut. With 3 cuts in 10 minutes it's turned off. |
+| `iniciar` and each option change | 1 s | The same. |
+| Memory | 32 MiB | It fails: it's turned off. |
+| Stack | 512 KiB | It fails: it's turned off. |
+| `extension.wasm` | 8 MB | The package isn't installed. |
+| Waiting events | 64 | The oldest ones are dropped (the log counts them). |
+
+If the code fails (a `panic`, an `unreachable`, it runs out of memory or stack), Axolot turns it
+off right away, saves what it had in its store and shows a notice; the other extensions keep
+going. It stays off the next time too, until you turn it on again. No extension can slow the
+stream down: they run on their own thread, with low priority.
+
+Threads, shared memory, `memory64`, GC, exceptions and the component model's async functions
+aren't allowed either.
+
+### Making it in Rust
+
+The SDK is [`crates/extension-sdk`](../crates/extension-sdk) (license `MIT OR Apache-2.0`, like
+the WIT and the example: your extension can have any license you want). An extension is a type
+that implements `Extension` (all its functions are optional):
+
+```rust
+use extension_sdk::{avisos, Evento, Extension};
+
+struct Hello;
+
+impl Extension for Hello {
+    fn al_evento(e: Evento) {
+        if let Evento::ClipGuardado(clip) = e {
+            avisos::notificar("Clip saved", &clip.archivo);
+        }
+    }
+}
+
+extension_sdk::exportar!(Hello);
+```
+
+To build it (with stable Rust and [`wasm-tools`](https://github.com/bytecodealliance/wasm-tools)):
+
+```text
+rustup target add wasm32-unknown-unknown
+cargo install wasm-tools
+cd docs/extensiones/ejemplo-codigo
+cargo build --release --target wasm32-unknown-unknown
+wasm-tools component new target/wasm32-unknown-unknown/release/contador_de_clips.wasm -o paquete/extension.wasm
+cargo run -p chiaki-extensiones --example empaquetar -- docs/extensiones/ejemplo-codigo/paquete contador.axolot-ext
+```
+
+It's `wasm32-unknown-unknown`, not `wasm32-wasip2`: Axolot doesn't give WASI, and a component that
+imports it is rejected. Another language works if it generates a component for the same WIT (for
+example, with [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen)).
+
+The package carries the component, never code already compiled for the machine (`.cwasm`): Axolot
+compiles it the first time and keeps it in its own cache, signed with a key of this PC, so it only
+loads what it compiled itself.
+
 ## Packaging
 
 Compress **the contents** of the folder (or the whole folder: if everything is inside a single
@@ -181,9 +325,10 @@ cargo run -p chiaki-extensiones --example empaquetar -- docs/extensiones/ejemplo
 | `temas/*.toml`, `temas/*.png`, `temas/*.jpg` | Themes and their images. |
 | `fondos/*.png`, `fondos/*.jpg` | Standalone backgrounds. |
 | `locales/<language>.toml` | Texts in other languages (up to 40). |
+| `extension.wasm` | The code: a WebAssembly component (up to 8 MB, at the root). It needs `mundo` in the manifest. |
 
-Anything else and the package isn't installed: executables, libraries, scripts, other folders or
-folders inside the folders. Also:
+Anything else and the package isn't installed: executables, libraries, scripts, already compiled
+code (`.cwasm`), other `.wasm` files, other folders or folders inside the folders. Also:
 
 - File and folder names can only have unaccented letters, digits, `.`, `_` and `-`, up to 64
   characters, not starting with `.` or `-`.
@@ -199,8 +344,9 @@ nothing.
 
 ## What they don't do yet
 
-- **Updating**: to install another version of the same extension, uninstall the old one first.
+- **Going back to an older version**: when updating, the old version is deleted.
 - **The capture card viewer** uses the default theme if the chosen one comes from an extension
-  (it does use the ones from the themes folder).
-- Code, events, network, a catalog and signatures come in the next phases
+  (it does use the ones from the themes folder), and its sessions and clips don't reach
+  extensions with code yet.
+- Commands in the stream menu, widgets, network, a catalog and signatures come in the next phases
   ([EXTENSIONES.md](EXTENSIONES.md)).

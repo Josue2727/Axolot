@@ -1,8 +1,8 @@
 # Extensiones de Axolot: borrador de diseño
 
-> **Estado: aprobado el 29 de noviembre de 2026 (ver §11). Fase 1 implementada** (paquetes sin
-> código, Ajustes › Extensiones). Este documento compara opciones y recomienda una. Fecha:
-> noviembre de 2026.
+> **Estado: aprobado el 29 de noviembre de 2026 (ver §11). Fases 1 y 2 implementadas** (paquetes
+> sin código, Ajustes › Extensiones; extensiones con código en wasmtime, el SDK y un ejemplo). Este
+> documento compara opciones y recomienda una. Fecha: noviembre de 2026.
 
 ## 1. Objetivo
 
@@ -333,8 +333,8 @@ Las estimaciones son de trabajo efectivo de un agente, más la revisión de Josu
 | Fase | Qué | Estimación |
 |---|---|---|
 | 0 | Temas como datos, `accent_text`, 15 temas, temas de la comunidad (esta rama) | Hecha |
-| 1 | Paquete `.axolot-ext` sin código (temas, fondos, traducciones), Ajustes → Extensiones (lista, activar, desinstalar, instalar desde archivo) y diálogo de capacidades | 4–6 días |
-| 2 | Runtime wasmtime LTS, mundo WIT v0.1 (eventos de sesión, consola y grabación; notificar; almacén; ajustes declarativos), hilo propio, límites, modo seguro y caché `.cwasm`. SDK `axolot-extension-api` (MIT/Apache), una extensión de ejemplo y su documentación. Medir el tamaño del binario y el tiempo de compilación, y decidir el plan B si hace falta | 8–12 días |
+| 1 | Paquete `.axolot-ext` sin código (temas, fondos, traducciones), Ajustes → Extensiones (lista, activar, desinstalar, instalar desde archivo) y diálogo de capacidades | Hecha |
+| 2 | Runtime wasmtime LTS, mundo WIT v0.1 (eventos de sesión, consola y grabación; notificar; almacén; ajustes declarativos), hilo propio, límites, modo seguro y caché `.cwasm`. SDK `extension-sdk` (MIT/Apache), una extensión de ejemplo y su documentación. Medir el tamaño del binario y el tiempo de compilación, y decidir el plan B si hace falta | Hecha (sin plan B: ver las medidas abajo) |
 | 3 | Comandos en el menú del stream y widgets declarativos del HUD, sobre el diseño nuevo de esas pantallas | 4–6 días |
 | 4 | Capacidad `red` (hosts declarados) y `discord.presencia`, con un ejemplo de webhook de Discord para clips y sesiones | 3–5 días |
 | 5 | Catálogo firmado (minisign), CI del catálogo (reproducible), actualizaciones y revisión | 5–8 días |
@@ -342,7 +342,7 @@ Las estimaciones son de trabajo efectivo de un agente, más la revisión de Josu
 **Total**: entre 5 y 7 semanas. Cada fase se entrega por separado y se puede parar entre fases.
 
 **Riesgos:**
-- El tamaño y el tiempo de compilación de wasmtime (se mide en la fase 2).
+- El tamaño y el tiempo de compilación de wasmtime (medidos en la fase 2: ver abajo).
 - Seguir las versiones LTS.
 - Errores en las funciones del host, que necesitan fuzzing de los límites.
 - Que los puntos de interfaz dependan del rediseño pendiente.
@@ -380,6 +380,73 @@ Josue aprobó las recomendaciones con un «sí» el **29 de noviembre de 2026**:
   propia extensión: nunca cambian los de Axolot.
 - **Modo seguro**: `axolot --sin-extensiones` (o `--no-extensions`). El aviso tras dos cierres
   malos se deja para la fase 2, cuando una extensión pueda ejecutar código.
+
+### Lo que cambió al implementar la fase 2
+
+- **Dos crates.** La revisión del código (`chiaki-extensiones/src/codigo.rs`, con `wasmparser`,
+  sin ejecutar nada) va en el crate de siempre, y el motor (wasmtime, el hilo, el almacén, la
+  caché) en `crates/chiaki-extensiones-codigo`. Así, lo que instala y lista extensiones no
+  compila wasmtime.
+- **El SDK se llama `extension-sdk`**, no `axolot-extension-api`: ningún nombre de crate lleva la
+  marca. Va en `crates/extension-sdk`, con `MIT OR Apache-2.0`, su propio `[workspace]` y nada de
+  código AGPL (solo `wit-bindgen`). El WIT vive ahí (`wit/extension.wit`) y la app lo lee del
+  mismo archivo. La marca está en una sola constante (`marca::PAQUETE_WIT`); el WIT y los módulos
+  que genera (`axolot::extension`) la repiten porque los genera el WIT.
+- **El mundo final** no tiene una interfaz `host` con todo: son cuatro (`avisos`, `almacen`,
+  `ajustes` y `registro`), más los `tipos`. La app solo enlaza las de las capacidades aceptadas
+  (y `registro` siempre), así que un componente que importa otra cosa no se instala y, si lo
+  cambiaran a mano, no llega a instanciarse. Sin `http-post`, `hud-valor` ni `al-comando`: son de
+  las fases 3 y 4. Los eventos usan registros en vez de tuplas, y la consola puede ser
+  `capturadora` u `otra`. Una prueba lee el `.wit` y falla con cualquier palabra que no esté en
+  su lista (y con cualquiera de secretos, ajustes de la app, red, archivos, procesos o entrada).
+- **Plazos.** Un tick cada 10 ms, que solo corre mientras hay una llamada (en reposo no gasta
+  CPU). 100 ms por evento y 1 s para `iniciar` y cada cambio de ajuste. Si se pasa, la llamada
+  se corta y la instancia se rehace; con 3 cortes en 10 minutos se desactiva. Cualquier otro
+  fallo (un trap, un pánico, quedarse sin memoria o sin pila) la desactiva enseguida, con un
+  aviso; las demás siguen. Memoria: 32 MiB, 10 000 elementos de tabla y 512 KiB de pila.
+- **Carpetas.** El almacén va en `<extensiones>/.datos/<id>/almacen.bin` (formato propio con
+  CRC, leído con cuidado) y la caché en `<extensiones>/.cache/`. Sin carpetas por versión:
+  actualizar reemplaza la carpeta de la extensión y deja `.datos`, sus ajustes y si estaba
+  activa. Volver a una versión anterior sigue pendiente (fase 5).
+- **La caché `.cwasm`** solo carga lo que la app compiló en este equipo: un HMAC-SHA256 con una
+  clave al azar del equipo (`.cache/clave`) sobre la huella de wasmtime y la CPU, la versión de
+  la app, el id y el SHA-256 del `.wasm`. Si el sistema no da azar, no se usa. Un paquete con
+  `.cwasm` (o con otro `.wasm`) no se instala, y el `.wasm` se valida con `wasmparser` (sin hilos,
+  GC, excepciones, `memory64` ni lo asíncrono) antes de compilarlo.
+- **Actualizar desde un archivo**: el mismo `id` con una versión mayor. El diálogo marca las
+  capacidades nuevas y avisa si cambió el autor. Una versión igual o anterior no se instala.
+- **Eventos que todavía no llegan**: los del visor de capturadora (es otro proceso). Las
+  sesiones de PSN remoto llegan sin el nombre de la consola.
+- **Modo seguro** (`--sin-extensiones`) tampoco carga código. El aviso tras dos cierres malos
+  sigue pendiente: un fallo del código ya desactiva solo esa extensión sin cerrar la app.
+
+#### Lo que suma wasmtime
+
+Medido el 29 de noviembre de 2026 en el PC de desarrollo (Core Ultra 7 265K), con builds
+`--release` limpias de `chiaki-app` con `-j 4`: la base es `24df341` y la otra, esta fase
+(wasmtime 48.0.10 con `cranelift` y `component-model`, sin `wasi`, `gc`, `threads` ni `async`).
+
+| Qué | Antes | Con la fase 2 | Diferencia |
+|---|---|---|---|
+| `axolot.exe` | 33,4 MiB | 46,2 MiB | +12,9 MiB |
+| `axolot.exe` comprimido (deflate 9, como el instalador) | 15,0 MiB | 19,1 MiB | +4,2 MiB (~4,4 MB) |
+| Build release limpia | 5 min 15 s | 6 min 18 s | +20 % |
+
+En marcha (`cargo run --release -p chiaki-extensiones-codigo --example reposo`):
+
+- **Sin extensiones con código** no se crea el motor ni su hilo: no gasta nada más que el
+  binario.
+- **Con el ejemplo cargado**: compilarlo tarda 32 ms la primera vez y 6 ms desde la caché. Suma
+  unos 8 MiB de memoria (conjunto de trabajo; en otra corrida, justo después de compilar, 16 MiB)
+  y reserva 4 GiB de espacio de direcciones por instancia (no es memoria: son las guardas de
+  wasmtime para la memoria de 32 bits).
+- **En reposo**, 10 s sin eventos: 0 µs de CPU medidos (el reloj de los plazos solo corre
+  durante una llamada).
+- **Por evento**: unos 0,5 ms de CPU con el ejemplo, que escribe su almacén en cada clip.
+
+Queda por debajo de los límites que se fijaron para seguir sin plan B (10 MB más en el
+instalador, el doble de tiempo de build o CPU en reposo medible). El plan B era wasmi (un
+intérprete) con un ABI propio y pequeño en vez del modelo de componentes.
 
 La guía para autores está en [EXTENSIONES-GUIA.md](EXTENSIONES-GUIA.md) (en inglés,
 [EXTENSIONS-GUIDE.md](EXTENSIONS-GUIDE.md)).
