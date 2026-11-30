@@ -131,6 +131,19 @@ impl DiscoveryHandle {
             {
                 events.send(UiEvent::HostsChanged);
             }
+            // Extra: a las extensiones con código, cuándo una consola se enciende, entra en
+            // reposo o deja de responder.
+            for host in new_hosts {
+                let antes = prev.iter().find(|h| h.host_addr == host.host_addr).map(|h| h.state);
+                if antes != Some(host.state) {
+                    crate::extensiones::consola_cambio(host, Some(host.state));
+                }
+            }
+            for old in prev.iter() {
+                if !new_hosts.iter().any(|h| h.host_addr == old.host_addr) {
+                    crate::extensiones::consola_cambio(old, None);
+                }
+            }
             *prev = new_hosts.to_vec();
         });
 

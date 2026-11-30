@@ -13,9 +13,11 @@
 //!   que un capturador de fuera (Windows.Graphics.Capture, que sí ve lo que dibuja DirectX) lo
 //!   borre; luego se cierra.
 //!
-//! - `AXOLOT_CAPTURA_PANTALLA`: `extensiones` (por defecto), `capacidades` (el diálogo al
-//!   instalar el ejemplo), `quitar` (el de desinstalar), `apariencia` (Apariencia con el tema
-//!   del ejemplo puesto) o `inicio` (Inicio con el fondo del ejemplo).
+//! - `AXOLOT_CAPTURA_PANTALLA`: `extensiones` (por defecto; también con el ejemplo con código),
+//!   `capacidades` (el diálogo al instalar el ejemplo), `codigo` (el diálogo al instalar el
+//!   ejemplo con código), `actualizar` (el de actualizarlo a una versión que pide algo más y es
+//!   de otro autor), `quitar` (el de desinstalar), `apariencia` (Apariencia con el tema del
+//!   ejemplo puesto) o `inicio` (Inicio con el fondo del ejemplo).
 //! - `AXOLOT_CAPTURA_IDIOMA`: el idioma de los textos (`de`, `ja`…).
 //!
 //! Lo lanza `capturar-app.ps1` (en el scratchpad de quien revisa), que antes mira que Axolot no
@@ -78,10 +80,45 @@ fn ejemplo() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/extensiones/ejemplo")
 }
 
+/// El ejemplo con código de la guía.
+fn ejemplo_codigo() -> PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../docs/extensiones/ejemplo-codigo/paquete")
+}
+
+fn paquete_de(dir: &std::path::Path) -> Option<chiaki_extensiones::Paquete> {
+    let bytes = chiaki_extensiones::paquete::empaquetar(dir).ok()?;
+    match chiaki_extensiones::paquete::analizar_bytes(&bytes) {
+        Ok(p) => Some(p),
+        Err(e) => {
+            eprintln!("capture: {} is not valid: {e}", dir.display());
+            None
+        }
+    }
+}
+
 /// El paquete de ejemplo, ya comprobado (para el diálogo de capacidades).
 pub(crate) fn paquete_de_ejemplo() -> Option<chiaki_extensiones::Paquete> {
-    let bytes = chiaki_extensiones::paquete::empaquetar(&ejemplo()).ok()?;
-    chiaki_extensiones::paquete::analizar_bytes(&bytes).ok()
+    paquete_de(&ejemplo())
+}
+
+/// El ejemplo con código en una versión nueva que pide algo más y es de otro autor (para el
+/// diálogo de actualizar). Se arma en la carpeta de datos inventada.
+fn actualizacion_del_ejemplo(datos: &std::path::Path) -> Option<chiaki_extensiones::Paquete> {
+    let dir = datos.join("actualizacion");
+    let _ = std::fs::remove_dir_all(&dir);
+    for f in ["extension.toml", "extension.wasm", "LICENSE", "locales/en.toml"] {
+        let destino = dir.join(f);
+        std::fs::create_dir_all(destino.parent()?).ok()?;
+        std::fs::copy(ejemplo_codigo().join(f), destino).ok()?;
+    }
+    let m = std::fs::read_to_string(dir.join("extension.toml")).ok()?;
+    let m = m
+        .replace("version = \"1.0.0\"", "version = \"1.1.0\"")
+        .replace("autor = \"Josue2727\"", "autor = \"Otra persona\"")
+        .replace("capacidades = [\"eventos.sesion\"", "capacidades = [\"eventos.consola\", \"eventos.sesion\"");
+    std::fs::write(dir.join("extension.toml"), m).ok()?;
+    paquete_de(&dir)
 }
 
 /// Antes de leer cualquier ajuste (lo llama `chiaki-app` al empezar): los datos a una carpeta
@@ -96,7 +133,19 @@ pub fn preparar() {
         std::process::exit(2);
     }
     chiaki_settings::app_paths::set_base_override(Some(p.datos.clone()));
-    if p.pantalla != "capacidades" {
+    if matches!(p.pantalla.as_str(), "extensiones" | "actualizar") {
+        match paquete_de(&ejemplo_codigo()) {
+            Some(paquete) => {
+                if let Err(e) =
+                    chiaki_extensiones::instalar(&paquete, chiaki_extensiones::Origen::Archivo)
+                {
+                    eprintln!("capture: could not install the code example: {e}");
+                }
+            }
+            None => eprintln!("capture: the code example package is not valid"),
+        }
+    }
+    if !matches!(p.pantalla.as_str(), "capacidades" | "codigo") {
         match paquete_de_ejemplo() {
             Some(paquete) => {
                 if let Err(e) =
@@ -215,9 +264,17 @@ pub(crate) fn empezar(
                 _ => crate::pages::settings::abrir_pestana(shell, "extensiones", cx),
             }
             match p.pantalla.as_str() {
-                "capacidades" => {
-                    if let Some(paquete) = paquete_de_ejemplo() {
-                        crate::extensiones::confirmar(shell, paquete, cx);
+                "capacidades" | "codigo" | "actualizar" => {
+                    let paquete = match p.pantalla.as_str() {
+                        "capacidades" => paquete_de_ejemplo(),
+                        "codigo" => paquete_de(&ejemplo_codigo()),
+                        _ => actualizacion_del_ejemplo(&p.datos),
+                    };
+                    if let Some(paquete) = paquete {
+                        match chiaki_extensiones::instalar::comprobar(&paquete) {
+                            Ok(plan) => crate::extensiones::confirmar(shell, paquete, plan, cx),
+                            Err(e) => eprintln!("capture: the package can't be installed: {e}"),
+                        }
                     }
                 }
                 "quitar" => crate::extensiones::confirmar_quitar(

@@ -676,6 +676,7 @@ impl Estado {
     fn marcar_inicio(&mut self) {
         self.grabando_desde = Some(SystemTime::now());
         self.marcas.clear();
+        crate::sucesos::emitir(crate::sucesos::Suceso::GrabacionIniciada);
         let carpeta = self.perfil.as_ref().and_then(|p| p.carpeta.clone());
         if let Some(a) = carpeta
             .as_deref()
@@ -693,6 +694,8 @@ impl Estado {
         let Some(desde) = desde else {
             return;
         };
+        let segundos = desde.elapsed().map_or(0, |d| u32::try_from(d.as_secs()).unwrap_or(u32::MAX));
+        crate::sucesos::emitir(crate::sucesos::Suceso::GrabacionDetenida { segundos });
         let carpeta = self.perfil.as_ref().and_then(|p| p.carpeta.clone());
         let antes = Duration::from_secs(CLIP_POR_DEFECTO.into()) / 2;
         let desde = desde - Duration::from_secs(10);
@@ -1012,6 +1015,11 @@ impl Estado {
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
             let vertical = self.config.vertical;
+            crate::sucesos::emitir(crate::sucesos::Suceso::ClipGuardado {
+                archivo: nombre.clone(),
+                segundos: segundos.min(self.segundos_bufer()),
+                juego: crate::clips::juego(),
+            });
             // El búfer guarda más de lo pedido: el clip se queda con sus últimos segundos.
             let recortar = (segundos < self.segundos_bufer()).then_some(segundos);
             let dur = recorte::duracion(segundos.min(self.segundos_bufer()));

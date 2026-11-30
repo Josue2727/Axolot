@@ -17,8 +17,9 @@ chiaki-render.workspace = true
 chiaki-nvidia.workspace = true
 # Extra: ajustes de stream según lo que puede hacer el PC.
 chiaki-equipo.workspace = true
-# Extra: extensiones (temas, fondos y traducciones sin código).
+# Extra: extensiones (temas, fondos y traducciones; las de código corren en chiaki-extensiones-codigo).
 chiaki-extensiones.workspace = true
+chiaki-extensiones-codigo.workspace = true
 chiaki-input.workspace = true
 chiaki-plus.workspace = true
 # Extra: Xbox Remote Play.

@@ -42,6 +42,7 @@ pub mod resumen;
 pub mod retencion;
 pub mod sonidos;
 pub mod subtitulos;
+pub mod sucesos;
 pub mod vertical;
 
 /// Carpeta de datos de la app (`data\` junto al exe en modo portable).
