@@ -46,6 +46,7 @@ https://github.com/user-attachments/assets/2f7072cb-4697-4e08-9e31-4da965dca9d9
 - [Temas e idiomas](#temas-e-idiomas)
 - [Instalar y compilar](#instalar-y-compilar)
 - [Paciencia, por favor](#paciencia-por-favor)
+- [Rendimiento medido](#rendimiento-medido)
 - [Créditos](#créditos)
 - [Aviso legal](#aviso-legal)
 - [Hecho con IA](#hecho-con-ia)
@@ -342,6 +343,17 @@ variables `CHIAKI_FFMPEG_DIR` y `CHIAKI_OPUS_DIR` se los indican a las pruebas.
 Axolot es un **hobby**: una sola persona, en su tiempo libre, sin fechas. Los issues y pull
 requests son bienvenidos y se leen, pero las respuestas pueden tardar. Si reportas un error, el
 log de `data\log` ayuda muchísimo. ¡Gracias por probarlo!
+
+## Rendimiento medido
+
+Medimos Axolot junto a otros clientes de Remote Play en una PC, una PS5 y una Xbox One S en la
+red de la casa, con programas de prueba que reciben y decodifican el stream durante 60 s sin
+dibujarlo. En la PS5, con ASTRO BOT en movimiento a 1080p60, Axolot y chiaki-ng 1.10.1 usaron
+unos 34 ms de CPU por segundo cada uno y chiaki-rust 7b95e82, 154; cuando copia cada cuadro a
+la memoria del sistema, Axolot usa más CPU que chiaki-ng. En el Inicio de la Xbox, Axolot mostró
+el primer cuadro en 3,2 s y Greenlight 2.4.2 en 5,7 s, con 61 y 199 ms/s de CPU. Son los números
+de un solo equipo: las tablas, cómo medimos y los límites están en
+[Acerca de › Rendimiento medido](https://docs.mjosue.me/es/about/performance/).
 
 ## Créditos
 
