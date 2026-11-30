@@ -122,6 +122,69 @@ pub(crate) fn abrir_en_tv(s: &chiaki_settings::settings::Settings) -> bool {
         && (es("SteamTenfoot") || es("SteamGamepadUI"))
 }
 
+/// «Ofrecer un acceso directo en Steam» (Ajustes › General): después de configurar Axolot (al
+/// terminar la bienvenida, al cerrar «¿Quién juega?» o al abrir) pregunta una sola vez si
+/// agregarlo a la biblioteca de Steam. No pregunta si ya está, si no hay Steam, si se abrió
+/// desde Steam ni si hay otra cosa encima.
+pub(crate) fn ofrecer(shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    // Las pruebas de la UI no miran el Steam de la PC.
+    if cfg!(test)
+        || shell.bienvenida.is_some()
+        || shell.quien_juega.is_some()
+        || shell.show_regist_wizard
+        || !shell.dialogs.is_empty()
+        || matches!(shell.route, crate::app::Route::Stream(_))
+        || chiaki_input::steam::bajo_steam()
+        || crate::captura_ui::pedido().is_some()
+    {
+        return;
+    }
+    let perfil = {
+        let s = shell.backend.settings().lock().unwrap_or_else(|e| e.into_inner());
+        if !s.add_steam_shortcut_ask() || s.plus_steam_ofrecido() {
+            return;
+        }
+        s.current_profile()
+    };
+    let e = estado(&perfil);
+    if !e.hay_steam || e.app.is_some() {
+        return;
+    }
+    tracing::info!("steam: offering to add the shortcut");
+    // Una sola vez, se conteste lo que se conteste.
+    let r = shell
+        .backend
+        .settings()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .update(|s| s.set_plus_steam_ofrecido(true));
+    if let Err(e) = r {
+        tracing::warn!("steam: could not save settings: {e}");
+    }
+    mostrar_oferta(shell, cx, perfil);
+}
+
+/// El diálogo de [`ofrecer`] (también para el modo de captura de desarrollo).
+pub(crate) fn mostrar_oferta(shell: &mut AppShell, cx: &mut Context<AppShell>, perfil: String) {
+    let weak = cx.entity().downgrade();
+    let dialogo = Dialog::new(
+        "steam-ofrecer",
+        t!("settings.system.steam_offer_title"),
+        t!("settings.system.steam_offer_desc"),
+    )
+    .button(DialogButton::new(t!("settings.system.steam_offer_no"), ButtonVariant::Ghost))
+    .button(
+        DialogButton::new(t!("settings.system.steam_offer_yes"), ButtonVariant::Primary).action(move |_, cx| {
+            let opciones = opciones_app(&perfil);
+            let _ = weak.update(cx, |shell, cx| {
+                let apagar_input = hay_mando_playstation(shell);
+                pedir(shell, cx, Cambio::Agregar { visor: false, opciones, apagar_input });
+            });
+        }),
+    );
+    shell.push_dialog(dialogo, cx);
+}
+
 /// Lo que se pide desde los Ajustes.
 #[derive(Debug, Clone)]
 enum Cambio {
@@ -394,21 +457,16 @@ fn aplicar(steam: &SteamShortcuts, cambio: &Cambio) -> Result<Hecho, chiaki_stea
         }
         Cambio::Quitar => {
             let visor = t!("settings.system.steam_capture_name");
-            let todos = steam.all_shortcuts()?;
-            let antes = todos.len();
-            let quedan: Vec<_> = todos
-                .into_iter()
-                .filter(|s| {
-                    let nombre = s.app_name().unwrap_or("");
-                    let nuestro = nombre.eq_ignore_ascii_case(APP)
-                        || nombre.eq_ignore_ascii_case(visor)
-                        || SteamShortcuts::points_here(s);
-                    !nuestro
-                })
-                .collect();
-            let quitados = antes - quedan.len();
+            let (quitar, quedan): (Vec<_>, Vec<_>) = steam.all_shortcuts()?.into_iter().partition(|s| {
+                let nombre = s.app_name().unwrap_or("");
+                nombre.eq_ignore_ascii_case(APP) || nombre.eq_ignore_ascii_case(visor) || SteamShortcuts::points_here(s)
+            });
+            let quitados = quitar.len();
             if quitados > 0 {
                 steam.update_shortcuts(&quedan)?;
+                // Sus imágenes también (las puso Axolot al agregarlos).
+                let imagenes: usize = quitar.iter().map(|s| steam.remove_artwork(s)).sum();
+                tracing::info!("steam: removed {imagenes} artwork file(s)");
             }
             tracing::info!("steam: removed {quitados} shortcut(s)");
             Ok(Hecho::Quitado(quitados))
@@ -445,4 +503,90 @@ fn leer_ids(steam: &SteamShortcuts) -> Estado {
         }
     }
     Estado { app, visor: visor_acceso, ..Estado::default() }
+}
+
+/// Con el Steam de verdad: solo a mano (`AXOLOT_STEAM_REAL=1`), porque abre y cierra Steam.
+/// Antes copia `shortcuts.vdf` y `localconfig.vdf` en `AXOLOT_STEAM_RESPALDO`. No imprime rutas
+/// (llevan el ID de la cuenta de Steam).
+#[cfg(test)]
+mod con_steam_real {
+    use super::*;
+
+    fn esperar(segundos: u64) {
+        std::thread::sleep(Duration::from_secs(segundos));
+    }
+
+    #[test]
+    #[ignore = "abre y cierra el Steam de verdad"]
+    fn agregar_apagar_input_y_quitar() {
+        if std::env::var("AXOLOT_STEAM_REAL").as_deref() != Ok("1") {
+            return;
+        }
+        let respaldo = std::path::PathBuf::from(std::env::var("AXOLOT_STEAM_RESPALDO").expect("falta AXOLOT_STEAM_RESPALDO"));
+        let steam = SteamShortcuts::open(None).expect("no hay Steam");
+        std::fs::create_dir_all(&respaldo).unwrap();
+        for (archivo, nombre) in
+            [(steam.shortcut_file().to_path_buf(), "shortcuts.vdf"), (steam.local_config_file(), "localconfig.vdf")]
+        {
+            if archivo.is_file() {
+                std::fs::copy(&archivo, respaldo.join(nombre)).unwrap();
+            }
+            std::fs::write(respaldo.join(format!("{nombre}.ruta")), archivo.to_string_lossy().as_bytes()).unwrap();
+        }
+        let perfil = "";
+        olvidar();
+        assert!(estado(perfil).app.is_none(), "Axolot ya estaba en Steam: no se prueba para no tocarlo");
+        let abierto_al_empezar = steam_abierto();
+        println!("Steam abierto al empezar: {abierto_al_empezar}");
+
+        // 1. Steam abierto (en la bandeja), como lo tendría alguien.
+        if !abierto_al_empezar {
+            chiaki_steam::vida::abrir(steam.steam_dir()).unwrap();
+            esperar(45);
+        }
+        assert!(steam_abierto(), "Steam no abrió");
+
+        // 2. Agregar con Steam Input apagado, cerrando y abriendo Steam (lo de «Cerrar Steam y aplicar»).
+        let inicio = Instant::now();
+        let cambio = Cambio::Agregar { visor: false, opciones: opciones_app(perfil), apagar_input: true };
+        let (hecho, reabierto) = aplicar_con_steam(&cambio, true).expect("agregar");
+        println!("agregar: {:.1} s, Steam cerrado y vuelto a abrir: {reabierto}", inicio.elapsed().as_secs_f32());
+        assert!(reabierto);
+        assert!(matches!(hecho, Hecho::Agregado { actualizado: false, input_apagado: true }));
+        esperar(3);
+        assert!(steam_abierto(), "Steam no volvió a abrir");
+
+        // 3. Que Steam lo lea al abrir y lo vuelva a escribir al cerrarse.
+        esperar(45);
+        let inicio = Instant::now();
+        let cerrado = chiaki_steam::vida::cerrar(steam.steam_dir(), &steam_abierto, chiaki_steam::vida::ESPERA_AL_CERRAR)
+            .expect("cerrar");
+        println!("cerrar Steam: {:.1} s ({cerrado})", inicio.elapsed().as_secs_f32());
+        olvidar();
+        let e = estado(perfil);
+        println!(
+            "después de pasar por Steam: acceso {}, abre este exe {}, Steam Input apagado {}",
+            e.app.is_some(),
+            e.app.as_ref().is_some_and(|a| a.al_dia),
+            e.steam_input_apagado
+        );
+        assert!(e.app.as_ref().is_some_and(|a| a.al_dia), "Steam borró o cambió el acceso");
+        assert!(e.steam_input_apagado, "Steam no respetó Steam Input apagado");
+
+        // 4. Volver a la configuración general y quitar (con Steam cerrado, sin reiniciarlo).
+        assert!(matches!(aplicar_con_steam(&Cambio::SteamInput(false), false).expect("input").0, Hecho::SteamInput(false)));
+        olvidar();
+        assert!(!estado(perfil).steam_input_apagado);
+        let (hecho, _) = aplicar_con_steam(&Cambio::Quitar, false).expect("quitar");
+        assert!(matches!(hecho, Hecho::Quitado(1)));
+        olvidar();
+        assert!(estado(perfil).app.is_none());
+        println!("quitado: sí");
+
+        // 5. Steam como estaba.
+        if abierto_al_empezar {
+            chiaki_steam::vida::abrir(steam.steam_dir()).unwrap();
+        }
+        println!("Steam abierto al terminar: {}", abierto_al_empezar);
+    }
 }

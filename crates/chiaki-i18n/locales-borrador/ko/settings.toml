@@ -50,7 +50,6 @@ remote_play_ask_desc = "PSN으로 리모트 플레이 세션을 시작하기 전
 remote_play_ask_reason = "리모트 플레이 시작 시 확인을 요청하지 않습니다"
 steam_shortcut_ask = "Steam 바로 가기 제안"
 steam_shortcut_ask_desc = "설정 후 앱을 Steam 라이브러리에 추가하도록 제안합니다"
-steam_shortcut_ask_reason = "Steam 바로 가기 흐름이 아직 연결되지 않았습니다"
 section_stream_menu = "스트림 메뉴"
 stream_menu_enabled = "스트림 메뉴 단축키"
 stream_menu_enabled_desc = "컨트롤러의 버튼 조합으로 스트림 내 메뉴를 엽니다"

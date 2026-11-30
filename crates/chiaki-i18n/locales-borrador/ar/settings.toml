@@ -51,7 +51,6 @@ remote_play_ask_desc = "طلب التأكيد قبل بدء جلسة لعب عن
 remote_play_ask_reason = "بدء اللعب عن بُعد لا يطلب تأكيدًا"
 steam_shortcut_ask = "اقتراح اختصار Steam"
 steam_shortcut_ask_desc = "اقتراح إضافة التطبيق إلى مكتبة Steam بعد الإعداد"
-steam_shortcut_ask_reason = "مسار اختصار Steam غير موصول بعد"
 section_stream_menu = "قائمة البث"
 stream_menu_enabled = "اختصار قائمة البث"
 stream_menu_enabled_desc = "فتح القائمة أثناء البث بمجموعة أزرار في وحدة التحكم"

@@ -50,7 +50,6 @@ remote_play_ask_desc = "PSN کے ذریعے Remote Play سیشن شروع کرن
 remote_play_ask_reason = "Remote Play شروع کرنا تصدیق نہیں مانگتا"
 steam_shortcut_ask = "Steam شارٹ کٹ پیش کریں"
 steam_shortcut_ask_desc = "سیٹ اپ کے بعد ایپ کو آپ کی Steam لائبریری میں شامل کرنے کی پیشکش کرتا ہے"
-steam_shortcut_ask_reason = "Steam شارٹ کٹ کا عمل ابھی جڑا نہیں"
 section_stream_menu = "اسٹریم مینو"
 stream_menu_enabled = "اسٹریم مینو شارٹ کٹ"
 stream_menu_enabled_desc = "کنٹرولر پر بٹنوں کے مجموعے سے اسٹریم کے اندر کا مینو کھولیں"

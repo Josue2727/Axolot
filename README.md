@@ -167,6 +167,8 @@ your Steam library, with their own artwork, and tells you whether they're alread
 only reads its library when it opens, so on Windows Axolot offers to close Steam for a moment
 and open it again in the tray. **Remove from Steam** takes the shortcuts out.
 
+- After setup, Axolot asks once whether to add it to Steam. **Offer a Steam shortcut**, in
+  Settings, turns that off.
 - **DualSense:** if you add the shortcuts with a PlayStation controller connected, Axolot turns
   Steam Input off for them; there's also a **Turn off Steam Input for Axolot** switch. With
   Steam Input on, Steam keeps the controller and you lose HD rumble, adaptive triggers, gyro and

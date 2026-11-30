@@ -51,7 +51,6 @@ remote_play_ask_desc = "PSN দিয়ে Remote Play সেশন শুর�
 remote_play_ask_reason = "Remote Play শুরু করার সময় নিশ্চিতকরণ চাওয়া হয় না"
 steam_shortcut_ask = "Steam শর্টকাটের প্রস্তাব দিন"
 steam_shortcut_ask_desc = "সেটআপের পর অ্যাপটি আপনার Steam লাইব্রেরিতে যোগ করার প্রস্তাব দেয়"
-steam_shortcut_ask_reason = "Steam শর্টকাটের ধাপগুলো এখনও যুক্ত হয়নি"
 section_stream_menu = "স্ট্রিম মেনু"
 stream_menu_enabled = "স্ট্রিম মেনুর শর্টকাট"
 stream_menu_enabled_desc = "কন্ট্রোলারে বোতামের কম্বো দিয়ে স্ট্রিমের ভেতরের মেনু খুলুন"

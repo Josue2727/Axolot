@@ -50,7 +50,6 @@ remote_play_ask_desc = "PSN ਰਾਹੀਂ Remote Play ਸੈਸ਼ਨ ਸ਼�
 remote_play_ask_reason = "Remote Play ਸ਼ੁਰੂ ਕਰਨ ਵੇਲੇ ਪੁਸ਼ਟੀ ਨਹੀਂ ਮੰਗੀ ਜਾਂਦੀ"
 steam_shortcut_ask = "Steam ਸ਼ਾਰਟਕੱਟ ਦੀ ਪੇਸ਼ਕਸ਼ ਕਰੋ"
 steam_shortcut_ask_desc = "ਸੈੱਟਅੱਪ ਤੋਂ ਬਾਅਦ ਐਪ ਨੂੰ ਤੁਹਾਡੀ Steam ਲਾਇਬ੍ਰੇਰੀ ਵਿੱਚ ਜੋੜਨ ਦੀ ਪੇਸ਼ਕਸ਼ ਕਰੋ"
-steam_shortcut_ask_reason = "Steam ਸ਼ਾਰਟਕੱਟ ਵਾਲਾ ਕੰਮ ਹਾਲੇ ਜੁੜਿਆ ਨਹੀਂ"
 section_stream_menu = "ਸਟ੍ਰੀਮ ਮੀਨੂ"
 stream_menu_enabled = "ਸਟ੍ਰੀਮ ਮੀਨੂ ਸ਼ਾਰਟਕੱਟ"
 stream_menu_enabled_desc = "ਕੰਟਰੋਲਰ ਤੇ ਬਟਨਾਂ ਦੇ ਜੋੜ ਨਾਲ ਸਟ੍ਰੀਮ ਅੰਦਰਲਾ ਮੀਨੂ ਖੋਲ੍ਹੋ"

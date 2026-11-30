@@ -50,7 +50,6 @@ remote_play_ask_desc = "በPSN በኩል የRemote Play ክፍለ ጊዜ ከመ�
 remote_play_ask_reason = "Remote Playን መጀመር ማረጋገጫ አይጠይቅም"
 steam_shortcut_ask = "የSteam አቋራጭ ያቅርቡ"
 steam_shortcut_ask_desc = "ከማዋቀር በኋላ መተግበሪያውን ወደ Steam ቤተ-መጽሐፍትዎ ለማከል ያቅርቡ"
-steam_shortcut_ask_reason = "የSteam አቋራጭ ሂደት ገና አልተገናኘም"
 section_stream_menu = "የዥረት ምናሌ"
 stream_menu_enabled = "የዥረት ምናሌ አቋራጭ"
 stream_menu_enabled_desc = "በመቆጣጠሪያው ላይ ባለ የአዝራሮች ጥምረት የዥረቱን ውስጣዊ ምናሌ ይክፈቱ"

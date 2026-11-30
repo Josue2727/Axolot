@@ -158,6 +158,8 @@ pub fn abrir(shell: &mut AppShell, cx: &mut Context<AppShell>) {
 fn terminar(shell: &mut AppShell, cx: &mut Context<AppShell>) {
     shell.bienvenida = None;
     guardar(shell, cx, |s| s.set_plus_bienvenida_hecha(true));
+    // Extra: ya configurado, ¿agregarlo a Steam? (una sola vez).
+    crate::pages::settings::steam::ofrecer(shell, cx);
 }
 
 fn ir(shell: &mut AppShell, paso: u8, cx: &mut Context<AppShell>) {

@@ -50,7 +50,6 @@ remote_play_ask_desc = "PSN வழியாக Remote Play அமர்வைத
 remote_play_ask_reason = "Remote Play தொடங்கும்போது உறுதிப்படுத்தல் கேட்கப்படுவதில்லை"
 steam_shortcut_ask = "Steam குறுக்குவழியைப் பரிந்துரை"
 steam_shortcut_ask_desc = "அமைத்த பிறகு ஆப்பை உங்கள் Steam நூலகத்தில் சேர்க்கப் பரிந்துரைக்கும்"
-steam_shortcut_ask_reason = "Steam குறுக்குவழிச் செயல்முறை இன்னும் இணைக்கப்படவில்லை"
 section_stream_menu = "ஸ்ட்ரீம் மெனு"
 stream_menu_enabled = "ஸ்ட்ரீம் மெனு குறுக்குவழி"
 stream_menu_enabled_desc = "கண்ட்ரோலரில் பட்டன் சேர்க்கை மூலம் ஸ்ட்ரீமுக்குள் உள்ள மெனுவைத் திறக்கும்"

@@ -50,7 +50,6 @@ remote_play_ask_desc = "Omba uthibitisho kabla ya kuanza kipindi cha Remote Play
 remote_play_ask_reason = "kuanza Remote Play hakuombi uthibitisho"
 steam_shortcut_ask = "Pendekeza njia ya mkato ya Steam"
 steam_shortcut_ask_desc = "Pendekeza kuongeza programu kwenye maktaba yako ya Steam baada ya kuiweka"
-steam_shortcut_ask_reason = "mchakato wa njia ya mkato ya Steam bado haujaunganishwa"
 section_stream_menu = "Menyu ya mtiririko"
 stream_menu_enabled = "Njia ya mkato ya menyu ya mtiririko"
 stream_menu_enabled_desc = "Fungua menyu ya ndani ya mtiririko kwa mchanganyiko wa vitufe kwenye kidhibiti"
