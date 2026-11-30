@@ -2,18 +2,22 @@
 
 > Read in English: [EXTENSIONS-GUIDE.md](EXTENSIONS-GUIDE.md).
 
-Una extensión es un paquete (un archivo ZIP) que le agrega cosas a Axolot sin compilar nada. Por
-ahora (fase 1) puede traer:
+Una extensión es un paquete (un archivo ZIP) que le agrega cosas a Axolot. Puede traer:
 
 - **Temas de color**, en el mismo formato que los de la carpeta de temas ([TEMAS.md](TEMAS.md)),
   con su imagen de fondo si quieres.
 - **Fondos de Inicio** sueltos, que salen en **Fondo de Inicio** junto a los que trae Axolot.
-- **Traducciones de sus propios textos** (su nombre, su descripción y los nombres de sus temas y
-  fondos). No pueden cambiar ningún texto de la app.
+- **Traducciones de sus propios textos** (su nombre, su descripción y los nombres de sus temas,
+  fondos y opciones). No pueden cambiar ningún texto de la app.
+- **Código** (desde la fase 2): un componente de WebAssembly que se entera de lo que pasa
+  (sesiones, consolas, grabación) y puede mostrar avisos, guardar sus datos y tener opciones. Ver
+  [Extensiones con código](#extensiones-con-código).
 
-Una extensión **no ejecuta código** y no puede leer tus cuentas, tus consolas, tus códigos ni tus
-ajustes: Axolot solo copia sus archivos a su propia carpeta y lee de ahí temas, imágenes y textos.
-El diseño completo, con lo que viene después (código en WebAssembly, catálogo firmado), está en
+Ninguna extensión puede leer tus cuentas, tus claves, tus códigos ni los ajustes de la app, ni
+leer tus archivos, usar la red o controlar la consola. Las que solo traen temas, fondos y textos no
+ejecutan nada: Axolot copia sus archivos a su propia carpeta y lee de ahí. Las que traen código lo
+corren aisladas, con límites de tiempo y memoria, y solo con lo que aceptaste al instalarlas. El
+diseño completo, con lo que viene después (catálogo firmado, red), está en
 [EXTENSIONES.md](EXTENSIONES.md).
 
 ## Instalar, apagar y quitar
@@ -26,7 +30,12 @@ En **Ajustes → Extensiones**:
   confíes). Con **Instalar**, sus temas y fondos aparecen al momento en **Apariencia**.
 - Cada extensión tiene un interruptor para **apagarla** sin quitarla y un botón **Desinstalar**.
   Si usabas uno de sus temas o fondos, vuelve el de entrada (y si la vuelves a encender, el
-  tuyo).
+  tuyo). Desinstalarla también borra los datos que guardó.
+- Si la extensión tiene **opciones**, salen debajo, en su tarjeta.
+- **Actualizar**: instala el archivo de una versión más nueva de la misma extensión (el mismo
+  `id`). El diálogo dice de qué versión a cuál, marca con **Nuevo** lo que pide y antes no pedía y
+  avisa si cambió el autor. Se conservan sus datos, sus opciones y si estaba encendida o apagada.
+  Una versión igual o más vieja que la instalada no se instala.
 - **Abrir carpeta** abre la carpeta de las extensiones (`extensiones` en los datos de Axolot,
   junto a `temas`).
 
@@ -36,8 +45,12 @@ El estado de cada una:
 |---|---|
 | **Activada** | Cargada: sus temas y fondos están en Apariencia. |
 | **Desactivada** | Instalada pero apagada. |
-| **Incompatible** | Pide algo que esta versión de Axolot no tiene (otra versión de la app, un formato más nuevo, código). Dice el motivo. |
+| **Incompatible** | Pide algo que esta versión de Axolot no tiene (otra versión de la app, un formato más nuevo, código para otra versión del mundo). Dice el motivo. |
 | **Dañada** | Le falta algo o cambió desde que se instaló. Dice qué archivo. Desinstálala y vuelve a instalarla. |
+
+Las que traen código tienen además un segundo estado: **Iniciando…**, **Funcionando**, **No se
+inició** (su código no vale para esta versión o cambió) o **Detenida** (falló o tardó demasiado y se
+apagó sola; dice por qué y se puede volver a encender).
 
 No copies extensiones a mano a la carpeta: Axolot guarda al instalar el tamaño y el CRC de cada
 archivo, y una carpeta que no se instaló desde la app (o que cambió después) queda como
@@ -51,8 +64,8 @@ Si una extensión no deja abrir Axolot, ábrelo sin extensiones:
 axolot --sin-extensiones
 ```
 
-(`--no-extensions` también sirve.) Así no se carga ninguna, pero se ven en Ajustes → Extensiones
-para quitar la que da problemas.
+(`--no-extensions` también sirve.) Así no se carga ninguna, ni su código, pero se ven en Ajustes →
+Extensiones para quitar la que da problemas.
 
 ## Hacer una
 
@@ -106,8 +119,10 @@ opacidad = 0.7
 | `descripcion` | No | Una o dos frases. Hasta 300 caracteres. |
 | `fuente` | No | Dónde están sus archivos fuente o su página, con `https://`. |
 | `app` | No | Qué versiones de Axolot sirven, como requisito semver (`">=1.1"`, `">=1.1, <2"`). Con una versión que no lo cumple queda **Incompatible**. |
-| `capacidades` | Sí | Lo que pide. En la fase 1: `"temas"` y `"fondos"`. Una capacidad que esta versión no conoce la deja **Incompatible**. |
+| `capacidades` | Sí | Lo que pide: `"temas"`, `"fondos"` y, con código, las de [Extensiones con código](#capacidades). Una capacidad que esta versión no conoce la deja **Incompatible**. |
+| `mundo` | Con código | Para qué versión del mundo WIT es su código: `"axolot:extension@0.1.0"`. |
 | `[[fondos]]` | No | Los fondos sueltos, uno por bloque (hasta 20). |
+| `[[ajustes]]` | No | Sus opciones, una por bloque (hasta 20). Ver [Opciones](#opciones). |
 
 Cada `[[fondos]]`:
 
@@ -153,6 +168,134 @@ Todo es opcional. Axolot busca el idioma de la app, después otro de la misma le
 `es-419`), después el inglés y, si no hay, usa lo del manifiesto. Las claves que no son estas se
 ignoran: una extensión nunca cambia los textos de la app.
 
+Las opciones de una extensión con código van en `[ajustes]`: el nombre con su clave, la
+descripción con `"<clave>.descripcion"` y el nombre de cada opción de una lista con
+`"<clave>.<id>"` (entre comillas, por el punto):
+
+```toml
+[ajustes]
+avisar = "Notify every few clips"
+"resumen.descripcion" = "How long it lasted and how many clips you saved."
+"idioma.es" = "Spanish"
+```
+
+## Extensiones con código
+
+Una extensión puede traer un **componente de WebAssembly** (`extension.wasm`) hecho para el mundo
+WIT de Axolot, [`crates/extension-sdk/wit/extension.wit`](../crates/extension-sdk/wit/extension.wit)
+(versión 0.1). El código se entera de lo que pasa y puede responder con lo que pidió en
+`capacidades`, nada más. Hay un ejemplo completo en
+[`docs/extensiones/ejemplo-codigo`](extensiones/ejemplo-codigo): cuenta los clips de cada sesión,
+avisa cada tantos y al terminar dice cuánto jugaste.
+
+### Capacidades
+
+| Capacidad | Qué puede hacer | Qué le llega |
+|---|---|---|
+| `eventos.sesion` | Saber cuándo empieza y termina un stream. | El tipo de consola (`ps5`, `ps4`, `xbox`), su apodo, el juego (si se sabe) y, al terminar, cuántos segundos duró. |
+| `eventos.consola` | Saber cuándo una consola de la red se enciende, entra en reposo o deja de responder. | El tipo, el nombre que anuncia y el estado. |
+| `eventos.grabacion` | Saber cuándo empieza o termina una grabación y cuándo se guarda un clip. | El nombre del archivo del clip (sin la carpeta), cuánto dura y el juego. |
+| `notificar` | Mostrar avisos en Axolot. | Hasta 5 por minuto; el título se corta en 80 caracteres y el texto en 300. |
+| `almacen` | Guardar sus propios datos entre sesiones. | Hasta 1 MiB, 256 claves y 64 KiB por valor. Se conservan al actualizarla y se borran al desinstalarla. |
+| `ajustes` | Tener opciones que el usuario cambia en su tarjeta. | Solo puede leer los valores; se entera cuando cambian. |
+
+Siempre puede escribir en el registro de Axolot (con su `id` delante; hasta 30 líneas por minuto
+de 500 caracteres). Nunca le llega la dirección de la consola, su MAC, ninguna clave ni código, ni
+los ajustes de la app.
+
+Lo que el WIT no tiene no existe para la extensión: no hay WASI (ni archivos, ni red, ni reloj, ni
+procesos, ni variables de entorno) y no hay forma de mandar botones a la consola. Axolot comprueba
+el componente al instalarlo y rechaza el paquete si importa algo que no está en el mundo, si usa
+una interfaz sin pedir su capacidad o si es para otra versión del mundo.
+
+### Opciones
+
+Cada `[[ajustes]]` declara una opción que sale en la tarjeta de la extensión:
+
+```toml
+[[ajustes]]
+clave = "cada"
+tipo = "numero"
+nombre = "Cada cuántos clips"
+descripcion = "Se avisa cuando la sesión llega a un múltiplo de este número."
+min = 1
+max = 50
+defecto = 5
+```
+
+| Clave | ¿Hace falta? | Qué es |
+|---|---|---|
+| `clave` | Sí | Cómo la lee el código: `a-z`, `0-9`, `.`, `_` y `-`, hasta 64. |
+| `tipo` | Sí | `interruptor`, `numero`, `lista` o `texto`. |
+| `nombre` | Sí | Lo que se ve. Hasta 40 caracteres. |
+| `descripcion` | No | Una línea debajo. Hasta 300 caracteres. |
+| `defecto` | No | El valor de entrada: `true`/`false`, un número, el `id` de una opción o un texto. |
+| `min`, `max`, `paso` | No | Para `numero` (de entrada 0, 100 y 1). |
+| `opciones` | Con `lista` | `[{ id = "es", nombre = "Español" }, …]`, hasta 20. |
+| `max` | No | Para `texto`: cuántos caracteres (de 1 a 200; 200 si falta). |
+
+El código lee el valor como texto (`"true"`, `"5"`, `"es"`…). Necesita la capacidad `ajustes`.
+
+### Límites
+
+| Qué | Límite | Si se pasa |
+|---|---|---|
+| Cada evento | 100 ms | Se corta. Con 3 cortes en 10 minutos se apaga. |
+| `iniciar` y cada cambio de una opción | 1 s | Igual. |
+| Memoria | 32 MiB | Falla: se apaga. |
+| Pila | 512 KiB | Falla: se apaga. |
+| `extension.wasm` | 8 MB | El paquete no se instala. |
+| Eventos en espera | 64 | Se descartan los más viejos (el registro los cuenta). |
+
+Si el código falla (un `panic`, un `unreachable`, se queda sin memoria o sin pila), Axolot lo
+apaga enseguida, guarda lo que tenía en su almacén y muestra un aviso; las demás extensiones
+siguen. Queda apagada también la próxima vez, hasta que la vuelvas a encender. Ninguna espera de
+una extensión frena el stream: corren en su propio hilo, con prioridad baja.
+
+Tampoco se permiten hilos, memoria compartida, `memory64`, GC, excepciones ni las funciones
+asíncronas del modelo de componentes.
+
+### Hacerla en Rust
+
+El SDK es [`crates/extension-sdk`](../crates/extension-sdk) (licencia `MIT OR Apache-2.0`, como
+el WIT y el ejemplo: tu extensión puede tener la licencia que quieras). Una extensión es un tipo
+que implementa `Extension` (todas sus funciones son opcionales):
+
+```rust
+use extension_sdk::{avisos, Evento, Extension};
+
+struct Hola;
+
+impl Extension for Hola {
+    fn al_evento(e: Evento) {
+        if let Evento::ClipGuardado(clip) = e {
+            avisos::notificar("Clip guardado", &clip.archivo);
+        }
+    }
+}
+
+extension_sdk::exportar!(Hola);
+```
+
+Para compilarla (con Rust estable y [`wasm-tools`](https://github.com/bytecodealliance/wasm-tools)):
+
+```text
+rustup target add wasm32-unknown-unknown
+cargo install wasm-tools
+cd docs/extensiones/ejemplo-codigo
+cargo build --release --target wasm32-unknown-unknown
+wasm-tools component new target/wasm32-unknown-unknown/release/contador_de_clips.wasm -o paquete/extension.wasm
+cargo run -p chiaki-extensiones --example empaquetar -- docs/extensiones/ejemplo-codigo/paquete contador.axolot-ext
+```
+
+Es `wasm32-unknown-unknown` y no `wasm32-wasip2`: Axolot no da WASI, y un componente que lo importa
+se rechaza. Otro lenguaje sirve si genera un componente para el mismo WIT (por ejemplo, con
+[wit-bindgen](https://github.com/bytecodealliance/wit-bindgen)).
+
+El paquete lleva el componente, nunca código ya compilado para la máquina (`.cwasm`): Axolot lo
+compila la primera vez y lo guarda en su propia caché, firmada con una clave de este PC, así que
+solo carga lo que compiló él mismo.
+
 ## Empaquetar
 
 Comprime **el contenido** de la carpeta (o la carpeta entera: si todo queda dentro de una sola
@@ -175,9 +318,10 @@ cargo run -p chiaki-extensiones --example empaquetar -- docs/extensiones/ejemplo
 | `temas/*.toml`, `temas/*.png`, `temas/*.jpg` | Temas y sus imágenes. |
 | `fondos/*.png`, `fondos/*.jpg` | Fondos sueltos. |
 | `locales/<idioma>.toml` | Textos en otros idiomas (hasta 40). |
+| `extension.wasm` | El código: un componente de WebAssembly (hasta 8 MB, en la raíz). Hace falta `mundo` en el manifiesto. |
 
-Cualquier otra cosa hace que el paquete no se instale: ejecutables, librerías, scripts, otras
-carpetas o carpetas dentro de las carpetas. Además:
+Cualquier otra cosa hace que el paquete no se instale: ejecutables, librerías, scripts, código ya
+compilado (`.cwasm`), otros `.wasm`, otras carpetas o carpetas dentro de las carpetas. Además:
 
 - Los nombres de archivos y carpetas solo pueden tener letras sin tilde, números, `.`, `_` y `-`,
   hasta 64 caracteres, sin empezar por `.` ni `-`.
@@ -193,8 +337,9 @@ detalle) y no escribe nada.
 
 ## Lo que todavía no hacen
 
-- **Actualizar**: para instalar otra versión de la misma extensión, desinstala la anterior.
+- **Volver a una versión anterior**: al actualizar, la versión vieja se borra.
 - **El visor de la capturadora** usa el tema de entrada si el elegido es de una extensión (los de
-  la carpeta de temas sí los toma).
-- Código, eventos, red, catálogo y firmas llegan en las fases siguientes
+  la carpeta de temas sí los toma), y sus sesiones y clips todavía no les llegan a las extensiones
+  con código.
+- Comandos en el menú del stream, widgets, red, catálogo y firmas llegan en las fases siguientes
   ([EXTENSIONES.md](EXTENSIONES.md)).
