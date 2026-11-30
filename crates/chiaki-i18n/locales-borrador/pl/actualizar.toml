@@ -1,0 +1,41 @@
+# Axolot — Polski (pl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Dostępna jest wersja {version}"
+hay_actualizar = "Zaktualizuj teraz"
+hay_permiso = "Zaktualizuj (wymaga uprawnień administratora)"
+hay_ver = "Zobacz, co nowego"
+bajando = "Pobieranie wersji {version}"
+instalando = "Instalowanie wersji {version}"
+instalando_desc = "W tym czasie możesz dalej korzystać z Axolot."
+lista = "Zainstalowano wersję {version}"
+reiniciar = "Uruchom ponownie, aby jej używać"
+fallo = "Nie udało się zaktualizować"
+reintentar = "Spróbuj ponownie"
+toast_hay_desc = "Znajdziesz ją na lewym pasku bocznym, nad swoim profilem."
+toast_al_dia = "Masz najnowszą wersję"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Nie udało się sprawdzić aktualizacji"
+toast_no_se_pudo_desc = "Sprawdź połączenie z internetem i spróbuj ponownie."
+toast_sola = "Aktualizowanie do wersji {version}"
+toast_sola_desc = "Po zakończeniu Axolot sam uruchomi się ponownie."
+toast_lista = "Axolot {version} jest zainstalowany"
+toast_lista_desc = "Uruchom Axolot ponownie, aby jej używać. Twoje ustawienia, profile i konsole pozostaną bez zmian."
+toast_huella_desc = "Pobrany plik nie zgadza się z opublikowanym, więc niczego nie zainstalowano."
+toast_fallo_desc = "Niczego nie zainstalowano. Spróbuj ponownie albo pobierz ją ze strony wydania."
+toast_admin = "Instalator jest otwarty"
+toast_admin_desc = "Axolot jest zainstalowany dla wszystkich użytkowników, więc Windows poprosi o zgodę."
+toast_reiniciar_fallo = "Nie udało się ponownie uruchomić Axolot"
+toast_reiniciar_fallo_desc = "Zamknij go i otwórz ponownie, aby używać nowej wersji."
+
+[settings.system]
+section_updates = "Aktualizacje"
+auto_update = "Aktualizuj automatycznie przy uruchomieniu"
+auto_update_desc = "Gdy Axolot się otwiera i jest nowa wersja, zostaje pobrana, porównana z opublikowanym plikiem i zainstalowana samodzielnie; potem Axolot uruchamia się ponownie (chyba że grasz). Jeśli jest zainstalowany dla wszystkich użytkowników lub w folderze przenośnym, tylko o tym informuje."
+check_update = "Sprawdź aktualizacje"
+check_update_desc = "Masz wersję {version}."
+check_now = "Sprawdź teraz"
+
+[setup]
+auto_update = "Aktualizuj Axolot automatycznie przy otwieraniu"
+auto_update_note = "Gdy pojawi się nowa wersja, zostanie pobrana, sprawdzona i zainstalowana samodzielnie. Możesz to zmienić w Ustawieniach."

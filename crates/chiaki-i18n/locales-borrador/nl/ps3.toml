@@ -1,0 +1,15 @@
+# Axolot — Nederlands (nl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Via een capturekaart, met een component- of AV-kabel"
+paso_conexion = "Aansluiting"
+conexion_titulo = "Sluit je PS3 aan op de capturekaart"
+paso1 = "Gebruik de componentkabel (groen, blauw en rood) of de AV-kabel (geel). Je hebt een capturekaart met die ingang nodig."
+paso2 = "Het geluid gaat via de witte en rode stekker: sluit ze aan op de audio-ingang van de capturekaart."
+paso3 = "Haal de HDMI-kabel uit de PS3. Als die aangesloten blijft, stuurt de console misschien geen beeld over de andere kabels."
+paso4 = "Ga op de PS3 naar Instellingen › Scherminstellingen › Instellingen video-uitvoer, kies ‘Component / D-Terminal’ en vink 720p en 1080i aan (met de AV-kabel kies je ‘Composiet / S-Video’)."
+calidad = "Via component krijg je 720p of 1080i; via de AV-kabel standaarddefinitie."
+hdmi_titulo = "En HDMI?"
+hdmi = "Via HDMI beschermt de PS3 het beeld altijd met HDCP, dus capturekaarten kunnen het niet tonen. Via component of AV komt het zonder die bescherming binnen."
+sin_imagen = "Geen beeld na het wijzigen van de uitvoer? Zet de PS3 uit en zet hem weer aan door de aan/uit-knop ongeveer vijf seconden ingedrukt te houden: hij gaat terug naar de standaardresolutie."
+linea = "Via de capturekaart, met clips en streamen"

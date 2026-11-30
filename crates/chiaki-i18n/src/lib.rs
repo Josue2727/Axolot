@@ -672,7 +672,8 @@ mod tests {
         assert_eq!(id("pt-PT"), "pt-BR");
         assert_eq!(id("zh-Hans-CN"), "zh-CN");
         assert_eq!(id("ko-KR"), "ko");
-        assert_eq!(id("pl-PL"), "en");
+        assert_eq!(id("pl-PL"), "pl");
+        assert_eq!(id("fi-FI"), "en");
         assert_eq!(id(""), "en");
     }
 
@@ -791,8 +792,8 @@ mod tests {
         assert_eq!(id(Some("de-DE"), Some("es-AR")), "de");
         assert_eq!(id(Some("ja-JP"), Some("ja-JP")), "ja");
         // Un idioma sin traducción: el del formato regional, y si no, inglés.
-        assert_eq!(id(Some("pl-PL"), Some("es-AR")), "es-419");
-        assert_eq!(id(Some("pl-PL"), Some("pl-PL")), "en");
+        assert_eq!(id(Some("fi-FI"), Some("es-AR")), "es-419");
+        assert_eq!(id(Some("fi-FI"), Some("fi-FI")), "en");
         // Extra: los idiomas nuevos, también desde el formato regional.
         assert_eq!(id(Some("ko-KR"), Some("ko-KR")), "ko");
         assert_eq!(id(Some("en-US"), Some("zh-HK")), "zh-TW");

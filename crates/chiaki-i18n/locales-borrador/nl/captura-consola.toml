@@ -1,0 +1,14 @@
+# Axolot — Nederlands (nl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Welke console zit op de capturekaart?"
+porque = "Zo verschijnt hij met zijn naam in Start en Consoles, en geeft de viewer je de juiste tips (HDCP, kabels). Is het een PS3? Ga terug en kies ‘PS3’."
+ps5 = "Via HDMI. HDCP moet in de instellingen uit: we laten je zien hoe"
+ps4 = "Via HDMI. HDCP moet in de instellingen uit: we laten je zien hoe"
+xbox = "One of Series, via HDMI"
+switch = "In het dock, via HDMI"
+otra = "Andere console"
+otra_desc = "Retro, een pc of iets anders dat op de capturekaart aankomt"
+ajuste = "Verbonden console"
+ajuste_desc = "De console die via de gebruikte capturekaart binnenkomt. De viewer gebruikt hem voor tips (HDCP, kabels), de map met schermafbeeldingen en Discord."
+sin_elegir = "Niet gekozen"
