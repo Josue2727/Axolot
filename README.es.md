@@ -170,15 +170,20 @@ Con capturadora, el control de tu PC también puede manejar la consola: menú r�
 ### Steam y Steam Input
 
 Ajustes → Stream → Opciones avanzadas → Steam agrega **Axolot** y **Axolot · Capturadora** a
-tu biblioteca de Steam, con sus propias imágenes. Reinicia Steam para verlos.
+tu biblioteca de Steam, con sus propias imágenes, y te dice si ya están. Steam solo lee su
+biblioteca al abrirse, así que en Windows Axolot ofrece cerrarlo un momento y volver a abrirlo
+en la bandeja. **Quitar de Steam** saca los accesos.
 
-- **DualSense:** desactiva Steam Input para Axolot (Steam → Axolot → Propiedades → Control →
-  Desactivar Steam Input). Si lo dejas activo, Steam se queda con el control y pierdes la
-  vibración HD, los gatillos adaptativos, el giroscopio y el panel táctil. Axolot sigue
-  funcionando y te lo avisa en Ajustes.
+- **DualSense:** si agregas los accesos con un control de PlayStation conectado, Axolot les
+  apaga Steam Input; también está el interruptor **Apagar Steam Input para Axolot**. Con Steam
+  Input activo, Steam se queda con el control y pierdes la vibración HD, los gatillos
+  adaptativos, el giroscopio y el panel táctil.
 - **Xbox y 8BitDo:** funcionan con Steam Input activo o no. Steam se queda con el botón Guía,
   así que usa **Select + Start** para el botón PS.
-- Si mueves la carpeta de Axolot, vuelve a presionar el botón: actualiza el acceso.
+- **Big Picture y Steam Deck:** si lo abres desde Big Picture (o desde una Steam Deck en modo
+  juego), Axolot empieza en el Modo TV. **Modo TV desde Big Picture** lo apaga.
+- Si mueves la carpeta de Axolot, la sección te avisa: presiona **Actualizar**.
+- En Linux, cierra Steam tú antes de cambiar esto.
 
 ## Capturadoras: cuál comprar
 

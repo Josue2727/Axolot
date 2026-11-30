@@ -97,6 +97,8 @@ pub struct AppShell {
     pub quien_juega: Option<pages::quien_juega::Estado>,
     /// Extra: Big Picture abierto (ver `pages::big_picture`).
     pub big_picture: Option<pages::big_picture::Estado>,
+    /// Extra: entrar al Modo TV en el primer cuadro (abierto desde Big Picture).
+    tv_al_abrir: bool,
     /// Extra: moverse con el mando fuera del stream (ver `crate::navegacion_mando`).
     mando: crate::navegacion_mando::Mando,
     mando_pendiente: Vec<crate::navegacion_mando::Accion>,
@@ -174,6 +176,7 @@ impl AppShell {
             focos_menu_perfil: Default::default(),
             quien_juega: None,
             big_picture: None,
+            tv_al_abrir: false,
             mando: Default::default(),
             mando_pendiente: Vec::new(),
             actualizacion: Default::default(),
@@ -187,6 +190,14 @@ impl AppShell {
                 shell.quien_juega = Some(pages::quien_juega::al_arrancar_en(vista, cx));
             }
         }
+        // Extra: abierto desde Big Picture, directo al Modo TV («¿Quién juega?» va encima).
+        shell.tv_al_abrir = !matches!(shell.route, Route::Stream(_))
+            && shell.bienvenida.is_none()
+            && crate::captura_ui::pedido().is_none()
+            && {
+                let s = shell.backend.settings().lock().unwrap_or_else(|e| e.into_inner());
+                pages::settings::steam::abrir_en_tv(&s)
+            };
         shell
     }
 
@@ -554,6 +565,11 @@ impl Render for AppShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Extra: tiempos de arranque (solo la primera vez).
         crate::arranque::al_dibujar(window);
+        // Extra: el Modo TV pedido al abrir, cuando ya hay ventana.
+        if std::mem::take(&mut self.tv_al_abrir) {
+            tracing::info!("big picture: opened from Steam Big Picture");
+            cx.defer_in(window, pages::big_picture::entrar);
+        }
         // Backend-Events anwenden (Poll 1×/Frame — Spec-Architektur).
         self.apply_events(cx);
 

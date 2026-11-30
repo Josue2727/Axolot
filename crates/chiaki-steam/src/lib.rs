@@ -29,6 +29,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tracing::{debug, error, info, warn};
 
+// Extra: el ajuste de Steam Input de cada acceso y cerrar/abrir Steam para cambiarlo.
+pub mod local;
+pub mod vida;
+
+pub use local::SteamInput;
+
 // ---------------------------------------------------------------------------
 // Fehler
 // ---------------------------------------------------------------------------
@@ -56,6 +62,14 @@ pub enum SteamError {
 
     #[error("invalid argument: {0}")]
     InvalidArgument(String),
+
+    /// Extra: Steam no se cerró a tiempo (ver [`vida::cerrar`]).
+    #[error("Steam is still running after {secs} s")]
+    StillRunning { secs: u64 },
+
+    /// Extra: algo que en este sistema no se hace desde Axolot (ver [`vida::se_puede`]).
+    #[error("not supported on this system: {0}")]
+    Unsupported(String),
 }
 
 // ---------------------------------------------------------------------------
@@ -989,6 +1003,13 @@ fn steam_dir_linux(home: Option<PathBuf>) -> PathBuf {
 
 /// Qué ejecutable y qué opciones se le dan a Steam. Fuera de Flatpak, los de siempre; dentro
 /// (`FLATPAK_ID` puesto por Flatpak), `flatpak run <id>` con las opciones detrás.
+/// Extra: el exe y las opciones con que [`SteamShortcuts::add_to_library`] crea el acceso.
+fn exe_actual(opciones: &str) -> Result<(PathBuf, String), SteamError> {
+    let exe = std::env::current_exe().map_err(|e| SteamError::IoOther { source: e })?;
+    let flatpak_id = std::env::var("FLATPAK_ID").ok();
+    Ok(exe_para_steam(flatpak_id.as_deref(), exe, opciones))
+}
+
 fn exe_para_steam(flatpak_id: Option<&str>, exe: PathBuf, opciones: &str) -> (PathBuf, String) {
     match flatpak_id.map(str::trim).filter(|id| !id.is_empty()) {
         Some(id) => {
@@ -1360,6 +1381,67 @@ impl SteamShortcuts {
         self.steam_dir.is_dir()
     }
 
+    /// Extra: `userdata/<id>/config/localconfig.vdf` (el ajuste de Steam Input de cada acceso).
+    pub fn local_config_file(&self) -> PathBuf {
+        self.shortcut_file.with_file_name("localconfig.vdf")
+    }
+
+    /// Extra: el acceso que crea [`SteamShortcuts::add_to_library`] con este nombre y estas
+    /// opciones, como lo busca `add_shortcut` (mismo nombre o mismo exe, y mismas opciones).
+    pub fn find_shortcut(
+        &self,
+        app_name: &str,
+        launch_options: &str,
+    ) -> Result<Option<SteamShortcutEntry>, SteamError> {
+        let (exe, opciones) = exe_actual(launch_options)?;
+        let exe_quoted = quoted_exe(&exe);
+        Ok(self.all_shortcuts()?.into_iter().find(|s| {
+            let mismo_nombre = s.app_name().is_some_and(|n| n.eq_ignore_ascii_case(app_name));
+            (s.exe().unwrap_or("") == exe_quoted || mismo_nombre)
+                && s.launch_options().unwrap_or("") == opciones
+        }))
+    }
+
+    /// Extra: ¿el acceso abre este mismo ejecutable? (Si se movió la carpeta, no.)
+    pub fn points_here(entry: &SteamShortcutEntry) -> bool {
+        exe_actual("").is_ok_and(|(exe, _)| entry.exe() == Some(quoted_exe(&exe).as_str()))
+    }
+
+    /// Extra: el ajuste de Steam Input del acceso `app_id` (el `appid` de shortcuts.vdf).
+    pub fn steam_input(&self, app_id: &str) -> Result<SteamInput, SteamError> {
+        let archivo = self.local_config_file();
+        match fs::read(&archivo) {
+            Ok(datos) => local::leer(&String::from_utf8_lossy(&datos), app_id),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(SteamInput::General),
+            Err(e) => Err(SteamError::Io { path: archivo, source: e }),
+        }
+    }
+
+    /// Extra: cambia el ajuste de Steam Input de los accesos `app_ids`. Solo con Steam cerrado
+    /// (si no, Steam lo pisa al cerrarse). Antes guarda una copia del archivo en
+    /// `localconfig.vdf.axolot.bak` y escribe el nuevo de una vez (archivo aparte + renombrar).
+    pub fn set_steam_input(&self, app_ids: &[&str], valor: SteamInput) -> Result<(), SteamError> {
+        let archivo = self.local_config_file();
+        let datos = fs::read(&archivo).map_err(|e| SteamError::Io { path: archivo.clone(), source: e })?;
+        let texto = String::from_utf8(datos)
+            .map_err(|_| SteamError::VdfParse("localconfig.vdf is not UTF-8".into()))?;
+        let mut nuevo = texto.clone();
+        for id in app_ids {
+            nuevo = local::poner(&nuevo, id, valor)?;
+        }
+        if nuevo == texto {
+            return Ok(());
+        }
+        let copia = archivo.with_file_name("localconfig.vdf.axolot.bak");
+        fs::copy(&archivo, &copia).map_err(|e| SteamError::Io { path: copia.clone(), source: e })?;
+        let temporal = archivo.with_file_name("localconfig.vdf.axolot-tmp");
+        fs::write(&temporal, nuevo.as_bytes())
+            .map_err(|e| SteamError::Io { path: temporal.clone(), source: e })?;
+        fs::rename(&temporal, &archivo).map_err(|e| SteamError::Io { path: archivo.clone(), source: e })?;
+        info!("steam: Steam Input set to {valor:?} for {} shortcut(s)", app_ids.len());
+        Ok(())
+    }
+
     /// `parseShortcuts()`: alle Non-Steam-Shortcuts des Users lesen.
     ///
     /// Fehlende Datei → leere Liste (mit Warnung) — so legt der erste Add sauber an.
@@ -1477,11 +1559,9 @@ impl SteamShortcuts {
                 path: self.steam_dir.clone(),
             });
         }
-        let exe = std::env::current_exe().map_err(|e| SteamError::IoOther { source: e })?;
         // Extra (Linux): dentro de Flatpak el ejecutable (/app/bin/axolot) no existe fuera del
         // sandbox; Steam tiene que abrir `flatpak run <id>`.
-        let flatpak_id = std::env::var("FLATPAK_ID").ok();
-        let (exe, launch_options) = exe_para_steam(flatpak_id.as_deref(), exe, launch_options);
+        let (exe, launch_options) = exe_actual(launch_options)?;
         let shortcut = AppShortcut {
             app_name: app_name.to_string(),
             exe,
