@@ -103,6 +103,56 @@ Extensiones Wasm con ABI v1 propio, con licencia MIT; Serein es MIT OR Apache-2.
   - `serde_json` y `format!` son muy caros, y hubo que escribir un lector JSON propio.
   - `opt-level = "s"` es lo mejor.
 
+### Para la fase 3: menús y paneles de plugins Wasm
+
+Se miró, el 30 de noviembre de 2026 y en sus fuentes, cómo otros dejan que un plugin agregue
+comandos y muestre valores, y cómo cambian su API sin romper los plugins viejos.
+
+- **Zed** (el host es `GPL-3.0-or-later`, en `crates/extension_host/Cargo.toml`; la API,
+  `zed_extension_api`, es `Apache-2.0`).
+  - *Versiones.* Guarda cada versión del WIT en su carpeta (`crates/extension_api/wit/since_v0.0.1`
+    … `since_v0.8.0`) y el host tiene un módulo de `bindgen!` por versión
+    (`extension_host/src/wasm_host/wit/since_v0_*.rs`). Al cargar, mira la versión de la API que
+    declara la extensión y usa el módulo que toca; `wasm_api_version_range` dice cuáles da. Una
+    extensión vieja sigue con sus tipos y nunca ve lo nuevo.
+  - *Comandos.* Las extensiones llegaron a declarar comandos de barra (`/comando`) en
+    `extension.toml` y a implementar `run_slash_command`; la documentación actual dice que se
+    quitaron («Extension-provided slash commands have been removed from Zed») en favor de MCP.
+    Lección: declarar los comandos en el manifiesto y llamarlos por id deja quitarlos o moverlos
+    sin tocar el código de la extensión.
+  - *Plazos.* *Epoch interruption* con un tick de 100 ms y `epoch_deadline_async_yield_and_update`
+    (cede en vez de cortar, porque corre con async).
+  - Fuentes: <https://github.com/zed-industries/zed/tree/main/crates/extension_api/wit>,
+    `crates/extension_host/src/wasm_host/wit.rs` y `wasm_host.rs` del mismo repo, y
+    <https://github.com/zed-industries/zed/blob/main/docs/src/extensions/slash-commands.md>.
+- **Zellij** (licencia `MIT`; corre los plugins con `wasmi` 1.1 y `wasmi_wasi`).
+  - *Permisos.* El plugin los pide en tiempo de ejecución con `request_permission`, y hay 17
+    (`ReadApplicationState`, `ChangeApplicationState`, `RunCommands`, `WebAccess`,
+    `WriteToClipboard`, `InterceptInput`…); algunos comandos necesitan dos a la vez.
+  - *Dibujo.* El plugin dibuja su panel él mismo: `update(event) -> bool` dice si hay que volver
+    a dibujar y `render(rows, cols)` escribe en la salida estándar. Mucha libertad (y muchas
+    llamadas): no sirve para un HUD encima de un juego, donde Axolot tiene que decidir cuánto se
+    dibuja y cuándo.
+  - Fuentes: <https://zellij.dev/documentation/plugin-api-permissions.html>,
+    <https://zellij.dev/documentation/plugin-lifecycle.html> y el `Cargo.toml` de
+    `zellij-server` (<https://github.com/zellij-org/zellij>).
+- **VS Code** (el repositorio `microsoft/vscode`, Code - OSS, es `MIT`; no corre Wasm en este
+  punto, pero su modelo de contribuciones es el más conocido).
+  - *Comandos y menús* van en el manifiesto (`contributes.commands`: `command`, `title`,
+    `category`, `icon`; `contributes.menus` con cláusulas `when`, y `enablement` para ponerlos en
+    gris). El host los dibuja sin cargar la extensión.
+  - *La barra de estado* no se declara: se crea desde el código (`window.createStatusBarItem`), así
+    que la extensión decide el texto completo.
+  - Fuente: <https://code.visualstudio.com/api/references/contribution-points>.
+
+**Lo que se tomó.** De Zed, un WIT por versión y un módulo de bindings por versión en el host
+(la 0.1 queda congelada en `wit/v0.1/`, con una prueba que falla si cambia). De VS Code, los
+comandos declarados en el manifiesto con nombre e ícono, que la app dibuja, y un «activo» que los
+pone en gris. Para el HUD, al revés que Zellij y la barra de VS Code: la extensión no dibuja ni
+elige el aspecto, solo pone valores en widgets declarados (texto, número o barra), y la app decide
+dónde van, cómo se ven y cada cuánto se leen. Los permisos se piden en el manifiesto y se aceptan
+al instalar (no en tiempo de ejecución, como en Zellij), igual que en las fases 1 y 2.
+
 ## 3. Opciones de runtime
 
 Datos de crates.io, docs.rs y los repos oficiales a 27 de noviembre de 2026.
@@ -335,7 +385,7 @@ Las estimaciones son de trabajo efectivo de un agente, más la revisión de Josu
 | 0 | Temas como datos, `accent_text`, 15 temas, temas de la comunidad (esta rama) | Hecha |
 | 1 | Paquete `.axolot-ext` sin código (temas, fondos, traducciones), Ajustes → Extensiones (lista, activar, desinstalar, instalar desde archivo) y diálogo de capacidades | Hecha |
 | 2 | Runtime wasmtime LTS, mundo WIT v0.1 (eventos de sesión, consola y grabación; notificar; almacén; ajustes declarativos), hilo propio, límites, modo seguro y caché `.cwasm`. SDK `extension-sdk` (MIT/Apache), una extensión de ejemplo y su documentación. Medir el tamaño del binario y el tiempo de compilación, y decidir el plan B si hace falta | Hecha (sin plan B: ver las medidas abajo) |
-| 3 | Comandos en el menú del stream y widgets declarativos del HUD, sobre el diseño nuevo de esas pantallas | 4–6 días |
+| 3 | Comandos en el menú del stream y widgets declarativos del HUD, sobre el diseño nuevo de esas pantallas | Hecha (mundo 0.2; ver abajo) |
 | 4 | Capacidad `red` (hosts declarados) y `discord.presencia`, con un ejemplo de webhook de Discord para clips y sesiones | 3–5 días |
 | 5 | Catálogo firmado (minisign), CI del catálogo (reproducible), actualizaciones y revisión | 5–8 días |
 
@@ -447,6 +497,71 @@ En marcha (`cargo run --release -p chiaki-extensiones-codigo --example reposo`):
 Queda por debajo de los límites que se fijaron para seguir sin plan B (10 MB más en el
 instalador, el doble de tiempo de build o CPU en reposo medible). El plan B era wasmi (un
 intérprete) con un ABI propio y pequeño en vez del modelo de componentes.
+
+### Lo que cambió al implementar la fase 3
+
+- **Mundo 0.2, sin romper la 0.1.** `wit/extension.wit` es ahora `axolot:extension@0.2.0`: los
+  mismos tipos e interfaces de la 0.1, más `menu`, `hud` y la exportación `al-comando`. La 0.1
+  quedó copiada tal cual en `wit/v0.1/extension.wit` (una prueba compara su huella y falla si
+  alguien la cambia). El motor genera los bindings de las dos (`bindings::v01` y `bindings::v02`),
+  enlaza cada extensión con los de la versión de su `mundo` y la revisión del código exige que el
+  componente importe solo de esa versión (mezclar `@0.1.0` y `@0.2.0` no se instala). El ejemplo
+  de la fase 2 compilado para la 0.1 está en
+  `crates/chiaki-extensiones-codigo/pruebas/contador-0.1` y una prueba lo corre.
+- **`[[comandos]]` y `[[widgets]]`** en vez del `[[menu]]` del esbozo. Las capacidades son
+  `menu.stream` y `hud`, necesitan `mundo` 0.2 o más nuevo (con la 0.1 el manifiesto no vale:
+  `NecesitaMundo`), y sin su capacidad los bloques no valen. El diálogo de instalar dice qué
+  agrega al menú y al HUD, con los nombres.
+- **Lo que dibuja la app.** Los comandos van en un grupo por extensión, después de «Clips y
+  directo» y antes de la sesión, con el título «Extensión · Nombre»: no se pueden hacer pasar por
+  los de Axolot ni ponerse entre el reposo y desconectar. Los widgets van en su propia fila,
+  debajo de las estadísticas, con borde de acento. Los íconos salen de una lista fija de 20 de
+  Axolot (una extensión no trae imágenes para esto). Los nombres, del manifiesto o de sus
+  `locales/` (`[comandos]`, `[widgets]`).
+- **Límites.** 8 comandos y 4 widgets por extensión; 16 filas y 8 widgets entre todas. Valor de un
+  comando: 24 caracteres; texto de un widget: 32; nombre de un widget: 24; unidad: 8; hasta 3
+  decimales; una barra entre ±1e9. Un número que no es finito se ignora y el de una barra se
+  acota. Los textos pierden los caracteres de control y los de dirección (U+202A–202E,
+  U+2066–2069, U+200E/F, U+FEFF), también en los avisos y en los nombres del manifiesto.
+- **Frecuencia.** Lo que cambia la extensión se publica una sola vez al terminar cada llamada
+  (20 000 `poner-numero` en un evento son un solo cambio para la interfaz) y el HUD lo vuelve a
+  leer solo si cambió algo y como mucho cada 250 ms. Sin extensiones con código, el menú no lee
+  nada y el HUD mira un contador atómico por cuadro.
+- **Si falla.** Un comando corre con el plazo de 1 s, como `iniciar`; pedirlo nunca espera y un
+  clic de más mientras espera no se encola dos veces. Si la llamada se corta, lo que cambió en
+  ella no se publica y queda lo de antes. Si la extensión se detiene, sus widgets desaparecen y
+  sus comandos quedan en gris con el motivo; el stream sigue. Un comando en gris, de otra
+  extensión o que no declaró no le llega.
+- **Modo seguro**: sin código cargado, no hay comandos ni widgets (hay una prueba).
+- **Lo que no se hizo** (decisiones que quedan para Josue):
+  - Un evento de reloj (`al-intervalo`) para que una extensión cambie el HUD sin que pase nada (un
+    cronómetro, por ejemplo). Hoy solo cambia al recibir un evento o un comando. Agregarlo es
+    otra versión del mundo (0.3).
+  - El visor de la capturadora no muestra comandos ni widgets (es otro proceso y no recibe
+    eventos todavía).
+  - El aviso tras dos cierres malos sigue pendiente, como en la fase 2.
+  - Probado con las pruebas del motor (componentes reales y WAT), de la lógica y de gpui
+    (`debug_bounds`); no se probó en una sesión real con la consola.
+
+#### Lo que suma la fase 3
+
+Medido el 30 de noviembre de 2026 en el mismo PC, con `cargo build --release -p chiaki-app`: la
+base es `9b9f30b` (`josue/integracion`) y la otra, esta rama.
+
+| Qué | Antes | Con la fase 3 | Diferencia |
+|---|---|---|---|
+| `axolot.exe` | 46,41 MiB | 46,58 MiB | +174 KiB |
+| `axolot.exe` comprimido (deflate 9) | 19,22 MiB | 19,28 MiB | +62 KiB |
+
+Con `--example reposo` (tres corridas de cada una; la base corre el ejemplo de la 0.1 y la rama
+el de la 0.2, que además pone el HUD y el menú en cada clip):
+
+- **En reposo**, 10 s sin eventos: 0 µs de CPU en las dos.
+- **Memoria con el ejemplo corriendo**: unos 7 MiB más que sin motor en las dos (+7,0 a +7,8;
+  16 MiB en la primera corrida, justo después de compilar, como en la fase 2).
+- **Por evento**: entre 0,26 y 1,6 ms de CPU en la base y entre 0,26 y 1,0 ms en la rama: lo
+  mismo dentro del ruido (Windows cuenta el tiempo de CPU de a 15,6 ms y son 60 eventos).
+
 
 La guía para autores está en [EXTENSIONES-GUIA.md](EXTENSIONES-GUIA.md) (en inglés,
 [EXTENSIONS-GUIDE.md](EXTENSIONS-GUIDE.md)).
