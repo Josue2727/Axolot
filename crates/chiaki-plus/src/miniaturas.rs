@@ -265,9 +265,90 @@ pub fn limpiar(carpeta: &Path, max: usize) {
     }
 }
 
+/// Extra: carpeta de las fotos que saca el propio dispositivo (el visor de la capturadora, cada
+/// tanto mientras se juega): la portada de Inicio sin depender de los clips.
+pub fn carpeta_propias() -> PathBuf {
+    crate::carpeta_datos().join("portadas")
+}
+
+fn prefijo_propia(id: &str) -> String {
+    let seguro: String = id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+        .collect();
+    format!("{seguro}-")
+}
+
+/// Extra: dónde va una foto nueva de `id` sacada a la hora `hora`. La hora va en el nombre:
+/// gpui guarda las imágenes por ruta, y así la nueva se ve en vez de la de antes.
+pub fn ruta_propia_nueva(carpeta: &Path, id: &str, hora: i64) -> PathBuf {
+    carpeta.join(format!("{}{hora}.jpg", prefijo_propia(id)))
+}
+
+/// Las fotos de `id` en `carpeta`, de la más nueva a la más vieja.
+fn propias(carpeta: &Path, id: &str) -> Vec<(i64, PathBuf)> {
+    let pre = prefijo_propia(id);
+    let Ok(entradas) = std::fs::read_dir(carpeta) else {
+        return Vec::new();
+    };
+    let mut v: Vec<(i64, PathBuf)> = entradas
+        .flatten()
+        .filter_map(|e| {
+            let n = e.file_name().into_string().ok()?;
+            let hora = n.strip_prefix(&pre)?.strip_suffix(".jpg")?.parse().ok()?;
+            Some((hora, e.path()))
+        })
+        .collect();
+    v.sort_by_key(|e| std::cmp::Reverse(e.0));
+    v
+}
+
+/// Extra: la foto más nueva que sacó `id` (que no esté vacía).
+pub fn propia(carpeta: &Path, id: &str) -> Option<PathBuf> {
+    propias(carpeta, id)
+        .into_iter()
+        .map(|(_, p)| p)
+        .find(|p| std::fs::metadata(p).is_ok_and(|m| m.len() > 0))
+}
+
+/// Extra: borra las fotos viejas de `id` y deja las `dejar` más nuevas (la anterior queda un
+/// rato, por si la ventana todavía la está mostrando).
+pub fn limpiar_propias(carpeta: &Path, id: &str, dejar: usize) {
+    for (_, p) in propias(carpeta, id).into_iter().skip(dejar) {
+        if let Err(e) = std::fs::remove_file(&p) {
+            tracing::debug!("thumbnails: could not delete an old cover: {e}");
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Extra: la foto propia más nueva de cada dispositivo, sin mezclar ids.
+    #[test]
+    fn fotos_propias_por_dispositivo() {
+        let carpeta = std::env::temp_dir().join(format!("axolot-propias-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&carpeta);
+        std::fs::create_dir_all(&carpeta).unwrap();
+        assert_eq!(propia(&carpeta, "captura"), None);
+        for (id, hora) in [("captura", 10), ("captura", 30), ("captura", 20), ("xbox:AB", 40)] {
+            std::fs::write(ruta_propia_nueva(&carpeta, id, hora), b"jpg").unwrap();
+        }
+        // Una vacía (a medio escribir) no cuenta; tampoco lo que no es nuestro.
+        std::fs::write(ruta_propia_nueva(&carpeta, "captura", 50), b"").unwrap();
+        std::fs::write(carpeta.join("captura-x.jpg"), b"jpg").unwrap();
+        let nombre = |p: Option<PathBuf>| p.unwrap().file_name().unwrap().to_string_lossy().into_owned();
+        assert_eq!(nombre(propia(&carpeta, "captura")), "captura-30.jpg");
+        assert_eq!(nombre(propia(&carpeta, "xbox:AB")), "xbox_AB-40.jpg");
+        limpiar_propias(&carpeta, "captura", 2);
+        assert!(!ruta_propia_nueva(&carpeta, "captura", 10).exists());
+        assert!(!ruta_propia_nueva(&carpeta, "captura", 20).exists());
+        assert!(ruta_propia_nueva(&carpeta, "captura", 30).exists());
+        assert!(ruta_propia_nueva(&carpeta, "xbox:AB", 40).exists(), "otro dispositivo");
+        assert!(carpeta.join("captura-x.jpg").exists());
+        let _ = std::fs::remove_dir_all(&carpeta);
+    }
 
     #[test]
     fn el_nombre_cambia_con_el_clip_y_la_hora() {

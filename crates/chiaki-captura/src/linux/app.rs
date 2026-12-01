@@ -73,6 +73,8 @@ impl Informe {
 pub fn correr(op: Opciones) -> Result<Informe, String> {
     let comp = Arc::new(Compartido::nuevo());
     let inicio = Instant::now();
+    // Extra: la sesión de la capturadora en el historial (de qué consola es cada clip).
+    let sesion_historial = chiaki_plus::sesiones::empezar(chiaki_plus::sesiones::ID_CAPTURA);
 
     let video = {
         let comp = Arc::clone(&comp);
@@ -151,6 +153,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     if let Some(g) = grabar {
         g.sesion_terminada();
         g.salir(Duration::from_secs(6));
+    }
+    if let Some(inicio) = sesion_historial {
+        chiaki_plus::sesiones::terminar(chiaki_plus::sesiones::ID_CAPTURA, inicio);
     }
     let mut informe = bloquear(&informe).clone();
     informe.capturados = comp.capturados.load(Ordering::Relaxed);

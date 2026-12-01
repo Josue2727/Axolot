@@ -1004,6 +1004,8 @@ impl SessionManager {
     /// kommen über den UiEvent-Stream.
     pub fn connect(&self, mut request: ConnectRequest) -> ChiakiResult<ActiveSession> {
         self.stop_current();
+        // Extra: desde aquí la sesión del historial es la de esta consola.
+        chiaki_plus::sesiones::stream_conectando();
 
         // Wake vor Session-Start (C++ connectToHost-Standby-Zweig): meldet
         // Discovery den Host im Standby, wird er aufgeweckt und auf Ready
@@ -1342,6 +1344,8 @@ impl SessionManager {
             // Shared-State für wait_stopped merken (App-Ende wartet darauf).
             *lock(self.stopping.lock()) = Some(Arc::clone(&active.shared));
             active.request_stop();
+            // Extra: fin del stream en el historial de sesiones (de qué consola es cada clip).
+            chiaki_plus::sesiones::terminar_stream();
         }
     }
 

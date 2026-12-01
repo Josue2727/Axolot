@@ -40,6 +40,8 @@ pub mod recorte;
 pub mod rendimiento;
 pub mod resumen;
 pub mod retencion;
+// Extra: historial de sesiones (de qué consola es cada clip).
+pub mod sesiones;
 pub mod sonidos;
 pub mod subtitulos;
 pub mod sucesos;
