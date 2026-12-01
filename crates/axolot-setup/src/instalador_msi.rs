@@ -15,9 +15,12 @@
 //!   «Aplicaciones instaladas»), el `.msi` no sigue y lo explica; el `.exe` hace lo mismo al
 //!   revés (ver `sistema::msi_instalado`). Así nunca hay dos instalaciones en la misma carpeta.
 //! - **Pantallas**: las de Windows Installer (tablas `Dialog` y `Control`) con imágenes de la
-//!   marca. Los textos van en inglés, español, alemán, francés y portugués: Windows Installer
-//!   guarda todos los textos con una sola página de códigos (aquí la 1252), así que el japonés y
-//!   el chino quedan en inglés. Se eligen con `UserLanguageID` al abrir.
+//!   marca. Los textos van en inglés, español, alemán, francés, portugués, italiano, indonesio,
+//!   filipino, suajili, neerlandés, sueco y malayo: Windows Installer guarda todos los textos con
+//!   una sola página de códigos (aquí la 1252), así que los idiomas con otro alfabeto (japonés,
+//!   chino, ruso, griego, hebreo, árabe, hindi…) y los que necesitan otras letras latinas (polaco,
+//!   checo, húngaro, rumano, turco, vietnamita, hausa) quedan en inglés. Se eligen con
+//!   `UserLanguageID` al abrir. Ver docs/IDIOMAS.md para llevarlos todos.
 //! - **GUID**: salen de un hash (UUID v5) del contenido, así dos compilaciones iguales dan el
 //!   mismo `.msi`.
 //!
@@ -586,8 +589,22 @@ pub const TEXTOS: &[(&str, &str)] = &[
 ];
 
 /// Idiomas que van dentro (además del inglés) y su idioma primario de Windows (LANGID & 0x3FF).
-/// Todos caben en la página de códigos 1252.
-pub const IDIOMAS: &[(&str, u16)] = &[("es-419", 0x0A), ("de", 0x07), ("fr", 0x0C), ("pt-BR", 0x16)];
+/// Todos caben en la página de códigos 1252. Extra: italiano, indonesio, filipino, suajili,
+/// neerlandés, sueco y malayo (de los borradores; el javanés también cabría, pero Windows no
+/// tiene un LANGID para él).
+pub const IDIOMAS: &[(&str, u16)] = &[
+    ("es-419", 0x0A),
+    ("de", 0x07),
+    ("fr", 0x0C),
+    ("pt-BR", 0x16),
+    ("it", 0x10),
+    ("id", 0x21),
+    ("fil", 0x64),
+    ("sw", 0x41),
+    ("nl", 0x13),
+    ("sv", 0x1D),
+    ("ms", 0x3E),
+];
 
 /// Un texto para una propiedad que Windows Installer formatea: `[`, `]`, `{` y `}` van
 /// escapados para que salgan tal cual.
@@ -1556,37 +1573,40 @@ fn llenar<F: Read + Write + io::Seek>(
     // - Si la vez anterior no hubo acceso en el escritorio, la casilla empieza sin marcar; lo que
     //   se elija en la pantalla vale (AX_DESDE_UI) y la ejecución no lo pisa.
     let anterior = "(AX_MSI_USUARIO OR AX_MSI_TODOS)";
+    // Los textos de los idiomas van de 1 en adelante y lo demás, detrás (AppSearch en 400 o más
+    // allá si hay muchos textos): lo que cuenta es el orden, no el número.
+    let base = (tempranas.len() as i32 + 3).max(400);
+    if base + 20 >= 700 {
+        return Err(io::Error::other("too many text actions"));
+    }
     // En las condiciones, una propiedad con «0» vale como verdadera: DESKTOP_SHORTCUT=0 o
     // SIN_ACCESOS=0 en la línea de comandos se vacían para que digan lo que parecen.
     let previas = [
-        ("AxEscritorioCero", "DESKTOP_SHORTCUT=\"0\"".to_owned(), 398),
-        ("AxAccesosCero", "SIN_ACCESOS=\"0\"".to_owned(), 399),
-        ("AxCarpetaFija", "NOT Installed AND (INSTALLDIR OR AX_CARPETA_PREVIA)".to_owned(), 401),
-        ("AxCarpetaPrevia", "NOT Installed AND NOT INSTALLDIR AND AX_CARPETA_PREVIA".to_owned(), 402),
-        ("AxActualizarCero", "ACTUALIZAR_SOLO=\"0\"".to_owned(), 407),
+        ("AxEscritorioCero", "DESKTOP_SHORTCUT=\"0\"".to_owned(), base - 2),
+        ("AxAccesosCero", "SIN_ACCESOS=\"0\"".to_owned(), base - 1),
+        ("AxCarpetaFija", "NOT Installed AND (INSTALLDIR OR AX_CARPETA_PREVIA)".to_owned(), base + 1),
+        ("AxCarpetaPrevia", "NOT Installed AND NOT INSTALLDIR AND AX_CARPETA_PREVIA".to_owned(), base + 2),
+        ("AxActualizarCero", "ACTUALIZAR_SOLO=\"0\"".to_owned(), base + 7),
         (
             "AxSinEscritorio",
             format!("{anterior} AND NOT AX_PREVIO_ESCRITORIO AND NOT Installed AND NOT AX_DESDE_UI"),
-            403,
+            base + 3,
         ),
     ];
     let solo_interfaz = [
-        ("AxPorMaquina", "NOT Installed AND AX_MSI_TODOS AND NOT AX_MSI_USUARIO".to_owned(), 404),
-        ("AxAlcanceTodos", format!("NOT Installed AND {POR_MAQUINA}"), 405),
-        ("AxDesdeUI", "1".to_owned(), 406),
+        ("AxPorMaquina", "NOT Installed AND AX_MSI_TODOS AND NOT AX_MSI_USUARIO".to_owned(), base + 4),
+        ("AxAlcanceTodos", format!("NOT Installed AND {POR_MAQUINA}"), base + 5),
+        ("AxDesdeUI", "1".to_owned(), base + 6),
     ];
-    if tempranas.len() >= 398 {
-        return Err(io::Error::other("too many text actions"));
-    }
     let comunes: Vec<(String, Option<String>, i32)> = tempranas
         .iter()
         .enumerate()
         .map(|(n, (a, c))| (a.clone(), Some(c.clone()), n as i32 + 1))
-        .chain([("AppSearch".to_owned(), None, 400)])
+        .chain([("AppSearch".to_owned(), None, base)])
         .chain(previas.iter().map(|(a, c, n)| ((*a).to_owned(), Some(c.clone()), *n)))
         .chain([
-            ("FindRelatedProducts".to_owned(), None, 410),
-            ("LaunchConditions".to_owned(), None, 420),
+            ("FindRelatedProducts".to_owned(), None, base + 10),
+            ("LaunchConditions".to_owned(), None, base + 20),
             ("ValidateProductID".to_owned(), None, 700),
             ("CostInitialize".to_owned(), None, 800),
             ("FileCost".to_owned(), None, 900),

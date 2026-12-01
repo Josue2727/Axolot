@@ -167,7 +167,9 @@ impl Reposo {
     }
 }
 
-/// El idioma de Axolot como lo espera la consola durante la sesión.
+/// El idioma de Axolot como lo espera la consola durante la sesión. Extra: los idiomas nuevos
+/// que la Xbox también tiene (chino tradicional, coreano, italiano, ruso, turco, polaco,
+/// neerlandés, sueco, checo, húngaro y griego); los demás, en inglés.
 pub fn idioma_de_la_consola() -> &'static str {
     match chiaki_i18n::actual().id {
         "es-419" => "es-MX",
@@ -176,6 +178,17 @@ pub fn idioma_de_la_consola() -> &'static str {
         "fr" => "fr-FR",
         "ja" => "ja-JP",
         "zh-CN" => "zh-CN",
+        "zh-TW" => "zh-TW",
+        "ko" => "ko-KR",
+        "it" => "it-IT",
+        "ru" => "ru-RU",
+        "tr" => "tr-TR",
+        "pl" => "pl-PL",
+        "nl" => "nl-NL",
+        "sv" => "sv-SE",
+        "cs" => "cs-CZ",
+        "hu" => "hu-HU",
+        "el" => "el-GR",
         _ => "en-US",
     }
 }
