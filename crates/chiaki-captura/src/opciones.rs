@@ -46,6 +46,8 @@ impl Formato {
 pub struct Opciones {
     pub encima: bool,
     pub entero: bool,
+    /// Esperar el refresco del monitor al presentar (sin cortes en la imagen).
+    pub vsync: bool,
     pub ajuste: Ajuste,
     pub formato: Formato,
     /// Vibración de los mandos que no son DualSense y su fuerza en %.
@@ -60,6 +62,7 @@ impl Default for Opciones {
         Opciones {
             encima: false,
             entero: false,
+            vsync: true,
             ajuste: Ajuste::default(),
             formato: Formato::Png,
             vibracion: true,
@@ -74,6 +77,7 @@ impl Opciones {
         Opciones {
             encima: s.plus_visor_encima(),
             entero: s.plus_visor_entero(),
+            vsync: s.plus_visor_vsync(),
             ajuste: Ajuste::nuevo(
                 s.plus_brillo() as f32,
                 s.plus_contraste() as f32,

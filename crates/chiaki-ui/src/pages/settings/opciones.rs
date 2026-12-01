@@ -32,6 +32,7 @@ struct Valores {
     gamma: f64,
     encima: bool,
     entero: bool,
+    vsync: bool,
     formato: String,
     bateria: bool,
     vibracion: bool,
@@ -58,6 +59,7 @@ fn valores(shell: &AppShell) -> Valores {
         gamma: s.plus_gamma().clamp(0.5, 2.0),
         encima: s.plus_visor_encima(),
         entero: s.plus_visor_entero(),
+        vsync: s.plus_visor_vsync(),
         formato: s.plus_captura_formato(),
         bateria: s.plus_bateria(),
         vibracion: s.plus_vibracion_otros(),
@@ -214,6 +216,15 @@ pub(super) fn visor(shell: &AppShell) -> Section {
         true,
         v.entero,
         |on, s| s.set_plus_visor_entero(on),
+    ));
+    sec.push(toggle_row_with(
+        "plus-visor-vsync",
+        t!("settings.extras.viewer_vsync"),
+        Some(t!("settings.extras.viewer_vsync_desc")),
+        "visor capturadora capture viewer vsync sincronizacion sincronización vertical sync tearing corte línea linea freesync gsync latencia latency",
+        true,
+        v.vsync,
+        |on, s| s.set_plus_visor_vsync(on),
     ));
     sec.push(select_row(
         "plus-captura-formato",

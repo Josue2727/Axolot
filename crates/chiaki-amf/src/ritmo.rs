@@ -26,6 +26,45 @@ pub fn cabe(hz: Option<u32>, fps: Option<f64>) -> bool {
     }
 }
 
+/// Cuánto tiene que durar un cambio de «caben / no caben las intermedias» para que valga.
+pub const HISTERESIS: Duration = Duration::from_secs(1);
+
+/// Extra: «¿caben las intermedias?» con histéresis. Una ráfaga de cuadros de la capturadora (USB)
+/// bajaba la media un instante a 125 fps y la fluidez se apagaba y prendía decenas de veces en
+/// una partida (cada cambio, un tirón). Ahora un cambio vale solo si dura [`HISTERESIS`]; el
+/// primer valor vale al instante.
+#[derive(Debug, Default)]
+pub struct Histeresis {
+    estado: Option<bool>,
+    distinto_desde: Option<Instant>,
+}
+
+impl Histeresis {
+    /// El valor firme, dado lo que se ve ahora (`quiere`) en `ahora`.
+    pub fn decidir(&mut self, quiere: bool, ahora: Instant) -> bool {
+        match self.estado {
+            None => {
+                self.estado = Some(quiere);
+                quiere
+            }
+            Some(e) if e == quiere => {
+                self.distinto_desde = None;
+                e
+            }
+            Some(e) => {
+                let desde = *self.distinto_desde.get_or_insert(ahora);
+                if ahora.saturating_duration_since(desde) >= HISTERESIS {
+                    self.estado = Some(quiere);
+                    self.distinto_desde = None;
+                    quiere
+                } else {
+                    e
+                }
+            }
+        }
+    }
+}
+
 /// Qué hacer con un fotograma distinto que acaba de llegar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Paso {
@@ -81,6 +120,26 @@ impl Ritmo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn un_instante_distinto_no_cambia_nada() {
+        let t0 = Instant::now();
+        let ms = |n| t0 + Duration::from_millis(n);
+        let mut h = Histeresis::default();
+        assert!(h.decidir(true, ms(0)), "el primero vale al instante");
+        // Una ráfaga de 300 ms que dice «no caben»: sigue mostrándolas.
+        assert!(h.decidir(false, ms(100)));
+        assert!(h.decidir(false, ms(400)));
+        assert!(h.decidir(true, ms(450)));
+        // Otra que empieza de cero (la de antes no cuenta).
+        assert!(h.decidir(false, ms(500)));
+        assert!(h.decidir(false, ms(1400)));
+        // Un segundo entero sin lugar: se pausan.
+        assert!(!h.decidir(false, ms(1500)));
+        // Y vuelven igual: un segundo con lugar.
+        assert!(!h.decidir(true, ms(1600)));
+        assert!(h.decidir(true, ms(2600)));
+    }
 
     #[test]
     fn caben_las_intermedias() {

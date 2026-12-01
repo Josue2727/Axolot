@@ -174,6 +174,8 @@ pub(crate) struct Fluidez {
     preparado: Option<Arc<AtomicBool>>,
     trabajo: Option<Trabajo>,
     ritmo: Ritmo,
+    /// Extra: «caben las intermedias» firme (ver `chiaki_amf::ritmo::Histeresis`).
+    caben: chiaki_amf::ritmo::Histeresis,
     /// Turno del último fotograma distinto (con el que se compara el siguiente).
     ultimo: Option<usize>,
     siguiente: usize,
@@ -194,6 +196,7 @@ impl Fluidez {
             preparado: None,
             trabajo: None,
             ritmo: Ritmo::default(),
+            caben: Default::default(),
             ultimo: None,
             siguiente: 0,
             mostrando: false,
@@ -361,7 +364,7 @@ impl Fluidez {
         let salida = enviado
             .and_then(|()| t.frc.intermedio())
             .map_err(|e| e.to_string());
-        let hay_lugar = cabe(hz, self.ritmo.fps());
+        let hay_lugar = self.caben.decidir(cabe(hz, self.ritmo.fps()), Instant::now());
         let mut mostrar = Mostrar::Real;
         match (salida, paso) {
             (Err(err), _) => {
