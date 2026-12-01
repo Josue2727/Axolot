@@ -1353,8 +1353,11 @@ dependencies = [
 name = "chiaki-escalado"
 version = "1.2.0"
 dependencies = [
+ "chiaki-amf",
  "libloading",
+ "sha2 0.10.9",
  "tracing",
+ "ureq",
  "windows 0.62.2",
 ]
 

@@ -14,6 +14,9 @@ tracing.workspace = true
 # redistribuye), D3D12 para FSR y D3D11 para el flujo óptico y el visor.
 [target.'cfg(windows)'.dependencies]
 libloading = "0.8"
+# Para bajar (a pedido) y comprobar las DLL firmadas del SDK de AMD (generación de cuadros).
+sha2.workspace = true
+ureq.workspace = true
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Direct3D",
@@ -27,3 +30,7 @@ windows = { version = "0.62", features = [
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
 ] }
+
+# Para comparar la generación de cuadros con la fluidez AMD (AMF FRC) en `medir_generacion`.
+[target.'cfg(windows)'.dev-dependencies]
+chiaki-amf = { path = "../chiaki-amf" }

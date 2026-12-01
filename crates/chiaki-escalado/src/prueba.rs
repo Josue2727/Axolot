@@ -46,14 +46,15 @@ pub fn d3d11() -> windows::core::Result<ID3D11Device> {
 
 /// Sube `rgba` (filas sin relleno, `ancho` píxeles) a la entrada del escalador.
 pub fn subir(e: &Escalador, rgba: &[u8], ancho: u32) {
-    let Some(tex) = e.textura_entrada() else {
-        return;
-    };
+    if let Some(tex) = e.textura_entrada() {
+        subir_a(e.contexto11(), tex, rgba, ancho);
+    }
+}
+
+/// Sube `rgba` (filas sin relleno, `ancho` píxeles) a `tex` (RGBA8 `DEFAULT` de ese contexto).
+pub fn subir_a(ctx: &ID3D11DeviceContext, tex: &ID3D11Texture2D, rgba: &[u8], ancho: u32) {
     // SAFETY: textura DEFAULT del mismo dispositivo; `rgba` cubre ancho × alto × 4.
-    unsafe {
-        e.contexto11()
-            .UpdateSubresource(tex, 0, None, rgba.as_ptr().cast(), ancho * 4, 0)
-    };
+    unsafe { ctx.UpdateSubresource(tex, 0, None, rgba.as_ptr().cast(), ancho * 4, 0) };
 }
 
 /// Copia `tex` (de `bytes` por píxel) a la CPU: (datos sin relleno, ancho, alto).
