@@ -24,6 +24,8 @@ members = [
     "crates/chiaki-xbox",
     # Extra: instalador de Windows (por usuario, sin administrador).
     "crates/axolot-setup",
+    # Su acción del .msi: el idioma de la interfaz de Windows (una DLL mínima).
+    "crates/axolot-msi-ca",
     # Extra: ajustes de stream según lo que puede hacer el PC.
     "crates/chiaki-equipo",
     # Extra: extensiones (temas, fondos y traducciones; y con código, en su propio crate por wasmtime).

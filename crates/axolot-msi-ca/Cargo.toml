@@ -1,0 +1,13 @@
+[package]
+name = "axolot-msi-ca"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+publish = false
+description = "Acción personalizada del .msi de Axolot: el idioma de la interfaz de Windows (AX_LANGID_UI)"
+
+# Una DLL sin dependencias. axolot-setup la compila con rustc en su build.rs (CRT estática) y la
+# mete en la tabla Binary del .msi; aquí está para Clippy y las pruebas.
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"

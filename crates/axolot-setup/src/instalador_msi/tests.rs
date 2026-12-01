@@ -161,7 +161,7 @@ fn textos_localizados_y_condiciones() {
     }
     let juntas = c.join(" OR ");
     for n in todos {
-        assert!(juntas.contains(&format!("UserLanguageID={n} ")) || juntas.ends_with(&format!("UserLanguageID={n}")));
+        assert!(juntas.contains(&format!("{LANGID_UI}={n} ")) || juntas.ends_with(&format!("{LANGID_UI}={n}")));
     }
 }
 
@@ -273,6 +273,160 @@ fn cadenas_multibyte_marcadas() {
     assert!(marcar_pool(&mut otra, &datos[..3]).is_err());
     assert!(marcar_pool(&mut otra, &[datos.as_slice(), b"x"].concat()).is_err());
     assert!(marcar_pool(&mut [0u8; 2], &[]).is_err());
+}
+
+#[test]
+fn la_dll_del_idioma_sirve() {
+    // La que va dentro: x64, exporta su función, pone AX_LANGID_UI y no depende del runtime de
+    // Visual C++ (no está en todos los Windows).
+    comprobar_accion(DLL_IDIOMA_UI).unwrap();
+    let utf16: Vec<u8> = LANGID_UI.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    assert!(DLL_IDIOMA_UI.windows(utf16.len()).any(|w| w == utf16.as_slice()), "AX_LANGID_UI");
+    let minusculas = DLL_IDIOMA_UI.to_ascii_lowercase();
+    for dll in ["vcruntime", "api-ms-win-crt", "msvcp"] {
+        assert!(!minusculas.windows(dll.len()).any(|w| w == dll.as_bytes()), "depende de {dll}");
+    }
+    // Y lo que no sirve se nota antes de armar.
+    let pe = u32::from_le_bytes(DLL_IDIOMA_UI[0x3C..0x40].try_into().unwrap()) as usize;
+    let mut de_32 = DLL_IDIOMA_UI.to_vec();
+    de_32[pe + 4..pe + 6].copy_from_slice(&0x014Cu16.to_le_bytes());
+    assert!(comprobar_accion(&de_32).unwrap_err().to_string().contains("x64"));
+    let mut sin_funcion = DLL_IDIOMA_UI.to_vec();
+    let n = sin_funcion.windows(ACCION_IDIOMA_UI.len() + 1).position(|w| w == format!("{ACCION_IDIOMA_UI}\0").as_bytes()).unwrap();
+    sin_funcion[n] = b'X';
+    assert!(comprobar_accion(&sin_funcion).is_err());
+    assert!(comprobar_accion(b"no es una DLL").is_err());
+    assert!(comprobar_accion(&[]).is_err());
+}
+
+/// Una sesión de Windows Installer sobre el `.msi`, sin instalar nada y sin interfaz, para
+/// correr acciones sueltas. La restringida (`MSIOPENPACKAGEFLAGS_IGNOREMACHINESTATE`) no mira
+/// el equipo, pero solo corre acciones que ponen propiedades; la otra también corre la DLL.
+struct Sesion(windows::Win32::System::ApplicationInstallationAndServicing::MSIHANDLE);
+
+impl Sesion {
+    fn abrir(ruta: &Path, restringida: bool) -> Self {
+        use windows::Win32::System::ApplicationInstallationAndServicing::{
+            INSTALLUILEVEL_NONE, MSIHANDLE, MsiOpenPackageExW, MsiSetInternalUI,
+        };
+        use windows::core::HSTRING;
+        let opciones = u32::from(restringida); // MSIOPENPACKAGEFLAGS_IGNOREMACHINESTATE = 1
+        let mut h = MSIHANDLE::default();
+        // SAFETY: la ruta vive durante la llamada; el handle se cierra en Drop.
+        unsafe {
+            MsiSetInternalUI(INSTALLUILEVEL_NONE, None);
+            assert_eq!(MsiOpenPackageExW(&HSTRING::from(ruta.as_os_str()), opciones, &mut h), 0);
+        }
+        Sesion(h)
+    }
+
+    fn poner(&self, propiedad: &str, valor: &str) {
+        use windows::Win32::System::ApplicationInstallationAndServicing::MsiSetPropertyW;
+        use windows::core::HSTRING;
+        // SAFETY: cadenas vivas durante la llamada.
+        assert_eq!(unsafe { MsiSetPropertyW(self.0, &HSTRING::from(propiedad), &HSTRING::from(valor)) }, 0);
+    }
+
+    fn formatear(&self, texto: &str) -> String {
+        use windows::Win32::System::ApplicationInstallationAndServicing::{
+            MsiCloseHandle, MsiCreateRecord, MsiFormatRecordW, MsiRecordSetStringW,
+        };
+        use windows::core::{HSTRING, PWSTR};
+        // SAFETY: el registro se cierra antes de salir; el búfer vive durante la llamada.
+        unsafe {
+            let r = MsiCreateRecord(0);
+            assert_eq!(MsiRecordSetStringW(r, 0, &HSTRING::from(texto)), 0);
+            let mut largo = 0u32;
+            let mut vacio = [0u16; 1];
+            MsiFormatRecordW(self.0, r, Some(PWSTR(vacio.as_mut_ptr())), Some(&mut largo));
+            let mut buf = vec![0u16; largo as usize + 1];
+            largo += 1;
+            assert_eq!(MsiFormatRecordW(self.0, r, Some(PWSTR(buf.as_mut_ptr())), Some(&mut largo)), 0);
+            MsiCloseHandle(r);
+            buf.truncate(largo as usize);
+            String::from_utf16(&buf).unwrap()
+        }
+    }
+
+    fn propiedad(&self, nombre: &str) -> String {
+        self.formatear(&format!("[{nombre}]"))
+    }
+
+    /// Corre lo que la secuencia haría antes de `hasta`: cada acción cuya condición se cumple.
+    fn correr_hasta(&self, secuencia: &[(String, String, i32)], hasta: &str) {
+        use windows::Win32::System::ApplicationInstallationAndServicing::{
+            MSICONDITION_TRUE, MsiDoActionW, MsiEvaluateConditionW,
+        };
+        use windows::core::HSTRING;
+        for (accion, condicion, _) in secuencia.iter().take_while(|(a, _, _)| a != hasta) {
+            // SAFETY: cadenas vivas durante cada llamada.
+            unsafe {
+                if !condicion.is_empty() && MsiEvaluateConditionW(self.0, &HSTRING::from(condicion.as_str())) != MSICONDITION_TRUE {
+                    continue;
+                }
+                assert_eq!(MsiDoActionW(self.0, &HSTRING::from(accion.as_str())), 0, "{accion}");
+            }
+        }
+    }
+}
+
+impl Drop for Sesion {
+    fn drop(&mut self) {
+        // SAFETY: el handle es de esta sesión y se cierra una vez.
+        unsafe { windows::Win32::System::ApplicationInstallationAndServicing::MsiCloseHandle(self.0) };
+    }
+}
+
+#[test]
+fn el_idioma_sale_de_la_interfaz_de_windows() {
+    let (_t, salida, _, _) = armar_prueba("idioma-ui", "1.0.0");
+    let mut secuencia: Vec<(String, String, i32)> =
+        filas_con_windows(&salida, "SELECT `Action`, `Condition`, `Sequence` FROM `InstallExecuteSequence`")
+            .into_iter()
+            .map(|f| (f[0].clone(), f[1].clone(), f[2].parse().unwrap()))
+            .collect();
+    secuencia.sort_by_key(|(_, _, n)| *n);
+    // La DLL de verdad, en el proceso de acciones de Windows Installer (la sesión restringida no
+    // corre DLL): pone el idioma de la interfaz de este Windows, no el formato regional.
+    let idiomas = idiomas_windows();
+    let de = |langid: u16| idiomas.iter().find(|(_, v)| v.contains(&langid)).map_or("en", |(c, _)| *c);
+    let s = Sesion::abrir(&salida, false);
+    s.correr_hasta(&secuencia, "AppSearch");
+    // SAFETY: sin argumentos.
+    let (ui, regional) = unsafe {
+        (windows::Win32::Globalization::GetUserDefaultUILanguage(), windows::Win32::Globalization::GetUserDefaultLangID())
+    };
+    assert_eq!(s.propiedad(LANGID_UI), ui.to_string(), "AX_LANGID_UI = GetUserDefaultUILanguage");
+    assert_eq!(s.propiedad("UserLanguageID"), regional.to_string());
+    assert_eq!(s.propiedad("AX_IDIOMA"), sufijo(de(ui)), "el de la interfaz ({ui}), no el regional ({regional})");
+    drop(s);
+    // Cada LANGID, al idioma que elegiría «Automático» (lo que no tiene idioma, inglés), con su
+    // texto y la dirección. Pasado en la línea de comandos, la DLL no lo pisa.
+    for (langid, codigo) in [
+        (1033, "en"),
+        (2058, "es-419"), // es-MX
+        (3082, "es-419"), // es-ES
+        (1041, "ja"),
+        (2070, "pt-BR"), // pt-PT
+        (3076, "zh-TW"), // zh-HK
+        (1025, "ar"),
+        (1037, "he"),
+        (1065, "fa"),
+        (1056, "ur"),
+        (1118, "am"),
+        (1054, "th"),
+        (0x1400, "en"), // LOCALE_CUSTOM_UI_DEFAULT (un paquete de idioma sin LANGID)
+        (9999, "en"),
+    ] {
+        assert!(codigo == "en" || idiomas.contains_key(codigo), "{codigo}");
+        let s = Sesion::abrir(&salida, true);
+        s.poner(LANGID_UI, &langid.to_string());
+        s.correr_hasta(&secuencia, "AppSearch");
+        assert_eq!(s.propiedad(LANGID_UI), langid.to_string(), "{langid}: la DLL no pisa lo que se pasó");
+        assert_eq!(s.propiedad("AX_IDIOMA"), sufijo(codigo), "{langid}");
+        assert_eq!(s.propiedad(RTL), if chiaki_i18n::es_rtl(codigo) { "1" } else { "" }, "{langid}");
+        assert_eq!(s.formatear("[[T_LEMA]]"), idioma(codigo).t("setup.tagline"), "{langid}");
+    }
 }
 
 #[test]
@@ -714,6 +868,18 @@ fn secuencias_sin_repetir_y_en_orden() {
         let rtl = de_propiedad(&|p| p == RTL);
         if tabla.starts_with("Install") {
             assert!(!idiomas.is_empty() && !textos.is_empty() && rtl.len() == 1, "{tabla}");
+            // Primero el idioma de la interfaz (la DLL y, si no pudo, el regional), en las dos
+            // secuencias (sin interfaz solo corre la de ejecución).
+            let (dll, regional) = (orden.get(ACCION_IDIOMA_UI), orden.get("AxIdiomaRegional"));
+            assert!(dll.is_some() && dll < regional, "{tabla}: la DLL y después el respaldo");
+            assert!(regional < idiomas.iter().min(), "{tabla}: AX_LANGID_UI antes que AX_IDIOMA");
+            // La carpeta de este producto, para reparar y desinstalar: después de buscarla y
+            // antes de que CostFinalize resuelva INSTALLDIR.
+            for a in ["AxCarpetaUsuario", "AxCarpetaTodos"] {
+                antes("AppSearch", a);
+                antes(a, "CostFinalize");
+                assert!(orden.contains_key(a), "{tabla}: {a}");
+            }
             assert!(idiomas.iter().max() < textos.iter().min(), "{tabla}: el idioma va antes que los textos");
             assert!(idiomas.iter().max() < rtl.first(), "{tabla}: el idioma va antes que AX_RTL");
             // Todo eso, antes de la primera pantalla y de las condiciones de lanzamiento (sus
@@ -740,6 +906,58 @@ fn secuencias_sin_repetir_y_en_orden() {
     let mut con_rtl: Vec<String> = condicion[rtl].split(" OR ").map(str::to_owned).collect();
     con_rtl.sort();
     assert_eq!(con_rtl, ["AX_IDIOMA=\"ar\"", "AX_IDIOMA=\"fa\"", "AX_IDIOMA=\"he\"", "AX_IDIOMA=\"ur\""]);
+    // La acción del idioma de la interfaz: DLL de la tabla Binary (tipo 1) que no corta la
+    // instalación si falla (64); ella y su respaldo, solo si AX_LANGID_UI no vino ya puesta. Los
+    // idiomas se eligen con AX_LANGID_UI, ya no con UserLanguageID.
+    let dll = &acciones[ACCION_IDIOMA_UI];
+    assert_eq!(dll[1].as_int(), Some(1 | 64));
+    assert_eq!((texto(&dll[2]), texto(&dll[3])), (ACCION_IDIOMA_UI.to_owned(), ACCION_IDIOMA_UI.to_owned()));
+    let regional = &acciones["AxIdiomaRegional"];
+    assert_eq!((texto(&regional[2]), texto(&regional[3])), (LANGID_UI.to_owned(), "[UserLanguageID]".to_owned()));
+    for tabla in ["InstallExecuteSequence", "InstallUISequence"] {
+        let cond: BTreeMap<String, String> = filas(&mut p, tabla).iter().map(|f| (texto(&f[0]), texto(&f[1]))).collect();
+        assert_eq!(cond[ACCION_IDIOMA_UI], format!("NOT {LANGID_UI}"));
+        assert_eq!(cond["AxIdiomaRegional"], format!("NOT {LANGID_UI}"));
+        for (a, c) in &cond {
+            assert!(!c.contains("UserLanguageID"), "{tabla}: {a}: {c}");
+            if a.starts_with("AxIdioma") && acciones[a][2].as_str() == Some("AX_IDIOMA") {
+                assert!(c.starts_with(&format!("{LANGID_UI}=")), "{tabla}: {a}: {c}");
+            }
+        }
+        // Reparar y desinstalar: la carpeta del modo cuyo producto es este.
+        assert_eq!(
+            cond["AxCarpetaUsuario"],
+            "Installed AND NOT INSTALLDIR AND AX_PRODUCTO_USUARIO = ProductCode AND AX_CARPETA_USUARIO"
+        );
+        assert_eq!(
+            cond["AxCarpetaTodos"],
+            "Installed AND NOT INSTALLDIR AND AX_PRODUCTO_TODOS = ProductCode AND AX_CARPETA_TODOS"
+        );
+    }
+    let binarios: BTreeSet<String> = filas(&mut p, "Binary").iter().map(|f| texto(&f[0])).collect();
+    assert!(binarios.contains(ACCION_IDIOMA_UI));
+    for (accion, valor) in [("AxCarpetaUsuario", "[AX_CARPETA_USUARIO]"), ("AxCarpetaTodos", "[AX_CARPETA_TODOS]")] {
+        assert_eq!((texto(&acciones[accion][2]), texto(&acciones[accion][3])), ("INSTALLDIR".to_owned(), valor.to_owned()));
+    }
+    // Lo que se busca: la carpeta y el producto de cada modo, cada uno en su rama.
+    let raiz: BTreeMap<String, (i32, String)> = filas(&mut p, "RegLocator")
+        .iter()
+        .map(|f| (texto(&f[0]), (f[1].as_int().unwrap(), texto(&f[3]))))
+        .collect();
+    let busca: BTreeMap<String, String> = filas(&mut p, "AppSearch").iter().map(|f| (texto(&f[0]) + "/" + &texto(&f[1]), texto(&f[1]))).collect();
+    for (propiedad, rama, valor) in [
+        ("AX_PRODUCTO_USUARIO", 1, "Producto"),
+        ("AX_PRODUCTO_TODOS", 2, "Producto"),
+        ("AX_CARPETA_USUARIO", 1, "Carpeta"),
+        ("AX_CARPETA_TODOS", 2, "Carpeta"),
+    ] {
+        let firmas: Vec<&String> = busca.iter().filter(|(k, _)| k.starts_with(&format!("{propiedad}/"))).map(|(_, f)| f).collect();
+        assert_eq!(firmas.len(), 1, "{propiedad}");
+        assert_eq!(raiz[firmas[0]], (rama, valor.to_owned()), "{propiedad}");
+    }
+    let registro = filas(&mut p, "Registry");
+    let producto = registro.iter().find(|f| texto(&f[0]) == "AxRegProducto").expect("AxRegProducto");
+    assert_eq!((texto(&producto[3]), texto(&producto[4]), texto(&producto[5])), ("Producto".into(), "[ProductCode]".into(), "AxRegistro".into()));
     // El modo solo se elige solo con la interfaz; sin ella hay que pasarlo.
     let ejecutar: BTreeSet<String> = filas(&mut p, "InstallExecuteSequence").iter().map(|f| texto(&f[0])).collect();
     for a in ["AxPorMaquina", "AxAlcanceTodos", "AxDesdeUI", "AxBienvenida"] {
