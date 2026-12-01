@@ -38,6 +38,9 @@ silenciado = "صامت"
 estadisticas = "الإحصاءات (لك وحدك)"
 completa = "ملء الشاشة"
 salir = "خروج"
+mas = "مزيد من الإعدادات"
+limpio = "الوضع النظيف"
+ayuda = "مساعدة"
 
 [capture.clip]
 s15 = "آخر 15 ثانية"

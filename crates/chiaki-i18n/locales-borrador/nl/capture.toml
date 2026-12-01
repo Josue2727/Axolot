@@ -37,6 +37,9 @@ silenciado = "Gedempt"
 estadisticas = "Statistieken (alleen jij)"
 completa = "Volledig scherm"
 salir = "Afsluiten"
+mas = "Meer instellingen"
+limpio = "Schone modus"
+ayuda = "Help"
 
 [capture.clip]
 s15 = "Laatste 15 seconden"

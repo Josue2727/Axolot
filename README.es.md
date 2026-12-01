@@ -164,8 +164,8 @@ grabar no aparecen; en su lugar sale un botón «Descargar OBS».
   la capturadora (Ajustes → Control → Control (Xbox / 8BitDo) → **Teclado con la capturadora**). Las teclas son
   las mismas en los dos.
 
-Con capturadora, el control de tu PC también puede manejar la consola: menú rápido →
-**Control de la PC → PS5**.
+Con capturadora, el control de tu PC también puede manejar la consola: menú rápido → **Más
+ajustes** → **Control de la PC → PS5**.
 
 ### Steam y Steam Input
 

@@ -4,7 +4,7 @@
 titulo = "Quick menu"
 titulo_clip = "Save clip"
 privado = "Only you can see this"
-pie = "↑↓ choose · ←→ adjust · A / Enter select · B / Esc close\nSelect + RB or Tab: menu · Select + LB or F12: screenshot"
+pie = "Arrows or D-pad: move · A / Enter: select · B / Esc: back or close\n←→ on volume and sharpening: adjust · Select + LB or F12: screenshot"
 pie_clip = "↑↓ choose · A / Enter / F9 save · B / Esc cancel\nOBS keeps the last 5 min in memory, not on disk"
 si = "On"
 no = "Off"
@@ -38,6 +38,9 @@ silenciado = "Muted"
 estadisticas = "Stats (only you)"
 completa = "Full screen"
 salir = "Quit"
+mas = "More settings"
+limpio = "Clean mode"
+ayuda = "Help"
 
 # F9: how many seconds to save.
 [capture.clip]

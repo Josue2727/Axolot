@@ -37,6 +37,9 @@ silenciado = "已靜音"
 estadisticas = "統計資料（只有您看得到）"
 completa = "全螢幕"
 salir = "結束"
+mas = "更多設定"
+limpio = "簡潔模式"
+ayuda = "說明"
 
 [capture.clip]
 s15 = "最後 15 秒"

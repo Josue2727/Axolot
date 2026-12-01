@@ -37,6 +37,9 @@ silenciado = "Némítva"
 estadisticas = "Statisztika (csak Ön)"
 completa = "Teljes képernyő"
 salir = "Kilépés"
+mas = "További beállítások"
+limpio = "Tiszta mód"
+ayuda = "Súgó"
 
 [capture.clip]
 s15 = "Utolsó 15 másodperc"

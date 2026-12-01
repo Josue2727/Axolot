@@ -89,10 +89,11 @@ directamente puede dar «ocupado»: en ese caso sirve `--audio pipewire`.
 
 ## Menú, teclas y grabación
 
-El menú rápido (Tab) usa `menu.rs` tal cual: las mismas filas en el mismo orden, las mismas
-teclas (flechas, Enter, Esc, ← → para ajustar), no se cierra al elegir y tiene su botón de
-cerrar; también va con el ratón. En Linux se quitan las filas de lo que todavía no hay (ver
-abajo). Las teclas sueltas son las de Windows: F9 clip, F2 colores, F4 estadísticas, F5 nitidez
+El menú rápido (Tab) usa `menu.rs` tal cual: las mismas opciones en el mismo orden (también
+la página **Más ajustes**), las mismas teclas (flechas, Enter, Esc, ← → para ajustar), no se
+cierra al elegir y tiene su botón de cerrar; también va con el ratón. En Windows la página
+principal es una cuadrícula de mosaicos y botones (`menu::Forma`); aquí se dibuja como lista,
+una fila debajo de otra. En Linux se quitan las filas de lo que todavía no hay (ver abajo). Las teclas sueltas son las de Windows: F9 clip, F2 colores, F4 estadísticas, F5 nitidez
 (AMD CAS, en el mismo sombreador que Remote Play), F11 o Alt+Enter pantalla completa, M
 silencio, + − volumen, F1 ayuda, Ctrl+Q salir.
 

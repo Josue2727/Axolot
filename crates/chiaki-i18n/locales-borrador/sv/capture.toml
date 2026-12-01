@@ -37,6 +37,9 @@ silenciado = "Ljud av"
 estadisticas = "Statistik (bara du)"
 completa = "Helskärm"
 salir = "Avsluta"
+mas = "Fler inställningar"
+limpio = "Rent läge"
+ayuda = "Hjälp"
 
 [capture.clip]
 s15 = "Senaste 15 sekunderna"

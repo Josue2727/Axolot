@@ -37,6 +37,9 @@ silenciado = "Bisu"
 estadisticas = "Statistik (mung panjenengan)"
 completa = "Layar kebak"
 salir = "Metu"
+mas = "Setelan liyane"
+limpio = "Mode resik"
+ayuda = "Pitulung"
 
 [capture.clip]
 s15 = "15 detik pungkasan"

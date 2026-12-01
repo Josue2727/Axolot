@@ -37,6 +37,9 @@ silenciado = "Ztlumeno"
 estadisticas = "Statistiky (jen vy)"
 completa = "Celá obrazovka"
 salir = "Ukončit"
+mas = "Další nastavení"
+limpio = "Čistý režim"
+ayuda = "Nápověda"
 
 [capture.clip]
 s15 = "Posledních 15 sekund"

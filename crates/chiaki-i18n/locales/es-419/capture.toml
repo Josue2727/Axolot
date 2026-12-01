@@ -4,7 +4,7 @@
 titulo = "Menú rápido"
 titulo_clip = "Guardar clip"
 privado = "Solo lo ves tú"
-pie = "↑↓ elegir · ←→ ajustar · A / Enter aceptar · B / Esc cerrar\nSelect + RB o Tab: menú · Select + LB o F12: captura"
+pie = "Flechas o cruceta: moverse · A / Enter: aceptar · B / Esc: volver o cerrar\n←→ en volumen y nitidez: ajustar · Select + LB o F12: captura"
 pie_clip = "↑↓ elegir · A / Enter / F9 guardar · B / Esc cancelar\nOBS guarda los últimos 5 min en memoria, no en disco"
 si = "Sí"
 no = "No"
@@ -38,6 +38,9 @@ silenciado = "Silenciado"
 estadisticas = "Estadísticas (solo tú)"
 completa = "Pantalla completa"
 salir = "Salir"
+mas = "Más ajustes"
+limpio = "Modo limpio"
+ayuda = "Ayuda"
 
 # F9: cuántos segundos guardar.
 [capture.clip]

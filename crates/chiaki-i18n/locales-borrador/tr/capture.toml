@@ -37,6 +37,9 @@ silenciado = "Sessiz"
 estadisticas = "İstatistikler (yalnızca siz)"
 completa = "Tam ekran"
 salir = "Çık"
+mas = "Diğer ayarlar"
+limpio = "Temiz mod"
+ayuda = "Yardım"
 
 [capture.clip]
 s15 = "Son 15 saniye"

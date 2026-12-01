@@ -37,6 +37,9 @@ silenciado = "Imenyamazishwa"
 estadisticas = "Takwimu (wewe tu)"
 completa = "Skrini nzima"
 salir = "Toka"
+mas = "Mipangilio zaidi"
+limpio = "Hali safi"
+ayuda = "Msaada"
 
 [capture.clip]
 s15 = "Sekunde 15 za mwisho"

@@ -37,6 +37,9 @@ silenciado = "Wyciszone"
 estadisticas = "Statystyki (tylko ty)"
 completa = "Pełny ekran"
 salir = "Wyjdź"
+mas = "Więcej ustawień"
+limpio = "Tryb czysty"
+ayuda = "Pomoc"
 
 [capture.clip]
 s15 = "Ostatnie 15 sekund"

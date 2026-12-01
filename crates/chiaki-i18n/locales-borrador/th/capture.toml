@@ -37,6 +37,9 @@ silenciado = "ปิดเสียง"
 estadisticas = "สถิติ (เฉพาะคุณ)"
 completa = "เต็มจอ"
 salir = "ออก"
+mas = "การตั้งค่าเพิ่มเติม"
+limpio = "โหมดสะอาด"
+ayuda = "ความช่วยเหลือ"
 
 [capture.clip]
 s15 = "15 วินาทีล่าสุด"

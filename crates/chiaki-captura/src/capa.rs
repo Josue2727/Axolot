@@ -21,7 +21,8 @@ use windows::Win32::Graphics::DirectWrite::{
     DWRITE_MEASURING_MODE_NATURAL, DWRITE_PARAGRAPH_ALIGNMENT, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
     DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT, DWRITE_TEXT_ALIGNMENT_CENTER,
     DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_METRICS,
-    DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
+    DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING,
+    DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_WORD_WRAPPING_WRAP,
     DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection, IDWriteTextFormat,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
@@ -42,7 +43,7 @@ use windows::core::{BOOL, PCWSTR, Result, w};
 
 use chiaki_i18n::t;
 
-use crate::menu::{self, Fila, Pagina, Rect};
+use crate::menu::{self, Fila, Forma, Pagina, Rect};
 use crate::pantalla::Aviso;
 
 /// Fuente de los íconos del menú: la de Windows 11 y, si no está, la de Windows 10 (los
@@ -121,6 +122,13 @@ struct Formatos {
     /// Extra: el valor debajo del nombre, cuando no cabe a su lado.
     valor_chico: IDWriteTextFormat,
     tecla: IDWriteTextFormat,
+    /// Extra: mosaicos: nombre (hasta dos líneas), lo de debajo e ícono grande.
+    mosaico: IDWriteTextFormat,
+    mosaico_sub: IDWriteTextFormat,
+    icono_grande: IDWriteTextFormat,
+    /// Extra: el nombre de la fila de niveles y sus botones.
+    nombre_chico: IDWriteTextFormat,
+    segmento: IDWriteTextFormat,
     pie: IDWriteTextFormat,
     aviso_grande: IDWriteTextFormat,
     aviso_chico: IDWriteTextFormat,
@@ -138,6 +146,10 @@ struct Pinceles {
     directo: ID2D1SolidColorBrush,
     /// Extra: riel de la barra del volumen (se ve sobre el panel y sobre el acento).
     riel: ID2D1SolidColorBrush,
+    /// Extra: fondo de los botones de la cuadrícula (mosaicos, chips…).
+    boton: ID2D1SolidColorBrush,
+    /// Extra: fondo de los niveles no elegidos (se ve sobre el botón y sobre el acento).
+    segmento: ID2D1SolidColorBrush,
 }
 
 /// Mapa de bits en memoria donde se dibuja la capa (sin ventana: también sirve en pruebas).
@@ -186,6 +198,8 @@ impl Lienzo {
                 aviso: pincel(color(0.0, 0.0, 0.0, 0.78))?,
                 directo: pincel(color(0.86, 0.11, 0.16, 0.92))?,
                 riel: pincel(color(1.0, 1.0, 1.0, 0.28))?,
+                boton: pincel(de(tema.surface2, 1.0))?,
+                segmento: pincel(color(1.0, 1.0, 1.0, 0.09))?,
             };
             let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
             let iconos = fuente_iconos(&dw);
@@ -241,9 +255,19 @@ impl Lienzo {
     /// Extra: en una sola línea y con «…» si no cabe: nada se sale de su sitio ni pisa lo de
     /// al lado.
     fn recortado(&self, f: IDWriteTextFormat) -> Result<IDWriteTextFormat> {
+        self.recortado_en(f, DWRITE_WORD_WRAPPING_NO_WRAP)
+    }
+
+    /// Extra: como [`Self::recortado`], pero en varias líneas (las que quepan; la última
+    /// acaba en «…»).
+    fn recortado_en(
+        &self,
+        f: IDWriteTextFormat,
+        envoltura: DWRITE_WORD_WRAPPING,
+    ) -> Result<IDWriteTextFormat> {
         // SAFETY: fábrica DirectWrite y formato válidos.
         unsafe {
-            f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+            f.SetWordWrapping(envoltura)?;
             let signo = self.dw.CreateEllipsisTrimmingSign(&f)?;
             f.SetTrimming(
                 &DWRITE_TRIMMING {
@@ -280,6 +304,17 @@ impl Lienzo {
             valor: self.recortado(self.formato(23.0 * e, sb, der, medio)?)?,
             valor_chico: self.recortado(self.formato(17.0 * e, sb, izq, medio)?)?,
             tecla: self.formato(17.0 * e, n, der, medio)?,
+            mosaico: self.recortado_en(
+                self.formato(21.0 * e, sb, izq, arriba)?,
+                DWRITE_WORD_WRAPPING_WRAP,
+            )?,
+            mosaico_sub: self.recortado_en(
+                self.formato(15.0 * e, n, izq, arriba)?,
+                DWRITE_WORD_WRAPPING_WRAP,
+            )?,
+            icono_grande: self.formato_de(self.iconos, 28.0 * e, n, izq, medio)?,
+            nombre_chico: self.recortado(self.formato(19.0 * e, sb, izq, medio)?)?,
+            segmento: self.recortado(self.formato(17.0 * e, sb, centro, medio)?)?,
             pie: self.formato(17.0 * e, n, izq, arriba)?,
             aviso_grande: self.formato(30.0 * e, sb, centro, medio)?,
             aviso_chico: self.formato(20.0 * e, sb, centro, medio)?,
@@ -368,7 +403,7 @@ impl Lienzo {
                 let panel = c
                     .menu
                     .as_ref()
-                    .map(|(filas, _, _)| menu::disponer(wr, hr, filas.len()).panel);
+                    .map(|(filas, _, _)| menu::disponer(wr, hr, filas).panel);
                 self.dibujar_aviso(a, wr, hr, e, panel);
             }
             self.rt.EndDraw(None, None)?;
@@ -431,7 +466,7 @@ impl Lienzo {
     fn dibujar_menu(&self, filas: &[Fila], sel: usize, pagina: Pagina, wr: f32, hr: f32, e: f32) {
         let Some(f) = &self.formatos else { return };
         let p = &self.pinceles;
-        let d = menu::disponer(wr, hr, filas.len());
+        let d = menu::disponer(wr, hr, filas);
         self.redondeado(rect(d.panel, e), 18.0 * e, &p.panel);
         self.texto(
             menu::titulo(pagina),
@@ -456,77 +491,228 @@ impl Lienzo {
         );
         for (i, (fila, r)) in filas.iter().zip(&d.filas).enumerate() {
             let elegida = i == sel;
-            if elegida {
-                self.redondeado(rect(*r, e), 10.0 * e, &p.elegida);
-            }
-            // Ícono a la izquierda, centrado en su columna y en el alto de la fila.
-            let columna = Rect {
-                x: r.x + ICONO_X,
-                w: ICONO_ANCHO,
-                ..*r
-            };
-            self.texto_utf16(
-                fila.icono.encode_utf16(&mut icono),
-                &f.icono,
-                rect(columna, e),
-                if elegida { &p.sobre_acento } else { &p.gris },
-            );
-            let x = ICONO_X + ICONO_ANCHO + ICONO_HUECO;
-            let dentro = Rect {
-                x: r.x + x,
-                w: r.w - x - 18.0,
-                ..*r
-            };
-            let tinta = if elegida { &p.sobre_acento } else { &p.blanco };
-            let tinta_valor = if elegida { &p.sobre_acento } else { &p.valor };
-            let con_tecla = !fila.tecla.is_empty();
-            if con_tecla {
-                self.texto(
-                    fila.tecla,
-                    &f.tecla,
-                    rect(dentro, e),
-                    if elegida { &p.sobre_acento } else { &p.gris },
-                );
-            }
-            // El valor acaba antes de la tecla, con aire («F5 · ← →» es más ancha que «F2»).
-            let reserva = if con_tecla {
-                (self.ancho(fila.tecla, &f.tecla) / e + 20.0).max(72.0)
-            } else {
-                0.0
-            };
-            // Nombre y valor, sin pisar la tecla.
-            let sitio = Rect {
-                w: dentro.w - reserva,
-                ..dentro
-            };
-            let ancho_nombre = self.ancho(fila.texto, &f.fila) / e;
-            let ancho_valor = self.ancho(&fila.valor, &f.valor) / e;
-            if let Some(v) = fila.barra {
-                // Extra: el volumen: nombre, barra deslizante y valor en la misma línea.
-                self.texto(fila.texto, &f.fila, rect(sitio, e), tinta);
-                self.dibujar_barra(menu::barra(*r), v, elegida, e);
-                self.texto(&fila.valor, &f.valor, rect(sitio, e), tinta_valor);
-            } else if fila.valor.is_empty() || ancho_nombre + 24.0 + ancho_valor <= sitio.w {
-                self.texto(fila.texto, &f.fila, rect(sitio, e), tinta);
-                self.texto(&fila.valor, &f.valor, rect(sitio, e), tinta_valor);
-            } else {
-                // Extra: el valor no cabe al lado del nombre: va debajo, más chico (antes se
-                // pisaban, como «AMD FSR 4 (ampliar)» con «Activo (ventana no más grande)»).
-                let arriba = Rect {
-                    y: r.y + 2.0,
-                    h: 30.0,
-                    ..sitio
-                };
-                let abajo = Rect {
-                    y: r.y + 29.0,
-                    h: 23.0,
-                    ..sitio
-                };
-                self.texto(fila.texto, &f.fila, rect(arriba, e), tinta);
-                self.texto(&fila.valor, &f.valor_chico, rect(abajo, e), tinta_valor);
+            match fila.forma {
+                Forma::Mosaico => self.dibujar_mosaico(fila, *r, elegida, e),
+                Forma::Niveles => self.dibujar_niveles(fila, *r, elegida, e),
+                forma => self.dibujar_fila(fila, *r, elegida, forma, e),
             }
         }
         self.texto(menu::pie(pagina), &f.pie, rect(d.pie, e), &p.gris);
+    }
+
+    /// Una fila de la lista, o un botón de la cuadrícula con ícono, nombre y valor (chip,
+    /// volumen, «Más ajustes», «Salir»).
+    fn dibujar_fila(&self, fila: &Fila, r: Rect, elegida: bool, forma: Forma, e: f32) {
+        let Some(f) = &self.formatos else { return };
+        let p = &self.pinceles;
+        if elegida {
+            self.redondeado(rect(r, e), 10.0 * e, &p.elegida);
+        } else if forma != Forma::Lista {
+            self.redondeado(rect(r, e), 12.0 * e, &p.boton);
+        }
+        let mut icono = [0u16; 2];
+        // Ícono a la izquierda, centrado en su columna y en el alto de la fila.
+        let columna = Rect {
+            x: r.x + ICONO_X,
+            w: ICONO_ANCHO,
+            ..r
+        };
+        self.texto_utf16(
+            fila.icono.encode_utf16(&mut icono),
+            &f.icono,
+            rect(columna, e),
+            if elegida { &p.sobre_acento } else { &p.gris },
+        );
+        let x = ICONO_X + ICONO_ANCHO + ICONO_HUECO;
+        let dentro = Rect {
+            x: r.x + x,
+            w: r.w - x - 18.0,
+            ..r
+        };
+        let tinta = if elegida { &p.sobre_acento } else { &p.blanco };
+        let tinta_valor = if elegida { &p.sobre_acento } else { &p.valor };
+        // Extra: en los chips la tecla va tras el nombre («Estadísticas · F4»), si cabe.
+        let tecla_aparte = forma != Forma::Chip;
+        let con_tecla = tecla_aparte && !fila.tecla.is_empty();
+        if con_tecla {
+            self.texto(
+                fila.tecla,
+                &f.tecla,
+                rect(dentro, e),
+                if elegida { &p.sobre_acento } else { &p.gris },
+            );
+        }
+        // El valor acaba antes de la tecla, con aire («F5 · ← →» es más ancha que «F2»).
+        let reserva = if con_tecla {
+            (self.ancho(fila.tecla, &f.tecla) / e + 20.0).max(72.0)
+        } else {
+            0.0
+        };
+        // Nombre y valor, sin pisar la tecla.
+        let sitio = Rect {
+            w: dentro.w - reserva,
+            ..dentro
+        };
+        let ancho_valor = self.ancho(&fila.valor, &f.valor) / e;
+        let al_lado = |nombre: &str| {
+            fila.valor.is_empty() || self.ancho(nombre, &f.fila) / e + 24.0 + ancho_valor <= sitio.w
+        };
+        let con_su_tecla = format!("{} · {}", fila.texto, fila.tecla);
+        let nombre: &str = if tecla_aparte || fila.tecla.is_empty() {
+            fila.texto
+        } else if al_lado(&con_su_tecla)
+            || (!al_lado(fila.texto) && self.ancho(&con_su_tecla, &f.fila) / e <= sitio.w)
+        {
+            &con_su_tecla
+        } else {
+            fila.texto
+        };
+        if let Some(v) = fila.barra {
+            // Extra: el volumen: nombre, barra deslizante y valor en la misma línea.
+            self.texto(nombre, &f.fila, rect(sitio, e), tinta);
+            self.dibujar_barra(menu::barra(r), v, elegida, e);
+            self.texto(&fila.valor, &f.valor, rect(sitio, e), tinta_valor);
+        } else if al_lado(nombre) {
+            self.texto(nombre, &f.fila, rect(sitio, e), tinta);
+            self.texto(&fila.valor, &f.valor, rect(sitio, e), tinta_valor);
+        } else {
+            // Extra: el valor no cabe al lado del nombre: va debajo, más chico (antes se
+            // pisaban, como «AMD FSR 4 (ampliar)» con «Activo (ventana no más grande)»).
+            let arriba = Rect {
+                y: r.y + 2.0,
+                h: 30.0,
+                ..sitio
+            };
+            let abajo = Rect {
+                y: r.y + 29.0,
+                h: 23.0,
+                ..sitio
+            };
+            self.texto(nombre, &f.fila, rect(arriba, e), tinta);
+            self.texto(&fila.valor, &f.valor_chico, rect(abajo, e), tinta_valor);
+        }
+    }
+
+    /// Extra: mosaico grande (clip, captura, grabar, directo): ícono arriba, el nombre y debajo
+    /// la tecla y el estado. Un nombre largo usa dos líneas y deja una al estado.
+    fn dibujar_mosaico(&self, fila: &Fila, r: Rect, elegida: bool, e: f32) {
+        let Some(f) = &self.formatos else { return };
+        let p = &self.pinceles;
+        self.redondeado(
+            rect(r, e),
+            16.0 * e,
+            if elegida { &p.elegida } else { &p.boton },
+        );
+        let tinta = if elegida { &p.sobre_acento } else { &p.blanco };
+        let mut icono = [0u16; 2];
+        let sitio_icono = Rect {
+            x: r.x + 16.0,
+            y: r.y + 12.0,
+            w: 40.0,
+            h: 36.0,
+        };
+        self.texto_utf16(
+            fila.icono.encode_utf16(&mut icono),
+            &f.icono_grande,
+            rect(sitio_icono, e),
+            tinta,
+        );
+        let debajo = [fila.tecla, fila.valor.as_str()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ");
+        // El nombre y lo de debajo, abajo del todo (como en la maqueta): cada uno en una
+        // línea o, si no cabe, en dos.
+        let (x, w) = (r.x + 16.0, r.w - 30.0);
+        let lineas = |texto: &str, formato: &IDWriteTextFormat| match texto {
+            "" => 0.0,
+            t if self.ancho(t, formato) / e <= w => 1.0,
+            _ => 2.0,
+        };
+        let alto_resto = 20.0 * lineas(&debajo, &f.mosaico_sub);
+        let alto_nombre = 28.0 * lineas(fila.texto, &f.mosaico);
+        let resto = Rect {
+            x,
+            y: r.y + r.h - 8.0 - alto_resto,
+            w,
+            h: alto_resto + 2.0,
+        };
+        let nombre = Rect {
+            x,
+            y: resto.y - alto_nombre,
+            w,
+            h: alto_nombre + 2.0,
+        };
+        self.texto(fila.texto, &f.mosaico, rect(nombre, e), tinta);
+        let tinta_resto = match (elegida, fila.valor.is_empty()) {
+            (true, _) => &p.sobre_acento,
+            (false, true) => &p.gris,
+            (false, false) => &p.valor,
+        };
+        self.texto(&debajo, &f.mosaico_sub, rect(resto, e), tinta_resto);
+    }
+
+    /// Extra: fila con un botón por nivel (la nitidez): el nombre y la tecla a la izquierda,
+    /// el nivel elegido resaltado.
+    fn dibujar_niveles(&self, fila: &Fila, r: Rect, elegida: bool, e: f32) {
+        let Some(f) = &self.formatos else { return };
+        let p = &self.pinceles;
+        self.redondeado(
+            rect(r, e),
+            12.0 * e,
+            if elegida { &p.elegida } else { &p.boton },
+        );
+        let mut icono = [0u16; 2];
+        let columna = Rect {
+            x: r.x + ICONO_X,
+            w: ICONO_ANCHO,
+            ..r
+        };
+        self.texto_utf16(
+            fila.icono.encode_utf16(&mut icono),
+            &f.icono,
+            rect(columna, e),
+            if elegida { &p.sobre_acento } else { &p.gris },
+        );
+        let segmentos = menu::segmentos(r, fila.niveles.len());
+        let x = r.x + ICONO_X + ICONO_ANCHO + ICONO_HUECO;
+        let fin = segmentos.first().map_or(r.x + r.w, |s| s.x) - 10.0;
+        let nombre = Rect {
+            x,
+            y: r.y + 5.0,
+            w: fin - x,
+            h: 28.0,
+        };
+        let tecla = Rect {
+            x,
+            y: r.y + 32.0,
+            w: fin - x,
+            h: 22.0,
+        };
+        let tinta = if elegida { &p.sobre_acento } else { &p.blanco };
+        self.texto(fila.texto, &f.nombre_chico, rect(nombre, e), tinta);
+        self.texto(
+            fila.tecla,
+            &f.valor_chico,
+            rect(tecla, e),
+            if elegida { &p.sobre_acento } else { &p.gris },
+        );
+        for (k, (s, texto)) in segmentos.iter().zip(&fila.niveles).enumerate() {
+            let (fondo, letra) = match (k == fila.nivel, elegida) {
+                (true, true) => (&p.sobre_acento, &p.elegida),
+                (true, false) => (&p.elegida, &p.sobre_acento),
+                (false, true) => (&p.segmento, &p.sobre_acento),
+                (false, false) => (&p.segmento, &p.blanco),
+            };
+            self.redondeado(rect(*s, e), 9.0 * e, fondo);
+            let dentro = Rect {
+                x: s.x + 4.0,
+                w: s.w - 8.0,
+                ..*s
+            };
+            self.texto(texto, &f.segmento, rect(dentro, e), letra);
+        }
     }
 
     /// Extra: barra deslizante (el volumen): riel, la parte llena y la perilla.
@@ -848,9 +1034,9 @@ mod tests {
     use super::*;
     use crate::menu::{Datos, EstadoMando, filas};
 
-    /// Muestra con los valores más largos de cada fila (confirmar el directo, fluidez activa).
-    fn contenido() -> Contenido {
-        let d = Datos {
+    /// Datos con los valores más largos de cada fila (confirmar el directo, fluidez activa).
+    fn datos_muestra() -> Datos {
+        Datos {
             clips: true,
             grabando: Some(true),
             directo: None,
@@ -861,6 +1047,7 @@ mod tests {
             remote_play: true,
             colores: t!("capture.colores.bt709_limitado").into(),
             nitidez: t!("capture.nitidez.media").into(),
+            nitidez_nivel: 2,
             fluidez: t!("capture.fluidez.ritmo", de = 30, a = 60),
             afmf: Some(t!("capture.afmf.adrenalin").into()),
             rtx_vsr: "Apagada".into(),
@@ -871,7 +1058,12 @@ mod tests {
             volumen: 80,
             estadisticas: true,
             completa: true,
-        };
+        }
+    }
+
+    /// Muestra con el menú, un aviso, las estadísticas y el directo.
+    fn contenido() -> Contenido {
+        let d = datos_muestra();
         let stats = [
             t!("capture.stats.pantalla", fps = 60, ms = "0.5"),
             t!("capture.stats.capturadora", fps = 60),
@@ -902,7 +1094,7 @@ mod tests {
         let mut l = Lienzo::nuevo(temas::buscar("")).unwrap();
         let c = contenido();
         l.pintar(&c, 1920, 1080).unwrap();
-        let d = menu::disponer(1920.0, 1080.0, c.menu.as_ref().unwrap().0.len());
+        let d = menu::disponer(1920.0, 1080.0, &c.menu.as_ref().unwrap().0);
         let dentro = (d.panel.x + 10.0, d.panel.y + 10.0);
         assert!(
             alfa(&l, dentro.0 as i32, dentro.1 as i32) > 200,
@@ -991,7 +1183,29 @@ mod tests {
         }
         let mut l = Lienzo::nuevo(temas::buscar("")).unwrap();
         let (w, h) = (1920, 1080);
-        l.pintar(&contenido(), w, h).unwrap();
+        let mut c = contenido();
+        // Extra: `CHIAKI_PRUEBA_PAGINA=mas|clip` para mirar las otras páginas, y
+        // `CHIAKI_PRUEBA_ELEGIDA=n` para resaltar otra opción.
+        if let Some((filas, sel, pagina)) = c.menu.as_mut() {
+            match std::env::var("CHIAKI_PRUEBA_PAGINA").as_deref() {
+                Ok("mas") => {
+                    *filas = menu::filas_mas(&datos_muestra());
+                    *pagina = Pagina::Mas;
+                }
+                Ok("clip") => {
+                    *filas = menu::filas_clip();
+                    *pagina = Pagina::Clip;
+                }
+                _ => {}
+            }
+            if let Some(n) = std::env::var("CHIAKI_PRUEBA_ELEGIDA")
+                .ok()
+                .and_then(|n| n.parse().ok())
+            {
+                *sel = n;
+            }
+        }
+        l.pintar(&c, w, h).unwrap();
         // Sobre gris medio, para ver la transparencia.
         let mut px = Vec::with_capacity((w * h * 4) as usize);
         for p in l.pixeles().chunks(4) {

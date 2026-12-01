@@ -5,7 +5,7 @@
 titulo = "クイックメニュー"
 titulo_clip = "クリップを保存"
 privado = "自分だけに表示されます"
-pie = "↑↓ 選択 · ←→ 調整 · A / Enter 決定 · B / Esc 閉じる\nSelect + RBまたはTab：メニュー · Select + LBまたはF12：スクリーンショット"
+pie = "矢印キー／十字キー：移動 · A / Enter：決定 · B / Esc：戻る／閉じる\n音量とシャープネスで←→：調整 · Select + LBまたはF12：スクリーンショット"
 pie_clip = "↑↓ 選択 · A / Enter / F9 保存 · B / Esc キャンセル\nOBSは直近5分をディスクではなくメモリーに保持します"
 si = "オン"
 no = "オフ"
@@ -39,6 +39,9 @@ silenciado = "ミュート中"
 estadisticas = "統計（自分だけ）"
 completa = "全画面"
 salir = "終了"
+mas = "その他の設定"
+limpio = "クリーンモード"
+ayuda = "ヘルプ"
 
 # F9：保存する秒数。
 [capture.clip]

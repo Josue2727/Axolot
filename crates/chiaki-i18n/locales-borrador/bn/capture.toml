@@ -38,6 +38,9 @@ silenciado = "মিউট"
 estadisticas = "পরিসংখ্যান (শুধু আপনি)"
 completa = "পূর্ণ স্ক্রিন"
 salir = "বেরিয়ে যান"
+mas = "আরও সেটিংস"
+limpio = "পরিচ্ছন্ন মোড"
+ayuda = "সাহায্য"
 
 [capture.clip]
 s15 = "শেষ 15 সেকেন্ড"

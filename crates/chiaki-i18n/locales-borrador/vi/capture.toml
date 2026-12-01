@@ -37,6 +37,9 @@ silenciado = "Đã tắt tiếng"
 estadisticas = "Thống kê (chỉ bạn)"
 completa = "Toàn màn hình"
 salir = "Thoát"
+mas = "Cài đặt khác"
+limpio = "Chế độ sạch"
+ayuda = "Trợ giúp"
 
 [capture.clip]
 s15 = "15 giây gần nhất"
