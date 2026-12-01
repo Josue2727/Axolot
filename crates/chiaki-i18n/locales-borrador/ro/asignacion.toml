@@ -1,0 +1,108 @@
+# Axolot — Română (ro). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Configurare comenzi…"
+abrir_desc = "Atribuiți fiecare buton, stick și trăgaci al controlerului sau tastaturii, cu previzualizare live și profiluri"
+abrir_boton = "Deschidere"
+titulo = "Configurare comenzi"
+subtitulo = "Faceți clic pe o parte a desenului sau alegeți un rând, apoi apăsați ce doriți să folosiți. Modificările se salvează imediat."
+cerrar = "Închidere"
+dispositivo = "Dispozitiv"
+teclado = "Tastatură"
+mando_sin_nombre = "Controler"
+sin_mandos = "Niciun controler conectat. Conectați unul pentru a-l configura."
+desconectado = "Controlerul a fost deconectat: acum se afișează tastatura."
+esperando = "Se așteaptă…"
+sin_asignar = "Neatribuit"
+cancelar = "Anulare"
+error_guardar = "Atribuirea nu a putut fi salvată."
+restablecer_pregunta = "Reveniți la atribuirea din fabrică pentru acest dispozitiv?"
+restablecido = "Atribuire din fabrică"
+restablecer_mandos_desc = "Elimină atribuirea personalizată a tuturor controlerelor (tastatura rămâne cum este)"
+restablecer_mandos_hecho = "Atribuirea controlerelor a fost resetată"
+segundo_plano_desc = "Continuă să trimită controlerul către consolă chiar și când fereastra este în spatele alteia"
+por_posicion_desc = "Butoanele frontale urmează poziția lor (jos = ✕), nu litera imprimată pe ele. Contează doar la controlerele cu A în dreapta"
+vibrar = "Testare vibrație"
+vibrando = "Vibrează…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profil"
+ninguno = "Fără profil"
+nuevo = "Nou"
+guardar = "Salvare"
+borrar = "Ștergere"
+restablecer = "Resetare"
+modificado = "Profilul are modificări nesalvate"
+sugerido = "Profil"
+nombre_titulo = "Numele profilului"
+nombre_ayuda = "Scrieți un nume și apăsați Enter. Cu un controler, ✕ îl salvează cu numele sugerat."
+error_vacio = "Scrieți un nume."
+error_largo = "Numele este prea lung (maximum {n} caractere)."
+error_caracteres = "Numele nu poate conține salturi de rând sau caractere de control."
+error_repetido = "Există deja un profil cu acest nume."
+guardado = "Profil salvat"
+creado = "Profilul „{nombre}” a fost creat"
+borrado = "Profil șters"
+cargado = "Profilul „{nombre}” a fost încărcat"
+borrar_pregunta = "Ștergeți profilul „{nombre}”? Atribuirea curentă rămâne cum este."
+
+[asignacion.grupo]
+botones = "Butoane"
+cruceta = "Butoane direcționale"
+palancas = "Stickuri"
+gatillos = "Trăgaci și butoane de umăr"
+sistema = "Sistem"
+
+[asignacion.fuente]
+izq_arriba = "Stick stâng ↑"
+izq_abajo = "Stick stâng ↓"
+izq_izquierda = "Stick stâng ←"
+izq_derecha = "Stick stâng →"
+der_arriba = "Stick drept ↑"
+der_abajo = "Stick drept ↓"
+der_izquierda = "Stick drept ←"
+der_derecha = "Stick drept →"
+
+[asignacion.captura]
+titulo = "Atribuire: {destino}"
+mando = "Apăsați un buton sau mișcați un stick sau un trăgaci pe controler."
+teclado = "Apăsați o tastă."
+palanca = "Mișcați stickul pe care doriți să-l folosiți aici."
+soltar = "Eliberați pentru a atribui {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Esc sau un clic în afară: anulare."
+cancelar_mando = "Orice apăsați pe controler va fi atribuit. Pentru anulare: Esc, un clic în afară sau așteptați să expire timpul."
+nada = "Nu a sosit nimic: nu s-a schimbat nimic."
+
+[asignacion.conflicto]
+titulo = "{entrada} este deja folosit"
+texto = "Acum îl folosește {otros}. Îl folosiți pentru {destino}?"
+intercambiar = "Schimbare între ele"
+intercambiar_ayuda = "Schimbare: {otros} primește {entrada}."
+mover = "Folosire doar aici"
+mover_ayuda = "Folosire doar aici: {otros} rămâne neatribuit."
+
+[asignacion.palancas]
+titulo = "Stickuri"
+izquierda = "Stick stâng"
+derecha = "Stick drept"
+zona = "Zonă moartă"
+zona_general = "generală ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Cursă"
+invertir = "Inversare sus și jos"
+ayuda = "Zonă moartă: ce se ignoră în jurul centrului. Cursă: sub 100 % maximul vine mai devreme; peste, e mai lin. Enter revine la valoarea obișnuită."
+
+[asignacion.vivo]
+teclado = "Ce dă fiecare tastă se aprinde când o apăsați."
+leyenda = "Ce apăsați se aprinde. Pe stickuri: griul arată unde este, culoarea arată ce primește consola, zona marcată este zona moartă."
+
+[asignacion.ayuda]
+teclado = "Tastatură: ↑ ↓ sau Tab pentru deplasare · Enter atribuie · Del elimină · Esc iese"
+mando = "Controler: butoanele direcționale pentru deplasare · ✕ atribuie · țineți apăsat ○ pentru a ieși"
+raton = "Mouse: clicul atribuie · clicul dreapta elimină"

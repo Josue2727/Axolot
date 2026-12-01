@@ -1,0 +1,41 @@
+# Axolot — עברית (he). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "גרסה {version} זמינה"
+hay_actualizar = "לעדכן עכשיו"
+hay_permiso = "לעדכן (נדרשת הרשאת מנהל)"
+hay_ver = "מה חדש"
+bajando = "מוריד את גרסה {version}"
+instalando = "מתקין את גרסה {version}"
+instalando_desc = "בינתיים אפשר להמשיך להשתמש ב-Axolot."
+lista = "גרסה {version} הותקנה"
+reiniciar = "יש להפעיל מחדש כדי להשתמש בה"
+fallo = "העדכון נכשל"
+reintentar = "לנסות שוב"
+toast_hay_desc = "היא בסרגל הצד השמאלי, מעל הפרופיל שלך."
+toast_al_dia = "הגרסה העדכנית ביותר מותקנת"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "לא ניתן לבדוק אם יש עדכונים"
+toast_no_se_pudo_desc = "יש לבדוק את החיבור לאינטרנט ולנסות שוב."
+toast_sola = "מעדכן לגרסה {version}"
+toast_sola_desc = "Axolot יופעל מחדש מעצמו בסיום."
+toast_lista = "Axolot {version} הותקן"
+toast_lista_desc = "יש להפעיל מחדש את Axolot כדי להשתמש בו. ההגדרות, הפרופילים והקונסולות נשארים כפי שהם."
+toast_huella_desc = "הקובץ שהורד אינו תואם לקובץ שפורסם, ולכן לא הותקן דבר."
+toast_fallo_desc = "לא הותקן דבר. אפשר לנסות שוב או להוריד אותו מדף הגרסה."
+toast_admin = "תוכנית ההתקנה פתוחה"
+toast_admin_desc = "Axolot מותקן לכל המשתמשים, ולכן Windows יבקש הרשאה."
+toast_reiniciar_fallo = "לא ניתן להפעיל מחדש את Axolot"
+toast_reiniciar_fallo_desc = "יש לסגור אותו ולפתוח שוב כדי להשתמש בגרסה החדשה."
+
+[settings.system]
+section_updates = "עדכונים"
+auto_update = "עדכון אוטומטי בהפעלה"
+auto_update_desc = "כש-Axolot נפתח ויש גרסה חדשה, היא מורדת, נבדקת מול הקובץ שפורסם ומותקנת מעצמה; לאחר מכן Axolot מופעל מחדש (אלא אם משחקים כרגע). אם הוא מותקן לכל המשתמשים או בתיקייה ניידת, הוא רק מודיע."
+check_update = "בדיקת עדכונים"
+check_update_desc = "מותקנת גרסה {version}."
+check_now = "לבדוק עכשיו"
+
+[setup]
+auto_update = "לעדכן את Axolot אוטומטית כשהוא נפתח"
+auto_update_note = "כשיש גרסה חדשה, היא מורדת, נבדקת ומותקנת מעצמה. אפשר לשנות זאת בהגדרות."

@@ -1,0 +1,51 @@
+# Axolot — Română (ro). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Anulare"
+ok = "OK"
+select = "Selectare"
+
+[common.status]
+ready = "Pregătită"
+standby = "În repaus"
+offline = "Offline"
+unregistered = "Neînregistrată"
+
+[nav]
+home = "Acasă"
+consoles = "Console"
+settings = "Setări"
+about = "Despre"
+
+[theme]
+vice = "Vice (apus)"
+azulejo = "Azulejo (albastru)"
+xochimilco = "Xochimilco (jad)"
+neon = "Neon (violet)"
+grafito = "Grafit (portocaliu)"
+azul_clasico = "Albastru clasic"
+verde_consola = "Verde de consolă"
+rojo_portatil = "Roșu portabil"
+retro = "Retro pe 8 biți"
+ciudad = "Oraș noaptea"
+nordico = "Tărâm nordic"
+espartano = "Spartan"
+velocidad = "Viteză"
+dorado = "Ținuturi aurii"
+espiritu = "Spiritul pădurii"
+
+[app]
+tagline = "Client PS Remote Play"
+play_anywhere = "Joacă oriunde"
+connection_ended = "Conexiune încheiată"
+pin_required = "Este necesar PIN-ul"
+
+[startup]
+capture_failed = "Nu s-a putut deschide placa de captură: {error}"
+capture_unsupported = "Vizualizatorul plăcii de captură nu este încă disponibil pe Linux."
+settings_open_failed = "Nu s-a putut deschide settings.ini: {error}"
+settings_save_failed = "Nu s-a putut salva settings.ini: {error}"
+pswrap_imported = "Importat din PS-WRAP:\n\n• Console: {consoles}\n• Setări: {settings}\n• Sesiune PSN: {psn}"
+none = "niciuna"
+yes = "da"
+no = "nu"

@@ -10,7 +10,7 @@ Native speakers: please check it, and keep every `{placeholder}` as it is.
 - Plurals: Malay nouns do not inflect, so «{n} klip», «{n} hari» work for every number.
 - Terms: console = konsol; controller = pengawal; capture card = kad tangkapan; viewer = pemapar; clip = klip; stream = strim; live = siaran langsung; screenshot = tangkapan skrin; Home = Laman Utama; Settings = Tetapan; streamer mode = mod penstrim; stick = kayu; D-pad = pad arah; trigger = picu; dead zone = zon mati.
 - PlayStation: Remote Play stays in English; rest mode = «mod rehat»; buttons Silang, Bulatan, Segi empat, Segi tiga. Xbox: Sleep stays «Sleep» (the Xbox menu name).
-- Console menu paths (Settings → System → Remote Play → “Pair Device”, Xbox «Settings > Devices & connections > Remote features», power options) are kept in English on purpose: PS5, PS4 and Xbox have no Malay interface, so players see these English names on their console.
+- Console menu paths (Settings → System → Remote Play → “Pair Device”, Xbox «Settings > Devices & connections > Remote features», power options) are kept in English on purpose: as far as we know PS5, PS4 and Xbox have no Malay interface, so players see these English names on their console. A native speaker should confirm this.
 
 ## Terms
 

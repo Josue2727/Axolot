@@ -1,0 +1,108 @@
+# Axolot — Magyar (hu). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Vezérlés beállítása…"
+abrir_desc = "Rendeljen hozzá minden gombot, kart és ravaszt a kontrolleren vagy a billentyűzeten, élő nézettel és profilokkal"
+abrir_boton = "Megnyitás"
+titulo = "Vezérlés beállítása"
+subtitulo = "Kattintson a rajz egy részére vagy válasszon egy sort, majd nyomja meg, amit használni szeretne. A módosítások azonnal mentődnek."
+cerrar = "Bezárás"
+dispositivo = "Eszköz"
+teclado = "Billentyűzet"
+mando_sin_nombre = "Kontroller"
+sin_mandos = "Nincs csatlakoztatott kontroller. Csatlakoztasson egyet a beállításához."
+desconectado = "A kontroller lecsatlakozott: most a billentyűzet látható."
+esperando = "Várakozás…"
+sin_asignar = "Nincs hozzárendelve"
+cancelar = "Mégse"
+error_guardar = "Nem sikerült menteni a hozzárendelést."
+restablecer_pregunta = "Visszaáll az eszköz gyári hozzárendelésére?"
+restablecido = "Gyári hozzárendelés"
+restablecer_mandos_desc = "Eltávolítja minden kontroller egyéni hozzárendelését (a billentyűzet változatlan marad)"
+restablecer_mandos_hecho = "A kontrollerek hozzárendelése visszaállítva"
+segundo_plano_desc = "Akkor is küldi a kontrollert a konzolnak, ha az ablak egy másik mögött van"
+por_posicion_desc = "Az akciógombok a helyüket követik (alsó = ✕), nem a rájuk nyomtatott betűt. Csak a jobb oldalon A gombos kontrollereknél számít"
+vibrar = "Rezgés tesztelése"
+vibrando = "Rezeg…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profil"
+ninguno = "Nincs profil"
+nuevo = "Új"
+guardar = "Mentés"
+borrar = "Törlés"
+restablecer = "Visszaállítás"
+modificado = "A profil nem mentett módosításokat tartalmaz"
+sugerido = "Profil"
+nombre_titulo = "Profilnév"
+nombre_ayuda = "Írjon be egy nevet, és nyomja meg az Entert. Kontrollerrel a ✕ a javasolt névvel menti."
+error_vacio = "Írjon be egy nevet."
+error_largo = "A név túl hosszú (legfeljebb {n} karakter)."
+error_caracteres = "A név nem tartalmazhat sortörést vagy vezérlőkaraktert."
+error_repetido = "Már van ilyen nevű profil."
+guardado = "Profil mentve"
+creado = "Létrehozva: „{nombre}” profil"
+borrado = "Profil törölve"
+cargado = "Betöltve: „{nombre}” profil"
+borrar_pregunta = "Törli a(z) „{nombre}” profilt? A jelenlegi hozzárendelés változatlan marad."
+
+[asignacion.grupo]
+botones = "Gombok"
+cruceta = "Iránygombok"
+palancas = "Karok"
+gatillos = "Ravaszok és vállgombok"
+sistema = "Rendszer"
+
+[asignacion.fuente]
+izq_arriba = "Bal kar ↑"
+izq_abajo = "Bal kar ↓"
+izq_izquierda = "Bal kar ←"
+izq_derecha = "Bal kar →"
+der_arriba = "Jobb kar ↑"
+der_abajo = "Jobb kar ↓"
+der_izquierda = "Jobb kar ←"
+der_derecha = "Jobb kar →"
+
+[asignacion.captura]
+titulo = "Hozzárendelés: {destino}"
+mando = "Nyomjon meg egy gombot, vagy mozdítson meg egy kart vagy ravaszt a kontrolleren."
+teclado = "Nyomjon meg egy billentyűt."
+palanca = "Mozdítsa meg azt a kart, amelyet itt használni szeretne."
+soltar = "Engedje el a hozzárendeléshez: {entrada}."
+cuenta = "{n} mp"
+cancelar_teclado = "Esc vagy kattintás kívülre: mégse."
+cancelar_mando = "Bármit nyom meg a kontrolleren, az lesz hozzárendelve. Megszakítás: Esc, kattintás kívülre, vagy várja meg, amíg lejár az idő."
+nada = "Nem érkezett semmi: nem változott semmi."
+
+[asignacion.conflicto]
+titulo = "Már használatban: {entrada}"
+texto = "Most ez használja: {otros}. Használja ehhez: {destino}?"
+intercambiar = "Csere"
+intercambiar_ayuda = "Csere: {otros} megkapja ezt: {entrada}."
+mover = "Csak itt"
+mover_ayuda = "Csak itt: {otros} hozzárendelés nélkül marad."
+
+[asignacion.palancas]
+titulo = "Karok"
+izquierda = "Bal kar"
+derecha = "Jobb kar"
+zona = "Holtjáték"
+zona_general = "általános ({n}%)"
+porcentaje = "{n}%"
+recorrido = "Tartomány"
+invertir = "Fel és le felcserélése"
+ayuda = "Holtjáték: amit a középpont körül figyelmen kívül hagy. Tartomány: 100% alatt hamarabb éri el a maximumot; felette lágyabb. Az Enter visszaállítja a szokásos értéket."
+
+[asignacion.vivo]
+teclado = "Amit az egyes billentyűk adnak, felvillan, amikor megnyomja őket."
+leyenda = "Amit megnyom, felvillan. A karokon: a szürke mutatja, hol van a kar, a szín, hogy mit kap a konzol, a jelölt terület a holtjáték."
+
+[asignacion.ayuda]
+teclado = "Billentyűzet: ↑ ↓ vagy Tab a mozgáshoz · Enter hozzárendel · Del eltávolít · Esc kilép"
+mando = "Kontroller: iránygombok a mozgáshoz · ✕ hozzárendel · tartsa lenyomva a ○ gombot a kilépéshez"
+raton = "Egér: kattintás hozzárendel · jobb kattintás eltávolít"

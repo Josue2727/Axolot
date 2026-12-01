@@ -1,0 +1,15 @@
+# Axolot — Magyar (hu). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Rögzítőkártyán keresztül, komponens- vagy AV-kábellel"
+paso_conexion = "Csatlakozás"
+conexion_titulo = "Csatlakoztassa a PS3-at a rögzítőkártyához"
+paso1 = "Használja a komponenskábelt (zöld, kék és piros) vagy az AV-kábelt (sárga). Ilyen bemenettel rendelkező rögzítőkártya kell hozzá."
+paso2 = "A hang a fehér és a piros csatlakozón megy: csatlakoztassa őket a rögzítőkártya hangbemenetéhez."
+paso3 = "Húzza ki a HDMI-kábelt a PS3-ból. Ha csatlakoztatva marad, a konzol lehet, hogy nem küld képet a többi kábelen."
+paso4 = "A PS3-on lépjen a Settings › Display Settings › Video Output Settings menübe, válassza a „Component / D-Terminal” lehetőséget, és jelölje be a 720p és 1080i értéket (AV-kábellel a „Composite / S Video” lehetőséget)."
+calidad = "Komponensen 720p vagy 1080i, AV-kábelen normál felbontás érhető el."
+hdmi_titulo = "És a HDMI?"
+hdmi = "HDMI-n a PS3 mindig HDCP-vel védi a képet, ezért a rögzítőkártyák nem tudják megjeleníteni. Komponensen vagy AV-n e védelem nélkül érkezik."
+sin_imagen = "Nincs kép a kimenet módosítása után? Kapcsolja ki a PS3-at, majd kapcsolja be úgy, hogy körülbelül öt másodpercig nyomva tartja a bekapcsológombot: visszaáll a normál felbontásra."
+linea = "A rögzítőkártyán keresztül, klipekkel és közvetítéssel"

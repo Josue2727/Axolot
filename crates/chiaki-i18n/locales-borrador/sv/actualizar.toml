@@ -1,0 +1,41 @@
+# Axolot — Svenska (sv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Version {version} finns"
+hay_actualizar = "Uppdatera nu"
+hay_permiso = "Uppdatera (ber om administratörsbehörighet)"
+hay_ver = "Se vad som är nytt"
+bajando = "Laddar ned version {version}"
+instalando = "Installerar version {version}"
+instalando_desc = "Du kan fortsätta använda Axolot under tiden."
+lista = "Version {version} är installerad"
+reiniciar = "Starta om för att använda den"
+fallo = "Kunde inte uppdatera"
+reintentar = "Försök igen"
+toast_hay_desc = "Den finns i vänstra sidofältet, ovanför din profil."
+toast_al_dia = "Du har den senaste versionen"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Kunde inte söka efter uppdateringar"
+toast_no_se_pudo_desc = "Kontrollera internetanslutningen och försök igen."
+toast_sola = "Uppdaterar till version {version}"
+toast_sola_desc = "Axolot startar om av sig själv när det är klart."
+toast_lista = "Axolot {version} är installerat"
+toast_lista_desc = "Starta om Axolot för att använda det. Dina inställningar, profiler och konsoler förblir desamma."
+toast_huella_desc = "Den nedladdade filen stämmer inte med den publicerade, så inget installerades."
+toast_fallo_desc = "Inget installerades. Försök igen eller ladda ned den från versionssidan."
+toast_admin = "Installationsprogrammet är öppet"
+toast_admin_desc = "Axolot är installerat för alla användare, så Windows ber dig om behörighet."
+toast_reiniciar_fallo = "Kunde inte starta om Axolot"
+toast_reiniciar_fallo_desc = "Stäng det och öppna det igen för att använda den nya versionen."
+
+[settings.system]
+section_updates = "Uppdateringar"
+auto_update = "Uppdatera automatiskt vid start"
+auto_update_desc = "När Axolot öppnas och det finns en ny version laddas den ned, kontrolleras mot den publicerade filen och installeras av sig själv; sedan startar Axolot om (om du inte spelar). Om det är installerat för alla användare eller i en portabel mapp meddelar det dig bara."
+check_update = "Sök efter uppdateringar"
+check_update_desc = "Du har version {version}."
+check_now = "Sök nu"
+
+[setup]
+auto_update = "Uppdatera Axolot automatiskt när det öppnas"
+auto_update_note = "När det finns en ny version laddas den ned, kontrolleras och installeras av sig själv. Du kan ändra detta i Inställningar."

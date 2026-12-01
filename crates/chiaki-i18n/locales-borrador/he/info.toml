@@ -1,0 +1,22 @@
+# Axolot — עברית (he). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "מידע ותחילת עבודה"
+subtitle = "כל מה שצריך לשידור הראשון"
+welcome_title = "ברוכים הבאים ומצב נייד"
+welcome_desc = "Axolot שומר הכול (הגדרות, קונסולות רשומות, יומנים) בתיקייה אחת: ליד האפליקציה במצב נייד, אחרת בתיקיית המשתמש שלך."
+mode = "מצב"
+portable = "נייד"
+user_dir = "תיקיית המשתמש"
+data_folder = "תיקיית נתונים"
+psn_title = "חיבור PSN"
+psn_desc = "התחברות עם חשבון ה-PSN שלך כדי להשתמש ב-Remote Play דרך האינטרנט (זה גם מביא את מזהה חשבון ה-PSN לרישום)."
+psn_button = "התחלת ההתחברות ל-PSN"
+regist_desc = "יש להפעיל את Remote Play בקונסולה, להציג את קוד ה-PIN בן 8 הספרות ולעקוב אחר האשף. זהו."
+get_started = "תחילת עבודה"
+about = "אודות"
+version = "גרסה"
+log_dir = "תיקיית יומנים"
+credits = "Windows בלבד · Axolot הוא פורק של chiaki-rust, הגרסה של chiaki-ng ב-Rust ·‏ AGPL-3.0 עם חריגת OpenSSL"
+credits_linux = "Linux · Axolot הוא פורק של chiaki-rust, הגרסה של chiaki-ng ב-Rust ·‏ AGPL-3.0 עם חריגת OpenSSL"
+free_notice = "הוא חינמי וקוד פתוח. יש להוריד אותו רק מהדף הרשמי ({url}); אם שילמת עליו, רימו אותך."

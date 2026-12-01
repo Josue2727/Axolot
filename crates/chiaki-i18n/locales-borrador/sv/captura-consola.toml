@@ -1,0 +1,14 @@
+# Axolot — Svenska (sv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Vilken konsol är kopplad till inspelningskortet?"
+porque = "Då visas den med sitt namn i Hem och Konsoler, och visaren ger dig rätt tips (HDCP, kablar). Är det en PS3? Gå tillbaka och välj ”PS3”."
+ps5 = "Via HDMI. HDCP måste stängas av i dess inställningar: vi visar dig hur"
+ps4 = "Via HDMI. HDCP måste stängas av i dess inställningar: vi visar dig hur"
+xbox = "One eller Series, via HDMI"
+switch = "I dockan, via HDMI"
+otra = "En annan konsol"
+otra_desc = "Retro, en dator eller något annat som når inspelningskortet"
+ajuste = "Ansluten konsol"
+ajuste_desc = "Den som kommer in via inspelningskortet som används. Visaren använder den för sina tips (HDCP, kablar), mappen för skärmbilder och Discord."
+sin_elegir = "Inte vald"

@@ -1,0 +1,41 @@
+# Axolot — Română (ro). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Versiunea {version} este disponibilă"
+hay_actualizar = "Actualizați acum"
+hay_permiso = "Actualizați (cere permisiune de administrator)"
+hay_ver = "Vedeți noutățile"
+bajando = "Se descarcă versiunea {version}"
+instalando = "Se instalează versiunea {version}"
+instalando_desc = "Între timp puteți folosi Axolot în continuare."
+lista = "Versiunea {version} a fost instalată"
+reiniciar = "Reporniți pentru a o folosi"
+fallo = "Nu s-a putut actualiza"
+reintentar = "Încercați din nou"
+toast_hay_desc = "O găsiți în bara laterală din stânga, deasupra profilului dvs."
+toast_al_dia = "Aveți cea mai nouă versiune"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Nu s-au putut căuta actualizări"
+toast_no_se_pudo_desc = "Verificați conexiunea la internet și încercați din nou."
+toast_sola = "Se actualizează la versiunea {version}"
+toast_sola_desc = "Axolot va reporni singur când termină."
+toast_lista = "Axolot {version} este instalat"
+toast_lista_desc = "Reporniți Axolot pentru a-l folosi. Setările, profilurile și consolele rămân la fel."
+toast_huella_desc = "Fișierul descărcat nu se potrivește cu cel publicat, așa că nu s-a instalat nimic."
+toast_fallo_desc = "Nu s-a instalat nimic. Încercați din nou sau descărcați-l de pe pagina versiunii."
+toast_admin = "Programul de instalare este deschis"
+toast_admin_desc = "Axolot este instalat pentru toți utilizatorii, așa că Windows vă va cere permisiunea."
+toast_reiniciar_fallo = "Nu s-a putut reporni Axolot"
+toast_reiniciar_fallo_desc = "Închideți-l și deschideți-l din nou pentru a folosi noua versiune."
+
+[settings.system]
+section_updates = "Actualizări"
+auto_update = "Actualizare automată la pornire"
+auto_update_desc = "Când Axolot se deschide și există o versiune nouă, aceasta se descarcă, se verifică față de fișierul publicat și se instalează singură; apoi Axolot repornește (doar dacă nu jucați). Dacă este instalat pentru toți utilizatorii sau într-un dosar portabil, doar vă anunță."
+check_update = "Căutare actualizări"
+check_update_desc = "Aveți versiunea {version}."
+check_now = "Căutați acum"
+
+[setup]
+auto_update = "Actualizează Axolot automat când se deschide"
+auto_update_note = "Când există o versiune nouă, aceasta se descarcă, se verifică și se instalează singură. Puteți schimba asta în Setări."
