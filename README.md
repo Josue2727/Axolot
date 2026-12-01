@@ -222,6 +222,11 @@ or a front-panel port.
 - Start with **1080p, 60 fps, HEVC**. If the picture breaks up, lower the bitrate before the
   resolution.
 - «Video sharpening (FSR-style)» in Settings → Picture is almost free on the GPU.
+- Playing with mouse and keyboard? In **Settings → Controller → Mouse as a controller** pick **On
+  foot** (the mouse moves the camera) or **Driving** (the mouse is the steering wheel), with
+  sensitivity and smoothing. It works in Remote Play and in the capture card viewer (with
+  "Keyboard with the capture card"); **Ctrl+Alt+M** releases the mouse and a click on the picture
+  takes it back. Windows only for now.
 - Stuttering? In the quick menu, **Performance report** measures 3, 5 or 10 minutes (**F10**
   adds a marker when the problem happens) and saves an HTML page with the FPS, 1% and 0.1% lows,
   stutters, the wait until shown and two charts. It goes to the `Informes` folder next to TikTok

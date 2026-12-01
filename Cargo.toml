@@ -106,6 +106,8 @@ windows = { version = "0.58", features = [
     "Win32_Media_Audio",
     "Win32_Media",
     "Win32_UI_Input_KeyboardAndMouse",
+    # Extra: el mouse como stick (chiaki-input/raton_win.rs, Raw Input).
+    "Win32_UI_Input",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_Storage_FileSystem",
     "Win32_UI_Shell",

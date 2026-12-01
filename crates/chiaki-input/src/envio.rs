@@ -58,6 +58,8 @@ pub struct Entrada {
     /// Extra: lo que manda la pantalla táctil (panel táctil y mando en pantalla; `None` sin
     /// dedos). Sin «Touchpad touch», del panel solo llega el clic, como con el mando.
     pub pantalla: Option<ControllerState>,
+    /// Extra: lo que manda el mouse como stick (`None` = sin perfil o con el mouse suelto).
+    pub raton: Option<ControllerState>,
     /// Pulso pedido desde el menú rápido (botón PS, clic del panel): botones y desde cuándo.
     pub pulso: Option<(u32, Instant)>,
     /// Cuándo se publicó (ver [`VIGENCIA`]).
@@ -105,6 +107,9 @@ impl Paso {
         }
         if let Some(teclado) = e.teclado {
             estados.push(teclado);
+        }
+        if let Some(raton) = e.raton {
+            estados.push(raton);
         }
         let mut estado = crate::combine_states(&estados);
         self.tragados &= estado.buttons;
@@ -294,6 +299,7 @@ mod tests {
             toques: true,
             teclado: None,
             pantalla: None,
+            raton: None,
             pulso: None,
             publicada: t,
         }

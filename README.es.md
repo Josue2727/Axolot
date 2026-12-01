@@ -229,6 +229,11 @@ un hub ni a los puertos del frente.
 - Empieza con **1080p, 60 fps, HEVC**. Si la imagen se rompe, baja primero la tasa de bits y
   después la resolución.
 - «Nitidez del video (estilo FSR)», en Ajustes → Imagen, casi no gasta tarjeta gráfica.
+- ¿Juegas con mouse y teclado? En **Ajustes → Control → Mouse como mando** elige **A pie** (el
+  mouse mueve la cámara) o **Conducir** (el mouse es el volante), con sensibilidad y suavizado.
+  Sirve en Remote Play y en el visor de capturadora (con «Teclado con la capturadora»);
+  **Ctrl+Alt+M** suelta el mouse y un clic en la imagen lo vuelve a tomar. Por ahora solo en
+  Windows.
 - ¿Va a tirones? En el menú rápido, **Informe de rendimiento** mide 3, 5 o 10 minutos (**F10**
   pone una marca en el momento del problema) y guarda una página HTML con los FPS, el 1 % y el
   0,1 % más lentos, los tirones, la espera hasta mostrarse y dos gráficos. Queda en la carpeta

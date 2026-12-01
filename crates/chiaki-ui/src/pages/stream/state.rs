@@ -304,6 +304,8 @@ pub struct StreamSnapshot {
     pub doubleclick_fullscreen: bool,
     /// settings/hide_cursor: Mauszeiger über der Video-Fläche verstecken.
     pub hide_cursor: bool,
+    /// Extra: el mouse está dentro del juego (como stick): puntero escondido, sin doble clic.
+    pub raton_capturado: bool,
     pub stats: HudStats,
     pub vsr_active: bool,
     pub vsr_scale: u32,
@@ -402,6 +404,8 @@ pub struct StreamUiState {
     pending_wifi_warn: bool,
     // Extra: menú rápido (H, ⚙ o Select + RB; ver `menu.rs`) y su manejo con el control.
     pub menu: super::menu::MenuStream,
+    /// Extra: el mouse como stick (ver `raton.rs`).
+    pub raton: super::raton::RatonStream,
     panel_previo: u32,
     pub(super) pedir_desconexion: bool,
 
@@ -491,6 +495,7 @@ impl StreamUiState {
             wifi_window: None,
             pending_wifi_warn: false,
             menu: super::menu::MenuStream::default(),
+            raton: super::raton::RatonStream::default(),
             panel_previo: 0,
             pedir_desconexion: false,
             stats: HudStats::default(),
@@ -712,6 +717,8 @@ impl StreamUiState {
         }
         // Extra: el hilo del mando se para y se espera; después no manda nada.
         self.envio = None;
+        // Extra: el mouse vuelve a ser libre.
+        self.raton.parar();
         // Extra: «Pantalla grande en VR»: el visor se cierra con el juego.
         chiaki_vr::parar();
     }
@@ -1159,6 +1166,19 @@ impl StreamUiState {
                 crate::plus::marca_informe();
                 return true;
             }
+            // Extra: Ctrl+Alt+M suelta el mouse (o lo vuelve a tomar) con el mouse como stick.
+            "m" if mods.control
+                && mods.alt
+                && self.stage == Stage::Streaming
+                && self.raton.activo() =>
+            {
+                crate::plus::avisar(if self.raton.alternar_suelto() {
+                    t!("raton.suelto")
+                } else {
+                    t!("raton.vuelto")
+                });
+                return true;
+            }
             // Ctrl+Shift+F… son los atajos de OBS: no son para la consola.
             _ if mods.control && mods.shift && key.starts_with('f') => return true,
             _ => {}
@@ -1201,11 +1221,13 @@ impl StreamUiState {
     fn send_controller_state(&mut self, ventana_activa: bool) {
         let Some(session) = self.backend.sessions().active() else {
             self.envio = None;
+            self.raton.parar();
             return;
         };
         if !session.is_running() {
             // Extra: la sesión se cierra: el hilo del mando se para y no manda nada más.
             self.envio = None;
+            self.raton.parar();
             return;
         }
         // Extra: Select + RB abre/cierra el panel; abierto, el mando lo maneja (cruceta, A,
@@ -1218,13 +1240,15 @@ impl StreamUiState {
         }
         // Extra: cada mando con su asignación (Ajustes › Control › «Configurar controles…»);
         // el menú rápido sigue con lo que lee el mando tal cual.
-        let (zona, en_segundo_plano, toques) = {
+        let (zona, en_segundo_plano, toques, ajustes_raton) = {
             let s = self.backend.settings().lock().unwrap_or_else(|e| e.into_inner());
             (
                 s.stick_deadzone().clamp(0, 100) as u8,
                 s.allow_joystick_background_events(),
                 // Extra (chiaki-ng #894): sin «Touchpad touch» solo llega el clic del touchpad.
                 s.touchpad_touch_enabled(),
+                // Extra: el mouse como stick (vale en caliente, como lo demás).
+                super::raton::ajustes_de(&s),
             )
         };
         // Extra: «Control en segundo plano» apagado y la ventana detrás: nada del mando.
@@ -1249,12 +1273,30 @@ impl StreamUiState {
         // Extra: botón PS / clic del panel táctil pedidos desde el menú rápido (pulso corto).
         self.menu.pulso_en(ahora);
         let teclado = (!typing && !self.keys.is_empty()).then(|| self.mapper().apply_keyboard_state(&self.keys));
+        // Extra: el mouse como stick, con un perfil elegido y el juego a la vista (sin menú ni
+        // texto que escribir); la primera vez en el stream, la ayuda del perfil.
+        let jugando = ventana_activa && !panel_abierto && !typing && self.stage == Stage::Streaming;
+        let (raton, avisar_raton) = self.raton.paso(
+            ajustes_raton,
+            jugando
+                .then(chiaki_input::raton::ventana_propia_al_frente)
+                .flatten(),
+            ahora,
+        );
+        if let Some(p) = avisar_raton {
+            crate::plus::avisar_como(
+                crate::components::ToastKind::Info,
+                super::raton::ayuda(p),
+                10,
+            );
+        }
         let entrada = chiaki_input::envio::Entrada {
             mandos_activos,
             zona,
             panel_abierto,
             toques,
             teclado,
+            raton,
             // Extra: los dedos sobre la imagen (panel táctil y mando en pantalla).
             pantalla: self.pantalla.estado(ahora),
             pulso: self.menu.pulso(),
@@ -1758,6 +1800,7 @@ impl StreamUiState {
             mic_unmuted: self.mic_unmuted,
             doubleclick_fullscreen,
             hide_cursor,
+            raton_capturado: self.raton.capturado(),
             stats: self.stats.clone(),
             vsr_active,
             vsr_scale,

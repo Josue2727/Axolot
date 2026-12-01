@@ -26,6 +26,12 @@ pub mod dualsense;
 pub mod envio;
 pub mod gamepad;
 pub mod keyboard;
+/// Extra: el mouse como stick (mouse y teclado).
+pub mod raton;
+// Extra: Raw Input y ClipCursor (Win32), otra excepción a deny(unsafe_code).
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub mod raton_win;
 // Extra: háptica → vibración, compartida por el stream y el modo mando de la capturadora.
 pub mod rumble;
 // Extra: FFI con SDL3.dll (cargada en tiempo de ejecución), única excepción a deny(unsafe_code).
