@@ -12,6 +12,8 @@ chiaki-media.workspace = true
 chiaki-amf = { path = "../chiaki-amf" }
 # Extra: elegir la GPU, RTX Video y HDR.
 chiaki-nvidia.workspace = true
+# Extra: «Pantalla grande en VR»: el cuadro dibujado también va al visor (si está pedido).
+chiaki-vr.workspace = true
 gpui.workspace = true
 # RenderImage-Baukasten: `image::Frame`/`RgbaImage` muessen typidentisch mit der
 # von gpui 0.2.2 verwendeten `image`-Version (0.25.x) sein (kein Re-Export durch gpui).

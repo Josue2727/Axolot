@@ -34,6 +34,8 @@ pub(crate) mod steam;
 mod stream;
 mod system;
 mod video;
+// Extra: «Pantalla grande en VR».
+mod vr;
 // Extra: Xbox Remote Play (en pruebas), dentro de Extras.
 pub(crate) mod xbox;
 // Extra: opciones nuevas (Inicio, imagen, visor, mandos y clips).
