@@ -84,6 +84,8 @@ pub struct Contenido {
     pub aviso: Option<Aviso>,
     /// Filas, fila elegida y página.
     pub menu: Option<(Vec<Fila>, usize, Pagina)>,
+    /// Extra: dónde va el menú si se movió.
+    pub menu_pos: menu::Posicion,
     /// Estadísticas (F4): esquina de arriba a la derecha, una cosa por línea.
     pub stats: Option<String>,
     /// Directo en marcha («● En directo · 12:34»): píldora roja arriba a la izquierda.
@@ -389,21 +391,23 @@ impl Lienzo {
             self.rt.BindDC(self.dc, &caja)?;
             self.rt.BeginDraw();
             self.rt.Clear(Some(&color(0.0, 0.0, 0.0, 0.0)));
+            // Extra: el menú se puede mover; lo que quedaría debajo (se ve a través del panel)
+            // no se dibuja mientras está abierto.
+            let panel = c
+                .menu
+                .as_ref()
+                .map(|(filas, _, _)| menu::disponer(wr, hr, filas, c.menu_pos).panel);
             if let Some(s) = &c.stats {
-                self.dibujar_stats(s, wr, e);
+                self.dibujar_stats(s, wr, e, panel);
             }
             if let Some(d) = &c.directo {
-                self.dibujar_directo(d, e);
+                self.dibujar_directo(d, e, panel);
             }
             if let Some((filas, sel, pagina)) = &c.menu {
-                self.dibujar_menu(filas, *sel, *pagina, wr, hr, e);
+                self.dibujar_menu(filas, *sel, *pagina, c.menu_pos, wr, hr, e);
             }
             if let Some(a) = &c.aviso {
                 // Extra: con el menú abierto, el aviso va a su lado (ver `menu::sitio_aviso`).
-                let panel = c
-                    .menu
-                    .as_ref()
-                    .map(|(filas, _, _)| menu::disponer(wr, hr, filas).panel);
                 self.dibujar_aviso(a, wr, hr, e, panel);
             }
             self.rt.EndDraw(None, None)?;
@@ -463,10 +467,20 @@ impl Lienzo {
         }
     }
 
-    fn dibujar_menu(&self, filas: &[Fila], sel: usize, pagina: Pagina, wr: f32, hr: f32, e: f32) {
+    #[allow(clippy::too_many_arguments)]
+    fn dibujar_menu(
+        &self,
+        filas: &[Fila],
+        sel: usize,
+        pagina: Pagina,
+        pos: menu::Posicion,
+        wr: f32,
+        hr: f32,
+        e: f32,
+    ) {
         let Some(f) = &self.formatos else { return };
         let p = &self.pinceles;
-        let d = menu::disponer(wr, hr, filas);
+        let d = menu::disponer(wr, hr, filas, pos);
         self.redondeado(rect(d.panel, e), 18.0 * e, &p.panel);
         self.texto(
             menu::titulo(pagina),
@@ -745,7 +759,7 @@ impl Lienzo {
         );
     }
 
-    fn dibujar_directo(&self, t: &str, e: f32) {
+    fn dibujar_directo(&self, t: &str, e: f32, panel: Option<Rect>) {
         let Some(f) = &self.formatos else { return };
         let r = Rect {
             x: 24.0,
@@ -753,6 +767,9 @@ impl Lienzo {
             w: 36.0 + 10.5 * t.chars().count() as f32,
             h: 38.0,
         };
+        if panel.is_some_and(|p| p.se_cruza(&r)) {
+            return;
+        }
         self.redondeado(rect(r, e), 19.0 * e, &self.pinceles.directo);
         let dentro = Rect {
             x: r.x + 18.0,
@@ -763,7 +780,7 @@ impl Lienzo {
         self.texto(t, &f.pie, rect(dentro, e), &self.pinceles.blanco);
     }
 
-    fn dibujar_stats(&self, t: &str, wr: f32, e: f32) {
+    fn dibujar_stats(&self, t: &str, wr: f32, e: f32, panel: Option<Rect>) {
         let Some(f) = &self.formatos else { return };
         let lineas = t.lines().count().max(1) as f32;
         // Extra: del ancho de la línea más larga (en alemán no cabía en 380: una línea saltaba a
@@ -781,6 +798,9 @@ impl Lienzo {
             w: ancho,
             h: 20.0 + 24.0 * lineas,
         };
+        if panel.is_some_and(|p| p.se_cruza(&r)) {
+            return;
+        }
         self.redondeado(rect(r, e), 10.0 * e, &self.pinceles.aviso);
         let dentro = Rect {
             x: r.x + 16.0,
@@ -1082,6 +1102,7 @@ mod tests {
                 centrado: false,
             }),
             menu: Some((filas(&d), 1, Pagina::Principal)),
+            menu_pos: None,
             stats: Some(stats.join("\n")),
             directo: Some("● En directo · 12:34".into()),
         }
@@ -1096,7 +1117,7 @@ mod tests {
         let mut l = Lienzo::nuevo(temas::buscar("")).unwrap();
         let c = contenido();
         l.pintar(&c, 1920, 1080).unwrap();
-        let d = menu::disponer(1920.0, 1080.0, &c.menu.as_ref().unwrap().0);
+        let d = menu::disponer(1920.0, 1080.0, &c.menu.as_ref().unwrap().0, None);
         let dentro = (d.panel.x + 10.0, d.panel.y + 10.0);
         assert!(
             alfa(&l, dentro.0 as i32, dentro.1 as i32) > 200,

@@ -58,7 +58,7 @@ https://github.com/user-attachments/assets/ab2a9ca6-6ba3-4acb-b3a1-a9e3d42d5e38
 
 | | |
 |---|---|
-| **Capture-card viewer** | Shows a USB HDMI capture card in a low-latency window, with a quick menu (Tab, or Select + RB on a controller). The menu, notices and stats are only visible to you: they never show up in OBS or Discord. |
+| **Capture-card viewer** | Shows a USB HDMI capture card in a low-latency window, with a quick menu (Tab, or Select + RB on a controller) that you can drag anywhere in the window (or move with Ctrl + arrows). The menu, notices and stats are only visible to you: they never show up in OBS or Discord. |
 | **AMD smoothness (F6)** | On AMD Radeon cards, AMD FRC adds in-between frames in Remote Play and in the capture-card viewer, so 30 fps games look like 60, and 60 like 120 if your monitor reaches 120 Hz. It costs half a frame of delay, doesn't work with HDR and is off by default. |
 | **Sharper, truer picture** | On a 1440p or 4K screen, Radeon cards can upscale the stream with AMD VideoSR, and GeForce RTX cards can upscale Remote Play and the capture card with **NVIDIA RTX Video Super Resolution** (F7 in the viewer) and turn them into HDR with **RTX Video HDR** (F8), using only the driver. The capture-card viewer has AMD FidelityFX CAS sharpening (F5). Both viewers get correct chroma placement and smooth scaling. See [docs/NVIDIA.md](docs/NVIDIA.md). |
 | **Tuned to your PC** | The first time it opens, it looks at what your PC can do (your graphics card's video decoder, the processor, the memory, the screen and whether you're on cable or Wi-Fi) and picks resolution, fps, codec and upscaling, from a 2012 PC to a current one. It doesn't touch what you already changed; Settings → Stream → «Set up for this PC» does it again. |
@@ -223,9 +223,10 @@ or a front-panel port.
   resolution.
 - «Video sharpening (FSR-style)» in Settings → Picture is almost free on the GPU.
 - Got a Radeon RX 9000? In the capture card viewer, **Settings → Extras → Capture card viewer →
-  AI smoothness** (or Enter on the smoothness button of the quick menu) goes from 60 to 120 fps
-  with AMD FSR Frame Generation 4. Axolot doesn't include it: the first time it downloads about
-  30 MB of AMD-signed DLLs from AMD's official GitHub. Adds about 13 ms of delay at 60 fps.
+  AI smoothness** (or **F6**, or Enter on the smoothness button of the quick menu) goes from 60 to
+  120 fps with AMD FSR Frame Generation 4. Axolot doesn't include it: with an RX 9000, opening the
+  viewer downloads about 30 MB of AMD-signed DLLs from AMD's official GitHub on its own. Adds about
+  13 ms of delay at 60 fps.
   Details and measurements in [docs/ESCALADO.md](docs/ESCALADO.md) (Spanish).
 - Does your capture card do HDR? In **Settings → Capture card → Capture card HDR** (or in the
   viewer's quick menu, under "More settings") pick **10-bit HDR** to ask it for P010/Y210, or

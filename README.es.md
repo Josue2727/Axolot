@@ -56,7 +56,7 @@ https://github.com/user-attachments/assets/2f7072cb-4697-4e08-9e31-4da965dca9d9
 
 | | |
 |---|---|
-| **Visor de capturadora** | Muestra una capturadora HDMI por USB en una ventana con muy poco retraso, con menú rápido (Tab, o Select + RB en el control). El menú, los avisos y las estadísticas solo los ves tú: nunca salen en OBS ni en Discord. |
+| **Visor de capturadora** | Muestra una capturadora HDMI por USB en una ventana con muy poco retraso, con menú rápido (Tab, o Select + RB en el control), que se puede arrastrar a otro lugar de la ventana (o moverlo con Ctrl + flechas). El menú, los avisos y las estadísticas solo los ves tú: nunca salen en OBS ni en Discord. |
 | **Fluidez AMD (F6)** | Con tarjetas AMD Radeon, AMD FRC agrega imágenes intermedias en Remote Play y en el visor de capturadora: los juegos a 30 fps se ven como a 60, y los de 60 como a 120 si tu monitor llega a 120 Hz. Cuesta medio fotograma de retraso, no funciona con HDR y viene apagada. |
 | **Imagen más nítida y fiel** | En una pantalla 1440p o 4K, las Radeon pueden ampliar el stream con AMD VideoSR, y las GeForce RTX pueden ampliar Remote Play y la capturadora con **NVIDIA RTX Video Super Resolution** (F7 en el visor) y pasarlos a HDR con **RTX Video HDR** (F8), solo con el driver. El visor de capturadora tiene nitidez AMD FidelityFX CAS (F5). Los dos visores ubican bien el color y escalan suave. Ver [docs/NVIDIA.es.md](docs/NVIDIA.es.md). |
 | **Ajustado a tu PC** | La primera vez que se abre, mira lo que puede hacer tu PC (el decodificador de tu tarjeta gráfica, el procesador, la memoria, la pantalla y si vas por cable o por Wi-Fi) y elige resolución, fps, códec y superresolución, desde un PC de 2012 hasta uno de ahora. No toca lo que ya cambiaste; Ajustes → Stream → «Ajustar para este PC» lo vuelve a hacer. |
@@ -230,9 +230,10 @@ un hub ni a los puertos del frente.
   después la resolución.
 - «Nitidez del video (estilo FSR)», en Ajustes → Imagen, casi no gasta tarjeta gráfica.
 - ¿Tienes una Radeon RX 9000? En el visor de capturadora, **Ajustes → Extras → Visor de
-  capturadora → Fluidez con IA** (o Enter en el botón de la fluidez del menú rápido) pasa de 60 a
-  120 fps con AMD FSR Frame Generation 4. Axolot no la incluye: la primera vez baja unos 30 MB de
-  DLL firmadas por AMD de su GitHub oficial. Suma unos 13 ms de retraso a 60 fps. Detalles y
+  capturadora → Fluidez con IA** (o **F6**, o Enter en el botón de la fluidez del menú rápido) pasa
+  de 60 a 120 fps con AMD FSR Frame Generation 4. Axolot no la incluye: al abrir el visor con una
+  RX 9000 baja sola unos 30 MB de DLL firmadas por AMD de su GitHub oficial. Suma unos 13 ms de
+  retraso a 60 fps. Detalles y
   medidas en [docs/ESCALADO.md](docs/ESCALADO.md).
 - ¿Tu capturadora da HDR? En **Ajustes → Capturadora → HDR de la capturadora** (o en «Más
   ajustes» del menú rápido del visor) elige **HDR de 10 bits** para pedirle P010/Y210, o fuerza
