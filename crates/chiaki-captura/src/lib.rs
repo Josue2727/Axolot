@@ -26,6 +26,8 @@ pub mod dispositivo;
 pub mod escalado;
 #[cfg(windows)]
 pub mod fluidez;
+#[cfg(windows)]
+pub mod fluidez_ia;
 pub mod formato;
 pub mod hdr;
 #[cfg(windows)]

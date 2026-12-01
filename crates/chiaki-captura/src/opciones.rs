@@ -78,6 +78,8 @@ pub struct Opciones {
     pub raton: chiaki_input::raton::Ajustes,
     /// Extra: HDR de la capturadora.
     pub hdr: crate::hdr::Pedido,
+    /// Fluidez con IA (AMD FSR Frame Generation 4) en vez de AMF FRC.
+    pub fsr_fg: bool,
 }
 
 impl Default for Opciones {
@@ -95,6 +97,7 @@ impl Default for Opciones {
             control: None,
             raton: chiaki_input::raton::Ajustes::default(),
             hdr: crate::hdr::Pedido::Auto,
+            fsr_fg: false,
         }
     }
 }
@@ -133,6 +136,7 @@ impl Opciones {
                 s.plus_raton_invertir_y(),
             ),
             hdr: crate::hdr::Pedido::de_clave(&s.plus_captura_hdr()),
+            fsr_fg: s.plus_visor_fsr_fg(),
         }
     }
 

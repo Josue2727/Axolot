@@ -38,8 +38,13 @@ pub enum Accion {
     NitidezMenos,
     /// Extra: nitidez a ese nivel (clic en uno de sus botones).
     NitidezNivel(u8),
-    /// Fluidez AMD (F6): imágenes intermedias con AMF FRC.
+    /// Fluidez AMD (F6): imágenes intermedias con AMF FRC (enciende o apaga).
     Fluidez,
+    /// Extra: el motor de la fluidez, en orden: Apagada → AMF FRC → IA (AMD FSR Frame
+    /// Generation 4) y vuelta a empezar (Enter en su botón del menú). `FluidezMenos` va al
+    /// revés, sin dar la vuelta.
+    FluidezMas,
+    FluidezMenos,
     /// Extra: AFMF del driver de AMD mientras el visor está abierto (solo desde el menú).
     Afmf,
     /// Extra: NVIDIA RTX Video Super Resolution (F7).
@@ -115,7 +120,7 @@ pub struct Datos {
     pub nitidez: String,
     /// Extra: el mismo nivel en número (0 = apagada … 3 = fuerte), para sus botones.
     pub nitidez_nivel: u8,
-    /// Fluidez AMD: «Apagada», «30 → 60», «Solo AMD»…
+    /// Fluidez AMD: «Apagada», «30 → 60», «Solo AMD», «IA · 60 → 120 fps»…
     pub fluidez: String,
     /// Extra: AFMF del driver: «Encendido», «Como en Adrenalin»… (`None` = la GPU en uso no es
     /// AMD o no está su driver: no hay fila).
@@ -741,7 +746,7 @@ impl Menu {
                 self.al_principal()
             }
             TeclaMenu::Cerrar => self.cerrar(),
-            TeclaMenu::Aceptar => return filas.get(self.sel).map(|f| f.accion),
+            TeclaMenu::Aceptar => return filas.get(self.sel).map(|f| al_elegir(f.accion)),
             TeclaMenu::Izquierda | TeclaMenu::Derecha => {
                 let mas = t == TeclaMenu::Derecha;
                 match filas.get(self.sel).map(|f| f.accion) {
@@ -1062,6 +1067,15 @@ pub fn bajo_raton(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> Bajo
 }
 
 /// Opción bajo el ratón (coordenadas de la ventana en píxeles reales).
+/// Extra: lo que hace elegir una opción del menú (Enter o clic). Casi siempre su acción; en la
+/// fluidez, rotar el motor (F6, fuera del menú, sigue encendiendo FRC o apagando).
+pub fn al_elegir(a: Accion) -> Accion {
+    match a {
+        Accion::Fluidez => Accion::FluidezMas,
+        a => a,
+    }
+}
+
 pub fn fila_en(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> Option<usize> {
     match bajo_raton(ancho, alto, filas, x, y) {
         BajoRaton::Fila(i) | BajoRaton::Nivel(i, _) => Some(i),
@@ -1220,8 +1234,32 @@ mod tests {
         assert!(!cierra_al_elegir(Accion::Afmf));
     }
 
+    /// Extra: con una GPU que no es NVIDIA, Enter (o un clic) en el botón de la fluidez rota el
+    /// motor (Apagada → AMF FRC → IA, AMD FSR Frame Generation 4); ← → solo mueven, porque AFMF
+    /// está al lado. F6 sigue siendo `Fluidez` (enciende FRC o apaga). Sin fila nueva: el menú
+    /// sigue cabiendo en 1080p.
+    #[test]
+    fn fluidez_elige_motor_con_enter() {
+        let mut d = Datos {
+            nvidia: false,
+            ..datos()
+        };
+        d.afmf = Some("Como en Adrenalin".into());
+        let f = filas(&d);
+        let mut m = Menu::default();
+        m.tecla(TeclaMenu::Alternar, &f);
+        m.sel = f.iter().position(|x| x.accion == Accion::Fluidez).unwrap();
+        assert_eq!(m.tecla(TeclaMenu::Aceptar, &f), Some(Accion::FluidezMas));
+        assert_eq!(al_elegir(Accion::Captura), Accion::Captura);
+        assert_eq!(m.tecla(TeclaMenu::Derecha, &f), None, "solo se mueve");
+        assert_eq!(f[m.sel].accion, Accion::Afmf);
+        let p = disponer(1920.0, ALTO_REF, &f).panel;
+        assert!(p.y >= 0.0 && p.y + p.h <= ALTO_REF, "{} opciones no caben", f.len());
+    }
+
     /// Extra: en la cuadrícula, ↑ ↓ cambian de línea (a la opción más cercana) y ← → van a la de
     /// al lado, salvo en el volumen y la nitidez, que los ajustan.
+
     #[test]
     fn navega_y_elige() {
         let f = filas(&datos());
@@ -1570,6 +1608,8 @@ mod tests {
             Accion::NitidezMenos,
             Accion::Fluidez,
             Accion::Afmf,
+            Accion::FluidezMas,
+            Accion::FluidezMenos,
             Accion::RtxVsr,
             Accion::RtxHdr,
             Accion::Fsr,

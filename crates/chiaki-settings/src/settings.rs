@@ -1465,6 +1465,8 @@ impl Settings {
     // Extra: el visor espera el refresco del monitor (sin la línea que corta la imagen); con
     // FreeSync/G-SYNC casi no suma retraso.
     acc_bool!(plus_visor_vsync, set_plus_visor_vsync, "plus/visor_vsync", true);
+    // Extra: fluidez con IA (AMD FSR Frame Generation 4) en el visor de capturadora.
+    acc_bool!(plus_visor_fsr_fg, set_plus_visor_fsr_fg, "plus/visor_fsr_fg", false);
     // Formato de F12: "" o "png" = PNG, "jpg" = JPG.
     acc_string!(plus_captura_formato, set_plus_captura_formato, "plus/captura_formato");
     // Extra: HDR de la capturadora: "auto" (o vacío), "10" (pedir 10 bits), "pq" o "hlg"
