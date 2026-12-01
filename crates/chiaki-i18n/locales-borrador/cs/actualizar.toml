@@ -1,0 +1,41 @@
+# Axolot — Čeština (cs). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Je k dispozici verze {version}"
+hay_actualizar = "Aktualizovat"
+hay_permiso = "Aktualizovat (vyžaduje oprávnění správce)"
+hay_ver = "Co je nového"
+bajando = "Stahuje se verze {version}"
+instalando = "Instaluje se verze {version}"
+instalando_desc = "Mezitím můžete Axolot dál používat."
+lista = "Verze {version} je nainstalována"
+reiniciar = "Restartujte, abyste ji mohli používat"
+fallo = "Aktualizace se nezdařila"
+reintentar = "Zkusit znovu"
+toast_hay_desc = "Najdete ji na levém postranním panelu nad svým profilem."
+toast_al_dia = "Máte nejnovější verzi"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Aktualizace se nepodařilo zkontrolovat"
+toast_no_se_pudo_desc = "Zkontrolujte připojení k internetu a zkuste to znovu."
+toast_sola = "Aktualizace na verzi {version}"
+toast_sola_desc = "Až bude hotovo, Axolot se sám restartuje."
+toast_lista = "Axolot {version} je nainstalován"
+toast_lista_desc = "Restartujte Axolot, abyste ho mohli používat. Nastavení, profily a konzole zůstanou stejné."
+toast_huella_desc = "Stažený soubor neodpovídá zveřejněnému, takže se nic nenainstalovalo."
+toast_fallo_desc = "Nic se nenainstalovalo. Zkuste to znovu nebo si verzi stáhněte ze stránky vydání."
+toast_admin = "Instalační program je otevřený"
+toast_admin_desc = "Axolot je nainstalován pro všechny uživatele, takže vás Windows požádá o oprávnění."
+toast_reiniciar_fallo = "Axolot se nepodařilo restartovat"
+toast_reiniciar_fallo_desc = "Zavřete ho a znovu otevřete, abyste mohli používat novou verzi."
+
+[settings.system]
+section_updates = "Aktualizace"
+auto_update = "Automaticky aktualizovat při spuštění"
+auto_update_desc = "Když se Axolot otevře a je k dispozici nová verze, stáhne se, porovná se zveřejněným souborem a sama se nainstaluje; potom se Axolot restartuje (pokud zrovna nehrajete). Pokud je nainstalován pro všechny uživatele nebo v přenosné složce, jen vás upozorní."
+check_update = "Zkontrolovat aktualizace"
+check_update_desc = "Máte verzi {version}."
+check_now = "Zkontrolovat"
+
+[setup]
+auto_update = "Automaticky aktualizovat Axolot při otevření"
+auto_update_note = "Když je k dispozici nová verze, sama se stáhne, zkontroluje a nainstaluje. Můžete to změnit v Nastavení."

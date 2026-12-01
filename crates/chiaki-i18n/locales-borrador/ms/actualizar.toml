@@ -1,0 +1,41 @@
+# Axolot — Bahasa Melayu (ms). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Versi {version} tersedia"
+hay_actualizar = "Kemas kini sekarang"
+hay_permiso = "Kemas kini (meminta kebenaran pentadbir)"
+hay_ver = "Lihat apa yang baharu"
+bajando = "Memuat turun versi {version}"
+instalando = "Memasang versi {version}"
+instalando_desc = "Anda boleh terus menggunakan Axolot sementara itu."
+lista = "Versi {version} dipasang"
+reiniciar = "Mulakan semula untuk menggunakannya"
+fallo = "Tidak dapat mengemas kini"
+reintentar = "Cuba lagi"
+toast_hay_desc = "Ia ada di bar sisi kiri, di atas profil anda."
+toast_al_dia = "Anda mempunyai versi terkini"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Tidak dapat menyemak kemas kini"
+toast_no_se_pudo_desc = "Semak sambungan internet anda dan cuba lagi."
+toast_sola = "Mengemas kini ke versi {version}"
+toast_sola_desc = "Axolot akan dimulakan semula dengan sendiri apabila selesai."
+toast_lista = "Axolot {version} telah dipasang"
+toast_lista_desc = "Mulakan semula Axolot untuk menggunakannya. Tetapan, profil dan konsol anda kekal sama."
+toast_huella_desc = "Fail yang dimuat turun tidak sepadan dengan fail yang diterbitkan, jadi tiada apa-apa dipasang."
+toast_fallo_desc = "Tiada apa-apa dipasang. Cuba lagi, atau muat turun daripada halaman keluaran."
+toast_admin = "Pemasang telah dibuka"
+toast_admin_desc = "Axolot dipasang untuk semua pengguna, jadi Windows akan meminta kebenaran anda."
+toast_reiniciar_fallo = "Tidak dapat memulakan semula Axolot"
+toast_reiniciar_fallo_desc = "Tutup dan buka semula untuk menggunakan versi baharu."
+
+[settings.system]
+section_updates = "Kemas kini"
+auto_update = "Kemas kini secara automatik semasa dibuka"
+auto_update_desc = "Apabila Axolot dibuka dan ada versi baharu, ia dimuat turun, disemak dengan fail yang diterbitkan dan dipasang dengan sendiri; kemudian Axolot dimulakan semula (kecuali anda sedang bermain). Jika ia dipasang untuk semua pengguna atau dalam folder mudah alih, ia hanya memberitahu anda."
+check_update = "Semak kemas kini"
+check_update_desc = "Anda mempunyai versi {version}."
+check_now = "Semak sekarang"
+
+[setup]
+auto_update = "Kemas kini Axolot secara automatik apabila dibuka"
+auto_update_note = "Apabila ada versi baharu, ia dimuat turun, disemak dan dipasang dengan sendiri. Anda boleh menukar ini dalam Tetapan."

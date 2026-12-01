@@ -1,0 +1,15 @@
+# Axolot — Čeština (cs). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Přes záznamovou kartu, komponentním nebo AV kabelem"
+paso_conexion = "Připojení"
+conexion_titulo = "Připojte PS3 k záznamové kartě"
+paso1 = "Použijte komponentní kabel (zelený, modrý a červený) nebo AV kabel (žlutý). Potřebujete záznamovou kartu s tímto vstupem."
+paso2 = "Zvuk vede bílý a červený konektor: připojte je do zvukového vstupu záznamové karty."
+paso3 = "Odpojte z PS3 kabel HDMI. Pokud zůstane připojený, konzole nemusí posílat obraz ostatními kabely."
+paso4 = "Na PS3 přejděte do Settings › Display Settings › Video Output Settings, zvolte „Component / D-Terminal“ a zaškrtněte 720p a 1080i (s AV kabelem zvolte „Composite / S Video“)."
+calidad = "Přes komponentní kabel máte 720p nebo 1080i; přes AV kabel standardní rozlišení."
+hdmi_titulo = "A co HDMI?"
+hdmi = "Přes HDMI PS3 obraz vždy chrání pomocí HDCP, takže ho záznamové karty nedokážou zobrazit. Přes komponentní nebo AV kabel přichází bez této ochrany."
+sin_imagen = "Po změně výstupu není obraz? Vypněte PS3 a pak ji zapněte tak, že podržíte vypínač asi pět sekund: vrátí se ke standardnímu rozlišení."
+linea = "Přes záznamovou kartu, s klipy a streamováním"

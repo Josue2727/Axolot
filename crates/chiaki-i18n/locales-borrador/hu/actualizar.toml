@@ -1,0 +1,41 @@
+# Axolot — Magyar (hu). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[actualizar]
+hay = "Elérhető verzió: {version}"
+hay_actualizar = "Frissítés most"
+hay_permiso = "Frissítés (rendszergazdai engedélyt kér)"
+hay_ver = "Újdonságok"
+bajando = "Letöltés: {version} verzió"
+instalando = "Telepítés: {version} verzió"
+instalando_desc = "Közben nyugodtan használhatja tovább az Axolotot."
+lista = "Telepítve: {version} verzió"
+reiniciar = "Indítsa újra a használatához"
+fallo = "Nem sikerült frissíteni"
+reintentar = "Újra"
+toast_hay_desc = "A bal oldali sávban találja, a profilja fölött."
+toast_al_dia = "A legújabb verziót használja"
+toast_al_dia_desc = "Axolot {version}."
+toast_no_se_pudo = "Nem sikerült frissítéseket keresni"
+toast_no_se_pudo_desc = "Ellenőrizze az internetkapcsolatot, és próbálja újra."
+toast_sola = "Frissítés erre a verzióra: {version}"
+toast_sola_desc = "Ha végzett, az Axolot magától újraindul."
+toast_lista = "Az Axolot {version} telepítve"
+toast_lista_desc = "Indítsa újra az Axolotot a használatához. A beállítások, profilok és konzolok megmaradnak."
+toast_huella_desc = "A letöltött fájl nem egyezik a közzétettel, ezért semmi sem települt."
+toast_fallo_desc = "Semmi sem települt. Próbálja újra, vagy töltse le a kiadási oldalról."
+toast_admin = "A telepítő meg van nyitva"
+toast_admin_desc = "Az Axolot minden felhasználónak telepítve van, ezért a Windows engedélyt fog kérni."
+toast_reiniciar_fallo = "Nem sikerült újraindítani az Axolotot"
+toast_reiniciar_fallo_desc = "Zárja be, majd nyissa meg újra az új verzió használatához."
+
+[settings.system]
+section_updates = "Frissítések"
+auto_update = "Automatikus frissítés indításkor"
+auto_update_desc = "Ha az Axolot megnyitásakor új verzió érhető el, letölti, összeveti a közzétett fájllal, és magától telepíti; aztán az Axolot újraindul (kivéve, ha éppen játszik). Ha minden felhasználónak vagy hordozható mappába van telepítve, csak értesíti."
+check_update = "Frissítések keresése"
+check_update_desc = "Az Ön verziója: {version}."
+check_now = "Keresés most"
+
+[setup]
+auto_update = "Az Axolot automatikus frissítése megnyitáskor"
+auto_update_note = "Ha új verzió érhető el, magától letöltődik, ellenőrződik és települ. Ezt a Beállításokban módosíthatja."

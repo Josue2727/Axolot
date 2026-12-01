@@ -1,0 +1,108 @@
+# Axolot — Čeština (cs). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Nastavit ovládání…"
+abrir_desc = "Přiřaďte každé tlačítko, páčku a spoušť ovladače nebo klávesnice, s živým náhledem a profily"
+abrir_boton = "Otevřít"
+titulo = "Nastavit ovládání"
+subtitulo = "Klikněte na část obrázku nebo vyberte řádek a pak stiskněte, co chcete použít. Změny se ukládají okamžitě."
+cerrar = "Zavřít"
+dispositivo = "Zařízení"
+teclado = "Klávesnice"
+mando_sin_nombre = "Ovladač"
+sin_mandos = "Není připojen žádný ovladač. Připojte ho, abyste ho mohli nastavit."
+desconectado = "Ovladač byl odpojen: nyní se zobrazuje klávesnice."
+esperando = "Čeká se…"
+sin_asignar = "Nepřiřazeno"
+cancelar = "Zrušit"
+error_guardar = "Přiřazení se nepodařilo uložit."
+restablecer_pregunta = "Vrátit tovární přiřazení tohoto zařízení?"
+restablecido = "Tovární přiřazení"
+restablecer_mandos_desc = "Odstraní vlastní přiřazení všech ovladačů (klávesnice zůstane beze změny)"
+restablecer_mandos_hecho = "Přiřazení ovladačů bylo obnoveno"
+segundo_plano_desc = "Posílá ovladač do konzole i tehdy, když je okno za jiným oknem"
+por_posicion_desc = "Akční tlačítka se řídí svou polohou (dole = ✕), ne písmenem, které je na nich natištěné. Záleží na tom jen u ovladačů s A vpravo"
+vibrar = "Vyzkoušet vibrace"
+vibrando = "Vibruje…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profil"
+ninguno = "Žádný profil"
+nuevo = "Nový"
+guardar = "Uložit"
+borrar = "Smazat"
+restablecer = "Obnovit"
+modificado = "Profil má neuložené změny"
+sugerido = "Profil"
+nombre_titulo = "Název profilu"
+nombre_ayuda = "Napište název a stiskněte Enter. S ovladačem ho ✕ uloží s navrženým názvem."
+error_vacio = "Napište název."
+error_largo = "Název je příliš dlouhý (nejvýše {n} znaků)."
+error_caracteres = "Název nesmí obsahovat zalomení řádků ani řídicí znaky."
+error_repetido = "Profil s tímto názvem už existuje."
+guardado = "Profil uložen"
+creado = "Profil „{nombre}“ byl vytvořen"
+borrado = "Profil smazán"
+cargado = "Profil „{nombre}“ byl načten"
+borrar_pregunta = "Smazat profil „{nombre}“? Aktuální přiřazení zůstane beze změny."
+
+[asignacion.grupo]
+botones = "Tlačítka"
+cruceta = "Směrová tlačítka"
+palancas = "Páčky"
+gatillos = "Spouště a horní tlačítka"
+sistema = "Systém"
+
+[asignacion.fuente]
+izq_arriba = "Levá páčka ↑"
+izq_abajo = "Levá páčka ↓"
+izq_izquierda = "Levá páčka ←"
+izq_derecha = "Levá páčka →"
+der_arriba = "Pravá páčka ↑"
+der_abajo = "Pravá páčka ↓"
+der_izquierda = "Pravá páčka ←"
+der_derecha = "Pravá páčka →"
+
+[asignacion.captura]
+titulo = "Přiřadit: {destino}"
+mando = "Stiskněte tlačítko nebo pohněte páčkou či spouští na ovladači."
+teclado = "Stiskněte klávesu."
+palanca = "Pohněte páčkou, kterou tu chcete použít."
+soltar = "Uvolněním přiřadíte {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Esc nebo kliknutí mimo: zrušit."
+cancelar_mando = "Přiřadí se cokoli, co na ovladači stisknete. Zrušení: Esc, kliknutí mimo, nebo počkejte, až vyprší čas."
+nada = "Nic nepřišlo: nic se nezměnilo."
+
+[asignacion.conflicto]
+titulo = "{entrada} se už používá"
+texto = "Teď to používá: {otros}. Použít pro {destino}?"
+intercambiar = "Prohodit"
+intercambiar_ayuda = "Prohodit: {otros} dostane {entrada}."
+mover = "Použít jen tady"
+mover_ayuda = "Použít jen tady: {otros} zůstane nepřiřazeno."
+
+[asignacion.palancas]
+titulo = "Páčky"
+izquierda = "Levá páčka"
+derecha = "Pravá páčka"
+zona = "Mrtvá zóna"
+zona_general = "obecná ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Rozsah"
+invertir = "Obrátit nahoru a dolů"
+ayuda = "Mrtvá zóna: co se kolem středu ignoruje. Rozsah: pod 100 % přijde maximum dříve; nad 100 % je jemnější. Enter vrátí obvyklou hodnotu."
+
+[asignacion.vivo]
+teclado = "Co která klávesa dává, se rozsvítí, když ji stisknete."
+leyenda = "Co stisknete, se rozsvítí. Na páčkách: šedá ukazuje, kde páčka je, barva, co dostane konzole, a vyznačená oblast je mrtvá zóna."
+
+[asignacion.ayuda]
+teclado = "Klávesnice: ↑ ↓ nebo Tab pro pohyb · Enter přiřadí · Del odebere · Esc ukončí"
+mando = "Ovladač: směrová tlačítka pro pohyb · ✕ přiřadí · podržením ○ ukončíte"
+raton = "Myš: kliknutí přiřadí · pravé tlačítko odebere"

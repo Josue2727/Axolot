@@ -1,0 +1,14 @@
+# Axolot — Čeština (cs). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Která konzole je připojená k záznamové kartě?"
+porque = "Tak se bude zobrazovat se svým názvem na stránkách Domů a Konzole a prohlížeč vám dá správné tipy (HDCP, kabely). Je to PS3? Vraťte se a vyberte „PS3“."
+ps5 = "Přes HDMI. V jejím nastavení je potřeba vypnout HDCP: ukážeme vám jak"
+ps4 = "Přes HDMI. V jejím nastavení je potřeba vypnout HDCP: ukážeme vám jak"
+xbox = "One nebo Series, přes HDMI"
+switch = "V doku, přes HDMI"
+otra = "Jiná konzole"
+otra_desc = "Retro, počítač nebo cokoli jiného, co vede do záznamové karty"
+ajuste = "Připojená konzole"
+ajuste_desc = "Ta, která přichází přes používanou záznamovou kartu. Prohlížeč ji používá pro tipy (HDCP, kabely), složku se snímky obrazovky a Discord."
+sin_elegir = "Nevybráno"

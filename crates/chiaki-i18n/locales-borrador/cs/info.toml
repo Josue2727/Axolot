@@ -1,0 +1,22 @@
+# Axolot — Čeština (cs). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Informace a začínáme"
+subtitle = "Vše, co potřebujete pro první stream"
+welcome_title = "Vítejte a přenosný režim"
+welcome_desc = "Axolot ukládá vše (nastavení, registrované konzole, protokoly) do jedné složky: v přenosném režimu vedle aplikace, jinak do vaší uživatelské složky."
+mode = "Režim"
+portable = "Přenosný"
+user_dir = "Uživatelská složka"
+data_folder = "Složka s daty"
+psn_title = "Připojit PSN"
+psn_desc = "Přihlaste se svým účtem PSN, abyste mohli používat Remote Play přes internet (získá se tím i ID účtu PSN pro registraci)."
+psn_button = "Zahájit přihlášení k PSN"
+regist_desc = "Zapněte na konzoli Remote Play, zobrazte osmimístný PIN a postupujte podle průvodce. To je vše."
+get_started = "Začínáme"
+about = "O aplikaci"
+version = "Verze"
+log_dir = "Složka s protokoly"
+credits = "Jen Windows · Axolot je fork projektu chiaki-rust, přepisu chiaki-ng do Rustu · AGPL-3.0 s výjimkou OpenSSL"
+credits_linux = "Linux · Axolot je fork projektu chiaki-rust, přepisu chiaki-ng do Rustu · AGPL-3.0 s výjimkou OpenSSL"
+free_notice = "Je zdarma a s otevřeným zdrojovým kódem. Stahujte ho jen z oficiální stránky ({url}); pokud jste za něj zaplatili, byli jste podvedeni."

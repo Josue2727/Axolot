@@ -1,0 +1,6 @@
+# Axolot — Bahasa Melayu (ms). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[language]
+name = "Bahasa Melayu"
+auto = "Automatik (bahasa Windows)"
+auto_system = "Automatik (bahasa sistem)"

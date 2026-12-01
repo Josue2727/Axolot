@@ -555,6 +555,7 @@ impl DirectWriteState {
                 ..Default::default()
             });
         }
+        let paragraph_is_rtl = crate::text_system::paragraph_is_rtl(text);
         unsafe {
             let text_renderer = self.components.text_renderer.clone();
             let text_wide = text.encode_utf16().collect_vec();
@@ -584,6 +585,12 @@ impl DirectWriteState {
                     .cast()?;
                 if let Some(ref fallbacks) = font_info.fallbacks {
                     format.SetFontFallback(fallbacks)?;
+                }
+                // Axolot patch: a paragraph whose first strong character is right-to-left
+                // (Arabic, Hebrew, an RLM…) is laid out right to left, as UAX #9 (P2, P3) and
+                // cosmic-text on Linux do.
+                if paragraph_is_rtl {
+                    format.SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT)?;
                 }
 
                 let layout = self.components.factory.CreateTextLayout(
@@ -640,6 +647,21 @@ impl DirectWriteState {
                 text_layout.SetFontStyle(font_info.font_face.GetStyle(), text_range)?;
                 text_layout.SetFontWeight(font_info.font_face.GetWeight(), text_range)?;
                 text_layout.SetTypography(&font_info.features, text_range)?;
+            }
+
+            // Axolot patch: right to left, the line starts at the right edge of the layout box.
+            // With an infinite box that edge (and every glyph) would be at infinity, so the line
+            // is measured in a wide box and then the box is made exactly as wide as the line. It
+            // never wraps: gpui wraps on its own.
+            if paragraph_is_rtl {
+                text_layout.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+                text_layout.SetMaxWidth(1.0e6)?;
+                let mut metrics = DWRITE_TEXT_METRICS::default();
+                text_layout.GetMetrics(&mut metrics)?;
+                let width = metrics.widthIncludingTrailingWhitespace;
+                if width.is_finite() && width > 0.0 {
+                    text_layout.SetMaxWidth(width)?;
+                }
             }
 
             let mut runs = Vec::new();
@@ -1495,6 +1517,15 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
         let mut utf16_idx = desc.textPosition as usize;
         let mut glyph_idx = 0;
         let mut glyphs = Vec::with_capacity(glyph_count);
+        // Axolot patch: glyphs go where DirectWrite puts them. A run starts at its baseline
+        // origin; a right-to-left run (odd bidi level: Arabic, Hebrew…) keeps its glyphs in
+        // logical order but advances to the left from its right edge. The vertical offset
+        // (ascenderOffset, up) lifts stacked marks (Thai tone marks, Devanagari signs).
+        let right_to_left = glyphrun.bidiLevel % 2 == 1;
+        let mut pen = _baselineoriginx;
+        if context.index_converter.utf16_ix > utf16_idx {
+            context.index_converter = StringIndexConverter::new(context.index_converter.text);
+        }
         for (cluster_utf16_len, cluster_glyph_count) in cluster_analyzer {
             context.index_converter.advance_to_utf16_ix(utf16_idx);
             utf16_idx += cluster_utf16_len;
@@ -1507,16 +1538,21 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
                 let is_emoji = color_font
                     && is_color_glyph(font_face, id, &context.text_system.components.factory);
                 let this_glyph_idx = glyph_idx + cluster_glyph_idx;
+                let advance = glyph_advances[this_glyph_idx];
+                let offset = &glyph_offsets[this_glyph_idx];
+                let x = if right_to_left {
+                    pen - advance - offset.advanceOffset
+                } else {
+                    pen + offset.advanceOffset
+                };
                 glyphs.push(ShapedGlyph {
                     id,
-                    position: point(
-                        px(context.width + glyph_offsets[this_glyph_idx].advanceOffset),
-                        px(0.0),
-                    ),
+                    position: point(px(x), px(-offset.ascenderOffset)),
                     index: context.index_converter.utf8_ix,
                     is_emoji,
                 });
-                context.width += glyph_advances[this_glyph_idx];
+                pen += if right_to_left { -advance } else { advance };
+                context.width += advance;
             }
             glyph_idx += cluster_glyph_count;
         }
@@ -1883,6 +1919,258 @@ const DEFAULT_LOCALE_NAME: PCWSTR = windows::core::w!("en-US");
 #[cfg(test)]
 mod tests {
     use crate::platform::windows::direct_write::ClusterAnalyzer;
+
+    /// Axolot patch: right-to-left text with the real DirectWrite (Segoe UI and its fallbacks
+    /// come with Windows). Arabic letters: م (index 0) … ا (index 8).
+    #[test]
+    fn test_right_to_left_layout() {
+        use crate::{FontRun, LineLayout, PlatformTextSystem, font, px};
+        let devices = crate::platform::windows::DirectXDevices::new().unwrap();
+        let text_system = super::DirectWriteTextSystem::new(&devices).unwrap();
+        let font_id = text_system.font_id(&font("Segoe UI")).unwrap();
+        let layout = |text: &str| -> LineLayout {
+            text_system.layout_line(
+                text,
+                px(16.),
+                &[FontRun {
+                    len: text.len(),
+                    font_id,
+                }],
+            )
+        };
+        let x_of = |layout: &LineLayout, index: usize| -> f32 {
+            layout
+                .runs
+                .iter()
+                .flat_map(|r| &r.glyphs)
+                .find(|g| g.index == index)
+                .unwrap_or_else(|| panic!("no glyph for byte {index}"))
+                .position
+                .x
+                .0
+        };
+        let inside = |layout: &LineLayout| {
+            let xs: Vec<(f32, usize)> = layout
+                .runs
+                .iter()
+                .flat_map(|r| &r.glyphs)
+                .map(|g| (g.position.x.0, g.index))
+                .collect();
+            assert!(
+                xs.iter().all(|&(x, _)| x >= -0.5 && x < layout.width.0),
+                "glyphs {xs:?} outside 0..{:?}",
+                layout.width
+            );
+        };
+
+        let arabic = "\u{0645}\u{0631}\u{062D}\u{0628}\u{0627}";
+        let line = layout(arabic);
+        inside(&line);
+        assert!(x_of(&line, 0) > x_of(&line, 8), "the first letter goes on the right");
+
+        // Left-to-right paragraph with Arabic in the middle.
+        let mixed = format!("abc {arabic} def");
+        let line = layout(&mixed);
+        inside(&line);
+        assert!(x_of(&line, 0) < x_of(&line, 12));
+        assert!(x_of(&line, 4) > x_of(&line, 12), "Arabic reads right to left");
+        assert!(x_of(&line, 4) < x_of(&line, 15), "and stays before `def`");
+
+        // Right-to-left paragraph (first strong letter Arabic): `abc` goes on the left.
+        let rtl = format!("{arabic} abc");
+        let line = layout(&rtl);
+        inside(&line);
+        assert!(x_of(&line, 11) < x_of(&line, 8));
+        assert!(x_of(&line, 0) > x_of(&line, 8));
+
+        // Thai tone mark over a vowel over a consonant: the mark is lifted.
+        let thai = layout("\u{0E17}\u{0E35}\u{0E48}");
+        assert!(
+            thai.runs
+                .iter()
+                .flat_map(|r| &r.glyphs)
+                .any(|g| g.position.y.0 < 0.),
+            "stacked marks keep their vertical offset"
+        );
+    }
+
+    /// Axolot patch: every translated text, with the fonts Axolot ships (Inter and Rubik, cut
+    /// down to Latin letters), comes out without empty boxes (glyph 0, `.notdef`): Greek,
+    /// Cyrillic, Hebrew, Arabic, Indic, Ethiopic, Thai and CJK come from the Windows fallbacks.
+    /// Reads the `.toml` files of `crates/chiaki-i18n` next to `vendor/gpui`; without them it
+    /// does nothing.
+    #[test]
+    fn test_translations_without_empty_boxes() {
+        use crate::{FontRun, PlatformTextSystem, font, px};
+        use std::{borrow::Cow, path::Path};
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates");
+        let fuentes = raiz.join("chiaki-ui/assets/fonts");
+        let textos = raiz.join("chiaki-i18n");
+        if !fuentes.is_dir() || !textos.is_dir() {
+            return;
+        }
+        let devices = crate::platform::windows::DirectXDevices::new().unwrap();
+        let text_system = super::DirectWriteTextSystem::new(&devices).unwrap();
+        let mut datos = Vec::new();
+        for f in ["Inter-Regular.ttf", "Rubik-SemiBold.ttf"] {
+            let bytes: &'static [u8] = Vec::leak(std::fs::read(fuentes.join(f)).unwrap());
+            datos.push(Cow::Borrowed(bytes));
+        }
+        text_system.add_fonts(datos).unwrap();
+        let nombres = text_system.all_font_names();
+        for familia in ["Inter", "Rubik"] {
+            assert!(nombres.iter().any(|n| n == familia), "{familia} not loaded");
+        }
+        let ids = [
+            text_system.font_id(&font("Inter")).unwrap(),
+            text_system.font_id(&font("Rubik")).unwrap(),
+        ];
+        // The check works: a code point that no font has gives glyph 0.
+        let sin_letra = "a\u{0378}b";
+        let layout = text_system.layout_line(
+            sin_letra,
+            px(16.),
+            &[FontRun { len: sin_letra.len(), font_id: ids[0] }],
+        );
+        assert!(layout.runs.iter().flat_map(|r| &r.glyphs).any(|g| g.id.0 == 0));
+        // Invisible controls (bidi marks, joiners) may have no glyph of their own.
+        let invisible = |c: char| {
+            matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+                || c.is_control()
+        };
+        let mut lineas = 0;
+        let mut cajas = Vec::new();
+        for carpeta in ["locales", "locales-borrador"] {
+            for idioma in std::fs::read_dir(textos.join(carpeta)).unwrap() {
+                let idioma = idioma.unwrap().path();
+                if !idioma.is_dir() {
+                    continue;
+                }
+                for archivo in std::fs::read_dir(&idioma).unwrap() {
+                    let archivo = archivo.unwrap().path();
+                    if archivo.extension().is_none_or(|e| e != "toml") {
+                        continue;
+                    }
+                    let contenido = std::fs::read_to_string(&archivo).unwrap();
+                    for linea in contenido.lines() {
+                        // `clave = "texto"`: enough for these files (one string per line).
+                        let Some((_, valor)) = linea.split_once(" = \"") else {
+                            continue;
+                        };
+                        let valor = valor.trim_end().trim_end_matches('"');
+                        let valor = valor
+                            .replace("\n", "\n")
+                            .replace("\\\"", "\"")
+                            .replace("\\\\", "\\");
+                        for texto in valor.split('\n').filter(|t| !t.trim().is_empty()) {
+                            lineas += 1;
+                            for font_id in ids {
+                                let layout = text_system.layout_line(
+                                    texto,
+                                    px(16.),
+                                    &[FontRun { len: texto.len(), font_id }],
+                                );
+                                for g in layout.runs.iter().flat_map(|r| &r.glyphs) {
+                                    let c = texto[g.index..].chars().next().unwrap_or(' ');
+                                    if g.id.0 == 0 && !invisible(c) {
+                                        cajas.push(format!(
+                                            "{}: U+{:04X} in {texto:?}",
+                                            idioma.file_name().unwrap().to_string_lossy(),
+                                            c as u32
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(lineas > 10_000, "only {lineas} lines read");
+        cajas.dedup();
+        assert!(
+            cajas.is_empty(),
+            "{} empty boxes, first: {:#?}",
+            cajas.len(),
+            &cajas[..cajas.len().min(20)]
+        );
+    }
+
+    /// Axolot patch: the longest translated texts of languages with long words (de, hu, el),
+    /// wide letters (ta), right to left (ar, he) or no spaces (ja) wrap inside their box with the
+    /// real fonts (Inter and the Windows fallbacks): every line fits, unless it is one word
+    /// longer than the whole line. Reads `crates/chiaki-i18n` like the test above.
+    #[test]
+    fn test_long_translations_wrap_inside() {
+        use crate::{FontRun, LineFragment, LineWrapper, PlatformTextSystem, font, px};
+        use std::{borrow::Cow, path::Path, sync::Arc};
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates");
+        let inter = raiz.join("chiaki-ui/assets/fonts/Inter-Regular.ttf");
+        let textos = raiz.join("chiaki-i18n");
+        if !inter.is_file() || !textos.is_dir() {
+            return;
+        }
+        let devices = crate::platform::windows::DirectXDevices::new().unwrap();
+        let text_system = Arc::new(super::DirectWriteTextSystem::new(&devices).unwrap());
+        let bytes: &'static [u8] = Vec::leak(std::fs::read(inter).unwrap());
+        text_system.add_fonts(vec![Cow::Borrowed(bytes)]).unwrap();
+        let font_id = text_system.font_id(&font("Inter")).unwrap();
+        let ancho_de = |texto: &str| {
+            text_system
+                .layout_line(texto, px(16.), &[FontRun { len: texto.len(), font_id }])
+                .width
+        };
+        let mut malos = Vec::new();
+        for (codigo, carpeta) in [
+            ("de", "locales"),
+            ("ja", "locales"),
+            ("hu", "locales-borrador"),
+            ("el", "locales-borrador"),
+            ("ta", "locales-borrador"),
+            ("ar", "locales-borrador"),
+            ("he", "locales-borrador"),
+        ] {
+            let mut todos = Vec::new();
+            for archivo in std::fs::read_dir(textos.join(carpeta).join(codigo)).unwrap() {
+                let archivo = archivo.unwrap().path();
+                if archivo.extension().is_none_or(|e| e != "toml") {
+                    continue;
+                }
+                for linea in std::fs::read_to_string(&archivo).unwrap().lines() {
+                    if let Some((_, valor)) = linea.split_once(" = \"") {
+                        let valor = valor.trim_end().trim_end_matches('"').replace("\\\"", "\"");
+                        todos.extend(valor.split("\n").map(str::to_owned));
+                    }
+                }
+            }
+            assert!(todos.len() > 1000, "{codigo}: only {} texts", todos.len());
+            todos.sort_by_key(|t| std::cmp::Reverse(t.chars().count()));
+            let mut partidos = 0;
+            for texto in todos.iter().take(40) {
+                for ancho in [px(260.), px(420.)] {
+                    let mut wrapper = LineWrapper::new(font_id, px(16.), text_system.clone());
+                    let mut desde = 0;
+                    let cortes = wrapper
+                        .wrap_line(&[LineFragment::text(texto)], ancho)
+                        .map(|b| b.ix)
+                        .chain([texto.len()])
+                        .collect::<Vec<_>>();
+                    partidos += usize::from(cortes.len() > 1);
+                    for hasta in cortes {
+                        let linea = texto[desde..hasta].trim();
+                        desde = hasta;
+                        let real = ancho_de(linea);
+                        // One word longer than the line can only be cut: that's fine.
+                        if real > ancho + px(1.) && linea.contains(' ') {
+                            malos.push(format!("{codigo} at {ancho:?}: {real:?} for {linea:?}"));
+                        }
+                    }
+                }
+            }
+            assert!(partidos > 40, "{codigo}: only {partidos} texts wrapped");
+        }
+        assert!(malos.is_empty(), "{} lines overflow:\n{}", malos.len(), malos.join("\n"));
+    }
 
     #[test]
     fn test_cluster_map() {

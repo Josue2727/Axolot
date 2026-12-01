@@ -1,0 +1,51 @@
+# Axolot — Svenska (sv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Avbryt"
+ok = "OK"
+select = "Välj"
+
+[common.status]
+ready = "Redo"
+standby = "Viloläge"
+offline = "Offline"
+unregistered = "Inte registrerad"
+
+[nav]
+home = "Hem"
+consoles = "Konsoler"
+settings = "Inställningar"
+about = "Om"
+
+[theme]
+vice = "Vice (solnedgång)"
+azulejo = "Azulejo (blå)"
+xochimilco = "Xochimilco (jade)"
+neon = "Neon (violett)"
+grafito = "Grafit (orange)"
+azul_clasico = "Klassisk blå"
+verde_consola = "Konsolgrön"
+rojo_portatil = "Handhållen röd"
+retro = "Retro 8-bit"
+ciudad = "Stad om natten"
+nordico = "Nordiskt rike"
+espartano = "Spartan"
+velocidad = "Fart"
+dorado = "Gyllene land"
+espiritu = "Skogens ande"
+
+[app]
+tagline = "PS Remote Play-klient"
+play_anywhere = "Spela var som helst"
+connection_ended = "Anslutningen avslutades"
+pin_required = "PIN-kod krävs"
+
+[startup]
+capture_failed = "Kunde inte öppna inspelningskortet: {error}"
+capture_unsupported = "Visaren för inspelningskort finns inte för Linux ännu."
+settings_open_failed = "Kunde inte öppna settings.ini: {error}"
+settings_save_failed = "Kunde inte spara settings.ini: {error}"
+pswrap_imported = "Importerat från PS-WRAP:\n\n• Konsoler: {consoles}\n• Inställningar: {settings}\n• PSN-session: {psn}"
+none = "inga"
+yes = "ja"
+no = "nej"

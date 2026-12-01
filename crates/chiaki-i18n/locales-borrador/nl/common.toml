@@ -1,0 +1,51 @@
+# Axolot — Nederlands (nl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Annuleren"
+ok = "OK"
+select = "Selecteren"
+
+[common.status]
+ready = "Klaar"
+standby = "Stand-by"
+offline = "Offline"
+unregistered = "Niet geregistreerd"
+
+[nav]
+home = "Start"
+consoles = "Consoles"
+settings = "Instellingen"
+about = "Over"
+
+[theme]
+vice = "Vice (zonsondergang)"
+azulejo = "Azulejo (blauw)"
+xochimilco = "Xochimilco (jade)"
+neon = "Neon (violet)"
+grafito = "Grafiet (oranje)"
+azul_clasico = "Klassiek blauw"
+verde_consola = "Consolegroen"
+rojo_portatil = "Handheldrood"
+retro = "Retro 8-bit"
+ciudad = "Stad bij nacht"
+nordico = "Noords rijk"
+espartano = "Spartaan"
+velocidad = "Snelheid"
+dorado = "Gouden landen"
+espiritu = "Bosgeest"
+
+[app]
+tagline = "PS Remote Play-client"
+play_anywhere = "Speel overal"
+connection_ended = "Verbinding beëindigd"
+pin_required = "Pincode vereist"
+
+[startup]
+capture_failed = "Kan de capturekaart niet openen: {error}"
+capture_unsupported = "De capturekaart-viewer is nog niet beschikbaar op Linux."
+settings_open_failed = "Kan settings.ini niet openen: {error}"
+settings_save_failed = "Kan settings.ini niet opslaan: {error}"
+pswrap_imported = "Geïmporteerd uit PS-WRAP:\n\n• Consoles: {consoles}\n• Instellingen: {settings}\n• PSN-sessie: {psn}"
+none = "geen"
+yes = "ja"
+no = "nee"

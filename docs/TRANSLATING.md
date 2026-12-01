@@ -2,8 +2,9 @@
 
 > Leer en español: [TRADUCIR.md](TRADUCIR.md).
 
-Axolot's interface comes in English, Latin American Spanish, German, French, Japanese, Brazilian
-Portuguese and Simplified Chinese, and adding a new language only takes a folder of text files. You don't need to know Rust.
+Axolot's interface comes complete in English, Latin American Spanish, German, French, Japanese,
+Brazilian Portuguese and Simplified Chinese, and as a draft in 33 more languages. Adding a new
+language only takes a folder of text files. You don't need to know Rust.
 
 ## How the translations are stored
 
@@ -38,6 +39,17 @@ names**. Only translate the text between quotes.
 
 English (`en`) is the reference: every key exists there. If your language is missing a key, the app
 shows the English text, so a half-finished translation still works.
+
+## Drafts
+
+The languages in `crates/chiaki-i18n/locales-borrador/` (Arabic, Korean, Hebrew, Hindi, Italian,
+Polish, Russian, Swedish, Turkish…) are machine translations that no native speaker has reviewed
+yet. The app loads them and you can choose them, but they may sound off. If you speak one, the
+most useful help is reviewing it: every folder has a `glosario.md` with the choices made, and
+[`REVISION.md`](../crates/chiaki-i18n/locales-borrador/REVISION.md) (in Spanish) says what to
+check first. Once a language is fully reviewed, its folder moves to `locales/`.
+
+Technical notes (right to left, fonts, installers), in Spanish: [IDIOMAS.md](IDIOMAS.md).
 
 ## Add a language
 

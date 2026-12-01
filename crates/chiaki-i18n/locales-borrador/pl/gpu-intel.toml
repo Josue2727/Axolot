@@ -1,0 +1,17 @@
+# Axolot — Polski (pl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Superrozdzielczość Intel"
+intel_vsr_desc = "Gdy okno jest większe niż obraz, sterownik Intel powiększa go swoją superrozdzielczością zamiast zwykłego rozciągania. Na grafice zintegrowanej działa tylko z obrazem do 960×540: wybierz 540p lub 360p w Ustawienia › Stream (przydatne przy wolnym Wi-Fi). Kosztuje mniej niż 0,2 ms na klatkę. Wymaga karty Intel Arc lub zintegrowanej grafiki Intel Xe; działa od następnej sesji"
+intel_status_ready = "Stan: gotowe; na tej karcie graficznej działa z obrazem do {tam}."
+intel_status_nada = "Stan: sterownik Intel przyjmuje superrozdzielczość, ale nie zmienił obrazu przy żadnym rozmiarze (1080p, 720p, 540p ani 360p)."
+intel_status_no_intel = "Stan: Axolot używa {gpu}, który nie jest kartą Intel, więc superrozdzielczość Intel jest niedostępna."
+
+[stream.menu]
+intel_vsr = "Superrozdzielczość Intel"
+intel_vsr_on = "Superrozdzielczość Intel włączona: obraz do {tam} sterownik Intel powiększa do rozmiaru okna. F7, aby wyłączyć"
+intel_vsr_off = "Superrozdzielczość Intel wyłączona (F7)"
+intel_no_disponible = "Superrozdzielczość Intel nie jest dostępna na tej karcie graficznej"
+
+[capture.rtx]
+intel_hasta = "Tylko do {tam}"

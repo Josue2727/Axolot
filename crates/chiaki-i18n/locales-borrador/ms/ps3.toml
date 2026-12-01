@@ -1,0 +1,15 @@
+# Axolot — Bahasa Melayu (ms). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Melalui kad tangkapan, dengan kabel komponen atau AV"
+paso_conexion = "Sambungan"
+conexion_titulo = "Sambungkan PS3 anda ke kad tangkapan"
+paso1 = "Gunakan kabel komponen (hijau, biru dan merah) atau kabel AV (kuning). Anda memerlukan kad tangkapan dengan input itu."
+paso2 = "Bunyi melalui palam putih dan merah: sambungkannya ke input audio kad tangkapan."
+paso3 = "Cabut kabel HDMI daripada PS3. Jika ia kekal bersambung, konsol mungkin tidak menghantar gambar melalui kabel lain."
+paso4 = "Pada PS3, pergi ke Settings › Display Settings › Video Output Settings, pilih “Component / D-Terminal” dan tandakan 720p dan 1080i (dengan kabel AV, pilih “Composite / S Video”)."
+calidad = "Melalui komponen anda mendapat 720p atau 1080i; melalui kabel AV, definisi standard."
+hdmi_titulo = "Bagaimana dengan HDMI?"
+hdmi = "Melalui HDMI, PS3 sentiasa melindungi gambar dengan HDCP, jadi kad tangkapan tidak dapat menunjukkannya. Melalui komponen atau AV ia sampai tanpa perlindungan itu."
+sin_imagen = "Tiada gambar selepas menukar output? Matikan PS3, kemudian hidupkannya sambil menahan butang kuasa selama kira-kira lima saat: ia kembali ke resolusi standard."
+linea = "Melalui kad tangkapan, dengan klip dan strim"

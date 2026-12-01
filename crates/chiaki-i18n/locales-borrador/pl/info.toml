@@ -1,0 +1,22 @@
+# Axolot — Polski (pl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Informacje i pierwsze kroki"
+subtitle = "Wszystko, czego potrzebujesz do pierwszej sesji"
+welcome_title = "Witaj i tryb przenośny"
+welcome_desc = "Axolot trzyma wszystko (ustawienia, zarejestrowane konsole, logi) w jednym folderze: obok aplikacji w trybie przenośnym, w przeciwnym razie w folderze użytkownika."
+mode = "Tryb"
+portable = "Przenośny"
+user_dir = "Folder użytkownika"
+data_folder = "Folder danych"
+psn_title = "Połącz PSN"
+psn_desc = "Zaloguj się kontem PSN, aby korzystać ze Zdalnego grania przez internet (pobiera też ID konta PSN do rejestracji)."
+psn_button = "Rozpocznij logowanie do PSN"
+regist_desc = "Włącz Zdalne granie na konsoli, wyświetl 8-cyfrowy PIN i przejdź przez kreator. To wszystko."
+get_started = "Zacznij"
+about = "Informacje"
+version = "Wersja"
+log_dir = "Folder logów"
+credits = "Tylko Windows · Axolot to fork chiaki-rust, przeniesienia chiaki-ng do Rusta · AGPL-3.0 z wyjątkiem OpenSSL"
+credits_linux = "Linux · Axolot to fork chiaki-rust, przeniesienia chiaki-ng do Rusta · AGPL-3.0 z wyjątkiem OpenSSL"
+free_notice = "Jest darmowy i ma otwarty kod. Pobieraj go tylko z oficjalnej strony ({url}); jeśli za niego zapłaciłeś, zostałeś oszukany."
