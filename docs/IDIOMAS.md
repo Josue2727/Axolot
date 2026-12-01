@@ -92,7 +92,7 @@ sale de las fuentes del sistema:
   - Al marcarla, se lee exacta.
 - **Un texto, una propiedad por idioma**: `T_LEMA.en`, `T_LEMA.ja`, `T_LEMA.es419`… Al abrir,
   unas acciones SetProperty (tipo 51) hacen esto:
-  1. Ponen `AX_IDIOMA` según `UserLanguageID`.
+  1. Ponen `AX_IDIOMA` según `AX_LANGID_UI`, el idioma de la interfaz de Windows (ver abajo).
   2. Cada `T_…` pasa a valer el nombre de la suya (`T_LEMA` = `T_LEMA.ja`).
   3. Las pantallas piden `[[T_LEMA]]`.
 
@@ -120,6 +120,61 @@ sale de las fuentes del sistema:
   las de la India, amárico, tailandés) las completa el enlace de fuentes de Windows, como en
   cualquier ventana.
 
+### El idioma de la interfaz de Windows
+
+Windows Installer solo trae `UserLanguageID`, que es el formato regional
+(`GetUserDefaultLangID`), no el idioma de la pantalla. Con Windows en inglés y formato de
+México, el `.msi` salía en español. Ahora decide `AX_LANGID_UI`:
+
+1. `AxIdiomaInterfaz`, una acción en DLL (tipo 1, en la tabla `Binary`), llama a
+   `GetUserDefaultUILanguage` y pone el número.
+2. Si la DLL no pudo, `AxIdiomaRegional` (tipo 51) pone `[UserLanguageID]`, como antes.
+
+Las dos van primero en `InstallUISequence` y en `InstallExecuteSequence` (con `/qn` solo corre
+la segunda), y solo si `AX_LANGID_UI` está vacía. Así también se puede pedir un idioma:
+`msiexec /i axolot.msi AX_LANGID_UI=1041` sale en japonés.
+
+- **Si la DLL falla**: la acción lleva la marca «Continue» (`0x40`, tipo 65), así que la
+  instalación sigue. Se probó con una copia del `.msi` con la DLL rota. El registro dice
+  «returned actual error code 1157 but will be translated to success due to continue
+  marking», sale en español como antes y no aparece ningún error, ni con `/qn` ni con pantallas.
+- **La DLL** es `crates/axolot-msi-ca`: una función y ninguna dependencia, todo bajo
+  `#[cfg(windows)]`. Un `catch_unwind` evita que un pánico cruce a `msi.dll`. Se enlaza con
+  `raw-dylib` (kernel32 y msi), así no necesita bibliotecas de importación.
+  - El `build.rs` de `axolot-setup` la compila con el mismo `rustc` y el mismo destino, con la
+    CRT estática. Así no depende de `VCRUNTIME140.dll`, que no está en todos los Windows.
+  - `include_bytes!` la mete en el exe, así que cualquier `cargo build -p axolot-setup` la trae:
+    en local, en la CI y en la release. Si no compila, falla la compilación de `axolot-setup`
+    con un mensaje claro.
+  - Antes de armar, `comprobar_accion` revisa que sea un PE x64, que sea DLL y que exporte la
+    función. Si no, no arma el `.msi`.
+  - Pesa unos 210 KB y solo importa `KERNEL32`, `ntdll`, `api-ms-win-core-synch` y `msi`.
+- **Arquitectura**: el `.msi` es x64 (Template `x64`) y la DLL también. Windows Installer corre
+  cada DLL en el servidor de acciones de su arquitectura, sin ningún bit extra en el tipo
+  ([64-Bit Custom Actions](https://learn.microsoft.com/windows/win32/msi/64-bit-custom-actions)).
+  El registro lo confirma: «Hello, I'm your 64bit Impersonated custom action server».
+- **Por qué no se lee el registro**: la otra opción, sin código, era `AppSearch` sobre
+  `HKCU\Control Panel\Desktop\PreferredUILanguages`, y si no está, el idioma de instalación. No da
+  siempre lo mismo que `GetUserDefaultUILanguage`:
+  - **No siempre existe.** En esta PC no está, porque el idioma nunca se cambió. La función sigue
+    su cadena: idioma del usuario, después el preferido del sistema y al final el de instalación
+    ([GetUserDefaultUILanguage](https://learn.microsoft.com/windows/win32/api/winnls/nf-winnls-getuserdefaultuilanguage)).
+    Con el registro habría que copiar esa cadena a mano (`MuiCached`, `InstallLanguage`) y las
+    directivas de grupo.
+  - **Cambio pendiente.** Un cambio de idioma vale recién al volver a iniciar sesión
+    ([User Interface Language Management](https://learn.microsoft.com/windows/win32/intl/user-interface-language-management)).
+    Microsoft no documenta qué guarda esa clave mientras tanto, así que no hay cómo asegurar que
+    coincida.
+  - **Formato.** Es `REG_MULTI_SZ`, con nombres (`es-MX`), no números. `RegLocator` la devuelve
+    empezando y terminando en un nulo
+    ([RegLocator Table](https://learn.microsoft.com/windows/win32/msi/reglocator-table)), y las
+    condiciones no pueden cortarla.
+  - **Paquetes de idioma.** Con uno sin LANGID propio, la función da `LOCALE_CUSTOM_UI_DEFAULT`
+    (`0x1400`) y sale en inglés. Para el registro, que un paquete de la Store se escriba igual
+    tampoco está documentado. Aquí no se pudo probar: esta PC solo tiene la interfaz en inglés.
+
+  Por eso queda la DLL.
+
 ### Qué se verificó (1/12/2026, Windows 11)
 
 - `los_textos_llegan_a_windows_letra_por_letra` (en `cargo test -p axolot-setup`) lee la tabla
@@ -132,7 +187,6 @@ sale de las fuentes del sistema:
 - Instalación real por usuario con `msiexec /qn` y luego desinstalación:
   - Código 0 en las dos.
   - Sin `[~]` en el registro detallado.
-  - `AX_IDIOMA` quedó en `es419` con `UserLanguageID=2058`.
   - Un archivo `ajolote grande ñandú.svg` se instaló y se borró, y no quedó carpeta.
 - Pantallas, en un escritorio oculto (nada en la pantalla de quien usa la PC): bienvenida y
   cancelación en 21 idiomas. Cada botón se encontró por su texto traducido. Árabe, hebreo, persa
@@ -140,18 +194,54 @@ sale de las fuentes del sistema:
 - Interfaz básica (`/qb`) y un mensaje de condición de lanzamiento en japonés: letra de tamaño
   normal. El problema de letra diminuta que se cuenta de otras bases UTF-8 no aparece.
 
+Con la DLL del idioma de la interfaz, en una PC con Windows en inglés y formato de México
+(`GetUserDefaultUILanguage` = 1033, `UserLanguageID` = 2058):
+
+- `el_idioma_sale_de_la_interfaz_de_windows` (en `cargo test -p axolot-setup`) abre el `.msi`
+  con `msi.dll` y corre la DLL de verdad:
+  - `AX_LANGID_UI` = `GetUserDefaultUILanguage`, y `AX_IDIOMA` sale de ese, no del regional.
+  - Después, con 14 LANGID puestos a mano, revisa el idioma, `AX_RTL` y el lema traducido. Entre
+    ellos están árabe, hebreo, japonés, `es-ES`, `pt-PT`, `zh-HK`, `0x1400` y uno que no existe.
+    La DLL no pisa un `AX_LANGID_UI` pasado.
+- `la_dll_del_idioma_sirve`: la DLL que va dentro es x64, exporta su función y no depende del
+  runtime de Visual C++. Una de 32 bits o sin la función no pasa `comprobar_accion`.
+- `msiexec /qn` real: `AX_LANGID_UI = 1033` y `AX_IDIOMA = en`. Antes salía `es419`.
+- Pantallas en el escritorio oculto:
+  - Sin nada en la línea de comandos sale en inglés.
+  - Con `AX_LANGID_UI` sale en árabe, hebreo, japonés y español.
+  - Árabe y hebreo, de derecha a izquierda.
+- ICE: 0 errores, los mismos tres avisos.
+
+### La carpeta elegida, al reparar y desinstalar
+
+Antes, si se instalaba en otra carpeta con `INSTALLDIR=…`, al desinstalar los archivos quedaban.
+`AxCarpetaPrevia` solo corre `NOT Installed`, y Windows Installer volvía a la carpeta de
+siempre. Ahora:
+
+- La clave del registro guarda `Carpeta` y también `Producto`, el ProductCode de quien la
+  escribió.
+- Al reparar o desinstalar, `AxCarpetaUsuario` o `AxCarpetaTodos` vuelven a poner `INSTALLDIR`.
+  Solo lo hacen si el `Producto` de ese modo es este, porque en el otro modo puede haber otra
+  versión instalada.
+
+Se probó con `msiexec /qn` (en el escritorio oculto), en tres casos:
+
+1. Instalar en `…\Carpeta propia ñandú` con `INSTALLDIR=…`, reparar (`/fa`) y desinstalar
+   (`/x`), las dos sin `INSTALLDIR`.
+2. Lo mismo con la carpeta por defecto.
+3. Instalar 1.0.0 en otra carpeta propia, actualizar a 1.0.1 sin `INSTALLDIR` (fue a la misma) y
+   desinstalar.
+
+En los tres no quedó nada: ni archivos ni carpeta, ni la clave del registro, ni la entrada de
+«Agregar o quitar programas», ni el acceso del menú Inicio, ni el producto en Windows Installer.
+
 ### Lo que falta o hay que decidir
 
-- **`UserLanguageID` es el formato regional, no el idioma de la pantalla.** Windows Installer no
-  tiene una propiedad con el idioma de la interfaz. Con Windows en inglés y formato de México,
-  el `.msi` sale en español.
-
-  Para usar el idioma de la pantalla haría falta una acción en una DLL
-  (`GetUserDefaultUILanguage`). Queda para decidir.
 - **Disposición de derecha a izquierda**: la imagen sigue a la izquierda y los botones, en el
   mismo orden.
 - **Títulos en japonés y chino**: salen sin negrita, porque la fuente de respaldo no la tiene.
-- **Desinstalar con otra carpeta** (ya pasaba con el `.msi` en 1252): si se instala con
-  `INSTALLDIR=…` en la línea de comandos, al desinstalar los archivos quedan. `AxCarpetaPrevia`
-  solo corre `NOT Installed`, así que la carpeta vuelve a la de siempre. Con la carpeta por
-  defecto no pasa.
+- **Un Windows con la interfaz en otro idioma**: la DLL solo se probó en uno en inglés. Los demás
+  idiomas se probaron pasando `AX_LANGID_UI`, y tampoco se probó un paquete de idioma de la Store.
+- **Versiones viejas**: un `.msi` anterior a este, instalado en otra carpeta con `INSTALLDIR=…`,
+  se desinstala con su propia base, así que deja los archivos. Al actualizar no pasa: la versión
+  nueva va a la misma carpeta y la pisa.

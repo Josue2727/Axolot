@@ -1,6 +1,42 @@
 //! Icono de Axolot y manifiesto: controles comunes v6 (los diálogos de tareas los necesitan),
 //! `asInvoker` (sin el manifiesto, Windows pide administrador a todo lo que se llame «setup») y
 //! DPI por monitor.
+//!
+//! Y la acción del `.msi` (`crates/axolot-msi-ca`): una DLL sin dependencias que se compila aquí
+//! con `rustc` y va dentro del exe (`include_bytes!`), así ningún `.msi` sale sin ella, se arme
+//! en local o en la CI. Con la CRT estática para no depender de `VCRUNTIME140.dll`.
+
+use std::path::PathBuf;
+use std::process::Command;
+
+fn accion_msi() {
+    let fuente = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("axolot-msi-ca")
+        .join("src")
+        .join("lib.rs");
+    println!("cargo:rerun-if-changed={}", fuente.display());
+    let salida = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR")).join("axolot_msi_ca.dll");
+    let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+    let destino = std::env::var("TARGET").expect("TARGET");
+    let estado = Command::new(&rustc)
+        .args(["--crate-name", "axolot_msi_ca", "--crate-type", "cdylib", "--edition", "2024"])
+        .args(["--target", &destino])
+        .args(["-C", "opt-level=s", "-C", "target-feature=+crt-static", "-C", "debuginfo=0"])
+        .args(["-C", "strip=symbols", "--cap-lints", "warn", "-o"])
+        .arg(&salida)
+        .arg(&fuente)
+        .status();
+    match estado {
+        Ok(e) if e.success() && salida.is_file() => {}
+        Ok(e) => panic!(
+            "axolot-setup: could not compile the .msi custom action DLL ({}, rustc exited with {e}); \
+             the .msi cannot be built without it",
+            fuente.display()
+        ),
+        Err(e) => panic!("axolot-setup: could not run rustc ({}) for the .msi custom action DLL: {e}", rustc.display()),
+    }
+}
 
 const MANIFIESTO: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
@@ -36,6 +72,10 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
+    // Con un rerun-if-changed, Cargo ya no mira todo el paquete: se nombra lo que se usa.
+    println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=../chiaki-ui/assets/logo.ico");
+    accion_msi();
     let mut res = winresource::WindowsResource::new();
     res.set_icon_with_id("../chiaki-ui/assets/logo.ico", "1");
     res.set_manifest(MANIFIESTO);
