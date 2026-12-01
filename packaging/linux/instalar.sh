@@ -312,6 +312,17 @@ quitar() {
 }
 
 if [ -n "$desinstalar" ]; then
+  # Instalado como paquete de Nix (NixOS): lo quita nix, no la lista de instalar.sh.
+  if [ ! -f "$lista" ] && [ -z "$todos" ] && hay nix-env && nix-env -q 2>/dev/null | grep -q '^axolot-'; then
+    if [ -n "$simular" ]; then
+      nota "would remove the Nix package with: nix-env -e axolot"
+    else
+      nix-env -e axolot || falla "nix-env could not remove Axolot"
+      nota "Axolot was removed from your Nix profile"
+      nota "your settings, consoles and recordings stay in $(datos_usuario)"
+    fi
+    exit 0
+  fi
   if [ -n "$todos" ] && ! soy_root && [ -z "$simular" ]; then
     if [ -z "$yo" ]; then
       # Por una tubería no hay archivo que correr con sudo: se guarda una copia.
@@ -616,8 +627,19 @@ fi
 
 if [ -n "$se_compila" ]; then
   if es_nixos && [ -z "${IN_NIX_SHELL:-}" ]; then
-    aviso "this is NixOS: a program built the usual way does not find its libraries here"
-    nota "build and install the Nix package instead (it also goes to the app menu):"
+    # En NixOS no hay /usr/lib: lo que se compila «a mano» no encuentra Vulkan, Wayland ni
+    # FFmpeg. Se instala el paquete de Nix (packaging/linux/nix), que los lleva enlazados.
+    nota "this is NixOS: Axolot is installed as a Nix package (built here with nix), not in $prefijo"
+    [ -z "$todos" ] || aviso "--all-users does not apply on NixOS: add the package to your configuration instead (see flake.nix)"
+    if [ -n "$por_enlace" ] && hay nix-env; then
+      confirmar "Build and install it for your user with: nix-env -if $raiz/packaging/linux/nix ?" ||
+        falla "nothing was installed"
+      nix-env -if "$raiz/packaging/linux/nix" || falla "the Nix build failed"
+      listo "Axolot ${version:+$version }installed in your Nix profile"
+      nota "to update Axolot later, run the same command again; to remove it: nix-env -e axolot"
+      exit 0
+    fi
+    nota "build and install it (it also goes to the app menu):"
     nota "  nix-env -if $raiz/packaging/linux/nix"
     nota "or, with flakes:  nix profile install $raiz"
     nota "to update, get the new source and run the same command; to remove: nix-env -e axolot"

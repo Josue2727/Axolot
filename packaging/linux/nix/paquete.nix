@@ -80,6 +80,14 @@ rustPlatform.buildRustPackage {
   # Las pruebas corren en el CI de Linux (necesitan FFmpeg y un Vulkan por software).
   doCheck = false;
 
+  # cmake solo lo usan los crates que compilan C (aws-lc-sys), no hay un CMakeLists en la raíz.
+  dontUseCmakeConfigure = true;
+  # nixpkgs pide el AWS-LC del sistema; se compila el que viene con el crate, como en las
+  # demás distros.
+  preBuild = ''
+    unset AWS_LC_SYS_USE_SYSTEM
+  '';
+
   nativeBuildInputs = [
     pkg-config
     cmake
