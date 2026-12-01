@@ -145,7 +145,7 @@ pub fn nits_a_pq(l: f32) -> f32 {
 
 const HLG_A: f32 = 0.178_832_77;
 const HLG_B: f32 = 0.284_668_92;
-const HLG_C: f32 = 0.559_910_73;
+const HLG_C: f32 = 0.559_910_7;
 /// Coeficientes de luma de BT.2020.
 const K2020: [f32; 3] = [0.2627, 0.6780, 0.0593];
 

@@ -371,7 +371,7 @@ pub fn reducir(img: &Bgr, ancho: u32) -> Bgr {
             let mut suma = [0u32; 3];
             for y in y0..y1 {
                 let fila = &img.px[y * img.paso + x0 * 3..y * img.paso + x1 * 3];
-                for p in fila.chunks_exact(3) {
+                for p in fila.as_chunks::<3>().0 {
                     suma[0] += u32::from(p[0]);
                     suma[1] += u32::from(p[1]);
                     suma[2] += u32::from(p[2]);
