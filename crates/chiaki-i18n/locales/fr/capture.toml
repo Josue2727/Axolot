@@ -5,7 +5,7 @@
 titulo = "Menu rapide"
 titulo_clip = "Sauvegarder un clip"
 privado = "Visible par vous seul"
-pie = "↑↓ choisir · ←→ régler · A / Enter valider · B / Esc fermer\nSelect + RB ou Tab : menu · Select + LB ou F12 : capture d'écran"
+pie = "Flèches ou croix : se déplacer · A / Enter : valider · B / Esc : retour ou fermer\n←→ sur le volume et la netteté : régler · Select + LB ou F12 : capture d'écran"
 pie_clip = "↑↓ choisir · A / Enter / F9 sauvegarder · B / Esc annuler\nOBS garde les 5 dernières min en mémoire, pas sur le disque"
 si = "Activé"
 no = "Désactivé"
@@ -39,6 +39,9 @@ silenciado = "Muet"
 estadisticas = "Stats (vous seul)"
 completa = "Plein écran"
 salir = "Quitter"
+mas = "Plus de réglages"
+limpio = "Mode épuré"
+ayuda = "Aide"
 
 # F9 : combien de secondes sauvegarder.
 [capture.clip]

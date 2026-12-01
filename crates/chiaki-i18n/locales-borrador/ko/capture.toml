@@ -37,6 +37,9 @@ silenciado = "음소거"
 estadisticas = "통계 (나만)"
 completa = "전체 화면"
 salir = "끝내기"
+mas = "추가 설정"
+limpio = "클린 모드"
+ayuda = "도움말"
 
 [capture.clip]
 s15 = "최근 15초"

@@ -37,6 +37,9 @@ silenciado = "म्यूट"
 estadisticas = "आकडेवारी (फक्त तुम्हाला)"
 completa = "फुल स्क्रीन"
 salir = "बाहेर पडा"
+mas = "अधिक सेटिंग्ज"
+limpio = "स्वच्छ मोड"
+ayuda = "मदत"
 
 [capture.clip]
 s15 = "शेवटचे 15 सेकंद"

@@ -38,6 +38,9 @@ silenciado = "Bisu"
 estadisticas = "Statistik (hanya Anda)"
 completa = "Layar penuh"
 salir = "Keluar"
+mas = "Pengaturan lainnya"
+limpio = "Mode bersih"
+ayuda = "Bantuan"
 
 [capture.clip]
 s15 = "15 detik terakhir"

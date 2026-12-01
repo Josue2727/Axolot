@@ -37,6 +37,9 @@ silenciado = "بی‌صدا"
 estadisticas = "آمار (فقط شما)"
 completa = "تمام‌صفحه"
 salir = "خروج"
+mas = "تنظیمات بیشتر"
+limpio = "حالت تمیز"
+ayuda = "راهنما"
 
 [capture.clip]
 s15 = "15 ثانیهٔ آخر"

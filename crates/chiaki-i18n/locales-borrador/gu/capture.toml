@@ -37,6 +37,9 @@ silenciado = "મ્યૂટ"
 estadisticas = "આંકડા (ફક્ત તમે)"
 completa = "પૂર્ણ સ્ક્રીન"
 salir = "બહાર નીકળો"
+mas = "વધુ સેટિંગ્સ"
+limpio = "સ્વચ્છ મોડ"
+ayuda = "મદદ"
 
 [capture.clip]
 s15 = "છેલ્લી 15 સેકન્ડ"

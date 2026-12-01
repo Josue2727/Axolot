@@ -199,6 +199,7 @@ fn nivel_nitidez(actual: usize, accion: Accion) -> usize {
     match accion {
         Accion::NitidezMas => (actual + 1).min(ultimo),
         Accion::NitidezMenos => actual.saturating_sub(1),
+        Accion::NitidezNivel(n) => usize::from(n).min(ultimo),
         _ => (actual + 1) % (ultimo + 1),
     }
 }
@@ -253,6 +254,8 @@ fn disponible(a: Accion) -> bool {
             | Accion::Estadisticas
             | Accion::PantallaCompleta
             | Accion::Salir
+            | Accion::Mas
+            | Accion::Volver
     )
 }
 
@@ -384,6 +387,7 @@ impl Visor {
             remote_play: false,
             colores: formato::nombre_color(m, r).to_string(),
             nitidez: chiaki_i18n::t(NITIDEZ[self.nitidez].0).to_owned(),
+            nitidez_nivel: self.nitidez as u8,
             fluidez: String::new(),
             afmf: None,
             rtx_vsr: String::new(),
@@ -407,6 +411,12 @@ impl Visor {
         menu::filas_de(self.menu.pagina, &self.datos(completa))
             .into_iter()
             .filter(|f| disponible(f.accion))
+            // Extra: aquí el menú es una lista (la cuadrícula es de la capa de Windows): las
+            // flechas van de una fila a otra.
+            .map(|f| Fila {
+                forma: menu::Forma::Lista,
+                ..f
+            })
             .collect()
     }
 
@@ -513,7 +523,10 @@ impl Visor {
                     ));
                 }
             }
-            Accion::Nitidez | Accion::NitidezMas | Accion::NitidezMenos => {
+            Accion::Nitidez
+            | Accion::NitidezMas
+            | Accion::NitidezMenos
+            | Accion::NitidezNivel(_) => {
                 self.nitidez = nivel_nitidez(self.nitidez, accion);
                 if !desde_menu {
                     let nivel = chiaki_i18n::t(NITIDEZ[self.nitidez].0);
@@ -562,6 +575,8 @@ impl Visor {
             }
             Accion::Ayuda => self.avisar(t!("capture.linux.ayuda")),
             Accion::Salir => cx.quit(),
+            Accion::Mas => self.menu.abrir_mas(),
+            Accion::Volver => self.menu.al_principal(),
             // Solo en Windows por ahora (ver `disponible`).
             Accion::Captura
             | Accion::Streamer
@@ -663,7 +678,7 @@ impl Visor {
         let sel = self.menu.sel.min(filas.len().saturating_sub(1));
         // El pie de Windows habla del mando y de F12; aquí va el de teclado.
         let pie = match self.menu.pagina {
-            menu::Pagina::Principal => t!("capture.linux.pie"),
+            menu::Pagina::Principal | menu::Pagina::Mas => t!("capture.linux.pie"),
             pagina => menu::pie(pagina),
         };
         let cabecera = div()
@@ -1135,6 +1150,7 @@ mod pruebas {
             remote_play: false,
             colores: String::new(),
             nitidez: String::new(),
+            nitidez_nivel: 0,
             fluidez: String::new(),
             afmf: None,
             rtx_vsr: String::new(),
@@ -1157,15 +1173,21 @@ mod pruebas {
                 Accion::Clip,
                 Accion::Grabar,
                 Accion::Directo,
-                Accion::Grabaciones,
-                Accion::Colores,
-                Accion::Nitidez,
                 Accion::Sonido,
-                Accion::Estadisticas,
                 Accion::PantallaCompleta,
+                Accion::Estadisticas,
+                Accion::Nitidez,
+                Accion::Mas,
                 Accion::Salir,
             ]
         );
+        // Extra: «Más ajustes»: volver, la carpeta y los colores.
+        let mas: Vec<Accion> = menu::filas_mas(&datos)
+            .into_iter()
+            .map(|f| f.accion)
+            .filter(|a| disponible(*a))
+            .collect();
+        assert_eq!(mas, [Accion::Volver, Accion::Grabaciones, Accion::Colores]);
         assert!(!disponible(Accion::Captura) && !disponible(Accion::Fluidez));
     }
 }

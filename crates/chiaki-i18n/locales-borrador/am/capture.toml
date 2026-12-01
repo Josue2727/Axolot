@@ -37,6 +37,9 @@ silenciado = "ድምፅ ጠፍቷል"
 estadisticas = "ስታቲስቲክስ (እርስዎ ብቻ)"
 completa = "ሙሉ ማያ ገጽ"
 salir = "ይውጡ"
+mas = "ተጨማሪ ቅንብሮች"
+limpio = "ንጹህ ሁነታ"
+ayuda = "እገዛ"
 
 [capture.clip]
 s15 = "የመጨረሻዎቹ 15 ሰከንዶች"

@@ -38,6 +38,9 @@ silenciado = "Без звука"
 estadisticas = "Статистика (только вам)"
 completa = "Во весь экран"
 salir = "Выйти"
+mas = "Другие настройки"
+limpio = "Чистый режим"
+ayuda = "Справка"
 
 [capture.clip]
 s15 = "Последние 15 секунд"

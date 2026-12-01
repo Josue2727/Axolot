@@ -37,6 +37,9 @@ silenciado = "خاموش"
 estadisticas = "اعداد و شمار (صرف آپ)"
 completa = "پوری اسکرین"
 salir = "باہر نکلیں"
+mas = "مزید ترتیبات"
+limpio = "صاف موڈ"
+ayuda = "مدد"
 
 [capture.clip]
 s15 = "آخری 15 سیکنڈ"

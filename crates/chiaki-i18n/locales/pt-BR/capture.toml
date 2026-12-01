@@ -5,7 +5,7 @@
 titulo = "Menu rápido"
 titulo_clip = "Salvar clipe"
 privado = "Só você vê isto"
-pie = "↑↓ escolher · ←→ ajustar · A / Enter selecionar · B / Esc fechar\nSelect + RB ou Tab: menu · Select + LB ou F12: captura de tela"
+pie = "Setas ou direcional: mover · A / Enter: selecionar · B / Esc: voltar ou fechar\n←→ no volume e na nitidez: ajustar · Select + LB ou F12: captura de tela"
 pie_clip = "↑↓ escolher · A / Enter / F9 salvar · B / Esc cancelar\nO OBS guarda os últimos 5 min na memória, não no disco"
 si = "Sim"
 no = "Não"
@@ -39,6 +39,9 @@ silenciado = "Mudo"
 estadisticas = "Estatísticas (só você)"
 completa = "Tela cheia"
 salir = "Sair"
+mas = "Mais ajustes"
+limpio = "Modo limpo"
+ayuda = "Ajuda"
 
 # F9: quantos segundos salvar.
 [capture.clip]

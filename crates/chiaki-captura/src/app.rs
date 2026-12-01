@@ -379,6 +379,8 @@ fn nivel_nitidez(actual: u8, accion: Accion) -> u8 {
     match accion {
         Accion::NitidezMas => (actual + 1).min(ultimo),
         Accion::NitidezMenos => actual.saturating_sub(1),
+        // Extra: clic en uno de sus botones del menú.
+        Accion::NitidezNivel(n) => n.min(ultimo),
         _ => (actual + 1) % (ultimo + 1),
     }
 }
@@ -937,6 +939,7 @@ fn datos_menu(
         remote_play,
         colores: formato::nombre_color(m, r).to_string(),
         nitidez: chiaki_i18n::t(NITIDEZ[usize::from(cfg.nitidez)].0).to_owned(),
+        nitidez_nivel: cfg.nitidez,
         fluidez: gpu.fluidez,
         afmf: gpu.afmf,
         rtx_vsr: gpu.rtx_vsr,
@@ -1361,7 +1364,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 }
                 Evento::Raton { x, y, boton } => {
                     let (w, h) = (pantalla.tam.0 as f32, pantalla.tam.1 as f32);
-                    let bajo = menu::bajo_raton(w, h, filas.len(), x as f32, y as f32);
+                    let bajo = menu::bajo_raton(w, h, &filas, x as f32, y as f32);
                     match boton {
                         Some(Boton::Derecho) => {
                             origen_menu = "right click";
@@ -1384,7 +1387,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             if b == Boton::Izquierdo {
                                 arrastre_barra = None;
                             }
-                            if let Some(v) = menu::arrastrar_barra(w, h, filas.len(), i, x as f32)
+                            if let Some(v) = menu::arrastrar_barra(w, h, &filas, i, x as f32)
                             {
                                 acciones.push((Accion::Volumen(v), true));
                             }
@@ -1397,6 +1400,11 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                                 menu_rapido.sel = i;
                                 acciones.push((filas[i].accion, true));
                             }
+                            // Extra: un botón de la nitidez: ese nivel.
+                            menu::BajoRaton::Nivel(i, k) => {
+                                menu_rapido.sel = i;
+                                acciones.push((Accion::NitidezNivel(k), true));
+                            }
                             menu::BajoRaton::Cerrar => {
                                 origen_menu = "close button";
                                 menu_rapido.cerrar();
@@ -1408,7 +1416,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             if boton.is_none() {
                                 arrastre_barra = None;
                             }
-                            if let menu::BajoRaton::Fila(i) = bajo {
+                            if let menu::BajoRaton::Fila(i) | menu::BajoRaton::Nivel(i, _) = bajo {
                                 menu_rapido.sel = i;
                             }
                         }
@@ -1527,7 +1535,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         nombre = formato::nombre_color(m, r)
                     ));
                 }
-                Accion::Nitidez | Accion::NitidezMas | Accion::NitidezMenos => {
+                Accion::Nitidez
+                | Accion::NitidezMas
+                | Accion::NitidezMenos
+                | Accion::NitidezNivel(_) => {
                     cfg.nitidez = nivel_nitidez(cfg.nitidez, accion);
                     let (nombre, valor) = NITIDEZ[usize::from(cfg.nitidez)];
                     pantalla.gpu.nitidez = valor;
@@ -1710,6 +1721,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     guardar_config(&cfg);
                 }
                 Accion::Ayuda => toast = Some(t!("capture.aviso.ayuda").into()),
+                // Extra: las páginas del menú.
+                Accion::Mas => menu_rapido.abrir_mas(),
+                Accion::Volver => menu_rapido.al_principal(),
                 Accion::Limpio => {
                     cfg.limpio = !cfg.limpio;
                     guardar_config(&cfg);
@@ -2252,6 +2266,8 @@ mod tests {
         assert_eq!(nivel_nitidez(3, Accion::Nitidez), 0);
         assert_eq!(nivel_nitidez(0, Accion::Nitidez), 1);
         assert_eq!(nivel_nitidez(3, Accion::NitidezMas), 3);
+        assert_eq!(nivel_nitidez(3, Accion::NitidezNivel(1)), 1);
+        assert_eq!(nivel_nitidez(0, Accion::NitidezNivel(9)), 3);
         assert_eq!(nivel_nitidez(0, Accion::NitidezMenos), 0);
         assert_eq!(nivel_nitidez(1, Accion::NitidezMenos), 0);
         assert_eq!(

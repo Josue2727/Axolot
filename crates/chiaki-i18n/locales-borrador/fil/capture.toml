@@ -37,6 +37,9 @@ silenciado = "Naka-mute"
 estadisticas = "Stats (ikaw lang)"
 completa = "Full screen"
 salir = "Lumabas"
+mas = "Higit pang setting"
+limpio = "Malinis na mode"
+ayuda = "Tulong"
 
 [capture.clip]
 s15 = "Huling 15 segundo"

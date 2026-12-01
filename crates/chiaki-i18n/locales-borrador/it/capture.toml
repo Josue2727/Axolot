@@ -37,6 +37,9 @@ silenciado = "Muto"
 estadisticas = "Statistiche (solo tu)"
 completa = "Schermo intero"
 salir = "Esci"
+mas = "Altre impostazioni"
+limpio = "Modalità pulita"
+ayuda = "Aiuto"
 
 [capture.clip]
 s15 = "Ultimi 15 secondi"

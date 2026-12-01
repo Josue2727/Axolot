@@ -37,6 +37,9 @@ silenciado = "Fără sunet"
 estadisticas = "Statistici (doar dvs.)"
 completa = "Ecran complet"
 salir = "Ieșire"
+mas = "Mai multe setări"
+limpio = "Mod curat"
+ayuda = "Ajutor"
 
 [capture.clip]
 s15 = "Ultimele 15 secunde"

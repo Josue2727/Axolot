@@ -37,6 +37,9 @@ silenciado = "מושתק"
 estadisticas = "סטטיסטיקה (רק לך)"
 completa = "מסך מלא"
 salir = "יציאה"
+mas = "הגדרות נוספות"
+limpio = "מצב נקי"
+ayuda = "עזרה"
 
 [capture.clip]
 s15 = "15 השניות האחרונות"

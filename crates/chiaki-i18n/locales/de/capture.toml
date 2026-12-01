@@ -5,7 +5,7 @@
 titulo = "Schnellmenü"
 titulo_clip = "Clip speichern"
 privado = "Nur du siehst das"
-pie = "↑↓ wählen · ←→ anpassen · A / Enter auswählen · B / Esc schließen\nSelect + RB oder Tab: Menü · Select + LB oder F12: Screenshot"
+pie = "Pfeile/Steuerkreuz: bewegen · A / Enter: wählen · B / Esc: zurück/schließen\n←→ bei Lautstärke und Schärfung: anpassen · Select + LB oder F12: Screenshot"
 pie_clip = "↑↓ wählen · A / Enter / F9 speichern · B / Esc abbrechen\nOBS hält die letzten 5 Min. im Arbeitsspeicher, nicht auf der Festplatte"
 si = "An"
 no = "Aus"
@@ -39,6 +39,9 @@ silenciado = "Stumm"
 estadisticas = "Statistiken (nur du)"
 completa = "Vollbild"
 salir = "Beenden"
+mas = "Weitere Einstellungen"
+limpio = "Clean-Modus"
+ayuda = "Hilfe"
 
 # F9: wie viele Sekunden gespeichert werden.
 [capture.clip]

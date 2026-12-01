@@ -5,7 +5,7 @@
 titulo = "快捷菜单"
 titulo_clip = "保存片段"
 privado = "只有你能看到"
-pie = "↑↓ 选择 · ←→ 调整 · A / Enter 确认 · B / Esc 关闭\nSelect + RB 或 Tab：菜单 · Select + LB 或 F12：截图"
+pie = "方向键/十字键：移动 · A / Enter：确认 · B / Esc：返回或关闭\n在音量和锐化上按←→：调整 · Select + LB 或 F12：截图"
 pie_clip = "↑↓ 选择 · A / Enter / F9 保存 · B / Esc 取消\nOBS 在内存中保留最近 5 分钟，不写入磁盘"
 si = "开"
 no = "关"
@@ -39,6 +39,9 @@ silenciado = "已静音"
 estadisticas = "统计信息（仅你可见）"
 completa = "全屏"
 salir = "退出"
+mas = "更多设置"
+limpio = "简洁模式"
+ayuda = "帮助"
 
 # F9：保存多少秒。
 [capture.clip]

@@ -3,6 +3,11 @@
 //! la geometría (la misma para dibujar y para el ratón); se dibuja en la capa privada
 //! ([`crate::capa`]), así que no sale en la grabación ni en lo que compartes en Discord.
 //!
+//! Extra: la página principal es una cuadrícula ([`Forma`]): arriba cuatro mosaicos (clip,
+//! captura, grabar, directo), el volumen, los interruptores de dos en dos, la nitidez con sus
+//! niveles y abajo «Más ajustes» y «Salir». Las flechas (o la cruceta) se mueven por ella; lo
+//! que se usa poco va en la página [`Pagina::Mas`].
+//!
 //! F9 abre la página [`Pagina::Clip`]: cuántos segundos guardar (15 s a 5 min). OBS guarda los
 //! últimos 5 min en memoria y el clip se recorta a lo elegido.
 
@@ -29,6 +34,8 @@ pub enum Accion {
     Nitidez,
     NitidezMas,
     NitidezMenos,
+    /// Extra: nitidez a ese nivel (clic en uno de sus botones).
+    NitidezNivel(u8),
     /// Fluidez AMD (F6): imágenes intermedias con AMF FRC.
     Fluidez,
     /// Extra: AFMF del driver de AMD mientras el visor está abierto (solo desde el menú).
@@ -50,6 +57,10 @@ pub enum Accion {
     Ayuda,
     Limpio,
     Salir,
+    /// Extra: abre la página «Más ajustes» (carpeta, colores, control, ayuda).
+    Mas,
+    /// Extra: de «Más ajustes» al menú principal.
+    Volver,
 }
 
 /// ¿Se cierra el menú al elegir esta acción en él (clic, Enter o ✕ en el mando)? Casi nunca:
@@ -92,6 +103,8 @@ pub struct Datos {
     pub colores: String,
     /// Nivel de nitidez AMD (Apagada, Suave, Media, Fuerte).
     pub nitidez: String,
+    /// Extra: el mismo nivel en número (0 = apagada … 3 = fuerte), para sus botones.
+    pub nitidez_nivel: u8,
     /// Fluidez AMD: «Apagada», «30 → 60», «Solo AMD»…
     pub fluidez: String,
     /// Extra: AFMF del driver: «Encendido», «Como en Adrenalin»… (`None` = la GPU en uso no es
@@ -138,6 +151,30 @@ pub mod icono {
     pub const AYUDA: char = '\u{E897}';
     /// Botón ✕ que cierra el menú.
     pub const CERRAR: char = '\u{E711}';
+    /// Extra: modo limpio, sin avisos («no molestar»).
+    pub const LIMPIO: char = '\u{E708}';
+    /// Extra: «Más ajustes».
+    pub const MAS: char = '\u{E713}';
+    /// Extra: volver al menú principal.
+    pub const VOLVER: char = '\u{E72B}';
+}
+
+/// Extra: cómo va cada opción en la página principal. En las otras páginas (y en Linux) todo es
+/// una lista, una fila debajo de otra.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Forma {
+    #[default]
+    Lista,
+    /// Mosaico grande de arriba (clip, captura, grabar, directo), todos en una línea.
+    Mosaico,
+    /// A todo lo ancho, con su barra deslizante (el volumen).
+    Barra,
+    /// Botón con su valor, de dos en dos.
+    Chip,
+    /// A todo lo ancho, con un botón por nivel (la nitidez).
+    Niveles,
+    /// Abajo del todo, en una línea: «Más ajustes» (ancho) y «Salir».
+    Abajo,
 }
 
 /// Una fila del menú.
@@ -152,25 +189,56 @@ pub struct Fila {
     pub tecla: &'static str,
     /// Extra: la fila es una barra deslizante con este valor (0–100): el volumen.
     pub barra: Option<u32>,
+    /// Extra: dónde y cómo va (ver [`Forma`]).
+    pub forma: Forma,
+    /// Extra: nombres de sus niveles (la nitidez), del más bajo al más alto, y el elegido.
+    pub niveles: Vec<&'static str>,
+    pub nivel: usize,
 }
 
-pub fn filas(d: &Datos) -> Vec<Fila> {
-    let si_no = |v: bool| {
-        if v {
-            t!("capture.menu.si")
-        } else {
-            t!("capture.menu.no")
-        }
-        .to_owned()
-    };
-    let fila = |accion, icono, texto, valor: String, tecla| Fila {
+fn si_no(v: bool) -> String {
+    if v {
+        t!("capture.menu.si")
+    } else {
+        t!("capture.menu.no")
+    }
+    .to_owned()
+}
+
+fn fila(
+    accion: Accion,
+    icono: char,
+    texto: &'static str,
+    valor: String,
+    tecla: &'static str,
+    forma: Forma,
+) -> Fila {
+    Fila {
         accion,
         icono,
         texto,
         valor,
         tecla,
         barra: None,
-    };
+        forma,
+        niveles: Vec::new(),
+        nivel: 0,
+    }
+}
+
+/// Extra: nombres de los niveles de nitidez (los mismos de F5), del más bajo al más alto.
+pub fn niveles_nitidez() -> [&'static str; 4] {
+    [
+        t!("capture.nitidez.apagada"),
+        t!("capture.nitidez.suave"),
+        t!("capture.nitidez.media"),
+        t!("capture.nitidez.fuerte"),
+    ]
+}
+
+/// Página principal, en cuadrícula (ver [`Forma`]). Lo que se usa poco (carpeta, colores,
+/// control, ayuda) va en [`filas_mas`].
+pub fn filas(d: &Datos) -> Vec<Fila> {
     let mut v = vec![
         fila(
             Accion::Clip,
@@ -183,6 +251,7 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             }
             .to_owned(),
             "F9",
+            Forma::Mosaico,
         ),
         fila(
             Accion::Captura,
@@ -190,6 +259,7 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             t!("capture.menu.captura"),
             String::new(),
             "F12",
+            Forma::Mosaico,
         ),
         fila(
             Accion::Grabar,
@@ -201,6 +271,7 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
                 None => "…".to_owned(),
             },
             "",
+            Forma::Mosaico,
         ),
         fila(
             Accion::Directo,
@@ -213,13 +284,68 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
                 (false, None) => t!("capture.menu.no").to_owned(),
             },
             "",
+            Forma::Mosaico,
+        ),
+        // Extra: el volumen es una barra deslizante; silenciado queda solo el texto (un clic en
+        // la fila vuelve a activar el sonido y aparece la barra).
+        Fila {
+            barra: (!d.silencio).then_some(d.volumen.min(100)),
+            ..fila(
+                Accion::Sonido,
+                if d.silencio {
+                    icono::SILENCIO
+                } else {
+                    icono::VOLUMEN
+                },
+                t!("capture.menu.volumen"),
+                if d.silencio {
+                    t!("capture.menu.silenciado").to_owned()
+                } else {
+                    t!("capture.menu.volumen_valor", n = d.volumen)
+                },
+                "← →",
+                Forma::Barra,
+            )
+        },
+        fila(
+            Accion::Fluidez,
+            icono::FLUIDEZ,
+            t!("capture.menu.fluidez"),
+            d.fluidez.clone(),
+            "F6",
+            Forma::Chip,
         ),
         fila(
-            Accion::Grabaciones,
-            icono::CARPETA,
-            t!("capture.menu.grabaciones"),
-            d.carpeta.clone(),
+            Accion::Afmf,
+            icono::AFMF,
+            t!("capture.menu.afmf"),
+            d.afmf.clone().unwrap_or_default(),
             "",
+            Forma::Chip,
+        ),
+        fila(
+            Accion::Fsr,
+            icono::FSR,
+            t!("capture.menu.fsr"),
+            d.fsr.clone(),
+            "F7",
+            Forma::Chip,
+        ),
+        fila(
+            Accion::RtxVsr,
+            icono::RTX_VSR,
+            t!("capture.menu.rtx_vsr"),
+            d.rtx_vsr.clone(),
+            "F7",
+            Forma::Chip,
+        ),
+        fila(
+            Accion::RtxHdr,
+            icono::RTX_HDR,
+            t!("capture.menu.rtx_hdr"),
+            d.rtx_hdr.clone(),
+            "F8",
+            Forma::Chip,
         ),
         fila(
             Accion::Streamer,
@@ -227,6 +353,99 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             t!("capture.menu.streamer"),
             si_no(d.streamer),
             "",
+            Forma::Chip,
+        ),
+        fila(
+            Accion::PantallaCompleta,
+            icono::PANTALLA_COMPLETA,
+            t!("capture.menu.completa"),
+            si_no(d.completa),
+            "F11",
+            Forma::Chip,
+        ),
+        fila(
+            Accion::Estadisticas,
+            icono::ESTADISTICAS,
+            t!("capture.menu.estadisticas"),
+            si_no(d.estadisticas),
+            "F4",
+            Forma::Chip,
+        ),
+        fila(
+            Accion::Limpio,
+            icono::LIMPIO,
+            t!("capture.menu.limpio"),
+            String::new(),
+            "F3",
+            Forma::Chip,
+        ),
+        Fila {
+            niveles: niveles_nitidez().to_vec(),
+            nivel: usize::from(d.nitidez_nivel).min(niveles_nitidez().len() - 1),
+            ..fila(
+                Accion::Nitidez,
+                icono::NITIDEZ,
+                t!("capture.menu.nitidez"),
+                d.nitidez.clone(),
+                "F5 · ← →",
+                Forma::Niveles,
+            )
+        },
+        fila(
+            Accion::Mas,
+            icono::MAS,
+            t!("capture.menu.mas"),
+            "›".to_owned(),
+            "",
+            Forma::Abajo,
+        ),
+        fila(
+            Accion::Salir,
+            icono::SALIR,
+            t!("capture.menu.salir"),
+            String::new(),
+            "Ctrl+Q",
+            Forma::Abajo,
+        ),
+    ];
+    // Extra: solo lo que sirve con la GPU en uso: con una NVIDIA, RTX Video y no la fluidez AMD
+    // (F6 sigue respondiendo y avisa); con otras, la fluidez, AFMF (con el driver de AMD) y
+    // AMD FSR 4, con F7.
+    v.retain(|f| match f.accion {
+        Accion::Fluidez | Accion::Fsr => !d.nvidia,
+        Accion::Afmf => !d.nvidia && d.afmf.is_some(),
+        Accion::RtxVsr | Accion::RtxHdr => d.nvidia,
+        _ => true,
+    });
+    v
+}
+
+/// Extra: «Más ajustes»: lo que se usa poco, en lista. La primera fila vuelve al menú.
+pub fn filas_mas(d: &Datos) -> Vec<Fila> {
+    let mut v = vec![
+        fila(
+            Accion::Volver,
+            icono::VOLVER,
+            t!("welcome.back"),
+            String::new(),
+            "",
+            Forma::Lista,
+        ),
+        fila(
+            Accion::Grabaciones,
+            icono::CARPETA,
+            t!("capture.menu.grabaciones"),
+            d.carpeta.clone(),
+            "",
+            Forma::Lista,
+        ),
+        fila(
+            Accion::Colores,
+            icono::COLORES,
+            t!("capture.menu.colores"),
+            d.colores.clone(),
+            "F2",
+            Forma::Lista,
         ),
         fila(
             Accion::Mando,
@@ -241,111 +460,19 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             }
             .to_owned(),
             "",
+            Forma::Lista,
         ),
         fila(
-            Accion::Colores,
-            icono::COLORES,
-            t!("capture.menu.colores"),
-            d.colores.clone(),
-            "F2",
-        ),
-        fila(
-            Accion::Nitidez,
-            icono::NITIDEZ,
-            t!("capture.menu.nitidez"),
-            d.nitidez.clone(),
-            "F5 · ← →",
-        ),
-        fila(
-            Accion::Fluidez,
-            icono::FLUIDEZ,
-            t!("capture.menu.fluidez"),
-            d.fluidez.clone(),
-            "F6",
-        ),
-        fila(
-            Accion::Afmf,
-            icono::AFMF,
-            t!("capture.menu.afmf"),
-            d.afmf.clone().unwrap_or_default(),
-            "",
-        ),
-        fila(
-            Accion::Fsr,
-            icono::FSR,
-            t!("capture.menu.fsr"),
-            d.fsr.clone(),
-            "F7",
-        ),
-        fila(
-            Accion::RtxVsr,
-            icono::RTX_VSR,
-            t!("capture.menu.rtx_vsr"),
-            d.rtx_vsr.clone(),
-            "F7",
-        ),
-        fila(
-            Accion::RtxHdr,
-            icono::RTX_HDR,
-            t!("capture.menu.rtx_hdr"),
-            d.rtx_hdr.clone(),
-            "F8",
-        ),
-        fila(
-            Accion::Sonido,
-            if d.silencio {
-                icono::SILENCIO
-            } else {
-                icono::VOLUMEN
-            },
-            t!("capture.menu.volumen"),
-            if d.silencio {
-                t!("capture.menu.silenciado").to_owned()
-            } else {
-                t!("capture.menu.volumen_valor", n = d.volumen)
-            },
-            "← →",
-        ),
-        fila(
-            Accion::Estadisticas,
-            icono::ESTADISTICAS,
-            t!("capture.menu.estadisticas"),
-            si_no(d.estadisticas),
-            "F4",
-        ),
-        fila(
-            Accion::PantallaCompleta,
-            icono::PANTALLA_COMPLETA,
-            t!("capture.menu.completa"),
-            si_no(d.completa),
-            "F11",
-        ),
-        fila(
-            Accion::Salir,
-            icono::SALIR,
-            t!("capture.menu.salir"),
+            Accion::Ayuda,
+            icono::AYUDA,
+            t!("capture.menu.ayuda"),
             String::new(),
-            "Ctrl+Q",
+            "F1",
+            Forma::Lista,
         ),
     ];
-    // Extra: el volumen es una barra deslizante; silenciado queda solo el texto (un clic en la
-    // fila vuelve a activar el sonido y aparece la barra).
-    for f in &mut v {
-        if f.accion == Accion::Sonido && !d.silencio {
-            f.barra = Some(d.volumen.min(100));
-        }
-    }
-    // Extra: solo lo que sirve con la GPU en uso (y así el menú cabe en 1080p): con una NVIDIA,
-    // RTX Video y no la fluidez AMD (F6 sigue respondiendo y avisa); con otras, como antes (y
-    // AMD FSR 4, con F7).
-    v.retain(|f| match f.accion {
-        Accion::Fluidez | Accion::Fsr => !d.nvidia,
-        Accion::Afmf => !d.nvidia && d.afmf.is_some(),
-        Accion::RtxVsr | Accion::RtxHdr => d.nvidia,
-        // Extra: el control de la PC va por Remote Play: con otra consola no sirve.
-        Accion::Mando => d.remote_play,
-        _ => true,
-    });
+    // Extra: el control de la PC va por Remote Play: con otra consola no sirve.
+    v.retain(|f| f.accion != Accion::Mando || d.remote_play);
     v
 }
 
@@ -356,6 +483,8 @@ pub enum Pagina {
     Principal,
     /// F9: cuántos segundos guardar.
     Clip,
+    /// Extra: «Más ajustes» (ver [`filas_mas`]).
+    Mas,
 }
 
 fn texto_duracion(s: u32) -> &'static str {
@@ -373,13 +502,15 @@ fn texto_duracion(s: u32) -> &'static str {
 pub fn filas_clip() -> Vec<Fila> {
     DURACIONES
         .iter()
-        .map(|&s| Fila {
-            accion: Accion::ClipDe(s),
-            icono: icono::DURACION,
-            texto: texto_duracion(s),
-            valor: String::new(),
-            tecla: "",
-            barra: None,
+        .map(|&s| {
+            fila(
+                Accion::ClipDe(s),
+                icono::DURACION,
+                texto_duracion(s),
+                String::new(),
+                "",
+                Forma::Lista,
+            )
         })
         .collect()
 }
@@ -388,6 +519,7 @@ pub fn filas_de(p: Pagina, d: &Datos) -> Vec<Fila> {
     match p {
         Pagina::Principal => filas(d),
         Pagina::Clip => filas_clip(),
+        Pagina::Mas => filas_mas(d),
     }
 }
 
@@ -395,12 +527,13 @@ pub fn titulo(p: Pagina) -> &'static str {
     match p {
         Pagina::Principal => t!("capture.menu.titulo"),
         Pagina::Clip => t!("capture.menu.titulo_clip"),
+        Pagina::Mas => t!("capture.menu.mas"),
     }
 }
 
 pub fn pie(p: Pagina) -> &'static str {
     match p {
-        Pagina::Principal => t!("capture.menu.pie"),
+        Pagina::Principal | Pagina::Mas => t!("capture.menu.pie"),
         Pagina::Clip => t!("capture.menu.pie_clip"),
     }
 }
@@ -416,7 +549,7 @@ pub enum TeclaMenu {
     Alternar,
     Arriba,
     Abajo,
-    /// ← y → solo hacen algo en las filas de volumen y nitidez.
+    /// ← y → ajustan el volumen y la nitidez; en lo demás, van al de al lado.
     Izquierda,
     Derecha,
     Aceptar,
@@ -430,9 +563,9 @@ pub struct Menu {
     pub pagina: Pagina,
     /// Duración elegida la última vez (la página del clip abre en ella).
     pub clip: u32,
-    /// Fila del menú principal mientras se está en la página del clip.
+    /// Fila del menú principal mientras se está en otra página.
     sel_principal: usize,
-    /// La página del clip se abrió desde el menú principal (B vuelve a él).
+    /// La página del clip se abrió desde el menú (B vuelve a él).
     desde_principal: bool,
 }
 
@@ -452,13 +585,29 @@ impl Default for Menu {
 impl Menu {
     /// F9: la página del clip, en la última duración elegida.
     pub fn abrir_clip(&mut self) {
-        if self.pagina != Pagina::Clip {
-            self.desde_principal = self.abierto;
-            self.sel_principal = self.sel;
+        match self.pagina {
+            Pagina::Principal => {
+                self.desde_principal = self.abierto;
+                self.sel_principal = self.sel;
+            }
+            // Extra: desde «Más ajustes», B vuelve al menú principal.
+            Pagina::Mas => self.desde_principal = true,
+            Pagina::Clip => {}
         }
         self.abierto = true;
         self.pagina = Pagina::Clip;
         self.sel = fila_de_duracion(self.clip);
+    }
+
+    /// Extra: la página «Más ajustes», en su primera opción (la fila 0 vuelve al menú).
+    pub fn abrir_mas(&mut self) {
+        if self.pagina == Pagina::Principal {
+            self.sel_principal = self.sel;
+        }
+        self.abierto = true;
+        self.pagina = Pagina::Mas;
+        self.desde_principal = true;
+        self.sel = 1;
     }
 
     /// Duración elegida en la página del clip (F9 otra vez = guardar esa).
@@ -473,7 +622,7 @@ impl Menu {
     pub fn clip_guardado(&mut self, s: u32) {
         self.clip = s;
         if self.desde_principal {
-            self.volver();
+            self.al_principal();
         } else {
             self.cerrar();
         }
@@ -481,45 +630,148 @@ impl Menu {
 
     pub fn cerrar(&mut self) {
         self.abierto = false;
-        self.volver();
+        self.al_principal();
     }
 
-    /// De la página del clip al menú principal (sin cerrarlo).
-    fn volver(&mut self) {
-        if self.pagina == Pagina::Clip {
+    /// De otra página al menú principal (sin cerrarlo), en la opción donde estaba.
+    pub fn al_principal(&mut self) {
+        if self.pagina != Pagina::Principal {
             self.pagina = Pagina::Principal;
             self.sel = self.sel_principal;
             self.desde_principal = false;
         }
     }
 
-    /// Aplica una tecla; devuelve la acción elegida (con `Aceptar`).
+    /// Aplica una tecla; devuelve la acción elegida (con `Aceptar`, o ← → en el volumen y la
+    /// nitidez).
     pub fn tecla(&mut self, t: TeclaMenu, filas: &[Fila]) -> Option<Accion> {
-        let n = filas.len().max(1);
         match t {
             TeclaMenu::Alternar if self.abierto => self.cerrar(),
             TeclaMenu::Alternar => self.abierto = true,
             _ if !self.abierto => {}
-            TeclaMenu::Arriba => self.sel = (self.sel + n - 1) % n,
-            TeclaMenu::Abajo => self.sel = (self.sel + 1) % n,
-            TeclaMenu::Cerrar if self.pagina == Pagina::Clip && self.desde_principal => {
-                self.volver()
+            TeclaMenu::Arriba => self.mover_en_vertical(filas, false),
+            TeclaMenu::Abajo => self.mover_en_vertical(filas, true),
+            TeclaMenu::Cerrar
+                if self.pagina == Pagina::Mas
+                    || (self.pagina == Pagina::Clip && self.desde_principal) =>
+            {
+                self.al_principal()
             }
             TeclaMenu::Cerrar => self.cerrar(),
             TeclaMenu::Aceptar => return filas.get(self.sel).map(|f| f.accion),
             TeclaMenu::Izquierda | TeclaMenu::Derecha => {
                 let mas = t == TeclaMenu::Derecha;
-                return match filas.get(self.sel).map(|f| f.accion) {
-                    Some(Accion::Sonido) if mas => Some(Accion::VolumenMas),
-                    Some(Accion::Sonido) => Some(Accion::VolumenMenos),
-                    Some(Accion::Nitidez) if mas => Some(Accion::NitidezMas),
-                    Some(Accion::Nitidez) => Some(Accion::NitidezMenos),
-                    _ => None,
-                };
+                match filas.get(self.sel).map(|f| f.accion) {
+                    Some(Accion::Sonido) if mas => return Some(Accion::VolumenMas),
+                    Some(Accion::Sonido) => return Some(Accion::VolumenMenos),
+                    Some(Accion::Nitidez) if mas => return Some(Accion::NitidezMas),
+                    Some(Accion::Nitidez) => return Some(Accion::NitidezMenos),
+                    _ => self.mover_al_lado(filas, mas),
+                }
             }
         }
         None
     }
+
+    /// Extra: a la línea de arriba o de abajo (dando la vuelta), a la opción que más se le
+    /// superpone en horizontal (si empatan, la de la izquierda; así se vuelve a donde se
+    /// estaba); si ninguna, a la más cercana.
+    fn mover_en_vertical(&mut self, filas: &[Fila], abajo: bool) {
+        let lineas = lineas(filas);
+        let n = lineas.len();
+        if n == 0 {
+            return;
+        }
+        let (l, c) = posicion(&lineas, self.sel);
+        let (a0, a1) = tramos(filas, &lineas[l])[c];
+        let destino = if abajo { (l + 1) % n } else { (l + n - 1) % n };
+        // Sin superponerse, cuenta la cercanía; si se superponen, solo cuánto (así, en un
+        // empate, gana la primera: la de la izquierda).
+        let puntaje = |(b0, b1): (f32, f32)| {
+            let encima = (a1.min(b1) - a0.max(b0)).max(0.0);
+            let lejos = ((a0 + a1) / 2.0 - (b0 + b1) / 2.0).abs();
+            (encima, if encima > 0.0 { 0.0 } else { -lejos })
+        };
+        let mut mejor = 0;
+        let mut mejor_p = (f32::MIN, f32::MIN);
+        for (k, tr) in tramos(filas, &lineas[destino]).into_iter().enumerate() {
+            let p = puntaje(tr);
+            if p.0 > mejor_p.0 + 1e-4 || ((p.0 - mejor_p.0).abs() <= 1e-4 && p.1 > mejor_p.1 + 1e-4)
+            {
+                mejor = k;
+                mejor_p = p;
+            }
+        }
+        self.sel = lineas[destino][mejor];
+    }
+
+    /// Extra: a la opción de al lado en la misma línea (sin dar la vuelta).
+    fn mover_al_lado(&mut self, filas: &[Fila], derecha: bool) {
+        let lineas = lineas(filas);
+        if lineas.is_empty() {
+            return;
+        }
+        let (l, c) = posicion(&lineas, self.sel);
+        let otra = if derecha { c.checked_add(1) } else { c.checked_sub(1) };
+        if let Some(&i) = otra.and_then(|c| lineas[l].get(c)) {
+            self.sel = i;
+        }
+    }
+}
+
+/// Extra: las líneas de la cuadrícula, con los índices de las opciones que van una al lado de
+/// otra: los mosaicos juntos, los chips de dos en dos y «Más ajustes» con «Salir». En una
+/// lista, cada fila es una línea.
+pub fn lineas(filas: &[Fila]) -> Vec<Vec<usize>> {
+    let mut v: Vec<Vec<usize>> = Vec::new();
+    let mut previa = None;
+    for (i, f) in filas.iter().enumerate() {
+        let junta = match (previa, f.forma) {
+            (Some(Forma::Mosaico), Forma::Mosaico) | (Some(Forma::Abajo), Forma::Abajo) => true,
+            (Some(Forma::Chip), Forma::Chip) => v.last().is_some_and(|l| l.len() < 2),
+            _ => false,
+        };
+        match v.last_mut() {
+            Some(l) if junta => l.push(i),
+            _ => v.push(vec![i]),
+        }
+        previa = Some(f.forma);
+    }
+    v
+}
+
+/// Extra: línea y columna de la opción `sel` (la primera si ya no está).
+fn posicion(lineas: &[Vec<usize>], sel: usize) -> (usize, usize) {
+    lineas
+        .iter()
+        .enumerate()
+        .find_map(|(l, ln)| ln.iter().position(|&i| i == sel).map(|c| (l, c)))
+        .unwrap_or((0, 0))
+}
+
+/// Extra: anchos de las opciones de una línea de `k` con forma `forma`, en un ancho `interior`
+/// (los mismos para dibujar y para moverse con las flechas).
+fn anchos_linea(forma: Forma, k: usize, interior: f32) -> Vec<f32> {
+    if forma == Forma::Abajo && k == 2 {
+        return vec![interior - HUECO_C - ANCHO_SALIR, ANCHO_SALIR];
+    }
+    let k = k.max(1);
+    vec![(interior - HUECO_C * (k - 1) as f32) / k as f32; k]
+}
+
+/// Extra: de dónde a dónde va cada opción de la línea, de 0 (izquierda) a 1 (derecha).
+fn tramos(filas: &[Fila], linea: &[usize]) -> Vec<(f32, f32)> {
+    let forma = linea.first().map_or(Forma::Lista, |&i| filas[i].forma);
+    let interior = ANCHO_C - 2.0 * RELLENO_C;
+    let mut x = 0.0;
+    anchos_linea(forma, linea.len(), interior)
+        .into_iter()
+        .map(|w| {
+            let t = (x / interior, (x + w) / interior);
+            x += w + HUECO_C;
+            t
+        })
+        .collect()
 }
 
 /// Rectángulo en píxeles de referencia (pantalla de 1920×1080).
@@ -545,6 +797,37 @@ const ALTO_FILA: f32 = 58.0;
 const ALTO_TITULO: f32 = 76.0;
 const ALTO_PIE: f32 = 56.0;
 const MARGEN: f32 = 56.0;
+/// Extra: ancho del panel en cuadrícula (página principal), su relleno a los lados y el hueco
+/// entre opciones de una misma línea.
+const ANCHO_C: f32 = 800.0;
+const RELLENO_C: f32 = 24.0;
+const HUECO_C: f32 = 10.0;
+/// Extra: hueco entre secciones (mosaicos, volumen, chips…) y entre líneas de chips.
+const ENTRE_SECCIONES: f32 = 14.0;
+const ENTRE_CHIPS: f32 = 8.0;
+/// Extra: ancho del botón «Salir» (al lado de «Más ajustes»).
+const ANCHO_SALIR: f32 = 270.0;
+/// Extra: dónde empiezan los botones de los niveles dentro de su fila (antes va el nombre).
+const NIVELES_X: f32 = 300.0;
+
+/// Extra: alto de una línea de opciones con esta forma.
+fn alto_forma(f: Forma) -> f32 {
+    match f {
+        Forma::Lista => ALTO_FILA,
+        Forma::Mosaico => 156.0,
+        Forma::Barra | Forma::Niveles => 60.0,
+        Forma::Chip | Forma::Abajo => 56.0,
+    }
+}
+
+/// Extra: hueco entre dos líneas seguidas.
+fn hueco_entre(a: Forma, b: Forma) -> f32 {
+    match (a, b) {
+        (Forma::Lista, Forma::Lista) => 0.0,
+        (Forma::Chip, Forma::Chip) => ENTRE_CHIPS,
+        _ => ENTRE_SECCIONES,
+    }
+}
 
 /// Escala de la pantalla real respecto a la de referencia.
 pub fn escala(ancho: f32, alto: f32) -> f32 {
@@ -564,73 +847,130 @@ pub struct Disposicion {
 /// Lado del botón ✕ del menú.
 const LADO_CERRAR: f32 = 44.0;
 
-/// Geometría del menú para un área de `ancho`×`alto` en unidades de referencia.
-pub fn disponer(ancho: f32, alto: f32, n: usize) -> Disposicion {
-    let h = ALTO_TITULO + ALTO_FILA * n as f32 + ALTO_PIE + 16.0;
-    let x = MARGEN.min((ancho - ANCHO_PANEL).max(0.0) / 2.0);
+/// Geometría del menú para un área de `ancho`×`alto` en unidades de referencia: en lista (como
+/// siempre) o, si alguna opción tiene otra [`Forma`], en cuadrícula.
+pub fn disponer(ancho: f32, alto: f32, filas: &[Fila]) -> Disposicion {
+    let rejilla = filas.iter().any(|f| f.forma != Forma::Lista);
+    let (ancho_panel, a_los_lados) = if rejilla {
+        (ANCHO_C, RELLENO_C)
+    } else {
+        (ANCHO_PANEL, 12.0)
+    };
+    let interior = ancho_panel - 2.0 * a_los_lados;
+    let lineas = lineas(filas);
+    let forma_de = |l: &Vec<usize>| filas[l[0]].forma;
+    let mut cuerpo = 0.0;
+    for (k, l) in lineas.iter().enumerate() {
+        if k > 0 {
+            cuerpo += hueco_entre(forma_de(&lineas[k - 1]), forma_de(l));
+        }
+        cuerpo += alto_forma(forma_de(l));
+    }
+    let h = ALTO_TITULO + cuerpo + ALTO_PIE + 16.0;
+    let x = MARGEN.min((ancho - ancho_panel).max(0.0) / 2.0);
     // Centrado, con 8 de margen arriba si sobra sitio; si no, el margen se achica para que el
     // panel no se salga por abajo.
     let y = ((alto - h) / 2.0).max(8.0f32.min(alto - h)).max(0.0);
     let panel = Rect {
         x,
         y,
-        w: ANCHO_PANEL,
+        w: ancho_panel,
         h,
     };
     // El título deja sitio al botón ✕ (el texto «privado» va alineado a su derecha).
     let titulo = Rect {
         x: x + 28.0,
         y,
-        w: ANCHO_PANEL - 56.0 - LADO_CERRAR - 8.0,
+        w: ancho_panel - 56.0 - LADO_CERRAR - 8.0,
         h: ALTO_TITULO,
     };
     let cerrar = Rect {
-        x: x + ANCHO_PANEL - 16.0 - LADO_CERRAR,
+        x: x + ancho_panel - 16.0 - LADO_CERRAR,
         y: y + (ALTO_TITULO - LADO_CERRAR) / 2.0,
         w: LADO_CERRAR,
         h: LADO_CERRAR,
     };
-    let filas = (0..n)
-        .map(|i| Rect {
-            x: x + 12.0,
-            y: y + ALTO_TITULO + ALTO_FILA * i as f32,
-            w: ANCHO_PANEL - 24.0,
-            h: ALTO_FILA - 4.0,
-        })
-        .collect();
+    let mut rects = vec![Rect::default(); filas.len()];
+    let mut arriba = y + ALTO_TITULO;
+    for (k, l) in lineas.iter().enumerate() {
+        let forma = forma_de(l);
+        if k > 0 {
+            arriba += hueco_entre(forma_de(&lineas[k - 1]), forma);
+        }
+        // En la lista, cada fila deja 4 de aire debajo (como siempre).
+        let alto_rect = if forma == Forma::Lista {
+            ALTO_FILA - 4.0
+        } else {
+            alto_forma(forma)
+        };
+        let mut izquierda = x + a_los_lados;
+        for (&i, w) in l.iter().zip(anchos_linea(forma, l.len(), interior)) {
+            rects[i] = Rect {
+                x: izquierda,
+                y: arriba,
+                w,
+                h: alto_rect,
+            };
+            izquierda += w + HUECO_C;
+        }
+        arriba += alto_forma(forma);
+    }
     let pie = Rect {
         x: x + 28.0,
-        y: y + ALTO_TITULO + ALTO_FILA * n as f32 + 8.0,
-        w: ANCHO_PANEL - 56.0,
+        y: arriba + 8.0,
+        w: ancho_panel - 56.0,
         h: ALTO_PIE,
     };
     Disposicion {
         panel,
         titulo,
         cerrar,
-        filas,
+        filas: rects,
         pie,
     }
+}
+
+/// Extra: los botones de los niveles (la nitidez) dentro de su fila `r`.
+pub fn segmentos(r: Rect, n: usize) -> Vec<Rect> {
+    if n == 0 {
+        return Vec::new();
+    }
+    let x = r.x + NIVELES_X;
+    let w_total = (r.w - NIVELES_X - 10.0).max(40.0);
+    let w = (w_total - 6.0 * (n - 1) as f32) / n as f32;
+    (0..n)
+        .map(|k| Rect {
+            x: x + k as f32 * (w + 6.0),
+            y: r.y + 10.0,
+            w,
+            h: r.h - 20.0,
+        })
+        .collect()
 }
 
 /// Qué hay bajo el ratón en el menú abierto (coordenadas de la ventana en píxeles reales).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BajoRaton {
     Fila(usize),
+    /// Extra: en el botón de un nivel (fila, nivel).
+    Nivel(usize, u8),
     Cerrar,
     /// Dentro del panel, pero en el título, el pie o un hueco.
     Panel,
     Fuera,
 }
 
-pub fn bajo_raton(ancho: f32, alto: f32, n: usize, x: f32, y: f32) -> BajoRaton {
+pub fn bajo_raton(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> BajoRaton {
     let e = escala(ancho, alto);
-    let d = disponer(ancho / e, alto / e, n);
+    let d = disponer(ancho / e, alto / e, filas);
     let (x, y) = (x / e, y / e);
     if d.cerrar.contiene(x, y) {
         BajoRaton::Cerrar
     } else if let Some(i) = d.filas.iter().position(|r| r.contiene(x, y)) {
-        BajoRaton::Fila(i)
+        segmentos(d.filas[i], filas[i].niveles.len())
+            .iter()
+            .position(|s| s.contiene(x, y))
+            .map_or(BajoRaton::Fila(i), |k| BajoRaton::Nivel(i, k as u8))
     } else if d.panel.contiene(x, y) {
         BajoRaton::Panel
     } else {
@@ -638,10 +978,10 @@ pub fn bajo_raton(ancho: f32, alto: f32, n: usize, x: f32, y: f32) -> BajoRaton 
     }
 }
 
-/// Fila bajo el ratón (coordenadas de la ventana en píxeles reales).
-pub fn fila_en(ancho: f32, alto: f32, n: usize, x: f32, y: f32) -> Option<usize> {
-    match bajo_raton(ancho, alto, n, x, y) {
-        BajoRaton::Fila(i) => Some(i),
+/// Opción bajo el ratón (coordenadas de la ventana en píxeles reales).
+pub fn fila_en(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> Option<usize> {
+    match bajo_raton(ancho, alto, filas, x, y) {
+        BajoRaton::Fila(i) | BajoRaton::Nivel(i, _) => Some(i),
         _ => None,
     }
 }
@@ -671,7 +1011,7 @@ pub fn valor_en_barra(b: Rect, x: f32) -> u32 {
 /// píxeles reales). Se acierta un poco por fuera de lo dibujado, para que sea fácil.
 pub fn barra_en(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> Option<(usize, u32)> {
     let e = escala(ancho, alto);
-    let d = disponer(ancho / e, alto / e, filas.len());
+    let d = disponer(ancho / e, alto / e, filas);
     let (x, y) = (x / e, y / e);
     filas
         .iter()
@@ -690,9 +1030,9 @@ pub fn barra_en(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> Option
 
 /// Extra: valor de la barra de la fila `i` con el ratón en `x` (píxeles reales) mientras se
 /// arrastra, aunque se haya salido de la barra.
-pub fn arrastrar_barra(ancho: f32, alto: f32, n: usize, i: usize, x: f32) -> Option<u32> {
+pub fn arrastrar_barra(ancho: f32, alto: f32, filas: &[Fila], i: usize, x: f32) -> Option<u32> {
     let e = escala(ancho, alto);
-    let d = disponer(ancho / e, alto / e, n);
+    let d = disponer(ancho / e, alto / e, filas);
     d.filas.get(i).map(|r| valor_en_barra(barra(*r), x / e))
 }
 
@@ -751,6 +1091,7 @@ mod tests {
             remote_play: true,
             colores: "BT.709 limitado".into(),
             nitidez: "Media".into(),
+            nitidez_nivel: 2,
             fluidez: "Apagada".into(),
             afmf: None,
             rtx_vsr: "Apagada".into(),
@@ -770,11 +1111,11 @@ mod tests {
         let mut d = datos();
         d.nvidia = false;
         d.afmf = Some("Como en Adrenalin".into());
-        let n = filas(&d).len();
-        let p = disponer(1920.0, ALTO_REF, n).panel;
-        assert!(p.y >= 0.0 && p.y + p.h <= ALTO_REF, "{n} filas: {p:?}");
+        let f = filas(&d);
+        let p = disponer(1920.0, ALTO_REF, &f).panel;
+        assert!(p.y >= 0.0 && p.y + p.h <= ALTO_REF, "{} opciones: {p:?}", f.len());
         // Con sitio de sobra, sigue centrado.
-        let p = disponer(1920.0, ALTO_REF, 5).panel;
+        let p = disponer(1920.0, ALTO_REF, &filas_clip()).panel;
         assert!((p.y - (ALTO_REF - p.h) / 2.0).abs() < 0.01);
     }
 
@@ -794,24 +1135,56 @@ mod tests {
         assert!(!cierra_al_elegir(Accion::Afmf));
     }
 
+    /// Extra: en la cuadrícula, ↑ ↓ cambian de línea (a la opción más cercana) y ← → van a la de
+    /// al lado, salvo en el volumen y la nitidez, que los ajustan.
     #[test]
     fn navega_y_elige() {
         let f = filas(&datos());
+        let accion = |m: &Menu| f[m.sel].accion;
         let mut m = Menu::default();
         assert_eq!(m.tecla(TeclaMenu::Abajo, &f), None);
         assert_eq!(m.sel, 0, "cerrado no se mueve");
         m.tecla(TeclaMenu::Alternar, &f);
         assert!(m.abierto);
+        assert_eq!(accion(&m), Accion::Clip);
         m.tecla(TeclaMenu::Arriba, &f);
-        assert_eq!(f[m.sel].accion, Accion::Salir, "da la vuelta");
+        assert_eq!(accion(&m), Accion::Mas, "da la vuelta, a la de abajo a la izquierda");
         m.tecla(TeclaMenu::Abajo, &f);
-        m.tecla(TeclaMenu::Abajo, &f);
+        assert_eq!(accion(&m), Accion::Clip);
+        assert_eq!(m.tecla(TeclaMenu::Derecha, &f), None, "solo se mueve");
+        assert_eq!(accion(&m), Accion::Captura);
         assert_eq!(m.tecla(TeclaMenu::Aceptar, &f), Some(Accion::Captura));
+        m.tecla(TeclaMenu::Derecha, &f);
+        m.tecla(TeclaMenu::Derecha, &f);
+        m.tecla(TeclaMenu::Derecha, &f);
+        assert_eq!(accion(&m), Accion::Directo, "sin dar la vuelta");
+        m.tecla(TeclaMenu::Izquierda, &f);
+        assert_eq!(accion(&m), Accion::Grabar);
+        // Abajo: el volumen (a todo lo ancho); ← → lo ajustan y no se mueven.
+        m.tecla(TeclaMenu::Abajo, &f);
+        assert_eq!(accion(&m), Accion::Sonido);
+        assert_eq!(m.tecla(TeclaMenu::Derecha, &f), Some(Accion::VolumenMas));
         assert_eq!(
-            m.tecla(TeclaMenu::Derecha, &f),
-            None,
-            "← → solo en volumen y nitidez"
+            m.tecla(TeclaMenu::Izquierda, &f),
+            Some(Accion::VolumenMenos)
         );
+        assert_eq!(accion(&m), Accion::Sonido);
+        assert_eq!(
+            m.tecla(TeclaMenu::Aceptar, &f),
+            Some(Accion::Sonido),
+            "A silencia"
+        );
+        // Desde el volumen (a lo ancho) se va a la primera de la línea.
+        m.tecla(TeclaMenu::Arriba, &f);
+        assert_eq!(accion(&m), Accion::Clip);
+        m.tecla(TeclaMenu::Abajo, &f);
+        m.tecla(TeclaMenu::Abajo, &f);
+        assert_eq!(accion(&m), Accion::RtxVsr, "NVIDIA: los chips de RTX Video");
+        m.tecla(TeclaMenu::Derecha, &f);
+        assert_eq!(accion(&m), Accion::RtxHdr);
+        m.tecla(TeclaMenu::Abajo, &f);
+        assert_eq!(accion(&m), Accion::PantallaCompleta, "la de abajo a la derecha");
+        // La nitidez: ← → cambian de nivel.
         m.sel = f.iter().position(|x| x.accion == Accion::Nitidez).unwrap();
         assert_eq!(m.tecla(TeclaMenu::Derecha, &f), Some(Accion::NitidezMas));
         assert_eq!(
@@ -819,20 +1192,139 @@ mod tests {
             Some(Accion::NitidezMenos)
         );
         assert_eq!(m.tecla(TeclaMenu::Aceptar, &f), Some(Accion::Nitidez));
-        m.sel = f.iter().position(|x| x.accion == Accion::Sonido).unwrap();
-        assert_eq!(m.tecla(TeclaMenu::Derecha, &f), Some(Accion::VolumenMas));
-        assert_eq!(
-            m.tecla(TeclaMenu::Izquierda, &f),
-            Some(Accion::VolumenMenos)
-        );
-        assert_eq!(
-            m.tecla(TeclaMenu::Aceptar, &f),
-            Some(Accion::Sonido),
-            "A silencia"
-        );
+        // Abajo de la nitidez, «Más ajustes» (el ancho), no «Salir».
+        m.tecla(TeclaMenu::Abajo, &f);
+        assert_eq!(accion(&m), Accion::Mas);
+        m.tecla(TeclaMenu::Derecha, &f);
+        assert_eq!(accion(&m), Accion::Salir);
         m.tecla(TeclaMenu::Cerrar, &f);
         assert!(!m.abierto);
         assert_eq!(m.tecla(TeclaMenu::Aceptar, &f), None);
+    }
+
+    /// Extra: «Más ajustes» abre su página en la primera opción; B o «Volver» regresan a donde
+    /// se estaba, Tab cierra todo.
+    #[test]
+    fn mas_ajustes_y_volver() {
+        let d = datos();
+        let principal = filas(&d);
+        let mut m = Menu::default();
+        m.tecla(TeclaMenu::Alternar, &principal);
+        let i = principal
+            .iter()
+            .position(|f| f.accion == Accion::Mas)
+            .unwrap();
+        m.sel = i;
+        assert_eq!(m.tecla(TeclaMenu::Aceptar, &principal), Some(Accion::Mas));
+        m.abrir_mas();
+        assert_eq!(m.pagina, Pagina::Mas);
+        let mas = filas_de(m.pagina, &d);
+        assert_eq!(mas[0].accion, Accion::Volver);
+        assert_eq!(mas[0].texto, t!("welcome.back"));
+        assert_ne!(mas[0].texto, "welcome.back", "texto traducido, no la clave");
+        assert_eq!(mas[m.sel].accion, Accion::Grabaciones);
+        assert!(mas.iter().all(|f| f.forma == Forma::Lista));
+        assert_eq!(
+            mas.iter().map(|f| f.accion).collect::<Vec<_>>(),
+            [
+                Accion::Volver,
+                Accion::Grabaciones,
+                Accion::Colores,
+                Accion::Mando,
+                Accion::Ayuda
+            ]
+        );
+        // En lista, ↑ ↓ van de una en una.
+        m.tecla(TeclaMenu::Abajo, &mas);
+        assert_eq!(mas[m.sel].accion, Accion::Colores);
+        m.tecla(TeclaMenu::Cerrar, &mas);
+        assert!(m.abierto && m.pagina == Pagina::Principal && m.sel == i);
+        // «Volver» (desde la app) hace lo mismo; Tab cierra del todo.
+        m.abrir_mas();
+        m.al_principal();
+        assert!(m.abierto && m.pagina == Pagina::Principal && m.sel == i);
+        m.abrir_mas();
+        m.tecla(TeclaMenu::Alternar, &mas);
+        assert!(!m.abierto && m.pagina == Pagina::Principal);
+        // F9 desde «Más ajustes»: B vuelve al menú, no lo cierra.
+        m.tecla(TeclaMenu::Alternar, &principal);
+        m.sel = i;
+        m.abrir_mas();
+        m.abrir_clip();
+        m.tecla(TeclaMenu::Cerrar, &filas_clip());
+        assert!(m.abierto && m.pagina == Pagina::Principal && m.sel == i);
+        assert_eq!(titulo(Pagina::Mas), t!("capture.menu.mas"));
+        assert_eq!(pie(Pagina::Mas), t!("capture.menu.pie"));
+    }
+
+    /// Extra: la cuadrícula: mosaicos en una línea, el volumen y la nitidez a lo ancho, chips de
+    /// dos en dos, «Más ajustes» más ancho que «Salir»; nada se pisa ni sale del panel.
+    #[test]
+    fn la_cuadricula() {
+        let mut d = datos();
+        d.nvidia = false;
+        d.afmf = Some("Encendido".into());
+        let f = filas(&d);
+        let l = lineas(&f);
+        let formas: Vec<(Forma, usize)> = l.iter().map(|x| (f[x[0]].forma, x.len())).collect();
+        assert_eq!(
+            formas,
+            [
+                (Forma::Mosaico, 4),
+                (Forma::Barra, 1),
+                (Forma::Chip, 2),
+                (Forma::Chip, 2),
+                (Forma::Chip, 2),
+                (Forma::Chip, 1),
+                (Forma::Niveles, 1),
+                (Forma::Abajo, 2),
+            ]
+        );
+        let dsp = disponer(1920.0, 1080.0, &f);
+        let p = dsp.panel;
+        assert!(p.y >= 0.0 && p.y + p.h <= 1080.0);
+        for (i, r) in dsp.filas.iter().enumerate() {
+            assert!(r.w > 100.0 && r.h > 40.0, "{i}: {r:?}");
+            assert!(
+                r.x >= p.x && r.x + r.w <= p.x + p.w && r.y >= p.y + 60.0,
+                "{i} fuera del panel: {r:?}"
+            );
+            assert!(r.y + r.h <= dsp.pie.y, "{i} pisa el pie");
+            for (k, o) in dsp.filas.iter().enumerate().skip(i + 1) {
+                let toca = r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h;
+                assert!(!toca, "{i} pisa a {k}");
+            }
+        }
+        let r = |a: Accion| dsp.filas[f.iter().position(|x| x.accion == a).unwrap()];
+        assert_eq!(r(Accion::Clip).y, r(Accion::Directo).y);
+        assert!(r(Accion::Mas).w > r(Accion::Salir).w * 1.5);
+        assert!((r(Accion::Sonido).w - r(Accion::Nitidez).w).abs() < 0.01);
+        assert!((r(Accion::Fluidez).w - r(Accion::Afmf).w).abs() < 0.01);
+        // La línea con un solo chip ocupa todo el ancho.
+        assert!((r(Accion::Limpio).w - r(Accion::Sonido).w).abs() < 0.01);
+        // Los botones de la nitidez: un clic en cada uno es su nivel.
+        let i = f.iter().position(|x| x.accion == Accion::Nitidez).unwrap();
+        assert_eq!(f[i].niveles.len(), 4);
+        assert_eq!(f[i].nivel, 2);
+        let segs = segmentos(dsp.filas[i], 4);
+        for (k, s) in segs.iter().enumerate() {
+            let (x, y) = (s.x + s.w / 2.0, s.y + s.h / 2.0);
+            assert_eq!(bajo_raton(1920.0, 1080.0, &f, x, y), BajoRaton::Nivel(i, k as u8));
+            assert_eq!(fila_en(1920.0, 1080.0, &f, x, y), Some(i));
+            assert!(s.x + s.w <= dsp.filas[i].x + dsp.filas[i].w);
+        }
+        // En el nombre de la nitidez, la fila (un clic cambia de nivel, como F5).
+        let n = dsp.filas[i];
+        assert_eq!(
+            bajo_raton(1920.0, 1080.0, &f, n.x + 40.0, n.y + 20.0),
+            BajoRaton::Fila(i)
+        );
+        // Entre dos mosaicos, el panel.
+        let (a, b) = (r(Accion::Clip), r(Accion::Captura));
+        assert_eq!(
+            bajo_raton(1920.0, 1080.0, &f, (a.x + a.w + b.x) / 2.0, a.y + 20.0),
+            BajoRaton::Panel
+        );
     }
 
     #[test]
@@ -841,7 +1333,10 @@ mod tests {
         let f = filas(&d);
         let valor = |f: &[Fila], a: Accion| f.iter().find(|x| x.accion == a).unwrap().valor.clone();
         assert_eq!(valor(&f, Accion::Grabar), t!("capture.menu.grabando"));
-        assert_eq!(valor(&f, Accion::Mando), t!("capture.menu.mando_conectado"));
+        assert_eq!(
+            valor(&filas_mas(&d), Accion::Mando),
+            t!("capture.menu.mando_conectado")
+        );
         assert_eq!(valor(&f, Accion::PantallaCompleta), t!("capture.menu.si"));
         assert_eq!(
             valor(&f, Accion::Sonido),
@@ -857,13 +1352,17 @@ mod tests {
         let f = filas(&d);
         assert_eq!(valor(&f, Accion::Clip), t!("capture.menu.obs_apagado"));
         assert_eq!(valor(&f, Accion::Grabar), "…");
-        assert_eq!(valor(&f, Accion::Mando), t!("capture.menu.mando_esperando"));
+        assert_eq!(
+            valor(&filas_mas(&d), Accion::Mando),
+            t!("capture.menu.mando_esperando")
+        );
         // Extra: con una consola sin Remote Play (PS3, Xbox…) no hay fila del control.
         let sin_rp = Datos {
             remote_play: false,
             ..d.clone()
         };
-        assert!(!filas(&sin_rp).iter().any(|x| x.accion == Accion::Mando));
+        assert!(!filas_mas(&sin_rp).iter().any(|x| x.accion == Accion::Mando));
+        assert!(!filas(&d).iter().any(|x| x.accion == Accion::Mando));
         assert_eq!(valor(&f, Accion::Sonido), t!("capture.menu.silenciado"));
         assert_eq!(icono(&f, Accion::Sonido), icono::SILENCIO);
         // Directo: apagado, confirmación y en marcha.
@@ -881,9 +1380,9 @@ mod tests {
         d.confirmar_directo = false;
         assert_eq!(valor(&filas(&d), Accion::Directo), "En directo · 12:34");
         // El panel sigue cabiendo en 1080p.
-        let n = filas(&d).len();
-        let p = disponer(1920.0, 1080.0, n).panel;
-        assert!(p.y + p.h <= 1080.0, "{n} filas no caben");
+        let f = filas(&d);
+        let p = disponer(1920.0, 1080.0, &f).panel;
+        assert!(p.y + p.h <= 1080.0, "{} opciones no caben", f.len());
     }
 
     #[test]
@@ -969,6 +1468,9 @@ mod tests {
             Accion::QuitarPantallaCompleta,
             Accion::Estadisticas,
             Accion::Ayuda,
+            Accion::NitidezNivel(1),
+            Accion::Mas,
+            Accion::Volver,
         ] {
             assert!(!cierra_al_elegir(a), "{a:?}");
         }
@@ -996,40 +1498,45 @@ mod tests {
 
     #[test]
     fn boton_cerrar_y_raton() {
+        let f = filas(&datos());
         for (w, h) in [(1920.0, 1080.0), (2560.0, 1440.0), (1280.0, 720.0)] {
             let e = escala(w, h);
-            let d = disponer(w / e, h / e, 12);
+            let d = disponer(w / e, h / e, &f);
             // El ✕ está dentro del panel, en la franja del título, y no pisa el texto.
             assert!(d.cerrar.x + d.cerrar.w <= d.panel.x + d.panel.w);
             assert!(d.cerrar.y >= d.panel.y && d.cerrar.y + d.cerrar.h <= d.titulo.y + d.titulo.h);
             assert!(d.titulo.x + d.titulo.w <= d.cerrar.x);
             let centro = |r: Rect| ((r.x + r.w / 2.0) * e, (r.y + r.h / 2.0) * e);
             let (x, y) = centro(d.cerrar);
-            assert_eq!(bajo_raton(w, h, 12, x, y), BajoRaton::Cerrar);
+            assert_eq!(bajo_raton(w, h, &f, x, y), BajoRaton::Cerrar);
             let (x, y) = centro(d.filas[4]);
-            assert_eq!(bajo_raton(w, h, 12, x, y), BajoRaton::Fila(4));
-            assert_eq!(fila_en(w, h, 12, x, y), Some(4));
+            assert_eq!(bajo_raton(w, h, &f, x, y), BajoRaton::Fila(4));
+            assert_eq!(fila_en(w, h, &f, x, y), Some(4));
             let (x, y) = centro(d.pie);
-            assert_eq!(bajo_raton(w, h, 12, x, y), BajoRaton::Panel);
-            assert_eq!(bajo_raton(w, h, 12, w - 2.0, h - 2.0), BajoRaton::Fuera);
+            assert_eq!(bajo_raton(w, h, &f, x, y), BajoRaton::Panel);
+            assert_eq!(bajo_raton(w, h, &f, w - 2.0, h - 2.0), BajoRaton::Fuera);
         }
     }
 
     #[test]
     fn el_raton_cae_en_su_fila() {
-        let n = filas(&datos()).len();
-        // A 1080p la escala es 1: la fila 2 empieza en y = panel.y + título + 2 filas.
-        let d = disponer(1920.0, 1080.0, n);
+        let n = filas(&datos());
+        // A 1080p la escala es 1.
+        let d = disponer(1920.0, 1080.0, &n);
         let r = d.filas[2];
-        assert_eq!(fila_en(1920.0, 1080.0, n, r.x + 5.0, r.y + 5.0), Some(2));
-        assert_eq!(fila_en(1920.0, 1080.0, n, 1800.0, 540.0), None);
+        assert_eq!(fila_en(1920.0, 1080.0, &n, r.x + 5.0, r.y + 5.0), Some(2));
+        assert_eq!(fila_en(1920.0, 1080.0, &n, 1800.0, 540.0), None);
         // A 4K todo mide el doble.
         assert_eq!(
-            fila_en(3840.0, 2160.0, n, (r.x + 5.0) * 2.0, (r.y + 5.0) * 2.0),
+            fila_en(3840.0, 2160.0, &n, (r.x + 5.0) * 2.0, (r.y + 5.0) * 2.0),
             Some(2)
         );
+        // En lista, la fila 2 empieza en y = panel.y + título + 2 filas.
+        let c = filas_clip();
+        let d = disponer(1920.0, 1080.0, &c);
+        assert!((d.filas[2].y - (d.panel.y + ALTO_TITULO + 2.0 * ALTO_FILA)).abs() < 0.01);
         // Una ventana pequeña no deja el panel fuera.
-        let p = disponer(800.0 / escala(800.0, 450.0), 1000.0, n).panel;
+        let p = disponer(800.0 / escala(800.0, 450.0), 1000.0, &n).panel;
         assert!(p.x >= 0.0);
     }
 
@@ -1061,7 +1568,7 @@ mod tests {
         let i = f.iter().position(|f| f.accion == Accion::Sonido).unwrap();
         for (w, h) in [(1920.0, 1080.0), (3840.0, 2160.0), (1280.0, 720.0)] {
             let e = escala(w, h);
-            let d = disponer(w / e, h / e, f.len());
+            let d = disponer(w / e, h / e, &f);
             let r = d.filas[i];
             let b = barra(r);
             // Después del ícono y el nombre (64 + ~120), antes del valor y la tecla.
@@ -1076,10 +1583,10 @@ mod tests {
             let otra = d.filas[0];
             assert_eq!(barra_en(w, h, &f, en(0.5), (otra.y + 10.0) * e), None);
             // Arrastrando más allá de los extremos.
-            assert_eq!(arrastrar_barra(w, h, f.len(), i, 0.0), Some(0));
-            assert_eq!(arrastrar_barra(w, h, f.len(), i, w), Some(100));
-            assert_eq!(arrastrar_barra(w, h, f.len(), i, en(0.5)), Some(50));
-            assert_eq!(arrastrar_barra(w, h, f.len(), 99, en(0.5)), None);
+            assert_eq!(arrastrar_barra(w, h, &f, i, 0.0), Some(0));
+            assert_eq!(arrastrar_barra(w, h, &f, i, w), Some(100));
+            assert_eq!(arrastrar_barra(w, h, &f, i, en(0.5)), Some(50));
+            assert_eq!(arrastrar_barra(w, h, &f, 99, en(0.5)), None);
         }
     }
 
@@ -1092,8 +1599,8 @@ mod tests {
         let mut d = datos();
         d.nvidia = false;
         d.afmf = Some("Encendido".into());
-        let n = filas(&d).len();
-        let p = disponer(1920.0, 1080.0, n).panel;
+        let n = filas(&d);
+        let p = disponer(1920.0, 1080.0, &n).panel;
         for texto in [200.0, 700.0, 3000.0] {
             let a = sitio_aviso(1920.0, 1080.0, Some(p), texto, false);
             assert!(!toca(a, p), "{texto}: {a:?} tapa {p:?}");
@@ -1109,7 +1616,7 @@ mod tests {
         let a = sitio_aviso(1920.0, 1080.0, None, 5000.0, false);
         assert!(a.w <= 1200.0);
         // Una ventana estrecha (vertical) sin sitio al lado: como siempre.
-        let p = disponer(700.0, 1080.0, n).panel;
+        let p = disponer(700.0, 1080.0, &n).panel;
         let a = sitio_aviso(700.0, 1080.0, Some(p), 300.0, false);
         assert!((a.x + a.w / 2.0 - 350.0).abs() < 0.01);
     }

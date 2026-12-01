@@ -158,7 +158,7 @@ recording options stay hidden behind a «Download OBS» button.
   are the same in both places.
 
 With a capture card, your PC controller can also drive the console: open the quick menu →
-**PC controller → PS5**.
+**More settings** → **PC controller → PS5**.
 
 ### Steam and Steam Input
 
