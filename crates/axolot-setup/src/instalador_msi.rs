@@ -15,12 +15,14 @@
 //!   «Aplicaciones instaladas»), el `.msi` no sigue y lo explica; el `.exe` hace lo mismo al
 //!   revés (ver `sistema::msi_instalado`). Así nunca hay dos instalaciones en la misma carpeta.
 //! - **Pantallas**: las de Windows Installer (tablas `Dialog` y `Control`) con imágenes de la
-//!   marca. Los textos van en inglés, español, alemán, francés, portugués, italiano, indonesio,
-//!   filipino, suajili, neerlandés, sueco y malayo: Windows Installer guarda todos los textos con
-//!   una sola página de códigos (aquí la 1252), así que los idiomas con otro alfabeto (japonés,
-//!   chino, ruso, griego, hebreo, árabe, hindi…) y los que necesitan otras letras latinas (polaco,
-//!   checo, húngaro, rumano, turco, vietnamita, hausa) quedan en inglés. Se eligen con
-//!   `UserLanguageID` al abrir. Ver docs/IDIOMAS.md para llevarlos todos.
+//!   marca, en los idiomas de la app (todos los que Windows puede pedir; el javanés no tiene
+//!   LANGID). La base de datos va en UTF-8 (página de códigos 65001), así caben todas las
+//!   escrituras en un solo `.msi` (con la marca de cadena multibyte que `msi.dll` espera, ver
+//!   [`CADENA_MULTIBYTE`]). Cada texto es una propiedad por idioma (`T_LEMA.ja`); al abrir,
+//!   `AX_IDIOMA` sale de `UserLanguageID` con la misma regla que «Automático» en la app,
+//!   `T_LEMA` pasa a valer `T_LEMA.ja` y las pantallas piden `[[T_LEMA]]`. Árabe, persa, urdu
+//!   y hebreo van de derecha a izquierda (controles gemelos, ver
+//!   `Pantallas::con_derecha_a_izquierda`). Ver docs/IDIOMAS.md.
 //! - **GUID**: salen de un hash (UUID v5) del contenido, así dos compilaciones iguales dan el
 //!   mismo `.msi`.
 //!
@@ -588,58 +590,74 @@ pub const TEXTOS: &[(&str, &str)] = &[
     ("T_YA_TODOS", "msi.installed_for_all"),
 ];
 
-/// Idiomas que van dentro (además del inglés) y su idioma primario de Windows (LANGID & 0x3FF).
-/// Todos caben en la página de códigos 1252. Extra: italiano, indonesio, filipino, suajili,
-/// neerlandés, sueco y malayo (de los borradores; el javanés también cabría, pero Windows no
-/// tiene un LANGID para él).
-pub const IDIOMAS: &[(&str, u16)] = &[
-    ("es-419", 0x0A),
-    ("de", 0x07),
-    ("fr", 0x0C),
-    ("pt-BR", 0x16),
-    ("it", 0x10),
-    ("id", 0x21),
-    ("fil", 0x64),
-    ("sw", 0x41),
-    ("nl", 0x13),
-    ("sv", 0x1D),
-    ("ms", 0x3E),
-];
-
-/// Un texto para una propiedad que Windows Installer formatea: `[`, `]`, `{` y `}` van
-/// escapados para que salgan tal cual.
-fn escapar(texto: &str) -> String {
-    let mut o = String::with_capacity(texto.len());
-    for c in texto.chars() {
-        match c {
-            '[' => o.push_str("[\\[]"),
-            ']' => o.push_str("[\\]]"),
-            '{' => o.push_str("[\\{]"),
-            '}' => o.push_str("[\\}]"),
-            _ => o.push(c),
-        }
-    }
-    o
-}
-
-/// ¿Se puede guardar con la página de códigos 1252?
-fn cabe_en_1252(texto: &str) -> bool {
-    let (_, _, malos) = encoding_rs::WINDOWS_1252.encode(texto);
-    !malos
-}
-
 fn idioma(codigo: &str) -> &'static chiaki_i18n::Idioma {
     let v = chiaki_i18n::idiomas();
     &v[chiaki_i18n::mejor(codigo)]
 }
 
-/// Condiciones `UserLanguageID=…` para todos los LANGID de un idioma primario, en trozos que
-/// caben en una columna de 255.
-fn condiciones_idioma(primario: u16) -> Vec<String> {
+/// Lo que va detrás del nombre de cada texto para un idioma: el código sin guiones
+/// (`T_LEMA.es419`), porque el nombre de una propiedad no los admite.
+fn sufijo(codigo: &str) -> String {
+    codigo.replace('-', "")
+}
+
+/// Cómo piden las pantallas un texto: `[T_LEMA]` → `[[T_LEMA]]`. `T_LEMA` guarda el nombre de
+/// la propiedad con el texto en el idioma elegido (`T_LEMA.ja`) y Windows Installer resuelve
+/// primero el de adentro. (`[T_LEMA.[AX_IDIOMA]]` también funciona, pero ICE03 no lo acepta.)
+/// Lo demás queda igual.
+fn localizar(texto: &str) -> String {
+    let mut o = String::with_capacity(texto.len() + 8);
+    let mut resto = texto;
+    while let Some(n) = resto.find("[T_") {
+        let tras = &resto[n..];
+        let Some(fin) = tras.find(']') else { break };
+        o.push_str(&resto[..n]);
+        o.push('[');
+        o.push_str(&tras[..=fin]);
+        o.push(']');
+        resto = &tras[fin + 1..];
+    }
+    o.push_str(resto);
+    o
+}
+
+/// Los idiomas de la app que puede pedir Windows y sus LANGID: cada LANGID que Windows conoce
+/// va al idioma que elegiría «Automático» con su nombre (`chiaki_i18n::mejor`: `es-ES` →
+/// `es-419`, `pt-PT` → `pt-BR`, `zh-HK` → `zh-TW`); los que caen al inglés no están. El inglés
+/// tampoco: es el de base. El javanés no tiene LANGID, así que no sale.
+pub fn idiomas_windows() -> BTreeMap<&'static str, Vec<u16>> {
+    use windows::Win32::Globalization::LCIDToLocaleName;
+    const NOMBRES_NEUTROS: u32 = 0x0800_0000; // LOCALE_ALLOW_NEUTRAL_NAMES
+    let v = chiaki_i18n::idiomas();
+    let mut m: BTreeMap<&'static str, Vec<u16>> = BTreeMap::new();
+    let mut buf = [0u16; 85];
+    // LANGID: idioma primario en los 10 bits de abajo y subidioma en los 6 de arriba.
+    for primario in 1u16..0x400 {
+        for sub in 0u16..0x40 {
+            let langid = primario | (sub << 10);
+            // SAFETY: búfer local del tamaño máximo de un nombre de configuración regional.
+            let n = unsafe { LCIDToLocaleName(u32::from(langid), Some(&mut buf), NOMBRES_NEUTROS) };
+            if n <= 1 {
+                continue;
+            }
+            let nombre = String::from_utf16_lossy(&buf[..n as usize - 1]);
+            let i = chiaki_i18n::mejor(&nombre);
+            if i != 0 {
+                m.entry(v[i].id).or_default().push(langid);
+            }
+        }
+    }
+    for l in m.values_mut() {
+        l.sort_unstable();
+    }
+    m
+}
+
+/// Condiciones `UserLanguageID=…` para esos LANGID, en trozos que caben en una columna de 255.
+fn condiciones_idioma(langids: &[u16]) -> Vec<String> {
     let mut trozos = Vec::new();
     let mut actual = String::new();
-    for sub in 1u16..=24 {
-        let langid = primario | (sub << 10);
+    for langid in langids {
         let parte = format!("UserLanguageID={langid}");
         if actual.len() + parte.len() + 4 > 255 {
             trozos.push(std::mem::take(&mut actual));
@@ -796,6 +814,12 @@ const TEXTO_OCULTO: i32 = ACTIVO | TRANSPARENTE | SIN_PREFIJO;
 const BOTON: i32 = VISIBLE | ACTIVO;
 /// El escudo de UAC en un botón (Windows Installer 5).
 const ESCUDO: i32 = 0x0080_0000;
+/// De derecha a izquierda: orden de lectura RTL (RTLRO) y alineado a la derecha (RightAligned),
+/// los dos que valen para Text, CheckBox y RadioButtonGroup. LeftScroll (0x80, el resto de
+/// «BiDi») es solo para controles con barra de desplazamiento: en estos ICE45 lo marca.
+const BIDI: i32 = 0x20 | 0x40;
+/// La propiedad que vale «1» con un idioma de derecha a izquierda (árabe, persa, urdu, hebreo).
+const RTL: &str = "AX_RTL";
 
 /// Las filas de las tablas de pantallas, que se arman en orden.
 #[derive(Default)]
@@ -856,7 +880,7 @@ impl Pantallas {
             i(alto),
             i(atributos),
             opt(propiedad),
-            opt(texto),
+            opt(texto.map(localizar).as_deref()),
             opt(siguiente),
             nulo(),
         ]);
@@ -868,11 +892,84 @@ impl Pantallas {
 
     /// Un botón de un RadioButtonGroup (posición relativa al grupo).
     fn radio(&mut self, propiedad: &str, orden: i32, valor: &str, (x, y, ancho, alto): (i32, i32, i32, i32), texto: &str) {
-        self.radios.push(vec![s(propiedad), i(orden), s(valor), i(x), i(y), i(ancho), i(alto), s(texto), nulo()]);
+        self.radios.push(vec![s(propiedad), i(orden), s(valor), i(x), i(y), i(ancho), i(alto), s(&localizar(texto)), nulo()]);
     }
 
     fn condicion(&mut self, dialogo: &str, control: &str, accion: &str, cond: &str) {
         self.condiciones.push(vec![s(dialogo), s(control), s(accion), s(cond)]);
+    }
+
+    /// De derecha a izquierda: cada texto traducido (Text y CheckBox con `[[T_…]]`, y el
+    /// RadioButtonGroup) tiene un gemelo `…R` en el mismo lugar con [`BIDI`]. Windows Installer
+    /// no deja cambiar los atributos de un control con una condición, así que se ve uno u otro
+    /// según [`RTL`]: el gemelo se muestra cuando se mostraría el original y el idioma es RTL.
+    /// Los botones no lo necesitan (una o dos palabras, centradas) y las rutas tampoco (de
+    /// derecha a izquierda se desordenan). Los atributos del diálogo solo espejan la barra de
+    /// título, así que no se usan.
+    fn con_derecha_a_izquierda(&mut self) {
+        let cad = |v: &Value| v.as_str().unwrap_or_default().to_owned();
+        let lleva = |f: &[Value]| match f[2].as_str() {
+            Some("Text" | "CheckBox") => cad(&f[9]).contains("[[T_"),
+            Some("RadioButtonGroup") => true,
+            _ => false,
+        };
+        let controles = std::mem::take(&mut self.controles);
+        let mut condiciones = std::mem::take(&mut self.condiciones);
+        for mut fila in controles {
+            if !lleva(&fila) {
+                self.controles.push(fila);
+                continue;
+            }
+            let (dlg, nombre) = (cad(&fila[0]), cad(&fila[1]));
+            let gemelo = format!("{nombre}R");
+            let atributos = fila[7].as_int().unwrap_or_default();
+            // Cuándo se ve el original: lo dicen sus condiciones Show/Hide (o, sin ellas, si
+            // empieza visible).
+            let suyas = |c: &Vec<Value>| c[0].as_str() == Some(dlg.as_str()) && c[1].as_str() == Some(nombre.as_str());
+            let de = |accion: &str| -> Vec<String> {
+                condiciones
+                    .iter()
+                    .filter(|c| suyas(c) && c[2].as_str() == Some(accion))
+                    .map(|c| format!("({})", c[3].as_str().unwrap_or_default()))
+                    .collect()
+            };
+            let (mostrar, ocultar) = (de("Show").join(" OR "), de("Hide").join(" OR "));
+            let visible = match (mostrar.is_empty(), ocultar.is_empty()) {
+                (false, true) => Some(mostrar),
+                (false, false) => Some(format!("({mostrar}) AND NOT ({ocultar})")),
+                (true, false) => Some(format!("NOT ({ocultar})")),
+                (true, true) if atributos & VISIBLE != 0 => None,
+                (true, true) => Some("0".to_owned()),
+            };
+            let otras: Vec<(String, String)> = condiciones
+                .iter()
+                .filter(|c| suyas(c) && !matches!(c[2].as_str(), Some("Show" | "Hide")))
+                .map(|c| (cad(&c[2]), cad(&c[3])))
+                .collect();
+            condiciones.retain(|c| !(suyas(c) && matches!(c[2].as_str(), Some("Show" | "Hide"))));
+            for (control, cuando) in [(&nombre, format!("NOT {RTL}")), (&gemelo, RTL.to_owned())] {
+                let si = match &visible {
+                    Some(v) => format!("({v}) AND {cuando}"),
+                    None => cuando,
+                };
+                condiciones.push(vec![s(&dlg), s(control), s("Show"), s(&si)]);
+                condiciones.push(vec![s(&dlg), s(control), s("Hide"), s(&format!("NOT ({si})"))]);
+            }
+            for (accion, cuando) in otras {
+                condiciones.push(vec![s(&dlg), s(&gemelo), s(&accion), s(&cuando)]);
+            }
+            // El gemelo empieza oculto, va justo después en el orden del tabulador y comparte la
+            // propiedad (una casilla o los botones de opción).
+            let mut otro = fila.clone();
+            otro[1] = s(&gemelo);
+            otro[7] = i((atributos & !VISIBLE) | BIDI);
+            if fila[10].as_str().is_some() {
+                fila[10] = s(&gemelo);
+            }
+            self.controles.push(fila);
+            self.controles.push(otro);
+        }
+        self.condiciones = condiciones;
     }
 
     /// Fondo grande, línea y la franja de botones (pantallas grandes).
@@ -1085,6 +1182,7 @@ fn pantallas(carpeta: &str) -> Pantallas {
         p.control(d, "Terminar", "PushButton", (304, 243, 56, 17), BOTON, None, Some("&[T_TERMINAR]"), None);
         p.evento(d, "Terminar", "EndDialog", "Exit", "1", 1);
     }
+    p.con_derecha_a_izquierda();
     p
 }
 
@@ -1213,7 +1311,9 @@ pub fn armar(carpeta: &Path, salida: &Path, identidad: &Identidad, version: &str
         let _ = fs::remove_file(salida);
         let archivo = fs::OpenOptions::new().read(true).write(true).create_new(true).open(salida)?;
         let mut p = Package::create(PackageType::Installer, archivo)?;
-        p.set_database_codepage(CodePage::Windows1252);
+        // UTF-8 para que quepan todas las escrituras (ver docs/IDIOMAS.md). El resumen solo
+        // lleva ASCII: queda en 1252, la de siempre.
+        p.set_database_codepage(CodePage::Utf8);
         {
             let r = p.summary_info_mut();
             r.set_codepage(CodePage::Windows1252);
@@ -1235,7 +1335,8 @@ pub fn armar(carpeta: &Path, salida: &Path, identidad: &Identidad, version: &str
             r.set_last_save_time_to_now();
         }
         crear_tablas(&mut p)?;
-        llenar(&mut p, identidad, version, &codigo_producto, &carpetas, &id_carpeta, &archivos)?;
+        let idiomas = idiomas_windows();
+        llenar(&mut p, identidad, version, &codigo_producto, &carpetas, &id_carpeta, &archivos, &idiomas)?;
         // Las imágenes, el icono y el cabinet.
         let fondo = imagen_fondo().map_err(io::Error::other)?;
         let fondo_bienvenida = imagen_fondo_bienvenida().map_err(io::Error::other)?;
@@ -1250,6 +1351,7 @@ pub fn armar(carpeta: &Path, salida: &Path, identidad: &Identidad, version: &str
         }
         p.flush()?;
         p.into_inner()?.sync_all()?;
+        marcar_cadenas_multibyte(salida)?;
         retocar(salida)
     })();
     let _ = fs::remove_file(&cab_tmp);
@@ -1294,8 +1396,8 @@ fn llenar<F: Read + Write + io::Seek>(
     carpetas: &[String],
     id_carpeta: &BTreeMap<String, String>,
     archivos: &[Archivo],
+    idiomas: &BTreeMap<&'static str, Vec<u16>>,
 ) -> io::Result<()> {
-    let en = idioma("en");
     let uc = identidad.codigo_actualizacion.as_str();
 
     // Propiedades. Paquete de doble propósito (Windows Installer 5): por defecto solo para el
@@ -1328,8 +1430,17 @@ fn llenar<F: Read + Write + io::Seek>(
                 .into(),
         ),
     ];
-    for (prop, clave) in TEXTOS {
-        props.push(((*prop).into(), en.t(clave).into()));
+    // Los textos: uno por idioma (lo que le falte a un borrador, en inglés). Los que se repiten
+    // ocupan un solo lugar en la base de datos. `T_…` dice cuál se muestra: el inglés hasta
+    // que las acciones AxT_… lo cambian por el del idioma elegido.
+    for (prop, _) in TEXTOS {
+        props.push(((*prop).into(), format!("{prop}.{}", chiaki_i18n::BASE)));
+    }
+    for codigo in std::iter::once(chiaki_i18n::BASE).chain(idiomas.keys().copied()) {
+        let otro = idioma(codigo);
+        for (prop, clave) in TEXTOS {
+            props.push((format!("{prop}.{}", sufijo(codigo)), otro.t(clave).into()));
+        }
     }
     insertar(p, "Property", props.into_iter().map(|(a, b)| vec![s(&a), s(&b)]).collect())?;
 
@@ -1517,36 +1628,46 @@ fn llenar<F: Read + Write + io::Seek>(
     let ya_usuario = format!("Installed OR NOT AX_MSI_USUARIO OR AX_MSI_TODOS OR {POR_USUARIO}");
     let ya_todos = format!("Installed OR NOT AX_MSI_TODOS OR AX_MSI_USUARIO OR {POR_MAQUINA}");
     insertar(p, "LaunchCondition", vec![
-        vec![s("Installed OR NOT AX_EXE"), s("[T_EXE]")],
-        vec![s("Installed OR NOT AX_NUEVA"), s("[T_NUEVA]")],
-        vec![s("Installed OR VersionNT >= 603"), s("[T_WINDOWS]")],
-        vec![s(&ya_usuario), s("[T_YA_USUARIO]")],
-        vec![s(&ya_todos), s("[T_YA_TODOS]")],
+        vec![s("Installed OR NOT AX_EXE"), s(&localizar("[T_EXE]"))],
+        vec![s("Installed OR NOT AX_NUEVA"), s(&localizar("[T_NUEVA]"))],
+        vec![s("Installed OR VersionNT >= 603"), s(&localizar("[T_WINDOWS]"))],
+        vec![s(&ya_usuario), s(&localizar("[T_YA_USUARIO]"))],
+        vec![s(&ya_todos), s(&localizar("[T_YA_TODOS]"))],
     ])?;
 
-    // Acciones propias: idioma, textos, lo de la vez anterior, ARP y abrir Axolot.
+    // Acciones propias: idioma, lo de la vez anterior, ARP y abrir Axolot.
     const PONER_PROPIEDAD: i32 = 51;
     const EXE_INSTALADO_SIN_ESPERAR: i32 = 18 | 64 | 128;
     let mut acciones = Vec::new();
     let mut tempranas = Vec::new();
-    for (codigo, primario) in IDIOMAS {
-        for (n, cond) in condiciones_idioma(*primario).into_iter().enumerate() {
-            let nombre = format!("AxIdioma{}{n}", codigo.replace('-', ""));
-            acciones.push(vec![s(&nombre), i(PONER_PROPIEDAD), s("AX_IDIOMA"), s(codigo), nulo()]);
+    for (codigo, langids) in idiomas {
+        let suf = sufijo(codigo);
+        for (n, cond) in condiciones_idioma(langids).into_iter().enumerate() {
+            let nombre = format!("AxIdioma{suf}{n}");
+            acciones.push(vec![s(&nombre), i(PONER_PROPIEDAD), s("AX_IDIOMA"), s(&suf), nulo()]);
             tempranas.push((nombre, cond));
         }
     }
-    for (codigo, _) in IDIOMAS {
-        let otro = idioma(codigo);
-        for (prop, clave) in TEXTOS {
-            let texto = otro.t(clave);
-            if !otro.tiene(clave) || texto == en.t(clave) || !cabe_en_1252(texto) {
-                continue;
-            }
-            let nombre = format!("Ax{}{}", &prop[2..], codigo.replace('-', ""));
-            acciones.push(vec![s(&nombre), i(PONER_PROPIEDAD), s(prop), s(&escapar(texto)), nulo()]);
-            tempranas.push((nombre, format!("AX_IDIOMA=\"{codigo}\"")));
+    // Ya con el idioma: si va de derecha a izquierda, las pantallas muestran los controles
+    // gemelos (ver Pantallas::con_derecha_a_izquierda).
+    let rtl: Vec<String> = idiomas
+        .keys()
+        .filter(|c| chiaki_i18n::es_rtl(c))
+        .map(|c| format!("AX_IDIOMA=\"{}\"", sufijo(c)))
+        .collect();
+    if !rtl.is_empty() {
+        let cond = rtl.join(" OR ");
+        if cond.len() > 255 {
+            return Err(io::Error::other("too many right-to-left languages for one condition"));
         }
+        acciones.push(vec![s("AxDerechaAIzquierda"), i(PONER_PROPIEDAD), s(RTL), s("1"), nulo()]);
+        tempranas.push(("AxDerechaAIzquierda".to_owned(), cond));
+    }
+    // Y cada texto apunta al suyo (T_LEMA = «T_LEMA.ja»).
+    for (prop, _) in TEXTOS {
+        let nombre = format!("Ax{prop}");
+        acciones.push(vec![s(&nombre), i(PONER_PROPIEDAD), s(prop), s(&format!("{prop}.[AX_IDIOMA]")), nulo()]);
+        tempranas.push((nombre, "1".to_owned()));
     }
     for (nombre, propiedad, valor) in [
         ("AxCarpetaFija", "AX_CARPETA_FIJA", Some("1")),
@@ -1573,11 +1694,11 @@ fn llenar<F: Read + Write + io::Seek>(
     // - Si la vez anterior no hubo acceso en el escritorio, la casilla empieza sin marcar; lo que
     //   se elija en la pantalla vale (AX_DESDE_UI) y la ejecución no lo pisa.
     let anterior = "(AX_MSI_USUARIO OR AX_MSI_TODOS)";
-    // Los textos de los idiomas van de 1 en adelante y lo demás, detrás (AppSearch en 400 o más
-    // allá si hay muchos textos): lo que cuenta es el orden, no el número.
+    // Las que eligen el idioma van de 1 en adelante y lo demás, detrás (AppSearch en 400 o más
+    // allá si hay muchos idiomas): lo que cuenta es el orden, no el número.
     let base = (tempranas.len() as i32 + 3).max(400);
     if base + 20 >= 700 {
-        return Err(io::Error::other("too many text actions"));
+        return Err(io::Error::other("too many language actions"));
     }
     // En las condiciones, una propiedad con «0» vale como verdadera: DESKTOP_SHORTCUT=0 o
     // SIN_ACCESOS=0 en la línea de comandos se vacían para que digan lo que parecen.
@@ -1699,6 +1820,100 @@ fn llenar<F: Read + Write + io::Seek>(
     insertar(p, "EventMapping", pan.mapeos)?;
     insertar(p, "RadioButton", pan.radios)?;
     Ok(())
+}
+
+/// Bit del contador de referencias de `_StringPool` con el que `msi.dll` marca las cadenas que
+/// no son ASCII. Sin él, en una base UTF-8 Windows toma un carácter por byte y deja ceros de
+/// relleno al final («Installing Axolot…» se lee con dos ceros detrás; un texto en japonés, con
+/// casi el doble). El crate `msi` no lo pone. No está documentado: es lo que escribe `msi.dll`
+/// al guardar una cadena así, y con él lee bien la del crate (ver docs/IDIOMAS.md).
+const CADENA_MULTIBYTE: u16 = 0x8000;
+
+/// El nombre del flujo de una tabla dentro del `.msi` (la codificación de Windows Installer,
+/// igual que el crate `msi`): dos letras por carácter desde U+3800, detrás de U+4840.
+fn flujo_de_tabla(tabla: &str) -> String {
+    let b64 = |c: char| match c {
+        '0'..='9' => Some(c as u32 - '0' as u32),
+        'A'..='Z' => Some(10 + c as u32 - 'A' as u32),
+        'a'..='z' => Some(36 + c as u32 - 'a' as u32),
+        '.' => Some(62),
+        '_' => Some(63),
+        _ => None,
+    };
+    let mut o = String::from('\u{4840}');
+    let mut letras = tabla.chars().peekable();
+    while let Some(c) = letras.next() {
+        let Some(v) = b64(c) else {
+            o.push(c);
+            continue;
+        };
+        match letras.peek().copied().and_then(b64) {
+            Some(v2) => {
+                letras.next();
+                o.extend(char::from_u32(0x3800 + (v2 << 6) + v));
+            }
+            None => o.extend(char::from_u32(0x4800 + v)),
+        }
+    }
+    o
+}
+
+/// Pone [`CADENA_MULTIBYTE`] en las cadenas que no son ASCII del `.msi`, como `msi.dll` al
+/// guardar una base UTF-8. Va antes de [`retocar`]: si `msi.dll` abre la base sin la marca, se
+/// queda con los ceros de relleno y los guarda. Devuelve cuántas marcó.
+fn marcar_cadenas_multibyte(ruta: &Path) -> io::Result<usize> {
+    use std::io::{Seek, SeekFrom};
+    let mut cf = cfb::open_rw(ruta)?;
+    let (pool, datos) = (format!("/{}", flujo_de_tabla("_StringPool")), format!("/{}", flujo_de_tabla("_StringData")));
+    let mut tabla = Vec::new();
+    cf.open_stream(&pool)?.read_to_end(&mut tabla)?;
+    let mut cadenas = Vec::new();
+    cf.open_stream(&datos)?.read_to_end(&mut cadenas)?;
+    let marcadas = marcar_pool(&mut tabla, &cadenas)?;
+    let mut flujo = cf.open_stream(&pool)?;
+    flujo.seek(SeekFrom::Start(0))?;
+    flujo.write_all(&tabla)?;
+    flujo.flush()?;
+    drop(flujo);
+    cf.flush()?;
+    Ok(marcadas)
+}
+
+/// [`marcar_cadenas_multibyte`] sobre los bytes de `_StringPool` (el código de página y, por
+/// cadena, largo y referencias; las largas, con el largo en 32 bits detrás, como las escribe el
+/// crate `msi`) y `_StringData` (las cadenas seguidas).
+fn marcar_pool(pool: &mut [u8], datos: &[u8]) -> io::Result<usize> {
+    let malo = || io::Error::new(io::ErrorKind::InvalidData, "malformed _StringPool");
+    let u16_en = |b: &[u8], i: usize| b.get(i..i + 2).map(|x| u16::from_le_bytes([x[0], x[1]])).ok_or_else(malo);
+    if pool.len() < 4 {
+        return Err(malo());
+    }
+    let (mut i, mut desde, mut marcadas) = (4, 0usize, 0);
+    while i < pool.len() {
+        let (corto, refs) = (u16_en(pool, i)?, u16_en(pool, i + 2)?);
+        let en = i + 2;
+        i += 4;
+        let largo = if corto == 0 && refs > 0 {
+            let l = pool.get(i..i + 4).ok_or_else(malo)?;
+            i += 4;
+            u32::from_le_bytes([l[0], l[1], l[2], l[3]]) as usize
+        } else {
+            usize::from(corto)
+        };
+        let cadena = datos.get(desde..desde + largo).ok_or_else(malo)?;
+        desde += largo;
+        if !cadena.is_ascii() {
+            if refs & CADENA_MULTIBYTE != 0 {
+                return Err(io::Error::other("a string is referenced too many times to be marked"));
+            }
+            pool[en..en + 2].copy_from_slice(&(refs | CADENA_MULTIBYTE).to_le_bytes());
+            marcadas += 1;
+        }
+    }
+    if desde != datos.len() {
+        return Err(malo());
+    }
+    Ok(marcadas)
 }
 
 /// Lo que el crate `msi` no deja escribir como lo quiere Windows, con `msi.dll`: en

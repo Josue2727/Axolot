@@ -19,6 +19,7 @@ flate2 = "1"
 windows-registry = "0.6"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Graphics_Dwm",
     "Win32_Security",
     "Win32_System_ApplicationInstallationAndServicing",
@@ -43,13 +44,15 @@ gpui.workspace = true
 # del SVG del ajolote con resvg (MIT/Apache-2.0, el mismo que ya trae gpui).
 msi = "0.11"
 cab = "0.6"
+# El contenedor del .msi (cfb, MIT, también de mdsteele; ya venía con msi): para poner en
+# _StringPool la marca de cadena multibyte que msi.dll necesita en una base UTF-8 y msi no pone.
+cfb = "0.16"
 resvg = { version = "0.45", default-features = false, features = ["text"] }
 # Los GUID del .msi salen de un hash (UUID v5): los mismos en cada compilación de una versión.
 sha1.workspace = true
 # Extra (plus): la SHA-256 de lo que reutiliza la actualización liviana (ya está en el workspace).
 sha2.workspace = true
 uuid = "1"
-encoding_rs = "0.8"
 
 [build-dependencies]
 winresource = "0.1"
