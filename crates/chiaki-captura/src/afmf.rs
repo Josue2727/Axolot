@@ -14,6 +14,11 @@
 //! Del SDK (ADLX 2.0, `SDK/Include` de GPUOpen-LibrariesAndSDKs/ADLX) solo hace falta lo mínimo:
 //! las tablas de funciones de C de `IADLXSystem`, `IADLX3DSettingsServices1` e
 //! `IADLX3DAMDFluidMotionFrames`.
+//!
+//! Extra: también lee (sin cambiar nada) si cada pantalla tiene **AMD FreeSync** encendido
+//! ([`freesync`]: `IADLXDisplayServices`, `IADLXDisplayList`, `IADLXDisplay` e
+//! `IADLXDisplayFreeSync`, de `IDisplays.h` e `IDisplaySettings.h`). La fluidez lo usa para
+//! presentar cada cuadro a su hora exacta en vez de esperar al refresco fijo del monitor.
 
 use std::ffi::c_void;
 use std::fmt;
@@ -63,9 +68,12 @@ struct Sistema {
 /// Acquire/Release (es de ADLX y vive mientras ADLX esté iniciado).
 #[repr(C)]
 struct SistemaVt {
-    /// GetHybridGraphicsType, GetGPUs, QueryInterface, GetDisplaysServices,
+    /// GetHybridGraphicsType, GetGPUs y QueryInterface.
+    _antes: [usize; 3],
+    get_displays_services:
+        unsafe extern "system" fn(*mut Sistema, *mut *mut Interfaz) -> Resultado,
     /// GetDesktopsServices, GetGPUsChangedHandling y EnableLog.
-    _antes: [usize; 7],
+    _entre: [usize; 3],
     get_3d_settings_services:
         unsafe extern "system" fn(*mut Sistema, *mut *mut Interfaz) -> Resultado,
 }
@@ -101,6 +109,131 @@ struct AfmfVt {
     is_supported: unsafe extern "system" fn(*mut Interfaz, *mut u8) -> Resultado,
     is_enabled: unsafe extern "system" fn(*mut Interfaz, *mut u8) -> Resultado,
     set_enabled: unsafe extern "system" fn(*mut Interfaz, u8) -> Resultado,
+}
+
+/// `IADLXDisplayServicesVtbl` hasta `GetFreeSync`.
+#[repr(C)]
+struct PantallasVt {
+    _base: InterfazVt,
+    _get_number_of_displays: usize,
+    get_displays: unsafe extern "system" fn(*mut Interfaz, *mut *mut Interfaz) -> Resultado,
+    /// Get3DLUT, GetGamut, GetGamma y GetDisplayChangedHandling.
+    _antes: [usize; 4],
+    get_freesync:
+        unsafe extern "system" fn(*mut Interfaz, *mut Interfaz, *mut *mut Interfaz) -> Resultado,
+}
+
+/// `IADLXDisplayListVtbl` (de `IADLXList`) hasta `At_DisplayList`.
+#[repr(C)]
+struct ListaVt {
+    _base: InterfazVt,
+    size: unsafe extern "system" fn(*mut Interfaz) -> u32,
+    /// Empty, Begin, End, At, Clear, Remove_Back y Add_Back.
+    _antes: [usize; 7],
+    at_display_list:
+        unsafe extern "system" fn(*mut Interfaz, u32, *mut *mut Interfaz) -> Resultado,
+}
+
+/// `IADLXDisplayVtbl` hasta `RefreshRate`.
+#[repr(C)]
+struct PantallaVt {
+    _base: InterfazVt,
+    /// ManufacturerID, DisplayType y ConnectorType.
+    _antes: [usize; 3],
+    name: unsafe extern "system" fn(*mut Interfaz, *mut *const std::ffi::c_char) -> Resultado,
+    _edid: usize,
+    native_resolution: unsafe extern "system" fn(*mut Interfaz, *mut i32, *mut i32) -> Resultado,
+    refresh_rate: unsafe extern "system" fn(*mut Interfaz, *mut f64) -> Resultado,
+}
+
+/// Extra: AMD FreeSync de una pantalla (lo que dice el driver).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FreeSync {
+    /// Nombre de la pantalla (del EDID).
+    pub nombre: String,
+    /// Resolución nativa.
+    pub nativa: (i32, i32),
+    /// Hz del modo actual.
+    pub hz: f64,
+    /// La pantalla y la tarjeta lo tienen.
+    pub soportado: bool,
+    /// Está encendido en Adrenalin.
+    pub encendido: bool,
+}
+
+/// Extra: AMD FreeSync de cada pantalla conectada a la tarjeta AMD. Solo lee.
+pub fn freesync() -> Result<Vec<FreeSync>, Fallo> {
+    let _turno = EN_USO.lock().unwrap_or_else(|e| e.into_inner());
+    let SistemaPtr(sistema) = sistema()?;
+    let mut p = null_mut();
+    // SAFETY: tabla de IADLXSystem (vivo: ADLX no se termina); puntero de salida válido.
+    let r = unsafe { ((*(*sistema).vt).get_displays_services)(sistema, &mut p) };
+    let servicios = Ptr::de("GetDisplaysServices", r, p)?;
+    // SAFETY: es un IADLXDisplayServices.
+    let vt = unsafe { servicios.tabla::<PantallasVt>() };
+    let mut p = null_mut();
+    // SAFETY: interfaz viva; puntero de salida válido.
+    let r = unsafe { (vt.get_displays)(servicios.0, &mut p) };
+    let lista = Ptr::de("GetDisplays", r, p)?;
+    // SAFETY: es un IADLXDisplayList.
+    let lvt = unsafe { lista.tabla::<ListaVt>() };
+    // SAFETY: interfaz viva.
+    let n = unsafe { (lvt.size)(lista.0) };
+    let mut out = Vec::new();
+    for i in 0..n {
+        let mut p = null_mut();
+        // SAFETY: índice dentro de la lista; puntero de salida válido.
+        let r = unsafe { (lvt.at_display_list)(lista.0, i, &mut p) };
+        let pantalla = Ptr::de("At_DisplayList", r, p)?;
+        // SAFETY: es un IADLXDisplay.
+        let pvt = unsafe { pantalla.tabla::<PantallaVt>() };
+        let mut nombre: *const std::ffi::c_char = std::ptr::null();
+        // SAFETY: interfaz viva; la cadena es de ADLX y vive lo que la pantalla.
+        let leido = unsafe { (pvt.name)(pantalla.0, &mut nombre) };
+        let nombre = if leido == ADLX_OK && !nombre.is_null() {
+            // SAFETY: cadena de C terminada en 0 (ADLX).
+            unsafe { std::ffi::CStr::from_ptr(nombre) }
+                .to_string_lossy()
+                .into_owned()
+        } else {
+            String::new()
+        };
+        let (mut w, mut h, mut hz) = (0i32, 0i32, 0f64);
+        // SAFETY: interfaz viva; punteros de salida válidos. Si falla quedan en cero.
+        unsafe {
+            let _ = (pvt.native_resolution)(pantalla.0, &mut w, &mut h);
+            let _ = (pvt.refresh_rate)(pantalla.0, &mut hz);
+        }
+        let mut p = null_mut();
+        // SAFETY: servicios y pantalla vivos; puntero de salida válido.
+        let r = unsafe { (vt.get_freesync)(servicios.0, pantalla.0, &mut p) };
+        let (soportado, encendido) = match Ptr::de("GetFreeSync", r, p) {
+            Ok(fs) => {
+                // SAFETY: IADLXDisplayFreeSync tiene la misma forma que la de AFMF.
+                let fvt = unsafe { fs.tabla::<AfmfVt>() };
+                let (mut s, mut e) = (0u8, 0u8);
+                // SAFETY: interfaz viva; punteros de salida válidos.
+                comprobar("FreeSync IsSupported", unsafe {
+                    (fvt.is_supported)(fs.0, &mut s)
+                })?;
+                if s != 0 {
+                    // SAFETY: igual que arriba.
+                    comprobar("FreeSync IsEnabled", unsafe { (fvt.is_enabled)(fs.0, &mut e) })?;
+                }
+                (s != 0, e != 0)
+            }
+            Err(Fallo::NoDisponible(_)) => (false, false),
+            Err(e) => return Err(e),
+        };
+        out.push(FreeSync {
+            nombre,
+            nativa: (w, h),
+            hz,
+            soportado,
+            encendido,
+        });
+    }
+    Ok(out)
 }
 
 /// Por qué no se pudo leer o cambiar AFMF.
@@ -455,6 +588,20 @@ mod tests {
         }
         // Otra vez en el mismo proceso (ADLX ya iniciado) también funciona.
         let _ = estado();
+    }
+
+    /// Extra: FreeSync solo se lee; sin AMD dice «no disponible» y no se cae.
+    #[test]
+    fn leer_freesync_no_cambia_nada() {
+        match freesync() {
+            Ok(v) => {
+                for p in &v {
+                    eprintln!("FreeSync: {p:?}");
+                }
+            }
+            Err(Fallo::NoDisponible(e)) => eprintln!("FreeSync not available: {e}"),
+            Err(e) => panic!("{e}"),
+        }
     }
 
     /// Escribe en el driver el mismo valor que ya tiene (prueba SetEnabled sin cambiar nada).

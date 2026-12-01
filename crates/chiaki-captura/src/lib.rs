@@ -16,8 +16,13 @@ pub mod app;
 pub mod audio;
 #[cfg(windows)]
 pub mod capa;
+// Extra: candado del HUD y texturas propias de las intermedias de la fluidez.
+#[cfg(windows)]
+pub mod cerrojo;
 // Extra: lo que el visor dice según la consola que llega por la capturadora.
 pub mod consola;
+// Extra: a qué hora se muestra cada imagen de la fluidez (solo lógica, sin GPU).
+pub mod compas;
 #[cfg(windows)]
 pub mod diagnostico;
 #[cfg(windows)]
@@ -51,6 +56,9 @@ pub mod rtx;
 pub mod teclado;
 #[cfg(windows)]
 pub mod video;
+// Extra: ¿FreeSync en el monitor del visor? (para presentar cada imagen a su hora).
+#[cfg(windows)]
+pub mod vrr;
 
 use std::path::PathBuf;
 #[cfg(windows)]

@@ -8,7 +8,16 @@
 //! FSR FG 4 no viene en el driver: hay que pasar la DLL firmada del SDK (`--dll RUTA` al
 //! `amd_fidelityfx_loader_dx12.dll`, con `amd_fidelityfx_framegeneration_dx12.dll` al lado).
 //!
-//! `cargo run --release -p chiaki-escalado --example medir_generacion -- --dll RUTA`
+//! Extra:
+//! - `--multi N` (2 a 4): N − 1 intermedias por cuadro (×N), cada una contra la referencia de su
+//!   instante (k − 1 + j/N); en la nota, el PSNR de cada posición. AMD FRC solo hace ×2.
+//! - `--clip RUTA`: en vez del video sintético, un video de verdad (por ejemplo una grabación de
+//!   la capturadora a 60 fps). Se decodifica con ffmpeg (`--ffmpeg RUTA`, si no el del PATH) a
+//!   1080p; entra uno de cada N cuadros y los escondidos son las referencias (lo que de verdad
+//!   pasó en ese instante). Los cortes se detectan solos. `--cuadros M`: cuántos reales (120).
+//!
+//! `cargo run --release -p chiaki-escalado --example medir_generacion -- --dll RUTA [--multi 4]
+//! [--clip RUTA]`
 
 #[cfg(windows)]
 fn main() {
@@ -22,7 +31,9 @@ fn main() {
 
 #[cfg(windows)]
 mod medir {
-    use std::path::PathBuf;
+    use std::io::Read;
+    use std::path::{Path, PathBuf};
+    use std::process::{Child, Command, Stdio};
     use std::time::Instant;
 
     use chiaki_amf::{Amf, Formato, Frc};
@@ -134,10 +145,14 @@ mod medir {
         ]
     }
 
-    fn mezcla(a: &[u8], b: &[u8]) -> Vec<u8> {
+    /// En un video de verdad no se sabe dónde está el HUD: toda la imagen menos un borde fino.
+    const ZONA_CLIP: (u32, u32, u32, u32) = (8, 8, TAM.0 - 8, TAM.1 - 8);
+
+    /// Mezcla de `a` a `b` con peso `w` (0,5 = 50/50).
+    fn mezcla(a: &[u8], b: &[u8], w: f32) -> Vec<u8> {
         a.iter()
             .zip(b)
-            .map(|(&x, &y)| u8::try_from((u16::from(x) + u16::from(y)).div_ceil(2)).unwrap_or(255))
+            .map(|(&x, &y)| (f32::from(x) + (f32::from(y) - f32::from(x)) * w).round() as u8)
             .collect()
     }
 
@@ -172,15 +187,173 @@ mod medir {
         v.iter().sum::<f64>() / v.len().max(1) as f64
     }
 
-    /// ¿Se mide la intermedia entre el cuadro `k - 1` y `k`?
+    /// ¿Se mide la intermedia entre el cuadro `k - 1` y `k`? (video sintético)
     fn cuenta(k: usize) -> bool {
         k % CORTE_CADA >= CALENTAR
+    }
+
+    /// De dónde salen los cuadros.
+    #[derive(Clone)]
+    enum Fuente {
+        Sintetica(Mov),
+        Clip {
+            ruta: PathBuf,
+            ffmpeg: PathBuf,
+            reales: usize,
+        },
+    }
+
+    impl Fuente {
+        fn hud(&self) -> bool {
+            matches!(self, Fuente::Sintetica(_))
+        }
+    }
+
+    /// Un real que entra, con lo que hace falta para medir la intermedia (o las intermedias)
+    /// entre el anterior y él.
+    struct Paso<'a> {
+        k: usize,
+        real: &'a [u8],
+        anterior: Option<&'a [u8]>,
+        /// Las referencias de las intermedias (instantes k − 1 + j/n, j = 1…n − 1).
+        refs: &'a [Vec<u8>],
+        /// Corte antes de este real: se reinicia y no se mide.
+        corte: bool,
+        /// Se mide (fuera de los primeros tras crear o tras un corte).
+        cuenta: bool,
+    }
+
+    /// Lee `ffmpeg` cuadro a cuadro (RGBA de `TAM`).
+    struct Decodificador {
+        hijo: Child,
+        buf: Vec<u8>,
+    }
+
+    impl Decodificador {
+        fn nuevo(ffmpeg: &Path, ruta: &Path, cuadros: usize) -> Result<Decodificador, String> {
+            let hijo = Command::new(ffmpeg)
+                .args(["-v", "error", "-nostdin", "-i"])
+                .arg(ruta)
+                .args([
+                    "-an",
+                    "-vf",
+                    &format!("scale={}:{}:flags=bicubic", TAM.0, TAM.1),
+                    "-pix_fmt",
+                    "rgba",
+                    "-frames:v",
+                    &cuadros.to_string(),
+                    "-f",
+                    "rawvideo",
+                    "-",
+                ])
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .spawn()
+                .map_err(|e| format!("ffmpeg ({}): {e}", ffmpeg.display()))?;
+            Ok(Decodificador {
+                hijo,
+                buf: vec![0; (TAM.0 * TAM.1 * 4) as usize],
+            })
+        }
+
+        fn siguiente(&mut self) -> Option<Vec<u8>> {
+            let out = self.hijo.stdout.as_mut()?;
+            out.read_exact(&mut self.buf).ok()?;
+            Some(self.buf.clone())
+        }
+    }
+
+    impl Drop for Decodificador {
+        fn drop(&mut self) {
+            let _ = self.hijo.kill();
+            let _ = self.hijo.wait();
+        }
+    }
+
+    /// Diferencia media de luma (0–255) entre dos cuadros, en una muestra de píxeles.
+    fn diferencia(a: &[u8], b: &[u8]) -> f64 {
+        let (mut s, mut n) = (0f64, 0u64);
+        for i in (0..a.len()).step_by(4 * 97) {
+            let l = |p: &[u8]| 0.2126 * f64::from(p[i]) + 0.7152 * f64::from(p[i + 1]) + 0.0722 * f64::from(p[i + 2]);
+            s += (l(a) - l(b)).abs();
+            n += 1;
+        }
+        s / n.max(1) as f64
+    }
+
+    /// Recorre los reales de `fuente` con ×`n` (n − 1 referencias entre cada par).
+    fn recorrer(
+        fuente: &Fuente,
+        n: usize,
+        mut f: impl FnMut(Paso<'_>) -> Result<(), String>,
+    ) -> Result<(), String> {
+        match fuente {
+            Fuente::Sintetica(v) => {
+                let mut anterior: Option<Vec<u8>> = None;
+                for k in 0..CUADROS {
+                    let real = cuadro(k as f32, *v);
+                    let mide = cuenta(k);
+                    let refs: Vec<Vec<u8>> = if mide {
+                        (1..n)
+                            .map(|j| cuadro(k as f32 - 1.0 + j as f32 / n as f32, *v))
+                            .collect()
+                    } else {
+                        Vec::new()
+                    };
+                    f(Paso {
+                        k,
+                        real: &real,
+                        anterior: anterior.as_deref(),
+                        refs: &refs,
+                        corte: k % CORTE_CADA == 0,
+                        cuenta: mide,
+                    })?;
+                    anterior = Some(real);
+                }
+            }
+            Fuente::Clip {
+                ruta,
+                ffmpeg,
+                reales,
+            } => {
+                let mut d = Decodificador::nuevo(ffmpeg, ruta, (reales - 1) * n + 1)?;
+                let mut anterior: Option<Vec<u8>> = None;
+                let mut desde_corte = 0usize;
+                for k in 0..*reales {
+                    let mut refs = Vec::new();
+                    if k > 0 {
+                        for _ in 1..n {
+                            let Some(r) = d.siguiente() else { return Ok(()) };
+                            refs.push(r);
+                        }
+                    }
+                    let Some(real) = d.siguiente() else { return Ok(()) };
+                    // Corte: el cuadro cambia de golpe (o el primero).
+                    let corte = anterior
+                        .as_deref()
+                        .is_none_or(|a| diferencia(a, &real) > 40.0);
+                    desde_corte = if corte { 0 } else { desde_corte + 1 };
+                    f(Paso {
+                        k,
+                        real: &real,
+                        anterior: anterior.as_deref(),
+                        refs: &refs,
+                        corte,
+                        cuenta: desde_corte >= CALENTAR && refs.len() + 1 == n,
+                    })?;
+                    anterior = Some(real);
+                }
+            }
+        }
+        Ok(())
     }
 
     #[derive(Default)]
     struct Resultado {
         imagen: Vec<f64>,
         hud: Vec<f64>,
+        /// PSNR de la imagen por posición de la intermedia (1/n, 2/n…).
+        posicion: Vec<Vec<f64>>,
         gpu: Vec<f64>,
         /// Solo el flujo óptico (FSR FG).
         flujo: Vec<f64>,
@@ -191,7 +364,46 @@ mod medir {
         nota: String,
     }
 
-    fn fsr_fg(lib: &'static Biblioteca, v: Mov, nombre: &str, cuadros: &[Vec<u8>]) -> Result<Resultado, String> {
+    impl Resultado {
+        /// Anota la intermedia `j` (desde 0) contra su referencia.
+        fn medir(&mut self, fuente: &Fuente, j: usize, s: &[u8], referencia: &[u8]) {
+            let [zi, zh] = zonas();
+            let p = if fuente.hud() {
+                self.hud.push(psnr(s, referencia, zh));
+                psnr(s, referencia, zi)
+            } else {
+                psnr(s, referencia, ZONA_CLIP)
+            };
+            self.imagen.push(p);
+            if self.posicion.len() <= j {
+                self.posicion.resize(j + 1, Vec::new());
+            }
+            self.posicion[j].push(p);
+        }
+
+        /// «1/4 31,2 · 2/4 30,1 · 3/4 31,0 dB» (solo con más de una).
+        fn por_posicion(&self) -> String {
+            let n = self.posicion.len() + 1;
+            if n <= 2 {
+                return String::new();
+            }
+            let v: Vec<String> = self
+                .posicion
+                .iter()
+                .enumerate()
+                .map(|(j, p)| format!("{}/{n} {:.2}", j + 1, media(p)))
+                .collect();
+            format!(" · por posición: {} dB", v.join(" · "))
+        }
+    }
+
+    fn fsr_fg(
+        lib: &'static Biblioteca,
+        fuente: &Fuente,
+        n: usize,
+        delta_ms: f32,
+        nombre: &str,
+    ) -> Result<Resultado, String> {
         let d11 = prueba::d3d11().map_err(|e| e.to_string())?;
         let mut it = Interpolador::nuevo(&d11, lib)?;
         let antes = memoria_local(&d11);
@@ -205,38 +417,41 @@ mod medir {
         it.medir()?;
         let (d, c) = (it.dispositivo11().clone(), it.contexto11().clone());
         let tex = it.textura_entrada().ok_or("no input")?.clone();
-        for (k, f) in cuadros.iter().enumerate() {
-            prueba::subir_a(&c, &tex, &bgra(f), TAM.0);
+        let mut guardado = false;
+        recorrer(fuente, n, |p| {
+            prueba::subir_a(&c, &tex, &bgra(p.real), TAM.0);
             let t = Instant::now();
-            it.procesar(k % CORTE_CADA == 0, 1000.0 / 60.0)?;
+            it.procesar_varias(p.corte, delta_ms, n - 1)?;
             let ti = it.tiempos()?;
             let hasta = t.elapsed().as_secs_f64() * 1000.0;
-            if !cuenta(k) {
-                continue;
+            if !p.cuenta {
+                return Ok(());
             }
             r.gpu.push(ti.flujo + ti.generar);
             r.flujo.push(ti.flujo);
             r.hasta.push(hasta);
-            let (s, _, _) = prueba::leer(&d, &c, it.textura_salida().ok_or("no output")?, 4)
-                .map_err(|e| e.to_string())?;
-            let s = bgra(&s);
-            let referencia = cuadro(k as f32 - 0.5, v);
-            let [zi, zh] = zonas();
-            r.imagen.push(psnr(&s, &referencia, zi));
-            r.hud.push(psnr(&s, &referencia, zh));
-            if k == CORTE_CADA - 1 {
-                guardar(&format!("fg_{nombre}"), &s);
+            for (j, referencia) in p.refs.iter().enumerate() {
+                let salida = it.textura_salida_n(j).ok_or("no output")?;
+                let (s, _, _) = prueba::leer(&d, &c, salida, 4).map_err(|e| e.to_string())?;
+                let s = bgra(&s);
+                r.medir(fuente, j, &s, referencia);
+                if !guardado && (p.k + 1) % CORTE_CADA == 0 {
+                    guardar(&format!("fg_{nombre}_{}de{n}", j + 1), &s);
+                }
             }
-        }
+            guardado |= (p.k + 1) % CORTE_CADA == 0;
+            Ok(())
+        })?;
         r.mem_proceso = memoria_local(&d11).saturating_sub(antes);
         if let Some((fg, flujo, compartidas)) = it.memoria() {
             r.mem_efecto = fg;
             r.nota = format!(
-                "FSR FG {} · flujo {:.2} ms (mediana), {:.0} MB · compartidas {:.0} MB",
+                "FSR FG {} · flujo {:.2} ms (mediana), {:.0} MB · compartidas {:.0} MB{}",
                 it.version().unwrap_or("?"),
                 percentil(&mut r.flujo, 50),
                 mb(flujo),
-                mb(compartidas)
+                mb(compartidas),
+                r.por_posicion()
             );
         }
         Ok(r)
@@ -278,7 +493,7 @@ mod medir {
         t.ok_or_else(|| "null texture".into())
     }
 
-    fn amf_frc(v: Mov, nombre: &str, cuadros: &[Vec<u8>]) -> Result<Resultado, String> {
+    fn amf_frc(fuente: &Fuente, nombre: &str) -> Result<Resultado, String> {
         let d11 = prueba::d3d11().map_err(|e| e.to_string())?;
         // SAFETY: dispositivo vivo; solo este hilo usa su contexto inmediato.
         let amf = unsafe { Amf::cargar(d11.as_raw()) }.map_err(|e| e.to_string())?;
@@ -296,13 +511,14 @@ mod medir {
         };
         let m = chiaki_escalado::marcas::Marcas11::nueva(&d11)?;
         // Tres texturas que se turnan (como `Gpu::a_rgb` del visor).
+        let negro = vec![0u8; (TAM.0 * TAM.1 * 4) as usize];
         let texturas = (0..3)
-            .map(|_| textura(&d11, &cuadros[0]))
+            .map(|_| textura(&d11, &negro))
             .collect::<Result<Vec<_>, _>>()?;
-        for (k, f) in cuadros.iter().enumerate() {
-            let tex = &texturas[k % 3];
-            prueba::subir_a(&c, tex, f, TAM.0);
-            if k % CORTE_CADA == 0 && k > 0 {
+        recorrer(fuente, 2, |p| {
+            let tex = &texturas[p.k % 3];
+            prueba::subir_a(&c, tex, p.real, TAM.0);
+            if p.corte && p.k > 0 {
                 frc.reiniciar();
             }
             let t = Instant::now();
@@ -314,26 +530,21 @@ mod medir {
             // Espera a que la GPU pase la marca final: la intermedia ya está hecha.
             let gpu = m.ms(&c);
             let hasta = t.elapsed().as_secs_f64() * 1000.0;
-            let Some(salida) = salida else {
-                continue;
+            let (Some(salida), true) = (salida, p.cuenta) else {
+                return Ok(());
             };
-            if !cuenta(k) {
-                continue;
-            }
             r.gpu.push(gpu);
             r.hasta.push(hasta);
             let raw = salida.as_raw();
             // SAFETY: la salida de FRC es un ID3D11Texture2D vivo de este dispositivo.
             let t2 = unsafe { ID3D11Texture2D::from_raw_borrowed(&raw) }.ok_or("null FRC output")?;
             let (s, _, _) = prueba::leer(&d11, &c, t2, 4).map_err(|e| e.to_string())?;
-            let referencia = cuadro(k as f32 - 0.5, v);
-            let [zi, zh] = zonas();
-            r.imagen.push(psnr(&s, &referencia, zi));
-            r.hud.push(psnr(&s, &referencia, zh));
-            if k == CORTE_CADA - 1 {
+            r.medir(fuente, 0, &s, &p.refs[0]);
+            if p.k == CORTE_CADA - 1 {
                 guardar(&format!("frc_{nombre}"), &s);
             }
-        }
+            Ok(())
+        })?;
         r.mem_proceso = memoria_local(&d11).saturating_sub(antes);
         Ok(r)
     }
@@ -372,50 +583,124 @@ mod medir {
         );
     }
 
+    /// Repetir el anterior y mezclar (con el peso de cada instante): lo que hay que superar.
+    fn referencias(caso: &str, fuente: &Fuente, n: usize) -> Result<(), String> {
+        let (mut rep, mut mez) = (Resultado::default(), Resultado::default());
+        recorrer(fuente, n, |p| {
+            let Some(a) = p.anterior.filter(|_| p.cuenta) else {
+                return Ok(());
+            };
+            for (j, referencia) in p.refs.iter().enumerate() {
+                let w = (j + 1) as f32 / n as f32;
+                rep.medir(fuente, j, a, referencia);
+                mez.medir(fuente, j, &mezcla(a, p.real, w), referencia);
+            }
+            Ok(())
+        })?;
+        let hud = |r: &Resultado| {
+            if r.hud.is_empty() {
+                "—".to_string()
+            } else {
+                format!("{:.2}", media(&r.hud))
+            }
+        };
+        println!(
+            "| {caso} | repetir el anterior | {:.2} | {} | — | — | — | — | {} |",
+            media(&rep.imagen),
+            hud(&rep),
+            rep.por_posicion().trim_start_matches(" · ")
+        );
+        println!(
+            "| {caso} | mezcla | {:.2} | {} | — | — | — | — | {} |",
+            media(&mez.imagen),
+            hud(&mez),
+            mez.por_posicion().trim_start_matches(" · ")
+        );
+        Ok(())
+    }
+
+    fn medir_caso(
+        caso: &str,
+        nombre: &str,
+        fuente: &Fuente,
+        n: usize,
+        delta_ms: f32,
+        lib: Option<&'static Biblioteca>,
+    ) {
+        if let Err(e) = referencias(caso, fuente, n) {
+            println!("| {caso} | referencias | error: {e} |");
+            return;
+        }
+        if n == 2 {
+            match amf_frc(fuente, nombre) {
+                Ok(mut r) => linea(caso, "AMF FRC (F6)", &mut r),
+                Err(e) => println!("| {caso} | AMF FRC (F6) | error: {e} |"),
+            }
+        } else {
+            println!("| {caso} | AMF FRC (F6) | solo ×2 |");
+        }
+        if let Some(lib) = lib {
+            match fsr_fg(lib, fuente, n, delta_ms, nombre) {
+                Ok(mut r) => linea(caso, &format!("FSR FG 4 + flujo propio (×{n})"), &mut r),
+                Err(e) => println!("| {caso} | FSR FG 4 (×{n}) | error: {e} |"),
+            }
+        }
+    }
+
     pub fn main() {
         let mut args = std::env::args().skip(1);
         let mut dll = std::env::var_os("AXOLOT_FSR_FG_DLL").map(PathBuf::from);
+        let mut n = 2usize;
+        let mut clip: Option<PathBuf> = None;
+        let mut ffmpeg = PathBuf::from("ffmpeg");
+        let mut reales = 120usize;
+        let mut fps = 60f32;
         while let Some(a) = args.next() {
-            if a == "--dll" {
-                dll = args.next().map(PathBuf::from);
+            match a.as_str() {
+                "--dll" => dll = args.next().map(PathBuf::from),
+                "--multi" => n = args.next().and_then(|v| v.parse().ok()).unwrap_or(2),
+                "--clip" => clip = args.next().map(PathBuf::from),
+                "--ffmpeg" => ffmpeg = args.next().map(PathBuf::from).unwrap_or(ffmpeg),
+                "--cuadros" => reales = args.next().and_then(|v| v.parse().ok()).unwrap_or(reales),
+                "--fps" => fps = args.next().and_then(|v| v.parse().ok()).unwrap_or(fps),
+                otro => {
+                    eprintln!("no se entiende {otro:?}");
+                    std::process::exit(2);
+                }
             }
+        }
+        if !(2..=chiaki_escalado::generacion::MAXIMO_GENERADAS + 1).contains(&n) {
+            eprintln!("--multi: de 2 a {}", chiaki_escalado::generacion::MAXIMO_GENERADAS + 1);
+            std::process::exit(2);
         }
         let lib = dll.as_deref().map(Biblioteca::de_ruta);
         if let Some(Err(e)) = &lib {
             eprintln!("FSR FG: {e}");
         }
+        let lib = match lib {
+            Some(Ok(l)) => Some(l),
+            _ => None,
+        };
         println!(
             "| Escena | Método | PSNR imagen (dB) | PSNR HUD (dB) | GPU ms (mediana / p95) | ms hasta la intermedia (mediana) | crear (ms) | memoria efecto / proceso (MB) | nota |"
         );
         println!("|---|---|---|---|---|---|---|---|---|");
-        for (n, (caso, v)) in CASOS.into_iter().enumerate() {
-            let nombre = n.to_string();
-            let cuadros: Vec<Vec<u8>> = (0..CUADROS).map(|k| cuadro(k as f32, v)).collect();
-            // Referencias: repetir el cuadro anterior y mezclar 50/50.
-            let (mut rep, mut mez, mut rep_hud) = (Vec::new(), Vec::new(), Vec::new());
-            for k in (1..CUADROS).filter(|&k| cuenta(k)) {
-                let referencia = cuadro(k as f32 - 0.5, v);
-                let [zi, zh] = zonas();
-                rep.push(psnr(&cuadros[k - 1], &referencia, zi));
-                rep_hud.push(psnr(&cuadros[k - 1], &referencia, zh));
-                mez.push(psnr(&mezcla(&cuadros[k - 1], &cuadros[k]), &referencia, zi));
-            }
-            println!(
-                "| {caso} | repetir el anterior | {:.2} | {:.2} | — | — | — | — | |",
-                media(&rep),
-                media(&rep_hud)
-            );
-            println!("| {caso} | mezcla 50/50 | {:.2} | — | — | — | — | — | |", media(&mez));
-            match amf_frc(v, &nombre, &cuadros) {
-                Ok(mut r) => linea(caso, "AMF FRC (F6)", &mut r),
-                Err(e) => println!("| {caso} | AMF FRC (F6) | error: {e} |"),
-            }
-            if let Some(Ok(lib)) = lib {
-                match fsr_fg(lib, v, &nombre, &cuadros) {
-                    Ok(mut r) => linea(caso, "FSR FG 4 + flujo propio", &mut r),
-                    Err(e) => println!("| {caso} | FSR FG 4 | error: {e} |"),
-                }
-            }
+        if let Some(ruta) = clip {
+            let caso = ruta
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "clip".into());
+            let fuente = Fuente::Clip {
+                ruta,
+                ffmpeg,
+                reales: reales.max(CALENTAR + 2),
+            };
+            // Entra uno de cada n: el tiempo entre reales es n cuadros del clip.
+            medir_caso(&caso, "clip", &fuente, n, 1000.0 / fps * n as f32, lib);
+            return;
+        }
+        for (i, (caso, v)) in CASOS.into_iter().enumerate() {
+            medir_caso(caso, &i.to_string(), &Fuente::Sintetica(v), n, 1000.0 / 60.0, lib);
         }
     }
 }

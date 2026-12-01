@@ -46,6 +46,12 @@ struct Valores {
     captura_hdr: String,
     fsr_fg: bool,
     escalado: String,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    multiplicador: String,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    hud: bool,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    cadencia: String,
     formato: String,
     bateria: bool,
     vibracion: bool,
@@ -83,6 +89,9 @@ fn valores(shell: &AppShell) -> Valores {
         captura_hdr: s.plus_captura_hdr(),
         fsr_fg: s.plus_visor_fsr_fg(),
         escalado: s.plus_visor_escalado(),
+        multiplicador: s.plus_visor_fluidez_multiplicador(),
+        hud: s.plus_visor_fluidez_hud(),
+        cadencia: s.plus_visor_fluidez_cadencia(),
         formato: s.plus_captura_formato(),
         bateria: s.plus_bateria(),
         vibracion: s.plus_vibracion_otros(),
@@ -410,6 +419,63 @@ pub(super) fn visor(shell: &AppShell) -> Section {
             true,
             v.fsr_fg,
             |on, s| s.set_plus_visor_fsr_fg(on),
+        ));
+    }
+    // Extra: cuántas intermedias, el candado del HUD y el ritmo del juego (solo Windows).
+    #[cfg(windows)]
+    {
+        use chiaki_captura::compas::{self, Cadencia};
+        let elegido = compas::multiplicador_de_clave(&v.multiplicador);
+        sec.push(select_row(
+            "plus-visor-fluidez-multiplicador",
+            t!("settings.extras.viewer_fluidez_multiplicador"),
+            Some(t!("settings.extras.viewer_fluidez_multiplicador_desc")),
+            "visor capturadora capture viewer fluidez smooth interpolacion interpolación interpolation generacion generación frame generation multiplicador multiplier x2 x3 x4 freesync vrr 120 fps",
+            true,
+            compas::MULTIPLICADORES
+                .iter()
+                .map(|k| {
+                    let nombre = match compas::multiplicador_de_clave(k) {
+                        0 => t!("captura_hdr.auto").to_owned(),
+                        n => format!("×{n}"),
+                    };
+                    SelectOption::new(*k, nombre)
+                })
+                .collect(),
+            compas::MULTIPLICADORES
+                .iter()
+                .copied()
+                .find(|k| compas::multiplicador_de_clave(k) == elegido)
+                .unwrap_or("auto"),
+            |valor, s| s.set_plus_visor_fluidez_multiplicador(valor.to_owned()),
+        ));
+        sec.push(toggle_row_with(
+            "plus-visor-fluidez-hud",
+            t!("settings.extras.viewer_fluidez_hud"),
+            Some(t!("settings.extras.viewer_fluidez_hud_desc")),
+            "visor capturadora capture viewer fluidez smooth interpolacion interpolación interpolation hud marcador scoreboard minimapa minimap texto text quieto steady",
+            true,
+            v.hud,
+            |on, s| s.set_plus_visor_fluidez_hud(on),
+        ));
+        sec.push(select_row(
+            "plus-visor-fluidez-cadencia",
+            t!("settings.extras.viewer_fluidez_cadencia"),
+            Some(t!("settings.extras.viewer_fluidez_cadencia_desc")),
+            "visor capturadora capture viewer fluidez smooth interpolacion interpolación interpolation ritmo cadencia cadence pace 30 fps 60 bloqueado locked",
+            true,
+            Cadencia::TODAS
+                .iter()
+                .map(|c| {
+                    let nombre = match c {
+                        Cadencia::Auto => t!("captura_hdr.auto"),
+                        Cadencia::Treinta => t!("settings.extras.viewer_fluidez_cadencia_30"),
+                    };
+                    SelectOption::new(c.clave(), nombre)
+                })
+                .collect(),
+            Cadencia::de_clave(&v.cadencia).clave(),
+            |valor, s| s.set_plus_visor_fluidez_cadencia(valor.to_owned()),
         ));
     }
     sec.push(select_row(

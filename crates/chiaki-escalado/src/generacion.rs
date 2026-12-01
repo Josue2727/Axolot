@@ -75,9 +75,14 @@ pub struct EntradasGeneracion<'a> {
     pub vectores: &'a ID3D12Resource,
     /// Profundidad en cero (`R32_FLOAT`, `NON_PIXEL_SHADER_RESOURCE`).
     pub profundidad: &'a ID3D12Resource,
-    /// Donde sale la intermedia (en el formato del contexto, `UNORDERED_ACCESS`).
-    pub salida: &'a ID3D12Resource,
+    /// Donde salen las intermedias, en orden (en el formato del contexto, `UNORDERED_ACCESS`).
+    /// Extra: de 1 a 4 (`numGeneratedFrames` de FSR FG 4: ×2 a ×5).
+    pub salidas: &'a [&'a ID3D12Resource],
 }
+
+/// Extra: intermedias por cuadro que acepta FSR FG 4 (`outputs[4]` de
+/// `ffxDispatchDescFrameGeneration`).
+pub const MAXIMO_GENERADAS: usize = 4;
 
 /// Un contexto de FSR Frame Generation.
 pub struct Generador {
@@ -200,8 +205,8 @@ impl Generador {
         Ok(g)
     }
 
-    /// Graba en `lista` la intermedia entre el cuadro anterior y `e.color`: configura, prepara
-    /// (vectores y profundidad) y genera a mano en `e.salida`, sin swapchain. `reiniciar`: corte
+    /// Graba en `lista` las intermedias entre el cuadro anterior y `e.color`: configura, prepara
+    /// (vectores y profundidad) y genera a mano en `e.salidas`, sin swapchain. `reiniciar`: corte
     /// de escena (o primer cuadro): FSR FG olvida el anterior.
     pub fn grabar(
         &mut self,
@@ -291,14 +296,17 @@ impl Generador {
         if r != ffx::OK {
             return Err(format!("ffxDispatch (prepare): {} ({r})", ffx::nombre_codigo(r)));
         }
+        let cuantos = e.salidas.len().clamp(1, MAXIMO_GENERADAS);
         let mut salidas = [ffx::Recurso::default(); 4];
-        salidas[0] = recurso(e.salida, color, true);
+        for (s, r) in salidas.iter_mut().zip(e.salidas) {
+            *s = recurso(r, color, true);
+        }
         let generar = ffx::DespachoGeneracion {
             cabecera: Cabecera::de(ffx::TIPO_DESPACHO_GENERACION),
             lista: lista.as_raw(),
             color: recurso(e.color, color, false),
             salidas,
-            cuantos: 1,
+            cuantos: cuantos as u32,
             reiniciar,
             transferencia: ffx::TRANSFERENCIA_SRGB,
             luminancia: [0.0, 1.0],
@@ -335,8 +343,8 @@ struct Recursos {
     vectores: Compartida,
     vectores_uav: ID3D11UnorderedAccessView,
     profundidad: Compartida,
-    salida: Compartida,
-    salida_srv: ID3D11ShaderResourceView,
+    /// Extra: de 1 a [`MAXIMO_GENERADAS`] (se crean al pedirlas).
+    salidas: Vec<(Compartida, ID3D11ShaderResourceView)>,
 }
 
 /// Tiempos de GPU del último cuadro (solo con [`Interpolador::medir`]).
@@ -407,21 +415,17 @@ impl Interpolador {
         let profundidad = p
             .textura(w, h, DXGI_FORMAT_R32_FLOAT, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS)
             .map_err(|err| format!("shared depth: {err}"))?;
-        let salida = p
-            .textura(w, h, formato, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS)
-            .map_err(|err| format!("shared output: {err}"))?;
+        let salida = Self::salida(p, tam, formato)?;
         let d = &p.disp11;
         // SAFETY: vistas de texturas abiertas en este mismo dispositivo.
-        let (color_rtv, color_srv, vectores_uav, salida_srv) = unsafe {
-            let (mut rtv, mut srv, mut uav, mut out) = (None, None, None, None);
+        let (color_rtv, color_srv, vectores_uav) = unsafe {
+            let (mut rtv, mut srv, mut uav) = (None, None, None);
             d.CreateRenderTargetView(&color.d3d11, None, Some(&mut rtv))
                 .map_err(e("color RTV"))?;
             d.CreateShaderResourceView(&color.d3d11, None, Some(&mut srv))
                 .map_err(e("color SRV"))?;
             d.CreateUnorderedAccessView(&vectores.d3d11, None, Some(&mut uav))
                 .map_err(e("vectors UAV"))?;
-            d.CreateShaderResourceView(&salida.d3d11, None, Some(&mut out))
-                .map_err(e("output SRV"))?;
             let mut prof = None;
             d.CreateUnorderedAccessView(&profundidad.d3d11, None, Some(&mut prof))
                 .map_err(e("depth UAV"))?;
@@ -434,7 +438,6 @@ impl Interpolador {
                 rtv.ok_or_else(falta)?,
                 srv.ok_or_else(falta)?,
                 uav.ok_or_else(falta)?,
-                out.ok_or_else(falta)?,
             )
         };
         let flujo = Flujo::nuevo(d, w, h).map_err(e("optical flow"))?;
@@ -448,9 +451,25 @@ impl Interpolador {
             vectores,
             vectores_uav,
             profundidad,
-            salida,
-            salida_srv,
+            salidas: vec![salida],
         })
+    }
+
+    /// Extra: una textura de salida compartida (D3D12 → D3D11) con su vista.
+    fn salida(
+        p: &Puente,
+        (w, h): (u32, u32),
+        formato: DXGI_FORMAT,
+    ) -> Result<(Compartida, ID3D11ShaderResourceView), String> {
+        let salida = p
+            .textura(w, h, formato, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS)
+            .map_err(|err| format!("shared output: {err}"))?;
+        let mut out = None;
+        // SAFETY: vista de una textura abierta en este mismo dispositivo.
+        unsafe { p.disp11.CreateShaderResourceView(&salida.d3d11, None, Some(&mut out)) }
+            .map_err(|err| format!("output SRV: {err}"))?;
+        let out = out.ok_or_else(|| "null view".to_string())?;
+        Ok((salida, out))
     }
 
     /// Dónde dibuja el visor el cuadro nuevo (RGB), si está preparado.
@@ -465,7 +484,12 @@ impl Interpolador {
 
     /// La intermedia del último cuadro (D3D11, en el formato preparado).
     pub fn textura_salida(&self) -> Option<&ID3D11Texture2D> {
-        self.rec.as_ref().map(|r| &r.salida.d3d11)
+        self.textura_salida_n(0)
+    }
+
+    /// Extra: la intermedia `i` (desde 0) del último cuadro, si se generó.
+    pub fn textura_salida_n(&self, i: usize) -> Option<&ID3D11Texture2D> {
+        self.rec.as_ref()?.salidas.get(i).map(|(s, _)| &s.d3d11)
     }
 
     pub fn dispositivo11(&self) -> &ID3D11Device {
@@ -490,7 +514,10 @@ impl Interpolador {
     pub fn memoria(&self) -> Option<(u64, u64, u64)> {
         let r = self.rec.as_ref()?;
         let tex = |c: &Compartida| u64::from(c.ancho) * u64::from(c.alto) * 4;
-        let compartidas = tex(&r.color) + tex(&r.vectores) + tex(&r.profundidad) + tex(&r.salida);
+        let compartidas = tex(&r.color)
+            + tex(&r.vectores)
+            + tex(&r.profundidad)
+            + r.salidas.iter().map(|(s, _)| tex(s)).sum::<u64>();
         Some((r.generador.memoria.unwrap_or(0), r.flujo.memoria(), compartidas))
     }
 
@@ -502,7 +529,28 @@ impl Interpolador {
         reiniciar: bool,
         delta_ms: f32,
     ) -> Result<ID3D11ShaderResourceView, String> {
+        let mut v = self.procesar_varias(reiniciar, delta_ms, 1)?;
+        v.pop().ok_or_else(|| "no output".to_string())
+    }
+
+    /// Extra: como [`Interpolador::procesar`] con `cuantas` intermedias (de 1 a
+    /// [`MAXIMO_GENERADAS`]) repartidas a partes iguales entre el cuadro anterior y el nuevo,
+    /// en orden. Devuelve sus vistas (válidas hasta el próximo cuadro).
+    pub fn procesar_varias(
+        &mut self,
+        reiniciar: bool,
+        delta_ms: f32,
+        cuantas: usize,
+    ) -> Result<Vec<ID3D11ShaderResourceView>, String> {
+        let cuantas = cuantas.clamp(1, MAXIMO_GENERADAS);
         let r = self.rec.as_mut().ok_or("not prepared")?;
+        while r.salidas.len() < cuantas {
+            let tam = r.generador.tam;
+            let formato = r.generador.formato;
+            r.salidas.push(Self::salida(&self.puente, tam, formato)?);
+        }
+        let salidas: Vec<&ID3D12Resource> =
+            r.salidas[..cuantas].iter().map(|(s, _)| &s.d3d12).collect();
         let ctx = self.puente.ctx11.clone();
         if let Some((m11, _)) = &self.marcas {
             m11.empezar(&ctx);
@@ -527,11 +575,13 @@ impl Interpolador {
                     D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
                 )
             })
-            .chain([transicion(
-                &r.salida.d3d12,
-                D3D12_RESOURCE_STATE_COMMON,
-                D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-            )])
+            .chain(salidas.iter().map(|s| {
+                transicion(
+                    s,
+                    D3D12_RESOURCE_STATE_COMMON,
+                    D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                )
+            }))
             .collect();
         let vuelta: Vec<_> = entradas
             .iter()
@@ -542,11 +592,13 @@ impl Interpolador {
                     D3D12_RESOURCE_STATE_COMMON,
                 )
             })
-            .chain([transicion(
-                &r.salida.d3d12,
-                D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                D3D12_RESOURCE_STATE_COMMON,
-            )])
+            .chain(salidas.iter().map(|s| {
+                transicion(
+                    s,
+                    D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                    D3D12_RESOURCE_STATE_COMMON,
+                )
+            }))
             .collect();
         // SAFETY: lista abierta; recursos vivos; las barreras no suman referencias.
         unsafe { lista.ResourceBarrier(&ida) };
@@ -559,7 +611,7 @@ impl Interpolador {
                 color: &r.color.d3d12,
                 vectores: &r.vectores.d3d12,
                 profundidad: &r.profundidad.d3d12,
-                salida: &r.salida.d3d12,
+                salidas: &salidas,
             },
             reiniciar,
             delta_ms,
@@ -572,7 +624,7 @@ impl Interpolador {
         unsafe { lista.ResourceBarrier(&vuelta) };
         self.puente.enviar().map_err(err("submit"))?;
         grabado?;
-        Ok(r.salida_srv.clone())
+        Ok(r.salidas[..cuantas].iter().map(|(_, v)| v.clone()).collect())
     }
 
     /// Activa la medida de tiempos de GPU ([`Interpolador::tiempos`]).

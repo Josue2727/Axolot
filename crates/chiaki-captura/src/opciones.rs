@@ -82,6 +82,8 @@ pub struct Opciones {
     pub fsr_fg: bool,
     /// Extra: quién amplía con F7 (sin NVIDIA).
     pub escalado: crate::escalado::Motor,
+    /// Extra: multiplicador, candado del HUD y cadencia de la fluidez.
+    pub fluidez: crate::compas::AjustesFluidez,
 }
 
 impl Default for Opciones {
@@ -101,6 +103,7 @@ impl Default for Opciones {
             hdr: crate::hdr::Pedido::Auto,
             fsr_fg: false,
             escalado: crate::escalado::Motor::Auto,
+            fluidez: crate::compas::AjustesFluidez::default(),
         }
     }
 }
@@ -141,6 +144,13 @@ impl Opciones {
             hdr: crate::hdr::Pedido::de_clave(&s.plus_captura_hdr()),
             fsr_fg: s.plus_visor_fsr_fg(),
             escalado: crate::escalado::Motor::de_clave(&s.plus_visor_escalado()),
+            fluidez: crate::compas::AjustesFluidez {
+                multiplicador: crate::compas::multiplicador_de_clave(
+                    &s.plus_visor_fluidez_multiplicador(),
+                ),
+                hud: s.plus_visor_fluidez_hud(),
+                cadencia: crate::compas::Cadencia::de_clave(&s.plus_visor_fluidez_cadencia()),
+            },
         }
     }
 
