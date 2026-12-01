@@ -244,11 +244,14 @@ Lo que cambió:
   sin pasar de los Hz del monitor (con más, cortaría la imagen). Con otras tarjetas o sin FreeSync,
   todo como antes (`plus/visor_vsync`). Cabeceras: [ADLX](https://github.com/GPUOpen-LibrariesAndSDKs/ADLX)
   (`SDK/Include/IDisplays.h`, `IDisplaySettings.h`).
-- **×2, ×3, ×4** (Ajustes → Extras → Visor de capturadora → «Fluidez AMD: multiplicador»):
-  Automático elige con FreeSync el mayor n ≤ 4 con fps·n ≤ 0,92·Hz (30 fps en 165 Hz → ×4,
-  60 → ×2) y con Hz fijos un múltiplo exacto si hay o ×2 si cabe. FSR FG 4 genera varias en un
-  despacho (`numGeneratedFrames`); si el driver no acepta más de una, queda en ×2 sola y lo anota
-  en el log. AMF FRC solo hace ×2.
+- **×3 y ×4: no, por ahora.** El código reparte cualquier número de intermedias por tramo
+  (`compas::multiplicador`: con FreeSync, el mayor n ≤ 4 con fps·n ≤ 0,92·Hz; con Hz fijos, un
+  múltiplo exacto o ×2), pero **FSR FG 4.0.2 (SDK v2.4.0) solo genera una**: acepta
+  `numGeneratedFrames` de hasta 4 sin dar error y deja negras la 2.ª y la 3.ª (medido el 01/12 en
+  la RX 9060 XT con `ia_en_la_gpu`; el swapchain del propio SDK siempre pide 1,
+  [`FrameInterpolationSwapchainDX12.cpp`](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/framegeneration/fsr3/dx12/FrameInterpolationSwapchainDX12.cpp)).
+  AMF FRC también da una. Así que la IA queda en ×2 (`MotorIa::maximo`) y la fila de Ajustes se
+  quitó; `medir_generacion --multi 4` sirve para comprobar una versión nueva de AMD.
 - **HUD quieto** («Fluidez AMD: HUD quieto», encendido; `cerrojo.rs` + `cerrojo.hlsl`): por cada
   píxel se lleva cuánto lleva quieto entre reales (diferencia 3×3 ≤ 3/255); donde lleva rato
   quieto y tiene contraste (letras, marcadores, minimapa) la intermedia toma el píxel real en vez
@@ -262,9 +265,23 @@ Lo que cambió:
   escondidos son la referencia), además del sintético. Compara con repetir el anterior y con la
   mezcla.
 
-Falta medirlo en su GPU (con el visor cerrado): `ia_en_la_gpu` (incluye ×4 con FreeSync a 30 fps),
-`fluidez_en_la_gpu`, `nunca_negro_en_la_gpu`, `sin_hz_de_sobra_solo_los_reales` y
-`medir_generacion --multi 4`.
+Medido en su GPU el 01/12 (RX 9060 XT, sin ventana): las primeras pruebas fallaron y mostraron
+tres errores, ya arreglados:
+
+1. Con ×4 pedido, la 2.ª y la 3.ª intermedia salían negras (lo de FSR FG de arriba) → ×2.
+2. Cuando el juego pasaba de 30 a 60 fps, la recta vieja no se olvidaba (un fotograma «reparado»
+   y uno «salto», alternados: intervalos de 29,5/2,5 ms y un retraso pegado en 34 ms que dejaba
+   atrás la cola: 27 imágenes saltadas en 79). Ahora cada fotograma lleva su número de paso
+   contado contra la recta, y el intervalo medio de los últimos cuatro, lejos de la recta, es otro
+   ritmo (prueba `de_treinta_a_sesenta_y_vuelta`).
+3. Un fotograma que llega a la GPU más de un intervalo tarde (tras crear el motor, ~0,4 s, o un
+   tirón del visor) dejaba el retraso alto mucho rato. Ahora se muestra ya y no cuenta
+   (`atrasado_no_deja_retraso`); el multiplicador no se decide hasta tener la recta.
+
+Después: FRC a 30 fps por una capturadora a 60 → 18 intermedias de 18, 0 saltadas, retraso
+24 ms; IA (60 fps, corte, 30 fps con FreeSync) → 89 intermedias, una por tramo, 0 saltadas, ninguna
+negra; 30 → 60 → corte → 30 con FRC → 0 imágenes mal (barra fuera de su sitio o negra), 2
+saltadas; 60 fps en 60 Hz → solo los reales.
 
 ### Medidas (FSR FG 4 contra AMF FRC)
 
@@ -411,9 +428,9 @@ cambio chico):
    altura de 1080p).
 7. **RIFE: no**, por ahora (medido arriba: 84 ms por intermedia a 1080p contra 3,0 ms de FSR FG 4).
 
-8. **Ritmo propio con FreeSync, ×N, HUD quieto y 60→30** (pedido de Josue el 01/12 tras mirarlo en
-   su pantalla; ver «Ritmo, FreeSync, ×N y HUD»). El HUD quieto viene encendido; el multiplicador y
-   el ritmo, en Automático.
+8. **Ritmo propio con FreeSync, HUD quieto y 60→30** (pedido de Josue el 01/12 tras mirarlo en
+   su pantalla; ver «Ritmo, FreeSync, ×N y HUD»). El HUD quieto viene encendido y el ritmo, en
+   Automático. ×3/×4 esperan a que FSR FG genere más de una por cuadro.
 
 Lo único que queda para Josue es mirarlo en pantalla: F7 (FSR 4 y XeSS) contra apagado, y F6 (ahora
 con IA) contra AMD FRC con un juego, sobre todo el HUD y los paneos rápidos.

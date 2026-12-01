@@ -10,7 +10,8 @@
 //!
 //! Extra:
 //! - `--multi N` (2 a 4): N − 1 intermedias por cuadro (×N), cada una contra la referencia de su
-//!   instante (k − 1 + j/N); en la nota, el PSNR de cada posición. AMD FRC solo hace ×2.
+//!   instante (k − 1 + j/N); en la nota, el PSNR de cada posición. AMD FRC solo hace ×2, y FSR
+//!   FG 4.0.2 solo escribe la primera (01/12/2026): sirve para comprobar una versión nueva.
 //! - `--clip RUTA`: en vez del video sintético, un video de verdad (por ejemplo una grabación de
 //!   la capturadora a 60 fps). Se decodifica con ffmpeg (`--ffmpeg RUTA`, si no el del PATH) a
 //!   1080p; entra uno de cada N cuadros y los escondidos son las referencias (lo que de verdad

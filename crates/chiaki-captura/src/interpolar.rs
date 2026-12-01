@@ -122,6 +122,9 @@ pub enum Toca {
 /// Extra: se toma como «ya» lo que toca dentro de esto (el temporizador despierta con ~0,5 ms
 /// de error).
 const ADELANTO: Duration = Duration::from_micros(500);
+/// Tramos anteriores que pueden seguir en la cola (más viejos, se saltan): con el retraso de un
+/// cambio de ritmo, el real de dos tramos atrás puede no haberse mostrado aún.
+const ATRAS: u64 = 2;
 
 pub struct Fluidez {
     motor: Motor,
@@ -152,6 +155,8 @@ pub struct Fluidez {
     pub intermedias: u64,
     /// Extra: imágenes que llegaron tarde a su hora y no se mostraron.
     pub saltadas: u64,
+    /// El tramo de la última imagen que salió de la cola.
+    mostrado: u64,
     /// Lo que salió mal al crear o usar FRC (se apaga sola y se avisa una vez).
     pub fallo: Option<String>,
     /// Extra: el mismo fallo en corto, para la fila del menú (solo con la IA).
@@ -274,6 +279,7 @@ impl Fluidez {
             frc_tirar: false,
             intermedias: 0,
             saltadas: 0,
+            mostrado: 0,
             fallo: None,
             fallo_corto: None,
             detalle: None,
@@ -395,6 +401,11 @@ impl Fluidez {
     /// Extra: cuántas imágenes por tramo (ver [`compas::multiplicador`]). Un cambio vale si dura
     /// [`chiaki_amf::ritmo::HISTERESIS`] (una ráfaga del USB no lo prende y apaga).
     fn elegir_n(&mut self, ahora: Instant) -> u32 {
+        // Sin saber aún a cuántos fps va el juego (la recta pide unos cuantos), no se decide
+        // (solo los reales): con 60 fps en 60 Hz no caben y se verían intermedias un segundo.
+        if self.n == 0 && !self.compas.con_recta() {
+            return 0;
+        }
         let maximo = match &self.motor {
             Motor::Frc { .. } => 2,
             Motor::Ia(m) => 1 + m.maximo() as u32,
@@ -493,7 +504,7 @@ impl Fluidez {
             } => {
                 let tramo = self.tramo;
                 let antes = self.cola.len();
-                self.cola.retain(|c| c.tramo + 1 >= tramo);
+                self.cola.retain(|c| c.tramo + ATRAS >= tramo);
                 self.saltadas += (antes - self.cola.len()) as u64;
                 for (h, v) in intermedias.into_iter().zip(vistas) {
                     self.cola.push_back(Cuadro {
@@ -637,8 +648,8 @@ impl Fluidez {
         hechas: Vec<Hecha>,
         n: u32,
     ) -> Vec<ID3D11ShaderResourceView> {
-        // Las de este tramo y las del anterior, que pueden seguir en la cola.
-        let vivas = 2 * (n as usize - 1) + 1;
+        // Las de este tramo y las de los anteriores que pueden seguir en la cola.
+        let vivas = (ATRAS as usize + 1) * (n as usize - 1) + 1;
         let fuerza = if self.ajustes.hud { 1.0 } else { 0.0 };
         let mut vistas = Vec::with_capacity(hechas.len());
         for h in hechas {
@@ -687,6 +698,7 @@ impl Fluidez {
             return Toca::Nada;
         };
         gpu.fuente_rgb = Some(c.vista);
+        self.mostrado = c.tramo;
         match c.real {
             Some(t) => Toca::Real(t),
             None => {
@@ -773,18 +785,18 @@ mod tests {
     }
 
     /// Como el bucle del visor hasta `limite`: cada imagen de la cola a su hora. Devuelve lo que
-    /// se mostró (qué fue y la vista).
+    /// se mostró (qué fue, de qué tramo y la vista).
     fn mostrar_hasta(
         fl: &mut Fluidez,
         gpu: &mut Gpu,
         limite: Instant,
-    ) -> Vec<(Toca, ID3D11ShaderResourceView)> {
+    ) -> Vec<(Toca, u64, ID3D11ShaderResourceView)> {
         let mut v = Vec::new();
         while let Some(p) = fl.proximo().filter(|p| *p < limite) {
             hasta(p);
             let k = fl.toca(gpu, Instant::now());
             if k != Toca::Nada {
-                v.push((k, gpu.fuente_rgb.clone().expect("algo que mostrar")));
+                v.push((k, fl.mostrado, gpu.fuente_rgb.clone().expect("algo que mostrar")));
             }
         }
         v
@@ -820,16 +832,23 @@ mod tests {
         for i in 0..24u64 {
             let llegada = t0 + Duration::from_millis(i * 33);
             hasta(llegada);
-            let f = barra(200 + 40 * (i % 30) as usize, i * 2, Instant::now());
+            let f = barra(200 + 40 * (i % 30) as usize, i * 2, llegada);
             gpu.subir(&f).unwrap();
             let t = Instant::now();
             let ya = fl.llega(&mut gpu, &f, mat);
             tiempos.push(t.elapsed());
             assert!(fl.fallo.is_none(), "{:?}", fl.detalle);
-            assert_eq!(ya, i == 0, "solo el primero se muestra al llegar ({i})");
+            // El primero se muestra al llegar (y alguno del principio si crear FRC tardó).
+            assert!(ya == (i == 0) || (i < 3 && ya), "solo el primero se muestra al llegar ({i})");
             if i >= 3 {
                 let ahora = Instant::now();
-                let p = fl.proximo().expect("algo en la cola");
+                // Lo nuevo nunca queda en el pasado (lo viejo de la cola es del bucle).
+                let p = fl
+                    .cola
+                    .iter()
+                    .find(|c| c.tramo == fl.tramo)
+                    .expect("lo de este tramo en la cola")
+                    .hora;
                 assert!(p + Duration::from_millis(1) >= ahora, "{i}: en el pasado");
                 let real = fl.cola.back().expect("el real").hora;
                 let falta = real.saturating_duration_since(ahora);
@@ -839,7 +858,7 @@ mod tests {
             let repetida = llegada + Duration::from_millis(16);
             mostradas.extend(mostrar_hasta(&mut fl, &mut gpu, repetida));
             hasta(repetida);
-            let otra = barra(200 + 40 * (i % 30) as usize, i * 2 + 1, Instant::now());
+            let otra = barra(200 + 40 * (i % 30) as usize, i * 2 + 1, repetida);
             gpu.subir(&otra).unwrap();
             assert!(!fl.llega(&mut gpu, &otra, mat), "repetida {i}");
             mostradas.extend(mostrar_hasta(
@@ -858,7 +877,7 @@ mod tests {
         // Se alternan intermedia y real.
         let reales = mostradas
             .iter()
-            .filter(|(k, _)| matches!(k, Toca::Real(_)))
+            .filter(|(k, _, _)| matches!(k, Toca::Real(_)))
             .count();
         assert!(reales >= 20, "reales: {reales}");
         let fps = fl.fps().unwrap();
@@ -931,33 +950,39 @@ mod tests {
         }
     }
 
+    /// Por tramo: (x del real anterior, x del nuevo, centro de la última intermedia, cuántas).
+    type Tramos = std::collections::HashMap<u64, (Option<usize>, usize, Option<f32>, u32)>;
+
     /// Pasa las imágenes mostradas por `medir` y comprueba cada una: ninguna negra, cada
     /// intermedia entre la barra del real anterior y la del nuevo (y en orden, si hay varias), y
-    /// cada real en su sitio. `tramos`: (x del anterior, x del nuevo) de cada tramo en la cola.
+    /// cada real en su sitio. `tramos`: por tramo, x del anterior y del nuevo (y lo ya visto).
     fn revisar(
         gpu: &Gpu,
-        mostradas: Vec<(Toca, ID3D11ShaderResourceView)>,
-        tramos: &mut std::collections::VecDeque<(Option<usize>, usize, Option<f32>)>,
+        mostradas: Vec<(Toca, u64, ID3D11ShaderResourceView)>,
+        tramos: &mut Tramos,
         malas: &mut Vec<String>,
         centros: &mut Vec<f32>,
     ) -> usize {
         let mut medidas = 0;
-        for (k, vista) in mostradas {
+        for (k, tramo, vista) in mostradas {
             let (luma, centro) = medir(gpu, &vista);
             medidas += 1;
-            let Some((xp, x, ultimo)) = tramos.front_mut() else {
-                malas.push(format!("{k:?} sin tramo"));
+            let Some((xp, x, ultimo, pos)) = tramos.get_mut(&tramo) else {
+                malas.push(format!("{k:?} del tramo {tramo}, que no se mandó"));
                 continue;
             };
+            if k == Toca::Intermedia {
+                *pos += 1;
+            }
             if luma < 30.0 || centro.is_none() {
-                malas.push(format!("{k:?}: luma {luma:.0}, barra {centro:?}"));
+                malas.push(format!("{k:?} n.º {pos}: luma {luma:.0}, barra {centro:?}"));
                 continue;
             }
             let c = centro.unwrap();
             match k {
                 Toca::Intermedia => {
+                    // Sin anterior (la barra volvió al principio): solo que no sea negra.
                     let (Some(xp), x) = (*xp, *x) else {
-                        malas.push("intermedia tras un corte".into());
                         continue;
                     };
                     let (a, b) = (xp as f32 + 60.0, x as f32 + 60.0);
@@ -975,7 +1000,7 @@ mod tests {
                     if (c - esperado).abs() > 2.0 {
                         malas.push(format!("real en {c:.0}, esperado {esperado}"));
                     }
-                    tramos.pop_front();
+                    tramos.remove(&tramo);
                 }
                 Toca::Nada => {}
             }
@@ -1009,7 +1034,7 @@ mod tests {
         let mut seq = 0u64;
         let mut x_prev: Option<usize> = None;
         let (mut medidas, mut malas, mut centros) = (0, Vec::new(), Vec::new());
-        let mut tramos = std::collections::VecDeque::new();
+        let mut tramos = Tramos::new();
         // (fotogramas, ms entre llegadas de la capturadora, repeticiones de cada imagen, corte antes)
         let partes = [
             (16u64, 16u64, 2u64, false),
@@ -1030,7 +1055,7 @@ mod tests {
                     let mostradas = mostrar_hasta(&mut fl, &mut gpu, t);
                     medidas += revisar(&gpu, mostradas, &mut tramos, &mut malas, &mut centros);
                     hasta(t);
-                    let f = barra(x, seq, Instant::now());
+                    let f = barra(x, seq, t);
                     t += Duration::from_millis(paso_ms);
                     gpu.subir(&f).unwrap();
                     let ya = fl.llega(&mut gpu, &f, mat);
@@ -1041,18 +1066,17 @@ mod tests {
                     }
                     if ya {
                         // Primero o tras el corte: el real ya, sin intermedias.
-                        tramos.clear();
-                        tramos.push_back((None, x, None));
+                        tramos.insert(fl.tramo, (None, x, None, 0));
                         let vista = gpu.fuente_rgb.clone().expect("algo que mostrar");
                         medidas += revisar(
                             &gpu,
-                            vec![(Toca::Real(Instant::now()), vista)],
+                            vec![(Toca::Real(Instant::now()), fl.tramo, vista)],
                             &mut tramos,
                             &mut malas,
                             &mut centros,
                         );
                     } else {
-                        tramos.push_back((x_prev, x, None));
+                        tramos.insert(fl.tramo, (x_prev, x, None, 0));
                     }
                     x_prev = Some(x);
                 }
@@ -1071,8 +1095,8 @@ mod tests {
     }
 
     /// Extra: lo mismo con la IA (AMD FSR Frame Generation 4, Radeon RX 9000): a 60 fps (×2),
-    /// con un corte, y luego a 30 fps con FreeSync en 165 Hz y ×4 pedido: tres intermedias por
-    /// tramo, en orden, entre el anterior y el nuevo (si FSR FG no acepta varias, una). Nada sale
+    /// con un corte, y luego a 30 fps con FreeSync en 165 Hz y ×4 pedido: con FSR FG 4.0.2 queda
+    /// en ×2 (solo escribe una por cuadro; si un día da más, tres por tramo, en orden). Nada sale
     /// negro y el real llega a su hora. Usa las DLL de AMD de `AXOLOT_FSR_FG_DIR` (si no están,
     /// las baja a la carpeta de datos de Axolot).
     /// `cargo test -p chiaki-captura ia_en_la_gpu -- --ignored --nocapture`.
@@ -1104,7 +1128,7 @@ mod tests {
         let mut x = 100usize;
         let mut x_prev: Option<usize> = None;
         let (mut malas, mut centros, mut tiempos) = (Vec::new(), Vec::new(), Vec::new());
-        let mut tramos = std::collections::VecDeque::new();
+        let mut tramos = Tramos::new();
         let mut por_tramo = Vec::new();
         for i in 0..110u64 {
             // Sin señal medio segundo a los 20: la primera de después no se interpola.
@@ -1130,7 +1154,7 @@ mod tests {
             if x == 100 {
                 x_prev = None;
             }
-            let f = barra(x, i + 1, Instant::now());
+            let f = barra(x, i + 1, t);
             t += Duration::from_millis(if por4 { 33 } else { 16 });
             gpu.subir(&f).unwrap();
             let t1 = Instant::now();
@@ -1149,19 +1173,18 @@ mod tests {
                 assert!(ya, "sin intermedia en {i}");
             }
             if ya {
-                tramos.clear();
-                tramos.push_back((None, x, None));
+                tramos.insert(fl.tramo, (None, x, None, 0));
                 let vista = gpu.fuente_rgb.clone().unwrap();
                 revisar(
                     &gpu,
-                    vec![(Toca::Real(Instant::now()), vista)],
+                    vec![(Toca::Real(Instant::now()), fl.tramo, vista)],
                     &mut tramos,
                     &mut malas,
                     &mut centros,
                 );
             } else {
                 // Tras volver al principio, el tramo cruza: no se mira su intermedia.
-                tramos.push_back((x_prev, x, None));
+                tramos.insert(fl.tramo, (x_prev, x, None, 0));
             }
             x_prev = Some(x);
         }
@@ -1217,7 +1240,7 @@ mod tests {
             hasta(t);
             // La barra vuelve al principio antes de salirse de la imagen.
             let x = 100 + 24 * (i % 60) as usize;
-            let f = barra(x, i, Instant::now());
+            let f = barra(x, i, t);
             t += Duration::from_millis(16);
             gpu.subir(&f).unwrap();
             let ya = fl.llega(gpu, &f, mat);
@@ -1227,7 +1250,7 @@ mod tests {
         fl.hz = Some(60);
         for i in 0..20 {
             let (_, mostradas) = enviar(&mut fl, &mut gpu, i);
-            for (k, v) in mostradas {
+            for (k, _, v) in mostradas {
                 let (luma, _) = medir(&gpu, &v);
                 if luma < 30.0 || !matches!(k, Toca::Real(_)) {
                     malas.push(format!("{i}: {k:?}, luma {luma:.0}"));
