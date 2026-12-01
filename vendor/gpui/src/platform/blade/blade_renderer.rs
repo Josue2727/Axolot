@@ -53,6 +53,8 @@ struct SurfaceParams {
     adjust: [f32; 4],
     /// 1/width, 1/height, width, height of the luma plane (zeros = unknown).
     texel: [f32; 4],
+    /// Saturation, temperature, FXAA (1 = on), unused.
+    grade: [f32; 4],
 }
 
 /// Axolot (Linux): the textures that hold the current video frame.
@@ -1003,6 +1005,7 @@ impl BladeRenderer {
                                         extra: surface.color.extra,
                                         adjust: surface.color.adjust,
                                         texel: [1.0 / w, 1.0 / h, w, h],
+                                        grade: surface.color.grade,
                                     },
                                     t_y: video.y_view,
                                     t_cb_cr: video.cb_cr_view,
@@ -1086,6 +1089,7 @@ impl BladeRenderer {
                                         extra: [0.0, 0.0, 0.299, 0.114],
                                         adjust: [0.0, 1.0, 1.0, 0.0],
                                         texel: [0.0; 4],
+                                        grade: [1.0, 0.0, 0.0, 0.0],
                                     },
                                     t_y,
                                     t_cb_cr,

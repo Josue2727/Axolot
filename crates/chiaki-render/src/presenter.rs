@@ -448,12 +448,14 @@ pub fn color_actual() -> gpui::SurfaceColor {
     let (rango, matriz) = chiaki_media::colorimetria::coeficientes(c);
     let (kr, kb) = c.matriz.kr_kb();
     let (brillo, contraste, gamma) = sys::ajuste();
+    let (saturacion, temperatura, fxaa) = sys::grado();
     gpui::SurfaceColor {
         range: rango,
         matrix: matriz,
         extra: [sys::viveza(), sys::nitidez(), kr, kb],
         // Tramado siempre: evita las bandas al cuantizar a 8 bits.
         adjust: [brillo, contraste, gamma, 1.0],
+        grade: [saturacion, temperatura, if fxaa { 1.0 } else { 0.0 }, 0.0],
     }
 }
 
@@ -579,7 +581,10 @@ mod pruebas {
         sys::set_viveza(0.25);
         sys::set_nitidez(0.5);
         sys::set_ajuste(0.1, 1.2, 0.9);
+        sys::set_grado(1.5, -0.25, true);
         let c = color_actual();
+        assert_eq!(c.grade, [1.5, -0.25, 1.0, 0.0]);
+        sys::set_grado(1.0, 0.0, false);
         assert_eq!(c.extra[0], 0.25);
         assert_eq!(c.extra[1], 0.5);
         assert_eq!(&c.adjust[..3], &[0.1, 1.2, 0.9]);

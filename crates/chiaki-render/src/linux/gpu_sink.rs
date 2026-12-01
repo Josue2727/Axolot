@@ -354,6 +354,41 @@ pub mod sys {
     static CONTRASTE: AtomicU32 = AtomicU32::new(0x3f80_0000);
     static GAMMA: AtomicU32 = AtomicU32::new(0x3f80_0000);
     static NITIDEZ: AtomicU32 = AtomicU32::new(0);
+    static SATURACION: AtomicU32 = AtomicU32::new(0x3f80_0000);
+    static TEMPERATURA: AtomicU32 = AtomicU32::new(0);
+    static FXAA: AtomicBool = AtomicBool::new(false);
+
+    /// Extra: saturación (1 = igual), temperatura (0 = igual) y FXAA (como en Windows).
+    pub fn set_grado(saturacion: f32, temperatura: f32, fxaa: bool) {
+        let acotar = |v: f32, min: f32, max: f32, si_no: f32| {
+            if v.is_finite() {
+                v.clamp(min, max)
+            } else {
+                si_no
+            }
+        };
+        SATURACION.store(acotar(saturacion, 0.0, 2.0, 1.0).to_bits(), Ordering::Relaxed);
+        TEMPERATURA.store(acotar(temperatura, -1.0, 1.0, 0.0).to_bits(), Ordering::Relaxed);
+        FXAA.store(fxaa, Ordering::Relaxed);
+    }
+
+    /// (saturación, temperatura, FXAA) en uso.
+    pub fn grado() -> (f32, f32, bool) {
+        (
+            f32::from_bits(SATURACION.load(Ordering::Relaxed)),
+            f32::from_bits(TEMPERATURA.load(Ordering::Relaxed)),
+            FXAA.load(Ordering::Relaxed),
+        )
+    }
+
+    /// Extra: la LUT 3D. En Linux el sombreador de gpui todavía no la aplica (le falta una
+    /// textura 3D): se avisa una vez en el log.
+    pub fn set_lut(cubo: Option<std::sync::Arc<chiaki_media::lut::Cubo>>, _fuerza: f32) {
+        static AVISADO: AtomicBool = AtomicBool::new(false);
+        if cubo.is_some() && !AVISADO.swap(true, Ordering::Relaxed) {
+            tracing::info!("plus: color LUTs are not applied on Linux yet");
+        }
+    }
 
     pub fn set_tearing(si: bool) {
         TEARING.store(si, Ordering::Relaxed);

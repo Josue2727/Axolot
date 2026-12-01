@@ -1470,6 +1470,13 @@ impl Settings {
     acc_float!(plus_brillo, set_plus_brillo, "plus/brillo", 0.0);
     acc_float!(plus_contraste, set_plus_contraste, "plus/contraste", 1.0);
     acc_float!(plus_gamma, set_plus_gamma, "plus/gamma", 1.0);
+    // Extra: color (Remote Play y visor de capturadora): saturación (1 = igual), temperatura
+    // (−1 fría … 1 cálida), LUT 3D .cube (ruta; vacía = sin) y cuánto se nota, y FXAA.
+    acc_float!(plus_saturacion, set_plus_saturacion, "plus/saturacion", 1.0);
+    acc_float!(plus_temperatura, set_plus_temperatura, "plus/temperatura", 0.0);
+    acc_string!(plus_lut, set_plus_lut, "plus/lut");
+    acc_float!(plus_lut_fuerza, set_plus_lut_fuerza, "plus/lut_fuerza", 1.0);
+    acc_bool!(plus_fxaa, set_plus_fxaa, "plus/fxaa", false);
     // Controles.
     acc_bool!(plus_bateria, set_plus_bateria, "plus/bateria", true);
     acc_bool!(plus_vibracion_otros, set_plus_vibracion_otros, "plus/vibracion_otros", true);

@@ -26,6 +26,7 @@ pub mod cuda_d3d11;
 pub mod d3d11_copy;
 pub mod decoder;
 pub mod ffmpeg;
+pub mod lut;
 // Extra: MJPEG (capturadoras por USB 2) con el mismo FFmpeg.
 pub mod mjpeg;
 pub mod opus;

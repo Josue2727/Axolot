@@ -1280,6 +1280,8 @@ struct SurfaceParams {
     adjust: vec4<f32>,
     // 1/width, 1/height, width, height of the luma plane (zeros = unknown).
     texel: vec4<f32>,
+    // Axolot: saturation (1 = unchanged), temperature (0), FXAA (1 = on), unused.
+    grade: vec4<f32>,
 }
 
 var<uniform> surface_locals: SurfaceParams;
@@ -1373,6 +1375,18 @@ fn surface_rgb(y: f32, c: vec2<f32>, pos: vec2<f32>) -> vec3<f32> {
     if (abs(adjust.z - 1.0) > 0.001 && adjust.z > 0.0) {
         rgb = pow(rgb, vec3<f32>(1.0 / adjust.z));
     }
+    // Temperature (like a white balance that keeps the luma) and saturation.
+    let grade = surface_locals.grade;
+    let k709 = vec3<f32>(0.2126, 0.7152, 0.0722);
+    if (abs(grade.y) > 0.001) {
+        let l0 = dot(rgb, k709);
+        rgb *= vec3<f32>(1.0 + 0.12 * grade.y, 1.0, 1.0 - 0.12 * grade.y);
+        rgb = saturate(rgb * (l0 / max(dot(rgb, k709), 0.0001)));
+    }
+    if (abs(grade.x - 1.0) > 0.001) {
+        let l = dot(rgb, k709);
+        rgb = saturate(mix(vec3<f32>(l), rgb, grade.x));
+    }
     if (adjust.w > 0.0) {
         // Half a level of noise hides the banding of 8-bit output.
         let n = fract(52.9829189 * fract(dot(pos, vec2<f32>(0.06711056, 0.00583715))));
@@ -1398,6 +1412,49 @@ fn fs_surface(input: SurfaceVarying) -> @location(0) vec4<f32> {
     }
     // 4:2:0 chroma of H.264/HEVC is sited on even luma columns ("left"), half a luma pixel to
     // the left of where bilinear sampling assumes it.
-    let c = textureSampleLevel(t_cb_cr, s_surface, uv + vec2<f32>(0.5 * texel.x, 0.0), 0.0).rg;
+    var c = textureSampleLevel(t_cb_cr, s_surface, uv + vec2<f32>(0.5 * texel.x, 0.0), 0.0).rg;
+    // Axolot: FXAA on the edges (the sharpening keeps the rest).
+    if (surface_locals.grade.z > 0.5 && texel.x > 0.0) {
+        let f = surface_fxaa(uv, texel.xy);
+        if (f.w > 0.5) {
+            y = f.x;
+            c = f.yz;
+        }
+    }
     return vec4<f32>(surface_rgb(y, c, input.position.xy), 1.0);
+}
+
+fn surface_chroma(p: vec2<f32>, texel: vec2<f32>) -> vec2<f32> {
+    return textureSampleLevel(t_cb_cr, s_surface, p + vec2<f32>(0.5 * texel.x, 0.0), 0.0).rg;
+}
+
+// Axolot: FXAA (Timothy Lottes' fast variant) straight on the NV12 planes: the luma finds the
+// edge and the colour comes from the same positions (YCbCr → RGB is linear). Returns
+// (luma, cb, cr, 1) on an edge and w = 0 elsewhere.
+fn surface_fxaa(p: vec2<f32>, tx: vec2<f32>) -> vec4<f32> {
+    let m = surface_luma(p);
+    let nw = surface_luma(p + vec2<f32>(-0.5, -0.5) * tx);
+    let ne = surface_luma(p + vec2<f32>(0.5, -0.5) * tx);
+    let sw = surface_luma(p + vec2<f32>(-0.5, 0.5) * tx);
+    let se = surface_luma(p + vec2<f32>(0.5, 0.5) * tx);
+    let mn = min(m, min(min(nw, ne), min(sw, se)));
+    let mx = max(m, max(max(nw, ne), max(sw, se)));
+    if (mx - mn < max(0.05, mx * 0.125)) {
+        return vec4<f32>(0.0);
+    }
+    var d = vec2<f32>((sw + se) - (nw + ne), (nw + sw) - (ne + se));
+    let reduce = max((nw + ne + sw + se) * (0.25 / 8.0), 1.0 / 128.0);
+    d = clamp(d / (min(abs(d.x), abs(d.y)) + reduce), vec2<f32>(-8.0), vec2<f32>(8.0)) * tx;
+    let a0 = p + d * (1.0 / 3.0 - 0.5);
+    let a1 = p + d * (2.0 / 3.0 - 0.5);
+    let b0 = p - d * 0.5;
+    let b1 = p + d * 0.5;
+    let ya = 0.5 * (surface_luma(a0) + surface_luma(a1));
+    let ca = 0.5 * (surface_chroma(a0, tx) + surface_chroma(a1, tx));
+    let yb = 0.5 * ya + 0.25 * (surface_luma(b0) + surface_luma(b1));
+    let cb = 0.5 * ca + 0.25 * (surface_chroma(b0, tx) + surface_chroma(b1, tx));
+    if (yb < mn || yb > mx) {
+        return vec4<f32>(ya, ca, 1.0);
+    }
+    return vec4<f32>(yb, cb, 1.0);
 }

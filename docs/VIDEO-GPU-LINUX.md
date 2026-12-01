@@ -39,7 +39,9 @@ nuevo va tras `cfg(target_os = "linux")`: en Windows compila el mismo código qu
   croma). Se suben antes de la pasada de dibujo y solo cuando cambia el `id`; al repintar el
   HUD sin fotograma nuevo no se sube nada.
 - `platform/blade/shaders.wgsl`: el sombreador de superficies con la matriz y el rango del
-  stream, croma alineado a la izquierda, nitidez, viveza, brillo, contraste, gamma y tramado.
+  stream, croma alineado a la izquierda, nitidez, viveza, brillo, contraste, gamma, saturación,
+  temperatura, FXAA y tramado. La LUT .cube de Ajustes todavía no (le falta una textura 3D al
+  sombreador): en Linux no se muestra esa opción.
 
 Límite: un video por ventana (el último que se pinta).
 

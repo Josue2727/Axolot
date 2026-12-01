@@ -802,6 +802,7 @@ fn aplicar_opciones(hwnd: HWND, pantalla: &mut Pantalla, o: &opciones::Opciones)
     opciones::poner_encima(hwnd, o.encima);
     chiaki_input::rumble::set_vibracion_otros(o.vibracion, o.fuerza);
     pantalla.gpu.ajuste = o.ajuste;
+    pantalla.gpu.poner_lut(&o.lut.0);
     pantalla.gpu.entero = o.entero;
     pantalla.vsync = o.vsync;
 }

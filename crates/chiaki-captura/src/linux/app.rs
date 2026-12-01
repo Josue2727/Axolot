@@ -226,6 +226,7 @@ fn color_para_gpu(m: Matriz, r: Rango, nitidez: f32) -> gpui::SurfaceColor {
         ],
         extra: [0.0, nitidez, kr, kb],
         adjust: [0.0, 1.0, 1.0, 1.0],
+        grade: [1.0, 0.0, 0.0, 0.0],
     }
 }
 

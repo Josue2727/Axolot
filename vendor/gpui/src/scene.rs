@@ -740,6 +740,9 @@ pub struct SurfaceColor {
     pub extra: [f32; 4],
     /// Brightness (0 = unchanged), contrast (1), gamma (1), dithering (0 = off).
     pub adjust: [f32; 4],
+    /// Saturation (1 = unchanged), temperature (0 = unchanged, -1 cool … 1 warm), FXAA (1 = on),
+    /// unused.
+    pub grade: [f32; 4],
 }
 
 #[cfg(target_os = "linux")]
@@ -751,6 +754,7 @@ impl Default for SurfaceColor {
             matrix: [1.402, 0.3441, 0.7141, 1.772],
             extra: [0.0, 0.0, 0.299, 0.114],
             adjust: [0.0, 1.0, 1.0, 0.0],
+            grade: [1.0, 0.0, 0.0, 0.0],
         }
     }
 }

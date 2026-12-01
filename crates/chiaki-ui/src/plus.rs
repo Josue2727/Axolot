@@ -278,6 +278,13 @@ pub fn aplicar_nitidez(s: &chiaki_settings::Settings) {
             s.plus_contraste() as f32,
             s.plus_gamma() as f32,
         );
+        // Extra: saturación, temperatura, FXAA y la LUT .cube (Ajustes → Extras → Imagen).
+        chiaki_render::gpu_sink::sys::set_grado(
+            s.plus_saturacion() as f32,
+            s.plus_temperatura() as f32,
+            s.plus_fxaa(),
+        );
+        chiaki_render::gpu_sink::sys::set_lut(lut_cargada(&s.plus_lut()), s.plus_lut_fuerza() as f32);
     }
     chiaki_input::atajos::set_activos(s.plus_atajos_mando());
     chiaki_input::sdl::set_enderezar(s.plus_enderezar());
@@ -291,6 +298,32 @@ pub fn aplicar_nitidez(s: &chiaki_settings::Settings) {
         s.plus_viveza(),
         s.plus_tearing()
     );
+}
+
+/// Extra: la LUT .cube de Ajustes, leída una sola vez por ruta (los deslizadores llaman a
+/// [`aplicar_nitidez`] a cada paso). `""` o una que no se puede leer = sin LUT.
+pub fn lut_cargada(ruta: &str) -> Option<Arc<chiaki_media::lut::Cubo>> {
+    type Guardada = Option<(String, Option<Arc<chiaki_media::lut::Cubo>>)>;
+    static GUARDADA: Mutex<Guardada> = Mutex::new(None);
+    let mut g = GUARDADA.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((r, cubo)) = g.as_ref() {
+        if r == ruta {
+            return cubo.clone();
+        }
+    }
+    let cubo = if ruta.is_empty() {
+        None
+    } else {
+        match chiaki_media::lut::abrir(std::path::Path::new(ruta)) {
+            Ok(c) => Some(Arc::new(c)),
+            Err(e) => {
+                tracing::warn!("plus: could not read the color LUT: {e}");
+                None
+            }
+        }
+    };
+    *g = Some((ruta.to_owned(), cubo.clone()));
+    cubo
 }
 
 /// Telemetría de la sesión en curso y cuándo empezó (para el resumen de calidad).
