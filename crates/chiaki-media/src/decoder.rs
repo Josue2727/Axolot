@@ -189,6 +189,12 @@ pub struct DecodedFrame {
     pub frames_lost: i32,
     /// Frame nach FEC-Recovery (C: `frame->decode_error_flags |= 1`).
     pub recovered: bool,
+    /// Extra: FFmpeg tuvo que tapar errores (referencia que falta, cortes dañados) o lo marcó
+    /// como corrupto: lo que sigue hasta el próximo cuadro clave arrastra el daño. Solo lo
+    /// marcan algunos decodificadores (el de software sí; D3D11VA casi nunca).
+    pub damaged: bool,
+    /// Extra: cuadro clave (`AV_FRAME_FLAG_KEY`): desde acá la imagen vuelve a estar limpia.
+    pub key: bool,
     /// Speicherort der Frame-Daten (CPU-Pfad: [`FrameMemory::Cpu`]).
     pub memory: FrameMemory,
 }
@@ -732,11 +738,24 @@ impl Decoder {
 
             let lost = self.frames_lost_total;
             self.frames_lost_total = 0;
+            // Extra: lo que dejó FFmpeg en el cuadro (antes de sumar la marca de FEC de abajo),
+            // por la tabla de la versión cargada (la estructura transcrita es la de FFmpeg 7.1).
+            let tabla = *self.lib.frame();
+            let errores = tabla.decode_error_flags(self.frames[slot].as_ptr());
+            let banderas = tabla.flags(self.frames[slot].as_ptr());
+            let danado = errores
+                & (sys::FF_DECODE_ERROR_INVALID_BITSTREAM
+                    | sys::FF_DECODE_ERROR_MISSING_REFERENCE
+                    | sys::FF_DECODE_ERROR_CONCEALMENT_ACTIVE
+                    | sys::FF_DECODE_ERROR_DECODE_SLICES)
+                != 0
+                || banderas & sys::AV_FRAME_FLAG_CORRUPT != 0;
+            let clave = banderas & sys::AV_FRAME_FLAG_KEY != 0;
             let mut recovered = false;
             if self.frame_recovered {
                 recovered = true;
                 self.frame_recovered = false;
-                (*self.frames[slot].as_ptr()).decode_error_flags |= 1;
+                tabla.marcar_decode_error(self.frames[slot].as_ptr(), 1);
             }
 
             // --- HW-Frame in Systemspeicher übertragen (NVDEC aligned height bleibt
@@ -780,7 +799,9 @@ impl Decoder {
             } else {
                 self.frames[slot].as_ptr()
             };
-            let out = self.build_decoded_frame(frame_ptr, lost, recovered)?;
+            let mut out = self.build_decoded_frame(frame_ptr, lost, recovered)?;
+            out.damaged = danado;
+            out.key = clave;
             Ok(Some(out))
         }
     }
@@ -997,6 +1018,8 @@ impl Decoder {
             duration,
             frames_lost,
             recovered,
+            damaged: false,
+            key: false,
             memory,
         })
     }

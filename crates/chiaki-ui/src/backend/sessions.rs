@@ -2125,6 +2125,9 @@ struct MediaTimings {
         let mut cam_gpu_buf_uv: Vec<u8> = Vec::new();
         let mut cam_vsr_buf: Vec<u8> = Vec::new();
         let mut cam_gpu_error_logged = false;
+        // Extra: Xbox — tras un cuadro que el decodificador marcó como dañado, los que siguen
+        // arrastran el daño hasta el próximo cuadro clave (ver `chiaki_xbox::recuperar`).
+        let mut espera_clave = chiaki_xbox::recuperar::EsperaClave::default();
 
         loop {
             match rx.recv_timeout(Duration::from_millis(5)) {
@@ -2235,6 +2238,35 @@ struct MediaTimings {
                     t.samples += 1;
                     match decoded {
                         Ok(Some(frame)) => {
+                            // Extra: Xbox — cuadro dañado: queda la última imagen buena y se pide
+                            // un cuadro clave (la PS5 tiene su propio camino: FEC y aviso de
+                            // cuadros corruptos a la consola).
+                            if (frame.damaged || espera_clave.esperando())
+                                && session.shared.xbox_clave.lock().is_ok_and(|c| c.is_some())
+                            {
+                                use chiaki_xbox::recuperar::{Paso, ESPERA_MAXIMA};
+                                match espera_clave.cuadro(
+                                    frame.damaged,
+                                    frame.key,
+                                    std::time::Instant::now(),
+                                ) {
+                                    Paso::Mostrar => {}
+                                    Paso::Descartar => {
+                                        session.request_idr();
+                                        continue;
+                                    }
+                                    Paso::Recuperado { espera, descartados } => tracing::info!(
+                                        "Xbox: clean key frame {} ms after a damaged frame \
+                                         ({descartados} frames hidden)",
+                                        espera.as_millis()
+                                    ),
+                                    Paso::SinClave { descartados } => tracing::warn!(
+                                        "Xbox: no key frame within {} ms of a damaged frame \
+                                         ({descartados} frames hidden); showing frames again",
+                                        ESPERA_MAXIMA.as_millis()
+                                    ),
+                                }
+                            }
                             // --- Virtual-Cam-Feed (HANDOFF §8): D3D11VA-
                             // Frames (auf diesem Pfad läuft kein VSR) direkt
                             // aus der Staging-Textur holen. CPU-Frames werden
