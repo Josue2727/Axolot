@@ -57,6 +57,8 @@ fn synthetic_nv12_frame(w: u32, h: u32) -> (Vec<u8>, chiaki_media::DecodedFrame)
         duration: 1.0 / 60.0,
         frames_lost: 2,
         recovered: false,
+        damaged: false,
+        key: false,
         memory: FrameMemory::Cpu,
     };
     (buf, frame)

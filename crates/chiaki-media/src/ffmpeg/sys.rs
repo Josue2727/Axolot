@@ -37,6 +37,16 @@ pub const AV_PIX_FMT_NV12: c_int = 23;
 /// `AV_PIX_FMT_NONE` = -1.
 pub const AV_PIX_FMT_NONE: c_int = -1;
 
+/// Extra: `AV_FRAME_FLAG_CORRUPT` y `AV_FRAME_FLAG_KEY` (libavutil/frame.h, `AVFrame.flags`).
+pub const AV_FRAME_FLAG_CORRUPT: c_int = 1 << 0;
+pub const AV_FRAME_FLAG_KEY: c_int = 1 << 1;
+/// Extra: `FF_DECODE_ERROR_*` (`AVFrame.decode_error_flags`): flujo inválido, referencia que
+/// falta, errores tapados y cortes dañados.
+pub const FF_DECODE_ERROR_INVALID_BITSTREAM: c_int = 1;
+pub const FF_DECODE_ERROR_MISSING_REFERENCE: c_int = 2;
+pub const FF_DECODE_ERROR_CONCEALMENT_ACTIVE: c_int = 4;
+pub const FF_DECODE_ERROR_DECODE_SLICES: c_int = 8;
+
 pub const AV_LOG_QUIET: c_int = -8;
 pub const AV_LOG_PANIC: c_int = 0;
 pub const AV_LOG_ERROR: c_int = 16;
@@ -336,6 +346,9 @@ pub struct AVFrameOffsets {
     pub best_effort_timestamp: usize,
     pub hw_frames_ctx: usize,
     pub duration: usize,
+    /// Extra: `flags` y `decode_error_flags` (cuadro clave, cuadro dañado).
+    pub flags: usize,
+    pub decode_error_flags: usize,
 }
 
 impl AVFrameOffsets {
@@ -348,6 +361,8 @@ impl AVFrameOffsets {
         best_effort_timestamp: 320,
         hw_frames_ctx: 352,
         duration: 432,
+        flags: 292,
+        decode_error_flags: 344,
     };
     /// avutil 60 y 61 (FFmpeg 8 y 9).
     pub const AVUTIL_60: AVFrameOffsets = AVFrameOffsets {
@@ -358,6 +373,10 @@ impl AVFrameOffsets {
         best_effort_timestamp: 304,
         hw_frames_ctx: 328,
         duration: 408,
+        // Sin `key_frame`, `interlaced_frame`, `top_field_first` ni `palette_has_changed` antes,
+        // ni `pkt_pos` entre `best_effort_timestamp` y `metadata`.
+        flags: 276,
+        decode_error_flags: 320,
     };
 
     /// Los de la versión mayor de libavutil dada, si el cargador la conoce.
@@ -404,6 +423,34 @@ impl AVFrameOffsets {
     /// Ver [`AVFrameOffsets::leer`].
     pub unsafe fn duration(&self, frame: *const AVFrame) -> i64 {
         Self::leer(frame, self.duration)
+    }
+
+    /// Extra: `AV_FRAME_FLAG_*`.
+    ///
+    /// # Safety
+    /// Ver [`AVFrameOffsets::leer`].
+    pub unsafe fn flags(&self, frame: *const AVFrame) -> c_int {
+        Self::leer(frame, self.flags)
+    }
+
+    /// Extra: `FF_DECODE_ERROR_*` que dejó el decodificador.
+    ///
+    /// # Safety
+    /// Ver [`AVFrameOffsets::leer`].
+    pub unsafe fn decode_error_flags(&self, frame: *const AVFrame) -> c_int {
+        Self::leer(frame, self.decode_error_flags)
+    }
+
+    /// Extra: suma `bits` a `decode_error_flags` (C: `frame->decode_error_flags |= bits`).
+    ///
+    /// # Safety
+    /// Como [`AVFrameOffsets::leer`], y nadie más está usando el cuadro.
+    pub unsafe fn marcar_decode_error(&self, frame: *mut AVFrame, bits: c_int) {
+        let p = frame
+            .cast::<u8>()
+            .add(self.decode_error_flags)
+            .cast::<c_int>();
+        p.write_unaligned(p.read_unaligned() | bits);
     }
 }
 
@@ -823,6 +870,8 @@ mod pruebas_offsets {
         assert_eq!(t.best_effort_timestamp, offset_of!(AVFrame, best_effort_timestamp));
         assert_eq!(t.hw_frames_ctx, offset_of!(AVFrame, hw_frames_ctx));
         assert_eq!(t.duration, offset_of!(AVFrame, duration));
+        assert_eq!(t.flags, offset_of!(AVFrame, flags));
+        assert_eq!(t.decode_error_flags, offset_of!(AVFrame, decode_error_flags));
         // Iguales en FFmpeg 7.1, 8 y 9.
         assert_eq!(offset_of!(AVFrame, linesize), 64);
         assert_eq!(offset_of!(AVFrame, width), 104);

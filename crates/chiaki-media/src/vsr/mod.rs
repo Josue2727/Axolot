@@ -1641,6 +1641,8 @@ mod tests {
             duration: 1.0 / 60.0,
             frames_lost: 2,
             recovered: false,
+            damaged: false,
+            key: false,
             memory: FrameMemory::Cpu,
         };
         (buf, frame)

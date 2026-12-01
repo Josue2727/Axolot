@@ -33,6 +33,7 @@ use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig}
 
 use crate::cuenta::{self, TokenStream};
 use crate::mando::{self, Mando, Reporte};
+use crate::recuperar::{self, EsperaClave, Paso};
 use crate::sesion::{self, CandidatoIce, Sesion};
 use crate::{Error, Esperando, Result, id_nuevo};
 
@@ -265,6 +266,10 @@ pub struct Resumen {
     pub plis: u64,
     /// Cuadros clave pedidos (al empezar o por un cuadro incompleto).
     pub pedidos_clave: u64,
+    /// Extra: huecos de red tapados (se quedó la última imagen buena hasta el cuadro clave) y
+    /// los cuadros que no se mostraron por eso.
+    pub huecos_tapados: u64,
+    pub cuadros_ocultos: u64,
     pub rtt_medio: Option<Duration>,
     pub rtt_maximo: Option<Duration>,
     /// Si la consola informó (RTCP) que recibe el micrófono: los paquetes que perdió.
@@ -1063,6 +1068,8 @@ struct Estado {
     clave_vista: bool,
     /// Cuadros descartados antes del primer cuadro clave (para el log).
     antes_de_la_clave: u32,
+    /// Extra: tras un hueco de red, los cuadros hasta el próximo cuadro clave no se muestran.
+    espera_clave: EsperaClave,
     inicio: Instant,
     fin: Option<Fin>,
     resumen: Resumen,
@@ -1093,6 +1100,7 @@ impl Estado {
             transmitiendo: false,
             clave_vista: false,
             antes_de_la_clave: 0,
+            espera_clave: EsperaClave::default(),
             inicio: ahora,
             fin: None,
             resumen: Resumen::default(),
@@ -1177,6 +1185,38 @@ impl Estado {
                         self.inicio.elapsed().as_millis(),
                         self.antes_de_la_clave
                     );
+                }
+                // Extra: se perdieron paquetes antes de este cuadro (y no es clave): él y los que
+                // siguen se decodificarían sobre un cuadro que no llegó (manchas, bloques). Queda
+                // la última imagen buena hasta el próximo cuadro clave, que se pide.
+                match self
+                    .espera_clave
+                    .cuadro(!d.contiguous && !clave, clave, Instant::now())
+                {
+                    Paso::Mostrar => {}
+                    Paso::Descartar => {
+                        self.resumen.cuadros_ocultos += 1;
+                        self.pedir_clave(rtc);
+                        return;
+                    }
+                    Paso::Recuperado {
+                        espera,
+                        descartados,
+                    } => {
+                        self.resumen.huecos_tapados += 1;
+                        tracing::info!(
+                            "xbox: clean key frame {} ms after a gap ({descartados} frames hidden)",
+                            espera.as_millis()
+                        );
+                    }
+                    Paso::SinClave { descartados } => {
+                        self.resumen.huecos_tapados += 1;
+                        tracing::warn!(
+                            "xbox: no key frame within {} ms of a gap ({descartados} frames \
+                             hidden); showing frames again",
+                            recuperar::ESPERA_MAXIMA.as_millis()
+                        );
+                    }
                 }
                 receptor.video(&d.data, clave);
             }
@@ -1630,7 +1670,8 @@ impl Red {
         resumen.microfono_perdidos = self.mic_perdidos;
         tracing::info!(
             "xbox: network summary for this session: {} freezes over {} ms (longest gap {} ms), \
-             loss {:.2}% (max {:.2}%), {} NACKs, {} PLIs, {} key frame requests, RTT {}{}",
+             loss {:.2}% (max {:.2}%), {} NACKs, {} PLIs, {} key frame requests, {} gaps hidden \
+             ({} frames), RTT {}{}",
             resumen.congelones,
             CONGELON.as_millis(),
             resumen.hueco_maximo.as_millis(),
@@ -1639,6 +1680,8 @@ impl Red {
             resumen.nacks,
             resumen.plis,
             resumen.pedidos_clave,
+            resumen.huecos_tapados,
+            resumen.cuadros_ocultos,
             match (resumen.rtt_medio, resumen.rtt_maximo) {
                 (Some(m), Some(x)) => format!("{} ms (max {} ms)", m.as_millis(), x.as_millis()),
                 _ => "unknown".to_owned(),

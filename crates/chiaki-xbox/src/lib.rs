@@ -19,6 +19,7 @@ mod falso;
 pub mod guardado;
 mod http;
 pub mod mando;
+pub mod recuperar;
 pub mod sesion;
 pub mod stream;
 

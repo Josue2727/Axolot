@@ -171,6 +171,8 @@ fn cpu_decoded_frame(w: u32, h: u32, buf: &[u8]) -> DecodedFrame {
         duration: 1.0 / 60.0,
         frames_lost: 0,
         recovered: false,
+        damaged: false,
+        key: false,
         memory: FrameMemory::Cpu,
     }
 }
