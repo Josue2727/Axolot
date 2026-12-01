@@ -10,12 +10,14 @@
 //! 1. **Período del transporte** (`T`): cada cuánto llega un fotograma de la capturadora,
 //!    repetido o no (16,7 ms a 60 Hz). Es la mediana de los últimos.
 //! 2. **Reparar el compás**: una recta por mínimos cuadrados con las llegadas de los últimos
-//!    fotogramas distintos (de 6 a 16) da el intervalo de verdad del juego. Cada fotograma toma
-//!    la hora que le tocaba según esa recta, enganchada en fase (la que tocaba más una décima de
+//!    fotogramas distintos (de 6 a 16, cada uno con su número de paso: si el juego se salta uno,
+//!    el paso salta dos) da el intervalo de verdad del juego. Cada fotograma toma la hora que le
+//!    tocaba (la reparada del anterior más ese intervalo), enganchada en fase (más una décima de
 //!    lo que se adelantó o atrasó) y nunca a más de un `T` de su llegada. Si llega demasiado
-//!    lejos de lo esperado (a más de 1,1 `T` si el juego va más lento que la capturadora, a más
-//!    de 0,35 `T` si no), es un salto de verdad (el juego se trabó o cambió de ritmo): toma su
-//!    hora de llegada y la recta empieza otra vez desde ahí.
+//!    lejos (a más de 1,1 `T` si el juego va más lento que la capturadora, a más de 0,35 `T` si
+//!    no), se muestra a su hora de llegada y no entra en la recta; tres seguidos así, o el
+//!    intervalo medio de los últimos cuatro lejos de la recta, son otro ritmo (el juego pasó de
+//!    30 a 60, por ejemplo): la recta empieza de nuevo con los últimos.
 //! 3. **Retraso fijo** (`D`): cada real se muestra en su hora reparada más `D`, y sus
 //!    intermedias, repartidas a partes iguales entre el real anterior y él. `D` es lo justo para
 //!    que la primera intermedia esté hecha a su hora: sube al momento si hace falta y baja
@@ -45,8 +47,14 @@ const TOLERANCIA_PAREJO: f64 = 0.35;
 /// Cuánto se corrige la fase hacia la llegada en cada fotograma. Con 17/50 ms queda un vaivén
 /// de ±0,4 ms (con 0,2, de ±0,9 ms).
 const FASE: f64 = 0.1;
-/// Saltos seguidos que hacen olvidar la pendiente (el juego cambió de ritmo).
-const SALTOS: u32 = 3;
+/// Fotogramas seguidos fuera de la recta que son otro ritmo (y no un tirón).
+const SALTOS: usize = 3;
+/// Últimas llegadas con las que se mira si el juego cambió de ritmo (cuatro intervalos).
+const RECIENTES: usize = 5;
+/// Intervalo medio de los últimos, en veces el de la recta, que ya es otro ritmo: 30 → 60 da
+/// 0,5; un fotograma saltado entre cuatro, 1,25.
+const OTRO_RITMO_MENOS: f64 = 0.7;
+const OTRO_RITMO_MAS: f64 = 1.45;
 /// Lo que tarda la GPU en hacer la primera intermedia (s), más 1 ms por cada una de más.
 const MARGEN: f64 = 0.002;
 /// Holgura del retraso sobre lo que hizo falta en los últimos tramos (s).
@@ -55,8 +63,16 @@ const COLCHON: f64 = 0.002;
 const BAJADA: f64 = 0.05;
 /// Tramos que se miran para saber cuánto retraso hace falta.
 const VENTANA_RETRASO: usize = 32;
-/// Más que esto entre dos distintos (o de atraso) es un corte (s): menos de 10 fps.
+/// Tramos tras un cambio de ritmo o de multiplicador en los que el retraso baja rápido (hasta
+/// un cuarto de paso por tramo) en vez de despacio.
+const AJUSTE: u32 = 8;
+/// Cambio del intervalo del juego que cuenta como otro ritmo para el retraso.
+const OTRO_RITMO: f64 = 0.25;
+/// Más que esto entre dos distintos es un corte (s): menos de 10 fps.
 const CORTE: f64 = 0.1;
+/// Un fotograma que llega a la GPU más de esto (en intervalos) después de su hora va atrasado.
+/// A tiempo nunca pasa de medio intervalo y pico (lo que tarda en subir más lo que se repara).
+const ATRASADO: f64 = 1.0;
 
 /// Cuándo mostrar lo de un fotograma distinto.
 #[derive(Debug, Clone, PartialEq)]
@@ -83,19 +99,28 @@ pub struct Compas {
     /// Intervalos de llegada de todos los fotogramas (s).
     transporte: VecDeque<f64>,
     ultima_llegada: Option<f64>,
-    /// Llegadas de los distintos desde el último salto (s).
-    muestras: VecDeque<f64>,
+    /// (paso, llegada en s) de los distintos que entran en la recta.
+    muestras: VecDeque<(f64, f64)>,
+    /// Llegadas seguidas que quedaron fuera de la recta.
+    fuera: Vec<f64>,
+    /// Llegada del último distinto (s).
+    ultima: Option<f64>,
+    /// Llegadas de los últimos distintos (s).
+    recientes: VecDeque<f64>,
     /// Hora reparada del último distinto.
     reparada: Option<f64>,
     /// Intervalo entre distintos según la recta (s).
     pendiente: Option<f64>,
-    saltos: u32,
     /// El tramo del último [`Compas::reparar`] (`None`: corte).
     tramo: Option<Tramo>,
     retraso: f64,
     /// El retraso que hizo falta en cada uno de los últimos tramos (s).
     necesidades: VecDeque<f64>,
     n: u32,
+    /// Intervalo del juego con el que se eligió el retraso.
+    paso_retraso: Option<f64>,
+    /// Tramos que quedan de bajada rápida del retraso.
+    ajuste: u32,
     /// Fotogramas con la hora reparada y saltos (para el registro).
     pub reparados: u64,
     pub sin_reparar: u64,
@@ -144,24 +169,37 @@ impl Compas {
         v[v.len() / 2].clamp(0.003, 0.05)
     }
 
-    /// Fotogramas distintos por segundo: de la recta, o de lo que va desde el último salto.
+    /// Fotogramas distintos por segundo: de la recta, o de lo que va desde el último cambio.
     pub fn fps(&self) -> Option<f64> {
         let b = self.pendiente.or_else(|| {
             let (a, z) = (self.muestras.front()?, self.muestras.back()?);
-            let n = self.muestras.len();
-            (n >= 3).then(|| (z - a) / (n - 1) as f64)
+            (self.muestras.len() >= 3 && z.0 > a.0).then(|| (z.1 - a.1) / (z.0 - a.0))
         })?;
         (b > 0.0).then(|| 1.0 / b)
+    }
+
+    /// ¿Ya hay recta (se sabe el ritmo del juego con unos cuantos fotogramas)?
+    pub fn con_recta(&self) -> bool {
+        self.pendiente.is_some()
     }
 
     /// Corte (sin señal, cambio de modo): lo que llegue después empieza de cero.
     pub fn reiniciar(&mut self) {
         self.muestras.clear();
+        self.fuera.clear();
+        self.recientes.clear();
+        self.ultima = None;
         self.reparada = None;
         self.pendiente = None;
         self.ultima_llegada = None;
         self.tramo = None;
-        self.saltos = 0;
+    }
+
+    /// Empieza la recta de nuevo con las llegadas de `desde` (pasos seguidos).
+    fn recta_nueva(&mut self, desde: &[f64]) {
+        self.muestras = desde.iter().enumerate().map(|(i, &x)| (i as f64, x)).collect();
+        self.fuera.clear();
+        self.pendiente = None;
     }
 
     /// Llega un fotograma distinto (`s`, su llegada): repara su hora. Devuelve el intervalo con
@@ -169,54 +207,83 @@ impl Compas {
     pub fn reparar(&mut self, s: Instant) -> Option<Duration> {
         let x = self.segundos(s);
         let t = self.periodo();
-        let previa = match (self.muestras.back(), self.reparada) {
-            (Some(&u), Some(r)) if x > u && x - u <= CORTE => r,
+        let previa = match (self.ultima, self.reparada) {
+            (Some(u), Some(r)) if x > u && x - u <= CORTE => r,
             _ => {
-                self.muestras.clear();
-                self.muestras.push_back(x);
+                self.recta_nueva(&[x]);
+                self.recientes.clear();
+                self.recientes.push_back(x);
+                self.ultima = Some(x);
                 self.reparada = Some(x);
                 self.tramo = None;
                 return None;
             }
         };
-        if self.muestras.len() == VENTANA {
-            self.muestras.pop_front();
+        self.ultima = Some(x);
+        if self.recientes.len() == RECIENTES {
+            self.recientes.pop_front();
         }
-        self.muestras.push_back(x);
-        if self.muestras.len() >= MINIMO
-            && let Some(b) = pendiente(&self.muestras)
+        self.recientes.push_back(x);
+        // ¿Otro ritmo? El intervalo medio de los últimos, lejos del de la recta: la recta
+        // empieza de nuevo con los dos anteriores (este entra abajo).
+        if let (Some(b), Some(a), Some(z)) =
+            (self.pendiente, self.recientes.front(), self.recientes.back())
+            && self.recientes.len() == RECIENTES
         {
+            let medio = (z - a) / (RECIENTES - 1) as f64;
+            if medio < OTRO_RITMO_MENOS * b || medio > OTRO_RITMO_MAS * b {
+                let n = self.recientes.len();
+                let ultimos: Vec<f64> = self.recientes.range(n - 3..n - 1).copied().collect();
+                self.recta_nueva(&ultimos);
+            }
+        }
+        let ultimo_paso = self.muestras.back().map_or(-1.0, |m| m.0);
+        let linea = if self.muestras.len() >= MINIMO {
+            recta(&self.muestras)
+        } else {
+            None
+        };
+        if let Some((_, b)) = linea {
             self.pendiente = Some(b);
         }
-        let r = match self.pendiente {
-            Some(b) => {
+        let r = match linea {
+            Some((a, b)) => {
+                // Los pasos desde el anterior según la recta (si el juego se saltó uno, dos), al
+                // menos uno. Contra la recta y no contra la llegada anterior: con 17/50 ms, 50
+                // desde una que llegó temprano son 1,5 pasos.
+                let pasos = ((x - a) / b - ultimo_paso).round().max(1.0);
+                let esperada = previa + b * pasos;
+                let desvio = x - esperada;
                 let tolerancia = if b >= LENTO * t {
                     TOLERANCIA_LENTO
                 } else {
                     TOLERANCIA_PAREJO
                 } * t;
-                let esperada = previa + b;
-                let desvio = x - esperada;
                 if desvio.abs() <= tolerancia {
-                    self.saltos = 0;
+                    self.fuera.clear();
+                    if self.muestras.len() == VENTANA {
+                        self.muestras.pop_front();
+                    }
+                    self.muestras.push_back((ultimo_paso + pasos, x));
                     self.reparados += 1;
                     (esperada + FASE * desvio)
                         .clamp(x - t, x + t)
                         .max(previa + b / 2.0)
                 } else {
-                    // Salto de verdad: la recta empieza otra vez desde aquí.
-                    self.saltos += 1;
-                    if self.saltos >= SALTOS {
-                        self.pendiente = None;
-                    }
+                    // Fuera: un tirón, o el juego cambió de ritmo si se repite.
                     self.sin_reparar += 1;
-                    self.muestras.clear();
-                    self.muestras.push_back(x);
+                    self.fuera.push(x);
+                    if self.fuera.len() >= SALTOS {
+                        let fuera = std::mem::take(&mut self.fuera);
+                        self.recta_nueva(&fuera);
+                    }
                     x.max(previa + 0.001)
                 }
             }
             None => {
+                // Pocos para trazar la recta: a su hora de llegada.
                 self.sin_reparar += 1;
+                self.muestras.push_back((ultimo_paso + 1.0, x));
                 x.max(previa + 0.001)
             }
         };
@@ -234,31 +301,40 @@ impl Compas {
         let n = n.max(1);
         let ya = self.segundos(ahora);
         let Some(Tramo { previa, reparada }) = self.tramo.take() else {
-            // Se muestra ya: el retraso parte de lo que pasó desde su hora.
-            if let Some(r) = self.reparada {
-                self.retraso = (ya - r).max(0.0);
-            }
+            // Se muestra ya. Lo que tardó este (crear el motor, por ejemplo) no cuenta para el
+            // retraso: el siguiente lo sube a lo justo.
+            self.retraso = 0.0;
             self.necesidades.clear();
             self.n = 1;
+            self.paso_retraso = None;
             return Plan::Ya;
         };
         let i = reparada - previa;
+        if ya - reparada > ATRASADO * i {
+            // Llega a la GPU más de un intervalo tarde (el visor se trabó, o llegan de a
+            // montones tras crear el motor): se muestra ya, sin intermedias, y no cuenta para el
+            // retraso (si contara, quedaría alto mucho rato).
+            return Plan::Ya;
+        }
         let paso = i / f64::from(n);
         let limite = ya + MARGEN + 0.001 * f64::from(n - 1);
         // El retraso mínimo para que la primera imagen del tramo esté hecha a su hora.
         let necesita = limite - (previa + paso);
-        if necesita - self.retraso > CORTE {
-            // Muy atrasado (la GPU se trabó): mejor empezar de nuevo que arrastrar el atraso.
-            self.retraso = (ya - reparada).max(0.0);
-            self.necesidades.clear();
-            self.n = 1;
-            return Plan::Ya;
+        // Otro ritmo del juego (30 → 60) u otro multiplicador: lo que hacía falta antes ya no
+        // sirve. Se va a lo justo rápido, sin que la primera imagen nueva quede antes que la
+        // última ya programada (medio paso después como mínimo).
+        let otro_ritmo = match (self.pendiente, self.paso_retraso) {
+            (Some(b), Some(p)) => (b / p - 1.0).abs() > OTRO_RITMO,
+            _ => false,
+        };
+        if self.paso_retraso.is_none() || otro_ritmo {
+            self.paso_retraso = self.pendiente;
         }
-        if n != self.n {
-            // Otro multiplicador: lo justo de una vez (un tirón en vez de muchos).
+        if n != self.n || otro_ritmo {
             self.necesidades.clear();
-            self.retraso = necesita + COLCHON;
+            self.retraso = (necesita + COLCHON).max(self.retraso - paso / 2.0);
             self.n = n;
+            self.ajuste = AJUSTE;
         }
         if self.necesidades.len() == VENTANA_RETRASO {
             self.necesidades.pop_front();
@@ -271,9 +347,15 @@ impl Compas {
             // llegadas desparejas el paso cambiaría a cada fotograma).
             let objetivo = self.necesidades.iter().copied().fold(f64::MIN, f64::max) + COLCHON;
             if self.retraso > objetivo {
-                self.retraso -= (self.retraso - objetivo) * BAJADA;
+                let sobra = self.retraso - objetivo;
+                self.retraso -= if self.ajuste > 0 {
+                    sobra.min(paso / 4.0).max(sobra * BAJADA)
+                } else {
+                    sobra * BAJADA
+                };
             }
         }
+        self.ajuste = self.ajuste.saturating_sub(1);
         let base = previa + self.retraso;
         Plan::Horas {
             intermedias: (1..n)
@@ -397,23 +479,22 @@ pub fn multiplicador(
         .unwrap_or(1)
 }
 
-/// Pendiente por mínimos cuadrados de `y` contra 0, 1, 2…: el intervalo medio. `None` si no
-/// tiene sentido (menos de 10 fps o más de 333).
-fn pendiente(y: &VecDeque<f64>) -> Option<f64> {
-    if y.len() < 2 {
+/// Recta por mínimos cuadrados de las llegadas contra su paso: (llegada en el paso 0,
+/// intervalo). `None` si no tiene sentido (menos de 10 fps o más de 333).
+fn recta(m: &VecDeque<(f64, f64)>) -> Option<(f64, f64)> {
+    if m.len() < 2 {
         return None;
     }
-    let n = y.len() as f64;
-    let mx = (n - 1.0) / 2.0;
-    let my = y.iter().sum::<f64>() / n;
+    let n = m.len() as f64;
+    let mx = m.iter().map(|p| p.0).sum::<f64>() / n;
+    let my = m.iter().map(|p| p.1).sum::<f64>() / n;
     let (mut sxy, mut sxx) = (0.0, 0.0);
-    for (i, v) in y.iter().enumerate() {
-        let dx = i as f64 - mx;
-        sxy += dx * (v - my);
-        sxx += dx * dx;
+    for (x, y) in m {
+        sxy += (x - mx) * (y - my);
+        sxx += (x - mx) * (x - mx);
     }
     let b = sxy / sxx;
-    (b.is_finite() && b > 0.003 && b < CORTE).then_some(b)
+    (b.is_finite() && b > 0.003 && b < CORTE).then_some((my - b * mx, b))
 }
 
 #[cfg(test)]
@@ -548,6 +629,33 @@ mod tests {
         assert!(c.reparados > 120, "{}", c.reparados);
     }
 
+    /// Uno que se procesa tarde (el visor se trabó 300 ms) se muestra ya y no deja el retraso
+    /// alto: el siguiente a tiempo vuelve al de antes.
+    #[test]
+    fn atrasado_no_deja_retraso() {
+        let mut c = Compas::default();
+        let t0 = Instant::now();
+        let ms = |x: f64| t0 + Duration::from_secs_f64(x / 1000.0);
+        let t = 1000.0 / 60.0;
+        let mut antes = Duration::ZERO;
+        for i in 0..60 {
+            let x = i as f64 * t;
+            c.fotograma(ms(x));
+            c.reparar(ms(x));
+            // Los del 30 al 47 se procesan todos a los 805 ms (de a montones).
+            let ya = if (30..48).contains(&i) { 805.0 } else { x + 1.0 };
+            let plan = c.horario(ms(ya), 2);
+            if i == 29 {
+                antes = c.retraso();
+            }
+            if (31..48).contains(&i) {
+                assert_eq!(plan, Plan::Ya, "{i}");
+            }
+        }
+        let despues = c.retraso();
+        assert!(despues < antes + Duration::from_millis(2), "{antes:?} → {despues:?}");
+    }
+
     /// Sin señal 200 ms: corte (el real ya, sin intermedias).
     #[test]
     fn corte_largo() {
@@ -614,8 +722,45 @@ mod tests {
     }
 
     #[test]
-    fn pendiente_de_una_recta() {
-        let y: VecDeque<f64> = (0..10).map(|i| 0.5 + i as f64 * 0.025).collect();
-        assert!((pendiente(&y).unwrap() - 0.025).abs() < 1e-9);
+    fn recta_con_un_paso_saltado() {
+        let m: VecDeque<(f64, f64)> = [0, 1, 2, 4, 5, 6]
+            .iter()
+            .map(|&i| (f64::from(i), 0.5 + f64::from(i) * 0.025))
+            .collect();
+        let (a, b) = recta(&m).unwrap();
+        assert!((a - 0.5).abs() < 1e-9 && (b - 0.025).abs() < 1e-9);
+    }
+
+    /// El juego pasa de 30 a 60 fps (y vuelve): la recta vieja no se queda pegada (antes los
+    /// intervalos salían 29,5/2,5 ms y el retraso, en 34 ms, dejaba atrás la cola).
+    #[test]
+    fn de_treinta_a_sesenta_y_vuelta() {
+        let t = 1000.0 / 60.0;
+        let llegadas: Vec<f64> = (0..400).map(|i| i as f64 * t).collect();
+        // 30 fps hasta el 120, 60 hasta el 280 y otra vez 30.
+        let distintas: Vec<usize> = (0..400)
+            .filter(|&i| (120..280).contains(&i) || i % 2 == 0)
+            .collect();
+        let (reales, _) = correr(&llegadas, &distintas, 2, 0.5);
+        let k60 = distintas.iter().position(|&i| i == 121).unwrap();
+        let k30 = distintas.iter().position(|&i| i == 280).unwrap();
+        // A los 12 de cambiar, parejos a 16,7 ms; y a 33,3 al volver.
+        for d in intervalos(&reales[k60 + 12..k30]) {
+            assert!((d - t).abs() < 1.5, "a 60: {d:.2}");
+        }
+        for d in intervalos(&reales[k30 + 12..]) {
+            assert!((d - 2.0 * t).abs() < 1.5, "a 30: {d:.2}");
+        }
+        // El retraso no se queda en el de 30: a 60, menos de un intervalo y medio.
+        let mut c = Compas::default();
+        let t0 = Instant::now();
+        let ms = |x: f64| t0 + Duration::from_secs_f64(x / 1000.0);
+        for &i in &distintas[..k30] {
+            c.fotograma(ms(llegadas[i]));
+            c.reparar(ms(llegadas[i]));
+            c.horario(ms(llegadas[i] + 0.5), 2);
+        }
+        let r = c.retraso().as_secs_f64() * 1000.0;
+        assert!(r < 1.5 * t, "retraso {r:.1} ms");
     }
 }

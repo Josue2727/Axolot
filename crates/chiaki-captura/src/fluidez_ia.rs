@@ -89,8 +89,6 @@ pub struct MotorIa {
     estado: Arc<Mutex<Estado>>,
     interpolador: Option<Interpolador>,
     detector: Detector,
-    /// Extra: FSR FG rechazó varias intermedias por cuadro (×3 o más): solo una (×2).
-    solo_una: bool,
 }
 
 /// Extra: una sola descarga a la vez en la carpeta de las DLL (la instalación al abrir el visor y
@@ -263,7 +261,6 @@ impl MotorIa {
             estado,
             interpolador: None,
             detector: Detector::default(),
-            solo_una: false,
         }
     }
 
@@ -293,13 +290,13 @@ impl MotorIa {
         self.interpolador.as_ref().and_then(Interpolador::version)
     }
 
-    /// Extra: cuántas intermedias por cuadro puede dar (1 si FSR FG rechazó más).
+    /// Extra: cuántas intermedias por cuadro da. FSR FG 4.0.2 (SDK v2.4.0) acepta
+    /// `numGeneratedFrames` de hasta 4 sin dar error, pero solo escribe `outputs[0]`: medido el
+    /// 01/12/2026 en una RX 9060 XT (la 2.ª y la 3.ª de ×4 salían negras; la prueba
+    /// `ia_en_la_gpu` lo comprueba). El swapchain del propio SDK siempre pide 1
+    /// (`FrameInterpolationSwapchainDX12.cpp`). Así que ×2, hasta que AMD genere más.
     pub fn maximo(&self) -> usize {
-        if self.solo_una {
-            1
-        } else {
-            chiaki_escalado::generacion::MAXIMO_GENERADAS
-        }
+        1
     }
 
     /// Fotograma distinto nuevo: `tex` es su imagen RGB (BGRA8, de [`Gpu::a_rgb`]), `f` el
@@ -365,16 +362,7 @@ impl MotorIa {
         // `a_rgb` ya no está enlazada como destino.
         unsafe { gpu.ctx.CopyResource(entrada, tex) };
         let reiniciar = reiniciar || corte || nuevo;
-        let r = match it.procesar_varias(reiniciar, delta_ms, cuantas) {
-            // Extra: si FSR FG no acepta varias por cuadro, se sigue con una (×2).
-            Err(e) if cuantas > 1 => {
-                tracing::warn!("capture: AMD FSR FG with {cuantas} frames per pair failed ({e}); using 1");
-                self.solo_una = true;
-                it.procesar_varias(true, delta_ms, 1).map(|_| Vec::new())
-            }
-            r => r,
-        };
-        match r {
+        match it.procesar_varias(reiniciar, delta_ms, cuantas) {
             Ok(v) if !reiniciar && !v.is_empty() => Salida::Intermedias(v),
             Ok(_) => Salida::Nada,
             Err(e) => Salida::Fallo(Motivo::Fallo, e),

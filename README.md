@@ -227,8 +227,8 @@ or a front-panel port.
   120 fps with AMD FSR Frame Generation 4. Axolot doesn't include it: with an RX 9000, opening the
   viewer downloads about 30 MB of AMD-signed DLLs from AMD's official GitHub on its own. Adds about
   13 ms of delay at 60 fps. With **FreeSync** on, each frame is shown at its own time (the monitor
-  follows the game) and a 30 fps game can go up to **×4**; in-between frames keep the HUD steady,
-  and there's a mode for games locked at 30 (Settings → Extras → Capture card viewer).
+  follows the game); in-between frames keep the HUD steady, and there's a mode for games locked
+  at 30 (Settings → Extras → Capture card viewer).
   Details and measurements in [docs/ESCALADO.md](docs/ESCALADO.md) (Spanish).
 - **F7** upscales the capture card picture to the window size with AI: AMD FSR 4 on an RX 9000
   and, on other cards (Intel Arc, older Radeons), **Intel XeSS**. Pick it in **Settings → Extras →
