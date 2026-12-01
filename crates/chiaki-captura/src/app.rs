@@ -40,7 +40,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{PCWSTR, w};
 
-use super::capa::{Capa, Contenido};
+use super::capa::{Capa, Contenido, Encima};
 use super::consola::{self, Consola, Fuente};
 use super::formato::{self, COLORES};
 use super::interpolar::{Fluidez, Temporizador};
@@ -1817,7 +1817,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             esconder_cursor_si_toca(hwnd);
         }
         cursor_escondido = ocultar;
-        // Menú y avisos: en la capa privada (si no la hay, los avisos van en la imagen).
+        // Menú y avisos: en la capa privada (si no la hay, los avisos van en la imagen). Extra: en
+        // pantalla completa, todo dentro de la imagen (la capa no se veía encima; ver
+        // `Capa::para_la_imagen`).
         let aviso_en_imagen = match capa.as_mut() {
             Some(k) => {
                 let contenido = Contenido {
@@ -1851,9 +1853,30 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         .and_then(Grabacion::directo)
                         .map(|d| format!("● {}", d.texto())),
                 };
-                if let Err(e) = k.mostrar(&contenido) {
+                let hecho = if completa {
+                    match k.para_la_imagen(&contenido) {
+                        Ok(Encima::Igual) => Ok(()),
+                        Ok(Encima::Nada) => {
+                            repintar = true;
+                            pantalla.poner_encima(None)
+                        }
+                        Ok(Encima::Nuevo { pixeles, w, h }) => {
+                            repintar = true;
+                            pantalla.poner_encima(Some((pixeles, w as u32, h as u32)))
+                        }
+                        Err(e) => Err(e),
+                    }
+                } else {
+                    if pantalla.hay_encima() {
+                        repintar = true;
+                        let _ = pantalla.poner_encima(None);
+                    }
+                    k.mostrar(&contenido)
+                };
+                if let Err(e) = hecho {
                     tracing::warn!("capture: private overlay failed ({e}); notices on the image");
                     capa = None;
+                    let _ = pantalla.poner_encima(None);
                     repintar = true;
                 }
                 None

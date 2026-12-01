@@ -7,12 +7,12 @@ use std::mem::ManuallyDrop;
 
 use windows::Win32::Foundation::{HANDLE, HMODULE, HWND};
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D_RECT_F, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
+    D2D_RECT_F, D2D_SIZE_U, D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_COLOR_F, D2D1_PIXEL_FORMAT,
 };
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1_BITMAP_OPTIONS_TARGET, D2D1_BITMAP_PROPERTIES1,
-    D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_DRAW_TEXT_OPTIONS_NONE,
-    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_ROUNDED_RECT, D2D1CreateFactory, ID2D1Bitmap1,
+    D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1_BITMAP_OPTIONS_NONE, D2D1_BITMAP_OPTIONS_TARGET,
+    D2D1_BITMAP_PROPERTIES1, D2D1_DEVICE_CONTEXT_OPTIONS_NONE, D2D1_DRAW_TEXT_OPTIONS_NONE,
+    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_ROUNDED_RECT, D2D1CreateFactory, ID2D1Bitmap1,
     ID2D1DeviceContext, ID2D1Factory1, ID2D1Image, ID2D1SolidColorBrush,
 };
 use windows::Win32::Graphics::Direct3D::Fxc::{D3DCOMPILE_OPTIMIZATION_LEVEL3, D3DCompile};
@@ -851,6 +851,8 @@ struct Textos {
     blanco: ID2D1SolidColorBrush,
     fondo: ID2D1SolidColorBrush,
     objetivo: Option<ID2D1Bitmap1>,
+    /// Extra: menú, avisos y estadísticas dentro de la imagen (pantalla completa).
+    encima: Option<ID2D1Bitmap1>,
 }
 
 /// La ventana con su cadena de intercambio.
@@ -950,6 +952,7 @@ impl Pantalla {
                 fondo: ctx.CreateSolidColorBrush(&color(0.0, 0.0, 0.0, 0.72), None)?,
                 ctx,
                 objetivo: None,
+                encima: None,
             };
             let mut p = Pantalla {
                 gpu,
@@ -1124,6 +1127,7 @@ impl Pantalla {
         if let Some(a) = aviso {
             self.dibujar_aviso(a)?;
         }
+        self.dibujar_encima()?;
         // Extra: con sincronización vertical (de fábrica) cada cuadro espera el refresco: sin la
         // línea que corta la imagen, que salía en cualquier altura con el monitor a Hz fijos (sin
         // FreeSync activo) o con la fluidez AMD, que presenta a destiempo. Con FreeSync/G-SYNC el
@@ -1139,6 +1143,78 @@ impl Pantalla {
         // SAFETY: cadena viva de esta ventana; ALLOW_TEARING solo con intervalo 0 y si la cadena
         // se creó con el permiso.
         unsafe { self.cadena.Present(intervalo, flags).ok() }
+    }
+
+    /// Extra: lo de la capa dibujado dentro de la imagen (pantalla completa, ver
+    /// `Capa::para_la_imagen`): BGRA premultiplicado de `w` × `h`, o `None` para quitarlo. En
+    /// HDR10 no se ve (Direct2D no dibuja en R10G10B10A2).
+    pub fn poner_encima(&mut self, e: Option<(&[u8], u32, u32)>) -> Result<()> {
+        self.textos.encima = None;
+        let Some((pixeles, w, h)) = e else {
+            return Ok(());
+        };
+        if w == 0 || h == 0 || pixeles.len() < w as usize * h as usize * 4 {
+            return Ok(());
+        }
+        let props = D2D1_BITMAP_PROPERTIES1 {
+            pixelFormat: D2D1_PIXEL_FORMAT {
+                format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+            },
+            dpiX: 96.0,
+            dpiY: 96.0,
+            bitmapOptions: D2D1_BITMAP_OPTIONS_NONE,
+            colorContext: ManuallyDrop::new(None),
+        };
+        // SAFETY: `pixeles` mide al menos w × h × 4 (comprobado); Direct2D los copia al crear el
+        // mapa de bits.
+        let mapa = unsafe {
+            self.textos.ctx.CreateBitmap(
+                D2D_SIZE_U {
+                    width: w,
+                    height: h,
+                },
+                Some(pixeles.as_ptr().cast()),
+                w * 4,
+                &props,
+            )?
+        };
+        self.textos.encima = Some(mapa);
+        Ok(())
+    }
+
+    /// ¿Hay algo dibujado dentro de la imagen? (ver [`Pantalla::poner_encima`]).
+    pub fn hay_encima(&self) -> bool {
+        self.textos.encima.is_some()
+    }
+
+    fn dibujar_encima(&self) -> Result<()> {
+        let (Some(obj), Some(mapa)) = (&self.textos.objetivo, &self.textos.encima) else {
+            return Ok(());
+        };
+        let destino = D2D_RECT_F {
+            left: 0.0,
+            top: 0.0,
+            right: self.tam.0 as f32,
+            bottom: self.tam.1 as f32,
+        };
+        let t = &self.textos;
+        // SAFETY: el objetivo es el búfer de atrás actual; BeginDraw/EndDraw emparejados.
+        unsafe {
+            t.ctx.SetTarget(obj);
+            t.ctx.BeginDraw();
+            t.ctx.DrawBitmap(
+                mapa,
+                Some(&destino),
+                1.0,
+                D2D1_INTERPOLATION_MODE_LINEAR,
+                None,
+                None,
+            );
+            let r = t.ctx.EndDraw(None, None);
+            t.ctx.SetTarget(None::<&ID2D1Image>);
+            r
+        }
     }
 
     fn dibujar_espera(&self, texto: &str) -> Result<()> {
@@ -1232,6 +1308,49 @@ mod tests {
     use windows::Win32::Graphics::Direct3D11::{
         D3D11_BIND_RENDER_TARGET, D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_USAGE_STAGING,
     };
+
+    /// Lo de la capa dentro de la imagen (pantalla completa): el mapa se crea con los píxeles del
+    /// lienzo y se dibuja sobre el búfer de atrás. Ventana oculta y sin presentar: nada en pantalla.
+    #[test]
+    fn encima_se_crea_y_se_dibuja() {
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_POPUP};
+        // SAFETY: ventana oculta propia (sin WS_VISIBLE), destruida al final.
+        let hwnd = unsafe {
+            CreateWindowExW(
+                Default::default(),
+                w!("STATIC"),
+                w!("prueba pantalla"),
+                WS_POPUP,
+                0,
+                0,
+                320,
+                180,
+                None,
+                None,
+                None,
+                None,
+            )
+        }
+        .unwrap();
+        let mut p = Pantalla::nueva(hwnd).unwrap();
+        assert!(!p.hay_encima());
+        let (w, h) = (p.tam.0, p.tam.1);
+        assert!(w > 0 && h > 0);
+        // Gris medio a media opacidad (premultiplicado).
+        let px = vec![64u8; (w * h * 4) as usize];
+        p.poner_encima(Some((&px, w, h))).unwrap();
+        assert!(p.hay_encima());
+        p.dibujar_encima().unwrap();
+        // Corto (de otra medida) no se usa; `None` lo quita.
+        p.poner_encima(Some((&px[..16], w, h))).unwrap();
+        assert!(!p.hay_encima());
+        p.poner_encima(Some((&px, w, h))).unwrap();
+        p.poner_encima(None).unwrap();
+        assert!(!p.hay_encima());
+        drop(p);
+        // SAFETY: ventana propia.
+        let _ = unsafe { DestroyWindow(hwnd) };
+    }
 
     /// Dibuja lo subido a `gpu` en una textura `ancho`×`alto` y devuelve cada píxel (RGB 0..1).
     fn dibujar_y_leer(gpu: &Gpu, ancho: u32, alto: u32) -> Vec<[f32; 3]> {
