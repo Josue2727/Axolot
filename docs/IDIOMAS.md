@@ -65,19 +65,93 @@ sale de las fuentes del sistema:
 ## Instaladores
 
 - **`.exe` (`axolot-setup`)**: usa `chiaki-i18n`, así que sale en los 40 idiomas.
-- **`.msi`**: Windows Installer guarda todos los textos con una sola página de códigos, aquí la
-  1252. Van dentro los idiomas que caben en ella: inglés, español, alemán, francés, portugués,
-  italiano, indonesio, filipino, suajili, neerlandés, sueco y malayo. Los demás ven el `.msi` en
-  inglés.
+- **`.msi`**: sale en 39, los 40 menos el javanés, que no tiene LANGID (Windows no puede
+  pedirlo). El idioma se elige solo al abrirlo con doble clic; no hace falta lanzador ni línea
+  de comandos.
 
-Plan para llevarlos todos al `.msi`, si hace falta:
+### Cómo lo hace el `.msi`
 
-1. Una transformación de idioma (`.mst`) por página de códigos: 1250 (polaco, checo, húngaro,
-   rumano), 1251 (ruso, ucraniano), 1253 (griego), 1254 (turco), 1255 (hebreo), 1256 (árabe,
-   persa, urdu), 1258 (vietnamita), 932/936/949/950 (japonés, chinos y coreano). Las escrituras
-   de la India, el amárico y el tailandés no tienen página ANSI: quedan en inglés igual.
-2. Guardarlas dentro del `.msi` y aplicarlas con `TRANSFORMS=:<idioma>`. Windows Installer no
-   las elige solo: hace falta un lanzador o la línea de comandos.
+- **Base de datos en UTF-8** (página de códigos 65001). Windows Installer acepta cualquier
+  página que pase `IsValidCodePage`
+  ([Code Page Handling](https://learn.microsoft.com/windows/win32/msi/code-page-handling-windows-installer-)),
+  y en UTF-8 caben todas las escrituras en un solo `.msi`, sin transformaciones (`.mst`) por
+  página de códigos. El resumen (`SummaryInformation`) sigue en 1252: solo lleva ASCII.
+- **Marca de cadena multibyte** (no documentada). `msi.dll` pone el bit `0x8000` del contador
+  de referencias de `_StringPool` en cada cadena que no es ASCII. Sin él, en una base UTF-8 lee
+  un carácter por byte y deja ceros al final de cada texto. En el registro detallado se ven
+  como `[~]`, y un texto en japonés lleva casi tantos ceros como letras. En pantalla no se notan,
+  pero cortarían cualquier texto que siga a uno traducido.
 
-Como el `.exe` ya cubre los 40, la recomendación es dejar el `.msi` para instalaciones
-administradas (que suelen ir en inglés) y no hacer el paso 2.
+  El crate `msi` no pone esa marca, así que `marcar_cadenas_multibyte` la agrega antes de que
+  `msi.dll` toque la base. Lo hace con `cfb`: licencia MIT, del mismo autor que `msi`, ya estaba
+  entre las dependencias y la 0.16.0 salió el 31/10/2026.
+
+  Cómo se comprobó:
+  - Una cadena que guarda `msi.dll` en una base 65001 lleva la marca (`0x8001`) y se lee exacta.
+  - La misma cadena escrita por el crate se lee con ceros.
+  - Al marcarla, se lee exacta.
+- **Un texto, una propiedad por idioma**: `T_LEMA.en`, `T_LEMA.ja`, `T_LEMA.es419`… Al abrir,
+  unas acciones SetProperty (tipo 51) hacen esto:
+  1. Ponen `AX_IDIOMA` según `UserLanguageID`.
+  2. Cada `T_…` pasa a valer el nombre de la suya (`T_LEMA` = `T_LEMA.ja`).
+  3. Las pantallas piden `[[T_LEMA]]`.
+
+  `[T_LEMA.[AX_IDIOMA]]` también funciona, pero ICE03 lo rechaza («Invalid format string»). Los
+  textos no pueden llevar `[ ] { }`, porque se confundirían con el formato; lo controla una
+  prueba.
+- **Qué idioma sale**: `idiomas_windows()` recorre todos los LANGID y les aplica
+  `chiaki_i18n::mejor()`, la misma regla que «Automático». Ejemplos:
+  - `es-ES` y `es-MX` dan `es-419`.
+  - `pt-PT` da `pt-BR`.
+  - `zh-HK` da `zh-TW`.
+  - `nl-BE` da `nl`.
+  - El panyabí de Pakistán da inglés.
+
+  Sin coincidencia, sale en inglés.
+- **De derecha a izquierda** (árabe, persa, urdu y hebreo):
+  - Los atributos del diálogo solo espejan la barra de título.
+  - Los que sirven son los del control: RTLRO (`0x20`) y RightAligned (`0x40`), en Text,
+    CheckBox y RadioButtonGroup. LeftScroll (`0x80`) lo marca ICE45 en esos controles.
+  - Un atributo no se puede cambiar con una condición. Por eso cada texto traducido tiene un
+    control gemelo `…R` con esos bits, y `AX_RTL` decide cuál se ve.
+  - Las rutas y los botones no cambian. Una ruta de derecha a izquierda se desordena
+    (`AxolotPrueba\msi40-`), y los botones llevan una o dos palabras centradas.
+- **Fuente**: los estilos usan Segoe UI. Las escrituras que no tiene (japonés, chino, coreano,
+  las de la India, amárico, tailandés) las completa el enlace de fuentes de Windows, como en
+  cualquier ventana.
+
+### Qué se verificó (1/12/2026, Windows 11)
+
+- `los_textos_llegan_a_windows_letra_por_letra` (en `cargo test -p axolot-setup`) lee la tabla
+  `Property` con `msi.dll` y compara byte por byte cada texto de los 39 idiomas con
+  `chiaki-i18n`. Exige que estén japonés, chino simplificado y tradicional, coreano, griego,
+  ruso, hebreo, árabe, persa, urdu, hindi, tamil, bengalí, tailandés, vietnamita y amárico.
+  También comprueba los nombres de archivo con tildes.
+- ICE (`scripts/validar-msi.ps1`): 0 errores. Los avisos son los dos ICE57 que ya se ignoran y
+  el ICE61, igual que con el `.msi` en 1252.
+- Instalación real por usuario con `msiexec /qn` y luego desinstalación:
+  - Código 0 en las dos.
+  - Sin `[~]` en el registro detallado.
+  - `AX_IDIOMA` quedó en `es419` con `UserLanguageID=2058`.
+  - Un archivo `ajolote grande ñandú.svg` se instaló y se borró, y no quedó carpeta.
+- Pantallas, en un escritorio oculto (nada en la pantalla de quien usa la PC): bienvenida y
+  cancelación en 21 idiomas. Cada botón se encontró por su texto traducido. Árabe, hebreo, persa
+  y urdu salen alineados a la derecha y en orden.
+- Interfaz básica (`/qb`) y un mensaje de condición de lanzamiento en japonés: letra de tamaño
+  normal. El problema de letra diminuta que se cuenta de otras bases UTF-8 no aparece.
+
+### Lo que falta o hay que decidir
+
+- **`UserLanguageID` es el formato regional, no el idioma de la pantalla.** Windows Installer no
+  tiene una propiedad con el idioma de la interfaz. Con Windows en inglés y formato de México,
+  el `.msi` sale en español.
+
+  Para usar el idioma de la pantalla haría falta una acción en una DLL
+  (`GetUserDefaultUILanguage`). Queda para decidir.
+- **Disposición de derecha a izquierda**: la imagen sigue a la izquierda y los botones, en el
+  mismo orden.
+- **Títulos en japonés y chino**: salen sin negrita, porque la fuente de respaldo no la tiene.
+- **Desinstalar con otra carpeta** (ya pasaba con el `.msi` en 1252): si se instala con
+  `INSTALLDIR=…` en la línea de comandos, al desinstalar los archivos quedan. `AxCarpetaPrevia`
+  solo corre `NOT Installed`, así que la carpeta vuelve a la de siempre. Con la carpeta por
+  defecto no pasa.

@@ -689,10 +689,10 @@ name = "axolot-setup"
 version = "1.2.0"
 dependencies = [
  "cab",
+ "cfb",
  "chiaki-i18n",
  "chiaki-settings",
  "crc32fast",
- "encoding_rs",
  "flate2",
  "gpui",
  "msi",
