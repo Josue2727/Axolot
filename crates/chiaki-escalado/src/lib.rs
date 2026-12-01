@@ -13,6 +13,10 @@
 //!    cero, sin jitter y `reset` en los cortes de escena ([`corte`]).
 //! 4. El visor dibuja la salida (otra textura compartida) 1:1.
 //!
+//! Con el mismo flujo, [`Interpolador`] genera la imagen intermedia entre dos cuadros con
+//! **AMD FSR Frame Generation 4** (`generacion`), con las DLL firmadas del SDK de AMD que se bajan
+//! aparte (`sdk`).
+//!
 //! Ver `docs/ESCALADO.md`: licencias, medidas y lo que falta.
 
 pub mod corte;
@@ -25,14 +29,22 @@ pub mod flujo;
 #[cfg(windows)]
 pub mod fsr;
 #[cfg(windows)]
+pub mod generacion;
+#[cfg(windows)]
+pub mod marcas;
+#[cfg(windows)]
 pub mod prueba;
 #[cfg(windows)]
 pub mod puente;
+#[cfg(windows)]
+pub mod sdk;
 
 #[cfg(windows)]
 pub use escalador::{Escalador, Tiempos};
 #[cfg(windows)]
 pub use fsr::Preferencia;
+#[cfg(windows)]
+pub use generacion::{Interpolador, TiemposGeneracion};
 
 #[cfg(all(test, windows))]
 mod pruebas_gpu {
@@ -53,6 +65,30 @@ mod pruebas_gpu {
             println!("{:#x} {:?} driver={}", x.id, x.nombre, x.del_driver());
         }
         assert!(!v.is_empty());
+        for (que, tipo) in [
+            ("generación de cuadros", crate::ffx::TIPO_CREAR_GENERACION),
+            ("swapchain de generación", crate::ffx::TIPO_CREAR_SWAPCHAIN_HWND),
+        ] {
+            // SAFETY: dispositivo vivo.
+            let v = unsafe { b.versiones_de(tipo, p.disp12.as_raw()) };
+            println!("{que}:");
+            for x in &v {
+                println!("  {:#x} {:?} driver={}", x.id, x.nombre, x.del_driver());
+            }
+        }
+        use windows::Win32::Graphics::Direct3D12::*;
+        let mut sm = D3D12_FEATURE_DATA_SHADER_MODEL {
+            HighestShaderModel: D3D_SHADER_MODEL_6_9,
+        };
+        // SAFETY: estructura del tamaño indicado.
+        let r = unsafe {
+            p.disp12.CheckFeatureSupport(
+                D3D12_FEATURE_SHADER_MODEL,
+                &mut sm as *mut _ as *mut _,
+                core::mem::size_of_val(&sm) as u32,
+            )
+        };
+        println!("modelo de shaders más alto: {:#x} ({r:?})", sm.HighestShaderModel.0);
     }
 
     /// Un paneo de (6, −3) píxeles por cuadro: el flujo da (−6, +3) en casi toda la imagen y

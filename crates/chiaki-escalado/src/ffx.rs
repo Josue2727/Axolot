@@ -2,8 +2,9 @@
 // Extra: módulo nuevo de Axolot.
 //
 // Las estructuras y constantes de este archivo transcriben a Rust las cabeceras públicas de la
-// API de AMD FSR (`ffx_api.h`, `ffx_api_types.h`, `dx12/ffx_api_dx12.h` y `ffx_upscale.h` del
-// FidelityFX SDK v2.4.0), que AMD publica con licencia MIT:
+// API de AMD FSR (`ffx_api.h`, `ffx_api_types.h`, `dx12/ffx_api_dx12.h`, `ffx_upscale.h`,
+// `ffx_framegeneration.h` y `dx12/ffx_api_framegeneration_dx12.h` del FidelityFX SDK v2.4.0), que
+// AMD publica con licencia MIT:
 //
 //   Copyright (C) 2026 Advanced Micro Devices, Inc.
 //
@@ -201,6 +202,151 @@ pub struct ConsultaMemoria {
     pub memoria: *mut MemoriaEfecto,
 }
 
+// --- Generación de cuadros (`ffx_framegeneration.h`, `dx12/ffx_api_framegeneration_dx12.h`) ---
+
+/// `FfxApiRect2D`.
+#[repr(C)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub struct Rectangulo {
+    pub izquierda: i32,
+    pub arriba: i32,
+    pub ancho: i32,
+    pub alto: i32,
+}
+
+/// `ffxCreateContextDescFrameGeneration`.
+#[repr(C)]
+pub struct CrearGeneracion {
+    pub cabecera: Cabecera,
+    pub banderas: u32,
+    pub tam_pantalla: Dimensiones,
+    pub max_render: Dimensiones,
+    pub formato_buffer: u32,
+}
+
+/// `ffxCreateContextDescFrameGenerationVersion` y
+/// `ffxCreateContextDescFrameGenerationSwapChainVersionDX12` (misma forma).
+#[repr(C)]
+pub struct VersionApi {
+    pub cabecera: Cabecera,
+    pub version: u32,
+}
+
+/// `FfxApiPresentCallbackFunc`.
+pub type LlamadaPresentar =
+    Option<unsafe extern "C" fn(params: *mut LlamadaPresentarDesc, usuario: *mut c_void) -> u32>;
+/// `FfxApiFrameGenerationDispatchFunc`.
+pub type LlamadaGenerar =
+    Option<unsafe extern "C" fn(params: *mut DespachoGeneracion, usuario: *mut c_void) -> u32>;
+
+/// `ffxConfigureDescFrameGeneration`.
+#[repr(C)]
+pub struct ConfigurarGeneracion {
+    pub cabecera: Cabecera,
+    pub swapchain: *mut c_void,
+    pub al_presentar: LlamadaPresentar,
+    pub al_presentar_usuario: *mut c_void,
+    pub al_generar: LlamadaGenerar,
+    pub al_generar_usuario: *mut c_void,
+    pub habilitada: bool,
+    pub asincrona: bool,
+    pub sin_hud: Recurso,
+    pub banderas: u32,
+    pub solo_generados: bool,
+    pub rectangulo: Rectangulo,
+    pub id_cuadro: u64,
+}
+
+/// `ffxDispatchDescFrameGenerationPrepareV2`.
+#[repr(C)]
+pub struct PrepararGeneracion {
+    pub cabecera: Cabecera,
+    pub id_cuadro: u64,
+    pub banderas: u32,
+    pub lista: *mut c_void,
+    pub tam_render: Dimensiones,
+    pub jitter: Coordenadas,
+    pub escala_vectores: Coordenadas,
+    pub delta_ms: f32,
+    pub reiniciar: bool,
+    pub cerca: f32,
+    pub lejos: f32,
+    pub fov_vertical: f32,
+    pub metros_por_unidad: f32,
+    pub profundidad: Recurso,
+    pub vectores: Recurso,
+    pub camara_posicion: [f32; 3],
+    pub camara_arriba: [f32; 3],
+    pub camara_derecha: [f32; 3],
+    pub camara_adelante: [f32; 3],
+}
+
+/// `ffxDispatchDescFrameGeneration`.
+#[repr(C)]
+pub struct DespachoGeneracion {
+    pub cabecera: Cabecera,
+    pub lista: *mut c_void,
+    pub color: Recurso,
+    pub salidas: [Recurso; 4],
+    pub cuantos: u32,
+    pub reiniciar: bool,
+    pub transferencia: u32,
+    pub luminancia: [f32; 2],
+    pub rectangulo: Rectangulo,
+    pub id_cuadro: u64,
+}
+
+/// `ffxCallbackDescFrameGenerationPresent`.
+#[repr(C)]
+pub struct LlamadaPresentarDesc {
+    pub cabecera: Cabecera,
+    pub dispositivo: *mut c_void,
+    pub lista: *mut c_void,
+    pub buffer_actual: Recurso,
+    pub interfaz: Recurso,
+    pub salida: Recurso,
+    pub generado: bool,
+    pub id_cuadro: u64,
+}
+
+/// `ffxQueryDescFrameGenerationGetGPUMemoryUsage` y
+/// `ffxQueryFrameGenerationSwapChainGetGPUMemoryUsageDX12` (misma forma).
+pub type ConsultaMemoriaGeneracion = ConsultaMemoria;
+
+/// `ffxCreateContextDescFrameGenerationSwapChainForHwndDX12`.
+#[repr(C)]
+pub struct CrearSwapchainHwnd {
+    pub cabecera: Cabecera,
+    /// `IDXGISwapChain4**`: sale la swapchain de FSR.
+    pub swapchain: *mut *mut c_void,
+    pub hwnd: *mut c_void,
+    /// `DXGI_SWAP_CHAIN_DESC1*`.
+    pub desc: *const c_void,
+    /// `DXGI_SWAP_CHAIN_FULLSCREEN_DESC*` (nulo: ventana).
+    pub pantalla_completa: *const c_void,
+    /// `IDXGIFactory*`.
+    pub fabrica: *mut c_void,
+    /// `ID3D12CommandQueue*`.
+    pub cola: *mut c_void,
+}
+
+/// `ffxConfigureDescFrameGenerationSwapChainRegisterUiResourceDX12`.
+#[repr(C)]
+pub struct RegistrarInterfaz {
+    pub cabecera: Cabecera,
+    pub interfaz: Recurso,
+    pub banderas: u32,
+}
+
+/// `ffxConfigureDescFrameGenerationSwapChainKeyValueDX12`.
+#[repr(C)]
+pub struct ClaveValorSwapchain {
+    pub cabecera: Cabecera,
+    pub clave: u64,
+    pub numero: u64,
+    pub puntero: *mut c_void,
+}
+
 // --- Constantes ---------------------------------------------------------------------------------
 
 pub const OK: u32 = 0;
@@ -216,6 +362,43 @@ pub const TIPO_DESPACHO_ESCALADO: u64 = 0x0001_0001;
 pub const TIPO_CONSULTA_MEMORIA: u64 = 0x0001_0008;
 pub const TIPO_VERSION_API_ESCALADO: u64 = 0x0001_000b;
 
+/// `FFX_API_EFFECT_ID_FRAMEGENERATION` + subtipos (`ffx_framegeneration.h`).
+pub const TIPO_CREAR_GENERACION: u64 = 0x0002_0001;
+pub const TIPO_CONFIGURAR_GENERACION: u64 = 0x0002_0002;
+pub const TIPO_DESPACHO_GENERACION: u64 = 0x0002_0003;
+pub const TIPO_LLAMADA_PRESENTAR: u64 = 0x0002_0005;
+pub const TIPO_CONSULTA_MEMORIA_GENERACION: u64 = 0x0002_0007;
+pub const TIPO_PREPARAR_GENERACION: u64 = 0x0002_000c;
+pub const TIPO_VERSION_API_GENERACION: u64 = 0x0002_000e;
+/// `FFX_API_EFFECT_ID_FRAMEGENERATIONSWAPCHAIN` + subtipos de D3D12
+/// (`dx12/ffx_api_framegeneration_dx12.h`).
+pub const TIPO_REGISTRAR_INTERFAZ: u64 = 0x0003_0002;
+pub const TIPO_CREAR_SWAPCHAIN_HWND: u64 = 0x0003_0006;
+pub const TIPO_ESPERAR_PRESENTACIONES: u64 = 0x0003_0007;
+pub const TIPO_CLAVE_VALOR_SWAPCHAIN: u64 = 0x0003_0008;
+pub const TIPO_CONSULTA_MEMORIA_SWAPCHAIN: u64 = 0x0003_0009;
+pub const TIPO_VERSION_API_SWAPCHAIN: u64 = 0x0003_000b;
+
+/// `FFX_FRAMEGENERATION_MAKE_VERSION(4, 0, 2)`.
+pub const VERSION_API_GENERACION: u32 = 4 << 22 | 2;
+/// `FFX_FRAMEGENERATION_SWAPCHAIN_DX12_MAKE_VERSION(4, 0, 0)`.
+pub const VERSION_API_SWAPCHAIN: u32 = 4 << 22;
+
+// FfxApiCreateContextFramegenerationFlags.
+pub const GENERACION_PROFUNDIDAD_INVERTIDA: u32 = 1 << 3;
+pub const GENERACION_PROFUNDIDAD_INFINITA: u32 = 1 << 4;
+pub const GENERACION_HDR: u32 = 1 << 5;
+// FfxApiDispatchFramegenerationFlags.
+/// `FFX_FRAMEGENERATION_FLAG_NO_SWAPCHAIN_CONTEXT_NOTIFY`: solo interpola, sin tocar la
+/// swapchain (para generar a mano en una textura propia).
+pub const GENERACION_SIN_SWAPCHAIN: u32 = 1 << 3;
+// FfxApiUiCompositionFlags.
+pub const INTERFAZ_ALFA_PREMULTIPLICADO: u32 = 1 << 0;
+pub const INTERFAZ_DOBLE_BUFFER: u32 = 1 << 1;
+// FfxApiBackbufferTransferFunction.
+pub const TRANSFERENCIA_SRGB: u32 = 0;
+pub const TRANSFERENCIA_PQ: u32 = 1;
+
 /// `FFX_UPSCALER_MAKE_VERSION(4, 1, 2)`: la versión de las cabeceras transcritas.
 pub const VERSION_API_ESCALADO: u32 = (4 << 22) | (1 << 12) | 2;
 
@@ -229,6 +412,8 @@ pub const DESPACHO_COLOR_SRGB: u32 = 1 << 1;
 
 // FfxApiSurfaceFormat (posición en el enum de `ffx_api_types.h`).
 pub const FORMATO_R8G8B8A8_UNORM: u32 = 10;
+pub const FORMATO_B8G8R8A8_UNORM: u32 = 14;
+pub const FORMATO_R10G10B10A2_UNORM: u32 = 17;
 pub const FORMATO_R16G16_FLOAT: u32 = 18;
 pub const FORMATO_R32_FLOAT: u32 = 28;
 
@@ -237,6 +422,11 @@ pub const USO_SOLO_LECTURA: u32 = 0;
 pub const USO_UAV: u32 = 1 << 1;
 pub const ESTADO_UAV: u32 = 1 << 1;
 pub const ESTADO_LECTURA_COMPUTO: u32 = 1 << 2;
+pub const ESTADO_LECTURA_PIXEL_COMPUTO: u32 = (1 << 3) | (1 << 2);
+pub const ESTADO_COPIA_ORIGEN: u32 = 1 << 4;
+pub const ESTADO_COPIA_DESTINO: u32 = 1 << 5;
+pub const ESTADO_PRESENTAR: u32 = 1 << 7;
+pub const ESTADO_RENDER: u32 = 1 << 8;
 pub const TIPO_TEXTURA_2D: u32 = 2;
 
 /// Bit 31 de un id de versión: la ofrece el driver (no la DLL cargada).
@@ -262,6 +452,7 @@ pub fn nombre_codigo(c: u32) -> &'static str {
 type FnCrear = unsafe extern "C" fn(*mut *mut c_void, *mut Cabecera, *const c_void) -> u32;
 type FnDestruir = unsafe extern "C" fn(*mut *mut c_void, *const c_void) -> u32;
 type FnConsultar = unsafe extern "C" fn(*mut *mut c_void, *mut Cabecera) -> u32;
+type FnConfigurar = unsafe extern "C" fn(*mut *mut c_void, *const Cabecera) -> u32;
 type FnDespachar = unsafe extern "C" fn(*mut *mut c_void, *const Cabecera) -> u32;
 
 /// La DLL de la API de FSR cargada. Vive todo el proceso (no se descarga nunca: el proveedor del
@@ -271,10 +462,12 @@ pub struct Biblioteca {
     crear: FnCrear,
     destruir: FnDestruir,
     consultar: FnConsultar,
+    configurar: FnConfigurar,
     despachar: FnDespachar,
 }
 
 static BIBLIOTECA: Mutex<Option<Result<&'static Biblioteca, String>>> = Mutex::new(None);
+static OTRAS: Mutex<Vec<&'static Biblioteca>> = Mutex::new(Vec::new());
 
 /// `System32\amd_fidelityfx_dx12.dll` (la del driver AMD).
 pub fn ruta_del_driver() -> PathBuf {
@@ -309,6 +502,18 @@ impl Biblioteca {
         r
     }
 
+    /// Otra DLL con la misma API (el «loader» firmado del SDK, `amd_fidelityfx_loader_dx12.dll`,
+    /// que busca los efectos en su misma carpeta). Se carga una sola vez por ruta.
+    pub fn de_ruta(ruta: &Path) -> Result<&'static Biblioteca, String> {
+        let mut g = OTRAS.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(b) = g.iter().find(|b| b.ruta == ruta) {
+            return Ok(b);
+        }
+        let b: &'static Biblioteca = Box::leak(Box::new(Biblioteca::cargar(ruta)?));
+        g.push(b);
+        Ok(b)
+    }
+
     fn cargar(ruta: &Path) -> Result<Biblioteca, String> {
         if !ruta.is_file() {
             return Err(format!("{} not found", ruta.display()));
@@ -336,6 +541,9 @@ impl Biblioteca {
             let consultar = *lib
                 .get::<FnConsultar>(b"ffxQuery\0")
                 .map_err(|e| format!("ffxQuery: {e}"))?;
+            let configurar = *lib
+                .get::<FnConfigurar>(b"ffxConfigure\0")
+                .map_err(|e| format!("ffxConfigure: {e}"))?;
             let despachar = *lib
                 .get::<FnDespachar>(b"ffxDispatch\0")
                 .map_err(|e| format!("ffxDispatch: {e}"))?;
@@ -344,6 +552,7 @@ impl Biblioteca {
                 crear,
                 destruir,
                 consultar,
+                configurar,
                 despachar,
             }
         };
@@ -378,6 +587,15 @@ impl Biblioteca {
         unsafe { (self.consultar)(contexto, desc) }
     }
 
+    /// `ffxConfigure`.
+    ///
+    /// # Safety
+    /// Como [`Biblioteca::crear`]; `contexto` lo creó esta biblioteca.
+    pub unsafe fn configurar(&self, contexto: &mut *mut c_void, desc: *const Cabecera) -> u32 {
+        // SAFETY: lo garantiza quien llama.
+        unsafe { (self.configurar)(contexto, desc) }
+    }
+
     /// `ffxDispatch`.
     ///
     /// # Safety
@@ -394,10 +612,20 @@ impl Biblioteca {
     /// # Safety
     /// `dispositivo` es un `ID3D12Device` vivo.
     pub unsafe fn versiones(&self, dispositivo: *mut c_void) -> Vec<Version> {
+        // SAFETY: lo garantiza quien llama.
+        unsafe { self.versiones_de(TIPO_CREAR_ESCALADO, dispositivo) }
+    }
+
+    /// Versiones que ofrece esta biblioteca (y el driver) del efecto cuyo descriptor de creación
+    /// es `tipo_creacion` (escalado, generación de cuadros o su swapchain).
+    ///
+    /// # Safety
+    /// `dispositivo` es un `ID3D12Device` vivo (o nulo si el efecto no lo pide).
+    pub unsafe fn versiones_de(&self, tipo_creacion: u64, dispositivo: *mut c_void) -> Vec<Version> {
         let mut cantidad = 0u64;
         let mut q = ConsultaVersiones {
             cabecera: Cabecera::de(TIPO_CONSULTA_VERSIONES),
-            tipo_creacion: TIPO_CREAR_ESCALADO,
+            tipo_creacion,
             dispositivo,
             cantidad: &mut cantidad,
             ids: core::ptr::null_mut(),
@@ -527,6 +755,46 @@ mod pruebas {
         assert_eq!(core::mem::offset_of!(DespachoEscalado, banderas), 428);
         assert_eq!(core::mem::size_of::<DespachoEscalado>(), 432);
         assert_eq!(core::mem::size_of::<ConsultaVersiones>(), 56);
+    }
+
+    #[test]
+    fn generacion_como_en_c() {
+        use core::mem::{offset_of, size_of};
+        assert_eq!(size_of::<CrearGeneracion>(), 40);
+        assert_eq!(offset_of!(CrearGeneracion, formato_buffer), 36);
+        assert_eq!(size_of::<VersionApi>(), 24);
+        assert_eq!(offset_of!(ConfigurarGeneracion, habilitada), 56);
+        assert_eq!(offset_of!(ConfigurarGeneracion, asincrona), 57);
+        assert_eq!(offset_of!(ConfigurarGeneracion, sin_hud), 64);
+        assert_eq!(offset_of!(ConfigurarGeneracion, banderas), 112);
+        assert_eq!(offset_of!(ConfigurarGeneracion, solo_generados), 116);
+        assert_eq!(offset_of!(ConfigurarGeneracion, rectangulo), 120);
+        assert_eq!(offset_of!(ConfigurarGeneracion, id_cuadro), 136);
+        assert_eq!(size_of::<ConfigurarGeneracion>(), 144);
+        assert_eq!(offset_of!(PrepararGeneracion, lista), 32);
+        assert_eq!(offset_of!(PrepararGeneracion, delta_ms), 64);
+        assert_eq!(offset_of!(PrepararGeneracion, reiniciar), 68);
+        assert_eq!(offset_of!(PrepararGeneracion, cerca), 72);
+        assert_eq!(offset_of!(PrepararGeneracion, profundidad), 88);
+        assert_eq!(offset_of!(PrepararGeneracion, vectores), 136);
+        assert_eq!(offset_of!(PrepararGeneracion, camara_posicion), 184);
+        assert_eq!(offset_of!(PrepararGeneracion, camara_adelante), 220);
+        assert_eq!(size_of::<PrepararGeneracion>(), 232);
+        assert_eq!(offset_of!(DespachoGeneracion, salidas), 72);
+        assert_eq!(offset_of!(DespachoGeneracion, cuantos), 264);
+        assert_eq!(offset_of!(DespachoGeneracion, reiniciar), 268);
+        assert_eq!(offset_of!(DespachoGeneracion, transferencia), 272);
+        assert_eq!(offset_of!(DespachoGeneracion, rectangulo), 284);
+        assert_eq!(offset_of!(DespachoGeneracion, id_cuadro), 304);
+        assert_eq!(size_of::<DespachoGeneracion>(), 312);
+        assert_eq!(offset_of!(LlamadaPresentarDesc, buffer_actual), 32);
+        assert_eq!(offset_of!(LlamadaPresentarDesc, interfaz), 80);
+        assert_eq!(offset_of!(LlamadaPresentarDesc, salida), 128);
+        assert_eq!(offset_of!(LlamadaPresentarDesc, generado), 176);
+        assert_eq!(offset_of!(LlamadaPresentarDesc, id_cuadro), 184);
+        assert_eq!(size_of::<CrearSwapchainHwnd>(), 64);
+        assert_eq!(size_of::<RegistrarInterfaz>(), 72);
+        assert_eq!(size_of::<ClaveValorSwapchain>(), 40);
     }
 
     #[test]

@@ -13,6 +13,7 @@ use windows::Win32::Graphics::Dxgi::Common::{
 use crate::ffx::Biblioteca;
 use crate::flujo::Flujo;
 use crate::fsr::{Entradas, Fsr, Preferencia};
+use crate::marcas::{Marcas11, Marcas12};
 use crate::puente::{Compartida, Puente, transicion};
 
 /// Recursos que dependen del tamaño de entrada y de salida.
@@ -38,17 +39,6 @@ pub struct Tiempos {
     pub fsr: f64,
 }
 
-struct Marcas11 {
-    disjunta: ID3D11Query,
-    inicio: ID3D11Query,
-    fin: ID3D11Query,
-}
-
-struct Marcas12 {
-    monticulo: ID3D12QueryHeap,
-    lectura: ID3D12Resource,
-    frecuencia: u64,
-}
 
 /// FSR con flujo óptico para un visor D3D11.
 pub struct Escalador {
@@ -234,20 +224,12 @@ impl Escalador {
         let r = self.rec.as_mut().ok_or("not prepared")?;
         let ctx = self.puente.ctx11.clone();
         if let Some((m11, _)) = &self.marcas {
-            // SAFETY: consultas propias del mismo dispositivo.
-            unsafe {
-                ctx.Begin(&m11.disjunta);
-                ctx.End(&m11.inicio);
-            }
+            m11.empezar(&ctx);
         }
         r.flujo
             .calcular(&r.color_srv, &r.vectores_uav, reiniciar);
         if let Some((m11, _)) = &self.marcas {
-            // SAFETY: como arriba.
-            unsafe {
-                ctx.End(&m11.fin);
-                ctx.End(&m11.disjunta);
-            }
+            m11.terminar(&ctx);
         }
         let err = |q: &'static str| move |e: windows::core::Error| format!("{q}: {e}");
         self.puente
@@ -287,11 +269,9 @@ impl Escalador {
             )])
             .collect();
         // SAFETY: lista abierta; recursos vivos; las barreras no suman referencias.
-        unsafe {
-            lista.ResourceBarrier(&ida);
-            if let Some(m) = marcas12 {
-                lista.EndQuery(&m.monticulo, D3D12_QUERY_TYPE_TIMESTAMP, 0);
-            }
+        unsafe { lista.ResourceBarrier(&ida) };
+        if let Some(m) = marcas12 {
+            m.empezar(lista);
         }
         let grabado = r.fsr.grabar(
             lista,
@@ -304,15 +284,13 @@ impl Escalador {
             reiniciar,
             delta_ms,
         );
-        // SAFETY: como arriba. La lista se cierra y envía aunque FSR haya fallado, para no dejar
-        // el puente a medias (D3D11 espera esa señal).
-        unsafe {
-            if let Some(m) = marcas12 {
-                lista.EndQuery(&m.monticulo, D3D12_QUERY_TYPE_TIMESTAMP, 1);
-                lista.ResolveQueryData(&m.monticulo, D3D12_QUERY_TYPE_TIMESTAMP, 0, 2, &m.lectura, 0);
-            }
-            lista.ResourceBarrier(&vuelta);
+        // La lista se cierra y envía aunque FSR haya fallado, para no dejar el puente a medias
+        // (D3D11 espera esa señal).
+        if let Some(m) = marcas12 {
+            m.terminar(lista);
         }
+        // SAFETY: como arriba.
+        unsafe { lista.ResourceBarrier(&vuelta) };
         self.puente.enviar().map_err(err("submit"))?;
         grabado?;
         Ok(r.salida_srv.clone())
@@ -320,77 +298,10 @@ impl Escalador {
 
     /// Activa la medida de tiempos de GPU ([`Escalador::tiempos`]).
     pub fn medir(&mut self) -> Result<(), String> {
-        let e = |q: &'static str| move |err: windows::core::Error| format!("{q}: {err}");
-        let d = &self.puente.disp11;
-        let consulta = |tipo| -> Result<ID3D11Query, String> {
-            let mut q = None;
-            // SAFETY: descripción válida.
-            unsafe {
-                d.CreateQuery(
-                    &D3D11_QUERY_DESC {
-                        Query: tipo,
-                        MiscFlags: 0,
-                    },
-                    Some(&mut q),
-                )
-            }
-            .map_err(e("D3D11 query"))?;
-            q.ok_or_else(|| "null query".to_string())
-        };
-        let m11 = Marcas11 {
-            disjunta: consulta(D3D11_QUERY_TIMESTAMP_DISJOINT)?,
-            inicio: consulta(D3D11_QUERY_TIMESTAMP)?,
-            fin: consulta(D3D11_QUERY_TIMESTAMP)?,
-        };
-        let d12 = &self.puente.disp12;
-        // SAFETY: descripciones válidas.
-        let m12 = unsafe {
-            let mut monticulo: Option<ID3D12QueryHeap> = None;
-            d12.CreateQueryHeap(
-                &D3D12_QUERY_HEAP_DESC {
-                    Type: D3D12_QUERY_HEAP_TYPE_TIMESTAMP,
-                    Count: 2,
-                    NodeMask: 0,
-                },
-                &mut monticulo,
-            )
-            .map_err(e("query heap"))?;
-            let mut lectura: Option<ID3D12Resource> = None;
-            d12.CreateCommittedResource(
-                &D3D12_HEAP_PROPERTIES {
-                    Type: D3D12_HEAP_TYPE_READBACK,
-                    ..Default::default()
-                },
-                D3D12_HEAP_FLAG_NONE,
-                &D3D12_RESOURCE_DESC {
-                    Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
-                    Width: 16,
-                    Height: 1,
-                    DepthOrArraySize: 1,
-                    MipLevels: 1,
-                    SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC {
-                        Count: 1,
-                        Quality: 0,
-                    },
-                    Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
-                    ..Default::default()
-                },
-                D3D12_RESOURCE_STATE_COPY_DEST,
-                None,
-                &mut lectura,
-            )
-            .map_err(e("readback buffer"))?;
-            Marcas12 {
-                monticulo: monticulo.ok_or("null query heap")?,
-                lectura: lectura.ok_or("null readback buffer")?,
-                frecuencia: self
-                    .puente
-                    .cola
-                    .GetTimestampFrequency()
-                    .map_err(e("timestamp frequency"))?,
-            }
-        };
-        self.marcas = Some((m11, m12));
+        self.marcas = Some((
+            Marcas11::nueva(&self.puente.disp11)?,
+            Marcas12::nueva(&self.puente.disp12, &self.puente.cola)?,
+        ));
         Ok(())
     }
 
@@ -402,45 +313,10 @@ impl Escalador {
             .esperar_cpu(valor)
             .map_err(|e| e.to_string())?;
         let (m11, m12) = self.marcas.as_ref().ok_or("not measuring")?;
-        let ctx = &self.puente.ctx11;
-        // SAFETY: consultas propias; se lee el tamaño exacto de cada resultado.
-        let flujo = unsafe {
-            let mut dj = D3D11_QUERY_DATA_TIMESTAMP_DISJOINT::default();
-            while ctx.GetData(
-                &m11.disjunta,
-                Some((&mut dj as *mut D3D11_QUERY_DATA_TIMESTAMP_DISJOINT).cast()),
-                std::mem::size_of::<D3D11_QUERY_DATA_TIMESTAMP_DISJOINT>() as u32,
-                0,
-            ) != Ok(())
-            {
-                std::thread::yield_now();
-            }
-            let leer = |q: &ID3D11Query| {
-                let mut t = 0u64;
-                while ctx.GetData(q, Some((&mut t as *mut u64).cast()), 8, 0) != Ok(()) {
-                    std::thread::yield_now();
-                }
-                t
-            };
-            let (a, b) = (leer(&m11.inicio), leer(&m11.fin));
-            if dj.Disjoint.as_bool() || dj.Frequency == 0 {
-                f64::NAN
-            } else {
-                (b.saturating_sub(a)) as f64 * 1000.0 / dj.Frequency as f64
-            }
-        };
-        // SAFETY: búfer de lectura de 16 bytes ya resuelto y terminado (se esperó arriba).
-        let fsr = unsafe {
-            let mut p = std::ptr::null_mut();
-            m12.lectura
-                .Map(0, Some(&D3D12_RANGE { Begin: 0, End: 16 }), Some(&mut p))
-                .map_err(|e| e.to_string())?;
-            let t = std::slice::from_raw_parts(p as *const u64, 2);
-            let ms = t[1].saturating_sub(t[0]) as f64 * 1000.0 / m12.frecuencia as f64;
-            m12.lectura.Unmap(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }));
-            ms
-        };
-        Ok(Tiempos { flujo, fsr })
+        Ok(Tiempos {
+            flujo: m11.ms(&self.puente.ctx11),
+            fsr: m12.ms()?,
+        })
     }
 
     /// El puente (para medir o depurar).
