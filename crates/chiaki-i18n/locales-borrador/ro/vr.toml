@@ -1,0 +1,17 @@
+# Axolot — Română (ro). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Ecran mare în VR"
+activar = "Ecran mare în VR"
+activar_desc = "Când începe jocul, videoclipul apare și în casca dvs., pe un ecran virtual (doar SDR). Jucați cu controlerul consolei; meniul Axolot rămâne pe monitor."
+listo = "Mediul de rulare al căștii: {nombre} (OpenXR)"
+sin_runtime = "Nu s-a găsit niciun mediu de rulare OpenXR. Instalați SteamVR (sau aplicația căștii dvs.) și setați-l ca mediu de rulare OpenXR."
+roto = "Mediul de rulare OpenXR ales nu poate fi folosit. Setați-l din nou în SteamVR sau în aplicația căștii."
+ancho = "Lățimea ecranului"
+ancho_desc = "Circa {pulgadas} inchi la 16:9."
+distancia = "Distanța până la ecran"
+esperando = "Se așteaptă casca (porniți-o și puneți-o pe cap)."
+mostrando = "Videoclipul se vede în cască."
+error = "Casca nu a putut fi deschisă. Detaliile sunt în jurnal."
+no_se_pudo = "Casca nu a putut fi deschisă"
+no_se_pudo_desc = "Jocul continuă pe monitor. Verificați „Ecran mare în VR” în Setări."

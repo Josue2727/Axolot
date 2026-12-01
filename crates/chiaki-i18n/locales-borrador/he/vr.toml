@@ -1,0 +1,17 @@
+# Axolot — עברית (he). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "מסך גדול ב-VR"
+activar = "מסך גדול ב-VR"
+activar_desc = "כשהמשחק מתחיל, הווידאו מוצג גם במשקפי ה-VR על מסך וירטואלי (SDR בלבד). משחקים עם הבקר של הקונסולה; התפריט של Axolot נשאר על הצג."
+listo = "סביבת ההרצה של המשקפיים: {nombre} ‏(OpenXR)"
+sin_runtime = "לא נמצאה סביבת הרצה של OpenXR. יש להתקין את SteamVR (או את האפליקציה של המשקפיים) ולהגדיר אותה כסביבת ההרצה של OpenXR."
+roto = "אי אפשר להשתמש בסביבת ההרצה של OpenXR שנבחרה. יש להגדיר אותה שוב ב-SteamVR או באפליקציה של המשקפיים."
+ancho = "רוחב המסך"
+ancho_desc = "בערך {pulgadas} אינץ' ב-16:9."
+distancia = "מרחק המסך"
+esperando = "ממתין למשקפיים (יש להדליק ולהרכיב אותם)."
+mostrando = "הווידאו מוצג במשקפיים."
+error = "לא ניתן לפתוח את המשקפיים. הפרטים ביומן."
+no_se_pudo = "לא ניתן לפתוח את המשקפיים"
+no_se_pudo_desc = "המשחק ממשיך על הצג. כדאי לבדוק את \"מסך גדול ב-VR\" בהגדרות."

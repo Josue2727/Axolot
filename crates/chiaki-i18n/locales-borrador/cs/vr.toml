@@ -1,0 +1,17 @@
+# Axolot — Čeština (cs). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Velká obrazovka ve VR"
+activar = "Velká obrazovka ve VR"
+activar_desc = "Když hra začne, obraz se zobrazí i v headsetu na virtuální obrazovce (jen SDR). Hrajete ovladačem konzole; nabídka Axolotu zůstává na monitoru."
+listo = "Běhové prostředí headsetu: {nombre} (OpenXR)"
+sin_runtime = "Nebylo nalezeno běhové prostředí OpenXR. Nainstalujte SteamVR (nebo aplikaci svého headsetu) a nastavte ho jako běhové prostředí OpenXR."
+roto = "Zvolené běhové prostředí OpenXR nelze použít. Nastavte ho znovu ve SteamVR nebo v aplikaci headsetu."
+ancho = "Šířka obrazovky"
+ancho_desc = "Asi {pulgadas} palců při 16:9."
+distancia = "Vzdálenost obrazovky"
+esperando = "Čeká se na headset (zapněte si ho a nasaďte)."
+mostrando = "Obraz se zobrazuje v headsetu."
+error = "Headset se nepodařilo otevřít. Podrobnosti jsou v protokolu."
+no_se_pudo = "Headset se nepodařilo otevřít"
+no_se_pudo_desc = "Hra pokračuje na monitoru. Zkontrolujte „Velká obrazovka ve VR“ v Nastavení."
