@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR na katin ɗaukar bidiyo"
+desc = "Ana nuna HDR10 da HLG a HDR idan na'urar duba tana cikin HDR; idan ba haka ba, ana daidaita su zuwa SDR. “HDR na bit 10” yana neman P010 ko Y210 daga katin ɗaukar bidiyo (idan yana da su). Tilastawa yana taimakawa ga katunan ɗaukar bidiyo da ke wuce da HDR ba tare da sanarwa ba."
+auto = "Kai tsaye"
+diez = "HDR na bit 10"
+pq = "Tilasta HDR10 (PQ)"
+hlg = "Tilasta HLG"
+aviso = "HDR na katin ɗaukar bidiyo: {nombre}"
+en_hdr = "Siginar {curva}: ana nuna ta a HDR"
+en_sdr = "Siginar {curva}: an daidaita ta zuwa SDR don wannan na'urar duba"

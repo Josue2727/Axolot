@@ -25,14 +25,12 @@ const TOLERANCIA: usize = 8;
 /// Luma muestreada del fotograma (rellena `salida`, que se reutiliza entre llamadas).
 pub fn muestra(datos: &[u8], sub: Sub, ancho: usize, alto: usize, salida: &mut Vec<u8>) {
     salida.clear();
-    let (fila, paso_x) = match sub {
-        // YUY2: Y U Y V; la luma está en los bytes pares.
-        Sub::Yuy2 => (ancho * 2, PASO * 2),
-        _ => (ancho, PASO),
-    };
+    // YUY2: Y U Y V, la luma en los bytes pares. Extra: en 10 bits, el byte alto de cada palabra.
+    let fila = sub.bytes_fila(ancho);
+    let (desde, bytes) = sub.luma8();
     for y in (0..alto).step_by(PASO) {
-        if let Some(f) = datos.get(y * fila..(y + 1) * fila) {
-            salida.extend(f.iter().step_by(paso_x));
+        if let Some(f) = datos.get(y * fila + desde..(y + 1) * fila) {
+            salida.extend(f.iter().step_by(bytes * PASO));
         }
     }
 }

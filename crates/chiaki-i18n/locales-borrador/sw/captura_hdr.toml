@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR ya kadi ya kunasa"
+desc = "HDR10 na HLG huonyeshwa kwa HDR ikiwa skrini iko kwenye HDR; vinginevyo hurekebishwa kuwa SDR. “HDR ya biti 10” huomba P010 au Y210 kutoka kwa kadi ya kunasa (ikiwa inazo). Kulazimisha husaidia kwa kadi za kunasa zinazopitisha HDR bila kutaja."
+auto = "Kiotomatiki"
+diez = "HDR ya biti 10"
+pq = "Lazimisha HDR10 (PQ)"
+hlg = "Lazimisha HLG"
+aviso = "HDR ya kadi ya kunasa: {nombre}"
+en_hdr = "Ishara ya {curva}: inaonyeshwa kwa HDR"
+en_sdr = "Ishara ya {curva}: imerekebishwa kuwa SDR kwa skrini hii"

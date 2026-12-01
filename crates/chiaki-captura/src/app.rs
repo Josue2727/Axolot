@@ -200,6 +200,18 @@ fn accion_de_tecla(vk: VIRTUAL_KEY, ctrl: bool, alt: bool, completa: bool) -> Op
     })
 }
 
+/// Extra: guarda «HDR de la capturadora» en los ajustes (lo comparte con Ajustes).
+fn guardar_hdr(p: crate::hdr::Pedido) {
+    std::thread::spawn(move || {
+        if let Ok(mut s) = chiaki_settings::Settings::open(None) {
+            s.set_plus_captura_hdr(p.clave().to_owned());
+            if let Err(e) = s.save() {
+                tracing::warn!("capture: could not save the HDR option: {e}");
+            }
+        }
+    });
+}
+
 /// Guarda el modo streamer en los ajustes de chiaki (lo comparte con Remote Play).
 fn guardar_streamer(v: bool) {
     std::thread::spawn(move || {
@@ -809,6 +821,7 @@ fn aplicar_opciones(hwnd: HWND, pantalla: &mut Pantalla, o: &opciones::Opciones)
     opciones::poner_encima(hwnd, o.encima);
     chiaki_input::rumble::set_vibracion_otros(o.vibracion, o.fuerza);
     pantalla.gpu.ajuste = o.ajuste;
+    pantalla.gpu.hdr_pedido = o.hdr;
     pantalla.gpu.poner_lut(&o.lut.0);
     pantalla.gpu.entero = o.entero;
     pantalla.vsync = o.vsync;
@@ -974,6 +987,16 @@ fn textos_gpu(
         rtx_vsr: r.texto_vsr(),
         rtx_hdr: r.texto_hdr(pantalla.monitor_hdr()),
         fsr: pantalla.gpu.fsr.borrow().texto(),
+        hdr: texto_hdr(pantalla.gpu.hdr_pedido, pantalla.gpu.curva()),
+    }
+}
+
+/// Extra: la fila «HDR de la capturadora»: lo elegido y, con señal HDR, cuál llega.
+fn texto_hdr(p: crate::hdr::Pedido, curva: crate::hdr::Curva) -> String {
+    if curva.es_hdr() {
+        format!("{} · {}", p.nombre(), curva.nombre())
+    } else {
+        p.nombre().to_owned()
     }
 }
 
@@ -984,6 +1007,7 @@ struct TextosGpu {
     rtx_vsr: String,
     rtx_hdr: String,
     fsr: String,
+    hdr: String,
 }
 
 /// Lo que muestra el menú rápido.
@@ -1018,6 +1042,7 @@ fn datos_menu(
         rtx_vsr: gpu.rtx_vsr,
         rtx_hdr: gpu.rtx_hdr,
         fsr: gpu.fsr,
+        hdr: gpu.hdr,
         nvidia: chiaki_nvidia::resumen::resumen().es_nvidia(),
         silencio: cfg.silencio,
         volumen: cfg.volumen,
@@ -1171,6 +1196,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     // Extra: opciones de Ajustes → Extras → Visor de capturadora (se releen si cambian).
     let (mut vigia, mut opciones) = opciones::Vigia::nuevo();
     aplicar_opciones(hwnd, &mut pantalla, &opciones);
+    // Extra: HDR de 10 bits: el hilo de video pide P010/Y210 antes que 8 bits.
+    c.diez_bits
+        .store(opciones.hdr.diez_bits(), Ordering::Relaxed);
     // Extra: aviso de batería baja de los mandos (una vez por mando hasta cargarlo).
     let mut avisos_bateria = chiaki_input::bateria::Avisos::default();
     let mut proxima_bateria = Instant::now() + Duration::from_secs(10);
@@ -1236,7 +1264,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         let cv = Arc::clone(&c);
         let ca = Arc::clone(&c);
         let pref = op.dispositivo.clone();
-        let v = if op.prueba {
+        let v = if op.prueba && std::env::var_os("CHIAKI_PRUEBA_HDR").is_some() {
+            std::thread::spawn(move || video::hilo_prueba_hdr(cv))
+        } else if op.prueba {
             std::thread::spawn(move || video::hilo_prueba(cv))
         } else {
             std::thread::spawn(move || video::hilo(cv, pref))
@@ -1312,6 +1342,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     // Extra: y el mouse como stick (Ajustes › Control › Mouse como mando), junto al teclado.
     let mut raton_juego = chiaki_input::raton::EnJuego::default();
     let mut raton_antes = false;
+    // Extra: la curva de la señal de la que ya se avisó (HDR de la capturadora).
+    let mut curva_avisada = crate::hdr::Curva::Sdr;
     drop(ajustes);
     let mut espera_previa = false;
     let mut ultimo_seq = 0u64;
@@ -1374,6 +1406,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             tracing::info!("capture: new options from Settings: {nuevas:?}");
             opciones = nuevas;
             aplicar_opciones(hwnd, &mut pantalla, &opciones);
+            c.diez_bits
+                .store(opciones.hdr.diez_bits(), Ordering::Relaxed);
             control = control_al_dia(control.take(), &opciones, grabar, &control_tx);
         }
         let mut repintar = false;
@@ -1672,6 +1706,15 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         EstadoMando::Esperando | EstadoMando::Pausado => m.conectar(),
                     },
                 },
+                // Extra: HDR de la capturadora (fila de «Más ajustes»): la opción siguiente.
+                Accion::Hdr => {
+                    opciones.hdr = opciones.hdr.siguiente();
+                    pantalla.gpu.hdr_pedido = opciones.hdr;
+                    c.diez_bits
+                        .store(opciones.hdr.diez_bits(), Ordering::Relaxed);
+                    guardar_hdr(opciones.hdr);
+                    toast = Some(t!("captura_hdr.aviso", nombre = opciones.hdr.nombre()));
+                }
                 Accion::Colores => {
                     cfg.color = (cfg.color + 1) % COLORES.len();
                     guardar_config(&cfg);
@@ -1814,13 +1857,14 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             sub: f.sub,
                             ancho: f.ancho,
                             alto: f.alto,
+                            curva: crate::hdr::curva(opciones.hdr, f.senal, f.sub),
                         })
                     };
                     match copia {
                         None => toast = Some(consola::sin_imagen(detras.fuente)),
                         Some(copia) => {
                             let (m, r) = COLORES[cfg.color];
-                            let mat = formato::yuv_a_rgb(m, r);
+                            let mat = formato::yuv_a_rgb_para(m, r, copia.sub, copia.curva);
                             let tx = fotos_tx.clone();
                             let ventana = hwnd.0 as isize;
                             let formato = opciones.formato;
@@ -2018,11 +2062,14 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 ultimo_seq = f.secuencia;
                 pantalla.gpu.subir(&f).map_err(error)?;
                 // Con la fluidez, las imágenes repetidas no se vuelven a presentar.
-                let nuevo = match fluidez.as_mut() {
+                // Extra: con señal HDR, sin fluidez (FRC trabaja en SDR de 8 bits).
+                let fuente_hdr = pantalla.gpu.curva().es_hdr();
+                let nuevo = match fluidez.as_mut().filter(|_| !fuente_hdr) {
                     Some(fl) => {
                         let (m, r) = COLORES[cfg.color];
                         fl.monitor(hwnd);
-                        let p = fl.llega(&mut pantalla.gpu, &f, formato::yuv_a_rgb(m, r));
+                        let mat = pantalla.gpu.matriz(m, r);
+                        let p = fl.llega(&mut pantalla.gpu, &f, mat);
                         if let (Some(t), Some(k)) = (fl.proximo(), temporizador.as_ref()) {
                             k.armar(t.saturating_duration_since(Instant::now()));
                         }
@@ -2042,7 +2089,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             }
         }
         // Fluidez: el fotograma real tras la intermedia, a su hora; si FRC falló, se apaga.
-        if let Some(fl) = fluidez.as_mut() {
+        let fuente_hdr = pantalla.gpu.curva().es_hdr();
+        if let Some(fl) = fluidez.as_mut().filter(|_| !fuente_hdr) {
             if fl.toca(&mut pantalla.gpu, Instant::now()) {
                 repintar = true;
             }
@@ -2162,12 +2210,13 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     sub: f.sub,
                     ancho: f.ancho,
                     alto: f.alto,
+                    curva: crate::hdr::curva(opciones.hdr, f.senal, f.sub),
                 })
             };
             match copia {
                 Some(copia) => {
                     let (m, r) = COLORES[cfg.color];
-                    let mat = formato::yuv_a_rgb(m, r);
+                    let mat = formato::yuv_a_rgb_para(m, r, copia.sub, copia.curva);
                     let sacando = Arc::clone(&sacando_portada);
                     std::thread::spawn(move || {
                         match foto::portada(copia, mat, chiaki_plus::sesiones::ID_CAPTURA) {
@@ -2341,13 +2390,34 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         if llegada.is_some() || repintar {
             pantalla.esperar_turno(20);
             let (m, r) = COLORES[cfg.color];
+            let mat = pantalla.gpu.matriz(m, r);
             pantalla
                 .presentar(
-                    formato::yuv_a_rgb(m, r),
+                    mat,
                     espera.then_some(t!("capture.espera.texto")),
                     aviso_en_imagen.as_ref(),
                 )
                 .map_err(error)?;
+            // Extra: aviso cuando llega señal HDR, y cómo se ve.
+            let curva = pantalla.gpu.curva();
+            if curva != curva_avisada {
+                curva_avisada = curva;
+                tracing::info!("capture: signal read as {}", curva.nombre());
+                if curva.es_hdr() {
+                    let texto = if pantalla.gpu.dibujo_hdr() {
+                        t!("captura_hdr.en_hdr", curva = curva.nombre())
+                    } else {
+                        t!("captura_hdr.en_sdr", curva = curva.nombre())
+                    };
+                    temporal = Some((
+                        Aviso {
+                            texto,
+                            centrado: false,
+                        },
+                        ahora + Duration::from_secs(5),
+                    ));
+                }
+            }
             if let Some(t) = llegada {
                 mostrados += 1;
                 let espera = t.elapsed();

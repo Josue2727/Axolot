@@ -229,6 +229,11 @@ un hub ni a los puertos del frente.
 - Empieza con **1080p, 60 fps, HEVC**. Si la imagen se rompe, baja primero la tasa de bits y
   después la resolución.
 - «Nitidez del video (estilo FSR)», en Ajustes → Imagen, casi no gasta tarjeta gráfica.
+- ¿Tu capturadora da HDR? En **Ajustes → Capturadora → HDR de la capturadora** (o en «Más
+  ajustes» del menú rápido del visor) elige **HDR de 10 bits** para pedirle P010/Y210, o fuerza
+  **HDR10 (PQ)** o **HLG** si deja pasar HDR sin avisar. Con el monitor en HDR se ve en HDR; si
+  no, los tonos se adaptan a SDR (BT.2390). Las capturas F12 se guardan en SDR, y la fluidez AMD,
+  RTX Video y FSR se pausan mientras llega HDR. Por ahora solo en Windows.
 - ¿Juegas con mouse y teclado? En **Ajustes → Control → Mouse como mando** elige **A pie** (el
   mouse mueve la cámara) o **Conducir** (el mouse es el volante), con sensibilidad y suavizado.
   Sirve en Remote Play y en el visor de capturadora (con «Teclado con la capturadora»);

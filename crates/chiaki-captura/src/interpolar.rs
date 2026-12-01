@@ -379,6 +379,7 @@ mod tests {
             llegada,
             secuencia: seq,
             negro: false,
+            senal: None,
         }
     }
 

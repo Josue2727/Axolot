@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR från inspelningskortet"
+desc = "HDR10 och HLG visas i HDR om skärmen är i HDR-läge; annars anpassas de till SDR. ”10-bitars HDR” ber inspelningskortet om P010 eller Y210 (om det har det). Tvinga hjälper med inspelningskort som släpper igenom HDR utan att säga det."
+auto = "Automatiskt"
+diez = "10-bitars HDR"
+pq = "Tvinga HDR10 (PQ)"
+hlg = "Tvinga HLG"
+aviso = "HDR från inspelningskortet: {nombre}"
+en_hdr = "Signal {curva}: visas i HDR"
+en_sdr = "Signal {curva}: anpassad till SDR för den här skärmen"

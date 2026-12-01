@@ -202,7 +202,7 @@ fn fourcc_de(sub: Sub) -> Option<u32> {
         Sub::Yuy2 => Some(YUYV),
         Sub::Nv12 => Some(NV12),
         Sub::Mjpg => Some(MJPG),
-        Sub::Otro => None,
+        Sub::P010 | Sub::Y210 | Sub::Otro => None,
     }
 }
 

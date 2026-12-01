@@ -401,6 +401,7 @@ impl Visor {
             completa,
             // El informe de rendimiento, por ahora solo en el visor de Windows.
             informe: None,
+            hdr: String::new(),
         }
     }
 
@@ -593,7 +594,8 @@ impl Visor {
             | Accion::Informe
             | Accion::InformeDe(_)
             | Accion::InformeParar
-            | Accion::Marca => {}
+            | Accion::Marca
+            | Accion::Hdr => {}
         }
         if desde_menu && menu::cierra_al_elegir(accion) {
             self.menu.cerrar();
@@ -1169,6 +1171,7 @@ mod pruebas {
             estadisticas: false,
             completa: false,
             informe: None,
+            hdr: String::new(),
         };
         let acciones: Vec<Accion> = menu::filas(&datos)
             .into_iter()

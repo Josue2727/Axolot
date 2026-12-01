@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR de la carte de capture"
+desc = "Le HDR10 et le HLG s'affichent en HDR si l'écran est en HDR ; sinon, ils sont adaptés au SDR. « HDR 10 bits » demande du P010 ou du Y210 à la carte de capture (si elle en propose). Forcer sert pour les cartes de capture qui laissent passer le HDR sans le signaler."
+auto = "Automatique"
+diez = "HDR 10 bits"
+pq = "Forcer le HDR10 (PQ)"
+hlg = "Forcer le HLG"
+aviso = "HDR de la carte de capture : {nombre}"
+en_hdr = "Signal {curva} : affiché en HDR"
+en_sdr = "Signal {curva} : adapté au SDR pour cet écran"

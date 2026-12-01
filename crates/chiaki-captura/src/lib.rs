@@ -27,6 +27,7 @@ pub mod escalado;
 #[cfg(windows)]
 pub mod fluidez;
 pub mod formato;
+pub mod hdr;
 #[cfg(windows)]
 pub mod foto;
 #[cfg(windows)]
@@ -71,6 +72,8 @@ pub struct Fotograma {
     pub llegada: Instant,
     pub secuencia: u64,
     pub negro: bool,
+    /// Extra: la curva que dice la capturadora (HDR10, HLG o SDR); `None` = no dice nada.
+    pub senal: Option<hdr::Curva>,
 }
 
 impl Fotograma {
@@ -83,15 +86,13 @@ impl Fotograma {
             llegada: Instant::now(),
             secuencia: 0,
             negro: false,
+            senal: None,
         }
     }
 
-    /// Bytes de una fila del plano de luma (YUY2: 2 por píxel; NV12: 1).
+    /// Bytes de una fila del plano de luma (YUY2 y P010: 2 por píxel; Y210: 4; NV12: 1).
     pub fn fila(&self) -> usize {
-        match self.sub {
-            Sub::Yuy2 => self.ancho as usize * 2,
-            _ => self.ancho as usize,
-        }
+        self.sub.bytes_fila(self.ancho as usize)
     }
 }
 
@@ -150,6 +151,9 @@ pub struct Compartido {
     pub parar: AtomicBool,
     pub nuevo: Evento,
     pub capturados: AtomicU64,
+    /// Extra: pedirle 10 bits (P010/Y210) a la capturadora (HDR de 10 bits). Si cambia, el hilo
+    /// de video la vuelve a abrir.
+    pub diez_bits: AtomicBool,
 }
 
 #[cfg(windows)]
@@ -165,6 +169,7 @@ impl Compartido {
             parar: AtomicBool::new(false),
             nuevo: Evento::nuevo()?,
             capturados: AtomicU64::new(0),
+            diez_bits: AtomicBool::new(false),
         })
     }
 

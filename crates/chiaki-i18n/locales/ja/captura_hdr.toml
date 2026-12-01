@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "キャプチャーボードのHDR"
+desc = "HDR10とHLGは、モニターがHDRのときはHDRで、そうでないときはSDRに合わせて表示します。「10ビットHDR」はキャプチャーボードにP010またはY210を要求します（対応している場合）。強制は、知らせずにHDRを通すキャプチャーボード向けです。"
+auto = "自動"
+diez = "10ビットHDR"
+pq = "HDR10（PQ）を強制"
+hlg = "HLGを強制"
+aviso = "キャプチャーボードのHDR：{nombre}"
+en_hdr = "{curva}信号：HDRで表示中"
+en_sdr = "{curva}信号：このモニターに合わせてSDRで表示中"

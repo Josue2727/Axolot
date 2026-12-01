@@ -1059,6 +1059,7 @@ mod tests {
             estadisticas: true,
             completa: true,
             informe: Some("1:23 de 5:00".into()),
+            hdr: "HDR de 10 bits · HDR10 (PQ)".into(),
         }
     }
 

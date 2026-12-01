@@ -30,6 +30,8 @@ pub enum Accion {
     Streamer,
     Mando,
     Colores,
+    /// Extra: HDR de la capturadora (en «Más ajustes»): la opción siguiente.
+    Hdr,
     /// Nitidez AMD FidelityFX CAS: cambia de nivel (F5); ← → en su fila.
     Nitidez,
     NitidezMas,
@@ -132,6 +134,9 @@ pub struct Datos {
     pub completa: bool,
     /// Extra: informe de rendimiento en marcha: «1:23 de 5:00» (`None` = no se mide).
     pub informe: Option<String>,
+    /// Extra: HDR de la capturadora: «Automático», «HDR de 10 bits · HDR10 (PQ)»… (vacío = no
+    /// hay fila).
+    pub hdr: String,
 }
 
 /// Íconos de las filas (fuente Segoe Fluent Icons, o Segoe MDL2 Assets en Windows 10).
@@ -169,6 +174,8 @@ pub mod icono {
     pub const VOLVER: char = '\u{E72B}';
     /// Extra: informe de rendimiento (gráfico).
     pub const INFORME: char = '\u{E9D2}';
+    /// Extra: HDR de la capturadora (brillo).
+    pub const HDR: char = '\u{E706}';
 }
 
 /// Extra: cómo va cada opción en la página principal. En las otras páginas (y en Linux) todo es
@@ -460,6 +467,14 @@ pub fn filas_mas(d: &Datos) -> Vec<Fila> {
             Forma::Lista,
         ),
         fila(
+            Accion::Hdr,
+            icono::HDR,
+            t!("captura_hdr.titulo"),
+            d.hdr.clone(),
+            "",
+            Forma::Lista,
+        ),
+        fila(
             Accion::Mando,
             icono::MANDO,
             t!("capture.menu.mando"),
@@ -493,6 +508,8 @@ pub fn filas_mas(d: &Datos) -> Vec<Fila> {
     ];
     // Extra: el control de la PC va por Remote Play: con otra consola no sirve.
     v.retain(|f| f.accion != Accion::Mando || d.remote_play);
+    // Extra: HDR de la capturadora, solo donde el visor lo tiene (sin texto, no hay fila).
+    v.retain(|f| f.accion != Accion::Hdr || !d.hdr.is_empty());
     v
 }
 
@@ -1169,6 +1186,7 @@ mod tests {
             estadisticas: false,
             completa: true,
             informe: None,
+            hdr: "Automático".into(),
         }
     }
 
@@ -1297,11 +1315,18 @@ mod tests {
                 Accion::Volver,
                 Accion::Grabaciones,
                 Accion::Colores,
+                Accion::Hdr,
                 Accion::Mando,
                 Accion::Informe,
                 Accion::Ayuda
             ]
         );
+        // Extra: sin texto (Linux), sin fila de HDR.
+        let sin_hdr = Datos {
+            hdr: String::new(),
+            ..datos()
+        };
+        assert!(!filas_de(Pagina::Mas, &sin_hdr).iter().any(|f| f.accion == Accion::Hdr));
         // Extra: la página del informe de rendimiento: 3, 5 y 10 min, en 5; B vuelve.
         m.abrir_informe();
         assert_eq!(m.pagina, Pagina::Informe);

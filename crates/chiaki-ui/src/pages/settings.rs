@@ -1566,6 +1566,7 @@ mod tests {
         "ajustes-capturadora-consola", "audio-in-device", "audio-out-device",
         "controls-rumble-intensity", "general-audio-video", "general-disconnect-action",
         "general-suspend-action", "plus-ajolote", "plus-al-abrir", "plus-captura-formato",
+        "plus-captura-hdr",
         "plus-clip-sonido-tipo", "plus-fondo", "plus-partida-calidad", "plus-reacciones-que",
         "plus-reacciones-sensibilidad",
         "plus-subtitulos-idioma", "plus-tema", "plus-upscaler", "plus-vertical-audio",

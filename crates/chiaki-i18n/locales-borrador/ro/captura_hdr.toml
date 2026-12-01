@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR de la placa de captură"
+desc = "HDR10 și HLG se văd în HDR dacă monitorul este în HDR; altfel sunt adaptate la SDR. „HDR pe 10 biți” cere plăcii de captură P010 sau Y210 (dacă le are). Forțarea ajută la plăcile de captură care lasă HDR să treacă fără să anunțe."
+auto = "Automat"
+diez = "HDR pe 10 biți"
+pq = "Forțează HDR10 (PQ)"
+hlg = "Forțează HLG"
+aviso = "HDR de la placa de captură: {nombre}"
+en_hdr = "Semnal {curva}: afișat în HDR"
+en_sdr = "Semnal {curva}: adaptat la SDR pentru acest monitor"

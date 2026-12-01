@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR z karty przechwytującej"
+desc = "HDR10 i HLG są wyświetlane w HDR, gdy monitor jest w trybie HDR; w przeciwnym razie są dopasowywane do SDR. „10-bitowy HDR” prosi kartę przechwytującą o P010 lub Y210 (jeśli je obsługuje). Wymuszenie pomaga przy kartach przechwytujących, które przepuszczają HDR bez informowania o tym."
+auto = "Automatycznie"
+diez = "10-bitowy HDR"
+pq = "Wymuś HDR10 (PQ)"
+hlg = "Wymuś HLG"
+aviso = "HDR z karty przechwytującej: {nombre}"
+en_hdr = "Sygnał {curva}: wyświetlany w HDR"
+en_sdr = "Sygnał {curva}: dopasowany do SDR dla tego monitora"

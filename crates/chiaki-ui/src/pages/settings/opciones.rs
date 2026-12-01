@@ -41,6 +41,8 @@ struct Valores {
     encima: bool,
     entero: bool,
     vsync: bool,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    captura_hdr: String,
     formato: String,
     bateria: bool,
     vibracion: bool,
@@ -75,6 +77,7 @@ fn valores(shell: &AppShell) -> Valores {
         encima: s.plus_visor_encima(),
         entero: s.plus_visor_entero(),
         vsync: s.plus_visor_vsync(),
+        captura_hdr: s.plus_captura_hdr(),
         formato: s.plus_captura_formato(),
         bateria: s.plus_bateria(),
         vibracion: s.plus_vibracion_otros(),
@@ -356,6 +359,24 @@ pub(super) fn visor(shell: &AppShell) -> Section {
         v.vsync,
         |on, s| s.set_plus_visor_vsync(on),
     ));
+    // Extra: HDR de la capturadora (el visor de Linux todavía no lo tiene).
+    #[cfg(windows)]
+    {
+        use chiaki_captura::hdr::Pedido;
+        sec.push(select_row(
+            "plus-captura-hdr",
+            t!("captura_hdr.titulo"),
+            Some(t!("captura_hdr.desc")),
+            "visor capturadora capture viewer hdr hdr10 pq hlg 10 bits p010 y210 bt.2020 tonos tone mapping",
+            true,
+            Pedido::TODOS
+                .iter()
+                .map(|p| SelectOption::new(p.clave(), p.nombre()))
+                .collect(),
+            Pedido::de_clave(&v.captura_hdr).clave(),
+            |valor, s| s.set_plus_captura_hdr(valor.to_owned()),
+        ));
+    }
     sec.push(select_row(
         "plus-captura-formato",
         t!("settings.extras.screenshot_format"),

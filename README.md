@@ -222,6 +222,11 @@ or a front-panel port.
 - Start with **1080p, 60 fps, HEVC**. If the picture breaks up, lower the bitrate before the
   resolution.
 - «Video sharpening (FSR-style)» in Settings → Picture is almost free on the GPU.
+- Does your capture card do HDR? In **Settings → Capture card → Capture card HDR** (or in the
+  viewer's quick menu, under "More settings") pick **10-bit HDR** to ask it for P010/Y210, or
+  force **HDR10 (PQ)** or **HLG** if it passes HDR through without saying so. With the monitor in
+  HDR it is shown in HDR; otherwise it is tone-mapped to SDR (BT.2390). F12 screenshots are saved
+  in SDR, and AMD smoothing, RTX Video and FSR pause while HDR comes in. Windows only for now.
 - Playing with mouse and keyboard? In **Settings → Controller → Mouse as a controller** pick **On
   foot** (the mouse moves the camera) or **Driving** (the mouse is the steering wheel), with
   sensitivity and smoothing. It works in Remote Play and in the capture card viewer (with

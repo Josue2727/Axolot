@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "Capture card HDR"
+desc = "HDR10 and HLG are shown in HDR when the monitor is in HDR; otherwise they are tone-mapped to SDR. “10-bit HDR” asks the capture card for P010 or Y210 (if it has them). Forcing helps with capture cards that pass HDR through without saying so."
+auto = "Automatic"
+diez = "10-bit HDR"
+pq = "Force HDR10 (PQ)"
+hlg = "Force HLG"
+aviso = "Capture card HDR: {nombre}"
+en_hdr = "{curva} signal: shown in HDR"
+en_sdr = "{curva} signal: tone-mapped to SDR for this monitor"

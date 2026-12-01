@@ -20,7 +20,6 @@ use windows::Win32::Graphics::Direct3D11::{
 };
 
 use crate::Fotograma;
-use crate::formato::Sub;
 
 /// Cuánto tiene que durar un tamaño de ventana nuevo antes de rehacer FSR (crearlo tarda de 0,1
 /// a 0,5 s: mientras se arrastra el borde, se ve como siempre).
@@ -108,10 +107,10 @@ impl FsrVisor {
             return;
         }
         let (w, h) = (f.ancho as usize, f.alto as usize);
-        let h = match f.sub {
-            Sub::Nv12 => Huella::de_luma(&f.datos, w, h, w, 1),
-            _ => Huella::de_luma(&f.datos, w, h, w * 2, 2),
-        };
+        // Extra: en 10 bits, el byte alto de cada palabra (la luma en 8 bits).
+        let (desde, bytes) = f.sub.luma8();
+        let datos = f.datos.get(desde..).unwrap_or_default();
+        let h = Huella::de_luma(datos, w, h, f.sub.bytes_fila(w), bytes);
         if self.detector.es_corte(h) {
             self.corte = true;
         }

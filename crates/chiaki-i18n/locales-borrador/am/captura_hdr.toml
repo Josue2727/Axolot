@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "የካፕቸር ካርድ HDR"
+desc = "ማሳያው በHDR ላይ ከሆነ HDR10 እና HLG በHDR ይታያሉ፤ ካልሆነ ወደ SDR ይስተካከላሉ። «10-ቢት HDR» ከካፕቸር ካርዱ P010 ወይም Y210 ይጠይቃል (ካለው)። ማስገደድ HDRን ሳያሳውቁ ለሚያሳልፉ የካፕቸር ካርዶች ይጠቅማል።"
+auto = "ራስ-ሰር"
+diez = "10-ቢት HDR"
+pq = "HDR10 (PQ)ን አስገድድ"
+hlg = "HLGን አስገድድ"
+aviso = "የካፕቸር ካርድ HDR፦ {nombre}"
+en_hdr = "የ{curva} ምልክት፦ በHDR ይታያል"
+en_sdr = "የ{curva} ምልክት፦ ለዚህ ማሳያ ወደ SDR ተስተካክሏል"

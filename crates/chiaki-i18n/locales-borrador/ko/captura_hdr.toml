@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "캡처 카드 HDR"
+desc = "모니터가 HDR이면 HDR10과 HLG를 HDR로 표시하고, 아니면 SDR에 맞춰 변환합니다. “10비트 HDR”은 캡처 카드에 P010 또는 Y210을 요청합니다(지원하는 경우). 강제 설정은 알리지 않고 HDR을 그대로 넘기는 캡처 카드용입니다."
+auto = "자동"
+diez = "10비트 HDR"
+pq = "HDR10(PQ) 강제"
+hlg = "HLG 강제"
+aviso = "캡처 카드 HDR: {nombre}"
+en_hdr = "{curva} 신호: HDR로 표시 중"
+en_sdr = "{curva} 신호: 이 모니터에 맞춰 SDR로 변환"

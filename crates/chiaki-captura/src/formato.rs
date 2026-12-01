@@ -3,6 +3,8 @@
 
 use chiaki_i18n::t;
 
+use crate::hdr::Curva;
+
 /// Formato de píxel que entrega la capturadora.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sub {
@@ -12,17 +14,60 @@ pub enum Sub {
     Nv12,
     /// JPEG por fotograma: hay que decodificarlo (más latencia y CPU).
     Mjpg,
+    /// Extra: 4:2:0 planar de 10 bits (como NV12, en palabras de 16 bits con el valor arriba).
+    P010,
+    /// Extra: 4:2:2 empaquetado de 10 bits (como YUY2, en palabras de 16 bits con el valor
+    /// arriba).
+    Y210,
     Otro,
 }
 
 impl Sub {
-    /// Preferencia: sin comprimir primero.
-    fn rango(self) -> u8 {
+    /// Preferencia: sin comprimir primero. Extra: los de 10 bits van primero solo si se
+    /// pidieron (HDR de la capturadora); si no, después de los de 8 (piden el doble de USB).
+    fn rango(self, diez: bool) -> u8 {
+        match (self, diez) {
+            (Sub::Y210, true) => 7,
+            (Sub::P010, true) => 6,
+            (Sub::Yuy2, _) => 5,
+            (Sub::Nv12, _) => 4,
+            (Sub::Y210, false) => 3,
+            (Sub::P010, false) => 2,
+            (Sub::Mjpg, _) => 1,
+            (Sub::Otro, _) => 0,
+        }
+    }
+
+    /// Extra: ¿10 bits por muestra (en palabras de 16)?
+    pub fn diez_bits(self) -> bool {
+        matches!(self, Sub::P010 | Sub::Y210)
+    }
+
+    /// Bytes de una fila del primer plano (NV12: 1 por píxel; YUY2 y P010: 2; Y210: 4).
+    pub fn bytes_fila(self, ancho: usize) -> usize {
         match self {
-            Sub::Yuy2 => 3,
-            Sub::Nv12 => 2,
-            Sub::Mjpg => 1,
-            Sub::Otro => 0,
+            Sub::Nv12 => ancho,
+            Sub::Y210 => ancho * 4,
+            _ => ancho * 2,
+        }
+    }
+
+    /// Filas de todos los planos: los 4:2:0 llevan medio plano de croma debajo de la luma.
+    pub fn filas(self, alto: usize) -> usize {
+        match self {
+            Sub::Nv12 | Sub::P010 => alto + alto / 2,
+            _ => alto,
+        }
+    }
+
+    /// Dónde está la luma en 8 bits de cada píxel: (primer byte, bytes de un píxel al
+    /// siguiente). En 10 bits, el byte alto de la palabra.
+    pub fn luma8(self) -> (usize, usize) {
+        match self {
+            Sub::Yuy2 => (0, 2),
+            Sub::P010 => (1, 2),
+            Sub::Y210 => (1, 4),
+            _ => (0, 1),
         }
     }
 
@@ -31,6 +76,8 @@ impl Sub {
             Sub::Yuy2 => "YUY2",
             Sub::Nv12 => "NV12",
             Sub::Mjpg => "MJPG",
+            Sub::P010 => "P010",
+            Sub::Y210 => "Y210",
             Sub::Otro => "?",
         }
     }
@@ -95,6 +142,12 @@ pub fn elegir(modos: &[Modo]) -> Option<Modo> {
 /// de formato (sin comprimir antes que MJPEG): 1440p60 sin comprimir le gana a 1080p60, y
 /// 4K30 nunca a 1080p60.
 pub fn elegir_para(modos: &[Modo], monitor_px: u64) -> Option<Modo> {
+    elegir_con(modos, monitor_px, false)
+}
+
+/// Extra: como [`elegir_para`]; con `diez` (HDR de 10 bits pedido), a igual resolución y fps,
+/// P010/Y210 antes que los de 8 bits.
+pub fn elegir_con(modos: &[Modo], monitor_px: u64, diez: bool) -> Option<Modo> {
     let tope = monitor_px.max(TOPE_PIXELES);
     modos
         .iter()
@@ -106,7 +159,7 @@ pub fn elegir_para(modos: &[Modo], monitor_px: u64) -> Option<Modo> {
             (
                 px.min(TOPE_PIXELES),
                 fps,
-                m.sub.rango(),
+                m.sub.rango(diez),
                 px.min(tope),
                 std::cmp::Reverse(px),
             )
@@ -150,15 +203,41 @@ pub fn nombre_color(m: Matriz, r: Rango) -> &'static str {
 /// Matriz 3×4 que el shader aplica a (Y, Cb, Cr, 1), con los valores tal como salen de la
 /// textura (0..1). Cada fila da R, G o B.
 pub fn yuv_a_rgb(m: Matriz, r: Rango) -> [[f32; 4]; 3] {
-    let (kr, kb) = match m {
-        Matriz::Bt709 => (0.2126f64, 0.0722f64),
-        Matriz::Bt601 => (0.299, 0.114),
+    matriz_de(coeficientes(m), r, false)
+}
+
+/// Extra: la matriz para lo que llega: en 10 bits (P010/Y210) cambian los niveles, y con señal
+/// HDR (PQ o HLG) los coeficientes son los de BT.2020 (F2 sigue eligiendo el rango).
+pub fn yuv_a_rgb_para(m: Matriz, r: Rango, sub: Sub, curva: Curva) -> [[f32; 4]; 3] {
+    let k = if curva.es_hdr() {
+        (0.2627, 0.0593)
+    } else {
+        coeficientes(m)
     };
+    matriz_de(k, r, sub.diez_bits())
+}
+
+/// (Kr, Kb) de la norma.
+fn coeficientes(m: Matriz) -> (f64, f64) {
+    match m {
+        Matriz::Bt709 => (0.2126, 0.0722),
+        Matriz::Bt601 => (0.299, 0.114),
+    }
+}
+
+/// El valor de la señal cuando la textura da 1,0: en 8 bits, 255; en 10 bits, 65535/64 (el
+/// valor va en los 10 bits de arriba de la palabra de 16).
+const TOPE_10: f64 = 65535.0 / 64.0;
+
+fn matriz_de((kr, kb): (f64, f64), r: Rango, diez: bool) -> [[f32; 4]; 3] {
     let kg = 1.0 - kr - kb;
     // Y' = ys·Y + yo ; C' = cs·C + co (C' en −0.5..0.5)
-    let (ys, yo, cs, co) = match r {
-        Rango::Limitado => (255.0 / 219.0, -16.0 / 219.0, 255.0 / 224.0, -128.0 / 224.0),
-        Rango::Completo => (1.0, 0.0, 1.0, -128.0 / 255.0),
+    let (ys, yo, cs, co) = match (r, diez) {
+        (Rango::Limitado, false) => (255.0 / 219.0, -16.0 / 219.0, 255.0 / 224.0, -128.0 / 224.0),
+        (Rango::Completo, false) => (1.0, 0.0, 1.0, -128.0 / 255.0),
+        // Extra: 10 bits: luma 64–940 y croma 64–960 (centro 512), o 0–1023.
+        (Rango::Limitado, true) => (TOPE_10 / 876.0, -64.0 / 876.0, TOPE_10 / 896.0, -512.0 / 896.0),
+        (Rango::Completo, true) => (TOPE_10 / 1023.0, 0.0, TOPE_10 / 1023.0, -512.0 / 1023.0),
     };
     // R = Y' + a·Cr' ; G = Y' − b·Cb' − c·Cr' ; B = Y' + d·Cb'
     let a = 2.0 * (1.0 - kr);
@@ -188,18 +267,28 @@ pub fn convertir(mat: &[[f32; 4]; 3], y: u8, cb: u8, cr: u8) -> [f32; 3] {
     mat.map(|f| (f[0] * v[0] + f[1] * v[1] + f[2] * v[2] + f[3] * v[3]).clamp(0.0, 1.0))
 }
 
+/// Extra: como [`convertir`], con muestras de 16 bits (P010/Y210, el valor de 10 bits arriba).
+pub fn convertir16(mat: &[[f32; 4]; 3], y: u16, cb: u16, cr: u16) -> [f32; 3] {
+    let v = [
+        f32::from(y) / 65535.0,
+        f32::from(cb) / 65535.0,
+        f32::from(cr) / 65535.0,
+        1.0,
+    ];
+    mat.map(|f| (f[0] * v[0] + f[1] * v[1] + f[2] * v[2] + f[3] * v[3]).clamp(0.0, 1.0))
+}
+
 /// El fotograma es (casi) negro: Y máxima de una muestra dispersa por debajo del negro + margen.
 /// Con HDCP activo en la PS5, las capturadoras entregan negro en vez de imagen.
 pub fn casi_negro(datos: &[u8], sub: Sub, ancho: usize, alto: usize, stride: usize) -> bool {
     let paso = 16;
     let mut max = 0u8;
+    // En 10 bits se mira el byte alto de cada palabra (la luma en 8 bits).
+    let (desde, bytes) = sub.luma8();
     for fila in (0..alto).step_by(paso) {
-        let base = fila * stride;
+        let base = fila * stride + desde;
         for col in (0..ancho).step_by(paso) {
-            let i = match sub {
-                Sub::Yuy2 => base + col * 2,
-                _ => base + col,
-            };
+            let i = base + col * bytes;
             if let Some(&y) = datos.get(i) {
                 max = max.max(y);
             }
@@ -319,6 +408,69 @@ mod tests {
             m(Sub::Yuy2, 1280, 720, 60),
         ];
         assert_eq!(elegir(&modos), Some(m(Sub::Yuy2, 1920, 1080, 60)));
+    }
+
+    #[test]
+    fn diez_bits_solo_si_se_piden() {
+        let modos = [
+            m(Sub::Yuy2, 1920, 1080, 60),
+            m(Sub::P010, 1920, 1080, 60),
+            m(Sub::Y210, 1920, 1080, 30),
+        ];
+        assert_eq!(elegir(&modos), Some(m(Sub::Yuy2, 1920, 1080, 60)));
+        assert_eq!(
+            elegir_con(&modos, TOPE_PIXELES, true),
+            Some(m(Sub::P010, 1920, 1080, 60))
+        );
+        // Más fps sigue ganando al formato.
+        let modos = [m(Sub::Y210, 1920, 1080, 30), m(Sub::Nv12, 1920, 1080, 60)];
+        assert_eq!(
+            elegir_con(&modos, TOPE_PIXELES, true),
+            Some(m(Sub::Nv12, 1920, 1080, 60))
+        );
+        // Sin otra cosa, sirven igual; y antes que MJPG.
+        let modos = [m(Sub::Mjpg, 1920, 1080, 60), m(Sub::P010, 1920, 1080, 60)];
+        assert_eq!(elegir(&modos), Some(m(Sub::P010, 1920, 1080, 60)));
+    }
+
+    #[test]
+    fn niveles_de_10_bits_y_bt2020() {
+        // Con 8 bits y SDR, la misma matriz de siempre.
+        for (mt, r) in COLORES {
+            assert_eq!(yuv_a_rgb_para(mt, r, Sub::Yuy2, Curva::Sdr), yuv_a_rgb(mt, r));
+        }
+        let mat = yuv_a_rgb_para(Matriz::Bt709, Rango::Limitado, Sub::P010, Curva::Pq);
+        let p = |v: u16| v << 6;
+        let blanco = convertir16(&mat, p(940), p(512), p(512));
+        let negro = convertir16(&mat, p(64), p(512), p(512));
+        assert!(cerca(blanco, [1.0; 3]), "{blanco:?}");
+        assert!(cerca(negro, [0.0; 3]), "{negro:?}");
+        // Rojo puro con los coeficientes de BT.2020: Y' = Kr, Cb' = −Kr/(2(1−Kb)), Cr' = ½.
+        let (kr, kb) = (0.2627f32, 0.0593f32);
+        let y = (64.0 + 876.0 * kr).round() as u16;
+        let cb = (512.0 + 896.0 * (-kr / (2.0 * (1.0 - kb)))).round() as u16;
+        let cr = (512.0 + 896.0 * 0.5f32).round() as u16;
+        let rojo = convertir16(&mat, p(y), p(cb), p(cr));
+        assert!(cerca(rojo, [1.0, 0.0, 0.0]), "{rojo:?}");
+        // Rango completo en 10 bits.
+        let mat = yuv_a_rgb_para(Matriz::Bt709, Rango::Completo, Sub::Y210, Curva::Sdr);
+        assert!(cerca(convertir16(&mat, p(1023), p(512), p(512)), [1.0; 3]));
+    }
+
+    #[test]
+    fn diez_bits_en_bytes() {
+        assert_eq!((Sub::P010.bytes_fila(8), Sub::P010.filas(4)), (16, 6));
+        assert_eq!((Sub::Y210.bytes_fila(8), Sub::Y210.filas(4)), (32, 4));
+        assert_eq!((Sub::Nv12.bytes_fila(8), Sub::Yuy2.bytes_fila(8)), (8, 16));
+        // Negro en 10 bits (luma 64 → byte alto 16) y gris claro.
+        let (w, h) = (64usize, 32usize);
+        let mut p010 = Vec::new();
+        for _ in 0..w * h {
+            p010.extend_from_slice(&(64u16 << 6).to_le_bytes());
+        }
+        assert!(casi_negro(&p010, Sub::P010, w, h, w * 2));
+        p010[1] = 200;
+        assert!(!casi_negro(&p010, Sub::P010, w, h, w * 2));
     }
 
     #[test]
