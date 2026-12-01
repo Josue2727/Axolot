@@ -114,6 +114,9 @@ pub enum Accion {
     /// F9: guardar los últimos segundos (búfer de OBS).
     Clip,
     Grabar,
+    /// Extra: informe de rendimiento: ← → eligen los minutos y Enter empieza (o, si ya se
+    /// mide, lo para y lo guarda).
+    Informe,
     /// Empieza o para el directo (pide presionar otra vez).
     Directo,
     Streamer,
@@ -204,6 +207,10 @@ pub struct Datos {
     /// Directo en marcha («En directo · 12:34», «Reconectando…»).
     pub directo: Option<String>,
     pub streamer: bool,
+    /// Extra: informe de rendimiento en marcha («1:23 de 5:00»; `None` = no se mide) y los
+    /// minutos elegidos para el próximo.
+    pub informe: Option<String>,
+    pub informe_min: u32,
     /// Acción que espera la segunda pulsación.
     pub confirmar: Option<Accion>,
     /// Extra: los comandos de las extensiones (ver `extensiones.rs`).
@@ -571,6 +578,21 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             false,
         ),
         fila(
+            Accion::Informe,
+            Grupo::Clips,
+            paths::CHART,
+            t!("informe.titulo"),
+            match &d.informe {
+                Some(progreso) => (progreso.clone(), EstadoFila::Encendida),
+                None => (
+                    t!("informe.menu_min", n = d.informe_min),
+                    EstadoFila::Opcion,
+                ),
+            },
+            "",
+            false,
+        ),
+        fila(
             Accion::Directo,
             Grupo::Clips,
             paths::RADIO,
@@ -642,7 +664,7 @@ pub fn primera_del_grupo(filas: &[Fila], i: usize) -> bool {
 pub fn cierra_al_elegir(a: Accion, confirmado: bool) -> bool {
     match a {
         Accion::BotonPs | Accion::PanelTactil | Accion::Desconectar => true,
-        Accion::Reposo => confirmado,
+        Accion::Reposo | Accion::Informe => confirmado,
         _ => false,
     }
 }
@@ -736,9 +758,35 @@ pub struct MenuStream {
     confirmar: Option<(Accion, Instant)>,
     pulso: Option<(u32, Instant)>,
     completa_pedida: bool,
+    /// Extra: minutos elegidos para el informe de rendimiento (0 = los de entrada, 5).
+    informe_min: u32,
 }
 
 impl MenuStream {
+    /// Extra: minutos del próximo informe de rendimiento (5 de entrada).
+    pub fn minutos_informe(&self) -> u32 {
+        if chiaki_media::medicion::DURACIONES_MIN.contains(&self.informe_min) {
+            self.informe_min
+        } else {
+            5
+        }
+    }
+
+    /// Extra: el siguiente (o el anterior) de 3, 5 y 10 minutos, dando la vuelta.
+    pub fn cambiar_minutos_informe(&mut self, mas: bool) {
+        let v = chiaki_media::medicion::DURACIONES_MIN;
+        let i = v
+            .iter()
+            .position(|&n| n == self.minutos_informe())
+            .unwrap_or(0);
+        let j = if mas {
+            (i + 1) % v.len()
+        } else {
+            (i + v.len() - 1) % v.len()
+        };
+        self.informe_min = v[j];
+    }
+
     /// Aplica una tecla a la selección. Las filas no disponibles se pueden elegir (se lee el
     /// motivo) pero no usar.
     pub fn tecla(&mut self, t: Tecla, filas: &[Fila]) -> Respuesta {
@@ -902,6 +950,14 @@ pub(super) fn datos(s: &StreamUiState) -> Datos {
         grabando: crate::plus::grabando(),
         directo: crate::plus::directo(),
         streamer,
+        informe: chiaki_media::medicion::progreso().map(|(va, total)| {
+            t!(
+                "informe.menu_progreso",
+                va = chiaki_media::medicion::reloj(va),
+                total = chiaki_media::medicion::reloj(total)
+            )
+        }),
+        informe_min: s.menu.minutos_informe(),
         confirmar: s.menu.pendiente_en(Instant::now()),
         extensiones: super::extensiones::comandos(),
     }
@@ -986,6 +1042,15 @@ fn ejecutar(s: &mut StreamUiState, a: Accion, p: Paso) -> bool {
         Accion::RtxHdr => alternar_rtx(s, false),
         Accion::Clip => crate::plus::guardar_clip(),
         Accion::Grabar => crate::plus::alternar_grabacion(),
+        // Extra: el menú se cierra al empezar a medir (para jugar); ← → cambian los minutos.
+        Accion::Informe => match (chiaki_media::medicion::activa(), p) {
+            (true, Paso::Usar) => crate::plus::parar_informe(),
+            (true, _) => {}
+            (false, Paso::Usar) => {
+                confirmado = crate::plus::empezar_informe(s.menu.minutos_informe());
+            }
+            (false, paso) => s.menu.cambiar_minutos_informe(paso == Paso::Mas),
+        },
         Accion::Directo => {
             if s.menu.confirmar_en(Accion::Directo, ahora) {
                 crate::plus::alternar_directo();
@@ -1462,6 +1527,8 @@ mod tests {
             grabando: Some(false),
             directo: None,
             streamer: false,
+            informe: None,
+            informe_min: 5,
             confirmar: None,
             extensiones: Vec::new(),
         }
@@ -1662,6 +1729,28 @@ mod tests {
         // OBS todavía no contestó: «…».
         d.grabando = None;
         assert_eq!(fila(&filas(&d), Accion::Grabar).valor, "…");
+    }
+
+    #[test]
+    fn fila_del_informe() {
+        let mut d = datos();
+        let f = fila(&filas(&d), Accion::Informe);
+        assert_eq!(f.estado, EstadoFila::Opcion);
+        assert_eq!(f.valor, t!("informe.menu_min", n = 5));
+        assert_eq!(f.grupo, Grupo::Clips);
+        d.informe = Some("1:23 de 5:00".into());
+        let f = fila(&filas(&d), Accion::Informe);
+        assert_eq!((f.estado, f.valor.as_str()), (EstadoFila::Encendida, "1:23 de 5:00"));
+        let mut m = MenuStream::default();
+        assert_eq!(m.minutos_informe(), 5);
+        m.cambiar_minutos_informe(true);
+        assert_eq!(m.minutos_informe(), 10);
+        m.cambiar_minutos_informe(true);
+        assert_eq!(m.minutos_informe(), 3);
+        m.cambiar_minutos_informe(false);
+        assert_eq!(m.minutos_informe(), 10);
+        assert!(cierra_al_elegir(Accion::Informe, true));
+        assert!(!cierra_al_elegir(Accion::Informe, false));
     }
 
     #[test]

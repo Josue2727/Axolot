@@ -229,6 +229,11 @@ un hub ni a los puertos del frente.
 - Empieza con **1080p, 60 fps, HEVC**. Si la imagen se rompe, baja primero la tasa de bits y
   después la resolución.
 - «Nitidez del video (estilo FSR)», en Ajustes → Imagen, casi no gasta tarjeta gráfica.
+- ¿Va a tirones? En el menú rápido, **Informe de rendimiento** mide 3, 5 o 10 minutos (**F10**
+  pone una marca en el momento del problema) y guarda una página HTML con los FPS, el 1 % y el
+  0,1 % más lentos, los tirones, la espera hasta mostrarse y dos gráficos. Queda en la carpeta
+  `Informes`, al lado de TikTok y YouTube, y no sale de tu PC. En el visor de capturadora está
+  en **Más ajustes**.
 - En **Ajustes → Imagen** también están la saturación, la temperatura, una **LUT de color
   (.cube)** de DaVinci Resolve, Photoshop u OBS (en Windows) y **Suavizar bordes (FXAA)**. Valen
   para Remote Play y el visor de capturadora; las capturas quedan como llegan.

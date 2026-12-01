@@ -11,6 +11,8 @@ ureq.workspace = true
 # Misma versión que chiaki-media (nivel del micrófono para los momentos automáticos).
 cpal = "0.15"
 chiaki-core.workspace = true
+# Extra: la medición del informe de rendimiento (chiaki_media::medicion).
+chiaki-media.workspace = true
 chiaki-settings.workspace = true
 # Extra: qué GPU está en uso (NVENC o AMF para los videos).
 chiaki-nvidia.workspace = true

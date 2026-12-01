@@ -17,6 +17,9 @@
 //! | `POST /v1/screenshot` | captura de pantalla |
 //! | `POST /v1/record/toggle`, `/start`, `/stop` | grabación de la partida (OBS) |
 //! | `POST /v1/clip?seconds=30` | clip de los últimos segundos (sin `seconds`, los de F9) |
+//! | `POST /v1/report/start?minutes=5` | informe de rendimiento (1 a 30 min; sin `minutes`, 5) |
+//! | `POST /v1/report/stop` | lo para y lo guarda |
+//! | `POST /v1/marker` | marca en el informe (como F10) |
 //!
 //! Las órdenes se encolan y contestan `202`; lo que pase después se ve en los avisos de la
 //! ventana, igual que con el teclado.
@@ -55,6 +58,10 @@ pub enum Orden {
     Grabar(Cambio),
     /// Clip de los últimos `n` segundos (`None` = la duración de F9).
     Clip(Option<u32>),
+    /// Informe de rendimiento de `n` minutos.
+    Informe(u32),
+    InformeParar,
+    Marca,
 }
 
 /// Estado de la ventana que contesta.
@@ -68,6 +75,8 @@ pub struct Estado {
     pub capturas: bool,
     /// ¿Se pueden guardar clips (OBS con su búfer)?
     pub clips: bool,
+    /// ¿Se está midiendo el informe de rendimiento?
+    pub midiendo: bool,
 }
 
 /// Respuesta del que maneja las órdenes.
@@ -400,6 +409,18 @@ fn responder(
             };
             ("POST", Orden::Clip(segundos))
         }
+        "/v1/report/start" => {
+            let minutos = match parametro(&p.consulta, "minutes") {
+                None => 5,
+                Some(s) => match s.parse::<u32>() {
+                    Ok(n) if (1..=30).contains(&n) => n,
+                    _ => return (400, error("bad_minutes"), ""),
+                },
+            };
+            ("POST", Orden::Informe(minutos))
+        }
+        "/v1/report/stop" => ("POST", Orden::InformeParar),
+        "/v1/marker" => ("POST", Orden::Marca),
         _ => return (404, error("not_found"), ""),
     };
     if p.metodo != metodo {
@@ -417,11 +438,12 @@ fn responder(
             200,
             format!(
                 "{{\"ok\":true,\"api\":1,\"source\":\"{}\",\"recording\":{},\"screenshots\":{},\
-                 \"clips\":{}}}",
+                 \"clips\":{},\"measuring\":{}}}",
                 e.origen,
                 bool_json(e.grabando),
                 e.capturas,
-                e.clips
+                e.clips,
+                e.midiendo
             ),
             "",
         ),
@@ -455,6 +477,7 @@ mod tests {
                 grabando: Some(false),
                 capturas: true,
                 clips: true,
+                midiendo: false,
             }),
             Orden::Captura => Respuesta::NoDisponible("screenshots_unavailable"),
             _ => Respuesta::Hecho,
@@ -509,7 +532,7 @@ mod tests {
         assert_eq!(
             bien.1,
             "{\"ok\":true,\"api\":1,\"source\":\"capture\",\"recording\":false,\
-             \"screenshots\":true,\"clips\":true}"
+             \"screenshots\":true,\"clips\":true,\"measuring\":false}"
         );
         assert_eq!(
             contestar(&format!(
@@ -542,6 +565,12 @@ mod tests {
         assert_eq!(ir("GET /v1/clip").0, 405);
         assert_eq!(ir("POST /v1/status").0, 405);
         assert_eq!(ir("POST /v1/nada").0, 404);
+        assert_eq!(ir("POST /v1/report/start?minutes=10").0, 202);
+        assert_eq!(ir("POST /v1/report/start").0, 202);
+        assert_eq!(ir("POST /v1/report/start?minutes=31").0, 400);
+        assert_eq!(ir("POST /v1/report/stop").0, 202);
+        assert_eq!(ir("POST /v1/marker").0, 202);
+        assert_eq!(ir("GET /v1/marker").0, 405);
         assert_eq!(
             ir("POST /v1/screenshot"),
             (409, "{\"ok\":false,\"error\":\"screenshots_unavailable\"}".to_owned())

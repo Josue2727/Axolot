@@ -61,6 +61,14 @@ pub enum Accion {
     Mas,
     /// Extra: de «Más ajustes» al menú principal.
     Volver,
+    /// Extra: informe de rendimiento: abre su página (o lo para y guarda si ya se mide).
+    Informe,
+    /// Extra: empieza a medir `u32` minutos.
+    InformeDe(u32),
+    /// Extra: para la medición y guarda el informe (control local).
+    InformeParar,
+    /// Extra: marca en el informe (F10).
+    Marca,
 }
 
 /// ¿Se cierra el menú al elegir esta acción en él (clic, Enter o ✕ en el mando)? Casi nunca:
@@ -122,6 +130,8 @@ pub struct Datos {
     pub volumen: u32,
     pub estadisticas: bool,
     pub completa: bool,
+    /// Extra: informe de rendimiento en marcha: «1:23 de 5:00» (`None` = no se mide).
+    pub informe: Option<String>,
 }
 
 /// Íconos de las filas (fuente Segoe Fluent Icons, o Segoe MDL2 Assets en Windows 10).
@@ -157,6 +167,8 @@ pub mod icono {
     pub const MAS: char = '\u{E713}';
     /// Extra: volver al menú principal.
     pub const VOLVER: char = '\u{E72B}';
+    /// Extra: informe de rendimiento (gráfico).
+    pub const INFORME: char = '\u{E9D2}';
 }
 
 /// Extra: cómo va cada opción en la página principal. En las otras páginas (y en Linux) todo es
@@ -463,6 +475,14 @@ pub fn filas_mas(d: &Datos) -> Vec<Fila> {
             Forma::Lista,
         ),
         fila(
+            Accion::Informe,
+            icono::INFORME,
+            t!("informe.titulo"),
+            d.informe.clone().unwrap_or_default(),
+            "",
+            Forma::Lista,
+        ),
+        fila(
             Accion::Ayuda,
             icono::AYUDA,
             t!("capture.menu.ayuda"),
@@ -485,6 +505,8 @@ pub enum Pagina {
     Clip,
     /// Extra: «Más ajustes» (ver [`filas_mas`]).
     Mas,
+    /// Extra: informe de rendimiento: cuántos minutos medir.
+    Informe,
 }
 
 fn texto_duracion(s: u32) -> &'static str {
@@ -515,11 +537,39 @@ pub fn filas_clip() -> Vec<Fila> {
         .collect()
 }
 
+/// Extra: filas de la página del informe de rendimiento (3, 5 y 10 minutos).
+pub fn filas_informe() -> Vec<Fila> {
+    // Las filas llevan `&'static str`: los textos con el número se hacen una vez por proceso
+    // (el visor no cambia de idioma mientras está abierto).
+    static TEXTOS: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    let textos = TEXTOS.get_or_init(|| {
+        chiaki_media::medicion::DURACIONES_MIN
+            .iter()
+            .map(|&n| &*Box::leak(t!("informe.durante", n = n).into_boxed_str()))
+            .collect()
+    });
+    chiaki_media::medicion::DURACIONES_MIN
+        .iter()
+        .zip(textos)
+        .map(|(&n, &texto)| {
+            fila(
+                Accion::InformeDe(n),
+                icono::DURACION,
+                texto,
+                String::new(),
+                "",
+                Forma::Lista,
+            )
+        })
+        .collect()
+}
+
 pub fn filas_de(p: Pagina, d: &Datos) -> Vec<Fila> {
     match p {
         Pagina::Principal => filas(d),
         Pagina::Clip => filas_clip(),
         Pagina::Mas => filas_mas(d),
+        Pagina::Informe => filas_informe(),
     }
 }
 
@@ -528,6 +578,7 @@ pub fn titulo(p: Pagina) -> &'static str {
         Pagina::Principal => t!("capture.menu.titulo"),
         Pagina::Clip => t!("capture.menu.titulo_clip"),
         Pagina::Mas => t!("capture.menu.mas"),
+        Pagina::Informe => t!("informe.titulo"),
     }
 }
 
@@ -535,6 +586,7 @@ pub fn pie(p: Pagina) -> &'static str {
     match p {
         Pagina::Principal | Pagina::Mas => t!("capture.menu.pie"),
         Pagina::Clip => t!("capture.menu.pie_clip"),
+        Pagina::Informe => t!("informe.pie_menu"),
     }
 }
 
@@ -591,7 +643,7 @@ impl Menu {
                 self.sel_principal = self.sel;
             }
             // Extra: desde «Más ajustes», B vuelve al menú principal.
-            Pagina::Mas => self.desde_principal = true,
+            Pagina::Mas | Pagina::Informe => self.desde_principal = true,
             Pagina::Clip => {}
         }
         self.abierto = true;
@@ -608,6 +660,20 @@ impl Menu {
         self.pagina = Pagina::Mas;
         self.desde_principal = true;
         self.sel = 1;
+    }
+
+    /// Extra: la página del informe de rendimiento, en 5 minutos (desde «Más ajustes»).
+    pub fn abrir_informe(&mut self) {
+        if self.pagina == Pagina::Principal {
+            self.sel_principal = self.sel;
+        }
+        self.abierto = true;
+        self.pagina = Pagina::Informe;
+        self.desde_principal = true;
+        self.sel = chiaki_media::medicion::DURACIONES_MIN
+            .iter()
+            .position(|&n| n == 5)
+            .unwrap_or(0);
     }
 
     /// Duración elegida en la página del clip (F9 otra vez = guardar esa).
@@ -652,7 +718,7 @@ impl Menu {
             TeclaMenu::Arriba => self.mover_en_vertical(filas, false),
             TeclaMenu::Abajo => self.mover_en_vertical(filas, true),
             TeclaMenu::Cerrar
-                if self.pagina == Pagina::Mas
+                if matches!(self.pagina, Pagina::Mas | Pagina::Informe)
                     || (self.pagina == Pagina::Clip && self.desde_principal) =>
             {
                 self.al_principal()
@@ -1102,6 +1168,7 @@ mod tests {
             volumen: 100,
             estadisticas: false,
             completa: true,
+            informe: None,
         }
     }
 
@@ -1231,9 +1298,29 @@ mod tests {
                 Accion::Grabaciones,
                 Accion::Colores,
                 Accion::Mando,
+                Accion::Informe,
                 Accion::Ayuda
             ]
         );
+        // Extra: la página del informe de rendimiento: 3, 5 y 10 min, en 5; B vuelve.
+        m.abrir_informe();
+        assert_eq!(m.pagina, Pagina::Informe);
+        let inf = filas_de(m.pagina, &d);
+        assert_eq!(
+            inf.iter().map(|f| f.accion).collect::<Vec<_>>(),
+            [
+                Accion::InformeDe(3),
+                Accion::InformeDe(5),
+                Accion::InformeDe(10)
+            ]
+        );
+        assert_eq!(inf[m.sel].accion, Accion::InformeDe(5));
+        assert_eq!(inf[1].texto, t!("informe.durante", n = 5));
+        assert_eq!(titulo(Pagina::Informe), t!("informe.titulo"));
+        assert_eq!(m.tecla(TeclaMenu::Aceptar, &inf), Some(Accion::InformeDe(5)));
+        m.tecla(TeclaMenu::Cerrar, &inf);
+        assert!(m.abierto && m.pagina == Pagina::Principal && m.sel == i);
+        m.abrir_mas();
         // En lista, ↑ ↓ van de una en una.
         m.tecla(TeclaMenu::Abajo, &mas);
         assert_eq!(mas[m.sel].accion, Accion::Colores);

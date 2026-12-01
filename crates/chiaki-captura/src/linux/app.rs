@@ -399,6 +399,8 @@ impl Visor {
             volumen: self.comp.volumen.load(Ordering::Relaxed),
             estadisticas: self.estadisticas,
             completa,
+            // El informe de rendimiento, por ahora solo en el visor de Windows.
+            informe: None,
         }
     }
 
@@ -587,7 +589,11 @@ impl Visor {
             | Accion::RtxVsr
             | Accion::RtxHdr
             | Accion::Fsr
-            | Accion::Limpio => {}
+            | Accion::Limpio
+            | Accion::Informe
+            | Accion::InformeDe(_)
+            | Accion::InformeParar
+            | Accion::Marca => {}
         }
         if desde_menu && menu::cierra_al_elegir(accion) {
             self.menu.cerrar();
@@ -1162,6 +1168,7 @@ mod pruebas {
             volumen: 100,
             estadisticas: false,
             completa: false,
+            informe: None,
         };
         let acciones: Vec<Accion> = menu::filas(&datos)
             .into_iter()

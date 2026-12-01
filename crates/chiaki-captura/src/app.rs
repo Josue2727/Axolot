@@ -24,7 +24,7 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, VIRTUAL_KEY, VK_ADD, VK_BACK, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_F1, VK_F2, VK_F3,
-    VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_F11, VK_F12, VK_LEFT, VK_M, VK_OEM_MINUS,
+    VK_F4, VK_F5, VK_F6, VK_F7, VK_F8, VK_F9, VK_F10, VK_F11, VK_F12, VK_LEFT, VK_M, VK_OEM_MINUS,
     VK_OEM_PLUS, VK_Q, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_SUBTRACT, VK_TAB, VK_UP, VK_W,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -179,6 +179,8 @@ fn accion_de_tecla(vk: VIRTUAL_KEY, ctrl: bool, alt: bool, completa: bool) -> Op
     Some(match vk {
         VK_F9 => Accion::Clip,
         VK_F12 => Accion::Captura,
+        // Extra: marca en el informe de rendimiento.
+        VK_F10 => Accion::Marca,
         VK_F4 => Accion::Estadisticas,
         VK_F5 => Accion::Nitidez,
         VK_F6 => Accion::Fluidez,
@@ -830,6 +832,7 @@ fn control_al_dia(
                     grabando: grabar.and_then(Grabacion::grabando),
                     capturas: true,
                     clips: grabar.is_some(),
+                    midiendo: chiaki_media::medicion::activa(),
                 });
             }
             Orden::Captura => Accion::Captura,
@@ -857,6 +860,9 @@ fn control_al_dia(
                         .min(grabacion::BUFER_SEGUNDOS),
                 )
             }
+            Orden::Informe(minutos) => Accion::InformeDe(minutos),
+            Orden::InformeParar => Accion::InformeParar,
+            Orden::Marca => Accion::Marca,
         };
         match tx.send(accion) {
             Ok(()) => Respuesta::Hecho,
@@ -1012,7 +1018,38 @@ fn datos_menu(
         volumen: cfg.volumen,
         estadisticas: cfg.estadisticas,
         completa,
+        informe: progreso_informe(),
     }
+}
+
+/// Extra: «1:23 de 5:00» mientras se mide el informe de rendimiento.
+fn progreso_informe() -> Option<String> {
+    use chiaki_media::medicion::{progreso, reloj};
+    progreso().map(|(va, total)| {
+        t!(
+            "informe.menu_progreso",
+            va = reloj(va),
+            total = reloj(total)
+        )
+    })
+}
+
+/// Extra: guarda el informe de rendimiento en otro hilo; el resultado vuelve por `tx`.
+fn guardar_informe(
+    m: chiaki_media::medicion::Medicion,
+    tx: &std::sync::mpsc::Sender<Result<String, String>>,
+) {
+    let tx = tx.clone();
+    std::thread::spawn(move || {
+        let r = chiaki_plus::informe::guardar(&m, &chiaki_plus::informe::carpeta())
+            .map(|ruta| {
+                ruta.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default()
+            })
+            .map_err(|e| e.to_string());
+        let _ = tx.send(r);
+    });
 }
 
 /// Tiempo para confirmar «Transmitir en directo» (pulsarlo otra vez).
@@ -1273,6 +1310,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let mut salir = false;
     // Capturas de pantalla: se hacen en otro hilo y avisan al terminar.
     let (fotos_tx, fotos_rx) = std::sync::mpsc::channel::<Result<foto::Hecha, String>>();
+    // Extra: informes de rendimiento guardados (nombre del archivo o el error).
+    let (informes_tx, informes_rx) = std::sync::mpsc::channel::<Result<String, String>>();
     // Extra: control local por HTTP (Ajustes → Extras → Control local): sus órdenes llegan por
     // este canal y siguen el mismo camino que las teclas.
     let (control_tx, control_rx) = std::sync::mpsc::channel::<Accion>();
@@ -1754,6 +1793,49 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         }
                     }
                 }
+                // Extra: informe de rendimiento.
+                Accion::Informe if chiaki_media::medicion::activa() => {
+                    if let Some(m) = chiaki_media::medicion::parar() {
+                        guardar_informe(m, &informes_tx);
+                    }
+                }
+                Accion::Informe => menu_rapido.abrir_informe(),
+                Accion::InformeParar => {
+                    if let Some(m) = chiaki_media::medicion::parar() {
+                        guardar_informe(m, &informes_tx);
+                    }
+                }
+                Accion::InformeDe(n) => {
+                    let origen = match modo_txt.as_deref() {
+                        Some(modo) => format!(
+                            "{} · {} · {modo}",
+                            t!("ajustes.capturadora"),
+                            detras.fuente.etiqueta_archivos()
+                        ),
+                        None => format!(
+                            "{} · {}",
+                            t!("ajustes.capturadora"),
+                            detras.fuente.etiqueta_archivos()
+                        ),
+                    };
+                    if chiaki_media::medicion::empezar(
+                        Duration::from_secs(u64::from(n) * 60),
+                        origen,
+                    ) {
+                        toast = Some(t!("informe.empezado", n = n));
+                    }
+                    menu_rapido.cerrar();
+                }
+                Accion::Marca => {
+                    toast = Some(match chiaki_media::medicion::marca() {
+                        Some((n, t)) => t!(
+                            "informe.marca_puesta",
+                            n = n,
+                            t = chiaki_media::medicion::reloj(t)
+                        ),
+                        None => t!("informe.marca_sin").to_owned(),
+                    });
+                }
                 Accion::VolumenMas | Accion::VolumenMenos => {
                     cfg.volumen = audio::cambiar_volumen(cfg.volumen, accion == Accion::VolumenMas);
                     c.volumen.store(cfg.volumen, Ordering::Relaxed);
@@ -1966,6 +2048,26 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             }
         }
         // Las capturas se piden a propósito: su aviso sale también en modo limpio.
+        // Extra: el informe de rendimiento termina solo al cumplirse el tiempo.
+        if let Some(m) = chiaki_media::medicion::terminada() {
+            guardar_informe(m, &informes_tx);
+        }
+        for r in informes_rx.try_iter() {
+            let texto = match r {
+                Ok(nombre) => t!("informe.guardado", name = nombre),
+                Err(e) => {
+                    tracing::warn!("capture: could not save the performance report: {e}");
+                    t!("informe.guardado_error").to_owned()
+                }
+            };
+            temporal = Some((
+                Aviso {
+                    texto,
+                    centrado: false,
+                },
+                ahora + Duration::from_secs(6),
+            ));
+        }
         for r in fotos_rx.try_iter() {
             let texto = match r {
                 Ok(h) if h.copiada => consola::captura_copiada(detras.fuente),
@@ -2188,7 +2290,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 .map_err(error)?;
             if let Some(t) = llegada {
                 mostrados += 1;
-                suma_latencia += t.elapsed();
+                let espera = t.elapsed();
+                suma_latencia += espera;
+                chiaki_media::medicion::cuadro(Some(espera));
             }
         }
     }
