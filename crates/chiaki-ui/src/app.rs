@@ -95,6 +95,8 @@ pub struct AppShell {
     pub focos_menu_perfil: crate::components::Focos,
     /// Extra: «¿Quién juega?» abierto (ver `pages::quien_juega`).
     pub quien_juega: Option<pages::quien_juega::Estado>,
+    /// Extra: el editor de paletas abierto (ver `pages::editor_tema`).
+    pub editor_tema: Option<pages::editor_tema::Estado>,
     /// Extra: Big Picture abierto (ver `pages::big_picture`).
     pub big_picture: Option<pages::big_picture::Estado>,
     /// Extra: entrar al Modo TV en el primer cuadro (abierto desde Big Picture).
@@ -179,6 +181,7 @@ impl AppShell {
             foco_perfil: crate::components::foco(cx),
             focos_menu_perfil: Default::default(),
             quien_juega: None,
+            editor_tema: None,
             big_picture: None,
             tv_al_abrir: false,
             ofrecer_steam: true,
@@ -315,6 +318,11 @@ impl AppShell {
     /// (StreamView-Agent) → Route nach Home.
     pub fn handle_escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.pop_dialog_if_open(cx) {
+            return;
+        }
+        // Extra: en el editor de paletas, Esc cierra sin guardar.
+        if self.editor_tema.is_some() && !matches!(self.route, Route::Stream(_)) {
+            pages::editor_tema::cerrar(self, cx);
             return;
         }
         // Extra: en «¿Quién juega?», Esc es «Atrás».
@@ -637,9 +645,11 @@ impl Render for AppShell {
         let agregando = self.show_regist_wizard && !matches!(self.route, Route::Stream(_));
         // Extra: «¿Quién juega?» tapa todo (también «Agregar consola»), menos el stream.
         let quien = self.quien_juega.is_some() && !matches!(self.route, Route::Stream(_));
+        // Extra: el editor de paletas también tapa todo (sin nada debajo, como «¿Quién juega?»).
+        let editor = self.editor_tema.is_some() && !matches!(self.route, Route::Stream(_)) && !quien;
         // Extra: Big Picture va en lugar de la barra y la página (debajo del asistente).
         let bp = self.big_picture.is_some() && !matches!(self.route, Route::Stream(_)) && !agregando;
-        let nav: gpui::AnyElement = if matches!(self.route, Route::Stream(_)) || agregando || quien || bp {
+        let nav: gpui::AnyElement = if matches!(self.route, Route::Stream(_)) || agregando || quien || bp || editor {
             div().into_any_element()
         } else {
             crate::barra::barra(self, window, cx)
@@ -648,7 +658,7 @@ impl Render for AppShell {
         // Aktive Seite.
         let route = self.route.clone();
         let content: gpui::AnyElement = match route {
-            _ if quien => div().into_any_element(),
+            _ if quien || editor => div().into_any_element(),
             _ if agregando => pages::agregar::capa(self, window, cx),
             _ if bp => pages::big_picture::capa(self, window, cx),
             Route::Home => pages::portada::page(self, window, cx).into_any_element(),
@@ -660,6 +670,7 @@ impl Render for AppShell {
         };
 
         let capa_quien = quien.then(|| pages::quien_juega::capa(self, window, cx));
+        let capa_editor = editor.then(|| pages::editor_tema::capa(self, window, cx));
         // Extra: bienvenida del primer arranque, encima de la página (debajo de avisos y diálogos).
         let bienvenida = self
             .bienvenida
@@ -760,6 +771,7 @@ impl Render for AppShell {
             )
             .children(bienvenida)
             .children(capa_quien)
+            .children(capa_editor)
             .child(
                 div()
                     .absolute()

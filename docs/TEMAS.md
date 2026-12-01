@@ -19,9 +19,28 @@ crea si no existe). Es la carpeta `temas` dentro de los datos de Axolot:
 Copia ahí el `.toml` (y su imagen, si trae) y **vuelve a abrir Axolot**: los temas se leen al
 arrancar. Aparecen al final del selector **Tema de color**, con el nombre de su autor.
 
-## Hacer uno
+## Con el editor
 
-La forma más fácil es partir de uno que ya existe:
+La forma más fácil, sin abrir ningún archivo: en **Ajustes → Apariencia → Tema de color**, elige
+el tema que más se parezca a lo que buscas y pulsa **Personalizar colores**.
+
+- A la izquierda están los 14 colores (los de la tabla de abajo). Elige uno y cámbialo con el
+  cuadro (saturación y brillo) y la barra de tono, con el teclado (flechas; con Mayús, de a más)
+  o escribiéndolo: vale cualquier forma de las de [Los colores](#los-colores).
+- **Color del ajolote**: **Según el acento** (sale del acento y cambia con él), uno de los de
+  siempre o **Color libre**, que se elige igual que los otros colores.
+- A la derecha se ve cómo queda (una ventana de Axolot en chiquito, con el ajolote) y el
+  contraste de los textos importantes: lo que se lee mal sale marcado.
+- **Guardar y usar** lo deja en la carpeta de temas y lo pone enseguida, sin reiniciar. Si partiste
+  de un tema de esa carpeta, se cambia ese mismo archivo (con su autor y su fondo); si no, se crea
+  uno nuevo con el nombre que le pongas.
+
+Si en **Color del ajolote** de Ajustes elegiste un color fijo, ese gana sobre el del tema; al
+elegir el ajolote en el editor, Ajustes vuelve a **Según el tema** para que se vea el tuyo.
+
+## A mano
+
+También puedes partir de uno que ya existe y editar el archivo:
 
 1. Elige en **Tema de color** el tema que más se parezca a lo que buscas.
 2. Pulsa **Exportar** en **Exportar tema actual** y guarda el archivo en la carpeta de temas. El
@@ -65,11 +84,15 @@ info = "#7DA7FF"
 | `id` | Sí | Identificador único: minúsculas, números, `_` y `-`, hasta 32, empezando por letra o número. No puede ser el de un tema de Axolot (`vice`, `azulejo`…). |
 | `nombre` | Sí | Lo que se ve en el selector. Hasta 40 caracteres. |
 | `autor` | No | Quién lo hizo. Hasta 40 caracteres. |
-| `ajolote` | No | Color de la mascota con este tema: `rosa` (si no pones nada), `azul`, `jade`, `lavanda`, `dorado` o `blanco`. |
+| `ajolote` | No | Color de la mascota con este tema: `rosa` (si no pones nada), `azul`, `jade`, `lavanda`, `dorado`, `blanco`, `acento` (un ajolote del color del acento) o cualquier color (`#FF8800`, `#F80`, `rgb(255 136 0)`, `hsl(32 100% 50%)`, `hsv(32 100% 100%)`, `255, 136, 0` u `orange`): la piel sale de ese color y lo demás a juego. |
 | `fondo` | No | Imagen de fondo de Inicio, en la misma carpeta que el `.toml` (ver abajo). |
-| `[colores]` | Sí | Los colores, en `"#RRGGBB"`. |
+| `[colores]` | Sí | Los colores, en `"#RRGGBB"` o cualquier otra forma de las de abajo. |
 
 ### Los colores
+
+Cada color se puede escribir como `#FF8800`, `#F80`, `rgb(255 136 0)`, `hsl(32 100% 50%)`, `hsv(32 100% 100%)`, `255, 136, 0` u `orange`
+(los nombres de colores de CSS). El alfa (`#FF8800CC`, `rgb(… / 50%)`) se acepta y no se usa: los
+temas son opacos. Al guardar o exportar, Axolot los escribe siempre como `"#RRGGBB"`.
 
 | Color | ¿Hace falta? | Dónde se ve |
 |---|---|---|
@@ -95,7 +118,9 @@ Para que se lea bien, Axolot comprueba en sus temas el contraste de
 - `text_primary` sobre `bg` y sobre `surface`: 7:1 o más.
 - `text_secondary` sobre `bg`: 4,5:1 o más.
 
-Un tema de la comunidad con poco contraste carga igual, pero queda anotado en el registro.
+Un tema de la comunidad con poco contraste carga igual, pero queda anotado en el registro. El
+editor marca los que bajan del mínimo: 4,5:1 para el texto sobre el acento y el texto principal, y
+3:1 para el secundario.
 
 ### La imagen de fondo
 
@@ -116,7 +141,7 @@ comunes:
 - **Falta `formato = 1`** o hay otro número.
 - **El `id` no vale o ya existe**: usa solo minúsculas, números, `_` y `-`, y que no sea el de
   otro tema. Si dos archivos tienen el mismo `id`, se carga el primero por orden alfabético.
-- **Falta un color o no es `#RRGGBB`**.
+- **Falta un color o no se entiende** (ver [Los colores](#los-colores)).
 - **El fondo no se usa** (no existe, no es PNG ni JPEG o es muy grande): el tema carga igual, sin
   la imagen.
 

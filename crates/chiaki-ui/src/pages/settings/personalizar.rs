@@ -292,6 +292,17 @@ fn temas(cx: &mut Context<AppShell>) -> Section {
                     .child(t!("personalizar.tema_resumen", n = lista.len(), nombre = nombre)),
             )
             .child(div().grid().grid_cols(columnas).gap(px(12.0)).children(muestras))
+            // Extra: el editor de paletas, que parte del tema elegido.
+            .child(
+                div().flex().child(
+                    Button::new("personalizar-tema-editor", t!("editor_tema.personalizar"))
+                        .icono(icons::paths::EDIT)
+                        .variant(ButtonVariant::Ghost)
+                        .on_click(cx.listener(|shell, _, _, cx| {
+                            crate::pages::editor_tema::abrir(shell, cx)
+                        })),
+                ),
+            )
             .into_any_element(),
     ));
     sec

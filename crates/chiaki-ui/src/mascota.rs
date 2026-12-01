@@ -5,17 +5,21 @@
 //! las manos— y pinta con clases de color (ver [`crate::plantilla_svg`]). Aquí se ponen:
 //!
 //! - la piel, las branquias y los detalles del color de ajolote elegido en Ajustes › Extras ›
-//!   Apariencia, o el del tema ([`chiaki_settings::temas::Tema::ajolote`]);
+//!   Apariencia, o el del tema ([`chiaki_settings::temas::Tema::ajolote`]). Extra: un tema de la
+//!   comunidad (o del editor de paletas) también puede pedir el color de su acento o cualquier
+//!   otro: ese ajolote se arma de un solo color ([`libre`]);
 //! - el mando en los tonos del tema (los del dibujo original, girados al tono de `surface2`);
 //! - la luz del mando con el acento del tema.
 //!
-//! Se sirve como asset `mascota/<pose>/<tema>/<color>/<ancho>x<alto>.svg` (ver
+//! Se sirve como asset `mascota/<pose>/<tema>/<color>/<ancho>x<alto>.svg` (el tema según
+//! [`temas::clave_imagen`]; ver
 //! [`crate::icons::IconAssets`]). gpui lo rasteriza en segundo plano una vez por ruta y lo guarda
 //! en su caché, así que cada combinación de tema, color y tamaño se dibuja una sola vez.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
 
-use chiaki_settings::temas::{self, Tema};
+use chiaki_settings::temas::{self, comunidad, Tema};
 use gpui::{px, Styled as _, StyledImage as _};
 
 use crate::plantilla_svg::{self as plantilla, hex, hsla};
@@ -214,6 +218,89 @@ pub fn buscar(id: &str) -> &'static Pelaje {
         .unwrap_or(&PELAJES[0])
 }
 
+/// Extra: los ajolotes de un color libre ya armados (se leen de las rutas de las imágenes, así
+/// que se guardan para no rehacerlos; son pocos: los de los temas y los que se prueban en el
+/// editor).
+static LIBRES: Mutex<Vec<&'static Pelaje>> = Mutex::new(Vec::new());
+
+/// Extra: el ajolote de un color libre (`0xRRGGBB`): la piel de ese tono y lo demás a juego. Su
+/// id es `c-rrggbb`.
+pub fn libre(base: u32) -> &'static Pelaje {
+    let id = format!("c-{:06x}", base & 0xFF_FFFF);
+    let mut v = LIBRES.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(p) = v.iter().find(|p| p.id == id) {
+        return p;
+    }
+    let p: &'static Pelaje = Box::leak(Box::new(armar(base, Box::leak(id.into_boxed_str()))));
+    v.push(p);
+    p
+}
+
+/// Un color en HSL (0–1), recortado.
+fn tono(h: f32, s: f32, l: f32) -> u32 {
+    hex(gpui::Hsla {
+        h: h.rem_euclid(1.0),
+        s: s.clamp(0.0, 1.0),
+        l: l.clamp(0.0, 1.0),
+        a: 1.0,
+    })
+}
+
+/// Arma un ajolote de un color: la piel en tres luces de su tono (siempre clara, para que se
+/// vea sobre los fondos oscuros), mejillas rosas y branquias que contrastan: del tono opuesto
+/// con pieles frías (como el azul y el jade) y del mismo tono, más cálido, con las cálidas
+/// (como el rosa y el dorado). Uno casi gris sale blanco con branquias rojas, como «blanco».
+fn armar(base: u32, id: &'static str) -> Pelaje {
+    let c = hsla(base);
+    let gris = c.s < 0.12;
+    let (h, s) = if gris { (c.h, 0.1) } else { (c.h, c.s.clamp(0.45, 1.0)) };
+    let branquia = if gris {
+        0.97
+    } else if (0.25..0.72).contains(&h) {
+        h + 0.5
+    } else {
+        h - 0.03
+    };
+    Pelaje {
+        id,
+        nombre: "editor_tema.ajolote_libre",
+        piel_alta: tono(h, s, 0.89),
+        piel_baja: tono(h, s * 0.95, if gris { 0.85 } else { 0.74 }),
+        piel_sombra: tono(h, s, if gris { 0.62 } else { 0.5 }),
+        vientre: tono(h, s, 0.95),
+        mejilla: tono(0.93, 0.95, 0.74),
+        branquia_base: tono(branquia, 0.8, 0.48),
+        branquia_medio: tono(branquia + 0.025, 0.95, 0.6),
+        branquia_punta: tono(branquia + 0.07, 1.0, 0.72),
+        vena: tono(branquia + 0.07, 1.0, 0.88),
+        contorno: tono(h, s.min(0.6), 0.13),
+        halo: tono(h, (s * 1.1).min(1.0), 0.64),
+        iris: tono(h + 0.08, 0.85, 0.58),
+    }
+}
+
+/// El ajolote de un id de ruta: uno de [`PELAJES`] o uno libre (`c-rrggbb`).
+fn de_id(id: &str) -> Option<&'static Pelaje> {
+    if let Some(p) = PELAJES.iter().find(|p| p.id == id) {
+        return Some(p);
+    }
+    let cifras = id.strip_prefix("c-")?;
+    (cifras.len() == 6 && cifras.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then(|| u32::from_str_radix(cifras, 16).ok())
+        .flatten()
+        .map(libre)
+}
+
+/// Extra: el ajolote que pide un tema: uno de [`PELAJES`], el de su acento
+/// ([`comunidad::AJOLOTE_ACENTO`]) o uno libre (`#rrggbb`).
+pub fn del_tema(tema: &Tema) -> &'static Pelaje {
+    match tema.ajolote {
+        comunidad::AJOLOTE_ACENTO => libre(tema.accent),
+        a if a.starts_with('#') => temas::color::leer(a).map_or(&PELAJES[0], libre),
+        a => buscar(a),
+    }
+}
+
 /// Fija el color de ajolote por su id; vacío, [`SEGUN_TEMA`] o uno desconocido = el del tema.
 /// Se ve en el siguiente repintado.
 pub fn usar(id: &str) {
@@ -236,7 +323,7 @@ pub fn elegido_id() -> &'static str {
 
 /// El color con el que se dibuja el ajolote en el tema `tema`.
 pub fn pelaje_de(tema: &Tema) -> &'static Pelaje {
-    elegido().unwrap_or_else(|| buscar(tema.ajolote))
+    elegido().unwrap_or_else(|| del_tema(tema))
 }
 
 /// El tema en uso, con sus colores en hex.
@@ -265,7 +352,7 @@ pub fn ruta(pose: Pose, tema: &Tema, pelaje: &Pelaje, ancho: f32, alto: f32) -> 
     format!(
         "mascota/{}/{}/{}/{}x{}.svg",
         pose.id(),
-        tema.id,
+        temas::clave_imagen(tema),
         pelaje.id,
         plantilla::px_entero(ancho),
         plantilla::px_entero(alto)
@@ -304,10 +391,10 @@ pub(crate) fn cargar(ruta: &str) -> Option<Vec<u8>> {
     let pose_id = partes.next()?;
     let pose = Pose::TODAS.into_iter().find(|p| p.id() == pose_id)?;
     let tema_id = partes.next()?;
-    // Extra: también los temas de la comunidad.
-    let tema = temas::encontrar(tema_id)?;
+    // Extra: también los temas de la comunidad (y el borrador del editor de paletas).
+    let tema = temas::de_clave_imagen(tema_id)?;
     let pelaje_id = partes.next()?;
-    let pelaje = PELAJES.iter().find(|p| p.id == pelaje_id)?;
+    let pelaje = de_id(pelaje_id)?;
     let (ancho, alto) = plantilla::medida(partes.next()?)?;
     if partes.next().is_some() {
         return None;
@@ -403,6 +490,55 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Extra: un ajolote de cualquier color: se arma una vez, se ve sobre los fondos de todos los
+    /// temas y su ruta se puede dibujar.
+    #[test]
+    fn ajolote_de_color_libre() {
+        let p = libre(0xFF8800);
+        assert_eq!(p.id, "c-ff8800");
+        assert!(std::ptr::eq(p, libre(0xFF8800)), "se arma una sola vez");
+        assert!(std::ptr::eq(de_id("c-ff8800").unwrap(), p));
+        assert!(de_id("c-ff88").is_none() && de_id("c-gg8800").is_none() && de_id("verde").is_none());
+        // De todos los acentos (y de un gris): la piel se ve sobre los fondos de todos los temas
+        // y las branquias se distinguen de la piel.
+        let bases = temas::TEMAS.iter().map(|t| t.accent).chain([0x808080, 0x000000, 0xFFFFFF]);
+        for base in bases {
+            let p = libre(base);
+            for t in temas::TEMAS {
+                for fondo in [t.bg, t.sidebar, t.surface, t.surface2] {
+                    let c = contraste(p.piel_alta, fondo);
+                    assert!(c >= 3.0, "{} sobre {}: {c:.1}", p.id, t.id);
+                }
+            }
+            assert!(contraste(p.piel_alta, p.contorno) >= 4.5, "{}", p.id);
+            assert_ne!(p.branquia_medio, p.piel_baja, "{}", p.id);
+        }
+        let vice = temas::buscar("vice");
+        let r = ruta(Pose::Cabeza, vice, p, 64.0, 40.0);
+        assert_eq!(r, "mascota/cabeza/vice/c-ff8800/64x40.svg");
+        let svg = String::from_utf8(cargar(&r).expect("ruta válida")).unwrap();
+        assert!(svg.contains(&format!(".f-piel-alta{{fill:#{:06X}}}", p.piel_alta)));
+    }
+
+    /// Extra: el ajolote de un tema con `ajolote = "acento"` o un color.
+    #[test]
+    fn ajolote_del_tema() {
+        let vice = temas::buscar("vice");
+        assert_eq!(del_tema(vice).id, "rosa");
+        let acento: &'static Tema = Box::leak(Box::new(Tema {
+            ajolote: comunidad::AJOLOTE_ACENTO,
+            comunidad: None,
+            ..*vice
+        }));
+        assert_eq!(del_tema(acento).id, format!("c-{:06x}", vice.accent));
+        let color: &'static Tema = Box::leak(Box::new(Tema {
+            ajolote: "#00aa55",
+            comunidad: None,
+            ..*vice
+        }));
+        assert_eq!(del_tema(color).id, "c-00aa55");
     }
 
     #[test]
