@@ -130,6 +130,8 @@ pub struct Datos {
     pub rtx_hdr: String,
     /// Extra: AMD FSR 4: «Apagado», «Activo», «Solo AMD»…
     pub fsr: String,
+    /// Extra: la fila de F7 amplía con Intel XeSS (otro nombre).
+    pub xess: bool,
     /// Extra: la GPU en uso es NVIDIA (filas de RTX Video en vez de la fluidez AMD y FSR).
     pub nvidia: bool,
     pub silencio: bool,
@@ -350,7 +352,11 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
         fila(
             Accion::Fsr,
             icono::FSR,
-            t!("capture.menu.fsr"),
+            if d.xess {
+                t!("capture.menu.xess")
+            } else {
+                t!("capture.menu.fsr")
+            },
             d.fsr.clone(),
             "F7",
             Forma::Chip,
@@ -1280,6 +1286,7 @@ mod tests {
             rtx_vsr: "Apagada".into(),
             rtx_hdr: "Apagada".into(),
             fsr: "Apagada".into(),
+            xess: false,
             nvidia: true,
             silencio: false,
             volumen: 100,

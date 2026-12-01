@@ -1073,6 +1073,7 @@ mod tests {
             rtx_vsr: "Apagada".into(),
             rtx_hdr: "Apagada".into(),
             fsr: t!("capture.fsr.sin_ampliar").into(),
+            xess: false,
             nvidia: false,
             silencio: false,
             volumen: 80,

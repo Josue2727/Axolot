@@ -228,6 +228,10 @@ or a front-panel port.
   viewer downloads about 30 MB of AMD-signed DLLs from AMD's official GitHub on its own. Adds about
   13 ms of delay at 60 fps.
   Details and measurements in [docs/ESCALADO.md](docs/ESCALADO.md) (Spanish).
+- **F7** upscales the capture card picture to the window size with AI: AMD FSR 4 on an RX 9000
+  and, on other cards (Intel Arc, older Radeons), **Intel XeSS**. Pick it in **Settings → Extras →
+  Capture card viewer → Upscaling (F7)**. XeSS doesn't come with Axolot: the first time it
+  downloads about 78 MB signed by Intel from Intel's official GitHub.
 - Does your capture card do HDR? In **Settings → Capture card → Capture card HDR** (or in the
   viewer's quick menu, under "More settings") pick **10-bit HDR** to ask it for P010/Y210, or
   force **HDR10 (PQ)** or **HLG** if it passes HDR through without saying so. With the monitor in

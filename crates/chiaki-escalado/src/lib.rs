@@ -13,6 +13,9 @@
 //!    cero, sin jitter y `reset` en los cortes de escena ([`corte`]).
 //! 4. El visor dibuja la salida (otra textura compartida) 1:1.
 //!
+//! Extra: en el paso 3, en vez de FSR puede ir **Intel XeSS Super Resolution** (`xess`, con la DLL
+//! oficial de Intel que se baja aparte): cualquier GPU con Shader Model 6.4.
+//!
 //! Con el mismo flujo, [`Interpolador`] genera la imagen intermedia entre dos cuadros con
 //! **AMD FSR Frame Generation 4** (`generacion`), con las DLL firmadas del SDK de AMD que se bajan
 //! aparte (`sdk`).
@@ -38,6 +41,8 @@ pub mod prueba;
 pub mod puente;
 #[cfg(windows)]
 pub mod sdk;
+#[cfg(windows)]
+pub mod xess;
 
 #[cfg(windows)]
 pub use escalador::{Escalador, Tiempos};

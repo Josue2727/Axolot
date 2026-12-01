@@ -948,6 +948,7 @@ fn aplicar_opciones(hwnd: HWND, pantalla: &mut Pantalla, o: &opciones::Opciones)
     pantalla.gpu.poner_lut(&o.lut.0);
     pantalla.gpu.entero = o.entero;
     pantalla.vsync = o.vsync;
+    pantalla.gpu.fsr.borrow_mut().poner_motor(o.escalado);
 }
 
 /// Extra: arranca, cambia o para el control local por HTTP según las opciones. Las órdenes se
@@ -1134,6 +1135,7 @@ fn textos_gpu(
         rtx_vsr: r.texto_vsr(),
         rtx_hdr: r.texto_hdr(pantalla.monitor_hdr()),
         fsr: pantalla.gpu.fsr.borrow().texto(),
+        xess: pantalla.gpu.fsr.borrow().usa_xess(),
         hdr: texto_hdr(pantalla.gpu.hdr_pedido, pantalla.gpu.curva()),
     }
 }
@@ -1154,6 +1156,8 @@ struct TextosGpu {
     rtx_vsr: String,
     rtx_hdr: String,
     fsr: String,
+    /// Extra: amplía con Intel XeSS (nombre de la fila).
+    xess: bool,
     hdr: String,
 }
 
@@ -1189,6 +1193,7 @@ fn datos_menu(
         rtx_vsr: gpu.rtx_vsr,
         rtx_hdr: gpu.rtx_hdr,
         fsr: gpu.fsr,
+        xess: gpu.xess,
         hdr: gpu.hdr,
         nvidia: chiaki_nvidia::resumen::resumen().es_nvidia(),
         silencio: cfg.silencio,
@@ -2011,23 +2016,28 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 Accion::Fsr => {
                     cfg.fsr = !cfg.fsr;
                     guardar_config(&cfg);
-                    let estado = {
+                    let (estado, xess) = {
                         let mut f = pantalla.gpu.fsr.borrow_mut();
                         f.pedido = cfg.fsr;
                         if cfg.fsr {
                             f.cargar(&pantalla.gpu.disp);
                         }
-                        f.estado()
+                        (f.estado(), f.usa_xess())
                     };
+                    use crate::escalado::Estado as E;
+                    // Extra: con Intel XeSS, sus avisos.
                     toast = Some(
-                        match (cfg.fsr, estado) {
-                            (false, _) => t!("capture.fsr.apagado_aviso"),
-                            (true, crate::escalado::Estado::NoAmd) => t!("capture.fsr.no_amd_aviso"),
-                            (true, crate::escalado::Estado::SinFsr4) => {
-                                t!("capture.fsr.sin_fsr4_aviso")
-                            }
-                            (true, crate::escalado::Estado::Fallo) => t!("capture.fsr.fallo"),
-                            (true, _) => t!("capture.fsr.encendido"),
+                        match (cfg.fsr, estado, xess) {
+                            (false, _, false) => t!("capture.fsr.apagado_aviso"),
+                            (false, _, true) => t!("capture.fsr.xess_apagado_aviso"),
+                            (true, E::NoAmd, _) => t!("capture.fsr.no_amd_aviso"),
+                            (true, E::SinFsr4, _) => t!("capture.fsr.sin_fsr4_aviso"),
+                            (true, E::Bajando(_), _) => t!("capture.fsr.xess_bajando_aviso"),
+                            (true, E::SinXess, _) => t!("capture.fsr.xess_sin_bajar"),
+                            (true, E::Fallo, false) => t!("capture.fsr.fallo"),
+                            (true, E::Fallo, true) => t!("capture.fsr.xess_fallo"),
+                            (true, _, false) => t!("capture.fsr.encendido"),
+                            (true, _, true) => t!("capture.fsr.xess_encendido"),
                         }
                         .to_owned(),
                     );

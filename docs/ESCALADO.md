@@ -9,16 +9,17 @@ Qué se hizo, por qué y qué queda por decidir. Solo afecta al **visor de captu
 |---|---|---|
 | **AMD FSR 4** (superresolución con IA) | Hecho, **apagado de entrada** (F7 con una GPU que no es NVIDIA, o el menú rápido) | La DLL la instala el driver AMD: no se reparte nada (+0 MB en el instalador). |
 | AMD FSR 3.1 | En el crate (`Preferencia::Fsr3`), **no se usa en el visor** | Sin el jitter de cámara de un juego, queda por debajo del bilineal actual (medido, abajo). |
-| Intel XeSS | No hecho | Licencia (ISSL) y 78 MB de DLL; en esta PC FSR 4 es mejor. Opciones abajo. |
+| **Intel XeSS** (superresolución con IA) | Hecho, **apagado de entrada** (F7; Ajustes → «Ampliación (F7)»: Automático = FSR 4 en una RX 9000, si no XeSS) | Para quien no tiene una RX 9000 (Intel Arc, Radeon anteriores). La DLL firmada por Intel (~78 MB, ISSL) se baja de su GitHub la primera vez que se enciende (+0 MB en el instalador). Calidad sin medir todavía. Detalle en «Intel XeSS». |
 | NVIDIA DLSS | No se puede | Su licencia prohíbe someterlo a una licencia abierta (AGPL). Para NVIDIA ya está RTX Video (F7/F8). |
-| **AMD FSR Frame Generation 4** (generación de cuadros con IA) | Hecho, **apagado de entrada** (Ajustes → Extras → Visor de capturadora, o Enter en el botón de la fluidez del menú rápido) | Otro motor de la fluidez (F6): la intermedia la hace FSR FG 4 en vez de AMF FRC. El driver solo trae FG 1.1.2, así que las DLL firmadas del SDK (~30 MB) las baja del GitHub de AMD quien la enciende (+0 MB en el instalador). Detalle abajo. |
+| **AMD FSR Frame Generation 4** (generación de cuadros con IA) | Hecho, **apagado de entrada** (F6 en una RX 9000, Ajustes → Extras → Visor de capturadora, o Enter en el botón de la fluidez del menú rápido) | Otro motor de la fluidez (F6): la intermedia la hace FSR FG 4 en vez de AMF FRC. El driver solo trae FG 1.1.2, así que las DLL firmadas del SDK (~30 MB) se bajan solas del GitHub de AMD al abrir el visor con una RX 9000 (+0 MB en el instalador). Detalle abajo. |
 | **AMD AFMF** (generación de cuadros del driver) | Hecho, **sin tocar de entrada** (fila «AFMF del driver» del menú rápido, con una AMD) | Ajuste de toda la tarjeta por ADLX (`amdadlx64.dll` del driver): el visor lo enciende solo mientras está abierto y al cerrarse lo deja como estaba (ver `crates/chiaki-captura/src/afmf.rs`). Sin probar en pantalla. |
 
 Decisiones tomadas sin consultar (Josue pidió no esperar): todo apagado de entrada, nada de
 Remote Play tocado, nada redistribuido, y FSR 3.1 fuera del visor por las medidas. En la
 generación de cuadros, además: motor de la fluidez en vez de un presentador D3D12 propio, la
-opción del menú dentro del botón de la fluidez (Enter rota el motor; no hace falta otro botón) y las DLL de AMD bajadas a
-pedido. Todas se revierten con un cambio chico (ver «Decisiones»).
+opción del menú dentro del botón de la fluidez (Enter rota el motor; no hace falta otro botón).
+Después Josue pidió que F6 use la IA, que las DLL de AMD se instalen solas y sumar XeSS (ver
+«Decisiones»). Todas se revierten con un cambio chico.
 
 ## Cómo funciona
 
@@ -66,7 +67,8 @@ fotograma YUV (D3D11) ──pasada 1:1──▶ RGB en textura compartida (D3D12
 | Cabeceras de generación de cuadros (`ffx_framegeneration.h`, `dx12/ffx_api_framegeneration_dx12.h`) | El mismo repo | v2.4.0 (mismo commit). SHA-256: `ffx_framegeneration.h` bc78a18a…6557ca1, `ffx_api_framegeneration_dx12.h` 8ddb1cb7…7ef0ed | MIT | No: solo las estructuras y constantes, reescritas en Rust (`ffx.rs`, con prueba de tamaños y desplazamientos). |
 | DLL firmadas del SDK para FSR FG 4.0.2: `amd_fidelityfx_loader_dx12.dll` y `amd_fidelityfx_framegeneration_dx12.dll` | El mismo repo, `Kits/FidelityFX/signedbin/` | v2.4.0 (mismo commit). Loader: 39 184 bytes, SHA-256 `e2191d3c0828be45eb8affd4e3ec0378f2293adc345b772a7170edcf3b021ecb`. Framegeneration: 29 679 376 bytes, SHA-256 `e6843252f58b0341a0d80f6a20bc0d840643ee95bc48c22cac08745344577bb6` | Binaria de AMD: copiar y repartir **solo en binario**, sin ingeniería inversa, con su aviso | **No**: el visor las baja de `raw.githubusercontent.com` en ese commit, solo si se enciende la fluidez con IA, y comprueba tamaño y SHA-256 antes de cada carga (`chiaki-escalado/src/sdk.rs`; carpeta `amd-fsr-fg` en los datos de Axolot). La superresolución sigue saliendo del driver. |
 | Runtime de D3D12 (Agility SDK) | El de Windows | `D3D12Core.dll` 10.0.26100.9818 (SDK 616), modelo de shader 6.8 | De Windows | **No** hace falta repartir `D3D12Core.dll`: FSR FG pide modelo de shader 6.6 y Windows 11, y se comprueba al cargarlo. |
-| Intel XeSS SDK | github.com/intel/xess | tag `v3.0.2` (objeto `5ec517a49a1ba8c4ad640361e4eb5227bf0742a5`); `xess.h` SHA-256 98dc435f…6e3319 | Intel Simplified Software License (cabeceras y DLL) | No (no implementado). |
+| Cabeceras de Intel XeSS (`xess.h`, `xess_d3d12.h`) | github.com/intel/xess | tag `v3.0.2` (objeto `5ec517a49a1ba8c4ad640361e4eb5227bf0742a5`, commit `8fe81bdbbaf00b3c1b733fd0d830c333dc84e6f0`); `xess.h` SHA-256 98dc435f…6e3319 | Intel Simplified Software License | No: solo las estructuras, enumeraciones y firmas que hacen falta, reescritas en Rust (`chiaki-escalado/src/xess.rs`, con prueba de tamaños). |
+| `libxess.dll` (Intel XeSS-SR) | El mismo repo, `bin/libxess.dll` | Mismo commit (la misma DLL que en `main`). 77 795 704 bytes, SHA-256 `251659dd84a3e84de67c886a4186e01f3eca49b00641906fe38bb6b807e5d5b7`, versión de archivo 2.0.2.68, firmada (Intel Corporation). Con su `LICENSE.txt` (4 194 bytes, SHA-256 `784be42c39a4a4d03cf85d88e15e59d75828fca773ce45b8dbfffbd7eaf208df`) | Intel Simplified Software License: usar y repartir sin modificar, con su aviso; sin ingeniería inversa | **No**: el visor la baja de `raw.githubusercontent.com` en ese commit la primera vez que amplía con XeSS, junto a la licencia (`LICENSE-xess.txt`), y comprueba tamaño y SHA-256 antes de cada carga (`sdk::XESS`; carpeta `intel-xess` en los datos de Axolot). |
 | NVIDIA DLSS SDK | github.com/NVIDIA/DLSS | — | NVIDIA RTX SDKs License: la cláusula 4.e prohíbe someterlo a licencias de código abierto | No (incompatible con AGPL). |
 
 No se usó código de Veyra-NRVideo (GPL-3.0, C++, con partes que parchean el driver) ni nada de
@@ -278,6 +280,31 @@ lento que FSR FG 4 + flujo propio (3,0 ms). En fp16 no se pudo convertir sin reh
 Runtime y DirectML, y el modelo de FluidFrames solo da t = 0,5 (2X; 3X necesita uno con tiempo
 de entrada). Queda anotado para un visor «sin prisa» (grabaciones), no para el tiempo real.
 
+## Intel XeSS
+
+Otro motor de F7 (`chiaki_escalado::xess`, Ajustes → «Ampliación (F7)»): recibe lo mismo que FSR
+(el RGB, los vectores del flujo óptico propio en píxeles de entrada y la profundidad en cero) y
+escribe la misma salida, así que el resto del camino no cambia. Funciona en cualquier GPU con
+Shader Model 6.4: en Intel Arc usa sus núcleos XMX; en AMD y NVIDIA, DP4a.
+
+- **Licencia**: `libxess.dll` es un binario cerrado de Intel con la «Intel Simplified Software
+  License» (permite usarlo y repartirlo sin modificar, con su aviso). Axolot no lo reparte: se baja
+  del GitHub oficial de Intel, de la etiqueta `v3.0.2` (commit `8fe81bd`, la misma DLL que en
+  `main`), con tamaño y SHA-256 fijos (`sdk::XESS`), junto a su `LICENSE.txt`
+  (`LICENSE-xess.txt`). La DLL está firmada por Intel Corporation (Authenticode válido, versión
+  de archivo 2.0.2.68).
+- **Cuándo se baja**: la primera vez que se enciende con XeSS (F7 en «Automático» sin una RX 9000,
+  o con «Intel XeSS» elegido), en otro hilo; mientras, el video sigue sin ampliar y el menú
+  muestra el avance. Unos 78 MB, a la carpeta de datos de Axolot (`intel-xess`, o
+  `AXOLOT_XESS_DIR`).
+- **Calidad de XeSS**: se elige la que acepta el tamaño de la capturadora para la salida pedida
+  (`xessGetOptimalInputResolution`), con la óptima más cercana (1080p → 1440p: «ultra quality
+  plus»). Banderas: color LDR y profundidad invertida (cero = lejos). Sin jitter.
+- **Falta medir**: calidad (PSNR contra el bilineal y FSR 4) y tiempos en la RX 9060 XT con
+  `AXOLOT_XESS_DIR=… cargo run --release -p chiaki-escalado --example medir_escalado -- --calidad`,
+  que también compara los dos signos de los vectores (`xess::SIGNO_VECTORES`). Como FSR 3.1, sin
+  jitter podría no superar al bilineal.
+
 ## DLSS
 
 No se implementa: la licencia del SDK (NVIDIA RTX SDKs License, cláusula 4.e) no permite
@@ -312,22 +339,25 @@ cambio chico):
 1. **FSR 3.1 para AMD sin RX 9000: sigue apagado.** Sin el jitter de cámara de un juego quedó por
    debajo del bilineal en las medidas: encenderlo empeoraría la imagen en esas tarjetas. (Si un
    día conviene: `Preferencia::Fsr4` → `Preferencia::Auto` en `chiaki-captura/src/escalado.rs`.)
-2. **XeSS: no.** Licencia ISSL y 78 MB de DLL; sin jitter tendría el mismo problema que FSR 3.1,
-   en una RX 9000 FSR 4 es mejor y la iGPU Intel no dibuja el visor.
-3. **Las DLL de FSR FG se siguen bajando a pedido** del GitHub de AMD (commit y SHA-256 fijos).
-   Meterlas en el instalador sumaría 30 MB para todos y pondría un binario cerrado de AMD dentro de
-   un paquete AGPL; no ofrecerla le quitaría la mejor opción a quien tiene una RX 9000.
-4. **F6 sigue siendo AMF FRC**, también en una RX 9000: funciona sin bajar nada (una tecla no
-   debería disparar una descarga), en las medidas deja más firme el HUD quieto del juego (97
-   contra 56 dB) y FSR FG todavía no se vio en pantalla con un juego. La IA se elige en Ajustes o
-   con Enter en el botón de la fluidez. Revisar después de probarla: si gana con juegos de verdad,
-   que F6 encienda la IA en una RX 9000 (`siguiente_modo`, `chiaki-captura/src/app.rs`).
-5. **Sin presentador D3D12 propio**: el despacho a mano deja la intermedia en una textura nuestra,
-   mantiene el menú y los avisos fuera de la interpolación y funciona igual en ventana y en
-   pantalla completa. Solo se haría si en pantalla se ve mal.
+2. **XeSS: sí, como otro motor de F7** (cambiado el mismo día a pedido de Josue; ver «Intel
+   XeSS» abajo). Ajustes → Extras → Visor de capturadora → «Ampliación (F7)»: Automático (FSR 4
+   en una RX 9000, si no XeSS), AMD FSR 4 o Intel XeSS. La DLL no se reparte: se baja la primera
+   vez que se enciende.
+3. **Las DLL de FSR FG se instalan solas con una RX 9000** (cambiado a pedido de Josue): al abrir
+   el visor, un hilo mira si el driver da FSR 4 y, si faltan, las baja del GitHub de AMD (commit y
+   SHA-256 fijos). Con otra GPU no se baja nada. Siguen sin ir en el instalador (30 MB para todos
+   y un binario cerrado de AMD dentro de un paquete AGPL).
+4. **F6 enciende la IA en una RX 9000** (cambiado a pedido de Josue) cuando las DLL ya están; si
+   no (sin conexión, otra GPU), F6 sigue con AMF FRC. Enter en el botón de la fluidez sigue
+   rotando Apagada → FRC → IA (`siguiente_modo`, `chiaki-captura/src/app.rs`).
+5. **Los cuadros generados ya se muestran**: el visor los presenta con su D3D11, al ritmo de la
+   fluidez. Lo que no se hizo es el presentador D3D12 de AMD (su swapchain, que presenta las
+   intermedias en un hilo propio): el despacho a mano mantiene el menú y los avisos fuera de la
+   interpolación y funciona igual en ventana y en pantalla completa. Solo se haría si en pantalla
+   el ritmo se ve mal.
 6. **El botón**: Enter rota Apagada → FRC → IA, sin botón propio (con una AMD el menú ya llena la
    altura de 1080p).
 7. **RIFE: no**, por ahora (medido arriba: 84 ms por intermedia a 1080p contra 3,0 ms de FSR FG 4).
 
-Lo único que queda para Josue es mirarlo en pantalla: F7 (FSR 4) contra apagado, y «Fluidez con
-IA» contra F6 con un juego, sobre todo el HUD y los paneos rápidos.
+Lo único que queda para Josue es mirarlo en pantalla: F7 (FSR 4 y XeSS) contra apagado, y F6 (ahora
+con IA) contra AMD FRC con un juego, sobre todo el HUD y los paneos rápidos.
