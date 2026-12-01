@@ -1,0 +1,17 @@
+# Axolot — Polski (pl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Duży ekran w VR"
+activar = "Duży ekran w VR"
+activar_desc = "Gdy gra się zacznie, obraz pojawi się też w goglach na wirtualnym ekranie (tylko SDR). Grasz kontrolerem konsoli; menu Axolot zostaje na monitorze."
+listo = "Środowisko gogli: {nombre} (OpenXR)"
+sin_runtime = "Nie znaleziono środowiska OpenXR. Zainstaluj SteamVR (lub aplikację swoich gogli) i ustaw je jako środowisko OpenXR."
+roto = "Wybranego środowiska OpenXR nie da się użyć. Ustaw je ponownie w SteamVR lub w aplikacji gogli."
+ancho = "Szerokość ekranu"
+ancho_desc = "Około {pulgadas} cali przy 16:9."
+distancia = "Odległość ekranu"
+esperando = "Czekam na gogle (włącz je i załóż)."
+mostrando = "Obraz jest wyświetlany w goglach."
+error = "Nie udało się otworzyć gogli. Szczegóły są w logu."
+no_se_pudo = "Nie udało się otworzyć gogli"
+no_se_pudo_desc = "Gra toczy się dalej na monitorze. Sprawdź „Duży ekran w VR” w Ustawieniach."

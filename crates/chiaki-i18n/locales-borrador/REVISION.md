@@ -48,6 +48,10 @@ términos de cada glosario. Conviene mirarlas primero:
 
 - `settings.system.steam_offer_title`, `steam_offer_desc`, `steam_offer_no`, `steam_offer_yes`
   (los 23 primeros): la pregunta de agregar Axolot a Steam después de configurar.
+- En los 10 de abajo: `tactil.toml`, `vr.toml`, `capture.fsr` y `capture.menu.fsr`, las
+  claves nuevas de `extensiones` (`cap_menu`, `cap_hud`, `m_repetido`, `m_demasiados`,
+  `m_necesita_mundo`) y de `stream.menu` (`group_extensions`, `group_extension`, `ext_*`):
+  pantalla táctil, pantalla grande en VR, AMD FSR 4 y extensiones en el menú del stream.
 - `red.toml` entero (los 33): «Jugar fuera de casa», la prueba de red (NAT, UPnP, CGNAT) y sus
   consejos. Depende de `locales/en/red.toml`, que llega con la rama de integración; hasta mezclarla,
   la prueba `claves_y_marcadores_coinciden` falla por claves de más.

@@ -1,0 +1,17 @@
+# Axolot — Magyar (hu). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Nagy képernyő VR-ben"
+activar = "Nagy képernyő VR-ben"
+activar_desc = "Amikor a játék elindul, a kép a headsetben is megjelenik egy virtuális képernyőn (csak SDR). A konzol kontrollerével játszik; az Axolot menüje a monitoron marad."
+listo = "A headset futtatókörnyezete: {nombre} (OpenXR)"
+sin_runtime = "Nem található OpenXR-futtatókörnyezet. Telepítse a SteamVR-t (vagy a headsete alkalmazását), és állítsa be OpenXR-futtatókörnyezetként."
+roto = "A kiválasztott OpenXR-futtatókörnyezet nem használható. Állítsa be újra a SteamVR-ben vagy a headset alkalmazásában."
+ancho = "Képernyő szélessége"
+ancho_desc = "Körülbelül ennyi hüvelyk 16:9-ben: {pulgadas}."
+distancia = "Képernyő távolsága"
+esperando = "Várakozás a headsetre (kapcsolja be, és vegye fel)."
+mostrando = "A kép a headsetben látszik."
+error = "Nem sikerült megnyitni a headsetet. A részletek a naplóban vannak."
+no_se_pudo = "Nem sikerült megnyitni a headsetet"
+no_se_pudo_desc = "A játék a monitoron folytatódik. Ellenőrizze a „Nagy képernyő VR-ben” beállítást a Beállításokban."
