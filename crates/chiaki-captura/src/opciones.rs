@@ -80,6 +80,8 @@ pub struct Opciones {
     pub hdr: crate::hdr::Pedido,
     /// Fluidez con IA (AMD FSR Frame Generation 4) en vez de AMF FRC.
     pub fsr_fg: bool,
+    /// Extra: quién amplía con F7 (sin NVIDIA).
+    pub escalado: crate::escalado::Motor,
 }
 
 impl Default for Opciones {
@@ -98,6 +100,7 @@ impl Default for Opciones {
             raton: chiaki_input::raton::Ajustes::default(),
             hdr: crate::hdr::Pedido::Auto,
             fsr_fg: false,
+            escalado: crate::escalado::Motor::Auto,
         }
     }
 }
@@ -137,6 +140,7 @@ impl Opciones {
             ),
             hdr: crate::hdr::Pedido::de_clave(&s.plus_captura_hdr()),
             fsr_fg: s.plus_visor_fsr_fg(),
+            escalado: crate::escalado::Motor::de_clave(&s.plus_visor_escalado()),
         }
     }
 

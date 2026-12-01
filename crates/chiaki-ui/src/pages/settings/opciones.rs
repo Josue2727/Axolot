@@ -45,6 +45,7 @@ struct Valores {
     #[cfg_attr(not(windows), allow(dead_code))]
     captura_hdr: String,
     fsr_fg: bool,
+    escalado: String,
     formato: String,
     bateria: bool,
     vibracion: bool,
@@ -81,6 +82,7 @@ fn valores(shell: &AppShell) -> Valores {
         vsync: s.plus_visor_vsync(),
         captura_hdr: s.plus_captura_hdr(),
         fsr_fg: s.plus_visor_fsr_fg(),
+        escalado: s.plus_visor_escalado(),
         formato: s.plus_captura_formato(),
         bateria: s.plus_bateria(),
         vibracion: s.plus_vibracion_otros(),
@@ -378,6 +380,24 @@ pub(super) fn visor(shell: &AppShell) -> Section {
                 .collect(),
             Pedido::de_clave(&v.captura_hdr).clave(),
             |valor, s| s.set_plus_captura_hdr(valor.to_owned()),
+        ));
+    }
+    // Extra: quién amplía con F7 en el visor: AMD FSR 4 o Intel XeSS (solo Windows).
+    #[cfg(windows)]
+    {
+        use chiaki_captura::escalado::Motor;
+        sec.push(select_row(
+            "plus-visor-escalado",
+            t!("settings.extras.viewer_upscaler"),
+            Some(t!("settings.extras.viewer_upscaler_desc")),
+            "visor capturadora capture viewer ampliar escalar upscale upscaling superresolucion superresolución super resolution fsr 4 amd xess intel arc f7",
+            true,
+            Motor::TODOS
+                .iter()
+                .map(|m| SelectOption::new(m.clave(), m.nombre()))
+                .collect(),
+            Motor::de_clave(&v.escalado).clave(),
+            |valor, s| s.set_plus_visor_escalado(valor.to_owned()),
         ));
     }
     // Fluidez con IA: AMD FSR Frame Generation 4 (solo el visor de Windows la tiene).

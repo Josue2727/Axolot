@@ -13,13 +13,14 @@ use windows::Win32::Graphics::Dxgi::Common::{
 use crate::ffx::Biblioteca;
 use crate::flujo::Flujo;
 use crate::fsr::{Entradas, Fsr, Preferencia};
+use crate::xess::{self, Xess};
 use crate::marcas::{Marcas11, Marcas12};
 use crate::puente::{Compartida, Puente, transicion};
 
 /// Recursos que dependen del tamaño de entrada y de salida.
 struct Recursos {
     flujo: Flujo,
-    fsr: Fsr,
+    motor: Motor,
     color: Compartida,
     color_rtv: ID3D11RenderTargetView,
     color_srv: ID3D11ShaderResourceView,
@@ -30,12 +31,62 @@ struct Recursos {
     salida_srv: ID3D11ShaderResourceView,
 }
 
+/// Extra: quién escala en D3D12.
+enum Motor {
+    Fsr(Fsr),
+    Xess(Xess),
+}
+
+impl Motor {
+    fn tamanos(&self) -> ((u32, u32), (u32, u32)) {
+        match self {
+            Motor::Fsr(f) => (f.entrada, f.salida),
+            Motor::Xess(x) => (x.entrada, x.salida),
+        }
+    }
+
+    fn version(&self) -> &str {
+        match self {
+            Motor::Fsr(f) => &f.version,
+            Motor::Xess(x) => &x.version,
+        }
+    }
+
+    fn memoria(&self) -> Option<u64> {
+        match self {
+            Motor::Fsr(f) => f.memoria,
+            Motor::Xess(x) => x.memoria,
+        }
+    }
+
+    fn grabar(
+        &mut self,
+        lista: &ID3D12GraphicsCommandList,
+        e: &Entradas,
+        reiniciar: bool,
+        delta_ms: f32,
+    ) -> Result<(), String> {
+        match self {
+            Motor::Fsr(f) => f.grabar(lista, e, reiniciar, delta_ms),
+            Motor::Xess(x) => x.grabar(lista, e, reiniciar),
+        }
+    }
+}
+
+/// Extra: de dónde sale el motor: FSR del driver AMD (con la versión preferida) o XeSS.
+#[derive(Clone, Copy)]
+enum Fuente {
+    Fsr(&'static Biblioteca, Preferencia),
+    /// Con el signo de los vectores.
+    Xess(&'static xess::Biblioteca, f32),
+}
+
 /// Tiempos de GPU del último cuadro (solo con [`Escalador::medir`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Tiempos {
     /// Flujo óptico en D3D11 (ms).
     pub flujo: f64,
-    /// FSR en D3D12 (ms).
+    /// FSR (o XeSS) en D3D12 (ms).
     pub fsr: f64,
 }
 
@@ -45,8 +96,7 @@ pub struct Escalador {
     /// Primero los recursos: se sueltan antes que el puente (que espera a la GPU al soltarse).
     rec: Option<Recursos>,
     puente: Puente,
-    lib: &'static Biblioteca,
-    preferencia: Preferencia,
+    fuente: Fuente,
     marcas: Option<(Marcas11, Marcas12)>,
 }
 
@@ -59,18 +109,53 @@ impl Escalador {
         Ok(Escalador {
             rec: None,
             puente,
-            lib,
-            preferencia,
+            fuente: Fuente::Fsr(lib, preferencia),
             marcas: None,
         })
+    }
+
+    /// Extra: con Intel XeSS Super Resolution en vez de FSR (cualquier GPU con D3D12 y Shader
+    /// Model 6.4), con la `libxess.dll` ya bajada y comprobada.
+    pub fn nuevo_xess(
+        disp11: &ID3D11Device,
+        lib: &'static xess::Biblioteca,
+    ) -> Result<Escalador, String> {
+        Escalador::nuevo_xess_con_signo(disp11, lib, xess::SIGNO_VECTORES)
+    }
+
+    /// Como [`Escalador::nuevo_xess`], con el signo de los vectores a mano (para medirlo).
+    pub fn nuevo_xess_con_signo(
+        disp11: &ID3D11Device,
+        lib: &'static xess::Biblioteca,
+        signo: f32,
+    ) -> Result<Escalador, String> {
+        let puente = Puente::nuevo(disp11).map_err(|e| format!("D3D12: {e}"))?;
+        Ok(Escalador {
+            rec: None,
+            puente,
+            fuente: Fuente::Xess(lib, signo),
+            marcas: None,
+        })
+    }
+
+    /// Extra: ¿escala con XeSS?
+    pub fn es_xess(&self) -> bool {
+        matches!(self.fuente, Fuente::Xess(..))
     }
 
     /// ¿El driver da alguna versión de FSR de las que pide la preferencia? (Sin GPU AMD RDNA 4
     /// no hay FSR 4.)
     pub fn hay_version(&self) -> bool {
-        // SAFETY: dispositivo D3D12 vivo del puente.
-        let v = unsafe { self.lib.versiones(windows::core::Interface::as_raw(&self.puente.disp12)) };
-        !crate::fsr::orden(&v, self.preferencia).is_empty()
+        match self.fuente {
+            Fuente::Fsr(lib, preferencia) => {
+                // SAFETY: dispositivo D3D12 vivo del puente.
+                let v =
+                    unsafe { lib.versiones(windows::core::Interface::as_raw(&self.puente.disp12)) };
+                !crate::fsr::orden(&v, preferencia).is_empty()
+            }
+            // XeSS dice si puede al crear el contexto (en `preparar`).
+            Fuente::Xess(..) => true,
+        }
     }
 
     /// Prepara (o rehace) todo para `entrada` → `salida` píxeles. No hace nada si ya está así.
@@ -78,7 +163,7 @@ impl Escalador {
         if self
             .rec
             .as_ref()
-            .is_some_and(|r| r.fsr.entrada == entrada && r.fsr.salida == salida)
+            .is_some_and(|r| r.motor.tamanos() == (entrada, salida))
         {
             return Ok(());
         }
@@ -155,10 +240,17 @@ impl Escalador {
             )
         };
         let flujo = Flujo::nuevo(d, entrada.0, entrada.1).map_err(e("optical flow"))?;
-        let fsr = Fsr::nuevo(self.lib, &p.disp12, entrada, salida, self.preferencia)?;
+        let motor = match self.fuente {
+            Fuente::Fsr(lib, preferencia) => {
+                Motor::Fsr(Fsr::nuevo(lib, &p.disp12, entrada, salida, preferencia)?)
+            }
+            Fuente::Xess(lib, signo) => {
+                Motor::Xess(Xess::nuevo_con_signo(lib, &p.disp12, entrada, salida, signo)?)
+            }
+        };
         Ok(Recursos {
             flujo,
-            fsr,
+            motor,
             color,
             color_rtv,
             color_srv,
@@ -200,9 +292,9 @@ impl Escalador {
         &self.puente.ctx11
     }
 
-    /// Versión de FSR en uso.
+    /// Versión de FSR (o de XeSS) en uso.
     pub fn version(&self) -> Option<&str> {
-        self.rec.as_ref().map(|r| r.fsr.version.as_str())
+        self.rec.as_ref().map(|r| r.motor.version())
     }
 
     /// Memoria de la GPU (bytes): la que dice FSR, el flujo y las texturas compartidas.
@@ -210,7 +302,7 @@ impl Escalador {
         let r = self.rec.as_ref()?;
         let tex = |c: &Compartida, b: u64| u64::from(c.ancho) * u64::from(c.alto) * b;
         let compartidas = tex(&r.color, 4) + tex(&r.vectores, 4) + tex(&r.profundidad, 4) + tex(&r.salida, 4);
-        Some((r.fsr.memoria.unwrap_or(0), r.flujo.memoria(), compartidas))
+        Some((r.motor.memoria().unwrap_or(0), r.flujo.memoria(), compartidas))
     }
 
     /// Escala lo que el visor dibujó en [`Escalador::rtv_entrada`]: flujo óptico respecto del
@@ -273,7 +365,7 @@ impl Escalador {
         if let Some(m) = marcas12 {
             m.empezar(lista);
         }
-        let grabado = r.fsr.grabar(
+        let grabado = r.motor.grabar(
             lista,
             &Entradas {
                 color: &r.color.d3d12,

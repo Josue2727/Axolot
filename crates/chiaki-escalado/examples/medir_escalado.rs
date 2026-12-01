@@ -3,7 +3,8 @@
 //! Mide FSR con flujo óptico **sin ventana** (no abre nada en pantalla): pasa un video sintético
 //! por el camino del visor y toma el tiempo de GPU de cada cuadro con marcas de tiempo (D3D11
 //! para el flujo, D3D12 para FSR), la memoria y, con `--calidad`, el PSNR contra una referencia
-//! renderizada a la resolución de salida.
+//! renderizada a la resolución de salida. Extra: con `AXOLOT_XESS_DIR` (la carpeta con la
+//! `libxess.dll` bajada por `sdk::XESS`), también Intel XeSS, con los dos signos de los vectores.
 //!
 //! `cargo run --release -p chiaki-escalado --example medir_escalado [-- --calidad]`
 
@@ -22,7 +23,7 @@ mod medir {
     use std::time::Instant;
 
     use chiaki_escalado::corte::{Detector, Huella};
-    use chiaki_escalado::{Escalador, Preferencia, prueba};
+    use chiaki_escalado::{Escalador, Preferencia, prueba, sdk, xess};
     use windows::Win32::Graphics::Dxgi::{
         DXGI_MEMORY_SEGMENT_GROUP_LOCAL, DXGI_QUERY_VIDEO_MEMORY_INFO, IDXGIAdapter3, IDXGIDevice,
     };
@@ -73,6 +74,45 @@ mod medir {
         b as f64 / (1024.0 * 1024.0)
     }
 
+    /// Qué escala: FSR con una preferencia, o XeSS con un signo de los vectores.
+    #[derive(Clone, Copy)]
+    enum Cual {
+        Fsr(Preferencia),
+        Xess(&'static xess::Biblioteca, f32),
+    }
+
+    impl Cual {
+        fn nombre(&self) -> String {
+            match self {
+                Cual::Fsr(p) => format!("{p:?}"),
+                Cual::Xess(_, s) => format!("XeSS (vectores {s:+})"),
+            }
+        }
+
+        fn escalador(&self, d11: &windows::Win32::Graphics::Direct3D11::ID3D11Device) -> Result<Escalador, String> {
+            match *self {
+                Cual::Fsr(p) => Escalador::nuevo(d11, p),
+                Cual::Xess(lib, s) => Escalador::nuevo_xess_con_signo(d11, lib, s),
+            }
+        }
+    }
+
+    /// FSR 4 y 3.1 y, con `AXOLOT_XESS_DIR`, XeSS con los dos signos.
+    fn motores() -> Vec<Cual> {
+        let mut v = vec![Cual::Fsr(Preferencia::Auto), Cual::Fsr(Preferencia::Fsr3)];
+        if let Some(dir) = std::env::var_os("AXOLOT_XESS_DIR") {
+            match sdk::XESS
+                .verificar(std::path::Path::new(&dir))
+                .map_err(|f| format!("{f:?}"))
+                .and_then(|r| xess::Biblioteca::de_ruta(&r))
+            {
+                Ok(lib) => v.extend([Cual::Xess(lib, 1.0), Cual::Xess(lib, -1.0)]),
+                Err(e) => eprintln!("XeSS: {e}"),
+            }
+        }
+        v
+    }
+
     /// Un video sintético: tamaño, cuadros RGBA y cuáles son cortes.
     type Video = ((u32, u32), Vec<Vec<u8>>, Vec<bool>);
 
@@ -92,12 +132,12 @@ mod medir {
     fn medir(
         entrada: (u32, u32),
         salida: (u32, u32),
-        pref: Preferencia,
+        cual: Cual,
         cuadros: &[Vec<u8>],
         cortes: &[bool],
     ) -> Result<Fila, String> {
         let d11 = prueba::d3d11().map_err(|e| e.to_string())?;
-        let mut e = Escalador::nuevo(&d11, pref)?;
+        let mut e = cual.escalador(&d11)?;
         let antes = memoria_local(&e);
         let t = Instant::now();
         e.preparar(entrada, salida)?;
@@ -189,8 +229,13 @@ mod medir {
 Calidad 1080p → 4K (PSNR de luma en dB, últimos {ultimos} de {n} cuadros, sin bordes ni HUD):
 "
         );
-        println!("| Escena | Bilineal (visor sin FSR) | FSR 4 + flujo | FSR 3.1 + flujo |
-|---|---|---|---|");
+        let motores = motores();
+        println!(
+            "| Escena | Bilineal (visor sin FSR) |{}
+|---|---|{}",
+            motores.iter().map(|c| format!(" {} + flujo |", c.nombre())).collect::<String>(),
+            "---|".repeat(motores.len())
+        );
         for (nombre, paneo) in [("Quieta", (0.0f32, 0.0f32)), ("Paneo (3,5; −1,25) px/cuadro", PANEO)] {
             let entradas: Vec<Vec<u8>> = (0..n)
                 .map(|i| prueba::patron(ew, eh, paneo.0 * i as f32, paneo.1 * i as f32, 2))
@@ -207,9 +252,9 @@ Calidad 1080p → 4K (PSNR de luma en dB, últimos {ultimos} de {n} cuadros, sin
                 .sum::<f64>()
                 / ultimos as f64;
             let mut fila = format!("| {nombre} | {bil:.2} |");
-            for pref in [Preferencia::Auto, Preferencia::Fsr3] {
+            for cual in &motores {
                 let d11 = prueba::d3d11().map_err(|e| e.to_string())?;
-                let mut e = Escalador::nuevo(&d11, pref)?;
+                let mut e = cual.escalador(&d11)?;
                 e.preparar((ew, eh), (sw, sh))?;
                 let mut suma = 0.0;
                 for (i, f) in entradas.iter().enumerate() {
@@ -277,10 +322,10 @@ Calidad 1080p → 4K (PSNR de luma en dB, últimos {ultimos} de {n} cuadros, sin
                 ultimo = Some((entrada, cuadros, cortes));
             }
             let (_, cuadros, cortes) = ultimo.as_ref().unwrap();
-            for pref in [Preferencia::Auto, Preferencia::Fsr3] {
-                match medir(entrada, salida, pref, cuadros, cortes) {
+            for cual in motores() {
+                match medir(entrada, salida, cual, cuadros, cortes) {
                     Ok(f) => filas.push(f),
-                    Err(e) => eprintln!("{entrada:?} → {salida:?} {pref:?}: {e}"),
+                    Err(e) => eprintln!("{entrada:?} → {salida:?} {}: {e}", cual.nombre()),
                 }
             }
         }

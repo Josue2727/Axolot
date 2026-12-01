@@ -235,6 +235,10 @@ un hub ni a los puertos del frente.
   RX 9000 baja sola unos 30 MB de DLL firmadas por AMD de su GitHub oficial. Suma unos 13 ms de
   retraso a 60 fps. Detalles y
   medidas en [docs/ESCALADO.md](docs/ESCALADO.md).
+- **F7** amplía la imagen de la capturadora al tamaño de la ventana con IA: AMD FSR 4 en una RX
+  9000 y, en otras tarjetas (Intel Arc, Radeon anteriores), **Intel XeSS**. Se elige en **Ajustes →
+  Extras → Visor de capturadora → Ampliación (F7)**. XeSS no viene con Axolot: la primera vez baja
+  unos 78 MB firmados por Intel de su GitHub oficial.
 - ¿Tu capturadora da HDR? En **Ajustes → Capturadora → HDR de la capturadora** (o en «Más
   ajustes» del menú rápido del visor) elige **HDR de 10 bits** para pedirle P010/Y210, o fuerza
   **HDR10 (PQ)** o **HLG** si deja pasar HDR sin avisar. Con el monitor en HDR se ve en HDR; si

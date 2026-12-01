@@ -1467,6 +1467,9 @@ impl Settings {
     acc_bool!(plus_visor_vsync, set_plus_visor_vsync, "plus/visor_vsync", true);
     // Extra: fluidez con IA (AMD FSR Frame Generation 4) en el visor de capturadora.
     acc_bool!(plus_visor_fsr_fg, set_plus_visor_fsr_fg, "plus/visor_fsr_fg", false);
+    // Extra: quién amplía con F7 en el visor (sin NVIDIA): "auto" (o vacío: FSR 4 en una RX 9000,
+    // si no Intel XeSS), "fsr4" o "xess". Ver `chiaki_captura::escalado::Motor`.
+    acc_string!(plus_visor_escalado, set_plus_visor_escalado, "plus/visor_escalado");
     // Formato de F12: "" o "png" = PNG, "jpg" = JPG.
     acc_string!(plus_captura_formato, set_plus_captura_formato, "plus/captura_formato");
     // Extra: HDR de la capturadora: "auto" (o vacío), "10" (pedir 10 bits), "pq" o "hlg"
