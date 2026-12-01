@@ -74,10 +74,18 @@ pub fn buscar_consolas(ps5: bool, espera: Duration, primera: bool) -> Vec<Discov
     let Ok(s) = UdpSocket::bind("0.0.0.0:0") else {
         return halladas;
     };
-    if s.set_broadcast(true).is_err()
-        || s.send_to(paquete.as_bytes(), ("255.255.255.255", puerto))
-            .is_err()
-    {
+    if s.set_broadcast(true).is_err() {
+        return halladas;
+    }
+    // Extra: además de 255.255.255.255, a la difusión de cada red real (como la pantalla de
+    // inicio): con otro adaptador de la misma prioridad (VirtualBox, VPN) Windows manda la
+    // difusión general por ese y la consola no la oye.
+    let destinos = std::iter::once(IpAddr::V4(std::net::Ipv4Addr::BROADCAST))
+        .chain(crate::red::difusiones_lan().into_iter().map(|a| a.ip()));
+    let enviados = destinos
+        .filter(|&ip| s.send_to(paquete.as_bytes(), SocketAddr::new(ip, puerto)).is_ok())
+        .count();
+    if enviados == 0 {
         return halladas;
     }
     let hasta = Instant::now() + espera;

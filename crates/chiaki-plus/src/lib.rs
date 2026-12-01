@@ -39,6 +39,7 @@ pub mod presencia;
 pub mod proceso;
 pub mod reacciones;
 pub mod recorte;
+pub mod red;
 pub mod rendimiento;
 pub mod resumen;
 pub mod retencion;
