@@ -54,7 +54,7 @@ extended-description = "Remote Play for PS5 and PS4, written in Rust."
 section = "games"
 priority = "optional"
 depends = "$auto, libwayland-client0, libvulkan1, libopus0, libva2, libva-drm2, libavcodec61, libavutil59, libswscale8"
-recommends = "libsdl3-0, mesa-vulkan-drivers, fonts-noto-cjk, xdg-desktop-portal"
+recommends = "libsdl3-0, mesa-vulkan-drivers, fonts-noto-core, fonts-noto-cjk, xdg-desktop-portal"
 suggests = "obs-studio, v4l2loopback-dkms"
 assets = [
     ["target/release/axolot", "usr/bin/", "755"],

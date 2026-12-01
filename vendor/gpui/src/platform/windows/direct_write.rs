@@ -1994,6 +1994,184 @@ mod tests {
         );
     }
 
+    /// Axolot patch: every translated text, with the fonts Axolot ships (Inter and Rubik, cut
+    /// down to Latin letters), comes out without empty boxes (glyph 0, `.notdef`): Greek,
+    /// Cyrillic, Hebrew, Arabic, Indic, Ethiopic, Thai and CJK come from the Windows fallbacks.
+    /// Reads the `.toml` files of `crates/chiaki-i18n` next to `vendor/gpui`; without them it
+    /// does nothing.
+    #[test]
+    fn test_translations_without_empty_boxes() {
+        use crate::{FontRun, PlatformTextSystem, font, px};
+        use std::{borrow::Cow, path::Path};
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates");
+        let fuentes = raiz.join("chiaki-ui/assets/fonts");
+        let textos = raiz.join("chiaki-i18n");
+        if !fuentes.is_dir() || !textos.is_dir() {
+            return;
+        }
+        let devices = crate::platform::windows::DirectXDevices::new().unwrap();
+        let text_system = super::DirectWriteTextSystem::new(&devices).unwrap();
+        let mut datos = Vec::new();
+        for f in ["Inter-Regular.ttf", "Rubik-SemiBold.ttf"] {
+            let bytes: &'static [u8] = Vec::leak(std::fs::read(fuentes.join(f)).unwrap());
+            datos.push(Cow::Borrowed(bytes));
+        }
+        text_system.add_fonts(datos).unwrap();
+        let nombres = text_system.all_font_names();
+        for familia in ["Inter", "Rubik"] {
+            assert!(nombres.iter().any(|n| n == familia), "{familia} not loaded");
+        }
+        let ids = [
+            text_system.font_id(&font("Inter")).unwrap(),
+            text_system.font_id(&font("Rubik")).unwrap(),
+        ];
+        // The check works: a code point that no font has gives glyph 0.
+        let sin_letra = "a\u{0378}b";
+        let layout = text_system.layout_line(
+            sin_letra,
+            px(16.),
+            &[FontRun { len: sin_letra.len(), font_id: ids[0] }],
+        );
+        assert!(layout.runs.iter().flat_map(|r| &r.glyphs).any(|g| g.id.0 == 0));
+        // Invisible controls (bidi marks, joiners) may have no glyph of their own.
+        let invisible = |c: char| {
+            matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+                || c.is_control()
+        };
+        let mut lineas = 0;
+        let mut cajas = Vec::new();
+        for carpeta in ["locales", "locales-borrador"] {
+            for idioma in std::fs::read_dir(textos.join(carpeta)).unwrap() {
+                let idioma = idioma.unwrap().path();
+                if !idioma.is_dir() {
+                    continue;
+                }
+                for archivo in std::fs::read_dir(&idioma).unwrap() {
+                    let archivo = archivo.unwrap().path();
+                    if archivo.extension().is_none_or(|e| e != "toml") {
+                        continue;
+                    }
+                    let contenido = std::fs::read_to_string(&archivo).unwrap();
+                    for linea in contenido.lines() {
+                        // `clave = "texto"`: enough for these files (one string per line).
+                        let Some((_, valor)) = linea.split_once(" = \"") else {
+                            continue;
+                        };
+                        let valor = valor.trim_end().trim_end_matches('"');
+                        let valor = valor
+                            .replace("\n", "\n")
+                            .replace("\\\"", "\"")
+                            .replace("\\\\", "\\");
+                        for texto in valor.split('\n').filter(|t| !t.trim().is_empty()) {
+                            lineas += 1;
+                            for font_id in ids {
+                                let layout = text_system.layout_line(
+                                    texto,
+                                    px(16.),
+                                    &[FontRun { len: texto.len(), font_id }],
+                                );
+                                for g in layout.runs.iter().flat_map(|r| &r.glyphs) {
+                                    let c = texto[g.index..].chars().next().unwrap_or(' ');
+                                    if g.id.0 == 0 && !invisible(c) {
+                                        cajas.push(format!(
+                                            "{}: U+{:04X} in {texto:?}",
+                                            idioma.file_name().unwrap().to_string_lossy(),
+                                            c as u32
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(lineas > 10_000, "only {lineas} lines read");
+        cajas.dedup();
+        assert!(
+            cajas.is_empty(),
+            "{} empty boxes, first: {:#?}",
+            cajas.len(),
+            &cajas[..cajas.len().min(20)]
+        );
+    }
+
+    /// Axolot patch: the longest translated texts of languages with long words (de, hu, el),
+    /// wide letters (ta), right to left (ar, he) or no spaces (ja) wrap inside their box with the
+    /// real fonts (Inter and the Windows fallbacks): every line fits, unless it is one word
+    /// longer than the whole line. Reads `crates/chiaki-i18n` like the test above.
+    #[test]
+    fn test_long_translations_wrap_inside() {
+        use crate::{FontRun, LineFragment, LineWrapper, PlatformTextSystem, font, px};
+        use std::{borrow::Cow, path::Path, sync::Arc};
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates");
+        let inter = raiz.join("chiaki-ui/assets/fonts/Inter-Regular.ttf");
+        let textos = raiz.join("chiaki-i18n");
+        if !inter.is_file() || !textos.is_dir() {
+            return;
+        }
+        let devices = crate::platform::windows::DirectXDevices::new().unwrap();
+        let text_system = Arc::new(super::DirectWriteTextSystem::new(&devices).unwrap());
+        let bytes: &'static [u8] = Vec::leak(std::fs::read(inter).unwrap());
+        text_system.add_fonts(vec![Cow::Borrowed(bytes)]).unwrap();
+        let font_id = text_system.font_id(&font("Inter")).unwrap();
+        let ancho_de = |texto: &str| {
+            text_system
+                .layout_line(texto, px(16.), &[FontRun { len: texto.len(), font_id }])
+                .width
+        };
+        let mut malos = Vec::new();
+        for (codigo, carpeta) in [
+            ("de", "locales"),
+            ("ja", "locales"),
+            ("hu", "locales-borrador"),
+            ("el", "locales-borrador"),
+            ("ta", "locales-borrador"),
+            ("ar", "locales-borrador"),
+            ("he", "locales-borrador"),
+        ] {
+            let mut todos = Vec::new();
+            for archivo in std::fs::read_dir(textos.join(carpeta).join(codigo)).unwrap() {
+                let archivo = archivo.unwrap().path();
+                if archivo.extension().is_none_or(|e| e != "toml") {
+                    continue;
+                }
+                for linea in std::fs::read_to_string(&archivo).unwrap().lines() {
+                    if let Some((_, valor)) = linea.split_once(" = \"") {
+                        let valor = valor.trim_end().trim_end_matches('"').replace("\\\"", "\"");
+                        todos.extend(valor.split("\n").map(str::to_owned));
+                    }
+                }
+            }
+            assert!(todos.len() > 1000, "{codigo}: only {} texts", todos.len());
+            todos.sort_by_key(|t| std::cmp::Reverse(t.chars().count()));
+            let mut partidos = 0;
+            for texto in todos.iter().take(40) {
+                for ancho in [px(260.), px(420.)] {
+                    let mut wrapper = LineWrapper::new(font_id, px(16.), text_system.clone());
+                    let mut desde = 0;
+                    let cortes = wrapper
+                        .wrap_line(&[LineFragment::text(texto)], ancho)
+                        .map(|b| b.ix)
+                        .chain([texto.len()])
+                        .collect::<Vec<_>>();
+                    partidos += usize::from(cortes.len() > 1);
+                    for hasta in cortes {
+                        let linea = texto[desde..hasta].trim();
+                        desde = hasta;
+                        let real = ancho_de(linea);
+                        // One word longer than the line can only be cut: that's fine.
+                        if real > ancho + px(1.) && linea.contains(' ') {
+                            malos.push(format!("{codigo} at {ancho:?}: {real:?} for {linea:?}"));
+                        }
+                    }
+                }
+            }
+            assert!(partidos > 40, "{codigo}: only {partidos} texts wrapped");
+        }
+        assert!(malos.is_empty(), "{} lines overflow:\n{}", malos.len(), malos.join("\n"));
+    }
+
     #[test]
     fn test_cluster_map() {
         let cluster_map = [0];
