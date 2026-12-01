@@ -10,9 +10,11 @@
 use chiaki_i18n::t;
 use chiaki_plus::clips::Sonido;
 use chiaki_settings::settings::Settings;
-use gpui::{AsyncApp, Context, PathPromptOptions, WeakEntity};
+use gpui::{AsyncApp, ClipboardItem, Context, FocusHandle, PathPromptOptions, WeakEntity};
 
-use super::{action_row, info_row, select_row, slider_row, toggle_row_with, Section};
+use super::{
+    action_row, info_row, select_row, slider_row, text_row, toggle_row_with, Section,
+};
 use crate::app::AppShell;
 use crate::components::{SelectOption, ToastData, ToastKind};
 
@@ -49,6 +51,8 @@ struct Valores {
     carpeta: String,
     clip_nombre: bool,
     retencion: i64,
+    control: bool,
+    control_puerto: i64,
 }
 
 fn valores(shell: &AppShell) -> Valores {
@@ -81,6 +85,8 @@ fn valores(shell: &AppShell) -> Valores {
         carpeta: s.plus_clips_carpeta(),
         clip_nombre: s.plus_clip_nombre(),
         retencion: s.plus_clips_retencion().clamp(0, 365),
+        control: s.plus_control(),
+        control_puerto: s.plus_control_puerto(),
     }
 }
 
@@ -556,6 +562,97 @@ pub(super) fn clips(shell: &AppShell, sec: &mut Section) {
         },
         |x, s| s.set_plus_clips_retencion(x.round() as i64),
     ));
+}
+
+/// Extra: control local por HTTP (Stream Deck, Companion, scripts) con su puerto y token.
+pub(super) fn control(shell: &AppShell, foco_puerto: FocusHandle) -> Section {
+    let v = valores(shell);
+    let etiquetas = "http api control local stream deck companion script token puerto port \
+                     captura screenshot grabar record clip";
+    let efectivo = chiaki_plus::control::Config::de(true, v.control_puerto, &"x".repeat(16))
+        .map_or(chiaki_plus::control::PUERTO_POR_DEFECTO, |c| c.puerto);
+    let mut sec = Section::new(t!("settings.extras.section_control"));
+    sec.push(toggle_row_with(
+        "plus-control",
+        t!("settings.extras.control"),
+        Some(t!("settings.extras.control_desc")),
+        etiquetas,
+        true,
+        v.control,
+        |on, s| {
+            s.set_plus_control(on);
+            if on && s.plus_control_token().trim().len() < 16 {
+                s.set_plus_control_token(chiaki_plus::control::token_nuevo());
+            }
+            crate::plus::control_al_dia(s);
+        },
+    ));
+    let direccion = t!(
+        "settings.extras.control_address",
+        url = format!("http://127.0.0.1:{efectivo}/v1/status")
+    );
+    sec.push(text_row(
+        "plus-control-puerto",
+        t!("settings.extras.control_port"),
+        Some(&direccion),
+        etiquetas,
+        v.control,
+        if v.control_puerto == 0 {
+            String::new()
+        } else {
+            v.control_puerto.to_string()
+        },
+        "38470",
+        foco_puerto,
+        |texto, s| {
+            let digitos: String = texto.chars().filter(char::is_ascii_digit).take(5).collect();
+            s.set_plus_control_puerto(digitos.parse().unwrap_or(0));
+            crate::plus::control_al_dia(s);
+        },
+    ));
+    sec.push(action_row(
+        "plus-control-copiar",
+        t!("settings.extras.control_token"),
+        Some(t!("settings.extras.control_token_desc")),
+        etiquetas,
+        v.control,
+        t!("settings.extras.control_copy"),
+        false,
+        |shell, cx| {
+            let token = shell
+                .backend
+                .settings()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .plus_control_token();
+            cx.write_to_clipboard(ClipboardItem::new_string(token));
+            shell.push_toast(
+                ToastData::new(ToastKind::Success, t!("settings.extras.control_copied")),
+                cx,
+            );
+        },
+    ));
+    sec.push(action_row(
+        "plus-control-nuevo",
+        t!("settings.extras.control_new"),
+        Some(t!("settings.extras.control_new_desc")),
+        etiquetas,
+        v.control,
+        t!("settings.extras.control_new_button"),
+        false,
+        |shell, cx| {
+            guardar(shell, cx, |s| {
+                s.set_plus_control_token(chiaki_plus::control::token_nuevo());
+                crate::plus::control_al_dia(s);
+            });
+            tracing::info!("settings: new local control token");
+            shell.push_toast(
+                ToastData::new(ToastKind::Success, t!("settings.extras.control_new_done")),
+                cx,
+            );
+        },
+    ));
+    sec
 }
 
 /// Guarda en los ajustes desde un botón y vuelve a dibujar.

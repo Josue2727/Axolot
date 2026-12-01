@@ -807,6 +807,67 @@ fn aplicar_opciones(hwnd: HWND, pantalla: &mut Pantalla, o: &opciones::Opciones)
     pantalla.vsync = o.vsync;
 }
 
+/// Extra: arranca, cambia o para el control local por HTTP según las opciones. Las órdenes se
+/// pasan a [`Accion`] y llegan al bucle por `tx`.
+fn control_al_dia(
+    actual: Option<chiaki_plus::control::Servidor>,
+    o: &opciones::Opciones,
+    grabar: Option<&'static Grabacion>,
+    tx: &std::sync::mpsc::Sender<Accion>,
+) -> Option<chiaki_plus::control::Servidor> {
+    use chiaki_plus::control::{Cambio, Estado, Orden, Respuesta, Servidor};
+    if actual.as_ref().map(Servidor::config) == o.control.as_ref() {
+        return actual;
+    }
+    drop(actual);
+    let config = o.control.clone()?;
+    let tx = tx.clone();
+    let manejar = move |orden: Orden| -> Respuesta {
+        let accion = match orden {
+            Orden::Estado => {
+                return Respuesta::Estado(Estado {
+                    origen: "capture",
+                    grabando: grabar.and_then(Grabacion::grabando),
+                    capturas: true,
+                    clips: grabar.is_some(),
+                });
+            }
+            Orden::Captura => Accion::Captura,
+            Orden::Grabar(cambio) => {
+                let Some(g) = grabar else {
+                    return Respuesta::NoDisponible("recording_unavailable");
+                };
+                match (cambio, g.grabando()) {
+                    (Cambio::Alternar, _)
+                    | (Cambio::Empezar, Some(false))
+                    | (Cambio::Parar, Some(true)) => Accion::Grabar,
+                    (Cambio::Empezar, Some(true)) | (Cambio::Parar, Some(false)) => {
+                        return Respuesta::Hecho;
+                    }
+                    (_, None) => return Respuesta::NoDisponible("recording_state_unknown"),
+                }
+            }
+            Orden::Clip(segundos) => {
+                if grabar.is_none() {
+                    return Respuesta::NoDisponible("clips_unavailable");
+                }
+                Accion::ClipDe(
+                    segundos
+                        .unwrap_or(grabacion::CLIP_POR_DEFECTO)
+                        .min(grabacion::BUFER_SEGUNDOS),
+                )
+            }
+        };
+        match tx.send(accion) {
+            Ok(()) => Respuesta::Hecho,
+            Err(_) => Respuesta::NoDisponible("closing"),
+        }
+    };
+    Servidor::iniciar(config, manejar)
+        .inspect_err(|e| tracing::warn!("capture: could not start the local control: {e}"))
+        .ok()
+}
+
 /// Dónde quedan la partida y los clips: la carpeta del perfil de OBS o, sin ella, la de
 /// vídeos del usuario (lo que usa OBS de fábrica).
 fn carpeta_grabaciones(grabar: Option<&Grabacion>) -> std::path::PathBuf {
@@ -1212,6 +1273,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let mut salir = false;
     // Capturas de pantalla: se hacen en otro hilo y avisan al terminar.
     let (fotos_tx, fotos_rx) = std::sync::mpsc::channel::<Result<foto::Hecha, String>>();
+    // Extra: control local por HTTP (Ajustes → Extras → Control local): sus órdenes llegan por
+    // este canal y siguen el mismo camino que las teclas.
+    let (control_tx, control_rx) = std::sync::mpsc::channel::<Accion>();
+    let mut control = control_al_dia(None, &opciones, grabar, &control_tx);
     // Estadísticas: (desde, mostrados, latencia acumulada, capturados) al empezar el intervalo.
     let mut intervalo = (inicio, 0u64, Duration::ZERO, 0u64);
     let mut stats_txt = String::new();
@@ -1254,6 +1319,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             tracing::info!("capture: new options from Settings: {nuevas:?}");
             opciones = nuevas;
             aplicar_opciones(hwnd, &mut pantalla, &opciones);
+            control = control_al_dia(control.take(), &opciones, grabar, &control_tx);
         }
         let mut repintar = false;
         if ahora >= proxima_bateria {
@@ -1430,6 +1496,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         if chiaki_input::atajos::tomar_captura() {
             acciones.push((Accion::Captura, true));
         }
+        // Extra: órdenes del control local (como las teclas).
+        acciones.extend(control_rx.try_iter().map(|a| (a, false)));
         for t in teclas_menu {
             if let Some(a) = menu_rapido.tecla(t, &filas) {
                 acciones.push((a, true));

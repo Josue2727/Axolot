@@ -20,6 +20,7 @@ pub mod clips;
 pub mod codificador;
 pub mod comprimir;
 pub mod consola;
+pub mod control;
 pub mod discord;
 pub mod grabacion;
 pub mod importar;

@@ -143,6 +143,8 @@ const UBICACION: &[(&str, &str, &str, bool)] = &[
     ),
     ("Extras", "settings.extras.section_recording", "clips", true),
     ("Extras", "settings.extras.section_discord", "clips", false),
+    // Extra: control local por HTTP (Stream Deck, scripts), con lo avanzado de Clips.
+    ("Extras", "settings.extras.section_control", "clips", false),
     ("Extras", "settings.extras.section_xbox", "cuentas", false),
     (
         "Extras",
