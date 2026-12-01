@@ -175,13 +175,35 @@ impl RenderOnce for TextField {
                                 .collect(),
                         ),
                         "space" => Some(format!("{value} ")),
-                        k if k.chars().count() == 1
-                            && !event.keystroke.modifiers.control
+                        // Extra: pegar (Ctrl+V), en una línea.
+                        "v" if event.keystroke.modifiers.control
                             && !event.keystroke.modifiers.alt =>
                         {
-                            Some(format!("{value}{k}"))
+                            cx.read_from_clipboard()
+                                .and_then(|c| c.text())
+                                .map(|t| t.replace(['\r', '\n', '\t'], " "))
+                                .filter(|t| !t.trim().is_empty())
+                                .map(|t| format!("{value}{}", t.trim_end()))
                         }
-                        _ => None,
+                        // Extra: el carácter que escribe la tecla (`key_char`): con Mayús la
+                        // mayúscula o el símbolo (`key` es la tecla, en minúscula) y con AltGr
+                        // (Ctrl+Alt) lo de esa tecla, como `@` o `#` en algunos teclados.
+                        k => {
+                            let ctrl = event.keystroke.modifiers.control;
+                            let alt = event.keystroke.modifiers.alt;
+                            let caracter = event
+                                .keystroke
+                                .key_char
+                                .as_deref()
+                                .filter(|c| c.chars().count() == 1 && !c.chars().any(char::is_control));
+                            match caracter {
+                                Some(c) if !(ctrl ^ alt) => Some(format!("{value}{c}")),
+                                None if k.chars().count() == 1 && !ctrl && !alt => {
+                                    Some(format!("{value}{k}"))
+                                }
+                                _ => None,
+                            }
+                        }
                     };
                     if let (Some(new_value), Some(cb)) = (new_value, on_change.as_ref()) {
                         let v: SharedString = new_value.into();
@@ -281,6 +303,50 @@ mod tests {
                 "255.255.255.2552",
             ],
             "focused field must receive every keystroke via on_key_down"
+        );
+    }
+
+    /// Extra: Mayús escribe la mayúscula (`key_char`), AltGr el símbolo, Ctrl+letra nada y
+    /// Ctrl+V pega en una línea.
+    #[gpui::test]
+    fn mayusculas_altgr_y_pegar(cx: &mut TestAppContext) {
+        let values: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let values_for_view = values.clone();
+        let (view, vcx) = cx.add_window_view(|_window, cx| FieldHost {
+            fh: cx.focus_handle(),
+            values: values_for_view,
+        });
+        vcx.update(|window, cx| {
+            let fh = view.read(cx).fh.clone();
+            fh.focus(window);
+        });
+        vcx.run_until_parked();
+        let tecla = |key: &str, key_char: Option<&str>, m: Modifiers| Keystroke {
+            key: key.into(),
+            modifiers: m,
+            key_char: key_char.map(Into::into),
+        };
+        let mayus = Modifiers { shift: true, ..Default::default() };
+        let altgr = Modifiers { control: true, alt: true, ..Default::default() };
+        let ctrl = Modifiers { control: true, ..Default::default() };
+        vcx.update(|window, cx| {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string("#FF\n8800\n".into()));
+            window.dispatch_keystroke(tecla("a", Some("A"), mayus), cx);
+            window.dispatch_keystroke(tecla("3", Some("#"), mayus), cx);
+            window.dispatch_keystroke(tecla("2", Some("@"), altgr), cx);
+            window.dispatch_keystroke(tecla("c", None, ctrl), cx);
+            window.dispatch_keystroke(tecla("v", None, ctrl), cx);
+        });
+        let got = values.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let base = "255.255.255.255";
+        assert_eq!(
+            got,
+            vec![
+                format!("{base}A"),
+                format!("{base}#"),
+                format!("{base}@"),
+                format!("{base}#FF 8800"),
+            ]
         );
     }
 

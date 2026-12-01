@@ -9,6 +9,8 @@
 use std::path::Path;
 use std::sync::{PoisonError, RwLock};
 
+// Extra: colores escritos de muchas formas (editor de paletas y `.toml`).
+pub mod color;
 pub mod comunidad;
 
 /// Colores de un tema.
@@ -33,7 +35,8 @@ pub struct Tema {
     pub danger: u32,
     pub info: u32,
     /// Color del ajolote de este tema (id de `chiaki_ui::mascota::PELAJES`), salvo que se elija
-    /// otro en `plus/ajolote`.
+    /// otro en `plus/ajolote`. Extra: en los de la comunidad también
+    /// [`comunidad::AJOLOTE_ACENTO`] (sale del acento) o un color libre (`#rrggbb`).
     pub ajolote: &'static str,
     /// `None` en los integrados.
     pub comunidad: Option<Comunidad>,
@@ -240,6 +243,19 @@ pub fn todos() -> Vec<&'static Tema> {
         .collect()
 }
 
+/// Extra (editor de paletas): id del tema que se está editando, para su vista previa (el ajolote
+/// con esos colores). Ningún otro tema puede tenerlo: los ids empiezan con letra o número.
+pub const ID_BORRADOR: &str = "_editor";
+
+/// Extra: el tema que se está editando (ver [`fijar_borrador`]).
+static BORRADOR: RwLock<Option<&'static Tema>> = RwLock::new(None);
+
+/// Extra (editor de paletas): fija (o quita) el tema que se está editando. Se encuentra por
+/// [`ID_BORRADOR`] pero no sale en [`todos`].
+pub fn fijar_borrador(t: Option<&'static Tema>) {
+    *BORRADOR.write().unwrap_or_else(PoisonError::into_inner) = t;
+}
+
 /// El tema `id` (sin distinguir mayúsculas), integrado, de la comunidad o de una extensión.
 pub fn encontrar(id: &str) -> Option<&'static Tema> {
     let id = id.trim();
@@ -252,6 +268,43 @@ pub fn encontrar(id: &str) -> Option<&'static Tema> {
                 .chain(de_extensiones())
                 .find(|t| t.id.eq_ignore_ascii_case(id))
         })
+        .or_else(|| {
+            BORRADOR
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .filter(|t| t.id == id)
+        })
+}
+
+/// Extra: un resumen de los colores (y el ajolote) de un tema. Va en la ruta de las imágenes que
+/// se dibujan con ellos (el ajolote, las consolas): gpui las guarda por ruta, y un tema cambiado
+/// en el editor tiene el mismo id pero otros colores.
+pub fn huella(t: &Tema) -> u32 {
+    let mut h: u32 = 0x811C_9DC5;
+    let colores = comunidad::colores_de(t);
+    let bytes = colores
+        .iter()
+        .flat_map(|c| c.to_le_bytes())
+        .chain(t.ajolote.bytes());
+    for b in bytes {
+        h = (h ^ u32::from(b)).wrapping_mul(0x0100_0193);
+    }
+    h
+}
+
+/// Extra: cómo se nombra el tema en la ruta de una imagen: el id en los integrados y el id con
+/// la [`huella`] en los demás (que pueden cambiar sin cambiar de id). Ver [`de_clave_imagen`].
+pub fn clave_imagen(t: &Tema) -> String {
+    if TEMAS.iter().any(|b| std::ptr::eq(b, t)) {
+        t.id.to_owned()
+    } else {
+        format!("{}~{:08x}", t.id, huella(t))
+    }
+}
+
+/// Extra: el tema de una [`clave_imagen`].
+pub fn de_clave_imagen(clave: &str) -> Option<&'static Tema> {
+    encontrar(clave.split('~').next()?)
 }
 
 /// El tema `id` (sin distinguir mayúsculas); uno desconocido o vacío da el de entrada.
@@ -285,6 +338,30 @@ pub fn contraste(a: u32, b: u32) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Extra: el borrador del editor se encuentra por su id, no sale en la lista y las imágenes
+    /// de los temas que pueden cambiar llevan su huella.
+    #[test]
+    fn borrador_y_claves_de_imagen() {
+        let vice = buscar("vice");
+        assert_eq!(clave_imagen(vice), "vice");
+        assert!(std::ptr::eq(de_clave_imagen("vice").unwrap(), vice));
+        let borrador: &'static Tema = Box::leak(Box::new(Tema {
+            id: ID_BORRADOR,
+            accent: 0x00FF00,
+            comunidad: None,
+            ..*vice
+        }));
+        fijar_borrador(Some(borrador));
+        assert!(std::ptr::eq(encontrar(ID_BORRADOR).unwrap(), borrador));
+        assert!(todos().iter().all(|t| t.id != ID_BORRADOR));
+        let clave = clave_imagen(borrador);
+        assert!(clave.starts_with("_editor~"), "{clave}");
+        assert!(std::ptr::eq(de_clave_imagen(&clave).unwrap(), borrador));
+        assert_ne!(huella(borrador), huella(vice));
+        fijar_borrador(None);
+        assert!(encontrar(ID_BORRADOR).is_none());
+    }
 
     #[test]
     fn buscar_tema() {

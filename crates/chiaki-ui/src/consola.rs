@@ -159,7 +159,8 @@ pub fn ruta(tipo: TipoConsola, tema: &Tema, ancho: f32, alto: f32) -> String {
     format!(
         "consolas/{}/{}/{}x{}.svg",
         tipo.id(),
-        tema.id,
+        // Extra: con la huella de los colores en los temas que pueden cambiar (el editor).
+        temas::clave_imagen(tema),
         plantilla::px_entero(ancho),
         plantilla::px_entero(alto)
     )
@@ -172,7 +173,7 @@ pub(crate) fn cargar(ruta: &str) -> Option<Vec<u8>> {
     let tipo = TipoConsola::TODAS.into_iter().find(|t| t.id() == id)?;
     let tema_id = partes.next()?;
     // Extra: también los temas de la comunidad.
-    let tema = temas::encontrar(tema_id)?;
+    let tema = temas::de_clave_imagen(tema_id)?;
     let (ancho, alto) = plantilla::medida(partes.next()?)?;
     if partes.next().is_some() {
         return None;

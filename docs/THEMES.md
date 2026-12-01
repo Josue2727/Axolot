@@ -22,9 +22,28 @@ creates it if needed). It's the `temas` folder inside Axolot's data:
 Copy the `.toml` there (and its picture, if it has one) and **restart Axolot**: themes are read
 at startup. They show up at the end of the **Color theme** list, with their author's name.
 
-## Making one
+## With the editor
 
-The easiest way is to start from an existing theme:
+The easiest way, without opening any file: in **Settings → Appearance → Color theme**, pick the
+closest theme and press **Customize colors**.
+
+- On the left are the 14 colors (the ones in the table below). Pick one and change it with the
+  square (saturation and brightness) and the hue bar, with the keyboard (arrows; with Shift, in
+  bigger steps) or by typing it: any of the forms in [Colors](#colors) works.
+- **Axolotl color**: **Match the accent** (follows the accent), one of the usual ones, or
+  **Custom color**, which you pick like the other colors.
+- On the right you see how it looks (a tiny Axolot window, with the axolotl) and the contrast of
+  the important text: anything hard to read is flagged.
+- **Save and use** puts it in the themes folder and applies it right away, without restarting.
+  If you started from a theme in that folder, that same file is changed (keeping its author and
+  background); otherwise a new one is created with the name you give it.
+
+If you chose a fixed color in Settings' **Axolotl color**, it wins over the theme's; picking the
+axolotl in the editor sets Settings back to **Same as the theme** so yours shows.
+
+## By hand
+
+You can also start from an existing theme and edit the file:
 
 1. Pick the closest one in **Color theme**.
 2. Press **Export** in **Export current theme** and save the file in the themes folder. The file
@@ -68,11 +87,15 @@ info = "#7DA7FF"
 | `id` | Yes | Unique identifier: lowercase letters, digits, `_` and `-`, up to 32, starting with a letter or digit. It can't be a built-in theme's id (`vice`, `azulejo`…). |
 | `nombre` | Yes | Name shown in the list. Up to 40 characters. |
 | `autor` | No | Who made it. Up to 40 characters. |
-| `ajolote` | No | Mascot color with this theme: `rosa` (pink, the default), `azul` (blue), `jade`, `lavanda` (lavender), `dorado` (golden) or `blanco` (white). |
+| `ajolote` | No | Mascot color with this theme: `rosa` (pink, the default), `azul` (blue), `jade`, `lavanda` (lavender), `dorado` (golden), `blanco` (white), `acento` (an axolotl in the accent color; `accent` works too) or any color (`#FF8800`, `#F80`, `rgb(255 136 0)`, `hsl(32 100% 50%)`, `hsv(32 100% 100%)`, `255, 136, 0` or `orange`): the skin takes that color and the rest matches. |
 | `fondo` | No | Home background picture, in the same folder as the `.toml` (see below). |
-| `[colores]` | Yes | The colors, as `"#RRGGBB"`. |
+| `[colores]` | Yes | The colors, as `"#RRGGBB"` or any of the forms below. |
 
 ### Colors
+
+Each color can be written as `#FF8800`, `#F80`, `rgb(255 136 0)`, `hsl(32 100% 50%)`, `hsv(32 100% 100%)`, `255, 136, 0` or `orange`
+(the CSS color names). Alpha (`#FF8800CC`, `rgb(… / 50%)`) is accepted and ignored: themes are
+opaque. When saving or exporting, Axolot always writes them as `"#RRGGBB"`.
 
 | Color | Required? | Where it shows |
 |---|---|---|
@@ -99,7 +122,9 @@ same:
 - `text_primary` on `bg` and on `surface`: 7:1 or more.
 - `text_secondary` on `bg`: 4.5:1 or more.
 
-A community theme with low contrast still loads, but the log notes it.
+A community theme with low contrast still loads, but the log notes it. The editor flags the
+ones below the minimum: 4.5:1 for text on the accent and the main text, and 3:1 for the secondary
+text.
 
 ### Background picture
 
@@ -120,7 +145,7 @@ name and the reason (the log has more detail, in English). The usual reasons:
 - **Missing `formato = 1`**, or another number.
 - **The `id` is invalid or already taken**: use only lowercase letters, digits, `_` and `-`, and
   not another theme's id. If two files share an `id`, the first one in alphabetical order loads.
-- **A color is missing or isn't `#RRGGBB`**.
+- **A color is missing or can't be read** (see [Colors](#colors)).
 - **Background not used** (not found, not PNG or JPEG, or too big): the theme still loads, without
   the picture.
 

@@ -34,6 +34,13 @@ pub const MAX_LADO: u32 = 8192;
 /// comprueba que coinciden).
 pub const AJOLOTES: [&str; 6] = ["rosa", "azul", "jade", "lavanda", "dorado", "blanco"];
 
+/// Extra: `ajolote = "acento"`: un ajolote del color del acento del tema (también `accent`).
+pub const AJOLOTE_ACENTO: &str = "acento";
+
+/// Extra: pares de [`CLAVES`] que tienen que leerse bien (texto, fondo, contraste mínimo):
+/// el registro avisa de los que no llegan y el editor de paletas los muestra.
+pub const CONTRASTES: [(usize, usize, f64); 4] = [(5, 4, 4.5), (7, 0, 4.5), (7, 2, 4.5), (8, 0, 3.0)];
+
 /// Las claves de `[colores]`. Las [`OBLIGATORIOS`] primeras hacen falta; el resto tiene valor
 /// por defecto (ver [`por_defecto`]).
 pub const CLAVES: [&str; 14] = [
@@ -93,7 +100,7 @@ pub enum Problema {
     FaltaColor(&'static str),
     /// Un color no es `#RRGGBB`.
     Color(&'static str),
-    /// `ajolote` no es uno de [`AJOLOTES`].
+    /// `ajolote` no es uno de [`AJOLOTES`], [`AJOLOTE_ACENTO`] ni un color.
     Ajolote(String),
     /// Hay más de [`MAX_TEMAS`]: este y los siguientes no se cargaron.
     Demasiados,
@@ -350,14 +357,8 @@ pub fn leer(texto: &str) -> Result<Leido, Problema> {
     };
     let ajolote = match tabla.get("ajolote") {
         None => AJOLOTES[0],
-        Some(v) => {
-            let pedido = v.as_str().unwrap_or_default().trim();
-            AJOLOTES
-                .iter()
-                .find(|a| a.eq_ignore_ascii_case(pedido))
-                .copied()
-                .ok_or_else(|| Problema::Ajolote(v.to_string()))?
-        }
+        Some(v) => ajolote_de(v.as_str().unwrap_or_default())
+            .ok_or_else(|| Problema::Ajolote(v.to_string()))?,
     };
     let Some(Value::Table(tabla_colores)) = tabla.get("colores") else {
         return Err(Problema::SinColores);
@@ -406,14 +407,23 @@ fn mezclar(a: u32, b: u32, t: f32) -> u32 {
     canal(16) | canal(8) | canal(0)
 }
 
-/// `#RRGGBB` o `RRGGBB`.
+/// `#RRGGBB` o `RRGGBB`. Extra: y las demás formas de [`super::color::leer`] (`rgb(…)`,
+/// `hsl(…)`, nombres de CSS…).
 fn color(s: &str) -> Option<u32> {
-    let s = s.trim();
-    let s = s.strip_prefix('#').unwrap_or(s);
-    if s.len() != 6 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return None;
+    super::color::leer(s)
+}
+
+/// Extra: el `ajolote` de un tema: uno de [`AJOLOTES`], [`AJOLOTE_ACENTO`] (o `accent`) o
+/// cualquier color, que queda como `#rrggbb`.
+pub fn ajolote_de(pedido: &str) -> Option<&'static str> {
+    let p = pedido.trim();
+    if let Some(a) = AJOLOTES.iter().find(|a| a.eq_ignore_ascii_case(p)) {
+        return Some(a);
     }
-    u32::from_str_radix(s, 16).ok()
+    if p.eq_ignore_ascii_case(AJOLOTE_ACENTO) || p.eq_ignore_ascii_case("accent") {
+        return Some(AJOLOTE_ACENTO);
+    }
+    super::color::leer(p).map(|c| fijo(format!("#{c:06x}")))
 }
 
 fn id_valido(s: &str) -> bool {
@@ -437,7 +447,7 @@ fn texto_corto(v: Option<&toml::Value>) -> Option<String> {
 
 /// Pares de colores que se leen mal (solo se avisa en el registro: el tema carga igual).
 fn contrastes_bajos(c: &[u32; 14]) -> Vec<(&'static str, &'static str, f64)> {
-    [(5, 4, 4.5), (7, 0, 4.5), (7, 2, 4.5), (8, 0, 3.0)]
+    CONTRASTES
         .into_iter()
         .map(|(a, b, minimo)| (CLAVES[a], CLAVES[b], contraste(c[a], c[b]), minimo))
         .filter(|&(_, _, valor, minimo)| valor < minimo)
@@ -718,6 +728,18 @@ fn mismo_archivo(a: &Path, b: &Path) -> bool {
 
 /// El tema como `.toml` de la comunidad, con otros `id`, `nombre` y `autor`.
 pub fn a_toml(t: &Tema, id: &str, nombre: &str, autor: &str, fondo: Option<&str>) -> String {
+    a_toml_con(&colores_de(t), t.ajolote, id, nombre, autor, fondo)
+}
+
+/// Como [`a_toml`], con los colores (en el orden de [`CLAVES`]) y el ajolote sueltos.
+fn a_toml_con(
+    colores: &[u32; 14],
+    ajolote: &str,
+    id: &str,
+    nombre: &str,
+    autor: &str,
+    fondo: Option<&str>,
+) -> String {
     let texto = |s: &str| toml::Value::String(s.to_owned()).to_string();
     let mut s = String::from(
         "# Tema de color de Axolot: va en la carpeta de temas (Ajustes > Extras > Apariencia).\n\
@@ -727,12 +749,12 @@ pub fn a_toml(t: &Tema, id: &str, nombre: &str, autor: &str, fondo: Option<&str>
     let _ = writeln!(s, "id = {}", texto(id));
     let _ = writeln!(s, "nombre = {}", texto(nombre));
     let _ = writeln!(s, "autor = {}", texto(autor));
-    let _ = writeln!(s, "ajolote = {}", texto(t.ajolote));
+    let _ = writeln!(s, "ajolote = {}", texto(ajolote));
     if let Some(f) = fondo {
         let _ = writeln!(s, "fondo = {}", texto(f));
     }
     s.push_str("\n[colores]\n");
-    for (clave, valor) in CLAVES.iter().zip(colores_de(t)) {
+    for (clave, valor) in CLAVES.iter().zip(colores.iter().copied()) {
         let _ = writeln!(s, "{clave} = \"#{valor:06X}\"");
     }
     s
@@ -779,9 +801,163 @@ pub fn exportar(tema: &Tema, ruta: &Path, nombre: &str) -> io::Result<PathBuf> {
     Ok(ruta)
 }
 
+/// Extra (editor de paletas): un tema hecho o cambiado en Ajustes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Editado {
+    pub nombre: String,
+    /// Como `ajolote` en el `.toml` (ver [`ajolote_de`]).
+    pub ajolote: String,
+    /// En el orden de [`CLAVES`].
+    pub colores: [u32; 14],
+}
+
+/// Extra: ¿`t` es un tema de la carpeta `carpeta` (no de una extensión)? Esos se pueden
+/// cambiar en el editor; con los demás, el editor hace uno nuevo.
+pub fn es_de_la_carpeta(t: &Tema, carpeta: &Path) -> bool {
+    t.comunidad.as_ref().is_some_and(|c| {
+        c.extension.is_none() && c.archivo.parent().is_some_and(|p| mismo_archivo(p, carpeta))
+    })
+}
+
+/// Extra (editor de paletas): guarda `e` en `carpeta`. Si `base` es de esa carpeta, se cambia
+/// su archivo (mismo id, autor y fondo); si no, va a un archivo nuevo con un id libre sacado del
+/// nombre (y si `base` trae fondo, la imagen se copia al lado). Devuelve el id.
+pub fn guardar_editado(e: &Editado, base: &Tema, carpeta: &Path) -> io::Result<String> {
+    let nombre: String = e.nombre.trim().chars().take(MAX_TEXTO).collect();
+    if nombre.is_empty() {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "empty theme name"));
+    }
+    let ajolote = ajolote_de(&e.ajolote).unwrap_or(AJOLOTE_ACENTO);
+    fs::create_dir_all(carpeta)?;
+    let (ruta, id, autor, fondo) = match base.comunidad.as_ref() {
+        Some(c) if es_de_la_carpeta(base, carpeta) => (
+            c.archivo.to_path_buf(),
+            base.id.to_owned(),
+            c.autor.to_owned(),
+            c.fondo
+                .and_then(Path::file_name)
+                .map(|n| n.to_string_lossy().into_owned()),
+        ),
+        _ => {
+            let id = id_nuevo(&nombre, carpeta);
+            let fondo = match base.comunidad.as_ref().and_then(|c| c.fondo) {
+                Some(origen) => {
+                    let extension = origen
+                        .extension()
+                        .map(|x| x.to_string_lossy().to_ascii_lowercase())
+                        .unwrap_or_else(|| "png".to_owned());
+                    let nombre_fondo = format!("{id}.{extension}");
+                    fs::copy(origen, carpeta.join(&nombre_fondo))?;
+                    Some(nombre_fondo)
+                }
+                None => None,
+            };
+            (carpeta.join(format!("{id}.toml")), id, String::new(), fondo)
+        }
+    };
+    let texto = a_toml_con(&e.colores, ajolote, &id, &nombre, &autor, fondo.as_deref());
+    // Primero a un temporal (`.tmp`, que no se lee como tema): nunca queda un `.toml` a medias.
+    let temporal = ruta.with_extension("toml.tmp");
+    fs::write(&temporal, texto)?;
+    fs::rename(&temporal, &ruta)?;
+    Ok(id)
+}
+
+/// Un id para un tema nuevo sacado de `nombre`, que no use ningún tema ni ningún archivo de
+/// `carpeta`.
+fn id_nuevo(nombre: &str, carpeta: &Path) -> String {
+    let base = id_desde(nombre);
+    let libre = |id: &str| {
+        !TEMAS.iter().any(|t| t.id == id)
+            && !super::de_la_comunidad().iter().any(|t| t.id == id)
+            && !carpeta.join(format!("{id}.toml")).exists()
+    };
+    if libre(&base) {
+        return base;
+    }
+    (2..10_000)
+        .map(|n| {
+            let sufijo = format!("_{n}");
+            let corte = base.len().min(MAX_ID - sufijo.len());
+            format!("{}{sufijo}", &base[..corte])
+        })
+        .find(|id| libre(id))
+        .unwrap_or(base)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Extra: el ajolote de un tema puede ser uno de los de siempre, el del acento o cualquier
+    /// color; y los colores, de cualquier forma que entienda `color::leer`.
+    #[test]
+    fn ajolote_libre_y_colores_de_muchas_formas() {
+        assert_eq!(ajolote_de(" Jade "), Some("jade"));
+        assert_eq!(ajolote_de("ACENTO"), Some(AJOLOTE_ACENTO));
+        assert_eq!(ajolote_de("accent"), Some(AJOLOTE_ACENTO));
+        assert_eq!(ajolote_de("#FF8800"), Some("#ff8800"));
+        assert_eq!(ajolote_de("hsl(32 100% 50%)"), Some("#ff8800"));
+        assert_eq!(ajolote_de("verde"), None);
+        let l = leer(&format!(
+            "ajolote = \"orange\"\n{}",
+            MINIMO.replace("accent = \"#CD1F6B\"", "accent = \"rgb(205 31 107)\"")
+        ))
+        .unwrap();
+        assert_eq!(l.ajolote, "#ffa500");
+        assert_eq!(l.colores[4], 0xCD1F6B);
+        // Al guardarlo queda en hex.
+        assert!(a_toml_con(&l.colores, l.ajolote, "x", "X", "", None)
+            .contains("accent = \"#CD1F6B\"\n"));
+    }
+
+    /// Extra (editor de paletas): uno nuevo va a un archivo con un id libre; uno de la carpeta se
+    /// cambia en su lugar, con su id, autor y fondo.
+    #[test]
+    fn guardar_lo_editado() {
+        let carpeta = carpeta_temporal("editado");
+        let vice = super::super::buscar("vice");
+        let mut e = Editado {
+            nombre: "  Mi Vice  ".into(),
+            ajolote: "acento".into(),
+            colores: colores_de(vice),
+        };
+        e.colores[4] = 0x00AA55;
+        let id = guardar_editado(&e, vice, &carpeta).unwrap();
+        assert_eq!(id, "mi_vice");
+        let texto = fs::read_to_string(carpeta.join("mi_vice.toml")).unwrap();
+        let l = leer(&texto).unwrap();
+        assert_eq!((l.nombre.as_str(), l.ajolote, l.colores[4]), ("Mi Vice", "acento", 0x00AA55));
+        // Otro con el mismo nombre no pisa el primero.
+        assert_eq!(guardar_editado(&e, vice, &carpeta).unwrap(), "mi_vice_2");
+        // Uno que es de la carpeta se cambia en su lugar.
+        let propio: &'static Tema = Box::leak(Box::new(Tema {
+            id: "mio",
+            nombre: "Mío",
+            comunidad: Some(Comunidad {
+                autor: "Ana",
+                archivo: ruta_fija(carpeta.join("mio.toml")),
+                fondo: Some(ruta_fija(carpeta.join("mio.png"))),
+                extension: None,
+            }),
+            ..*vice
+        }));
+        fs::write(carpeta.join("mio.toml"), "viejo").unwrap();
+        assert!(es_de_la_carpeta(propio, &carpeta));
+        assert!(!es_de_la_carpeta(vice, &carpeta));
+        e.nombre = "Mío cambiado".into();
+        e.ajolote = "#123456".into();
+        assert_eq!(guardar_editado(&e, propio, &carpeta).unwrap(), "mio");
+        let l = leer(&fs::read_to_string(carpeta.join("mio.toml")).unwrap()).unwrap();
+        assert_eq!(
+            (l.id.as_str(), l.nombre.as_str(), l.autor.as_str(), l.ajolote, l.fondo.as_deref()),
+            ("mio", "Mío cambiado", "Ana", "#123456", Some("mio.png"))
+        );
+        assert!(!carpeta.join("mio.toml.tmp").exists());
+        e.nombre = "   ".into();
+        assert!(guardar_editado(&e, vice, &carpeta).is_err());
+        let _ = fs::remove_dir_all(&carpeta);
+    }
 
     /// Carpeta temporal propia de cada prueba.
     fn carpeta_temporal(nombre: &str) -> PathBuf {
