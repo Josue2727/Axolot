@@ -306,6 +306,117 @@ pub fn hacer(
     Ok(Hecha { ruta, copiada })
 }
 
+/// Extra: la imagen achicada a `ancho` (promedio de cada bloque: sin dientes de sierra).
+pub fn reducir(img: &Bgr, ancho: u32) -> Bgr {
+    let (sw, sh) = (img.ancho as usize, img.alto as usize);
+    if img.ancho <= ancho || sw == 0 || sh == 0 {
+        return Bgr {
+            ancho: img.ancho,
+            alto: img.alto,
+            paso: img.paso,
+            px: img.px.clone(),
+        };
+    }
+    let alto = ((u64::from(img.alto) * u64::from(ancho)) / u64::from(img.ancho)).max(1) as u32;
+    let (w, h) = (ancho as usize, alto as usize);
+    let paso = (w * 3).div_ceil(4) * 4;
+    let mut px = vec![0u8; paso * h];
+    for oy in 0..h {
+        let y0 = oy * sh / h;
+        let y1 = ((oy + 1) * sh / h).max(y0 + 1);
+        for ox in 0..w {
+            let x0 = ox * sw / w;
+            let x1 = ((ox + 1) * sw / w).max(x0 + 1);
+            let mut suma = [0u32; 3];
+            for y in y0..y1 {
+                let fila = &img.px[y * img.paso + x0 * 3..y * img.paso + x1 * 3];
+                for p in fila.chunks_exact(3) {
+                    suma[0] += u32::from(p[0]);
+                    suma[1] += u32::from(p[1]);
+                    suma[2] += u32::from(p[2]);
+                }
+            }
+            let n = ((y1 - y0) * (x1 - x0)) as u32;
+            let o = oy * paso + ox * 3;
+            for (d, s) in px[o..o + 3].iter_mut().zip(suma) {
+                *d = (s / n) as u8;
+            }
+        }
+    }
+    Bgr {
+        ancho,
+        alto,
+        paso,
+        px,
+    }
+}
+
+/// Extra: brillo medio de la imagen (0–255).
+pub fn brillo(img: &Bgr) -> f32 {
+    let (w, h) = (img.ancho as usize, img.alto as usize);
+    if w == 0 || h == 0 {
+        return 0.0;
+    }
+    let suma: u64 = (0..h)
+        .flat_map(|y| img.px[y * img.paso..y * img.paso + w * 3].iter())
+        .map(|&b| u64::from(b))
+        .sum();
+    suma as f32 / (w * h * 3) as f32
+}
+
+/// Extra: más oscura que esto no sirve de portada (la consola en reposo, una pantalla negra).
+const BRILLO_MINIMO: f32 = 14.0;
+
+/// Extra: la foto de la portada de `id` en Inicio: un cuadro del juego achicado, en JPG (ver
+/// `chiaki_plus::miniaturas::propia`). Casi negra no se guarda.
+pub fn portada(c: Copia, mat: [[f32; 4]; 3], id: &str) -> Result<PathBuf, String> {
+    use chiaki_plus::miniaturas;
+    let img = a_bgr(&c, &mat).ok_or("the frame could not be converted")?;
+    let chica = reducir(&img, miniaturas::Medida::Portada.ancho());
+    if brillo(&chica) < BRILLO_MINIMO {
+        return Err("the frame is almost black".into());
+    }
+    let carpeta = miniaturas::carpeta_propias();
+    std::fs::create_dir_all(&carpeta).map_err(|e| e.to_string())?;
+    let ruta = miniaturas::ruta_propia_nueva(&carpeta, id, chiaki_plus::sesiones::ahora());
+    // Primero a un temporal: la app nunca ve una foto a medio escribir.
+    let temporal = ruta.with_extension("tmp");
+    guardar(&temporal, &chica, Formato::Jpg).map_err(|e| e.to_string())?;
+    std::fs::rename(&temporal, &ruta).map_err(|e| e.to_string())?;
+    miniaturas::limpiar_propias(&carpeta, id, 2);
+    Ok(ruta)
+}
+
+/// Extra: cuándo sacar la foto de la portada: tras [`PORTADA_PRIMERA`] de imagen seguida (no
+/// la pantalla de carga) y después cada [`PORTADA_CADA`] mientras se juega.
+#[derive(Debug, Default)]
+pub struct Portada {
+    desde: Option<std::time::Instant>,
+    ultima: Option<std::time::Instant>,
+}
+
+pub const PORTADA_PRIMERA: std::time::Duration = std::time::Duration::from_secs(20);
+pub const PORTADA_CADA: std::time::Duration = std::time::Duration::from_secs(180);
+
+impl Portada {
+    /// ¿Toca sacarla ahora? `jugando`: hay imagen de la consola y no es negra.
+    pub fn toca(&mut self, jugando: bool, ahora: std::time::Instant) -> bool {
+        if !jugando {
+            self.desde = None;
+            return false;
+        }
+        let desde = *self.desde.get_or_insert(ahora);
+        let toca = ahora.duration_since(desde) >= PORTADA_PRIMERA
+            && self
+                .ultima
+                .is_none_or(|u| ahora.duration_since(u) >= PORTADA_CADA);
+        if toca {
+            self.ultima = Some(ahora);
+        }
+        toca
+    }
+}
+
 /// Los bytes PNG de la imagen (pasando por un archivo temporal que se borra enseguida).
 fn png_temporal(img: &Bgr) -> std::io::Result<Vec<u8>> {
     let ruta = std::env::temp_dir().join(format!("axolot-captura-{}.png", std::process::id()));
@@ -373,6 +484,44 @@ mod tests {
         for fila in b.px.chunks(b.paso) {
             assert_eq!(&fila[..6], &[255; 6]);
         }
+    }
+
+    /// Extra: achicar promedia cada bloque y mantiene la proporción.
+    #[test]
+    fn reducir_promedia() {
+        let (w, h) = (6u32, 4u32);
+        let paso = (6 * 3usize).div_ceil(4) * 4;
+        let mut px = vec![0u8; paso * h as usize];
+        // Mitad izquierda negra, mitad derecha blanca.
+        for y in 0..h as usize {
+            for x in 3..6 {
+                px[y * paso + x * 3..y * paso + x * 3 + 3].fill(255);
+            }
+        }
+        let img = Bgr { ancho: w, alto: h, paso, px };
+        let c = reducir(&img, 2);
+        assert_eq!((c.ancho, c.alto), (2, 1));
+        assert_eq!(&c.px[..6], &[0, 0, 0, 255, 255, 255]);
+        assert!((brillo(&img) - 127.5).abs() < 0.01);
+        // Más grande que el original: igual.
+        assert_eq!(reducir(&img, 100).ancho, 6);
+    }
+
+    /// Extra: la foto de la portada sale tras 20 s de juego y luego cada 3 min.
+    #[test]
+    fn la_portada_espera_a_que_se_juegue() {
+        let t0 = std::time::Instant::now();
+        let s = std::time::Duration::from_secs;
+        let mut p = Portada::default();
+        assert!(!p.toca(true, t0));
+        assert!(!p.toca(true, t0 + s(19)));
+        assert!(p.toca(true, t0 + s(20)));
+        assert!(!p.toca(true, t0 + s(21)), "una sola vez");
+        // Sin imagen se corta la racha; vuelve tras 20 s de imagen y 3 min desde la anterior.
+        assert!(!p.toca(false, t0 + s(30)));
+        assert!(!p.toca(true, t0 + s(40)));
+        assert!(!p.toca(true, t0 + s(199)));
+        assert!(p.toca(true, t0 + s(200)));
     }
 
     #[test]

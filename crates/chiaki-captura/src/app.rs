@@ -3,7 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value as Json, json};
@@ -1070,6 +1070,11 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     };
     // Extra: AFMF del driver. Si un visor lo dejó encendido al cerrarse de golpe, se apaga; y
     // si quedó pedido en el menú, se enciende mientras este visor esté abierto.
+    // Extra: la sesión de la capturadora en el historial (de qué consola es cada clip) y la foto
+    // de su portada en Inicio, que saca el visor mientras se juega.
+    let sesion_historial = chiaki_plus::sesiones::empezar(chiaki_plus::sesiones::ID_CAPTURA);
+    let mut portada = foto::Portada::default();
+    let sacando_portada = Arc::new(AtomicBool::new(false));
     afmf::devolver_si_quedo();
     let mut afmf_visor = Afmf::nuevo();
     if cfg.afmf && afmf_visor.hay {
@@ -1901,6 +1906,35 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         // Grabar solo mientras se juega: sin imagen de la PS5 un rato, la grabación se para y
         // vuelve sola con la imagen (no se graban horas de pantalla negra).
         let sin = sin_imagen(&estado, ultimo_fotograma, desde_captura, ahora);
+        // Extra: la portada de la capturadora en Inicio: un cuadro del juego cada tanto (en otro
+        // hilo; nunca dos a la vez).
+        let jugando = !(sin || ultimo_fotograma.is_none() || negro_desde.is_some());
+        if portada.toca(jugando, ahora) && !sacando_portada.swap(true, Ordering::AcqRel) {
+            let copia = {
+                let f = bloquear(&c.fotograma);
+                (!f.datos.is_empty()).then(|| foto::Copia {
+                    datos: f.datos.clone(),
+                    sub: f.sub,
+                    ancho: f.ancho,
+                    alto: f.alto,
+                })
+            };
+            match copia {
+                Some(copia) => {
+                    let (m, r) = COLORES[cfg.color];
+                    let mat = formato::yuv_a_rgb(m, r);
+                    let sacando = Arc::clone(&sacando_portada);
+                    std::thread::spawn(move || {
+                        match foto::portada(copia, mat, chiaki_plus::sesiones::ID_CAPTURA) {
+                            Ok(r) => tracing::info!("capture: Home cover saved ({})", r.display()),
+                            Err(e) => tracing::info!("capture: no Home cover this time: {e}"),
+                        }
+                        sacando.store(false, Ordering::Release);
+                    });
+                }
+                None => sacando_portada.store(false, Ordering::Release),
+            }
+        }
         // Discord como GTA-VI-RPC: «Jugando a…» solo mientras hay partida.
         if let Some(p) = &presencia {
             // Solo con fotogramas reales de la PS5 y que no sean negros (reposo, HDCP).
@@ -2084,6 +2118,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     }
     // Extra: AFMF del driver vuelve a como estaba (se apaga si lo encendió el visor).
     afmf_visor.soltar();
+    if let Some(inicio) = sesion_historial {
+        chiaki_plus::sesiones::terminar(chiaki_plus::sesiones::ID_CAPTURA, inicio);
+    }
     if let Some(p) = &presencia {
         p.sesion_terminada();
     }

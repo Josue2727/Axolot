@@ -118,6 +118,11 @@ pub fn recordar(
     if id.is_empty() {
         return;
     }
+    // Extra: también en el historial de sesiones (de qué consola es cada clip). La capturadora
+    // la anota su visor, que también se abre sin pasar por aquí.
+    if id != chiaki_plus::sesiones::ID_CAPTURA {
+        chiaki_plus::sesiones::empezar_stream(id);
+    }
     let mut s = settings.lock().unwrap_or_else(|e| e.into_inner());
     let lista = sumar(
         leer(&s.plus_recientes()),
