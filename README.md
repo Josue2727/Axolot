@@ -222,6 +222,11 @@ or a front-panel port.
 - Start with **1080p, 60 fps, HEVC**. If the picture breaks up, lower the bitrate before the
   resolution.
 - «Video sharpening (FSR-style)» in Settings → Picture is almost free on the GPU.
+- Got a Radeon RX 9000? In the capture card viewer, **Settings → Extras → Capture card viewer →
+  AI smoothness** (or Enter on the smoothness button of the quick menu) goes from 60 to 120 fps
+  with AMD FSR Frame Generation 4. Axolot doesn't include it: the first time it downloads about
+  30 MB of AMD-signed DLLs from AMD's official GitHub. Adds about 13 ms of delay at 60 fps.
+  Details and measurements in [docs/ESCALADO.md](docs/ESCALADO.md) (Spanish).
 - Does your capture card do HDR? In **Settings → Capture card → Capture card HDR** (or in the
   viewer's quick menu, under "More settings") pick **10-bit HDR** to ask it for P010/Y210, or
   force **HDR10 (PQ)** or **HLG** if it passes HDR through without saying so. With the monitor in

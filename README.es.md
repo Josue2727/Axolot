@@ -229,6 +229,11 @@ un hub ni a los puertos del frente.
 - Empieza con **1080p, 60 fps, HEVC**. Si la imagen se rompe, baja primero la tasa de bits y
   después la resolución.
 - «Nitidez del video (estilo FSR)», en Ajustes → Imagen, casi no gasta tarjeta gráfica.
+- ¿Tienes una Radeon RX 9000? En el visor de capturadora, **Ajustes → Extras → Visor de
+  capturadora → Fluidez con IA** (o Enter en el botón de la fluidez del menú rápido) pasa de 60 a
+  120 fps con AMD FSR Frame Generation 4. Axolot no la incluye: la primera vez baja unos 30 MB de
+  DLL firmadas por AMD de su GitHub oficial. Suma unos 13 ms de retraso a 60 fps. Detalles y
+  medidas en [docs/ESCALADO.md](docs/ESCALADO.md).
 - ¿Tu capturadora da HDR? En **Ajustes → Capturadora → HDR de la capturadora** (o en «Más
   ajustes» del menú rápido del visor) elige **HDR de 10 bits** para pedirle P010/Y210, o fuerza
   **HDR10 (PQ)** o **HLG** si deja pasar HDR sin avisar. Con el monitor en HDR se ve en HDR; si

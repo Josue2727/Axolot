@@ -1,4 +1,4 @@
-# Superresolución en el visor de capturadora (FSR, XeSS, DLSS)
+# Superresolución y generación de cuadros en el visor de capturadora (FSR, XeSS, DLSS)
 
 Qué se hizo, por qué y qué queda por decidir. Solo afecta al **visor de capturadora**
 (`axolot --capturadora`); Remote Play no pasa por aquí.
@@ -11,12 +11,14 @@ Qué se hizo, por qué y qué queda por decidir. Solo afecta al **visor de captu
 | AMD FSR 3.1 | En el crate (`Preferencia::Fsr3`), **no se usa en el visor** | Sin el jitter de cámara de un juego, queda por debajo del bilineal actual (medido, abajo). |
 | Intel XeSS | No hecho | Licencia (ISSL) y 78 MB de DLL; en esta PC FSR 4 es mejor. Opciones abajo. |
 | NVIDIA DLSS | No se puede | Su licencia prohíbe someterlo a una licencia abierta (AGPL). Para NVIDIA ya está RTX Video (F7/F8). |
-| Generación de cuadros (FSR FG) | No hecho | Necesita presentar con la swapchain de FSR en D3D12; el visor ya tiene la fluidez AMD (F6, AMF FRC). Plan abajo. |
+| **AMD FSR Frame Generation 4** (generación de cuadros con IA) | Hecho, **apagado de entrada** (Ajustes → Extras → Visor de capturadora, o Enter en el botón de la fluidez del menú rápido) | Otro motor de la fluidez (F6): la intermedia la hace FSR FG 4 en vez de AMF FRC. El driver solo trae FG 1.1.2, así que las DLL firmadas del SDK (~30 MB) las baja del GitHub de AMD quien la enciende (+0 MB en el instalador). Detalle abajo. |
 | **AMD AFMF** (generación de cuadros del driver) | Hecho, **sin tocar de entrada** (fila «AFMF del driver» del menú rápido, con una AMD) | Ajuste de toda la tarjeta por ADLX (`amdadlx64.dll` del driver): el visor lo enciende solo mientras está abierto y al cerrarse lo deja como estaba (ver `crates/chiaki-captura/src/afmf.rs`). Sin probar en pantalla. |
 
 Decisiones tomadas sin consultar (Josue pidió no esperar): todo apagado de entrada, nada de
-Remote Play tocado, nada redistribuido, y FSR 3.1 fuera del visor por las medidas. Todas se
-revierten con un cambio chico (ver «Qué decide Josue»).
+Remote Play tocado, nada redistribuido, y FSR 3.1 fuera del visor por las medidas. En la
+generación de cuadros, además: motor de la fluidez en vez de un presentador D3D12 propio, la
+opción del menú dentro del botón de la fluidez (Enter rota el motor; no hace falta otro botón) y las DLL de AMD bajadas a
+pedido. Todas se revierten con un cambio chico (ver «Qué decide Josue»).
 
 ## Cómo funciona
 
@@ -61,7 +63,9 @@ fotograma YUV (D3D11) ──pasada 1:1──▶ RGB en textura compartida (D3D12
 |---|---|---|---|---|
 | Cabeceras de la API de FidelityFX (`ffx_api.h`, `ffx_api_types.h`, `ffx_upscale.h`, `ffx_api_dx12.h`) | github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK | tag `v2.4.0`, commit `7539ae8b6568ad29ed78a753404351daf3b5cca7`. SHA-256: `ffx_api.h` 4d9dcf24…82b4bf, `ffx_api_types.h` 53f07c11…70c46c, `ffx_upscale.h` 13091e7f…6fca4d, `ffx_api_dx12.h` c9afbc3c…bf530 | MIT | No: solo se reescribieron en Rust las estructuras y constantes que hacen falta (`chiaki-escalado/src/ffx.rs`, con el aviso MIT). |
 | `amd_fidelityfx_dx12.dll` (FSR 4 «4.1.2 *», FSR 3.1.3, FSR 2.3.2) | La instala el driver AMD Adrenalin en `C:\Windows\System32` | 1.0.1.39157, 6 667 280 bytes, SHA-256 `4de903ef72bd4669ef9448c46c879d60ff3a386f240f11535e955c7670928670`, firmada (Microsoft Windows Hardware Compatibility Publisher) | Binaria de AMD (sin ingeniería inversa) | **No**: se carga del sistema, como `amfrt64.dll` (fluidez) o el driver NVIDIA (RTX Video). |
-| DLL firmadas del SDK (`amd_fidelityfx_*_dx12.dll`) | El mismo repo | v2.4.0 | Binaria de AMD: se pueden repartir en binario, sin ingeniería inversa | **No**: no hacen falta (el driver ya da FSR 4) y mezclarlas con AGPL en el instalador es dudoso. |
+| Cabeceras de generación de cuadros (`ffx_framegeneration.h`, `dx12/ffx_api_framegeneration_dx12.h`) | El mismo repo | v2.4.0 (mismo commit). SHA-256: `ffx_framegeneration.h` bc78a18a…6557ca1, `ffx_api_framegeneration_dx12.h` 8ddb1cb7…7ef0ed | MIT | No: solo las estructuras y constantes, reescritas en Rust (`ffx.rs`, con prueba de tamaños y desplazamientos). |
+| DLL firmadas del SDK para FSR FG 4.0.2: `amd_fidelityfx_loader_dx12.dll` y `amd_fidelityfx_framegeneration_dx12.dll` | El mismo repo, `Kits/FidelityFX/signedbin/` | v2.4.0 (mismo commit). Loader: 39 184 bytes, SHA-256 `e2191d3c0828be45eb8affd4e3ec0378f2293adc345b772a7170edcf3b021ecb`. Framegeneration: 29 679 376 bytes, SHA-256 `e6843252f58b0341a0d80f6a20bc0d840643ee95bc48c22cac08745344577bb6` | Binaria de AMD: copiar y repartir **solo en binario**, sin ingeniería inversa, con su aviso | **No**: el visor las baja de `raw.githubusercontent.com` en ese commit, solo si se enciende la fluidez con IA, y comprueba tamaño y SHA-256 antes de cada carga (`chiaki-escalado/src/sdk.rs`; carpeta `amd-fsr-fg` en los datos de Axolot). La superresolución sigue saliendo del driver. |
+| Runtime de D3D12 (Agility SDK) | El de Windows | `D3D12Core.dll` 10.0.26100.9818 (SDK 616), modelo de shader 6.8 | De Windows | **No** hace falta repartir `D3D12Core.dll`: FSR FG pide modelo de shader 6.6 y Windows 11, y se comprueba al cargarlo. |
 | Intel XeSS SDK | github.com/intel/xess | tag `v3.0.2` (objeto `5ec517a49a1ba8c4ad640361e4eb5227bf0742a5`); `xess.h` SHA-256 98dc435f…6e3319 | Intel Simplified Software License (cabeceras y DLL) | No (no implementado). |
 | NVIDIA DLSS SDK | github.com/NVIDIA/DLSS | — | NVIDIA RTX SDKs License: la cláusula 4.e prohíbe someterlo a licencias de código abierto | No (incompatible con AGPL). |
 
@@ -124,15 +128,155 @@ texto, ruido de la capturadora) la diferencia puede ser otra: falta probarlo en 
   probar.
 - La iGPU Intel y GPUs AMD sin FSR 4: el código dice «Solo Radeon RX 9000» (sin probar en ellas).
 - Linux: FSR es solo Windows (`cfg(windows)`); la fila no aparece en el visor de Linux.
+- **FSR FG en pantalla**: ni en ventana ni en pantalla completa, ni con FreeSync ni el vsync de
+  verdad, ni con la capturadora (solo `ia_en_la_gpu` sin ventana y el ejemplo). La descarga sí
+  se probó contra GitHub (`sdk::descargar`, prueba `baja_de_github`: 30 MB en 1,2 s, hashes
+  bien), pero no desde el visor abierto, ni la opción de Ajustes con la app abierta.
+- FSR FG en otras GPU (RX 7000 o anteriores, NVIDIA, Intel): el código no baja nada y dice
+  «Solo RX 9000» o «Solo AMD» (sin probar en ellas). En Linux no existe (ni la fila de Ajustes).
 
-## Generación de cuadros (FSR FG): plan, no hecho
+## Generación de cuadros (AMD FSR Frame Generation 4)
 
-FSR Frame Generation presenta con su propia swapchain de D3D12 (la que intercala los cuadros
-generados). El visor presenta con D3D11, así que haría falta un presentador en D3D12 solo para la
-capturadora. Suma al menos un cuadro de retraso (16,7 ms a 60 fps: el intermedio necesita el
-cuadro real siguiente), lo mismo que la fluidez AMD (F6, AMF FRC) que el visor ya tiene. Si se
-quiere: presentador D3D12 opcional para la capturadora, los mismos vectores de este flujo, y el
-aviso del retraso al encenderlo.
+Lo que aporta acá: pasar los 60 fps de la capturadora (MS2131, 1080p60 YUY2) a 120 en un monitor
+de 165 Hz con FreeSync, como la fluidez AMD (F6, AMF FRC), pero con la IA de AMD.
+
+### ¿Sirve con video de una capturadora?
+
+Sí. FSR FG 4.0.2 (la versión con IA del SDK v2.4.0) se probó sin ventana con cuadros de video:
+
+- **Entradas que pide**: color (el cuadro real nuevo), vectores de movimiento, profundidad, datos
+  de cámara, `frameID`, tiempo entre cuadros y `reset`. El video no trae vectores ni profundidad:
+  los vectores salen del **flujo óptico propio** (el mismo de FSR 4), la profundidad es una
+  textura en 0 con las banderas de profundidad invertida e infinita (todo «lejos»), la cámara
+  queda quieta (sin jitter) y `reset` va al empezar, en cada corte de escena (`corte::Detector`)
+  y cuando el ritmo se corta (sin señal, cambio de modo).
+- **Cómo presenta**: FSR FG tiene tres formas: (1) su swapchain de D3D12, que reemplaza la de
+  DXGI y presenta los cuadros generados con su propio hilo de ritmo; (2) callbacks sobre esa
+  swapchain; (3) **despacho a mano** sin swapchain
+  (`FFX_FRAMEGENERATION_FLAG_NO_SWAPCHAIN_CONTEXT_NOTIFY`), que deja la intermedia en una
+  textura nuestra. El visor usa la (3).
+- **¿La trae el driver?** No: `amd_fidelityfx_dx12.dll` (System32) da FSR 4 para ampliar, pero
+  solo FG **1.1.2** (FSR 3, sin IA) y su swapchain 1.1.2. FSR FG 4 necesita las dos DLL firmadas
+  del SDK (tabla de fuentes). Su licencia deja repartirlas solo en binario y sin ingeniería
+  inversa; como con FSR 4, meter binarios cerrados de AMD en el instalador de un programa AGPL es
+  dudoso, así que **no se reparten**: se bajan a pedido del GitHub oficial (commit y SHA-256
+  fijos).
+- **Agility SDK**: no hace falta. El runtime de Windows 11 de esta PC es el SDK 616 con modelo de
+  shader 6.8; FSR FG pide 6.6 (se comprueba). AMD pide Windows 11 y una Radeon RX 9000.
+
+### Cómo funciona
+
+Es otro **motor de la fluidez** (`chiaki-captura/src/interpolar.rs` y `fluidez_ia.rs`), no un
+presentador aparte:
+
+```
+cuadro distinto ──Gpu::a_rgb──▶ BGRA8 ──copia──▶ textura compartida (D3D11 ⇄ D3D12)
+                                                   │ flujo óptico (D3D11) → vectores RG16F
+                                                   │ cerca: D3D11 avisa, D3D12 espera
+                                                   ▼
+                                  FSR FG 4 (D3D12, ffxDispatch a mano, profundidad 0)
+                                                   │ D3D12 avisa, D3D11 espera
+                                                   ▼
+        el visor muestra la intermedia ya y el real medio intervalo después (como con FRC)
+```
+
+- Mismo `Ritmo`, mismas repetidas fuera, misma regla de «caben» (`chiaki_amf::ritmo::cabe` con la
+  `Histeresis` de 1 s: a 60 fps hacen falta ~108 Hz), mismo vsync (`plus/visor_vsync`) y mismo
+  temporizador que FRC.
+- **El menú, los avisos y las estadísticas nunca se interpolan**: se dibujan después, sobre la
+  imagen ya elegida (en pantalla completa con `Capa::para_la_imagen` → `Pantalla::poner_encima`).
+  Con la swapchain de AMD habría que registrarlos como interfaz aparte
+  (`FFX_API_CONFIGURE_DESC_TYPE_FRAMEGENERATIONSWAPCHAIN_REGISTERUIRESOURCE_DX12`) y rehacer la
+  capa.
+- Igual en ventana y en pantalla completa. El ritmo propio de la swapchain de AMD no se usa (con
+  vsync y en ventana tampoco ayudaría).
+- **Encender**: Ajustes → Extras → Visor de capturadora → «Fluidez con IA», o en el menú rápido
+  Enter (o un clic) en el botón de la fluidez, que rota Apagada → FRC → IA → Apagada. F6 sigue
+  encendiendo FRC y apaga lo que haya: **nunca van las dos**. No hay botón nuevo: con una GPU AMD
+  el menú ya tiene la fluidez y AFMF lado a lado, y ← → se mueven entre ellos (prueba
+  `fluidez_elige_motor_con_enter`). La opción se guarda en Ajustes (`plus/visor_fsr_fg`) y el visor
+  la relee si cambia con él abierto. Con una señal HDR de la capturadora la fluidez (FRC o IA) se
+  pausa, como RTX Video y FSR.
+- **Al encenderla**, en otro hilo y sin congelar el video (sigue sin intermedias): (1) mira que el
+  driver tenga FSR 4, o sea una RX 9000, **antes de bajar nada** («IA · Solo RX 9000» si no);
+  (2) comprueba las DLL o las baja («IA · Bajando de AMD… 40 %»); (3) crea un FSR FG de usar y
+  tirar para que el driver deje los shaders en su caché («IA · Preparando…»; 1,7 s, o 5,9 s la
+  primera vez). Luego el del visor se crea con el primer cuadro: 0,35–0,41 s, **una vez, en el
+  hilo del visor** (un tirón al encenderla o al cambiar la resolución de la capturadora).
+- **Si falla** (sin conexión, otra GPU, error de FSR FG): vuelve al camino D3D11 de siempre al
+  instante, sin cerrar el visor, con un aviso y la fila con el motivo («IA · Sin descargar»,
+  «IA · Solo RX 9000», «IA · Error (mira el log)»). La opción queda: se intenta otra vez con → en
+  esa fila o al volver a abrir el visor.
+- **Código**: `chiaki-escalado/src/generacion.rs` (FSR FG + flujo, `Interpolador`), `sdk.rs`
+  (bajar y comprobar las DLL), `marcas.rs` (marcas de tiempo de GPU) y, en el visor,
+  `fluidez_ia.rs`. `sha2` y `ureq` ya estaban en el workspace (actualizador, Xbox): no entra
+  ningún paquete nuevo.
+
+### Medidas (FSR FG 4 contra AMF FRC)
+
+**Método.** `cargo run --release -p chiaki-escalado --example medir_generacion -- --dll
+<carpeta>\amd_fidelityfx_loader_dx12.dll`. Sin ventana, RX 9060 XT, 1920×1080 BGRA (como el
+visor), video sintético con un HUD quieto: 150 cuadros, un corte cada 50, 4 de calentamiento
+tras cada corte, 64 px de borde fuera de la cuenta. Para cada cuadro real se genera la intermedia
+con el anterior y se compara (PSNR) con el **cuadro real del medio** (t − 0,5), que el generador
+no ve; 99 dB = idéntico. FRC con el mismo video y su mismo uso que en el visor (texturas BGRA,
+`intermedio()`). Tiempos de GPU con marcas de tiempo (flujo en D3D11 + FSR FG en D3D12; FRC en
+D3D11); «hasta la intermedia» es lo que espera el visor desde que manda el cuadro. Se midió
+mientras la PC tenía un juego abierto en la misma GPU: los milisegundos cambian entre corridas
+(en otra, FSR FG dio 4,5–5,2 ms), los PSNR no.
+
+| Escena | Repetir el anterior | Mezcla 50/50 | AMF FRC (F6) | FSR FG 4 + flujo propio |
+|---|---|---|---|---|
+| Quieto | 99 | 99 | 92,99 (peor 87,25) | **99** (peor 99) |
+| Paneo lento (4; −1,5 px) | 27,12 | 31,41 | 42,75 (peor 35,17) | **46,00** (peor 36,29) |
+| Paneo (12; −4 px) | 20,19 | 23,99 | **86,15** (peor 57,67) | 57,14 (peor 38,90) |
+| Paneo rápido (32; −10 px) | 15,70 | 17,47 | 16,42 (peor 13,67) | **64,75** (peor 53,57) |
+| Objeto (−14; 7 px) sobre paneo (6; −2 px) | 23,21 | 26,63 | 28,08 (peor 25,65) | 28,09 (peor 24,45) |
+| HUD del juego quieto, en el paneo rápido | 99 | — | **97,20** | 56,18 |
+
+PSNR de la imagen (sin el HUD) en dB; «peor» es el peor cuadro.
+
+| | AMF FRC (F6) | FSR FG 4 + flujo propio |
+|---|---|---|
+| GPU por intermedia (mediana / p95) | 1,7–2,4 / 3,0–3,2 ms | 3,0 / 3,1–4,1 ms (flujo 1,2 + FSR FG 1,8) |
+| Hasta tener la intermedia (mediana) | 2,9–3,8 ms | 4,1–4,2 ms |
+| Retraso que suma en el visor a 60 fps | medio intervalo (8,3 ms) + ~3,5 ms ≈ 12 ms | medio intervalo (8,3 ms) + ~4,2 ms ≈ 12,5 ms |
+| Crear | ~35 ms (la primera vez del driver, ~6,5 s) | 0,38–0,44 s (la primera vez, ~5 s) |
+| Memoria de video | Δ proceso 120 MB | 102 MB de FSR FG + 11 MB de flujo + 32 MB compartidas; Δ proceso 190 MB |
+| Descarga | — | ~30 MB una vez |
+
+En el visor (`cargo test -p chiaki-captura ia_en_la_gpu -- --ignored`, sin ventana): 38
+intermedias de 40 cuadros a 60 fps (ninguna en el primero ni tras el corte), la barra de la
+intermedia a 11,5–12,6 px de 24 (el medio es 12), nada negro, el real a su hora; `llega` en la
+CPU, mediana 0,42–0,48 ms.
+
+**¿Cuál es mejor?** Para pasar de 60 a 120 fps en esta PC, **FSR FG 4**: en movimientos rápidos
+FRC se rinde (16 dB, casi como mezclar los dos cuadros: se ven dobles) y FSR FG queda limpio
+(65 dB); en paneos lentos y quieto también gana, y con un objeto sobre un fondo que se mueve
+empatan. FRC gana con paneos medianos de píxeles enteros (su búsqueda por bloques acierta justo)
+y deja más firme un HUD quieto del juego cuando todo lo demás se mueve rápido (FSR FG lo ensucia
+algo: 56 dB). FSR FG cuesta ~0,6–1,3 ms más de GPU, ~0,4–1,2 ms más hasta tener la intermedia,
+70 MB más de memoria y una descarga. FRC sigue siendo el de F6: no baja nada y funciona en más Radeon. Todo esto es con
+video sintético: falta verlo con un juego de verdad.
+
+### RIFE (ONNX Runtime con DirectML): medido, no hecho
+
+Se probó como alternativa a FSR FG (Veyra lo ofrece). Modelo RIFE de FluidFrames.RIFE (MIT,
+`RIFE_fp32.onnx`, commit 5976e84, 22,8 MB, SHA-256 `5ee29acd…deed0c`), ONNX Runtime 1.24.4 con
+DirectML (la última versión con DirectML en NuGet), RX 9060 XT, sin ventana, tensores ya en la GPU:
+
+| Tamaño | GPU por intermedia (mediana) |
+|---|---|
+| 640×384 | 10,2 ms |
+| 960×544 | 20–34 ms |
+| 1280×736 | 49 ms |
+| 1920×1088 | 84 ms |
+
+Para 60 → 120 fps hacen falta menos de ~8 ms (y nunca más de 16,7 ms): a 1080p es ~10 veces más
+lento que FSR FG 4 + flujo propio (3,0 ms). En fp16 no se pudo convertir sin rehacer el grafo
+(Cast y Resize) y, aun a la mitad, seguiría en ~40 ms. Además haría falta bajar ~40 MB de ONNX
+Runtime y DirectML, y el modelo de FluidFrames solo da t = 0,5 (2X; 3X necesita uno con tiempo
+de entrada). Queda anotado para un visor «sin prisa» (grabaciones), no para el tiempo real.
 
 ## DLSS
 
@@ -151,6 +295,14 @@ Video del driver (F7 superresolución, F8 HDR), que no reparte nada.
 - Las texturas de acceso simultáneo no se comprimen (más ancho de banda).
 - Sin máscara reactiva: HUD transparente o partículas pueden dejar estela; un corte no detectado
   deja un instante de estela, y uno de más, un instante algo más blando.
+- FSR FG: las DLL las baja quien usa el visor; si AMD borra o mueve ese commit de GitHub, la
+  descarga falla y la fila lo dice (no se carga nada que no tenga el SHA-256 esperado). Corren
+  dentro del proceso del visor, como la DLL del driver.
+- FSR FG sin profundidad ni vectores del juego: el HUD quieto del juego puede ensuciarse cuando
+  todo lo demás se mueve rápido (56 dB en la medida), y los textos que aparecen de golpe dependen
+  del corte de escena. El menú y los avisos de Axolot no pasan por ahí.
+- Crear FSR FG en el hilo del visor tarda ~0,4 s una vez (al encenderla o si cambia la resolución
+  de la capturadora): un tirón de la imagen en ese momento.
 
 ## Qué decide Josue
 
@@ -161,4 +313,17 @@ Video del driver (F7 superresolución, F8 HDR), que no reparte nada.
 3. XeSS: (a) nada (recomendado: en esta PC FSR 4 es mejor); (b) descarga opcional desde el GitHub
    de Intel con verificación de hash, que acepte él su licencia (sin repartirla en el instalador);
    (c) solo para la iGPU Intel (poco útil: el visor corre en la dedicada).
-4. Generación de cuadros: dejar la fluidez AMD (F6) o hacer el presentador D3D12 para FSR FG.
+4. Generación de cuadros con IA (FSR FG 4): probarla en pantalla con la capturadora (Ajustes →
+   Extras → Visor de capturadora → «Fluidez con IA», o Enter en el botón de la fluidez del menú
+   rápido) y comparar con F6.
+5. Las DLL de AMD: (a) bajarlas a pedido del GitHub de AMD (como quedó); (b) no ofrecerla; (c)
+   meterlas en el instalador (+30 MB, licencia binaria de AMD junto a la AGPL: dudoso).
+6. Presentador D3D12 con la swapchain de FSR FG (lo que pedía el plan): solo si el despacho a mano
+   se ve mal en pantalla. Habría que registrar la capa del menú como interfaz y no se pudo probar
+   acá.
+7. Valores de entrada: hoy la fluidez con IA está apagada y F6 sigue siendo FRC. Si en pantalla
+   FSR FG se ve mejor, se podría hacer que F6 encienda la IA en una RX 9000 (cambio en
+   `siguiente_modo`, `chiaki-captura/src/app.rs`).
+8. El botón: hoy Enter en el botón de la fluidez rota Apagada → FRC → IA (en el menú de mosaicos
+   ← → se mueven entre botones). Un botón propio para la IA obliga a quitar otro o a achicar el
+   menú.
