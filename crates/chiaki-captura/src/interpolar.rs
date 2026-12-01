@@ -71,6 +71,8 @@ pub struct Fluidez {
     amf: chiaki_amf::Amf,
     frc: Option<(chiaki_amf::Frc, (u32, u32))>,
     ritmo: Ritmo,
+    /// Extra: «caben las intermedias» firme (sin prender y apagar por una ráfaga).
+    caben: chiaki_amf::ritmo::Histeresis,
     previa: Vec<u8>,
     actual: Vec<u8>,
     /// Fotograma real que se muestra a su hora, tras la intermedia.
@@ -173,6 +175,7 @@ impl Fluidez {
             amf,
             frc: None,
             ritmo: Ritmo::default(),
+            caben: Default::default(),
             previa: Vec::new(),
             actual: Vec::new(),
             pendiente: None,
@@ -275,7 +278,9 @@ impl Fluidez {
             (Ok(Some(t)), Paso::Interpolar { mitad }) => {
                 // FRC sigue recibiendo todo (así vuelve al instante si cambia de monitor), pero
                 // sin Hz de sobra se muestra solo el real.
-                let cabe = chiaki_amf::ritmo::cabe(self.hz, self.ritmo.fps());
+                let cabe = self
+                    .caben
+                    .decidir(chiaki_amf::ritmo::cabe(self.hz, self.ritmo.fps()), Instant::now());
                 if cabe == self.sin_margen {
                     tracing::info!(
                         "capture: AMD frame interpolation {} ({:?} Hz, {:.0?} fps)",

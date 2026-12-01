@@ -859,6 +859,8 @@ pub struct Pantalla {
     cadena: IDXGISwapChain2,
     espera: HANDLE,
     tearing: bool,
+    /// Extra: esperar el refresco del monitor al presentar (Ajustes, de fábrica sí).
+    pub vsync: bool,
     flags: DXGI_SWAP_CHAIN_FLAG,
     rtv: Option<ID3D11RenderTargetView>,
     textos: Textos,
@@ -954,6 +956,7 @@ impl Pantalla {
                 cadena,
                 espera,
                 tearing,
+                vsync: true,
                 flags,
                 rtv: None,
                 textos,
@@ -1121,13 +1124,21 @@ impl Pantalla {
         if let Some(a) = aviso {
             self.dibujar_aviso(a)?;
         }
-        let flags = if self.tearing {
-            DXGI_PRESENT_ALLOW_TEARING
+        // Extra: con sincronización vertical (de fábrica) cada cuadro espera el refresco: sin la
+        // línea que corta la imagen, que salía en cualquier altura con el monitor a Hz fijos (sin
+        // FreeSync activo) o con la fluidez AMD, que presenta a destiempo. Con FreeSync/G-SYNC el
+        // monitor sigue los fps y casi no suma retraso. Sin ella, presentación inmediata: hasta
+        // un refresco antes, pero puede cortarse.
+        let (intervalo, flags) = if self.vsync {
+            (1, DXGI_PRESENT(0))
+        } else if self.tearing {
+            (0, DXGI_PRESENT_ALLOW_TEARING)
         } else {
-            DXGI_PRESENT(0)
+            (0, DXGI_PRESENT(0))
         };
-        // SAFETY: presentación inmediata (intervalo 0): con VRR el monitor sigue los 60 fps.
-        unsafe { self.cadena.Present(0, flags).ok() }
+        // SAFETY: cadena viva de esta ventana; ALLOW_TEARING solo con intervalo 0 y si la cadena
+        // se creó con el permiso.
+        unsafe { self.cadena.Present(intervalo, flags).ok() }
     }
 
     fn dibujar_espera(&self, texto: &str) -> Result<()> {

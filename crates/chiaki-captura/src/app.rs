@@ -731,6 +731,7 @@ fn aplicar_opciones(hwnd: HWND, pantalla: &mut Pantalla, o: &opciones::Opciones)
     chiaki_input::rumble::set_vibracion_otros(o.vibracion, o.fuerza);
     pantalla.gpu.ajuste = o.ajuste;
     pantalla.gpu.entero = o.entero;
+    pantalla.vsync = o.vsync;
 }
 
 /// Dónde quedan la partida y los clips: la carpeta del perfil de OBS o, sin ella, la de
