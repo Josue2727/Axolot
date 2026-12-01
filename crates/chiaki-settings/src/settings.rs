@@ -1470,6 +1470,20 @@ impl Settings {
     // Extra: quién amplía con F7 en el visor (sin NVIDIA): "auto" (o vacío: FSR 4 en una RX 9000,
     // si no Intel XeSS), "fsr4" o "xess". Ver `chiaki_captura::escalado::Motor`.
     acc_string!(plus_visor_escalado, set_plus_visor_escalado, "plus/visor_escalado");
+    // Extra: fluidez del visor. Imágenes por cada imagen del juego: "auto" (o vacío), "2", "3"
+    // o "4"; candado del HUD; y qué cuenta como imagen nueva: "auto" (o vacío) o "30" (juego
+    // fijo a 30 por una capturadora a 60). Ver `chiaki_captura::compas`.
+    acc_string!(
+        plus_visor_fluidez_multiplicador,
+        set_plus_visor_fluidez_multiplicador,
+        "plus/visor_fluidez_multiplicador"
+    );
+    acc_bool!(plus_visor_fluidez_hud, set_plus_visor_fluidez_hud, "plus/visor_fluidez_hud", true);
+    acc_string!(
+        plus_visor_fluidez_cadencia,
+        set_plus_visor_fluidez_cadencia,
+        "plus/visor_fluidez_cadencia"
+    );
     // Formato de F12: "" o "png" = PNG, "jpg" = JPG.
     acc_string!(plus_captura_formato, set_plus_captura_formato, "plus/captura_formato");
     // Extra: HDR de la capturadora: "auto" (o vacío), "10" (pedir 10 bits), "pq" o "hlg"

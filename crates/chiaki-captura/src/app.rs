@@ -45,7 +45,7 @@ use super::capa::{Capa, Contenido, Encima};
 use super::consola::{self, Consola, Fuente};
 use super::formato::{self, COLORES};
 use super::afmf;
-use super::interpolar::{Fluidez, Temporizador};
+use super::interpolar::{Fluidez, Temporizador, Toca};
 use super::mando::Mando;
 use super::menu::{self, Accion, EstadoMando, Menu, TeclaMenu};
 use super::opciones;
@@ -1112,7 +1112,7 @@ fn texto_ritmo(f: &Fluidez) -> String {
     match f.fps() {
         Some(fps) => {
             let de = fps.round() as u32;
-            t!("capture.fluidez.ritmo", de = de, a = de * 2)
+            t!("capture.fluidez.ritmo", de = de, a = de * f.multiplicador())
         }
         None => t!("capture.fluidez.activa").to_owned(),
     }
@@ -1390,10 +1390,12 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     if cfg.afmf && afmf_visor.hay {
         let _ = afmf_visor.encender();
     }
-    // Para mostrar el fotograma real a su hora tras la intermedia.
+    // Para mostrar cada imagen de la fluidez a su hora.
     let temporizador = Temporizador::nuevo()
         .inspect_err(|e| tracing::warn!("capture: no high-resolution timer: {e}"))
         .ok();
+    // Extra: con FreeSync encendido se presenta sin esperar el refresco fijo (ver `vrr.rs`).
+    let mut vrr = super::vrr::Vrr::nuevo();
     // Menú y avisos en una capa que no sale en capturas (OBS, Discord), con los colores del
     // tema de la app (también si es de la comunidad: este proceso los lee por su cuenta; los
     // que no valgan ya quedan en el registro).
@@ -2293,6 +2295,12 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             let _ = unsafe { DestroyWindow(hwnd) };
         }
 
+        // Extra: ¿FreeSync en el monitor de la ventana? (cada 2 s; solo lee el driver).
+        if vrr.revisar(hwnd) {
+            pantalla.vrr = vrr.activo;
+            pantalla.hz_max = vrr.hz;
+        }
+
         // Fotograma nuevo → a la GPU.
         let mut llegada = None;
         {
@@ -2307,12 +2315,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     Some(fl) => {
                         let (m, r) = COLORES[cfg.color];
                         fl.monitor(hwnd);
+                        fl.ajustes = opciones.fluidez;
+                        fl.vrr = pantalla.vrr_activo();
                         let mat = pantalla.gpu.matriz(m, r);
-                        let p = fl.llega(&mut pantalla.gpu, &f, mat);
-                        if let (Some(t), Some(k)) = (fl.proximo(), temporizador.as_ref()) {
-                            k.armar(t.saturating_duration_since(Instant::now()));
-                        }
-                        p
+                        fl.llega(&mut pantalla.gpu, &f, mat)
                     }
                     None => true,
                 };
@@ -2327,11 +2333,17 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 };
             }
         }
-        // Fluidez: el fotograma real tras la intermedia, a su hora; si FRC falló, se apaga.
+        // Fluidez: cada imagen de la cola a su hora; si FRC falló, se apaga.
         let fuente_hdr = pantalla.gpu.curva().es_hdr();
         if let Some(fl) = fluidez.as_mut().filter(|_| !fuente_hdr) {
-            if fl.toca(&mut pantalla.gpu, Instant::now()) {
-                repintar = true;
+            match fl.toca(&mut pantalla.gpu, Instant::now()) {
+                Toca::Nada => {}
+                Toca::Intermedia => repintar = true,
+                // El real cuenta para las estadísticas como si llegara ahora.
+                Toca::Real(t) => llegada = Some(t),
+            }
+            if let (Some(t), Some(k)) = (fl.proximo(), temporizador.as_ref()) {
+                k.armar(t.saturating_duration_since(Instant::now()));
             }
             if let Some(e) = fl.fallo.take() {
                 // Extra: si fue la IA, la fila dice por qué en corto; la opción queda (al volver

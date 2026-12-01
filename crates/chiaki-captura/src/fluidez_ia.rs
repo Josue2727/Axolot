@@ -89,6 +89,8 @@ pub struct MotorIa {
     estado: Arc<Mutex<Estado>>,
     interpolador: Option<Interpolador>,
     detector: Detector,
+    /// Extra: FSR FG rechazó varias intermedias por cuadro (×3 o más): solo una (×2).
+    solo_una: bool,
 }
 
 /// Extra: una sola descarga a la vez en la carpeta de las DLL (la instalación al abrir el visor y
@@ -244,8 +246,8 @@ fn preparar(estado: Arc<Mutex<Estado>>, tam: (u32, u32)) {
 
 /// Lo que da [`MotorIa::procesar`].
 pub enum Salida {
-    /// La intermedia entre el fotograma anterior y este.
-    Intermedia(ID3D11ShaderResourceView),
+    /// Las intermedias entre el fotograma anterior y este, en orden (extra: una o varias).
+    Intermedias(Vec<ID3D11ShaderResourceView>),
     /// Todavía no (bajando, preparando, primer fotograma o corte de escena).
     Nada,
     /// Falló: por qué y el detalle técnico. Se vuelve al video sin intermedias.
@@ -261,6 +263,7 @@ impl MotorIa {
             estado,
             interpolador: None,
             detector: Detector::default(),
+            solo_una: false,
         }
     }
 
@@ -290,9 +293,18 @@ impl MotorIa {
         self.interpolador.as_ref().and_then(Interpolador::version)
     }
 
+    /// Extra: cuántas intermedias por cuadro puede dar (1 si FSR FG rechazó más).
+    pub fn maximo(&self) -> usize {
+        if self.solo_una {
+            1
+        } else {
+            chiaki_escalado::generacion::MAXIMO_GENERADAS
+        }
+    }
+
     /// Fotograma distinto nuevo: `tex` es su imagen RGB (BGRA8, de [`Gpu::a_rgb`]), `f` el
-    /// fotograma (para ver si hay un corte de escena), `reiniciar` si el ritmo se cortó y
-    /// `delta_ms` el tiempo desde el anterior.
+    /// fotograma (para ver si hay un corte de escena), `reiniciar` si el ritmo se cortó,
+    /// `delta_ms` el tiempo desde el anterior y `cuantas` las intermedias que se piden.
     pub fn procesar(
         &mut self,
         gpu: &Gpu,
@@ -300,6 +312,7 @@ impl MotorIa {
         f: &Fotograma,
         reiniciar: bool,
         delta_ms: f32,
+        cuantas: usize,
     ) -> Salida {
         let (w, h) = (f.ancho as usize, f.alto as usize);
         let huella = match f.sub {
@@ -341,6 +354,7 @@ impl MotorIa {
                 }
             }
         }
+        let cuantas = cuantas.clamp(1, self.maximo());
         let Some(it) = self.interpolador.as_mut() else {
             return Salida::Nada;
         };
@@ -351,8 +365,17 @@ impl MotorIa {
         // `a_rgb` ya no está enlazada como destino.
         unsafe { gpu.ctx.CopyResource(entrada, tex) };
         let reiniciar = reiniciar || corte || nuevo;
-        match it.procesar(reiniciar, delta_ms) {
-            Ok(v) if !reiniciar => Salida::Intermedia(v),
+        let r = match it.procesar_varias(reiniciar, delta_ms, cuantas) {
+            // Extra: si FSR FG no acepta varias por cuadro, se sigue con una (×2).
+            Err(e) if cuantas > 1 => {
+                tracing::warn!("capture: AMD FSR FG with {cuantas} frames per pair failed ({e}); using 1");
+                self.solo_una = true;
+                it.procesar_varias(true, delta_ms, 1).map(|_| Vec::new())
+            }
+            r => r,
+        };
+        match r {
+            Ok(v) if !reiniciar && !v.is_empty() => Salida::Intermedias(v),
             Ok(_) => Salida::Nada,
             Err(e) => Salida::Fallo(Motivo::Fallo, e),
         }

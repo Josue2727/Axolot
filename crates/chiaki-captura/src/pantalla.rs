@@ -1179,6 +1179,12 @@ pub struct Pantalla {
     /// Extra: el monitor no aceptó HDR10 para la señal HDR de la capturadora: se adapta a SDR
     /// hasta que cambie el monitor.
     hdr10_no: bool,
+    /// Extra: el monitor tiene FreeSync encendido (ver `vrr.rs`): se presenta sin esperar el
+    /// refresco, cada imagen a su hora, como mucho a `hz_max`.
+    pub vrr: bool,
+    pub hz_max: Option<u32>,
+    /// Extra: cuándo se presentó la última imagen (para no pasar de `hz_max` con FreeSync).
+    ultimo: Option<std::time::Instant>,
 }
 
 fn color(r: f32, g: f32, b: f32, a: f32) -> D2D1_COLOR_F {
@@ -1273,6 +1279,9 @@ impl Pantalla {
                 hdr10: false,
                 monitor_hdr: false,
                 hdr10_no: false,
+                vrr: false,
+                hz_max: None,
+                ultimo: None,
             };
             p.crear_objetivos()?;
             Ok(p)
@@ -1444,19 +1453,41 @@ impl Pantalla {
         self.dibujar_encima()?;
         // Extra: con sincronización vertical (de fábrica) cada cuadro espera el refresco: sin la
         // línea que corta la imagen, que salía en cualquier altura con el monitor a Hz fijos (sin
-        // FreeSync activo) o con la fluidez AMD, que presenta a destiempo. Con FreeSync/G-SYNC el
-        // monitor sigue los fps y casi no suma retraso. Sin ella, presentación inmediata: hasta
-        // un refresco antes, pero puede cortarse.
-        let (intervalo, flags) = if self.vsync {
+        // FreeSync activo) o con la fluidez AMD, que presenta a destiempo. Sin ella, presentación
+        // inmediata: hasta un refresco antes, pero puede cortarse.
+        // Extra: con FreeSync encendido, sin esperar: es lo que hace falta para que el monitor
+        // siga a las imágenes (con `Present(1, 0)` en ventana se queda en sus Hz fijos, medido).
+        // Como mucho a sus Hz máximos: por encima sí cortaría la imagen.
+        let vrr = self.vrr_activo();
+        let (intervalo, flags) = if vrr {
+            (0, DXGI_PRESENT_ALLOW_TEARING)
+        } else if self.vsync {
             (1, DXGI_PRESENT(0))
         } else if self.tearing {
             (0, DXGI_PRESENT_ALLOW_TEARING)
         } else {
             (0, DXGI_PRESENT(0))
         };
+        if vrr
+            && let (Some(u), Some(hz)) = (self.ultimo, self.hz_max.filter(|h| *h > 0))
+        {
+            let minimo = std::time::Duration::from_secs_f64(1.0 / f64::from(hz));
+            let pasado = u.elapsed();
+            if pasado < minimo {
+                std::thread::sleep(minimo - pasado);
+            }
+        }
         // SAFETY: cadena viva de esta ventana; ALLOW_TEARING solo con intervalo 0 y si la cadena
         // se creó con el permiso.
-        unsafe { self.cadena.Present(intervalo, flags).ok() }
+        let r = unsafe { self.cadena.Present(intervalo, flags).ok() };
+        self.ultimo = Some(std::time::Instant::now());
+        r
+    }
+
+    /// Extra: ¿se presenta con FreeSync (sin esperar el refresco)? Hace falta que la cadena se
+    /// haya creado con permiso para cortar (lo da Windows 10 1607 o más nuevo).
+    pub fn vrr_activo(&self) -> bool {
+        self.vrr && self.tearing
     }
 
     /// Extra: lo de la capa dibujado dentro de la imagen (pantalla completa, ver
