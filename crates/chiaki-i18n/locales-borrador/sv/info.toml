@@ -1,0 +1,22 @@
+# Axolot — Svenska (sv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Info och kom igång"
+subtitle = "Allt du behöver för din första strömning"
+welcome_title = "Välkommen och portabelt läge"
+welcome_desc = "Axolot sparar allt (inställningar, registrerade konsoler, loggar) i en enda mapp: bredvid appen i portabelt läge, annars i din användarmapp."
+mode = "Läge"
+portable = "Portabelt"
+user_dir = "Användarmapp"
+data_folder = "Datamapp"
+psn_title = "Anslut PSN"
+psn_desc = "Logga in med ditt PSN-konto för att använda Remote Play över internet (det hämtar också PSN-konto-ID:t för registreringen)."
+psn_button = "Starta PSN-inloggning"
+regist_desc = "Slå på Remote Play på konsolen, visa den 8-siffriga PIN-koden och följ guiden. Klart."
+get_started = "Kom igång"
+about = "Om"
+version = "Version"
+log_dir = "Loggmapp"
+credits = "Endast Windows · Axolot är en fork av chiaki-rust, Rust-porten av chiaki-ng · AGPL-3.0 med OpenSSL-undantag"
+credits_linux = "Linux · Axolot är en fork av chiaki-rust, Rust-porten av chiaki-ng · AGPL-3.0 med OpenSSL-undantag"
+free_notice = "Det är gratis och öppen källkod. Ladda bara ned det från den officiella sidan ({url}); om du betalade för det har du blivit lurad."

@@ -1,0 +1,51 @@
+# Axolot — Čeština (cs). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Zrušit"
+ok = "OK"
+select = "Vybrat"
+
+[common.status]
+ready = "Připravena"
+standby = "V klidovém režimu"
+offline = "Offline"
+unregistered = "Neregistrována"
+
+[nav]
+home = "Domů"
+consoles = "Konzole"
+settings = "Nastavení"
+about = "O aplikaci"
+
+[theme]
+vice = "Vice (západ slunce)"
+azulejo = "Azulejo (modrá)"
+xochimilco = "Xochimilco (nefrit)"
+neon = "Neon (fialová)"
+grafito = "Grafit (oranžová)"
+azul_clasico = "Klasická modrá"
+verde_consola = "Konzolová zelená"
+rojo_portatil = "Kapesní červená"
+retro = "Retro 8 bit"
+ciudad = "Město v noci"
+nordico = "Severská říše"
+espartano = "Sparťan"
+velocidad = "Rychlost"
+dorado = "Zlaté země"
+espiritu = "Duch lesa"
+
+[app]
+tagline = "Klient PS Remote Play"
+play_anywhere = "Hrajte kdekoli"
+connection_ended = "Připojení ukončeno"
+pin_required = "Je vyžadován PIN"
+
+[startup]
+capture_failed = "Záznamovou kartu se nepodařilo otevřít: {error}"
+capture_unsupported = "Prohlížeč záznamové karty zatím není v Linuxu k dispozici."
+settings_open_failed = "Soubor settings.ini se nepodařilo otevřít: {error}"
+settings_save_failed = "Soubor settings.ini se nepodařilo uložit: {error}"
+pswrap_imported = "Importováno z PS-WRAP:\n\n• Konzole: {consoles}\n• Nastavení: {settings}\n• Relace PSN: {psn}"
+none = "žádné"
+yes = "ano"
+no = "ne"

@@ -242,7 +242,8 @@ fn base() -> &'static Idioma {
 
 /// Extra: lo que el sistema puede pedir con otro nombre que el de la carpeta: la escritura del
 /// chino (`zh-Hant`, `zh-HK` → `zh-TW`; `zh-Hans`, `zh-SG`, `zh` → `zh-CN`) y códigos viejos o
-/// de ISO 639-3 del mismo idioma (`tl` → `fil`, `jw` → `jv`, `in` → `id`, `prs` → `fa`…).
+/// de ISO 639-3 del mismo idioma (`tl` → `fil`, `jw` → `jv`, `in` → `id`, `iw` → `he`,
+/// `mo` → `ro`, `zsm` → `ms`, `prs` → `fa`…).
 /// `Some("")`: ese idioma en esa escritura no está (el panyabí de Pakistán se escribe con el
 /// alfabeto árabe y el de aquí, en gurmukhi). `escritura` en minúsculas y `region` en mayúsculas.
 fn equivalente(lengua: &str, escritura: &str, region: &str) -> Option<&'static str> {
@@ -261,6 +262,8 @@ fn equivalente(lengua: &str, escritura: &str, region: &str) -> Option<&'static s
         "jw" => "jv",
         "in" => "id",
         "iw" => "he",
+        "zsm" => "ms",
+        "mo" => "ro",
         "pes" | "prs" => "fa",
         "arb" => "ar",
         "swh" => "sw",
@@ -699,6 +702,10 @@ mod tests {
         assert_eq!(id("jw"), "jv");
         assert_eq!(id("in-ID"), "id");
         assert_eq!(id("prs-AF"), "fa");
+        assert_eq!(id("iw"), "he");
+        assert_eq!(id("iw-IL"), "he");
+        assert_eq!(id("mo"), "ro");
+        assert_eq!(id("zsm"), "ms");
         // Con región o escritura: el idioma.
         assert_eq!(id("ar-SA"), "ar");
         assert_eq!(id("fa-IR"), "fa");
@@ -714,6 +721,21 @@ mod tests {
         assert_eq!(id("tr-TR"), "tr");
         assert_eq!(id("vi-VN"), "vi");
         assert_eq!(id("it-CH"), "it");
+        assert_eq!(id("he-IL"), "he");
+        assert_eq!(id("uk-UA"), "uk");
+        assert_eq!(id("el-GR"), "el");
+        assert_eq!(id("el-CY"), "el");
+        assert_eq!(id("sv-SE"), "sv");
+        assert_eq!(id("sv-FI"), "sv");
+        assert_eq!(id("nl-NL"), "nl");
+        assert_eq!(id("nl-BE"), "nl");
+        assert_eq!(id("pl-PL"), "pl");
+        assert_eq!(id("ms-MY"), "ms");
+        assert_eq!(id("ms-Latn-BN"), "ms");
+        assert_eq!(id("ro-RO"), "ro");
+        assert_eq!(id("ro-MD"), "ro");
+        assert_eq!(id("cs-CZ"), "cs");
+        assert_eq!(id("hu-HU"), "hu");
         // El panyabí de Pakistán (alfabeto árabe) no es el de aquí (gurmukhi).
         assert_eq!(id("pa-Arab-PK"), "en");
         assert_eq!(id("pa-PK"), "en");
@@ -722,14 +744,14 @@ mod tests {
 
     #[test]
     fn derecha_a_izquierda() {
-        for c in ["ar", "fa", "ur", "fa-IR", "ar_EG"] {
+        for c in ["ar", "fa", "ur", "he", "fa-IR", "ar_EG", "he-IL"] {
             assert!(es_rtl(c), "{c}");
         }
         for c in ["en", "es-419", "ja", "hi", "ta", "zh-TW", "am", ""] {
             assert!(!es_rtl(c), "{c}");
         }
         let rtl: Vec<&str> = idiomas().iter().filter(|i| i.rtl()).map(|i| i.id).collect();
-        assert_eq!(rtl, ["ar", "fa", "ur"]);
+        assert_eq!(rtl, ["ar", "fa", "he", "ur"]);
         // Empieza con algo latino o un marcador: RLM delante. En árabe desde el principio, o
         // sin letras árabes: igual.
         let rlm = |s: &str| format!("{RLM}{s}");
@@ -738,6 +760,7 @@ mod tests {
         assert_eq!(con_direccion_rtl("3 ثوانٍ"), None);
         assert_eq!(con_direccion_rtl("متصل بـ PS5"), None);
         assert_eq!(con_direccion_rtl("Steam"), None);
+        assert_eq!(con_direccion_rtl("Steam לא מותקן"), Some(rlm("Steam לא מותקן")));
         assert_eq!(con_direccion_rtl("{n} fps"), None);
         assert_eq!(con_direccion_rtl(&rlm("F7 للإيقاف")), None);
         // Cada línea por su cuenta.
@@ -760,7 +783,7 @@ mod tests {
         let en = base();
         let total = en.claves().count();
         let borradores: Vec<&Idioma> = idiomas().iter().filter(|i| i.borrador).collect();
-        assert!(borradores.len() >= 23, "{}", borradores.len());
+        assert!(borradores.len() >= 33, "{}", borradores.len());
         for i in borradores {
             assert!(!COMPLETOS.contains(&i.id), "{} es borrador y completo", i.id);
             let faltan: Vec<&str> = en.claves().filter(|k| i.texto(k).is_none()).collect();

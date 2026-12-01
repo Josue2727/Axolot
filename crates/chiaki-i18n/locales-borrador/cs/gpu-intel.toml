@@ -1,0 +1,17 @@
+# Axolot — Čeština (cs). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Superrozlišení Intel"
+intel_vsr_desc = "Když je okno větší než stream, ovladač Intel ho zvětší svým superrozlišením, místo aby ho jen roztáhl. Na integrované grafice funguje jen s videem do 960×540: v Nastavení › Stream zvolte 540p nebo 360p (hodí se při pomalé Wi-Fi). Stojí méně než 0,2 ms na snímek. Vyžaduje Intel Arc nebo integrovanou grafiku Intel Xe; platí od dalšího streamu"
+intel_status_ready = "Stav: připraveno; na této grafické kartě funguje s videem do {tam}."
+intel_status_nada = "Stav: ovladač Intel superrozlišení přijímá, ale obraz nezměnil při žádné velikosti videa (1080p, 720p, 540p ani 360p)."
+intel_status_no_intel = "Stav: Axolot používá {gpu}, což není Intel, takže superrozlišení Intel není k dispozici."
+
+[stream.menu]
+intel_vsr = "Superrozlišení Intel"
+intel_vsr_on = "Superrozlišení Intel zapnuto: video do {tam} ovladač Intel zvětší na velikost okna. F7 ho vypne"
+intel_vsr_off = "Superrozlišení Intel vypnuto (F7)"
+intel_no_disponible = "Superrozlišení Intel není na této grafické kartě k dispozici"
+
+[capture.rtx]
+intel_hasta = "Jen do {tam}"

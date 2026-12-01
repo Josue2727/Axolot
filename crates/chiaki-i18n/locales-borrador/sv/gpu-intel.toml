@@ -1,0 +1,17 @@
+# Axolot — Svenska (sv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Intel superupplösning"
+intel_vsr_desc = "När fönstret är större än strömmen skalar Intel-drivrutinen upp den med sin superupplösning i stället för att bara sträcka ut den. På integrerad grafik fungerar det bara med video upp till 960×540: välj 540p eller 360p i Inställningar › Strömning (bra på långsamt Wi-Fi). Det kostar under 0,2 ms per bildruta. Kräver Intel Arc eller integrerad Intel Xe-grafik; gäller från nästa strömning"
+intel_status_ready = "Status: redo; på det här grafikkortet fungerar det med video upp till {tam}."
+intel_status_nada = "Status: Intel-drivrutinen accepterar superupplösning, men den ändrade inte bilden i någon videostorlek (1080p, 720p, 540p eller 360p)."
+intel_status_no_intel = "Status: Axolot använder {gpu}, som inte är Intel, så Intel superupplösning är inte tillgänglig."
+
+[stream.menu]
+intel_vsr = "Intel superupplösning"
+intel_vsr_on = "Intel superupplösning på: med video upp till {tam} skalar Intel-drivrutinen upp den till fönstrets storlek. F7 stänger av"
+intel_vsr_off = "Intel superupplösning av (F7)"
+intel_no_disponible = "Intel superupplösning finns inte på det här grafikkortet"
+
+[capture.rtx]
+intel_hasta = "Bara upp till {tam}"

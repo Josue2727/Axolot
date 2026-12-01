@@ -1,0 +1,15 @@
+# Axolot — Română (ro). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Prin placa de captură, cu cablu component sau AV"
+paso_conexion = "Conexiune"
+conexion_titulo = "Conectați PS3 la placa de captură"
+paso1 = "Folosiți cablul component (verde, albastru și roșu) sau cablul AV (galben). Aveți nevoie de o placă de captură cu această intrare."
+paso2 = "Sunetul trece prin mufele albă și roșie: conectați-le la intrarea audio a plăcii de captură."
+paso3 = "Scoateți cablul HDMI din PS3. Dacă rămâne conectat, consola s-ar putea să nu trimită imagine prin celelalte cabluri."
+paso4 = "Pe PS3, mergeți la Settings › Display Settings › Video Output Settings, alegeți „Component / D-Terminal” și bifați 720p și 1080i (cu cablul AV, alegeți „Composite / S Video”)."
+calidad = "Prin component obțineți 720p sau 1080i; prin cablul AV, definiție standard."
+hdmi_titulo = "Și HDMI?"
+hdmi = "Prin HDMI, PS3 protejează mereu imaginea cu HDCP, așa că plăcile de captură nu o pot afișa. Prin component sau AV ajunge fără această protecție."
+sin_imagen = "Nicio imagine după schimbarea ieșirii? Opriți PS3, apoi porniți-l ținând apăsat butonul de pornire aproximativ cinci secunde: revine la rezoluția standard."
+linea = "Prin placa de captură, cu clipuri și transmisii live"

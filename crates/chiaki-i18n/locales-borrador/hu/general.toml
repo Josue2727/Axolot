@@ -1,0 +1,6 @@
+# Axolot — Magyar (hu). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[language]
+name = "Magyar"
+auto = "Automatikus (Windows nyelve)"
+auto_system = "Automatikus (a rendszer nyelve)"

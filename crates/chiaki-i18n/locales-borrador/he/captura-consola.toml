@@ -1,0 +1,14 @@
+# Axolot — עברית (he). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "איזו קונסולה מחוברת לכרטיס הלכידה?"
+porque = "כך היא תופיע בשמה בבית ובקונסולות, והמציג ייתן את הטיפים הנכונים (HDCP, כבלים). זו PS3? יש לחזור ולבחור \"PS3\"."
+ps5 = "דרך HDMI. יש לכבות את HDCP בהגדרות שלה: נראה לך איך"
+ps4 = "דרך HDMI. יש לכבות את HDCP בהגדרות שלה: נראה לך איך"
+xbox = "One או Series, דרך HDMI"
+switch = "בתחנת העגינה, דרך HDMI"
+otra = "קונסולה אחרת"
+otra_desc = "רטרו, מחשב או כל דבר אחר שמגיע לכרטיס הלכידה"
+ajuste = "קונסולה מחוברת"
+ajuste_desc = "זו שמגיעה דרך כרטיס הלכידה שבשימוש. המציג משתמש בה לטיפים (HDCP, כבלים), לתיקיית צילומי המסך ול-Discord."
+sin_elegir = "לא נבחרה"

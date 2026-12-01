@@ -1,0 +1,14 @@
+# Axolot — Magyar (hu). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Melyik konzol csatlakozik a rögzítőkártyához?"
+porque = "Így a nevével jelenik meg a Kezdőlapon és a Konzolok között, a megjelenítő pedig a megfelelő tippeket adja (HDCP, kábelek). PS3? Lépjen vissza, és válassza a „PS3” lehetőséget."
+ps5 = "HDMI-n keresztül. A HDCP-t ki kell kapcsolni a beállításaiban: megmutatjuk, hogyan"
+ps4 = "HDMI-n keresztül. A HDCP-t ki kell kapcsolni a beállításaiban: megmutatjuk, hogyan"
+xbox = "One vagy Series, HDMI-n keresztül"
+switch = "A dokkolóban, HDMI-n keresztül"
+otra = "Másik konzol"
+otra_desc = "Retró konzol, PC vagy bármi más, ami a rögzítőkártyára jut"
+ajuste = "Csatlakoztatott konzol"
+ajuste_desc = "Az, amelyik a használt rögzítőkártyán keresztül érkezik. A megjelenítő a tippekhez (HDCP, kábelek), a képernyőképek mappájához és a Discordhoz használja."
+sin_elegir = "Nincs kiválasztva"

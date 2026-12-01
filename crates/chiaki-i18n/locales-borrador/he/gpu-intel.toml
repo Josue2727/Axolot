@@ -1,0 +1,17 @@
+# Axolot — עברית (he). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "רזולוציית-על של Intel"
+intel_vsr_desc = "כשהחלון גדול מהשידור, מנהל ההתקן של Intel מגדיל אותו ברזולוציית-העל שלו במקום רק למתוח אותו. בגרפיקה משולבת זה עובד רק עם וידאו עד 960×540: יש לבחור 540p או 360p בהגדרות › שידור (שימושי ב-Wi-Fi איטי). העלות פחות מ-0.2 ms לפריים. נדרש Intel Arc או גרפיקה משולבת Intel Xe; חל מהשידור הבא"
+intel_status_ready = "מצב: מוכן; בכרטיס המסך הזה זה עובד עם וידאו עד {tam}."
+intel_status_nada = "מצב: מנהל ההתקן של Intel מקבל את רזולוציית-העל, אבל היא לא שינתה את התמונה באף גודל וידאו (1080p,‏ 720p,‏ 540p או 360p)."
+intel_status_no_intel = "מצב: Axolot משתמש ב-{gpu}, שאינו Intel, ולכן רזולוציית-העל של Intel אינה זמינה."
+
+[stream.menu]
+intel_vsr = "רזולוציית-על של Intel"
+intel_vsr_on = "רזולוציית-העל של Intel פועלת: עם וידאו עד {tam}, מנהל ההתקן של Intel מגדיל אותו לגודל החלון. F7 לכיבוי"
+intel_vsr_off = "רזולוציית-העל של Intel כבויה (F7)"
+intel_no_disponible = "רזולוציית-העל של Intel אינה זמינה בכרטיס המסך הזה"
+
+[capture.rtx]
+intel_hasta = "רק עד {tam}"

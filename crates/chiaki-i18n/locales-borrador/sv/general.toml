@@ -1,0 +1,6 @@
+# Axolot — Svenska (sv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[language]
+name = "Svenska"
+auto = "Automatiskt (Windows-språk)"
+auto_system = "Automatiskt (systemets språk)"

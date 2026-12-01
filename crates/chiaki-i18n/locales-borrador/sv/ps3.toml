@@ -1,0 +1,15 @@
+# Axolot — Svenska (sv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Via inspelningskort, med komponent- eller AV-kabel"
+paso_conexion = "Anslutning"
+conexion_titulo = "Anslut din PS3 till inspelningskortet"
+paso1 = "Använd komponentkabeln (grön, blå och röd) eller AV-kabeln (gul). Du behöver ett inspelningskort med den ingången."
+paso2 = "Ljudet går genom de vita och röda kontakterna: anslut dem till inspelningskortets ljudingång."
+paso3 = "Dra ur HDMI-kabeln från PS3:an. Om den sitter kvar kanske konsolen inte skickar bild via de andra kablarna."
+paso4 = "På PS3:an, gå till Settings › Display Settings › Video Output Settings, välj ”Component / D-Terminal” och markera 720p och 1080i (med AV-kabeln väljer du ”Composite / S Video”)."
+calidad = "Via komponent får du 720p eller 1080i; via AV-kabeln standardupplösning."
+hdmi_titulo = "Och HDMI?"
+hdmi = "Via HDMI skyddar PS3:an alltid bilden med HDCP, så inspelningskort kan inte visa den. Via komponent eller AV kommer den utan det skyddet."
+sin_imagen = "Ingen bild efter att du ändrat utgången? Stäng av PS3:an och slå sedan på den genom att hålla in strömknappen i ungefär fem sekunder: den återgår till standardupplösningen."
+linea = "Via inspelningskortet, med klipp och strömning"
