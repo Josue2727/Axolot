@@ -21,6 +21,8 @@ modo=${2:-ambos}
 export AXOLOT_PRUEBA_HTTP=1 AXOLOT_URL="$url"
 trabajo=${XDG_CACHE_HOME:-$HOME/.cache}/axolot-instalar
 bin=$HOME/.local/bin/axolot
+# En NixOS queda en el perfil de Nix.
+[ ! -e /etc/NIXOS ] || bin=$HOME/.nix-profile/bin/axolot
 PATH=$HOME/.cargo/bin:$PATH
 
 resultado() { printf 'RESULTADO %s: %s\n' "$1" "$2"; }
@@ -34,11 +36,13 @@ paso() { # nombre, orden...
   n=$1
   shift
   t0=$(date +%s)
-  if "$@" >"/tmp/axolot-prueba-$n.log" 2>&1; then
+  codigo=0
+  "$@" >"/tmp/axolot-prueba-$n.log" 2>&1 || codigo=$?
+  if [ "$codigo" -eq 0 ]; then
     resultado "$n" "ok ($(($(date +%s) - t0)) s)"
     return 0
   fi
-  resultado "$n" "FALLA (código $?, $(($(date +%s) - t0)) s); últimas líneas:"
+  resultado "$n" "FALLA (código $codigo, $(($(date +%s) - t0)) s); últimas líneas:"
   tail -n 15 "/tmp/axolot-prueba-$n.log" | sed 's/^/    | /'
   return 1
 }
@@ -49,6 +53,13 @@ humo() {
     d=/tmp/axolot-prueba-scripts
     mkdir -p "$d"
     for f in deps.sh humo.sh; do curl -fsSL -o "$d/$f" "$url/pruebas/$f" || return 1; done
+  fi
+  if [ -e /run/ostree-booted ] && [ ! -e /run/.containerenv ] && ! command -v Xvfb >/dev/null 2>&1; then
+    # Sistema por imágenes: Xvfb y el Vulkan por software van en el contenedor donde se compiló.
+    # Que el instalado encuentra sus bibliotecas fuera del contenedor lo mira el paso «bibliotecas».
+    toolbox run -c axolot-compilar sudo sh "$d/deps.sh" --humo || return 1
+    toolbox run -c axolot-compilar sh "$d/humo.sh" "$bin"
+    return
   fi
   if ! command -v Xvfb >/dev/null 2>&1; then
     if [ -e /etc/NIXOS ] || [ -e /run/ostree-booted ]; then
