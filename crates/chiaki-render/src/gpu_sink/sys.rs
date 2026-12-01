@@ -1440,6 +1440,14 @@ pub fn draw_and_present(
                 }
             }
             d3d.context.Draw(3, 0);
+            // Extra: «Pantalla grande en VR» (chiaki-vr): el cuadro ya dibujado, también para
+            // el visor (copia en la GPU; solo en SDR y solo con el visor pedido).
+            if chiaki_vr::activo() && !d3d.hdr10 {
+                let parte = chiaki_vr::recorte((d3d.width, d3d.height), (vp_x, vp_y, vp_w, vp_h));
+                if let (Ok(buf), Some(parte)) = (d3d.swap_chain.GetBuffer::<ID3D11Texture2D>(0), parte) {
+                    chiaki_vr::entregar(&d3d.device, &d3d.context, &buf, parte);
+                }
+            }
             d3d.context.Flush();
         }
         let sin_espera = sync_interval == 0

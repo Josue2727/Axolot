@@ -1,0 +1,18 @@
+# Axolot : grand écran en VR (la vidéo du jeu sur un écran virtuel dans un casque OpenXR).
+# Français : vouvoiement, « manette ». Laissez les {marqueurs} tels quels.
+
+[vr]
+seccion = "Grand écran en VR"
+activar = "Grand écran en VR"
+activar_desc = "Au lancement du jeu, la vidéo s’affiche aussi dans votre casque, sur un écran virtuel (SDR uniquement). Vous jouez avec la manette de la console. Le menu d’Axolot reste sur le moniteur."
+listo = "Runtime du casque : {nombre} (OpenXR)"
+sin_runtime = "Aucun runtime OpenXR trouvé. Installez SteamVR (ou l’application de votre casque) et définissez-le comme runtime OpenXR."
+roto = "Le runtime OpenXR choisi est inutilisable. Définissez-le à nouveau dans SteamVR ou dans l’application de votre casque."
+ancho = "Largeur de l’écran"
+ancho_desc = "Environ {pulgadas} pouces en 16/9."
+distancia = "Distance de l’écran"
+esperando = "En attente du casque (allumez-le et mettez-le)."
+mostrando = "La vidéo s’affiche dans le casque."
+error = "Impossible d’ouvrir le casque. Les détails sont dans le journal."
+no_se_pudo = "Impossible d’ouvrir le casque"
+no_se_pudo_desc = "Le jeu continue sur le moniteur. Vérifiez « Grand écran en VR » dans les Paramètres."

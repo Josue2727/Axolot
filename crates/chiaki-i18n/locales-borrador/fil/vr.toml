@@ -1,0 +1,17 @@
+# Axolot — Filipino (fil). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Malaking screen sa VR"
+activar = "Malaking screen sa VR"
+activar_desc = "Pagsimula ng laro, makikita rin ang video sa iyong headset sa isang virtual na screen (SDR lang). Maglalaro ka gamit ang controller ng console; mananatili sa monitor ang menu ng Axolot."
+listo = "Runtime ng headset: {nombre} (OpenXR)"
+sin_runtime = "Walang nakitang OpenXR runtime. I-install ang SteamVR (o ang app ng iyong headset) at itakda ito bilang OpenXR runtime."
+roto = "Hindi magamit ang napiling OpenXR runtime. Itakda itong muli sa SteamVR o sa app ng iyong headset."
+ancho = "Lapad ng screen"
+ancho_desc = "Mga {pulgadas} pulgada sa 16:9."
+distancia = "Layo ng screen"
+esperando = "Hinihintay ang headset (i-on at isuot ito)."
+mostrando = "Nakikita ang video sa headset."
+error = "Hindi mabuksan ang headset. Nasa log ang mga detalye."
+no_se_pudo = "Hindi mabuksan ang headset"
+no_se_pudo_desc = "Tuloy ang laro sa monitor. Tingnan ang «Malaking screen sa VR» sa Settings."

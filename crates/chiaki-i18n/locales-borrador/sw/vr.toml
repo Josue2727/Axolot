@@ -1,0 +1,17 @@
+# Axolot — Kiswahili (sw). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Skrini kubwa katika VR"
+activar = "Skrini kubwa katika VR"
+activar_desc = "Mchezo ukianza, video itaonekana pia kwenye vifaa vyako vya kichwa kwenye skrini pepe (SDR pekee). Unacheza kwa kidhibiti cha konsoli; menyu ya Axolot inabaki kwenye monita."
+listo = "Runtime ya vifaa vya kichwa: {nombre} (OpenXR)"
+sin_runtime = "Hakuna runtime ya OpenXR iliyopatikana. Sakinisha SteamVR (au programu ya vifaa vyako vya kichwa) na uiweke kama runtime ya OpenXR."
+roto = "Runtime ya OpenXR uliyochagua haiwezi kutumika. Iweke tena katika SteamVR au katika programu ya vifaa vyako vya kichwa."
+ancho = "Upana wa skrini"
+ancho_desc = "Takriban inchi {pulgadas} kwa 16:9."
+distancia = "Umbali wa skrini"
+esperando = "Inasubiri vifaa vya kichwa (viwashe na uvivae)."
+mostrando = "Video inaonekana kwenye vifaa vya kichwa."
+error = "Imeshindwa kufungua vifaa vya kichwa. Maelezo yako kwenye kumbukumbu."
+no_se_pudo = "Imeshindwa kufungua vifaa vya kichwa"
+no_se_pudo_desc = "Mchezo unaendelea kwenye monita. Angalia «Skrini kubwa katika VR» katika Mipangilio."

@@ -24,6 +24,8 @@ chiaki-input.workspace = true
 chiaki-plus.workspace = true
 # Extra: Xbox Remote Play.
 chiaki-xbox.workspace = true
+# Extra: «Pantalla grande en VR» (OpenXR).
+chiaki-vr.workspace = true
 # Extra: la imagen propia de un perfil (recortar y reducir una PNG, JPG o WebP). Es el mismo
 # crate y versión que ya usan gpui y chiaki-render: no suma nada a Cargo.lock.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }

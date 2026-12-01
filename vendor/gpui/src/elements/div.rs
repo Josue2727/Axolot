@@ -2419,6 +2419,10 @@ impl Interactivity {
                     let mut scroll_offset = scroll_offset.borrow_mut();
                     let old_scroll_offset = *scroll_offset;
                     let delta = event.delta.pixel_delta(line_height);
+                    // Axolot: deslizar el dedo de costado no desplaza una lista vertical (la
+                    // rueda sí pasa al otro eje, como siempre).
+                    let restrict_scroll_to_axis =
+                        restrict_scroll_to_axis || window.dispatching_touch_scroll;
 
                     let mut delta_x = Pixels::ZERO;
                     if overflow.x == Overflow::Scroll {

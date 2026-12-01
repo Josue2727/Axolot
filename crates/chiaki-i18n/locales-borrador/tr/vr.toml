@@ -1,0 +1,17 @@
+# Axolot — Türkçe (tr). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "VR'de büyük ekran"
+activar = "VR'de büyük ekran"
+activar_desc = "Oyun başladığında video, başlığınızda sanal bir ekranda da görünür (yalnızca SDR). Konsolun kumandasıyla oynarsınız; Axolot menüsü monitörde kalır."
+listo = "Başlık çalışma zamanı: {nombre} (OpenXR)"
+sin_runtime = "OpenXR çalışma zamanı bulunamadı. SteamVR'ı (veya başlığınızın uygulamasını) yükleyin ve OpenXR çalışma zamanı olarak ayarlayın."
+roto = "Seçilen OpenXR çalışma zamanı kullanılamıyor. SteamVR'da veya başlığınızın uygulamasında yeniden ayarlayın."
+ancho = "Ekran genişliği"
+ancho_desc = "16:9'da yaklaşık {pulgadas} inç."
+distancia = "Ekran uzaklığı"
+esperando = "Başlık bekleniyor (açın ve takın)."
+mostrando = "Video başlıkta gösteriliyor."
+error = "Başlık açılamadı. Ayrıntılar günlükte."
+no_se_pudo = "Başlık açılamadı"
+no_se_pudo_desc = "Oyun monitörde devam ediyor. Ayarlar'da «VR'de büyük ekran» seçeneğini kontrol edin."

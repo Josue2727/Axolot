@@ -31,6 +31,8 @@ members = [
     "crates/chiaki-extensiones-codigo",
     # Extra: superresolución FSR (AMD) en el visor de capturadora, con flujo óptico propio.
     "crates/chiaki-escalado",
+    # Extra: «Pantalla grande en VR» (OpenXR).
+    "crates/chiaki-vr",
 ]
 
 [workspace.package]
@@ -58,6 +60,7 @@ chiaki-equipo = { path = "crates/chiaki-equipo" }
 chiaki-extensiones = { path = "crates/chiaki-extensiones" }
 chiaki-extensiones-codigo = { path = "crates/chiaki-extensiones-codigo" }
 chiaki-escalado = { path = "crates/chiaki-escalado" }
+chiaki-vr = { path = "crates/chiaki-vr" }
 thiserror = "2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "time"] }

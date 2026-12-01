@@ -1,0 +1,17 @@
+# Axolot — አማርኛ (am). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "በVR ትልቅ ስክሪን"
+activar = "በVR ትልቅ ስክሪን"
+activar_desc = "ጨዋታው ሲጀምር ቪዲዮው በሄድሴትዎ ውስጥ ባለ ምናባዊ ስክሪን ላይም ይታያል (SDR ብቻ)። በኮንሶሉ መቆጣጠሪያ ይጫወታሉ፤ የAxolot ምናሌ በሞኒተሩ ላይ ይቆያል።"
+listo = "የሄድሴት runtime፦ {nombre} (OpenXR)"
+sin_runtime = "የOpenXR runtime አልተገኘም። SteamVR (ወይም የሄድሴትዎን መተግበሪያ) ይጫኑ እና እንደ OpenXR runtime ያዘጋጁት።"
+roto = "የተመረጠው የOpenXR runtime መጠቀም አይቻልም። በSteamVR ወይም በሄድሴትዎ መተግበሪያ ውስጥ እንደገና ያዘጋጁት።"
+ancho = "የስክሪኑ ስፋት"
+ancho_desc = "በ16:9 ወደ {pulgadas} ኢንች ገደማ።"
+distancia = "የስክሪኑ ርቀት"
+esperando = "ሄድሴቱን በመጠበቅ ላይ (ያብሩት እና ያድርጉት)።"
+mostrando = "ቪዲዮው በሄድሴቱ ውስጥ እየታየ ነው።"
+error = "ሄድሴቱን መክፈት አልተቻለም። ዝርዝሩ በመዝገቡ ውስጥ አለ።"
+no_se_pudo = "ሄድሴቱን መክፈት አልተቻለም"
+no_se_pudo_desc = "ጨዋታው በሞኒተሩ ላይ ይቀጥላል። በቅንብሮች ውስጥ «በVR ትልቅ ስክሪን»ን ያረጋግጡ።"

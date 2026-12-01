@@ -102,6 +102,21 @@ pub(crate) fn ensure_and_tick(
         .detach();
     }
 
+    // Extra: «Pantalla grande en VR» pedida y no se pudo abrir el visor.
+    if cx.global_mut::<StreamUiState>().take_vr_fallo() {
+        let shell = cx.global::<StreamUiState>().shell.clone();
+        cx.spawn(async move |_shell_weak, cx| {
+            let _ = shell.update(cx, |shell, cx| {
+                shell.push_toast(
+                    ToastData::new(crate::components::ToastKind::Warn, t!("vr.no_se_pudo"))
+                        .message(t!("vr.no_se_pudo_desc")),
+                    cx,
+                );
+            });
+        })
+        .detach();
+    }
+
     if created {
         let focus = cx.global::<StreamUiState>().focus.clone();
         window.defer(cx, move |window, _cx| focus.focus(window));
@@ -368,6 +383,10 @@ pub struct StreamUiState {
     keys: HashSet<InKey>,
     /// Extra: el hilo que manda el mando a la sesión (id de la sesión y el hilo).
     envio: Option<(u64, chiaki_input::envio::EnvioMando)>,
+    /// Extra: la pantalla táctil (panel táctil y mando en pantalla, `super::pantalla`).
+    pub(crate) pantalla: super::pantalla::PantallaTactil,
+    /// Extra: «Pantalla grande en VR» pedida y no se pudo abrir (aviso pendiente).
+    vr_fallo: bool,
     /// Nach Overlay-Schluss den Stream-Fokus wiederherstellen (page).
     pub(crate) refocus_pending: bool,
 
@@ -419,7 +438,14 @@ impl StreamUiState {
             .map(|v| !v.is_empty() && v != "0")
             .unwrap_or(false);
 
+        // Extra: la pantalla táctil, con sus ajustes (con una Xbox no hay panel táctil).
+        let pantalla = super::pantalla::PantallaTactil::desde_ajustes(
+            &backend.settings().lock().unwrap_or_else(|e| e.into_inner()),
+            matches!(host, HostId::Xbox { .. }),
+        );
         let mut state = Self {
+            pantalla,
+            vr_fallo: false,
             host_label: host_label(&backend, &host),
             host_id: host,
             fake,
@@ -686,6 +712,8 @@ impl StreamUiState {
         }
         // Extra: el hilo del mando se para y se espera; después no manda nada.
         self.envio = None;
+        // Extra: «Pantalla grande en VR»: el visor se cierra con el juego.
+        chiaki_vr::parar();
     }
 
     /// 1×/Frame: Flow, Stats, Controller-Loop, Fenster-Modus.
@@ -873,6 +901,7 @@ impl StreamUiState {
         self.stage = stage;
         if stage == Stage::Streaming {
             self.hud_open = true;
+            self.vr_fallo = !self.iniciar_vr();
         }
     }
 
@@ -1220,6 +1249,8 @@ impl StreamUiState {
             panel_abierto,
             toques,
             teclado,
+            // Extra: los dedos sobre la imagen (panel táctil y mando en pantalla).
+            pantalla: self.pantalla.estado(ahora),
             pulso: self.menu.pulso(),
             publicada: ahora,
         };
@@ -1644,6 +1675,35 @@ impl StreamUiState {
 
     /// Ausstehenden WLAN-Warn-Toast abholen (einmalig true; ausgeliefert von
     /// `ensure_and_tick`, weil `update_stats` kein `cx` sieht).
+    /// Extra: «Pantalla grande en VR»: si está pedida, abre el visor. `false` si estaba pedida y
+    /// no se pudo (el juego sigue en el monitor).
+    fn iniciar_vr(&self) -> bool {
+        let (pedida, por_cpu, panel) = {
+            let s = self.backend.settings().lock().unwrap_or_else(|e| e.into_inner());
+            let panel = chiaki_vr::Panel::nuevo(s.vr_ancho() as f32, s.vr_distancia() as f32);
+            (s.vr_pantalla_grande(), s.video_output() == "cpu", panel)
+        };
+        if !pedida {
+            return true;
+        }
+        // El visor recibe el cuadro del sink de GPU (chiaki-render); por CPU no llegaría nada.
+        if por_cpu {
+            tracing::warn!("vr: needs the GPU video output (Settings > Picture > Video output)");
+            return false;
+        }
+        match chiaki_vr::iniciar(panel) {
+            Ok(()) => true,
+            Err(e) => {
+                tracing::warn!("vr: could not start: {e}");
+                false
+            }
+        }
+    }
+
+    pub(crate) fn take_vr_fallo(&mut self) -> bool {
+        std::mem::take(&mut self.vr_fallo)
+    }
+
     pub(crate) fn take_wifi_warn(&mut self) -> bool {
         std::mem::take(&mut self.pending_wifi_warn)
     }

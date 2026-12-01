@@ -1,0 +1,18 @@
+# Axolot: tela grande em VR (o vídeo do jogo em uma tela virtual, em um headset OpenXR).
+# Português do Brasil. Mantenha os {marcadores} como estão.
+
+[vr]
+seccion = "Tela grande em VR"
+activar = "Tela grande em VR"
+activar_desc = "Quando o jogo começa, o vídeo também aparece no seu headset, em uma tela virtual (só em SDR). Você joga com o controle do console; o menu do Axolot continua no monitor."
+listo = "Runtime do headset: {nombre} (OpenXR)"
+sin_runtime = "Nenhum runtime OpenXR encontrado. Instale o SteamVR (ou o app do seu headset) e defina-o como runtime OpenXR."
+roto = "O runtime OpenXR escolhido não pode ser usado. Defina-o de novo no SteamVR ou no app do seu headset."
+ancho = "Largura da tela"
+ancho_desc = "Cerca de {pulgadas} polegadas em 16:9."
+distancia = "Distância da tela"
+esperando = "Aguardando o headset (ligue e coloque)."
+mostrando = "O vídeo está aparecendo no headset."
+error = "Não foi possível abrir o headset. Os detalhes estão no log."
+no_se_pudo = "Não foi possível abrir o headset"
+no_se_pudo_desc = "O jogo continua no monitor. Confira “Tela grande em VR” nas Configurações."

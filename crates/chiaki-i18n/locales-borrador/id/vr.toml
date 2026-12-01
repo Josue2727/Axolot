@@ -1,0 +1,17 @@
+# Axolot — Bahasa Indonesia (id). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Layar besar di VR"
+activar = "Layar besar di VR"
+activar_desc = "Saat game dimulai, video juga tampil di headset Anda pada layar virtual (hanya SDR). Anda bermain dengan controller konsol; menu Axolot tetap di monitor."
+listo = "Runtime headset: {nombre} (OpenXR)"
+sin_runtime = "Runtime OpenXR tidak ditemukan. Instal SteamVR (atau aplikasi headset Anda) dan jadikan runtime OpenXR."
+roto = "Runtime OpenXR yang dipilih tidak dapat digunakan. Atur ulang di SteamVR atau di aplikasi headset Anda."
+ancho = "Lebar layar"
+ancho_desc = "Sekitar {pulgadas} inci pada 16:9."
+distancia = "Jarak layar"
+esperando = "Menunggu headset (nyalakan dan pakai)."
+mostrando = "Video sedang tampil di headset."
+error = "Headset tidak dapat dibuka. Detailnya ada di log."
+no_se_pudo = "Headset tidak dapat dibuka"
+no_se_pudo_desc = "Game tetap berjalan di monitor. Periksa «Layar besar di VR» di Pengaturan."

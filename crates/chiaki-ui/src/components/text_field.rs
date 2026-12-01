@@ -120,8 +120,8 @@ impl RenderOnce for TextField {
             .w(px(self.width_px))
             .px(px(theme::SP_3))
             // Extra: como los campos de la maqueta: 40 px, esquinas de 10, el fondo de las
-            // tarjetas y el borde de los botones.
-            .h(px(40.0))
+            // tarjetas y el borde de los botones (48 en modo táctil, `crate::tactil`).
+            .h(px(crate::tactil::alto(40.0)))
             .rounded(px(theme::RADIUS_MD))
             .bg(theme::surface())
             .border_1()
@@ -159,6 +159,8 @@ impl RenderOnce for TextField {
                 .on_click(move |_, window, _cx| {
                     tracing::debug!("TextField {id_for_click} click → focus set");
                     fh.focus(window);
+                    // Extra: tocado con el dedo, el teclado en pantalla (`crate::tactil`).
+                    crate::tactil::pedir_teclado(window, &fh);
                     window.refresh();
                 })
                 .when(focused, |el| el.focus(|s| s.border_color(theme::accent())))

@@ -101,6 +101,8 @@ const UBICACION: &[(&str, &str, &str, bool)] = &[
     ("Video", "settings.video.section_window", "imagen", true),
     ("Video", "settings.video.section_virtualcam", "clips", false),
     ("Extras", "settings.extras.section_image", "imagen", true),
+    // Extra: «Pantalla grande en VR» (en avanzadas: todavía sin probar con un visor).
+    ("Video", "vr.seccion", "imagen", false),
     (
         "Controls",
         "settings.controls.section_controller",
@@ -113,6 +115,8 @@ const UBICACION: &[(&str, &str, &str, bool)] = &[
         "control",
         true,
     ),
+    // Extra: pantallas táctiles (interfaz táctil, panel táctil en el juego, mando en pantalla).
+    ("Controls", "tactil.seccion", "control", true),
     (
         "Extras",
         "settings.extras.section_controller",

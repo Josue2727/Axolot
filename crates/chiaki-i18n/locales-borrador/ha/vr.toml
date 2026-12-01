@@ -1,0 +1,17 @@
+# Axolot — Hausa (ha). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Babban allo a VR"
+activar = "Babban allo a VR"
+activar_desc = "Idan wasan ya fara, bidiyon zai bayyana a cikin hedset ɗinka a kan allo na kama-da-wane (SDR kawai). Kana wasa da kwantirolan na'urar; menu na Axolot zai ci gaba da kasancewa a kan mai saka idanu."
+listo = "Runtime na hedset: {nombre} (OpenXR)"
+sin_runtime = "Ba a sami OpenXR runtime ba. Sanya SteamVR (ko manhajar hedset ɗinka) ka saita shi a matsayin OpenXR runtime."
+roto = "Ba za a iya amfani da OpenXR runtime da aka zaɓa ba. Sake saita shi a SteamVR ko a manhajar hedset ɗinka."
+ancho = "Faɗin allo"
+ancho_desc = "Kusan inci {pulgadas} a 16:9."
+distancia = "Nisan allo"
+esperando = "Ana jiran hedset (kunna shi ka saka)."
+mostrando = "Bidiyon yana bayyana a cikin hedset."
+error = "Ba a iya buɗe hedset ba. Bayanai suna cikin rajista."
+no_se_pudo = "Ba a iya buɗe hedset ba"
+no_se_pudo_desc = "Wasan yana ci gaba a kan mai saka idanu. Duba «Babban allo a VR» a Saituna."
