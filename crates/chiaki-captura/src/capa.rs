@@ -567,6 +567,16 @@ extern "system" fn proc_capa(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LR
     unsafe { DefWindowProcW(hwnd, msg, wp, lp) }
 }
 
+/// Qué cambió de lo que va dentro de la imagen (ver [`Capa::para_la_imagen`]).
+pub enum Encima<'a> {
+    /// Lo mismo que en el cuadro anterior.
+    Igual,
+    /// Ya no hay nada encima de la imagen.
+    Nada,
+    /// Dibujo nuevo: BGRA premultiplicado de `w` × `h`, de arriba abajo.
+    Nuevo { pixeles: &'a [u8], w: i32, h: i32 },
+}
+
 /// La ventana de la capa, pegada al área de cliente del visor.
 pub struct Capa {
     hwnd: HWND,
@@ -574,6 +584,8 @@ pub struct Capa {
     lienzo: Lienzo,
     visible: bool,
     ultimo: Option<(Contenido, POINT, i32, i32)>,
+    /// Extra: lo que está dibujado dentro de la imagen del visor (pantalla completa).
+    imagen: Option<(Contenido, i32, i32)>,
     /// ¿Windows la excluye de las capturas? (Windows 10 2004 o posterior).
     pub privada: bool,
 }
@@ -627,6 +639,7 @@ impl Capa {
                 lienzo: Lienzo::nuevo(tema)?,
                 visible: false,
                 ultimo: None,
+                imagen: None,
                 privada,
             })
         }
@@ -643,8 +656,49 @@ impl Capa {
         self.ultimo = None;
     }
 
+    /// Extra: en pantalla completa la ventana de la capa no siempre se ve. Desde el 30/11
+    /// (Windows 26300 recién instalado y el driver de AMD) el menú de Tab se abría sin verse:
+    /// Windows manda el visor directo a la pantalla (independent flip) y la capa salía recién al
+    /// abrir Inicio. Ahí el contenido va dentro de la imagen del visor: la ventana se esconde y el
+    /// mismo dibujo queda para `Pantalla::poner_encima`. Lo de la imagen sí sale en las capturas
+    /// de la ventana (Discord, OBS). Solo redibuja si cambió algo.
+    pub fn para_la_imagen(&mut self, c: &Contenido) -> Result<Encima<'_>> {
+        self.esconder();
+        // Cerrando el visor: no es un fallo (como en `mostrar`).
+        // SAFETY: solo consulta si el handle sigue siendo una ventana.
+        if !unsafe { IsWindow(Some(self.dueno)) }.as_bool() {
+            return Ok(Encima::Igual);
+        }
+        // SAFETY: consulta del área de cliente del visor (0 × 0 si está minimizado).
+        let (w, h) = unsafe {
+            let mut r = RECT::default();
+            GetClientRect(self.dueno, &mut r)?;
+            (r.right - r.left, r.bottom - r.top)
+        };
+        if c.vacio() || w <= 0 || h <= 0 {
+            return Ok(if self.imagen.take().is_some() {
+                Encima::Nada
+            } else {
+                Encima::Igual
+            });
+        }
+        let clave = (c.clone(), w, h);
+        if self.imagen.as_ref() == Some(&clave) {
+            return Ok(Encima::Igual);
+        }
+        self.lienzo.pintar(c, w, h)?;
+        self.imagen = Some(clave);
+        Ok(Encima::Nuevo {
+            pixeles: self.lienzo.pixeles(),
+            w,
+            h,
+        })
+    }
+
     /// Muestra el contenido (o esconde la capa si no hay nada). Solo redibuja si cambió algo.
     pub fn mostrar(&mut self, c: &Contenido) -> Result<()> {
+        // De vuelta en ventana: lo de la imagen se quita (ver `para_la_imagen`).
+        self.imagen = None;
         // Cerrando el visor: su ventana (y con ella esta, que es suya) ya no existe. No es un
         // fallo de la capa (salía «private overlay failed» en el log al cerrar).
         // SAFETY: solo consulta si el handle sigue siendo una ventana.
@@ -784,6 +838,57 @@ mod tests {
         // Vacío: todo transparente.
         l.pintar(&Contenido::default(), 640, 360).unwrap();
         assert!(l.pixeles().chunks(4).all(|p| p[3] == 0));
+    }
+
+    /// Pantalla completa: el dibujo para la imagen sale una vez, no se repite si nada cambió y se
+    /// quita al vaciarse; la ventana de la capa no se muestra. Dueño oculto (nada en pantalla).
+    #[test]
+    fn para_la_imagen_solo_cuando_cambia() {
+        // SAFETY: ventana oculta propia (sin WS_VISIBLE), destruida al final.
+        let dueno = unsafe {
+            CreateWindowExW(
+                Default::default(),
+                w!("STATIC"),
+                w!("prueba capa"),
+                WS_POPUP,
+                0,
+                0,
+                640,
+                360,
+                None,
+                None,
+                None,
+                None,
+            )
+        }
+        .unwrap();
+        let mut k = Capa::nueva(dueno, temas::buscar("")).unwrap();
+        let c = contenido();
+        match k.para_la_imagen(&c).unwrap() {
+            Encima::Nuevo { pixeles, w, h } => {
+                assert_eq!((w, h), (640, 360));
+                assert_eq!(pixeles.len(), 640 * 360 * 4);
+                assert!(pixeles.chunks(4).any(|p| p[3] > 200), "con el menú dibujado");
+            }
+            _ => panic!("el primero se dibuja"),
+        }
+        assert!(matches!(k.para_la_imagen(&c).unwrap(), Encima::Igual));
+        assert!(!k.visible, "la ventana de la capa queda escondida");
+        assert!(matches!(
+            k.para_la_imagen(&Contenido::default()).unwrap(),
+            Encima::Nada
+        ));
+        assert!(matches!(
+            k.para_la_imagen(&Contenido::default()).unwrap(),
+            Encima::Igual
+        ));
+        // De vuelta en ventana y otra vez a pantalla completa: se dibuja de nuevo.
+        assert!(matches!(k.para_la_imagen(&c).unwrap(), Encima::Nuevo { .. }));
+        k.imagen = None;
+        assert!(matches!(k.para_la_imagen(&c).unwrap(), Encima::Nuevo { .. }));
+        drop(k);
+        // SAFETY: ventana propia.
+        let _ = unsafe { DestroyWindow(dueno) };
     }
 
     /// Guarda el dibujo en BMP para mirarlo: `CHIAKI_PRUEBA_CAPA=ruta.bmp` (y, si se quiere,
