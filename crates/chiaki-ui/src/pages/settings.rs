@@ -1664,9 +1664,17 @@ mod tests {
                 let mut elegidos = Vec::new();
                 let mut una_sola = false;
                 for n in [1usize, 0] {
+                    let antes = medida(vcx, &trigger);
                     mover_y_clic(vcx, &trigger);
-                    if lista_abierta(vcx).as_deref() != Some(*id) {
-                        fallas.push(format!("{id}: el clic no abrió la lista"));
+                    let abierta = lista_abierta(vcx);
+                    if abierta.as_deref() != Some(*id) {
+                        // Falló una vez solo en el CI (no se reproduce aquí): dónde estaba el
+                        // selector antes y después del clic, y qué lista quedó abierta.
+                        let despues = medida(vcx, &trigger);
+                        fallas.push(format!(
+                            "{id}: el clic no abrió la lista (antes {antes:?}, después \
+                             {despues:?}, abierta {abierta:?}, ventana {alto_ventana})"
+                        ));
                         break;
                     }
                     if let (Some(lista), Some(sel)) =
