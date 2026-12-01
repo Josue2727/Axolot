@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "Rögzítőkártya HDR"
+desc = "A HDR10 és a HLG HDR-ben jelenik meg, ha a monitor HDR módban van; különben SDR-hez igazodik. A „10 bites HDR” P010-et vagy Y210-et kér a rögzítőkártyától (ha tudja). A kényszerítés olyan rögzítőkártyákhoz jó, amelyek jelzés nélkül engedik át a HDR-t."
+auto = "Automatikus"
+diez = "10 bites HDR"
+pq = "HDR10 (PQ) kényszerítése"
+hlg = "HLG kényszerítése"
+aviso = "Rögzítőkártya HDR: {nombre}"
+en_hdr = "{curva} jel: HDR-ben jelenik meg"
+en_sdr = "{curva} jel: SDR-hez igazítva ehhez a monitorhoz"

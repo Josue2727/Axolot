@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR ze záznamové karty"
+desc = "HDR10 a HLG se zobrazí v HDR, pokud je monitor v režimu HDR; jinak se přizpůsobí SDR. „10bitové HDR“ požádá záznamovou kartu o P010 nebo Y210 (pokud je nabízí). Vynucení pomůže se záznamovými kartami, které propouštějí HDR, aniž by to oznámily."
+auto = "Automaticky"
+diez = "10bitové HDR"
+pq = "Vynutit HDR10 (PQ)"
+hlg = "Vynutit HLG"
+aviso = "HDR ze záznamové karty: {nombre}"
+en_hdr = "Signál {curva}: zobrazen v HDR"
+en_sdr = "Signál {curva}: přizpůsoben SDR pro tento monitor"

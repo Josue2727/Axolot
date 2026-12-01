@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR della scheda di acquisizione"
+desc = "HDR10 e HLG si vedono in HDR se il monitor è in HDR; altrimenti vengono adattati all'SDR. “HDR a 10 bit” chiede P010 o Y210 alla scheda di acquisizione (se li offre). Forzare serve con le schede di acquisizione che fanno passare l'HDR senza segnalarlo."
+auto = "Automatico"
+diez = "HDR a 10 bit"
+pq = "Forza HDR10 (PQ)"
+hlg = "Forza HLG"
+aviso = "HDR della scheda di acquisizione: {nombre}"
+en_hdr = "Segnale {curva}: mostrato in HDR"
+en_sdr = "Segnale {curva}: adattato all'SDR per questo monitor"

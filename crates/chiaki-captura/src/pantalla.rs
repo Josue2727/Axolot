@@ -38,7 +38,8 @@ use windows::Win32::Graphics::DirectWrite::{
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_ALPHA_MODE_UNSPECIFIED, DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R8_UNORM,
     DXGI_FORMAT_R8G8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_UNKNOWN, DXGI_SAMPLE_DESC,
-    DXGI_FORMAT_R16G16B16A16_UNORM,
+    DXGI_FORMAT_R16G16B16A16_UNORM, DXGI_FORMAT_R10G10B10A2_UNORM, DXGI_FORMAT_R16_UNORM,
+    DXGI_FORMAT_R16G16_UNORM,
 };
 use windows::Win32::Graphics::Dxgi::{
     DXGI_FEATURE_PRESENT_ALLOW_TEARING, DXGI_MWA_NO_ALT_ENTER, DXGI_PRESENT,
@@ -52,12 +53,15 @@ use windows::core::{BOOL, Interface, PCSTR, Result, s, w};
 
 use super::Fotograma;
 use super::formato::{self, Sub};
+use super::hdr::Curva;
 
 const SHADERS: &str = r"
 cbuffer C : register(b0) {
     float4 fr; float4 fg; float4 fb; float4 tam; float4 dst;
     // Extra: saturación, temperatura, tamaño de la LUT (0 = sin), fuerza de la LUT; FXAA.
     float4 grado; float4 suave;
+    // Extra: HDR de la capturadora (ver senal_hdr).
+    float4 hdr;
 };
 Texture2D<float4> t0 : register(t0);
 Texture2D<float4> t1 : register(t1);
@@ -88,11 +92,75 @@ V vs(uint id : SV_VertexID) {
     o.pos = float4(uv * float2(2, -2) + float2(-1, 1), 0, 1);
     return o;
 }
+// Extra: HDR de la capturadora. hdr.x: 0 = SDR, 1 = HDR10 (PQ), 2 = HLG; hdr.y: 1 = la cadena
+// está en HDR10 (PQ/BT.2020); hdr.zw: brillo y contraste, que en HDR van después de adaptar los
+// tonos. Las mismas cuentas que hdr.rs: SMPTE ST 2084, BT.2100 (HLG y su OOTF a 1000 nits), la
+// EETF de BT.2390 y el blanco de referencia de 203 nits de BT.2408.
+static const float PQ_M1 = 0.1593017578125, PQ_M2 = 78.84375;
+static const float PQ_C1 = 0.8359375, PQ_C2 = 18.8515625, PQ_C3 = 18.6875;
+static const float BLANCO = 203.0, PICO = 1000.0;
+float pq_a_nits(float e) {
+    float p = pow(saturate(e), 1.0 / PQ_M2);
+    return 10000.0 * pow(max(p - PQ_C1, 0.0) / (PQ_C2 - PQ_C3 * p), 1.0 / PQ_M1);
+}
+float nits_a_pq(float l) {
+    float y = pow(saturate(l / 10000.0), PQ_M1);
+    return pow((PQ_C1 + PQ_C2 * y) / (1.0 + PQ_C3 * y), PQ_M2);
+}
+float3 hlg_a_nits(float3 e) {
+    e = saturate(e);
+    float3 alto = (exp((e - 0.55991073) / 0.17883277) + 0.28466892) / 12.0;
+    float3 s = lerp(alto, e * e / 3.0, step(e, 0.5));
+    float ys = dot(s, float3(0.2627, 0.6780, 0.0593));
+    return PICO * pow(max(ys, 1e-6), 0.2) * s;
+}
+float eetf(float e, float tope) {
+    float ks = 1.5 * tope - 0.5;
+    if (e < ks) return e;
+    float t = (e - ks) / (1.0 - ks);
+    float t2 = t * t;
+    float t3 = t2 * t;
+    return (2.0 * t3 - 3.0 * t2 + 1.0) * ks + (t3 - 2.0 * t2 + t) * (1.0 - ks)
+        + (-2.0 * t3 + 3.0 * t2) * tope;
+}
+// Luz HDR (nits, BT.2020) → SDR con gamma 2,2 (BT.709): la EETF sobre el canal más alto.
+float3 a_sdr(float3 n) {
+    float3 c = max(float3(
+        dot(n, float3(1.6605, -0.5876, -0.0728)),
+        dot(n, float3(-0.1246, 1.1329, -0.0083)),
+        dot(n, float3(-0.0182, -0.1006, 1.1187))), 0.0);
+    float alto = max(c.r, max(c.g, c.b));
+    if (alto > 1e-4) {
+        float pico = nits_a_pq(PICO);
+        float e = min(nits_a_pq(alto) / pico, 1.0);
+        c *= pq_a_nits(eetf(e, nits_a_pq(BLANCO) / pico) * pico) / alto;
+    }
+    return pow(saturate(c / BLANCO), 1.0 / 2.2);
+}
+float3 senal_hdr(float3 c) {
+    c = saturate(c);
+    bool hlg = hdr.x > 1.5;
+    if (hdr.y > 0.5) {
+        if (!hlg) return c;
+        float3 h = hlg_a_nits(c);
+        return float3(nits_a_pq(h.r), nits_a_pq(h.g), nits_a_pq(h.b));
+    }
+    float3 n = hlg ? hlg_a_nits(c) : float3(pq_a_nits(c.r), pq_a_nits(c.g), pq_a_nits(c.b));
+    return saturate((a_sdr(n) - 0.5) * hdr.w + 0.5 + hdr.z);
+}
 float4 rgb(float3 yuv) {
     float4 p = float4(yuv, 1);
-    float3 c = saturate(float3(dot(fr, p), dot(fg, p), dot(fb, p)));
+    float3 c = float3(dot(fr, p), dot(fg, p), dot(fb, p));
+    if (hdr.x > 0.5) {
+        c = senal_hdr(c);
+        // En HDR10 la imagen sale como llega: sin la gamma ni los colores del visor (son para
+        // SDR).
+        if (hdr.y > 0.5) return float4(c, 1);
+    } else {
+        c = saturate(c);
+    }
     // Extra: gamma del visor (dst.z; 1 = sin cambio). El brillo y el contraste ya vienen
-    // dentro de la matriz.
+    // dentro de la matriz (en HDR, en senal_hdr).
     if (abs(dst.z - 1.0) > 0.001 && dst.z > 0.0) c = pow(c, 1.0 / dst.z);
     return float4(gradear(c), 1);
 }
@@ -248,6 +316,8 @@ struct Texturas {
     ancho: u32,
     alto: u32,
     planos: Vec<Plano>,
+    /// Extra: la curva con la que se lee (HDR de la capturadora).
+    curva: Curva,
 }
 
 /// Extra: brillo, contraste y gamma del visor (solo la pantalla: las capturas F12 quedan
@@ -338,6 +408,9 @@ struct Constantes {
     /// Extra: saturación, temperatura, tamaño de la LUT, fuerza de la LUT; FXAA.
     grado: [f32; 4],
     suave: [f32; 4],
+    /// Extra: HDR de la capturadora: curva (0 SDR, 1 PQ, 2 HLG), cadena en HDR10, brillo y
+    /// contraste.
+    hdr: [f32; 4],
 }
 
 /// Textura BGRA del tamaño del video en la que se puede dibujar y leer.
@@ -378,8 +451,11 @@ pub struct Gpu {
     subidos: std::cell::Cell<u64>,
     /// Extra: la swapchain está en HDR10 (lo pone [`Pantalla`] antes de dibujar).
     pub salida_hdr: std::cell::Cell<bool>,
-    /// Extra: el último dibujo fue HDR10 (salida de RTX Video HDR).
+    /// Extra: el último dibujo fue HDR10 (salida de RTX Video HDR o señal HDR de la
+    /// capturadora).
     dibujo_hdr: std::cell::Cell<bool>,
+    /// Extra: lo elegido en «HDR de la capturadora».
+    pub hdr_pedido: crate::hdr::Pedido,
     /// Extra: brillo, contraste y gamma de la pantalla.
     pub ajuste: Ajuste,
     /// Extra: escalado entero (el video crece solo de a 1×, 2×, 3×…, sin suavizar).
@@ -503,6 +579,7 @@ impl Gpu {
                 subidos: Default::default(),
                 salida_hdr: Default::default(),
                 dibujo_hdr: Default::default(),
+                hdr_pedido: Default::default(),
                 ajuste: Ajuste::default(),
                 entero: false,
                 lut: None,
@@ -583,7 +660,21 @@ impl Gpu {
         self.tex.as_ref().map(|t| (t.ancho, t.alto))
     }
 
-    fn objetivo_rgb(&self, ancho: u32, alto: u32) -> Result<ObjetivoRgb> {
+    /// Extra: la curva con la que se lee el fotograma subido (SDR sin video).
+    pub fn curva(&self) -> Curva {
+        self.tex.as_ref().map_or(Curva::Sdr, |t| t.curva)
+    }
+
+    /// Extra: la matriz YUV → RGB para el fotograma subido: la elegida con F2, con los niveles
+    /// de 10 bits y los colores BT.2020 si toca.
+    pub fn matriz(&self, m: formato::Matriz, r: formato::Rango) -> [[f32; 4]; 3] {
+        match &self.tex {
+            Some(t) => formato::yuv_a_rgb_para(m, r, t.sub, t.curva),
+            None => formato::yuv_a_rgb(m, r),
+        }
+    }
+
+    fn objetivo_rgb(&self, ancho: u32, alto: u32, formato: DXGI_FORMAT) -> Result<ObjetivoRgb> {
         // SAFETY: descripción válida; textura de la GPU para dibujar y leer.
         unsafe {
             let mut tex = None;
@@ -593,7 +684,7 @@ impl Gpu {
                     Height: alto,
                     MipLevels: 1,
                     ArraySize: 1,
-                    Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    Format: formato,
                     SampleDesc: DXGI_SAMPLE_DESC {
                         Count: 1,
                         Quality: 0,
@@ -683,7 +774,8 @@ impl Gpu {
 
     fn yuv_ps(&self) -> ID3D11PixelShader {
         match &self.tex {
-            Some(t) if t.sub == Sub::Nv12 => self.ps_nv12.clone(),
+            // Extra: P010 es NV12 en 16 bits (y Y210, YUY2).
+            Some(t) if matches!(t.sub, Sub::Nv12 | Sub::P010) => self.ps_nv12.clone(),
             _ => self.ps_yuy2.clone(),
         }
     }
@@ -725,6 +817,15 @@ impl Gpu {
         let (x, y, w, h) = caja;
         let lut = self.vista_lut();
         let a = self.ajuste;
+        // Extra: con señal HDR, el brillo y el contraste van en el shader después de adaptar los
+        // tonos, no en la matriz.
+        let curva = self.curva();
+        let (filas, hdr) = if curva.es_hdr() {
+            let cadena = if self.salida_hdr.get() { 1.0 } else { 0.0 };
+            (matriz, [curva.numero(), cadena, a.brillo, a.contraste])
+        } else {
+            (self.ajuste.en_matriz(matriz), [0.0, 0.0, 0.0, 1.0])
+        };
         let c = Constantes {
             grado: [
                 a.saturacion,
@@ -733,7 +834,8 @@ impl Gpu {
                 a.lut_fuerza,
             ],
             suave: [if a.fxaa { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
-            filas: self.ajuste.en_matriz(matriz),
+            filas,
+            hdr,
             tam: [
                 fuente.0 as f32,
                 fuente.1 as f32,
@@ -819,10 +921,11 @@ impl Gpu {
         if f.ancho == 0 || f.alto == 0 || f.datos.is_empty() {
             return Ok(());
         }
-        let igual = self
-            .tex
-            .as_ref()
-            .is_some_and(|t| t.sub == f.sub && t.ancho == f.ancho && t.alto == f.alto);
+        // Extra: con qué curva se lee (HDR de la capturadora).
+        let curva = crate::hdr::curva(self.hdr_pedido, f.senal, f.sub);
+        let igual = self.tex.as_ref().is_some_and(|t| {
+            t.sub == f.sub && t.ancho == f.ancho && t.alto == f.alto && t.curva == curva
+        });
         if !igual {
             let (w, h) = (f.ancho, f.alto);
             let planos = match f.sub {
@@ -830,6 +933,17 @@ impl Gpu {
                     self.plano(DXGI_FORMAT_R8_UNORM, w, h, w as usize)?,
                     self.plano(DXGI_FORMAT_R8G8_UNORM, w / 2, h / 2, w as usize)?,
                 ],
+                // Extra: 10 bits en palabras de 16: como NV12 y YUY2, en texturas de 16 bits.
+                Sub::P010 => vec![
+                    self.plano(DXGI_FORMAT_R16_UNORM, w, h, w as usize * 2)?,
+                    self.plano(DXGI_FORMAT_R16G16_UNORM, w / 2, h / 2, w as usize * 2)?,
+                ],
+                Sub::Y210 => vec![self.plano(
+                    DXGI_FORMAT_R16G16B16A16_UNORM,
+                    w / 2,
+                    h,
+                    w as usize * 4,
+                )?],
                 _ => vec![self.plano(DXGI_FORMAT_R8G8B8A8_UNORM, w / 2, h, w as usize * 2)?],
             };
             self.tex = Some(Texturas {
@@ -837,12 +951,20 @@ impl Gpu {
                 ancho: w,
                 alto: h,
                 planos,
+                curva,
             });
             self.fuente_rgb = None;
+            // Extra: con señal HDR, las imágenes intermedias en 10 bits (en 8, PQ se ve a
+            // escalones). La copia sigue en BGRA: recibe imágenes de fuera de ese formato.
+            let formato = if curva.es_hdr() {
+                DXGI_FORMAT_R10G10B10A2_UNORM
+            } else {
+                DXGI_FORMAT_B8G8R8A8_UNORM
+            };
             self.rgb = (0..3)
-                .map(|_| self.objetivo_rgb(w, h))
+                .map(|_| self.objetivo_rgb(w, h, formato))
                 .collect::<Result<_>>()?;
-            self.copia = Some(self.objetivo_rgb(w, h)?);
+            self.copia = Some(self.objetivo_rgb(w, h, DXGI_FORMAT_B8G8R8A8_UNORM)?);
         }
         // Extra: FSR mira si es un corte de escena (solo si está pedido).
         self.fsr.get_mut().mirar(f);
@@ -959,10 +1081,17 @@ impl Gpu {
             formato::encajar((t.ancho, t.alto), destino)
         };
         self.dibujo_hdr.set(false);
+        // Extra: con señal HDR de la capturadora, sin RTX Video ni FSR (son para SDR en 8 bits).
+        let fuente_hdr = t.curva.es_hdr();
+        if fuente_hdr {
+            self.rtx.borrow_mut().apagar();
+            self.fsr.borrow_mut().apagar();
+        }
         // Extra: RTX Video (NVIDIA): la imagen RGB (la de la fluidez o la convertida ahora) pasa
         // por el driver y se dibuja 1:1. Sin nada que hacer, sigue como siempre. Con escalado
         // entero no: se pidió ver los píxeles tal cual, sin suavizar.
         if !self.entero
+            && !fuente_hdr
             && let Some((v, tam, hdr)) = self.rtx_video(matriz, (t.ancho, t.alto), caja)
         {
             self.dibujo_hdr.set(hdr);
@@ -974,11 +1103,16 @@ impl Gpu {
         // Extra: AMD FSR 4: la imagen ampliada se dibuja 1:1 (con la nitidez CAS si está puesta).
         // Con escalado entero no, como RTX Video.
         if !self.entero
+            && !fuente_hdr
             && let Some((v, tam)) = self.fsr_video(matriz, (t.ancho, t.alto), caja)
         {
             self.pasada_de(rtv, caja, &self.ps_rgb, &[Some(v)], self.nitidez, matriz, tam);
             return;
         }
+        // Extra: señal HDR en la cadena HDR10: sin nitidez CAS (pensada para SDR).
+        let salida_hdr = fuente_hdr && self.salida_hdr.get();
+        self.dibujo_hdr.set(salida_hdr);
+        let nitidez = if salida_hdr { None } else { self.nitidez };
         let escala = (caja.2 - t.ancho as f32).abs() > 0.5 || (caja.3 - t.alto as f32).abs() > 0.5;
         // RGB: lo que ponga la fluidez o, si la ventana no mide lo mismo que el video, el
         // fotograma convertido para escalarlo suave.
@@ -990,13 +1124,13 @@ impl Gpu {
             (None, false) => None,
         };
         match rgb {
-            Some(v) => self.pasada(rtv, caja, &self.ps_rgb, &[Some(v)], self.nitidez, matriz),
+            Some(v) => self.pasada(rtv, caja, &self.ps_rgb, &[Some(v)], nitidez, matriz),
             None => self.pasada(
                 rtv,
                 caja,
                 &self.yuv_ps(),
                 &self.vistas_yuv(),
-                self.nitidez,
+                nitidez,
                 matriz,
             ),
         }
@@ -1042,6 +1176,9 @@ pub struct Pantalla {
     hdr10: bool,
     /// Extra: el monitor de la ventana estaba en HDR en el último dibujo.
     monitor_hdr: bool,
+    /// Extra: el monitor no aceptó HDR10 para la señal HDR de la capturadora: se adapta a SDR
+    /// hasta que cambie el monitor.
+    hdr10_no: bool,
 }
 
 fn color(r: f32, g: f32, b: f32, a: f32) -> D2D1_COLOR_F {
@@ -1135,6 +1272,7 @@ impl Pantalla {
                 vigia: chiaki_nvidia::hdr::Vigia::new(),
                 hdr10: false,
                 monitor_hdr: false,
+                hdr10_no: false,
             };
             p.crear_objetivos()?;
             Ok(p)
@@ -1203,7 +1341,6 @@ impl Pantalla {
     fn poner_hdr10(&mut self, si: bool) -> Result<()> {
         use windows::Win32::Graphics::Dxgi::Common::{
             DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709, DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020,
-            DXGI_FORMAT_R10G10B10A2_UNORM,
         };
         use windows::Win32::Graphics::Dxgi::{
             DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT, IDXGISwapChain3,
@@ -1263,20 +1400,30 @@ impl Pantalla {
     ) -> Result<()> {
         // Extra: HDR10 solo mientras RTX Video HDR esté pedido, haya video y el monitor de la
         // ventana esté en HDR; si este cuadro no salió en HDR, de vuelta a SDR y otra vez.
-        self.monitor_hdr = self
+        let monitor_hdr = self
             .vigia
             .consultar(self.hwnd.0 as isize)
             .is_some_and(|m| m.hdr);
+        if monitor_hdr != self.monitor_hdr {
+            self.hdr10_no = false;
+        }
+        self.monitor_hdr = monitor_hdr;
+        // Extra: también con señal HDR de la capturadora (entonces sin RTX Video, que es para
+        // SDR).
+        let fuente_hdr = self.gpu.curva().es_hdr();
+        let quiere_rtx = !fuente_hdr && self.gpu.rtx.borrow().quiere_hdr();
         let quiere = self.monitor_hdr
             && espera.is_none()
             && self.gpu.hay_video()
-            && self.gpu.rtx.borrow().quiere_hdr();
+            && (quiere_rtx || (fuente_hdr && !self.hdr10_no));
         if quiere != self.hdr10
             && let Err(e) = self.poner_hdr10(quiere)
         {
             tracing::warn!("capture: could not switch the swapchain to HDR10={quiere}: {e}");
-            if quiere {
+            if quiere_rtx {
                 self.gpu.rtx.borrow_mut().sin_hdr();
+            } else if quiere {
+                self.hdr10_no = true;
             }
         }
         self.gpu.salida_hdr.set(self.hdr10);
@@ -1521,7 +1668,8 @@ mod tests {
 
     /// Dibuja lo subido a `gpu` en una textura `ancho`×`alto` y devuelve cada píxel (RGB 0..1).
     fn dibujar_y_leer(gpu: &Gpu, ancho: u32, alto: u32) -> Vec<[f32; 3]> {
-        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        // Extra: la del fotograma subido (con 10 bits o HDR cambia).
+        let mat = gpu.matriz(Matriz::Bt709, Rango::Limitado);
         // SAFETY: recursos de prueba del mismo dispositivo; lectura dentro del mapeo.
         unsafe {
             let desc = D3D11_TEXTURE2D_DESC {
@@ -1575,6 +1723,112 @@ mod tests {
             }
             gpu.ctx.Unmap(&copia, 0);
             px
+        }
+    }
+
+    /// Extra: HDR de la capturadora: P010 y Y210 con PQ y HLG, adaptados a SDR o tal cual en
+    /// HDR10, como las cuentas de referencia de `hdr.rs`.
+    #[test]
+    fn hdr_de_la_capturadora() {
+        use crate::formato::{self as fmt, Matriz, Rango};
+        use crate::hdr::{self, Curva, Pedido};
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        // Cuatro grises (de a dos columnas), con la croma neutra.
+        let niveles = [0.3f32, 0.5, 0.65, 0.75];
+        let (w, h) = (8u32, 2u32);
+        let p010 = |senal: Option<Curva>| {
+            let mut datos = Vec::new();
+            for _ in 0..h {
+                for x in 0..w {
+                    let y = hdr::a_p010([niveles[x as usize / 2]; 3]).0;
+                    datos.extend_from_slice(&y.to_le_bytes());
+                }
+            }
+            for _ in 0..(h / 2) * (w / 2) * 2 {
+                datos.extend_from_slice(&(512u16 << 6).to_le_bytes());
+            }
+            Fotograma {
+                datos,
+                sub: Sub::P010,
+                ancho: w,
+                alto: h,
+                senal,
+                ..Fotograma::vacio()
+            }
+        };
+        let esperado = |curva: Curva, salida_hdr: bool| -> Vec<[f32; 3]> {
+            let mat = fmt::yuv_a_rgb_para(Matriz::Bt709, Rango::Limitado, Sub::P010, curva);
+            (0..h)
+                .flat_map(|_| {
+                    (0..w).map(move |x| {
+                        let (y, cb, cr) = hdr::a_p010([niveles[x as usize / 2]; 3]);
+                        let c = fmt::convertir16(&mat, y, cb, cr);
+                        if salida_hdr {
+                            hdr::a_hdr10(c, curva)
+                        } else {
+                            hdr::a_sdr(c, curva)
+                        }
+                    })
+                })
+                .collect()
+        };
+        let comparar = |obtenido: &[[f32; 3]], esperado: &[[f32; 3]], que: &str| {
+            assert_eq!(obtenido.len(), esperado.len());
+            for (i, (o, e)) in obtenido.iter().zip(esperado).enumerate() {
+                for c in 0..3 {
+                    assert!((o[c] - e[c]).abs() < 0.015, "{que}, píxel {i}: {o:?} vs {e:?}");
+                }
+            }
+        };
+        // Lo dice la capturadora (Automático): PQ adaptado a SDR.
+        gpu.subir(&p010(Some(Curva::Pq))).unwrap();
+        assert_eq!(gpu.curva(), Curva::Pq);
+        let sdr = dibujar_y_leer(&gpu, w, h);
+        comparar(&sdr, &esperado(Curva::Pq, false), "PQ → SDR");
+        assert!(sdr[0][0] < sdr[7][0], "más brillo, más claro: {sdr:?}");
+        assert!(!gpu.dibujo_hdr());
+        // Con la swapchain en HDR10, PQ tal cual (y el dibujo cuenta como HDR).
+        gpu.salida_hdr.set(true);
+        comparar(&dibujar_y_leer(&gpu, w, h), &esperado(Curva::Pq, true), "PQ → HDR10");
+        assert!(gpu.dibujo_hdr());
+        // HLG forzado: a PQ en HDR10 y adaptado en SDR.
+        gpu.hdr_pedido = Pedido::Hlg;
+        gpu.subir(&p010(None)).unwrap();
+        assert_eq!(gpu.curva(), Curva::Hlg);
+        comparar(&dibujar_y_leer(&gpu, w, h), &esperado(Curva::Hlg, true), "HLG → HDR10");
+        gpu.salida_hdr.set(false);
+        comparar(&dibujar_y_leer(&gpu, w, h), &esperado(Curva::Hlg, false), "HLG → SDR");
+        // Sin nada que diga HDR (Automático): 10 bits en SDR.
+        gpu.hdr_pedido = Pedido::Auto;
+        gpu.subir(&p010(None)).unwrap();
+        assert_eq!(gpu.curva(), Curva::Sdr);
+        comparar(&dibujar_y_leer(&gpu, w, h), &esperado(Curva::Sdr, false), "P010 en SDR");
+        // Y210 (4:2:2 de 10 bits) con PQ, igual que P010.
+        let mut datos = Vec::new();
+        for _ in 0..h {
+            for par in 0..w / 2 {
+                let (y, cb, cr) = hdr::a_p010([niveles[par as usize]; 3]);
+                for v in [y, cb, y, cr] {
+                    datos.extend_from_slice(&v.to_le_bytes());
+                }
+            }
+        }
+        gpu.subir(&Fotograma {
+            datos,
+            sub: Sub::Y210,
+            ancho: w,
+            alto: h,
+            senal: Some(Curva::Pq),
+            ..Fotograma::vacio()
+        })
+        .unwrap();
+        comparar(&dibujar_y_leer(&gpu, w, h), &esperado(Curva::Pq, false), "Y210 PQ → SDR");
+        // Ampliado (pasa por las intermedias de 10 bits): el centro de cada gris, igual.
+        let grande = dibujar_y_leer(&gpu, w * 4, h * 4);
+        let e = esperado(Curva::Pq, false);
+        for (i, x) in [3usize, 11, 19, 27].into_iter().enumerate() {
+            let o = grande[(h as usize * 2) * (w as usize * 4) + x];
+            assert!((o[0] - e[i * 2][0]).abs() < 0.03, "ampliado {x}: {o:?} vs {:?}", e[i * 2]);
         }
     }
 

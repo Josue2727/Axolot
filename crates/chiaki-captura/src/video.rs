@@ -13,7 +13,9 @@ use windows::Win32::Media::MediaFoundation::{
     MF_SOURCE_READERF_CURRENTMEDIATYPECHANGED, MF_SOURCE_READERF_ENDOFSTREAM,
     MF_SOURCE_READERF_ERROR, MF_VERSION, MFCreateAttributes, MFCreateMediaType,
     MFCreateSourceReaderFromMediaSource, MFMediaType_Video, MFSTARTUP_NOSOCKET, MFShutdown,
-    MFStartup, MFVideoFormat_MJPG, MFVideoFormat_NV12, MFVideoFormat_YUY2,
+    MFStartup, MFVideoFormat_MJPG, MFVideoFormat_NV12, MFVideoFormat_P010, MFVideoFormat_Y210,
+    MFVideoFormat_YUY2, MF_MT_TRANSFER_FUNCTION, MFVideoTransFunc_2084, MFVideoTransFunc_HLG,
+    MFVideoTransFunc_Unknown,
 };
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::Threading::AvSetMmThreadCharacteristicsW;
@@ -23,6 +25,7 @@ use chiaki_i18n::t;
 
 use super::dispositivo::{self, Camara};
 use super::formato::{self, Modo, Sub};
+use super::hdr::Curva;
 use super::{Compartido, EstadoVideo, Fotograma, bloquear};
 
 const FLUJO: u32 = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
@@ -51,7 +54,21 @@ fn sub_de(g: GUID) -> Sub {
         x if x == MFVideoFormat_YUY2 => Sub::Yuy2,
         x if x == MFVideoFormat_NV12 => Sub::Nv12,
         x if x == MFVideoFormat_MJPG => Sub::Mjpg,
+        x if x == MFVideoFormat_P010 => Sub::P010,
+        x if x == MFVideoFormat_Y210 => Sub::Y210,
         _ => Sub::Otro,
+    }
+}
+
+/// Extra: la curva que dice la capturadora (`None` si no dice nada).
+fn curva_de(t: &IMFMediaType) -> Option<Curva> {
+    // SAFETY: lectura de un atributo de un tipo válido.
+    let f = unsafe { t.GetUINT32(&MF_MT_TRANSFER_FUNCTION) }.ok()? as i32;
+    match f {
+        x if x == MFVideoTransFunc_2084.0 => Some(Curva::Pq),
+        x if x == MFVideoTransFunc_HLG.0 => Some(Curva::Hlg),
+        x if x == MFVideoTransFunc_Unknown.0 => None,
+        _ => Some(Curva::Sdr),
     }
 }
 
@@ -107,12 +124,16 @@ pub fn abrir_lector(cam: &Camara) -> windows::core::Result<IMFSourceReader> {
 }
 
 /// Configura el modo elegido. MJPG se pide decodificado a YUY2 (Media Foundation carga el
-/// decodificador). Devuelve el modo efectivo que llegará en cada muestra.
-pub fn configurar(lector: &IMFSourceReader) -> windows::core::Result<Modo> {
+/// decodificador). Devuelve el modo efectivo que llegará en cada muestra y (extra) la curva que
+/// dice la capturadora. Con `diez` (HDR de 10 bits), P010/Y210 antes que los de 8 bits.
+pub fn configurar(
+    lector: &IMFSourceReader,
+    diez: bool,
+) -> windows::core::Result<(Modo, Option<Curva>)> {
     let lista = modos(lector);
     let solo: Vec<Modo> = lista.iter().map(|(m, _)| *m).collect();
     // Extra: con un monitor 1440p o 4K se aprovecha una capturadora que dé más que 1080p.
-    let elegido = formato::elegir_para(&solo, pixeles_monitor_mayor())
+    let elegido = formato::elegir_con(&solo, pixeles_monitor_mayor(), diez)
         .ok_or_else(|| error(t!("capture.video.sin_modos")))?;
     let (_, nativo) = lista
         .iter()
@@ -136,20 +157,15 @@ pub fn configurar(lector: &IMFSourceReader) -> windows::core::Result<Modo> {
         if m.sub == Sub::Otro {
             m.sub = Sub::Yuy2;
         }
-        Ok(m)
+        Ok((m, curva_de(&actual).or_else(|| curva_de(nativo))))
     }
 }
 
 /// Copia la muestra a `destino` con filas sin relleno.
 fn copiar(muestra: &IMFSample, modo: &Modo, destino: &mut Fotograma) -> windows::core::Result<()> {
-    let fila = match modo.sub {
-        Sub::Nv12 => modo.ancho as usize,
-        _ => modo.ancho as usize * 2,
-    };
-    let filas = match modo.sub {
-        Sub::Nv12 => modo.alto as usize + modo.alto as usize / 2,
-        _ => modo.alto as usize,
-    };
+    // Extra: P010 como NV12 y Y210 como YUY2, con 2 bytes por muestra.
+    let fila = modo.sub.bytes_fila(modo.ancho as usize);
+    let filas = modo.sub.filas(modo.alto as usize);
     destino.datos.resize(fila * filas, 0);
     // SAFETY: el búfer queda bloqueado mientras se lee y cada fila leída está dentro de lo que
     // Media Foundation garantiza (pitch × filas, o el largo contiguo comprobado).
@@ -196,8 +212,14 @@ fn error(msg: &str) -> windows::core::Error {
 fn capturar(cam: &Camara, c: &Compartido) -> windows::core::Result<()> {
     c.poner_estado(EstadoVideo::Abriendo(cam.nombre.clone()));
     let lector = abrir_lector(cam)?;
-    let mut modo = configurar(&lector)?;
-    crate::registrar(&format!("capture: {} at {}", cam.nombre, modo.describir()));
+    let diez = c.diez_bits.load(Ordering::Relaxed);
+    let (mut modo, mut senal) = configurar(&lector, diez)?;
+    crate::registrar(&format!(
+        "capture: {} at {}{}",
+        cam.nombre,
+        modo.describir(),
+        senal.map_or(String::new(), |s| format!(", signal {}", s.nombre()))
+    ));
     c.poner_estado(EstadoVideo::Capturando {
         nombre: cam.nombre.clone(),
         modo,
@@ -205,6 +227,11 @@ fn capturar(cam: &Camara, c: &Compartido) -> windows::core::Result<()> {
     *bloquear(&c.audio_id) = buscar_audio(cam);
     let mut reserva = Fotograma::vacio();
     while !c.parado() {
+        // Extra: cambió «HDR de 10 bits»: se vuelve a abrir con el modo que toque.
+        if c.diez_bits.load(Ordering::Relaxed) != diez {
+            crate::registrar("capture: 10-bit preference changed, reopening");
+            return Ok(());
+        }
         let mut flags = 0u32;
         let mut muestra: Option<IMFSample> = None;
         // SAFETY: lectura síncrona; los punteros apuntan a variables locales.
@@ -224,6 +251,7 @@ fn capturar(cam: &Camara, c: &Compartido) -> windows::core::Result<()> {
                     sub: if m.sub == Sub::Otro { modo.sub } else { m.sub },
                     ..m
                 };
+                senal = curva_de(&t);
                 c.poner_estado(EstadoVideo::Capturando {
                     nombre: cam.nombre.clone(),
                     modo,
@@ -233,6 +261,7 @@ fn capturar(cam: &Camara, c: &Compartido) -> windows::core::Result<()> {
         let Some(muestra) = muestra else { continue };
         copiar(&muestra, &modo, &mut reserva)?;
         reserva.llegada = Instant::now();
+        reserva.senal = senal;
         {
             let mut f = bloquear(&c.fotograma);
             reserva.secuencia = f.secuencia + 1;
@@ -340,6 +369,50 @@ pub fn hilo_prueba(c: Arc<Compartido>) {
         reserva.ancho = w;
         reserva.alto = h;
         reserva.negro = false;
+        reserva.llegada = Instant::now();
+        {
+            let mut f = bloquear(&c.fotograma);
+            reserva.secuencia = f.secuencia + 1;
+            std::mem::swap(&mut *f, &mut reserva);
+        }
+        c.capturados.fetch_add(1, Ordering::Relaxed);
+        c.nuevo.senalar();
+        n += 1;
+        let siguiente = inicio + periodo * n as u32;
+        if let Some(d) = siguiente.checked_duration_since(Instant::now()) {
+            std::thread::sleep(d);
+        }
+    }
+}
+
+/// Extra: fuente de prueba HDR (con `CHIAKI_PRUEBA_HDR`): P010 HDR10 1080p60 (ver
+/// [`crate::hdr::prueba_p010`]), para ver el HDR del visor sin una capturadora que lo dé.
+pub fn hilo_prueba_hdr(c: Arc<Compartido>) {
+    let (w, h) = (1920u32, 1080u32);
+    let modo = Modo {
+        indice: 0,
+        sub: Sub::P010,
+        ancho: w,
+        alto: h,
+        fps_num: 60,
+        fps_den: 1,
+    };
+    c.poner_estado(EstadoVideo::Capturando {
+        nombre: "fuente de prueba HDR".into(),
+        modo,
+    });
+    let imagen = crate::hdr::prueba_p010(w as usize, h as usize);
+    let periodo = Duration::from_micros(16_667);
+    let inicio = Instant::now();
+    let mut reserva = Fotograma::vacio();
+    let mut n = 0u64;
+    while !c.parado() {
+        reserva.datos.clone_from(&imagen);
+        reserva.sub = Sub::P010;
+        reserva.ancho = w;
+        reserva.alto = h;
+        reserva.negro = false;
+        reserva.senal = Some(Curva::Pq);
         reserva.llegada = Instant::now();
         {
             let mut f = bloquear(&c.fotograma);

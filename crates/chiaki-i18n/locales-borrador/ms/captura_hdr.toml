@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR kad tangkapan"
+desc = "HDR10 dan HLG dipaparkan dalam HDR jika monitor dalam mod HDR; jika tidak, ia disesuaikan kepada SDR. “HDR 10-bit” meminta P010 atau Y210 daripada kad tangkapan (jika ada). Paksa berguna untuk kad tangkapan yang melepaskan HDR tanpa memberitahu."
+auto = "Automatik"
+diez = "HDR 10-bit"
+pq = "Paksa HDR10 (PQ)"
+hlg = "Paksa HLG"
+aviso = "HDR kad tangkapan: {nombre}"
+en_hdr = "Isyarat {curva}: dipaparkan dalam HDR"
+en_sdr = "Isyarat {curva}: disesuaikan kepada SDR untuk monitor ini"

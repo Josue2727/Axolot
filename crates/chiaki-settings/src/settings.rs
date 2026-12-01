@@ -1467,6 +1467,9 @@ impl Settings {
     acc_bool!(plus_visor_vsync, set_plus_visor_vsync, "plus/visor_vsync", true);
     // Formato de F12: "" o "png" = PNG, "jpg" = JPG.
     acc_string!(plus_captura_formato, set_plus_captura_formato, "plus/captura_formato");
+    // Extra: HDR de la capturadora: "auto" (o vacío), "10" (pedir 10 bits), "pq" o "hlg"
+    // (forzar la curva). Ver `chiaki_captura::hdr::Pedido`.
+    acc_string!(plus_captura_hdr, set_plus_captura_hdr, "plus/captura_hdr");
     acc_float!(plus_brillo, set_plus_brillo, "plus/brillo", 0.0);
     acc_float!(plus_contraste, set_plus_contraste, "plus/contraste", 1.0);
     acc_float!(plus_gamma, set_plus_gamma, "plus/gamma", 1.0);

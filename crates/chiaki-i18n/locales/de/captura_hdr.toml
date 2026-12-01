@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR der Capture-Karte"
+desc = "HDR10 und HLG werden in HDR angezeigt, wenn der Monitor im HDR-Modus ist; sonst werden sie an SDR angepasst. „10-Bit-HDR“ fordert P010 oder Y210 von der Capture-Karte an (falls vorhanden). Erzwingen hilft bei Capture-Karten, die HDR ohne Hinweis durchreichen."
+auto = "Automatisch"
+diez = "10-Bit-HDR"
+pq = "HDR10 (PQ) erzwingen"
+hlg = "HLG erzwingen"
+aviso = "HDR der Capture-Karte: {nombre}"
+en_hdr = "Signal {curva}: wird in HDR angezeigt"
+en_sdr = "Signal {curva}: für diesen Monitor an SDR angepasst"

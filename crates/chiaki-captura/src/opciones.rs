@@ -76,6 +76,8 @@ pub struct Opciones {
     pub control: Option<chiaki_plus::control::Config>,
     /// Extra: el mouse como stick (con «Teclado con la capturadora»).
     pub raton: chiaki_input::raton::Ajustes,
+    /// Extra: HDR de la capturadora.
+    pub hdr: crate::hdr::Pedido,
 }
 
 impl Default for Opciones {
@@ -92,6 +94,7 @@ impl Default for Opciones {
             bateria: true,
             control: None,
             raton: chiaki_input::raton::Ajustes::default(),
+            hdr: crate::hdr::Pedido::Auto,
         }
     }
 }
@@ -129,6 +132,7 @@ impl Opciones {
                 s.plus_raton_suavizado(),
                 s.plus_raton_invertir_y(),
             ),
+            hdr: crate::hdr::Pedido::de_clave(&s.plus_captura_hdr()),
         }
     }
 

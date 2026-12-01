@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR kertu capture"
+desc = "HDR10 lan HLG ditampilake ing HDR yen monitor ana ing mode HDR; yen ora, dicocogake karo SDR. “HDR 10-bit” njaluk P010 utawa Y210 marang kertu capture (yen ana). Meksa migunani kanggo kertu capture sing nglewati HDR tanpa ngabari."
+auto = "Otomatis"
+diez = "HDR 10-bit"
+pq = "Peksa HDR10 (PQ)"
+hlg = "Peksa HLG"
+aviso = "HDR kertu capture: {nombre}"
+en_hdr = "Sinyal {curva}: ditampilake ing HDR"
+en_sdr = "Sinyal {curva}: dicocogake karo SDR kanggo monitor iki"

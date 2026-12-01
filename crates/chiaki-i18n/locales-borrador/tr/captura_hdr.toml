@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "Yakalama kartı HDR"
+desc = "Monitör HDR modundaysa HDR10 ve HLG HDR olarak gösterilir; değilse SDR'ye uyarlanır. “10 bit HDR”, yakalama kartından P010 veya Y210 ister (destekliyorsa). Zorlama, HDR'yi haber vermeden geçiren yakalama kartları için işe yarar."
+auto = "Otomatik"
+diez = "10 bit HDR"
+pq = "HDR10'u (PQ) zorla"
+hlg = "HLG'yi zorla"
+aviso = "Yakalama kartı HDR: {nombre}"
+en_hdr = "{curva} sinyali: HDR olarak gösteriliyor"
+en_sdr = "{curva} sinyali: bu monitör için SDR'ye uyarlandı"

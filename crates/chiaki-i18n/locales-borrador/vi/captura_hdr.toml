@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR của card capture"
+desc = "HDR10 và HLG hiển thị ở chế độ HDR nếu màn hình đang bật HDR; nếu không, chúng được chuyển sang SDR. “HDR 10 bit” yêu cầu card capture gửi P010 hoặc Y210 (nếu có). Ép buộc hữu ích với card capture cho HDR đi qua mà không báo."
+auto = "Tự động"
+diez = "HDR 10 bit"
+pq = "Ép HDR10 (PQ)"
+hlg = "Ép HLG"
+aviso = "HDR của card capture: {nombre}"
+en_hdr = "Tín hiệu {curva}: hiển thị ở HDR"
+en_sdr = "Tín hiệu {curva}: đã chuyển sang SDR cho màn hình này"

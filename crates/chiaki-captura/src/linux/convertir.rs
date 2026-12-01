@@ -141,7 +141,8 @@ impl Conversor {
                 crudo.alto & !1,
             ),
             Sub::Mjpg => self.mjpeg(crudo.datos)?,
-            Sub::Otro => return Err(Fallo::Formato),
+            // Extra: los de 10 bits (HDR), por ahora solo en el visor de Windows.
+            Sub::P010 | Sub::Y210 | Sub::Otro => return Err(Fallo::Formato),
         };
         let negro = formato::casi_negro(
             &datos,
@@ -158,6 +159,7 @@ impl Conversor {
             llegada: Instant::now(),
             secuencia,
             negro,
+            senal: None,
         })
     }
 }

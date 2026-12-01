@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR van de capturekaart"
+desc = "HDR10 en HLG worden in HDR getoond als de monitor in HDR staat; anders worden ze aangepast aan SDR. “10-bit HDR” vraagt de capturekaart om P010 of Y210 (als die dat heeft). Forceren helpt bij capturekaarten die HDR doorgeven zonder het te melden."
+auto = "Automatisch"
+diez = "10-bit HDR"
+pq = "HDR10 (PQ) forceren"
+hlg = "HLG forceren"
+aviso = "HDR van de capturekaart: {nombre}"
+en_hdr = "Signaal {curva}: getoond in HDR"
+en_sdr = "Signaal {curva}: aangepast aan SDR voor deze monitor"

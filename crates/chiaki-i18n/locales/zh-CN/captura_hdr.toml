@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "采集卡 HDR"
+desc = "显示器处于 HDR 时，HDR10 和 HLG 以 HDR 显示；否则会适配为 SDR。「10 位 HDR」会向采集卡请求 P010 或 Y210（如果支持）。强制选项适用于不提示就直通 HDR 的采集卡。"
+auto = "自动"
+diez = "10 位 HDR"
+pq = "强制 HDR10（PQ）"
+hlg = "强制 HLG"
+aviso = "采集卡 HDR：{nombre}"
+en_hdr = "{curva} 信号：以 HDR 显示"
+en_sdr = "{curva} 信号：已为此显示器适配为 SDR"

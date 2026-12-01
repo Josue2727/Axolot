@@ -37,6 +37,8 @@ pub struct Copia {
     pub sub: Sub,
     pub ancho: u32,
     pub alto: u32,
+    /// Extra: la curva con la que se lee (HDR de la capturadora): con HDR se adapta a SDR.
+    pub curva: crate::hdr::Curva,
 }
 
 /// Imagen BGR de 24 bits, filas de arriba abajo de `paso` bytes (múltiplo de 4, como un DIB).
@@ -55,7 +57,9 @@ pub struct Hecha {
 }
 
 /// YUY2/NV12 → BGR con la misma matriz de color que usa la pantalla. `None` si el fotograma
-/// no tiene datos suficientes o es de un formato sin convertir.
+/// no tiene datos suficientes o es de un formato sin convertir. Extra: también P010/Y210, y con
+/// señal HDR los tonos se adaptan a SDR como en la pantalla con un monitor SDR (PNG y JPG son
+/// SDR).
 pub fn a_bgr(c: &Copia, mat: &[[f32; 4]; 3]) -> Option<Bgr> {
     let (w, h) = (c.ancho as usize, c.alto as usize);
     if w < 2 || h < 2 {
@@ -64,7 +68,9 @@ pub fn a_bgr(c: &Copia, mat: &[[f32; 4]; 3]) -> Option<Bgr> {
     let paso = (w * 3).div_ceil(4) * 4;
     let mut px = vec![0u8; paso * h];
     let a_byte = |v: f32| (v * 255.0 + 0.5) as u8;
+    let curva = c.curva;
     let mut poner = |x: usize, y: usize, rgb: [f32; 3]| {
+        let rgb = crate::hdr::a_sdr(rgb, curva);
         let i = y * paso + x * 3;
         px[i] = a_byte(rgb[2]);
         px[i + 1] = a_byte(rgb[1]);
@@ -94,6 +100,41 @@ pub fn a_bgr(c: &Copia, mat: &[[f32; 4]; 3]) -> Option<Bgr> {
                     let uv = (y / 2) * w + (x / 2) * 2;
                     let rgb = formato::convertir(mat, luma[y * w + x], croma[uv], croma[uv + 1]);
                     poner(x, y, rgb);
+                }
+            }
+        }
+        // Extra: 10 bits en palabras de 16 (el valor arriba): como NV12 y YUY2.
+        Sub::P010 => {
+            let fila = w * 2;
+            if c.datos.len() < fila * h + fila * h.div_ceil(2) {
+                return None;
+            }
+            let (luma, croma) = c.datos.split_at(fila * h);
+            let palabra = |d: &[u8], i: usize| u16::from_le_bytes([d[i], d[i + 1]]);
+            for y in 0..h {
+                for x in 0..w {
+                    let uv = (y / 2) * fila + (x / 2) * 4;
+                    let rgb = formato::convertir16(
+                        mat,
+                        palabra(luma, y * fila + x * 2),
+                        palabra(croma, uv),
+                        palabra(croma, uv + 2),
+                    );
+                    poner(x, y, rgb);
+                }
+            }
+        }
+        Sub::Y210 => {
+            let fila = w * 4;
+            if c.datos.len() < fila * h {
+                return None;
+            }
+            for y in 0..h {
+                let f = &c.datos[y * fila..(y + 1) * fila];
+                for (par, p) in f.as_chunks::<8>().0.iter().enumerate() {
+                    let v = |i: usize| u16::from_le_bytes([p[i], p[i + 1]]);
+                    poner(par * 2, y, formato::convertir16(mat, v(0), v(2), v(6)));
+                    poner(par * 2 + 1, y, formato::convertir16(mat, v(4), v(2), v(6)));
                 }
             }
         }
@@ -441,6 +482,7 @@ mod tests {
             sub: Sub::Yuy2,
             ancho: w,
             alto: h,
+            curva: crate::hdr::Curva::Sdr,
         }
     }
 
@@ -478,12 +520,66 @@ mod tests {
             sub: Sub::Nv12,
             ancho: 2,
             alto: 2,
+            curva: crate::hdr::Curva::Sdr,
         };
         let b = a_bgr(&c, &mat).unwrap();
         assert_eq!(b.paso, 8);
         for fila in b.px.chunks(b.paso) {
             assert_eq!(&fila[..6], &[255; 6]);
         }
+    }
+
+    /// Extra: HDR de la capturadora: un P010 HDR10 sale adaptado a SDR (el pico de la señal es
+    /// blanco; la mitad del brillo, un gris), y Y210 igual.
+    #[test]
+    fn hdr_en_10_bits_se_adapta_a_sdr() {
+        use crate::formato::yuv_a_rgb_para;
+        use crate::hdr::{self, Curva};
+        let (w, h) = (4usize, 2usize);
+        let mut datos = Vec::new();
+        for _ in 0..h {
+            for x in 0..w {
+                let nivel = if x < 2 { hdr::nits_a_pq(1000.0) } else { hdr::nits_a_pq(100.0) };
+                datos.extend_from_slice(&hdr::a_p010([nivel; 3]).0.to_le_bytes());
+            }
+        }
+        for _ in 0..w {
+            datos.extend_from_slice(&(512u16 << 6).to_le_bytes());
+        }
+        let c = Copia {
+            datos,
+            sub: Sub::P010,
+            ancho: w as u32,
+            alto: h as u32,
+            curva: Curva::Pq,
+        };
+        let mat = yuv_a_rgb_para(Matriz::Bt709, Rango::Limitado, Sub::P010, Curva::Pq);
+        let b = a_bgr(&c, &mat).unwrap();
+        assert!(b.px[..6].iter().all(|&v| v >= 252), "{:?}", &b.px[..12]);
+        let gris = b.px[6];
+        assert!((150..230).contains(&gris), "{gris}");
+        assert_eq!(&b.px[6..9], &[gris; 3]);
+        // Corto: nada.
+        let mut corta = c;
+        corta.datos.truncate(10);
+        assert!(a_bgr(&corta, &mat).is_none());
+        // Y210: un par blanco a 1000 nits.
+        let (y, cb, cr) = hdr::a_p010([hdr::nits_a_pq(1000.0); 3]);
+        let mut datos = Vec::new();
+        for _ in 0..2 {
+            for v in [y, cb, y, cr] {
+                datos.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        let c = Copia {
+            datos,
+            sub: Sub::Y210,
+            ancho: 2,
+            alto: 2,
+            curva: Curva::Pq,
+        };
+        let b = a_bgr(&c, &mat).unwrap();
+        assert!(b.px[..6].iter().all(|&v| v >= 252), "{:?}", &b.px[..6]);
     }
 
     /// Extra: achicar promedia cada bloque y mantiene la proporción.

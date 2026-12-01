@@ -1,0 +1,10 @@
+[captura_hdr]
+titulo = "HDR capture card"
+desc = "HDR10 dan HLG ditampilkan dalam HDR jika monitor dalam mode HDR; jika tidak, disesuaikan ke SDR. “HDR 10-bit” meminta P010 atau Y210 dari capture card (jika tersedia). Paksa berguna untuk capture card yang meneruskan HDR tanpa memberi tahu."
+auto = "Otomatis"
+diez = "HDR 10-bit"
+pq = "Paksa HDR10 (PQ)"
+hlg = "Paksa HLG"
+aviso = "HDR capture card: {nombre}"
+en_hdr = "Sinyal {curva}: ditampilkan dalam HDR"
+en_sdr = "Sinyal {curva}: disesuaikan ke SDR untuk monitor ini"
