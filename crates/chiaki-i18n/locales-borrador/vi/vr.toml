@@ -1,0 +1,17 @@
+# Axolot — Tiếng Việt (vi). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Màn hình lớn trong VR"
+activar = "Màn hình lớn trong VR"
+activar_desc = "Khi trò chơi bắt đầu, video cũng hiện trong kính của bạn trên một màn hình ảo (chỉ SDR). Bạn chơi bằng tay cầm của máy; menu của Axolot vẫn ở trên màn hình máy tính."
+listo = "Runtime của kính: {nombre} (OpenXR)"
+sin_runtime = "Không tìm thấy runtime OpenXR. Hãy cài SteamVR (hoặc ứng dụng của kính) và đặt nó làm runtime OpenXR."
+roto = "Không dùng được runtime OpenXR đã chọn. Hãy đặt lại trong SteamVR hoặc trong ứng dụng của kính."
+ancho = "Chiều rộng màn hình"
+ancho_desc = "Khoảng {pulgadas} inch ở tỉ lệ 16:9."
+distancia = "Khoảng cách màn hình"
+esperando = "Đang chờ kính (bật lên và đeo vào)."
+mostrando = "Video đang hiện trong kính."
+error = "Không mở được kính. Chi tiết có trong nhật ký."
+no_se_pudo = "Không mở được kính"
+no_se_pudo_desc = "Trò chơi vẫn tiếp tục trên màn hình máy tính. Hãy kiểm tra «Màn hình lớn trong VR» trong Cài đặt."

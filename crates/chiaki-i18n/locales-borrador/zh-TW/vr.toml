@@ -1,0 +1,17 @@
+# Axolot — 繁體中文 (zh-TW). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "VR 大螢幕"
+activar = "VR 大螢幕"
+activar_desc = "遊戲開始時，影片也會顯示在頭戴裝置中的虛擬螢幕上（僅限 SDR）。使用主機控制器遊玩，Axolot 選單仍留在螢幕上。"
+listo = "頭戴裝置執行環境：{nombre}（OpenXR）"
+sin_runtime = "找不到 OpenXR 執行環境。請安裝 SteamVR（或頭戴裝置的 App），並將其設為 OpenXR 執行環境。"
+roto = "選取的 OpenXR 執行環境無法使用。請在 SteamVR 或頭戴裝置的 App 中重新設定。"
+ancho = "螢幕寬度"
+ancho_desc = "16:9 時約 {pulgadas} 吋。"
+distancia = "螢幕距離"
+esperando = "正在等待頭戴裝置（請開機並戴上）。"
+mostrando = "影片正在頭戴裝置中顯示。"
+error = "無法開啟頭戴裝置。詳細資訊請見記錄。"
+no_se_pudo = "無法開啟頭戴裝置"
+no_se_pudo_desc = "遊戲會在螢幕上繼續。請在設定中檢查「VR 大螢幕」。"
