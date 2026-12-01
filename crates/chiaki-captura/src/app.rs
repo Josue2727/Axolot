@@ -425,9 +425,10 @@ fn modo_fluidez(frc: bool, ia: bool) -> ModoFluidez {
 }
 
 /// Extra: el modo tras F6, Enter en su botón del menú (`FluidezMas`) o `FluidezMenos`: F6
-/// enciende FRC o apaga lo que haya; `FluidezMas` rota apagada → FRC → IA → apagada, y
-/// `FluidezMenos` va al revés sin dar la vuelta.
-fn siguiente_modo(actual: ModoFluidez, accion: Accion) -> ModoFluidez {
+/// enciende la IA si está lista (`ia_lista`: RX 9000 con las DLL de AMD ya instaladas) o si no
+/// FRC, y apaga lo que haya; `FluidezMas` rota apagada → FRC → IA → apagada, y `FluidezMenos` va
+/// al revés sin dar la vuelta.
+fn siguiente_modo(actual: ModoFluidez, accion: Accion, ia_lista: bool) -> ModoFluidez {
     use ModoFluidez::{Apagada, Frc, Ia};
     match (accion, actual) {
         (Accion::FluidezMas, Apagada) => Frc,
@@ -436,6 +437,7 @@ fn siguiente_modo(actual: ModoFluidez, accion: Accion) -> ModoFluidez {
         (Accion::FluidezMas, Ia) => Apagada,
         (Accion::FluidezMenos, Ia) => Frc,
         (Accion::FluidezMenos, _) => Apagada,
+        (_, Apagada) if ia_lista => Ia,
         (_, Apagada) => Frc,
         _ => Apagada,
     }
@@ -1336,6 +1338,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         cfg.fluidez = false;
         guardar_config(&cfg);
     }
+    // Extra: con una RX 9000, las DLL de FSR FG se instalan solas (para que F6 use la IA).
+    crate::fluidez_ia::instalar();
     let mut fluidez = if opciones.fsr_fg {
         Fluidez::nueva_ia(&pantalla.gpu)
             .map_err(|e| {
@@ -1900,10 +1904,11 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     guardar_config(&cfg);
                     toast = Some(t!("capture.nitidez.aviso", nivel = chiaki_i18n::t(nombre)));
                 }
-                // F6 enciende FRC o apaga lo que haya; Enter en su botón rota FRC → IA → nada.
+                // F6 enciende la IA (lista en una RX 9000) o FRC, o apaga lo que haya; Enter en
+                // su botón rota FRC → IA → nada.
                 Accion::Fluidez | Accion::FluidezMas | Accion::FluidezMenos => {
                     let antes = modo_fluidez(cfg.fluidez, opciones.fsr_fg);
-                    let modo = siguiente_modo(antes, accion);
+                    let modo = siguiente_modo(antes, accion, crate::fluidez_ia::lista());
                     // → otra vez sobre la IA que falló (sin conexión, por ejemplo): reintenta.
                     let reintentar = modo == ModoFluidez::Ia && ia_no.is_some();
                     if modo != antes || reintentar {
@@ -2736,16 +2741,21 @@ mod tests {
     fn modos_de_fluidez() {
         use ModoFluidez::{Apagada, Frc, Ia};
         // F6 (o Enter): enciende FRC, o apaga FRC o la IA.
-        assert_eq!(siguiente_modo(Apagada, Accion::Fluidez), Frc);
-        assert_eq!(siguiente_modo(Frc, Accion::Fluidez), Apagada);
-        assert_eq!(siguiente_modo(Ia, Accion::Fluidez), Apagada);
+        assert_eq!(siguiente_modo(Apagada, Accion::Fluidez, false), Frc);
+        assert_eq!(siguiente_modo(Frc, Accion::Fluidez, false), Apagada);
+        assert_eq!(siguiente_modo(Ia, Accion::Fluidez, false), Apagada);
         // ← →: apagada ↔ FRC ↔ IA, sin dar la vuelta.
-        assert_eq!(siguiente_modo(Apagada, Accion::FluidezMas), Frc);
-        assert_eq!(siguiente_modo(Frc, Accion::FluidezMas), Ia);
-        assert_eq!(siguiente_modo(Ia, Accion::FluidezMas), Apagada);
-        assert_eq!(siguiente_modo(Ia, Accion::FluidezMenos), Frc);
-        assert_eq!(siguiente_modo(Frc, Accion::FluidezMenos), Apagada);
-        assert_eq!(siguiente_modo(Apagada, Accion::FluidezMenos), Apagada);
+        assert_eq!(siguiente_modo(Apagada, Accion::FluidezMas, false), Frc);
+        assert_eq!(siguiente_modo(Frc, Accion::FluidezMas, false), Ia);
+        assert_eq!(siguiente_modo(Ia, Accion::FluidezMas, false), Apagada);
+        assert_eq!(siguiente_modo(Ia, Accion::FluidezMenos, false), Frc);
+        assert_eq!(siguiente_modo(Frc, Accion::FluidezMenos, false), Apagada);
+        assert_eq!(siguiente_modo(Apagada, Accion::FluidezMenos, false), Apagada);
+        // Extra: con la IA lista (RX 9000 y DLL de AMD), F6 la enciende; Enter sigue rotando.
+        assert_eq!(siguiente_modo(Apagada, Accion::Fluidez, true), Ia);
+        assert_eq!(siguiente_modo(Ia, Accion::Fluidez, true), Apagada);
+        assert_eq!(siguiente_modo(Frc, Accion::Fluidez, true), Apagada);
+        assert_eq!(siguiente_modo(Apagada, Accion::FluidezMas, true), Frc);
         // La IA manda si las dos quedaron encendidas (Ajustes con el visor cerrado).
         assert_eq!(modo_fluidez(true, true), Ia);
         assert_eq!(modo_fluidez(true, false), Frc);

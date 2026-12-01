@@ -5,16 +5,19 @@
 //! movimiento. Es un «motor» de la fluidez (F6, [`crate::interpolar`]): el ritmo, las repetidas,
 //! los Hz que hacen falta, el vsync y el aviso si falla son los mismos.
 //!
-//! FSR FG 4 no viene en el driver: la primera vez se bajan del GitHub oficial de AMD las DLL
-//! firmadas del SDK (`chiaki_escalado::sdk`, commit y SHA-256 fijos) a la carpeta de datos de
-//! Axolot. Eso y preparar los shaders (unos segundos la primera vez) van en otro hilo; mientras,
-//! el video sigue sin intermedias y el menú dice qué está haciendo.
+//! FSR FG 4 no viene en el driver: las DLL firmadas del SDK se bajan del GitHub oficial de AMD
+//! (`chiaki_escalado::sdk`, commit y SHA-256 fijos) a la carpeta de datos de Axolot. Con una
+//! Radeon RX 9000 se instalan solas al abrir el visor ([`instalar`], en otro hilo), y así F6
+//! enciende la IA al instante ([`lista`]); en otras GPU no se baja nada. Preparar los shaders
+//! (unos segundos la primera vez) también va en otro hilo; mientras, el video sigue sin
+//! intermedias y el menú dice qué está haciendo.
 //!
 //! FSR FG se despacha **a mano** en una textura propia, sin su swapchain: el visor presenta con
 //! su D3D11 de siempre, así que el menú, los avisos y las estadísticas nunca pasan por la
 //! interpolación (se dibujan después, sobre la imagen o en su capa).
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use chiaki_escalado::corte::{Detector, Huella};
@@ -88,6 +91,69 @@ pub struct MotorIa {
     detector: Detector,
 }
 
+/// Extra: una sola descarga a la vez en la carpeta de las DLL (la instalación al abrir el visor y
+/// la de encender la IA pueden coincidir).
+static DESCARGA: Mutex<()> = Mutex::new(());
+
+/// Extra: esta GPU es una RX 9000 y las DLL de AMD ya están comprobadas: F6 puede encender la IA.
+static LISTA: AtomicBool = AtomicBool::new(false);
+
+/// Extra: si la fluidez con IA se puede encender ya (RX 9000 y DLL de AMD en su sitio). Lo deja
+/// al día [`instalar`] (o la primera vez que se prepara la IA).
+pub fn lista() -> bool {
+    LISTA.load(Ordering::Relaxed)
+}
+
+/// Extra: ¿esta GPU tiene FSR 4 en el driver (RDNA 4, Radeon RX 9000)? Es lo mismo que pide
+/// FSR FG 4.
+fn es_rx9000(g: &Gpu) -> bool {
+    chiaki_escalado::Escalador::nuevo(g.dispositivo(), chiaki_escalado::Preferencia::Fsr4)
+        .is_ok_and(|e| e.hay_version())
+}
+
+/// Extra: al abrir el visor, en otro hilo: con una Radeon RX 9000 comprueba las DLL de FSR FG y,
+/// si faltan, las baja del GitHub oficial de AMD (commit y SHA-256 fijos), para que F6 encienda
+/// la IA sin esperar. Con otra GPU no baja nada. Si falla (sin conexión), F6 sigue con AMF FRC
+/// y se vuelve a intentar al abrir el visor otra vez.
+pub fn instalar() {
+    if lista() {
+        return;
+    }
+    let r = std::thread::Builder::new()
+        .name("fsr-fg-instalar".into())
+        .spawn(|| {
+            let Ok(g) = Gpu::nueva() else { return };
+            if !es_rx9000(&g) {
+                tracing::debug!("capture: no RX 9000 (no FSR 4 in the driver): AI frame generation not installed");
+                return;
+            }
+            drop(g);
+            let dir = carpeta();
+            let _una = DESCARGA.lock().unwrap_or_else(|p| p.into_inner());
+            match sdk::verificar(&dir) {
+                Ok(_) => LISTA.store(true, Ordering::Relaxed),
+                Err(falta) => {
+                    tracing::info!(
+                        "capture: installing AMD FSR FG ({falta:?} in {}) from GitHub (commit {})",
+                        dir.display(),
+                        sdk::COMMIT
+                    );
+                    let t0 = std::time::Instant::now();
+                    match sdk::descargar(&dir, &|_, _| {}) {
+                        Ok(_) => {
+                            tracing::info!("capture: AMD FSR FG installed in {:.1?}", t0.elapsed());
+                            LISTA.store(true, Ordering::Relaxed);
+                        }
+                        Err(e) => tracing::warn!("capture: could not install AMD FSR FG: {e}"),
+                    }
+                }
+            }
+        });
+    if let Err(e) = r {
+        tracing::warn!("capture: could not start the AMD FSR FG install: {e}");
+    }
+}
+
 fn poner(estado: &Mutex<Estado>, e: Estado) {
     *estado.lock().unwrap_or_else(|p| p.into_inner()) = e;
 }
@@ -108,12 +174,7 @@ fn preparar(estado: Arc<Mutex<Estado>>, tam: (u32, u32)) {
                 }
             };
             // FSR 4 en el driver = RDNA 4, lo mismo que pide FSR FG 4.
-            let rdna4 = chiaki_escalado::Escalador::nuevo(
-                g.dispositivo(),
-                chiaki_escalado::Preferencia::Fsr4,
-            )
-            .is_ok_and(|e| e.hay_version());
-            if !rdna4 {
+            if !es_rx9000(&g) {
                 return poner(
                     &hilo,
                     Estado::Fallo(
@@ -123,6 +184,7 @@ fn preparar(estado: Arc<Mutex<Estado>>, tam: (u32, u32)) {
                 );
             }
             let dir = carpeta();
+            let una = DESCARGA.lock().unwrap_or_else(|p| p.into_inner());
             let loader = match sdk::verificar(&dir) {
                 Ok(l) => l,
                 Err(falta) => {
@@ -149,6 +211,8 @@ fn preparar(estado: Arc<Mutex<Estado>>, tam: (u32, u32)) {
                     }
                 }
             };
+            drop(una);
+            LISTA.store(true, Ordering::Relaxed);
             poner(&hilo, Estado::Preparando);
             let r = Biblioteca::de_ruta(&loader).and_then(|lib| {
                 let mut it = Interpolador::nuevo(g.dispositivo(), lib)?;
