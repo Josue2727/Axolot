@@ -1270,6 +1270,10 @@ impl StreamUiState {
 
     pub fn toggle_panel(&mut self) {
         self.panel_open = !self.panel_open;
+        tracing::info!(
+            "stream: quick menu {}",
+            if self.panel_open { "opened" } else { "closed" }
+        );
         // Extra: al cerrar, el menú rápido olvida lo que esperaba confirmación (reposo, directo).
         if !self.panel_open {
             self.menu.al_cerrar();

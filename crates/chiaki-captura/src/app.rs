@@ -35,7 +35,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetCursor,
     SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, WM_CLOSE, WM_DESTROY,
     WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONUP, WM_MOUSEMOVE,
-    WM_PAINT, WM_QUIT, WM_RBUTTONUP, WM_SETCURSOR, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
+    WM_PAINT, WM_QUIT, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
     WNDCLASSEXW, WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
 };
 use windows::core::{PCWSTR, w};
@@ -122,6 +122,8 @@ enum Evento {
         ctrl: bool,
         shift: bool,
         alt: bool,
+        /// Repetición de Windows por tenerla apretada (bit 30 de lParam).
+        repetida: bool,
     },
     /// Ratón en coordenadas de la ventana; `None` = solo se movió.
     Raton {
@@ -134,6 +136,8 @@ enum Evento {
         vk: VIRTUAL_KEY,
     },
     SinFoco,
+    /// Extra: la ventana recuperó el foco del teclado (para el log).
+    ConFoco,
     Tamano,
     Repintar,
 }
@@ -254,6 +258,7 @@ extern "system" fn proc_ventana(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                     ctrl,
                     shift,
                     alt,
+                    repetida: (lp.0 >> 30) & 1 == 1,
                 });
                 LRESULT(0)
             }
@@ -265,6 +270,10 @@ extern "system" fn proc_ventana(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             }
             WM_KILLFOCUS => {
                 empujar(Evento::SinFoco);
+                DefWindowProcW(hwnd, msg, wp, lp)
+            }
+            WM_SETFOCUS => {
+                empujar(Evento::ConFoco);
                 DefWindowProcW(hwnd, msg, wp, lp)
             }
             WM_SETCURSOR if (lp.0 & 0xFFFF) as u32 == HTCLIENT && cursor_oculto() => {
@@ -567,6 +576,46 @@ fn pantalla_completa(hwnd: HWND, si: bool, guardada: &mut Option<RECT>) {
 }
 
 /// Esconde el cursor ya si está quieto sobre la ventana (sin esperar a que se mueva).
+/// Extra (diagnóstico del menú): el nombre del programa de la ventana que está al frente, para el
+/// log cuando el visor pierde el foco del teclado.
+fn programa_en_primer_plano() -> String {
+    use windows::Win32::System::Threading::{
+        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+        QueryFullProcessImageNameW,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    // SAFETY: consultas sobre la ventana del frente y su proceso; el handle se cierra.
+    unsafe {
+        let frente = GetForegroundWindow();
+        if frente.is_invalid() {
+            return "nothing".into();
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(frente, Some(&mut pid));
+        if pid == std::process::id() {
+            return "this viewer".into();
+        }
+        let Ok(h) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+            return format!("process {pid}");
+        };
+        let mut buf = [0u16; 260];
+        let mut n = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(
+            h,
+            PROCESS_NAME_WIN32,
+            windows::core::PWSTR(buf.as_mut_ptr()),
+            &mut n,
+        )
+        .is_ok();
+        let _ = windows::Win32::Foundation::CloseHandle(h);
+        if !ok {
+            return format!("process {pid}");
+        }
+        let ruta = String::from_utf16_lossy(&buf[..n as usize]);
+        ruta.rsplit('\\').next().unwrap_or(&ruta).to_owned()
+    }
+}
+
 fn esconder_cursor_si_toca(hwnd: HWND) {
     let mut p = windows::Win32::Foundation::POINT::default();
     // SAFETY: consultas de cursor/ventana sin efectos secundarios salvo SetCursor.
@@ -951,6 +1000,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             .map(|s| s.plus_tema())
             .unwrap_or_default(),
     );
+    // Extra (diagnóstico): el menú abierto en la vuelta anterior, para el log de cada cambio.
+    let mut menu_antes = false;
     let mut capa = match Capa::nueva(hwnd, tema) {
         Ok(k) => Some(k),
         Err(e) => {
@@ -1141,6 +1192,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         );
         let mut teclas_menu: Vec<TeclaMenu> =
             mando.as_ref().map(Mando::teclas_menu).unwrap_or_default();
+        // Extra (diagnóstico): qué abrió o cerró el menú en esta vuelta.
+        let mut origen_menu = if teclas_menu.is_empty() { "" } else { "controller" };
         let mut teclado_cambio = false;
         // (acción, pedida desde el menú)
         let mut acciones: Vec<(Accion, bool)> = Vec::new();
@@ -1156,19 +1209,31 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 }
                 Evento::SinFoco => {
                     teclado_cambio |= teclado.as_mut().is_some_and(Teclado::soltar_todo);
+                    // Sin el foco, Tab y los atajos no llegan al visor: quién lo tiene.
+                    tracing::info!(
+                        "capture: lost keyboard focus (in front now: {})",
+                        programa_en_primer_plano()
+                    );
                 }
+                Evento::ConFoco => tracing::info!("capture: keyboard focus back"),
                 // Ctrl+Shift+… son los atajos de OBS (grabar, clips): no son para el visor.
                 Evento::Tecla {
                     ctrl: true,
                     shift: true,
                     ..
                 } => {}
-                Evento::Tecla { vk, ctrl, alt, .. } => {
+                Evento::Tecla {
+                    vk, ctrl, alt, repetida, ..
+                } => {
                     // Teclado → PS5: con el menú cerrado, las teclas del mapa van a la consola.
                     if let Some(t) = teclado.as_mut().filter(|_| !menu_rapido.abierto)
                         && let Some(tecla) = t.para_la_ps5(vk.0, ctrl, alt)
                     {
                         teclado_cambio |= t.apretar(tecla);
+                        continue;
+                    }
+                    // Tab sostenido no abre y cierra sin parar (la repetición de Windows).
+                    if vk == VK_TAB && repetida {
                         continue;
                     }
                     let para_menu = if menu_rapido.abierto {
@@ -1177,6 +1242,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         (vk == VK_TAB).then_some(TeclaMenu::Alternar)
                     };
                     if let Some(t) = para_menu {
+                        origen_menu = if vk == VK_TAB { "Tab" } else { "keyboard" };
                         teclas_menu.push(t);
                     } else if let Some(a) = accion_de_tecla(vk, ctrl, alt, completa) {
                         // Extra: sin NVIDIA, F7 es AMD FSR 4 (la superresolución de esa GPU).
@@ -1194,7 +1260,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     let (w, h) = (pantalla.tam.0 as f32, pantalla.tam.1 as f32);
                     let bajo = menu::bajo_raton(w, h, filas.len(), x as f32, y as f32);
                     match boton {
-                        Some(Boton::Derecho) => teclas_menu.push(TeclaMenu::Alternar),
+                        Some(Boton::Derecho) => {
+                            origen_menu = "right click";
+                            teclas_menu.push(TeclaMenu::Alternar);
+                        }
                         // Un clic en una opción la usa y el menú sigue abierto; lo cierra su ✕
                         // (también desde la página del clip). Fuera del panel no hace nada: así
                         // no desaparece por un clic de más.
@@ -1203,7 +1272,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                                 menu_rapido.sel = i;
                                 acciones.push((filas[i].accion, true));
                             }
-                            menu::BajoRaton::Cerrar => menu_rapido.cerrar(),
+                            menu::BajoRaton::Cerrar => {
+                                origen_menu = "close button";
+                                menu_rapido.cerrar();
+                            }
                             menu::BajoRaton::Panel | menu::BajoRaton::Fuera => {}
                         },
                         None if menu_rapido.abierto => {
@@ -1515,6 +1587,15 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 ));
             }
             repintar = true;
+        }
+        if menu_rapido.abierto != menu_antes {
+            menu_antes = menu_rapido.abierto;
+            tracing::info!(
+                "capture: quick menu {} ({}, {})",
+                if menu_antes { "opened" } else { "closed" },
+                if origen_menu.is_empty() { "an option" } else { origen_menu },
+                if completa { "fullscreen" } else { "window" }
+            );
         }
         if let Some(m) = &mando {
             m.menu_abierto(menu_rapido.abierto);

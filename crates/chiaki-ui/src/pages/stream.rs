@@ -159,7 +159,12 @@ pub fn page(
         // Extra: con el menú rápido abierto, una tecla sostenida solo repite el movimiento
         // (Enter sostenido no alterna sin parar ni confirma el reposo él solo).
         let shift = ev.keystroke.modifiers.shift;
-        if ev.is_held && menu::tragar_repeticion(cx.global::<StreamUiState>(), key, shift) {
+        // Extra: H, F11 y los F que alternan algo, sostenidos, no alternan sin parar (abrían y
+        // cerraban el panel solos con la repetición del teclado).
+        let alterna = matches!(key, "h" | "f11" | "f6" | "f7" | "f8");
+        if ev.is_held
+            && (alterna || menu::tragar_repeticion(cx.global::<StreamUiState>(), key, shift))
+        {
             cx.stop_propagation();
             return;
         }
