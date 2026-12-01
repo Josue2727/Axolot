@@ -875,6 +875,14 @@ impl Rect {
     pub fn contiene(&self, x: f32, y: f32) -> bool {
         x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
     }
+
+    /// Extra: si se pisa con `otro` (para no dibujar debajo del menú movido).
+    pub fn se_cruza(&self, otro: &Rect) -> bool {
+        self.x < otro.x + otro.w
+            && otro.x < self.x + self.w
+            && self.y < otro.y + otro.h
+            && otro.y < self.y + self.h
+    }
 }
 
 /// Alto de referencia: todo se dibuja como en 1080p y se escala.
@@ -935,9 +943,18 @@ pub struct Disposicion {
 /// Lado del botón ✕ del menú.
 const LADO_CERRAR: f32 = 44.0;
 
+/// Extra: dónde va el panel del menú, como fracción del espacio libre a lo ancho y a lo alto (0 =
+/// pegado a la izquierda o arriba, 1 = a la derecha o abajo). `None`: donde siempre (a la
+/// izquierda, centrado en alto). Al ser una fracción, sigue en su sitio aunque la ventana cambie
+/// de tamaño o pase a pantalla completa.
+pub type Posicion = Option<(f32, f32)>;
+
+/// Extra: lo que mueve el panel cada Ctrl + flecha (unidades de referencia).
+pub const PASO_MOVER: f32 = 48.0;
+
 /// Geometría del menú para un área de `ancho`×`alto` en unidades de referencia: en lista (como
-/// siempre) o, si alguna opción tiene otra [`Forma`], en cuadrícula.
-pub fn disponer(ancho: f32, alto: f32, filas: &[Fila]) -> Disposicion {
+/// siempre) o, si alguna opción tiene otra [`Forma`], en cuadrícula. Extra: en `pos` si se movió.
+pub fn disponer(ancho: f32, alto: f32, filas: &[Fila], pos: Posicion) -> Disposicion {
     let rejilla = filas.iter().any(|f| f.forma != Forma::Lista);
     let (ancho_panel, a_los_lados) = if rejilla {
         (ANCHO_C, RELLENO_C)
@@ -955,10 +972,19 @@ pub fn disponer(ancho: f32, alto: f32, filas: &[Fila]) -> Disposicion {
         cuerpo += alto_forma(forma_de(l));
     }
     let h = ALTO_TITULO + cuerpo + ALTO_PIE + 16.0;
-    let x = MARGEN.min((ancho - ancho_panel).max(0.0) / 2.0);
-    // Centrado, con 8 de margen arriba si sobra sitio; si no, el margen se achica para que el
-    // panel no se salga por abajo.
-    let y = ((alto - h) / 2.0).max(8.0f32.min(alto - h)).max(0.0);
+    let (x, y) = match pos {
+        // Extra: donde lo dejaron (arrastrado o con Ctrl + flechas), dentro de la ventana.
+        Some((fx, fy)) => (
+            fx.clamp(0.0, 1.0) * (ancho - ancho_panel).max(0.0),
+            fy.clamp(0.0, 1.0) * (alto - h).max(0.0),
+        ),
+        None => (
+            MARGEN.min((ancho - ancho_panel).max(0.0) / 2.0),
+            // Centrado, con 8 de margen arriba si sobra sitio; si no, el margen se achica para
+            // que el panel no se salga por abajo.
+            ((alto - h) / 2.0).max(8.0f32.min(alto - h)).max(0.0),
+        ),
+    };
     let panel = Rect {
         x,
         y,
@@ -1048,9 +1074,16 @@ pub enum BajoRaton {
     Fuera,
 }
 
-pub fn bajo_raton(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> BajoRaton {
+pub fn bajo_raton(
+    ancho: f32,
+    alto: f32,
+    filas: &[Fila],
+    pos: Posicion,
+    x: f32,
+    y: f32,
+) -> BajoRaton {
     let e = escala(ancho, alto);
-    let d = disponer(ancho / e, alto / e, filas);
+    let d = disponer(ancho / e, alto / e, filas, pos);
     let (x, y) = (x / e, y / e);
     if d.cerrar.contiene(x, y) {
         BajoRaton::Cerrar
@@ -1066,7 +1099,6 @@ pub fn bajo_raton(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> Bajo
     }
 }
 
-/// Opción bajo el ratón (coordenadas de la ventana en píxeles reales).
 /// Extra: lo que hace elegir una opción del menú (Enter o clic). Casi siempre su acción; en la
 /// fluidez, rotar el motor (F6, fuera del menú, sigue encendiendo FRC o apagando).
 pub fn al_elegir(a: Accion) -> Accion {
@@ -1076,11 +1108,51 @@ pub fn al_elegir(a: Accion) -> Accion {
     }
 }
 
-pub fn fila_en(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> Option<usize> {
-    match bajo_raton(ancho, alto, filas, x, y) {
+/// Opción bajo el ratón (coordenadas de la ventana en píxeles reales).
+pub fn fila_en(
+    ancho: f32,
+    alto: f32,
+    filas: &[Fila],
+    pos: Posicion,
+    x: f32,
+    y: f32,
+) -> Option<usize> {
+    match bajo_raton(ancho, alto, filas, pos, x, y) {
         BajoRaton::Fila(i) | BajoRaton::Nivel(i, _) => Some(i),
         _ => None,
     }
+}
+
+/// Extra: la posición del panel movido `(dx, dy)` píxeles reales desde `desde` (arrastrándolo con
+/// el ratón), sin salirse de la ventana de `ancho`×`alto` píxeles.
+pub fn mover(
+    ancho: f32,
+    alto: f32,
+    filas: &[Fila],
+    desde: Posicion,
+    dx: f32,
+    dy: f32,
+) -> Posicion {
+    let e = escala(ancho, alto);
+    let (w, h) = (ancho / e, alto / e);
+    let p = disponer(w, h, filas, desde).panel;
+    let fraccion = |inicio: f32, delta: f32, libre: f32| {
+        if libre > 0.0 {
+            ((inicio + delta / e) / libre).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    };
+    Some((
+        fraccion(p.x, dx, (w - p.w).max(0.0)),
+        fraccion(p.y, dy, (h - p.h).max(0.0)),
+    ))
+}
+
+/// Extra: Ctrl + flecha: el panel un paso ([`PASO_MOVER`]) en la dirección `(dx, dy)` (−1, 0 o 1).
+pub fn empujar(ancho: f32, alto: f32, filas: &[Fila], pos: Posicion, dx: f32, dy: f32) -> Posicion {
+    let e = escala(ancho, alto);
+    mover(ancho, alto, filas, pos, dx * PASO_MOVER * e, dy * PASO_MOVER * e)
 }
 
 /// Extra: dónde empieza la barra del volumen dentro de su fila (tras el ícono y el nombre; el
@@ -1106,9 +1178,16 @@ pub fn valor_en_barra(b: Rect, x: f32) -> u32 {
 
 /// Extra: la barra bajo el ratón: su fila y el valor en ese punto (coordenadas de la ventana en
 /// píxeles reales). Se acierta un poco por fuera de lo dibujado, para que sea fácil.
-pub fn barra_en(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> Option<(usize, u32)> {
+pub fn barra_en(
+    ancho: f32,
+    alto: f32,
+    filas: &[Fila],
+    pos: Posicion,
+    x: f32,
+    y: f32,
+) -> Option<(usize, u32)> {
     let e = escala(ancho, alto);
-    let d = disponer(ancho / e, alto / e, filas);
+    let d = disponer(ancho / e, alto / e, filas, pos);
     let (x, y) = (x / e, y / e);
     filas
         .iter()
@@ -1127,9 +1206,16 @@ pub fn barra_en(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> Option
 
 /// Extra: valor de la barra de la fila `i` con el ratón en `x` (píxeles reales) mientras se
 /// arrastra, aunque se haya salido de la barra.
-pub fn arrastrar_barra(ancho: f32, alto: f32, filas: &[Fila], i: usize, x: f32) -> Option<u32> {
+pub fn arrastrar_barra(
+    ancho: f32,
+    alto: f32,
+    filas: &[Fila],
+    pos: Posicion,
+    i: usize,
+    x: f32,
+) -> Option<u32> {
     let e = escala(ancho, alto);
-    let d = disponer(ancho / e, alto / e, filas);
+    let d = disponer(ancho / e, alto / e, filas, pos);
     d.filas.get(i).map(|r| valor_en_barra(barra(*r), x / e))
 }
 
@@ -1211,10 +1297,10 @@ mod tests {
         d.nvidia = false;
         d.afmf = Some("Como en Adrenalin".into());
         let f = filas(&d);
-        let p = disponer(1920.0, ALTO_REF, &f).panel;
+        let p = disponer(1920.0, ALTO_REF, &f, None).panel;
         assert!(p.y >= 0.0 && p.y + p.h <= ALTO_REF, "{} opciones: {p:?}", f.len());
         // Con sitio de sobra, sigue centrado.
-        let p = disponer(1920.0, ALTO_REF, &filas_clip()).panel;
+        let p = disponer(1920.0, ALTO_REF, &filas_clip(), None).panel;
         assert!((p.y - (ALTO_REF - p.h) / 2.0).abs() < 0.01);
     }
 
@@ -1253,8 +1339,53 @@ mod tests {
         assert_eq!(al_elegir(Accion::Captura), Accion::Captura);
         assert_eq!(m.tecla(TeclaMenu::Derecha, &f), None, "solo se mueve");
         assert_eq!(f[m.sel].accion, Accion::Afmf);
-        let p = disponer(1920.0, ALTO_REF, &f).panel;
+        let p = disponer(1920.0, ALTO_REF, &f, None).panel;
         assert!(p.y >= 0.0 && p.y + p.h <= ALTO_REF, "{} opciones no caben", f.len());
+    }
+
+    /// Extra: el panel se arrastra (o se empuja con Ctrl + flechas) sin salirse de la ventana, se
+    /// mueve entero y el ratón sigue acertando las opciones donde quedó.
+    #[test]
+    fn menu_se_mueve() {
+        let f = filas(&datos());
+        let (w, h) = (1920.0, 1080.0);
+        let antes = disponer(w, h, &f, None);
+        // Muy a la derecha y abajo: queda pegado a la esquina.
+        let pos = mover(w, h, &f, None, 5000.0, 5000.0);
+        assert_eq!(pos, Some((1.0, 1.0)));
+        let d = disponer(w, h, &f, pos);
+        assert!((d.panel.x + d.panel.w - w).abs() < 0.01);
+        assert!((d.panel.y + d.panel.h - h).abs() < 0.01);
+        // Todo se movió junto: las opciones, el ✕ y el pie.
+        let (dx, dy) = (d.panel.x - antes.panel.x, d.panel.y - antes.panel.y);
+        for (a, b) in antes.filas.iter().zip(&d.filas) {
+            assert!((b.x - a.x - dx).abs() < 0.01 && (b.y - a.y - dy).abs() < 0.01);
+        }
+        assert!((d.cerrar.x - antes.cerrar.x - dx).abs() < 0.01);
+        assert!((d.pie.y - antes.pie.y - dy).abs() < 0.01);
+        let r = d.filas[0];
+        assert_eq!(fila_en(w, h, &f, pos, r.x + 5.0, r.y + 5.0), Some(0));
+        assert_eq!(bajo_raton(w, h, &f, pos, d.titulo.x + 5.0, d.titulo.y + 5.0), BajoRaton::Panel);
+        // Arrastrar poco: se mueve eso mismo.
+        let p = disponer(w, h, &f, mover(w, h, &f, None, 100.0, -50.0)).panel;
+        assert!((p.x - antes.panel.x - 100.0).abs() < 0.01);
+        assert!((p.y - antes.panel.y + 50.0).abs() < 0.01);
+        // Ctrl + ←: un paso a la izquierda.
+        let p2 = disponer(w, h, &f, empujar(w, h, &f, pos, -1.0, 0.0)).panel;
+        assert!((d.panel.x - p2.x - PASO_MOVER).abs() < 0.01);
+        // Con otra ventana (más ancha, o más chica) sigue en la esquina.
+        let ancha = disponer(2400.0, h, &f, pos).panel;
+        assert!((ancha.x + ancha.w - 2400.0).abs() < 0.01);
+        let e = escala(1280.0, 720.0);
+        let chica = disponer(1280.0 / e, 720.0 / e, &f, pos).panel;
+        assert!((chica.x + chica.w - 1280.0 / e).abs() < 0.01);
+        assert!(chica.y >= 0.0);
+        // Arriba a la derecha pisa las estadísticas (F4), que entonces no se dibujan; donde
+        // siempre, no.
+        let stats = Rect { x: 1500.0, y: 24.0, w: 396.0, h: 140.0 };
+        let arriba = disponer(w, h, &f, Some((1.0, 0.0))).panel;
+        assert!(arriba.se_cruza(&stats) && stats.se_cruza(&arriba));
+        assert!(!antes.panel.se_cruza(&stats));
     }
 
     /// Extra: en la cuadrícula, ↑ ↓ cambian de línea (a la opción más cercana) y ← → van a la de
@@ -1430,7 +1561,7 @@ mod tests {
                 (Forma::Abajo, 2),
             ]
         );
-        let dsp = disponer(1920.0, 1080.0, &f);
+        let dsp = disponer(1920.0, 1080.0, &f, None);
         let p = dsp.panel;
         assert!(p.y >= 0.0 && p.y + p.h <= 1080.0);
         for (i, r) in dsp.filas.iter().enumerate() {
@@ -1459,20 +1590,20 @@ mod tests {
         let segs = segmentos(dsp.filas[i], 4);
         for (k, s) in segs.iter().enumerate() {
             let (x, y) = (s.x + s.w / 2.0, s.y + s.h / 2.0);
-            assert_eq!(bajo_raton(1920.0, 1080.0, &f, x, y), BajoRaton::Nivel(i, k as u8));
-            assert_eq!(fila_en(1920.0, 1080.0, &f, x, y), Some(i));
+            assert_eq!(bajo_raton(1920.0, 1080.0, &f, None, x, y), BajoRaton::Nivel(i, k as u8));
+            assert_eq!(fila_en(1920.0, 1080.0, &f, None, x, y), Some(i));
             assert!(s.x + s.w <= dsp.filas[i].x + dsp.filas[i].w);
         }
         // En el nombre de la nitidez, la fila (un clic cambia de nivel, como F5).
         let n = dsp.filas[i];
         assert_eq!(
-            bajo_raton(1920.0, 1080.0, &f, n.x + 40.0, n.y + 20.0),
+            bajo_raton(1920.0, 1080.0, &f, None, n.x + 40.0, n.y + 20.0),
             BajoRaton::Fila(i)
         );
         // Entre dos mosaicos, el panel.
         let (a, b) = (r(Accion::Clip), r(Accion::Captura));
         assert_eq!(
-            bajo_raton(1920.0, 1080.0, &f, (a.x + a.w + b.x) / 2.0, a.y + 20.0),
+            bajo_raton(1920.0, 1080.0, &f, None, (a.x + a.w + b.x) / 2.0, a.y + 20.0),
             BajoRaton::Panel
         );
     }
@@ -1531,7 +1662,7 @@ mod tests {
         assert_eq!(valor(&filas(&d), Accion::Directo), "En directo · 12:34");
         // El panel sigue cabiendo en 1080p.
         let f = filas(&d);
-        let p = disponer(1920.0, 1080.0, &f).panel;
+        let p = disponer(1920.0, 1080.0, &f, None).panel;
         assert!(p.y + p.h <= 1080.0, "{} opciones no caben", f.len());
     }
 
@@ -1653,20 +1784,20 @@ mod tests {
         let f = filas(&datos());
         for (w, h) in [(1920.0, 1080.0), (2560.0, 1440.0), (1280.0, 720.0)] {
             let e = escala(w, h);
-            let d = disponer(w / e, h / e, &f);
+            let d = disponer(w / e, h / e, &f, None);
             // El ✕ está dentro del panel, en la franja del título, y no pisa el texto.
             assert!(d.cerrar.x + d.cerrar.w <= d.panel.x + d.panel.w);
             assert!(d.cerrar.y >= d.panel.y && d.cerrar.y + d.cerrar.h <= d.titulo.y + d.titulo.h);
             assert!(d.titulo.x + d.titulo.w <= d.cerrar.x);
             let centro = |r: Rect| ((r.x + r.w / 2.0) * e, (r.y + r.h / 2.0) * e);
             let (x, y) = centro(d.cerrar);
-            assert_eq!(bajo_raton(w, h, &f, x, y), BajoRaton::Cerrar);
+            assert_eq!(bajo_raton(w, h, &f, None, x, y), BajoRaton::Cerrar);
             let (x, y) = centro(d.filas[4]);
-            assert_eq!(bajo_raton(w, h, &f, x, y), BajoRaton::Fila(4));
-            assert_eq!(fila_en(w, h, &f, x, y), Some(4));
+            assert_eq!(bajo_raton(w, h, &f, None, x, y), BajoRaton::Fila(4));
+            assert_eq!(fila_en(w, h, &f, None, x, y), Some(4));
             let (x, y) = centro(d.pie);
-            assert_eq!(bajo_raton(w, h, &f, x, y), BajoRaton::Panel);
-            assert_eq!(bajo_raton(w, h, &f, w - 2.0, h - 2.0), BajoRaton::Fuera);
+            assert_eq!(bajo_raton(w, h, &f, None, x, y), BajoRaton::Panel);
+            assert_eq!(bajo_raton(w, h, &f, None, w - 2.0, h - 2.0), BajoRaton::Fuera);
         }
     }
 
@@ -1674,21 +1805,21 @@ mod tests {
     fn el_raton_cae_en_su_fila() {
         let n = filas(&datos());
         // A 1080p la escala es 1.
-        let d = disponer(1920.0, 1080.0, &n);
+        let d = disponer(1920.0, 1080.0, &n, None);
         let r = d.filas[2];
-        assert_eq!(fila_en(1920.0, 1080.0, &n, r.x + 5.0, r.y + 5.0), Some(2));
-        assert_eq!(fila_en(1920.0, 1080.0, &n, 1800.0, 540.0), None);
+        assert_eq!(fila_en(1920.0, 1080.0, &n, None, r.x + 5.0, r.y + 5.0), Some(2));
+        assert_eq!(fila_en(1920.0, 1080.0, &n, None, 1800.0, 540.0), None);
         // A 4K todo mide el doble.
         assert_eq!(
-            fila_en(3840.0, 2160.0, &n, (r.x + 5.0) * 2.0, (r.y + 5.0) * 2.0),
+            fila_en(3840.0, 2160.0, &n, None, (r.x + 5.0) * 2.0, (r.y + 5.0) * 2.0),
             Some(2)
         );
         // En lista, la fila 2 empieza en y = panel.y + título + 2 filas.
         let c = filas_clip();
-        let d = disponer(1920.0, 1080.0, &c);
+        let d = disponer(1920.0, 1080.0, &c, None);
         assert!((d.filas[2].y - (d.panel.y + ALTO_TITULO + 2.0 * ALTO_FILA)).abs() < 0.01);
         // Una ventana pequeña no deja el panel fuera.
-        let p = disponer(800.0 / escala(800.0, 450.0), 1000.0, &n).panel;
+        let p = disponer(800.0 / escala(800.0, 450.0), 1000.0, &n, None).panel;
         assert!(p.x >= 0.0);
     }
 
@@ -1720,25 +1851,25 @@ mod tests {
         let i = f.iter().position(|f| f.accion == Accion::Sonido).unwrap();
         for (w, h) in [(1920.0, 1080.0), (3840.0, 2160.0), (1280.0, 720.0)] {
             let e = escala(w, h);
-            let d = disponer(w / e, h / e, &f);
+            let d = disponer(w / e, h / e, &f, None);
             let r = d.filas[i];
             let b = barra(r);
             // Después del ícono y el nombre (64 + ~120), antes del valor y la tecla.
             assert!(b.x - r.x >= 200.0 && b.x + b.w <= r.x + r.w - 170.0, "{b:?}");
             let medio = (b.y + b.h / 2.0) * e;
             let en = |fr: f32| (b.x + b.w * fr) * e;
-            assert_eq!(barra_en(w, h, &f, en(0.25), medio), Some((i, 25)));
-            assert_eq!(barra_en(w, h, &f, en(1.0) + 6.0 * e, medio), Some((i, 100)));
+            assert_eq!(barra_en(w, h, &f, None, en(0.25), medio), Some((i, 25)));
+            assert_eq!(barra_en(w, h, &f, None, en(1.0) + 6.0 * e, medio), Some((i, 100)));
             // En el nombre de la fila no es la barra (un clic ahí silencia).
-            assert_eq!(barra_en(w, h, &f, (r.x + 80.0) * e, medio), None);
+            assert_eq!(barra_en(w, h, &f, None, (r.x + 80.0) * e, medio), None);
             // Otra fila, tampoco.
             let otra = d.filas[0];
-            assert_eq!(barra_en(w, h, &f, en(0.5), (otra.y + 10.0) * e), None);
+            assert_eq!(barra_en(w, h, &f, None, en(0.5), (otra.y + 10.0) * e), None);
             // Arrastrando más allá de los extremos.
-            assert_eq!(arrastrar_barra(w, h, &f, i, 0.0), Some(0));
-            assert_eq!(arrastrar_barra(w, h, &f, i, w), Some(100));
-            assert_eq!(arrastrar_barra(w, h, &f, i, en(0.5)), Some(50));
-            assert_eq!(arrastrar_barra(w, h, &f, 99, en(0.5)), None);
+            assert_eq!(arrastrar_barra(w, h, &f, None, i, 0.0), Some(0));
+            assert_eq!(arrastrar_barra(w, h, &f, None, i, w), Some(100));
+            assert_eq!(arrastrar_barra(w, h, &f, None, i, en(0.5)), Some(50));
+            assert_eq!(arrastrar_barra(w, h, &f, None, 99, en(0.5)), None);
         }
     }
 
@@ -1752,7 +1883,7 @@ mod tests {
         d.nvidia = false;
         d.afmf = Some("Encendido".into());
         let n = filas(&d);
-        let p = disponer(1920.0, 1080.0, &n).panel;
+        let p = disponer(1920.0, 1080.0, &n, None).panel;
         for texto in [200.0, 700.0, 3000.0] {
             let a = sitio_aviso(1920.0, 1080.0, Some(p), texto, false);
             assert!(!toca(a, p), "{texto}: {a:?} tapa {p:?}");
@@ -1768,7 +1899,7 @@ mod tests {
         let a = sitio_aviso(1920.0, 1080.0, None, 5000.0, false);
         assert!(a.w <= 1200.0);
         // Una ventana estrecha (vertical) sin sitio al lado: como siempre.
-        let p = disponer(700.0, 1080.0, &n).panel;
+        let p = disponer(700.0, 1080.0, &n, None).panel;
         let a = sitio_aviso(700.0, 1080.0, Some(p), 300.0, false);
         assert!((a.x + a.w / 2.0 - 350.0).abs() < 0.01);
     }

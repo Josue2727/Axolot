@@ -174,6 +174,17 @@ fn tecla_de_menu(vk: VIRTUAL_KEY) -> Option<TeclaMenu> {
     })
 }
 
+/// Extra: la dirección de una flecha (para mover el menú con Ctrl + flechas).
+fn direccion_de_flecha(vk: VIRTUAL_KEY) -> Option<(f32, f32)> {
+    Some(match vk {
+        VK_LEFT => (-1.0, 0.0),
+        VK_RIGHT => (1.0, 0.0),
+        VK_UP => (0.0, -1.0),
+        VK_DOWN => (0.0, 1.0),
+        _ => return None,
+    })
+}
+
 /// Atajos de teclado del visor.
 fn accion_de_tecla(vk: VIRTUAL_KEY, ctrl: bool, alt: bool, completa: bool) -> Option<Accion> {
     Some(match vk {
@@ -377,6 +388,8 @@ struct Config {
     limpio: bool,
     /// Veces abierto: la ayuda de teclas solo sale las primeras.
     aperturas: u64,
+    /// Extra: dónde quedó el menú rápido si se movió (arrastrándolo o con Ctrl + flechas).
+    menu_pos: menu::Posicion,
 }
 
 const APERTURAS_CON_AYUDA: u64 = 3;
@@ -549,6 +562,11 @@ fn cargar_config() -> Config {
             .unwrap_or_else(|| chiaki_nvidia::resumen::resumen().rtx_hdr()),
         fsr: j.get("fsr").and_then(Json::as_bool).unwrap_or(false),
         aperturas: j.get("aperturas").and_then(Json::as_u64).unwrap_or(0),
+        menu_pos: j.get("menu_pos").and_then(Json::as_array).and_then(|v| {
+            let x = v.first()?.as_f64()? as f32;
+            let y = v.get(1)?.as_f64()? as f32;
+            (x.is_finite() && y.is_finite()).then_some((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)))
+        }),
     }
 }
 
@@ -567,6 +585,7 @@ fn guardar_config(c: &Config) {
         "rtx_hdr": c.rtx_hdr,
         "fsr": c.fsr,
         "aperturas": c.aperturas,
+        "menu_pos": c.menu_pos.map(|(x, y)| [x, y]),
     });
     let _ = std::fs::write(super::ruta_config(), j.to_string());
 }
@@ -1393,6 +1412,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     // volumen (se guarda al soltar, no en cada paso del arrastre).
     let mut arrastre_barra: Option<usize> = None;
     let mut volumen_sin_guardar = false;
+    // Extra: el menú arrastrado con el ratón: dónde se apretó y dónde estaba el menú entonces.
+    let mut arrastre_menu: Option<(f32, f32, menu::Posicion)> = None;
     let mut guardada = None;
     // SAFETY: ventana recién creada.
     unsafe {
@@ -1684,6 +1705,17 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     if vk == VK_TAB && repetida {
                         continue;
                     }
+                    // Extra: Ctrl + flechas mueven el menú abierto (como arrastrarlo); se guarda.
+                    if menu_rapido.abierto
+                        && ctrl
+                        && !alt
+                        && let Some((dx, dy)) = direccion_de_flecha(vk)
+                    {
+                        let (w, h) = (pantalla.tam.0 as f32, pantalla.tam.1 as f32);
+                        cfg.menu_pos = menu::empujar(w, h, &filas, cfg.menu_pos, dx, dy);
+                        guardar_config(&cfg);
+                        continue;
+                    }
                     let para_menu = if menu_rapido.abierto {
                         tecla_de_menu(vk)
                     } else {
@@ -1706,7 +1738,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 }
                 Evento::Raton { x, y, boton } => {
                     let (w, h) = (pantalla.tam.0 as f32, pantalla.tam.1 as f32);
-                    let bajo = menu::bajo_raton(w, h, &filas, x as f32, y as f32);
+                    let bajo = menu::bajo_raton(w, h, &filas, cfg.menu_pos, x as f32, y as f32);
                     match boton {
                         // Extra: con el mouse como stick, el derecho es L2 (no abre el menú).
                         Some(Boton::Derecho) if !raton_juego.capturado() => {
@@ -1716,11 +1748,34 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         // Extra: la barra del volumen: apretar en ella pone el valor y empieza a
                         // arrastrar; al soltar no cuenta como clic en la fila (que silencia).
                         Some(Boton::Apretar) if menu_rapido.abierto => {
-                            if let Some((i, v)) = menu::barra_en(w, h, &filas, x as f32, y as f32)
+                            if let Some((i, v)) =
+                                menu::barra_en(w, h, &filas, cfg.menu_pos, x as f32, y as f32)
                             {
                                 menu_rapido.sel = i;
                                 arrastre_barra = Some(i);
                                 acciones.push((Accion::Volumen(v), true));
+                            } else if bajo == menu::BajoRaton::Panel {
+                                // Extra: apretar en el título o en un hueco del panel lo arrastra.
+                                arrastre_menu = Some((x as f32, y as f32, cfg.menu_pos));
+                            }
+                        }
+                        // Extra: el menú sigue al ratón; al soltar queda ahí (y se guarda).
+                        Some(b @ (Boton::Arrastre | Boton::Izquierdo))
+                            if menu_rapido.abierto && arrastre_menu.is_some() =>
+                        {
+                            if let Some((x0, y0, desde)) = arrastre_menu {
+                                cfg.menu_pos = menu::mover(
+                                    w,
+                                    h,
+                                    &filas,
+                                    desde,
+                                    x as f32 - x0,
+                                    y as f32 - y0,
+                                );
+                            }
+                            if b == Boton::Izquierdo {
+                                arrastre_menu = None;
+                                guardar_config(&cfg);
                             }
                         }
                         Some(b @ (Boton::Arrastre | Boton::Izquierdo))
@@ -1730,7 +1785,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             if b == Boton::Izquierdo {
                                 arrastre_barra = None;
                             }
-                            if let Some(v) = menu::arrastrar_barra(w, h, &filas, i, x as f32)
+                            if let Some(v) =
+                                menu::arrastrar_barra(w, h, &filas, cfg.menu_pos, i, x as f32)
                             {
                                 acciones.push((Accion::Volumen(v), true));
                             }
@@ -1763,6 +1819,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             // Extra: se soltó fuera de la ventana: el arrastre termina ahí.
                             if boton.is_none() {
                                 arrastre_barra = None;
+                                if arrastre_menu.take().is_some() {
+                                    guardar_config(&cfg);
+                                }
                             }
                             if let menu::BajoRaton::Fila(i) | menu::BajoRaton::Nivel(i, _) = bajo {
                                 menu_rapido.sel = i;
@@ -2166,6 +2225,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         // Extra: el menú se cerró a medio arrastre, o se soltó la barra: se guarda el volumen.
         if !menu_rapido.abierto {
             arrastre_barra = None;
+            if arrastre_menu.take().is_some() {
+                guardar_config(&cfg);
+            }
         }
         if volumen_sin_guardar && arrastre_barra.is_none() {
             volumen_sin_guardar = false;
@@ -2488,6 +2550,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             Some(k) => {
                 let contenido = Contenido {
                     aviso: aviso.clone(),
+                    menu_pos: cfg.menu_pos,
                     menu: menu_rapido.abierto.then(|| {
                         (
                             menu::filas_de(
@@ -2733,6 +2796,10 @@ mod tests {
             Some(Accion::VolumenMenos)
         );
         assert_eq!(tecla_de_menu(VK_LEFT), Some(TeclaMenu::Izquierda));
+        // Extra: con Ctrl, las flechas mueven el menú.
+        assert_eq!(direccion_de_flecha(VK_LEFT), Some((-1.0, 0.0)));
+        assert_eq!(direccion_de_flecha(VK_DOWN), Some((0.0, 1.0)));
+        assert_eq!(direccion_de_flecha(VK_TAB), None);
         assert_eq!(tecla_de_menu(VK_RIGHT), Some(TeclaMenu::Derecha));
     }
     use crate::formato::{Modo, Sub};
