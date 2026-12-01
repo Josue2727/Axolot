@@ -185,7 +185,11 @@ mod tests {
 
     #[test]
     fn poll_events_leer_ohne_events() {
-        let settings = Arc::new(Mutex::new(test_settings()));
+        // Sin el descubrimiento de consolas: abría 0.0.0.0:9303 (aviso del firewall de Windows con
+        // cada binario de pruebas nuevo) y mandaba broadcasts a la red de quien corre las pruebas.
+        let mut s = test_settings();
+        s.set_discovery_enabled(false);
+        let settings = Arc::new(Mutex::new(s));
         let backend = Backend::start(settings).expect("Backend-Start");
         // Threads stoppen, dann Pending-Events abwarten/auffressen (Discovery
         // und Controller-Poll können kurz nach dem Start Connected-Events
