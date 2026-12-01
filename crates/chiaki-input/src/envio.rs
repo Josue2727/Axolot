@@ -55,6 +55,9 @@ pub struct Entrada {
     pub toques: bool,
     /// Lo que mandan las teclas (`None` sin teclas apretadas o mientras se escribe).
     pub teclado: Option<ControllerState>,
+    /// Extra: lo que manda la pantalla táctil (panel táctil y mando en pantalla; `None` sin
+    /// dedos). Sin «Touchpad touch», del panel solo llega el clic, como con el mando.
+    pub pantalla: Option<ControllerState>,
     /// Pulso pedido desde el menú rápido (botón PS, clic del panel): botones y desde cuándo.
     pub pulso: Option<(u32, Instant)>,
     /// Cuándo se publicó (ver [`VIGENCIA`]).
@@ -89,6 +92,12 @@ impl Paso {
             crate::sin_toques(&mut mando);
         }
         let mut estados = vec![mando];
+        if let Some(mut pantalla) = e.pantalla {
+            if !e.toques {
+                crate::sin_toques(&mut pantalla);
+            }
+            estados.push(pantalla);
+        }
         if let Some((botones, desde)) = e.pulso {
             if botones != 0 && ahora.saturating_duration_since(desde) < crate::atajos::PULSO {
                 estados.push(ControllerState { buttons: botones, ..ControllerState::default() });
@@ -284,6 +293,7 @@ mod tests {
             panel_abierto: false,
             toques: true,
             teclado: None,
+            pantalla: None,
             pulso: None,
             publicada: t,
         }
@@ -645,6 +655,26 @@ mod tests {
                  + hilo propio p50 {c50:.1} p95 {c95:.1} ms"
             );
         }
+    }
+
+    #[test]
+    fn la_pantalla_tactil_se_suma_al_mando() {
+        let t: Vec<_> = secuencia(Instant::now(), 3).collect();
+        let mut paso = Paso::default();
+        let pantalla = con_toque(chiaki_core::controller::BUTTON_TOUCHPAD);
+        let e = Entrada { pantalla: Some(pantalla), ..entrada(t[0]) };
+        let mando = botones(chiaki_core::controller::BUTTON_CROSS);
+        let s = paso.dar(&e, mando, t[0]).unwrap();
+        assert_eq!(s.buttons, chiaki_core::controller::BUTTON_CROSS | chiaki_core::controller::BUTTON_TOUCHPAD);
+        assert_eq!(s.touches[0].id, 3);
+        // Sin «Touchpad touch», de la pantalla solo llega el clic.
+        let e = Entrada { toques: false, ..e };
+        let s = paso.dar(&e, mando, t[1]).unwrap();
+        assert!(s.touches.iter().all(|x| x.id == -1));
+        assert_ne!(s.buttons & chiaki_core::controller::BUTTON_TOUCHPAD, 0);
+        // Con el menú rápido abierto, nada.
+        let e = Entrada { panel_abierto: true, ..e };
+        assert_eq!(paso.dar(&e, mando, t[2]), Some(ControllerState::default()));
     }
 
     #[test]

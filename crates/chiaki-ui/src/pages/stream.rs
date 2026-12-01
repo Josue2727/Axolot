@@ -24,6 +24,8 @@ pub(crate) mod extensiones;
 pub(crate) mod fake;
 pub(crate) mod hud;
 pub(crate) mod menu;
+// Extra: la pantalla táctil en el juego (panel táctil del DualSense y mando en pantalla).
+pub(crate) mod pantalla;
 pub mod state;
 
 pub use state::shutdown;
@@ -288,6 +290,16 @@ pub fn page(
         }
     }
 
+    // Extra: la capa táctil (debajo del HUD y del menú: sus botones se quedan con sus toques).
+    let capa_tactil = if snap.stage == Stage::Streaming {
+        pantalla::capa(window, cx, snap.panel_open || snap.pin_visible || snap.keyboard_open)
+    } else {
+        if cx.has_global::<StreamUiState>() {
+            cx.global_mut::<StreamUiState>().pantalla.soltar_todo();
+        }
+        None
+    };
+
     // Overlays: PIN + Konsole-Tastatur.
     let mut overlays: Vec<gpui::AnyElement> = Vec::new();
     if snap.pin_visible {
@@ -324,6 +336,7 @@ pub fn page(
         .on_key_down(on_key_down)
         .on_key_up(on_key_up)
         .child(video_area)
+        .children(capa_tactil)
         .children(connecting_overlay)
         .children(streaming_overlays)
         .children(overlays)

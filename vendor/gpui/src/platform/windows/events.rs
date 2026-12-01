@@ -1,4 +1,6 @@
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use ::util::ResultExt;
 use anyhow::Context as _;
@@ -6,11 +8,11 @@ use windows::{
     Win32::{
         Foundation::*,
         Graphics::Gdi::*,
-        System::SystemServices::*,
+        System::{Performance::*, SystemServices::*},
         UI::{
             Controls::*,
             HiDpi::*,
-            Input::{Ime::*, KeyboardAndMouse::*},
+            Input::{Ime::*, KeyboardAndMouse::*, Pointer::*},
             WindowsAndMessaging::*,
         },
     },
@@ -29,6 +31,93 @@ pub(crate) const WM_GPUI_GPU_DEVICE_LOST: u32 = WM_USER + 7;
 
 const SIZE_MOVE_LOOP_TIMER_ID: usize = 1;
 const AUTO_HIDE_TASKBAR_THICKNESS_PX: i32 = 1;
+
+// Axolot: toques de pantalla. Windows manda `WM_POINTER*` por cada dedo (PT_TOUCH); acá se
+// convierten en `PlatformInput::Touch` y la ventana de gpui reconoce los gestos. Como el PR
+// #64205 de gpui upstream («gpui_windows: Support touch input», abierto, Apache-2.0): mapa de
+// ids de Windows (que se reusan) a `TouchId` que no se repiten, historial de muestras agrupadas
+// (de la más vieja a la más nueva) y la posición sin predicción (`ptPixelLocationRaw`). El
+// mouse, la pluma y el touchpad no pasan por acá: sus mensajes van a `DefWindowProcW`, que los
+// convierte en mensajes de mouse como siempre.
+
+/// Los dedos que esta ventana está siguiendo.
+#[derive(Default)]
+pub(crate) struct WindowsTouchState {
+    /// id del puntero de Windows → (toque de gpui, última posición).
+    active: HashMap<u32, (TouchId, Point<Pixels>)>,
+    /// Punteros cuyos mensajes consume la ventana hasta su fin (si no, Windows los convertiría
+    /// a medias en mensajes de mouse).
+    claimed: HashSet<u32>,
+    next_id: u64,
+}
+
+impl WindowsTouchState {
+    /// Un dedo nuevo; devuelve su `TouchId` y el toque que reemplaza si Windows reusó el id sin
+    /// avisar el final del anterior.
+    fn begin(
+        &mut self,
+        pointer_id: u32,
+        position: Point<Pixels>,
+    ) -> (TouchId, Option<(TouchId, Point<Pixels>)>) {
+        self.next_id += 1;
+        let id = TouchId(self.next_id);
+        self.claimed.insert(pointer_id);
+        (id, self.active.insert(pointer_id, (id, position)))
+    }
+
+    fn update(&mut self, pointer_id: u32, position: Point<Pixels>) -> Option<TouchId> {
+        let touch = self.active.get_mut(&pointer_id)?;
+        touch.1 = position;
+        Some(touch.0)
+    }
+
+    fn finish(&mut self, pointer_id: u32) -> Option<TouchId> {
+        self.claimed.remove(&pointer_id);
+        self.active.remove(&pointer_id).map(|(id, _)| id)
+    }
+
+    /// Un error local: el toque se cancela, pero los mensajes del puntero se siguen consumiendo
+    /// hasta su final (`terminal`) para que Windows no los convierta en mouse a mitad de camino.
+    fn cancel(
+        &mut self,
+        pointer_id: u32,
+        terminal: bool,
+    ) -> (Option<(TouchId, Point<Pixels>)>, bool) {
+        let claimed = self.claimed.contains(&pointer_id);
+        if terminal {
+            self.claimed.remove(&pointer_id);
+        }
+        (self.active.remove(&pointer_id), claimed)
+    }
+
+    fn is_claimed(&self, pointer_id: u32) -> bool {
+        self.claimed.contains(&pointer_id)
+    }
+}
+
+/// Cuándo tomó Windows la muestra (las agrupadas llegan tarde), a partir del contador de
+/// rendimiento del puntero. `None` si no se sabe.
+fn pointer_sample_time(info: &POINTER_INFO) -> Option<Instant> {
+    if info.PerformanceCount == 0 {
+        return None;
+    }
+    let (mut frequency, mut now) = (0i64, 0i64);
+    unsafe {
+        QueryPerformanceFrequency(&mut frequency).ok()?;
+        QueryPerformanceCounter(&mut now).ok()?;
+    }
+    let frequency = u64::try_from(frequency).ok().filter(|f| *f > 0)?;
+    let ticks = u64::try_from(now).ok()?.checked_sub(info.PerformanceCount)?;
+    let age = Duration::from_nanos((ticks as u128 * 1_000_000_000 / frequency as u128) as u64);
+    if age > Duration::from_secs(2) {
+        return None;
+    }
+    Instant::now().checked_sub(age)
+}
+
+fn touch_phase_is_terminal(phase: TouchPhase) -> bool {
+    matches!(phase, TouchPhase::Ended | TouchPhase::Cancelled)
+}
 
 impl WindowsWindowInner {
     pub(crate) fn handle_msg(
@@ -92,6 +181,13 @@ impl WindowsWindowInner {
             }
             WM_MOUSEWHEEL => self.handle_mouse_wheel_msg(handle, wparam, lparam),
             WM_MOUSEHWHEEL => self.handle_mouse_horizontal_wheel_msg(handle, wparam, lparam),
+            // Axolot: dedos en la pantalla táctil (lo demás sigue a `DefWindowProcW`).
+            WM_POINTERDOWN => self.handle_pointer_msg(handle, wparam, TouchPhase::Started),
+            WM_POINTERUPDATE => self.handle_pointer_msg(handle, wparam, TouchPhase::Moved),
+            WM_POINTERUP => self.handle_pointer_msg(handle, wparam, TouchPhase::Ended),
+            WM_POINTERCAPTURECHANGED => {
+                self.handle_pointer_msg(handle, wparam, TouchPhase::Cancelled)
+            }
             WM_SYSKEYDOWN => self.handle_syskeydown_msg(handle, wparam, lparam),
             WM_SYSKEYUP => self.handle_syskeyup_msg(handle, wparam, lparam),
             WM_SYSCOMMAND => self.handle_system_command(wparam),
@@ -611,6 +707,134 @@ impl WindowsWindowInner {
         self.state.borrow_mut().callbacks.input = Some(func);
 
         if handled { Some(0) } else { Some(1) }
+    }
+
+    /// Axolot: un mensaje `WM_POINTER*`. Solo los dedos (PT_TOUCH): con cualquier otro puntero
+    /// devuelve `None` y Windows hace lo de siempre.
+    fn handle_pointer_msg(&self, handle: HWND, wparam: WPARAM, phase: TouchPhase) -> Option<isize> {
+        let pointer_id = wparam.loword() as u32;
+        let mut info = POINTER_INFO::default();
+        if let Err(error) = unsafe { GetPointerInfo(pointer_id, &mut info) } {
+            // Tras perder la captura, el puntero ya puede no existir.
+            if phase != TouchPhase::Cancelled {
+                log::error!("failed to get pointer information: {error}");
+            }
+            return self.cancel_active_touch(pointer_id, touch_phase_is_terminal(phase));
+        }
+        if info.pointerType != PT_TOUCH {
+            if self.state.borrow().touch.is_claimed(pointer_id) {
+                return self.cancel_active_touch(pointer_id, touch_phase_is_terminal(phase));
+            }
+            return None;
+        }
+
+        // El historial viene de la más nueva a la más vieja. Se lee antes de despachar: un
+        // callback puede leer otro mensaje e invalidarlo.
+        if phase == TouchPhase::Moved && info.historyCount > 1 {
+            let capacity = info.historyCount.min(256);
+            let mut history = vec![POINTER_INFO::default(); capacity as usize];
+            let mut count = capacity;
+            match unsafe {
+                GetPointerInfoHistory(pointer_id, &mut count, Some(history.as_mut_ptr()))
+            } {
+                Ok(()) if count > 0 => {
+                    history.truncate(count.min(capacity) as usize);
+                    let mut handled = None;
+                    for sample in history.into_iter().rev() {
+                        handled = self
+                            .handle_pointer_sample(handle, pointer_id, &sample, phase)
+                            .or(handled);
+                    }
+                    return handled;
+                }
+                Ok(()) => {}
+                Err(error) => log::error!("failed to get pointer history: {error}"),
+            }
+        }
+        self.handle_pointer_sample(handle, pointer_id, &info, phase)
+    }
+
+    fn handle_pointer_sample(
+        &self,
+        handle: HWND,
+        pointer_id: u32,
+        info: &POINTER_INFO,
+        phase: TouchPhase,
+    ) -> Option<isize> {
+        // `ptPixelLocation` trae la predicción de Windows; los gestos usan el punto real.
+        let Some(position) = self.pointer_position(handle, info.ptPixelLocationRaw) else {
+            return self.cancel_active_touch(pointer_id, touch_phase_is_terminal(phase));
+        };
+        let phase = if info.pointerFlags.contains(POINTER_FLAG_CANCELED) {
+            TouchPhase::Cancelled
+        } else {
+            phase
+        };
+        let time = pointer_sample_time(info);
+        let id = match phase {
+            TouchPhase::Started => {
+                let (id, replaced) = self.state.borrow_mut().touch.begin(pointer_id, position);
+                if let Some((old, old_position)) = replaced {
+                    self.dispatch_touch(TouchEvent {
+                        id: old,
+                        phase: TouchPhase::Cancelled,
+                        position: old_position,
+                        time: None,
+                    });
+                }
+                Some(id)
+            }
+            TouchPhase::Moved => self.state.borrow_mut().touch.update(pointer_id, position),
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                self.state.borrow_mut().touch.finish(pointer_id)
+            }
+        };
+        let Some(id) = id else {
+            // Un dedo que esta ventana no empezó a seguir: que Windows haga lo de siempre.
+            return self.state.borrow().touch.is_claimed(pointer_id).then_some(0);
+        };
+        self.dispatch_touch(TouchEvent {
+            id,
+            phase,
+            position,
+            time,
+        });
+        // Consumir todos los mensajes del toque: Windows no lo convierte también en mouse.
+        Some(0)
+    }
+
+    fn pointer_position(&self, handle: HWND, mut position: POINT) -> Option<Point<Pixels>> {
+        if let Err(error) = unsafe { ScreenToClient(handle, &mut position).ok() } {
+            log::error!("failed to convert pointer position to client coordinates: {error}");
+            return None;
+        }
+        let scale_factor = self.state.borrow().scale_factor;
+        Some(logical_point(
+            position.x as f32,
+            position.y as f32,
+            scale_factor,
+        ))
+    }
+
+    fn cancel_active_touch(&self, pointer_id: u32, terminal: bool) -> Option<isize> {
+        let (touch, claimed) = self.state.borrow_mut().touch.cancel(pointer_id, terminal);
+        if let Some((id, position)) = touch {
+            self.dispatch_touch(TouchEvent {
+                id,
+                phase: TouchPhase::Cancelled,
+                position,
+                time: None,
+            });
+        }
+        claimed.then_some(0)
+    }
+
+    fn dispatch_touch(&self, event: TouchEvent) {
+        let Some(mut callback) = self.state.borrow_mut().callbacks.input.take() else {
+            return;
+        };
+        callback(PlatformInput::Touch(event));
+        self.state.borrow_mut().callbacks.input = Some(callback);
     }
 
     fn retrieve_caret_position(&self) -> Option<POINT> {

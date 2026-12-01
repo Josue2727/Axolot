@@ -104,7 +104,8 @@ fn fila_seccion(
         .items_center()
         .gap(px(theme::SP_3))
         .w_full()
-        .h(px(40.0))
+        // Extra: 48 en modo táctil (`crate::tactil`).
+        .h(px(crate::tactil::alto(40.0)))
         .px(px(theme::SP_3))
         .rounded(px(theme::RADIUS_MD))
         .cursor_pointer()

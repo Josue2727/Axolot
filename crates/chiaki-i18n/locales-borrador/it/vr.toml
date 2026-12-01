@@ -1,0 +1,17 @@
+# Axolot — Italiano (it). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Schermo grande in VR"
+activar = "Schermo grande in VR"
+activar_desc = "All'avvio del gioco, il video appare anche nel visore su uno schermo virtuale (solo SDR). Giochi con il controller della console; il menu di Axolot resta sul monitor."
+listo = "Runtime del visore: {nombre} (OpenXR)"
+sin_runtime = "Nessun runtime OpenXR trovato. Installa SteamVR (o l'app del tuo visore) e impostalo come runtime OpenXR."
+roto = "Il runtime OpenXR scelto non è utilizzabile. Impostalo di nuovo in SteamVR o nell'app del tuo visore."
+ancho = "Larghezza dello schermo"
+ancho_desc = "Circa {pulgadas} pollici in 16:9."
+distancia = "Distanza dello schermo"
+esperando = "In attesa del visore (accendilo e indossalo)."
+mostrando = "Il video è visibile nel visore."
+error = "Impossibile aprire il visore. I dettagli sono nel registro."
+no_se_pudo = "Impossibile aprire il visore"
+no_se_pudo_desc = "Il gioco continua sul monitor. Controlla «Schermo grande in VR» nelle Impostazioni."

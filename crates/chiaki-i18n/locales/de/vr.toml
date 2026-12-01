@@ -1,0 +1,18 @@
+# Axolot: Großbild in VR (das Spielvideo auf einer virtuellen Leinwand in einem OpenXR-Headset).
+# Deutsch. {Platzhalter} bitte unverändert lassen.
+
+[vr]
+seccion = "Großbild in VR"
+activar = "Großbild in VR"
+activar_desc = "Wenn das Spiel startet, erscheint das Video zusätzlich in deinem Headset auf einer virtuellen Leinwand (nur SDR). Gespielt wird mit dem Controller der Konsole; das Axolot-Menü bleibt auf dem Monitor."
+listo = "Headset-Runtime: {nombre} (OpenXR)"
+sin_runtime = "Keine OpenXR-Runtime gefunden. Installiere SteamVR (oder die App deines Headsets) und lege sie als OpenXR-Runtime fest."
+roto = "Die gewählte OpenXR-Runtime ist nicht nutzbar. Lege sie in SteamVR oder in der App deines Headsets erneut fest."
+ancho = "Breite der Leinwand"
+ancho_desc = "Etwa {pulgadas} Zoll bei 16:9."
+distancia = "Abstand der Leinwand"
+esperando = "Warte auf das Headset (einschalten und aufsetzen)."
+mostrando = "Das Video wird im Headset angezeigt."
+error = "Das Headset konnte nicht geöffnet werden. Details stehen im Protokoll."
+no_se_pudo = "Headset konnte nicht geöffnet werden"
+no_se_pudo_desc = "Das Spiel läuft auf dem Monitor weiter. Prüfe „Großbild in VR“ in den Einstellungen."

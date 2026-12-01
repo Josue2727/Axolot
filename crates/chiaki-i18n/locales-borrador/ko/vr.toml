@@ -1,0 +1,17 @@
+# Axolot — 한국어 (ko). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "VR 대형 화면"
+activar = "VR 대형 화면"
+activar_desc = "게임이 시작되면 영상이 헤드셋 안의 가상 화면에도 표시됩니다(SDR만). 콘솔 컨트롤러로 플레이하며, Axolot 메뉴는 모니터에 그대로 있습니다."
+listo = "헤드셋 런타임: {nombre} (OpenXR)"
+sin_runtime = "OpenXR 런타임을 찾을 수 없습니다. SteamVR(또는 헤드셋 앱)을 설치하고 OpenXR 런타임으로 설정하세요."
+roto = "선택한 OpenXR 런타임을 사용할 수 없습니다. SteamVR 또는 헤드셋 앱에서 다시 설정하세요."
+ancho = "화면 너비"
+ancho_desc = "16:9 기준 약 {pulgadas}인치."
+distancia = "화면 거리"
+esperando = "헤드셋을 기다리는 중(전원을 켜고 착용하세요)."
+mostrando = "영상이 헤드셋에 표시되고 있습니다."
+error = "헤드셋을 열 수 없습니다. 자세한 내용은 로그에 있습니다."
+no_se_pudo = "헤드셋을 열 수 없음"
+no_se_pudo_desc = "게임은 모니터에서 계속됩니다. 설정에서 «VR 대형 화면»을 확인하세요."

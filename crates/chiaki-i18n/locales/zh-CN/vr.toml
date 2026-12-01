@@ -1,0 +1,18 @@
+# Axolot：VR 大屏幕（在 OpenXR 头显中的虚拟屏幕上显示游戏画面）。
+# 简体中文。请保留 {占位符} 不变。
+
+[vr]
+seccion = "VR 大屏幕"
+activar = "VR 大屏幕"
+activar_desc = "游戏开始时，视频也会显示在头显中的虚拟屏幕上（仅 SDR）。使用主机手柄游玩，Axolot 菜单仍留在显示器上。"
+listo = "头显运行时：{nombre}（OpenXR）"
+sin_runtime = "未找到 OpenXR 运行时。请安装 SteamVR（或头显的应用）并将其设为 OpenXR 运行时。"
+roto = "所选的 OpenXR 运行时无法使用。请在 SteamVR 或头显的应用中重新设置。"
+ancho = "屏幕宽度"
+ancho_desc = "16:9 时约 {pulgadas} 英寸。"
+distancia = "屏幕距离"
+esperando = "正在等待头显（请开机并戴上）。"
+mostrando = "视频正在头显中显示。"
+error = "无法打开头显。详细信息见日志。"
+no_se_pudo = "无法打开头显"
+no_se_pudo_desc = "游戏仍在显示器上继续。请在设置中检查“VR 大屏幕”。"

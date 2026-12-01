@@ -818,6 +818,8 @@ pub(crate) fn sections(
         ));
     }
     sections.extend([window, rendering, vsr_section, virtualcam, overlay, display]);
+    // Extra: «Pantalla grande en VR» (solo en las compilaciones con OpenXR).
+    sections.extend(super::vr::seccion(&s));
 
     // Rendering-Fine-Tuning (libplacebo) — nur beim Custom-Preset sichtbar
     // (wie QML `visible: filterMatch && videoPreset === 5`); die

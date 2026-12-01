@@ -1,0 +1,18 @@
+# Axolot: pantalla grande en VR (el video del juego en una pantalla virtual, en un visor OpenXR).
+# Español de Latinoamérica: tuteo, «control». Deja los {marcadores} como están.
+
+[vr]
+seccion = "Pantalla grande en VR"
+activar = "Pantalla grande en VR"
+activar_desc = "Al empezar el juego, el video también se ve en tu visor, en una pantalla virtual (solo en SDR). Se juega con el control de la consola; el menú de Axolot sigue en el monitor."
+listo = "Runtime del visor: {nombre} (OpenXR)"
+sin_runtime = "No hay un runtime de OpenXR. Instala SteamVR (o la app de tu visor) y elígelo como runtime de OpenXR."
+roto = "El runtime de OpenXR elegido no se puede usar. Vuelve a elegirlo en SteamVR o en la app de tu visor."
+ancho = "Ancho de la pantalla"
+ancho_desc = "Unas {pulgadas} pulgadas en 16:9."
+distancia = "Distancia de la pantalla"
+esperando = "Esperando al visor (enciéndelo y póntelo)."
+mostrando = "El video se ve en el visor."
+error = "No se pudo abrir el visor. Los detalles están en el registro."
+no_se_pudo = "No se pudo abrir el visor"
+no_se_pudo_desc = "El juego sigue en el monitor. Revisa «Pantalla grande en VR» en Ajustes."

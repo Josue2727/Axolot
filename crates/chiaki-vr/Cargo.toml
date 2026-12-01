@@ -1,0 +1,29 @@
+[package]
+name = "chiaki-vr"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Extra: «Pantalla grande en VR»: el video del juego en un panel dentro de un visor OpenXR (ver docs/VR.md)"
+
+[features]
+# OpenXR (Windows, D3D11). Sin el feature queda la detección del runtime y la cuenta del panel, y
+# `iniciar` dice que esta compilación no trae VR. El runtime se carga en tiempo de ejecución desde
+# su manifiesto (sin openxr_loader.dll), así que el feature no pide nada al compilar ni al abrir.
+default = ["openxr"]
+openxr = ["dep:openxr"]
+
+[dependencies]
+serde_json.workspace = true
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# openxr 0.22 (Ralith/openxrs, MIT OR Apache-2.0): sin «loaded»; el runtime se negocia a mano.
+openxr = { version = "0.22", default-features = false, optional = true }
+windows = { workspace = true, features = [
+    "Win32_System_Registry",
+    "Win32_System_LibraryLoader",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+] }

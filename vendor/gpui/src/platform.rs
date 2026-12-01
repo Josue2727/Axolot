@@ -550,6 +550,12 @@ pub(crate) trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
 
     fn update_ime_position(&self, _bounds: Bounds<Pixels>);
 
+    // Axolot: teclado en pantalla (nombres de gpui upstream). Por omisión, nada.
+    /// Requests that the soft keyboard be shown.
+    fn show_soft_keyboard(&self) {}
+    /// Requests that the soft keyboard be hidden.
+    fn hide_soft_keyboard(&self) {}
+
     #[cfg(any(test, feature = "test-support"))]
     fn as_test(&mut self) -> Option<&mut TestWindow> {
         None
