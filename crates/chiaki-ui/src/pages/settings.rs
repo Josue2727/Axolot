@@ -117,6 +117,8 @@ pub struct SettingsUiState {
     pub vsr_path_focus: FocusHandle,
     pub plus_app_id_focus: FocusHandle,
     pub plus_juego_focus: FocusHandle,
+    /// Extra: puerto del control local por HTTP.
+    pub plus_control_puerto_focus: FocusHandle,
     /// Audio-Geräte (Laufzeit-Enumeration chiaki-media; pro Frame gecacht).
     pub audio_out_devices: Vec<String>,
     pub audio_in_devices: Vec<String>,
@@ -155,6 +157,7 @@ impl SettingsUiState {
             vsr_path_focus: crate::components::foco(cx),
             plus_app_id_focus: crate::components::foco(cx),
             plus_juego_focus: crate::components::foco(cx),
+            plus_control_puerto_focus: crate::components::foco(cx),
             audio_out_devices: Vec::new(),
             audio_in_devices: Vec::new(),
             virtualcam_available: None,

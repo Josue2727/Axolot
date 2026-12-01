@@ -22,6 +22,8 @@ static ACTIVA: AtomicBool = AtomicBool::new(false);
 static REACCIONES: std::sync::Mutex<Option<chiaki_plus::reacciones::Reacciones>> =
     std::sync::Mutex::new(None);
 static CONECTAR: OnceLock<String> = OnceLock::new();
+/// Extra: control local por HTTP mientras hay stream (Ajustes → Extras → Control local).
+static CONTROL: Mutex<Option<chiaki_plus::control::Servidor>> = Mutex::new(None);
 
 /// Extra: la primera vez (sin las claves guardadas) enciende RTX Video si la GPU en uso lo tiene:
 /// superresolución y HDR (el HDR solo actúa en un monitor con el HDR de Windows), o la
@@ -218,6 +220,7 @@ pub fn al_conectar(backend: &Backend, request: Option<&ConnectRequest>) {
     let config = grabacion::config_de(&s);
     let g: &'static Grabacion = GRABACION.get_or_init(Grabacion::nueva);
     g.sesion_iniciada(config);
+    control_al_dia(&s);
     // Extra: los clips sin juego llevan el nombre de la consola (una PS4 no sale como «PS5»).
     if let Some(req) = request {
         chiaki_plus::clips::poner_consola(if req.ps5 { "PS5" } else { "PS4" });
@@ -377,6 +380,7 @@ pub fn al_terminar() {
     if !ACTIVA.swap(false, Ordering::SeqCst) {
         return;
     }
+    CONTROL.lock().unwrap_or_else(|e| e.into_inner()).take();
     REACCIONES.lock().unwrap_or_else(|e| e.into_inner()).take();
     crate::extensiones::sesion_terminada();
     if let Some(g) = GRABACION.get() {
@@ -405,6 +409,62 @@ pub fn avisar_como(tipo: ToastKind, texto: &str, segundos: u64) {
     let mut t = ToastData::new(tipo, texto.to_owned());
     t.timeout = Duration::from_secs(segundos);
     AVISOS.lock().unwrap_or_else(|e| e.into_inner()).push(t);
+}
+
+/// Extra: arranca, cambia o para el control local por HTTP (al conectar y al tocar Ajustes;
+/// al terminar el stream se para). Solo escucha con un stream en marcha.
+pub fn control_al_dia(s: &chiaki_settings::Settings) {
+    use chiaki_plus::control::{Config, Servidor};
+    let config = ACTIVA
+        .load(Ordering::SeqCst)
+        .then(|| Config::de(s.plus_control(), s.plus_control_puerto(), &s.plus_control_token()))
+        .flatten();
+    let mut c = CONTROL.lock().unwrap_or_else(|e| e.into_inner());
+    if c.as_ref().map(Servidor::config) == config.as_ref() {
+        return;
+    }
+    *c = None;
+    if let Some(config) = config {
+        *c = Servidor::iniciar(config, manejar_control)
+            .inspect_err(|e| tracing::warn!("plus: could not start the local control: {e}"))
+            .ok();
+    }
+}
+
+/// Órdenes del control local durante Remote Play (PS5, PS4 o Xbox).
+fn manejar_control(orden: chiaki_plus::control::Orden) -> chiaki_plus::control::Respuesta {
+    use chiaki_plus::control::{Cambio, Estado, Orden, Respuesta};
+    let g = GRABACION.get();
+    match orden {
+        Orden::Estado => Respuesta::Estado(Estado {
+            origen: "remote_play",
+            grabando: g.and_then(Grabacion::grabando),
+            // Remote Play no hace capturas propias: las hace la consola (Crear).
+            capturas: false,
+            clips: g.is_some(),
+        }),
+        Orden::Captura => Respuesta::NoDisponible("screenshots_unavailable"),
+        Orden::Grabar(cambio) => {
+            let Some(g) = g else {
+                return Respuesta::NoDisponible("recording_unavailable");
+            };
+            match (cambio, g.grabando()) {
+                (Cambio::Alternar, _)
+                | (Cambio::Empezar, Some(false))
+                | (Cambio::Parar, Some(true)) => g.alternar_grabacion(),
+                (Cambio::Empezar, Some(true)) | (Cambio::Parar, Some(false)) => {}
+                (_, None) => return Respuesta::NoDisponible("recording_state_unknown"),
+            }
+            Respuesta::Hecho
+        }
+        Orden::Clip(segundos) => match g {
+            Some(g) => {
+                g.guardar_clip_de(segundos.unwrap_or(grabacion::CLIP_POR_DEFECTO));
+                Respuesta::Hecho
+            }
+            None => Respuesta::NoDisponible("clips_unavailable"),
+        },
+    }
 }
 
 /// F9 durante el stream.

@@ -72,6 +72,8 @@ pub struct Opciones {
     pub fuerza: u8,
     /// Avisar cuando un mando queda con poca batería.
     pub bateria: bool,
+    /// Extra: control local por HTTP (`None` = apagado); su `Debug` no muestra el token.
+    pub control: Option<chiaki_plus::control::Config>,
 }
 
 impl Default for Opciones {
@@ -86,6 +88,7 @@ impl Default for Opciones {
             vibracion: true,
             fuerza: 100,
             bateria: true,
+            control: None,
         }
     }
 }
@@ -112,6 +115,11 @@ impl Opciones {
             vibracion: s.plus_vibracion_otros(),
             fuerza: s.plus_vibracion_fuerza().clamp(0, 200) as u8,
             bateria: s.plus_bateria(),
+            control: chiaki_plus::control::Config::de(
+                s.plus_control(),
+                s.plus_control_puerto(),
+                &s.plus_control_token(),
+            ),
         }
     }
 

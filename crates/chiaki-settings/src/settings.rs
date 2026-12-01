@@ -1477,6 +1477,11 @@ impl Settings {
     acc_string!(plus_lut, set_plus_lut, "plus/lut");
     acc_float!(plus_lut_fuerza, set_plus_lut_fuerza, "plus/lut_fuerza", 1.0);
     acc_bool!(plus_fxaa, set_plus_fxaa, "plus/fxaa", false);
+    // Axolot: control local por HTTP (chiaki_plus::control): puerto (0 o < 1024 = el de
+    // fábrica, 38470) y token.
+    acc_bool!(plus_control, set_plus_control, "plus/control_http", false);
+    acc_int!(plus_control_puerto, set_plus_control_puerto, "plus/control_puerto", 38470);
+    acc_string!(plus_control_token, set_plus_control_token, "plus/control_token");
     // Controles.
     acc_bool!(plus_bateria, set_plus_bateria, "plus/bateria", true);
     acc_bool!(plus_vibracion_otros, set_plus_vibracion_otros, "plus/vibracion_otros", true);

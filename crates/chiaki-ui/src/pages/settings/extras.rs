@@ -621,6 +621,12 @@ pub(crate) fn sections(
     super::opciones::mando(shell, &mut mando);
     super::opciones::clips(shell, &mut grabacion);
     let inicio = super::opciones::inicio(shell);
+    let control = super::opciones::control(
+        shell,
+        cx.global_mut::<super::SettingsUiState>()
+            .plus_control_puerto_focus
+            .clone(),
+    );
     let mut visor = super::opciones::visor(shell);
     // Extra (Linux): el visor de Linux todavía no tiene estas opciones (siempre encima, escalado
     // entero, formato de la captura de F12).
@@ -631,6 +637,7 @@ pub(crate) fn sections(
         apariencia,
         grabacion,
         presencia,
+        control,
         imagen,
         visor,
         mando,

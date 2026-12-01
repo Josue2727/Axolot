@@ -131,6 +131,9 @@ recording options stay hidden behind a «Download OBS» button.
    default), with OBS's own file names and format. You can pick another folder for clips in
    Settings. TikTok and YouTube versions go to folders next to it.
 6. **Streaming.** The platform and stream key are set up in OBS; Axolot never sees your key.
+7. **Stream Deck and scripts.** With **Settings › Clips & OBS › Local control (HTTP)**, Stream Deck,
+   Bitfocus Companion or a script can take screenshots, record and save clips over `127.0.0.1`,
+   with a token. See [docs/LOCAL-CONTROL.md](docs/LOCAL-CONTROL.md).
 
 > We looked into writing a native OBS plugin. For now obs-websocket does everything a plugin
 > would, without breaking on every OBS update. If you have ideas, open an issue.

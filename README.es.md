@@ -138,6 +138,9 @@ grabar no aparecen; en su lugar sale un botón «Descargar OBS».
    carpeta en Ajustes. Las versiones para TikTok y YouTube van a carpetas al lado.
 6. **Directo.** La plataforma y la clave de transmisión se configuran en OBS; Axolot nunca ve tu
    clave.
+7. **Stream Deck y scripts.** Con **Ajustes › Clips y OBS › Control local (HTTP)**, Stream Deck,
+   Bitfocus Companion o un script hacen capturas, graban y guardan clips por `127.0.0.1`, con un
+   token. Ver [docs/CONTROL-LOCAL.md](docs/CONTROL-LOCAL.md).
 
 > Revisamos hacer un plugin nativo de OBS. Por ahora obs-websocket hace todo lo que haría un
 > plugin, sin romperse con cada actualización de OBS. Si tienes ideas, abre un issue.
