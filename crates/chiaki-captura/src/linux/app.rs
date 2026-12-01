@@ -13,6 +13,8 @@
 //! teclas, no se cierra al elegir y tiene su botón de cerrar. Solo salen las filas que
 //! funcionan en Linux.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -21,9 +23,9 @@ use chiaki_i18n::t;
 use chiaki_plus::grabacion::{self, Grabacion};
 use gpui::{
     App, Application, Bounds, Context, Element, ElementId, FocusHandle, GlobalElementId,
-    InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton, Pixels, Point, Render,
-    Size, Style, TitlebarOptions, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb,
-    rgba, size,
+    InspectorElementId, IntoElement, KeyDownEvent, LayoutId, MouseButton, MouseDownEvent,
+    MouseMoveEvent, Pixels, Point, Render, Size, Style, TitlebarOptions, Window, WindowBounds,
+    WindowOptions, canvas, div, prelude::*, px, relative, rgb, rgba, size,
 };
 
 use super::Compartido;
@@ -312,6 +314,8 @@ pub struct Visor {
     fps: (f64, f64),
     /// Extra: la consola que llega por la capturadora (nombre en los avisos y en los clips).
     consola: crate::consola::Consola,
+    /// Extra: dónde quedó dibujada la barra del volumen (para el clic y el arrastre).
+    barra: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
 impl Visor {
@@ -347,6 +351,7 @@ impl Visor {
             mostrados: 0,
             medida: (ahora, 0, 0),
             fps: (0.0, 0.0),
+            barra: Rc::default(),
         }
     }
 
@@ -521,6 +526,11 @@ impl Visor {
                     });
                 }
             }
+            // Extra: desde la barra del menú (clic o arrastre).
+            Accion::Volumen(v) => {
+                self.comp.volumen.store(v.min(100), Ordering::Relaxed);
+                self.comp.silencio.store(false, Ordering::Relaxed);
+            }
             Accion::VolumenMas | Accion::VolumenMenos => {
                 let actual = self.comp.volumen.load(Ordering::Relaxed);
                 let nuevo = cambiar_volumen(actual, accion == Accion::VolumenMas);
@@ -579,6 +589,67 @@ impl Visor {
             );
             self.medida = (Instant::now(), self.mostrados, capturados);
         }
+    }
+
+    /// Extra: la barra del volumen: un clic o arrastrar elige el valor (← → de a 10 %).
+    fn barra_volumen(&self, v: u32, cx: &Context<Self>) -> impl IntoElement {
+        let (limites, al_apretar, al_mover) =
+            (self.barra.clone(), self.barra.clone(), self.barra.clone());
+        // Valor (0–100) en la posición `x` de la ventana.
+        fn valor_en(limites: Option<Bounds<Pixels>>, x: Pixels) -> Option<u32> {
+            let b = limites?;
+            let fraccion = (x - b.origin.x) / b.size.width;
+            fraccion
+                .is_finite()
+                .then(|| (fraccion.clamp(0.0, 1.0) * 100.0).round() as u32)
+        }
+        div()
+            .id("menu-barra-volumen")
+            .relative()
+            .w(px(200.0))
+            .h(px(22.0))
+            .flex_none()
+            .flex()
+            .items_center()
+            .cursor_pointer()
+            .child(
+                canvas(move |b, _, _| limites.set(Some(b)), |_, (), _, _| {})
+                    .absolute()
+                    .size_full(),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .h(px(6.0))
+                    .rounded_full()
+                    .bg(rgba(0xffffff30))
+                    .child(
+                        div()
+                            .h_full()
+                            .w(relative(v.min(100) as f32 / 100.0))
+                            .rounded_full()
+                            .bg(rgb(0xd0d0e0)),
+                    ),
+            )
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |visor, ev: &MouseDownEvent, window, cx| {
+                    // Que no llegue a la fila: un clic en ella silencia.
+                    cx.stop_propagation();
+                    if let Some(v) = valor_en(al_apretar.get(), ev.position.x) {
+                        visor.ejecutar(Accion::Volumen(v), true, window, cx);
+                        cx.notify();
+                    }
+                }),
+            )
+            .on_mouse_move(cx.listener(move |visor, ev: &MouseMoveEvent, window, cx| {
+                if ev.pressed_button == Some(MouseButton::Left)
+                    && let Some(v) = valor_en(al_mover.get(), ev.position.x)
+                {
+                    visor.ejecutar(Accion::Volumen(v), true, window, cx);
+                    cx.notify();
+                }
+            }))
     }
 
     /// El menú rápido: título, botón de cerrar, filas y pie.
@@ -644,8 +715,17 @@ impl Visor {
                 .cursor_pointer()
                 .when(i == sel, |d| d.bg(rgba(0xff4f9a60)))
                 .hover(|s| s.bg(rgba(0xffffff18)))
-                .child(div().flex_1().child(fila.texto))
-                .child(div().text_color(rgb(0xd0d0e0)).child(fila.valor))
+                // Extra: nada se pisa: lo que no cabe se corta con «…».
+                .child(div().flex_1().min_w_0().truncate().child(fila.texto))
+                .children(fila.barra.map(|v| self.barra_volumen(v, cx)))
+                .child(
+                    div()
+                        .flex_none()
+                        .max_w(px(260.0))
+                        .truncate()
+                        .text_color(rgb(0xd0d0e0))
+                        .child(fila.valor),
+                )
                 .child(
                     div()
                         .w(px(76.0))

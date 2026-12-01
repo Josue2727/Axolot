@@ -34,7 +34,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     PeekMessageW, PostQuitMessage, QS_ALLINPUT, RegisterClassExW, SIZE_MINIMIZED, SW_SHOW,
     SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOOWNERZORDER, SWP_NOZORDER, SetCursor,
     SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, WM_CLOSE, WM_DESTROY,
-    WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONUP, WM_MOUSEMOVE,
+    WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_KEYUP, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MOUSEMOVE,
     WM_PAINT, WM_QUIT, WM_RBUTTONUP, WM_SETCURSOR, WM_SETFOCUS, WM_SIZE, WM_SYSKEYDOWN, WM_SYSKEYUP,
     WNDCLASSEXW, WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_VISIBLE,
 };
@@ -112,9 +113,17 @@ impl Informe {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Boton {
+    /// Se soltó el izquierdo (un clic).
     Izquierdo,
     Derecho,
+    /// Extra: se apretó el izquierdo (en la barra del volumen empieza a arrastrar).
+    Apretar,
+    /// Extra: el ratón se movió con el izquierdo apretado.
+    Arrastre,
 }
+
+/// Extra: botón izquierdo apretado en el `wParam` de `WM_MOUSEMOVE` (`MK_LBUTTON`).
+const MK_IZQUIERDO: usize = 0x0001;
 
 #[derive(Clone, Copy, Debug)]
 enum Evento {
@@ -287,7 +296,13 @@ extern "system" fn proc_ventana(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 if estaba_oculto {
                     SetCursor(LoadCursorW(None, IDC_ARROW).ok());
                 }
-                empujar(raton(lp, None));
+                // Extra: con el izquierdo apretado es un arrastre (la barra del volumen).
+                let arrastre = wp.0 & MK_IZQUIERDO != 0;
+                empujar(raton(lp, arrastre.then_some(Boton::Arrastre)));
+                LRESULT(0)
+            }
+            WM_LBUTTONDOWN => {
+                empujar(raton(lp, Some(Boton::Apretar)));
                 LRESULT(0)
             }
             WM_LBUTTONUP => {
@@ -1083,6 +1098,10 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         }
     };
     let mut menu_rapido = Menu::default();
+    // Extra: fila de la barra que se arrastra con el ratón (el volumen) y si falta guardar el
+    // volumen (se guarda al soltar, no en cada paso del arrastre).
+    let mut arrastre_barra: Option<usize> = None;
+    let mut volumen_sin_guardar = false;
     let mut guardada = None;
     // SAFETY: ventana recién creada.
     unsafe {
@@ -1343,6 +1362,28 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             origen_menu = "right click";
                             teclas_menu.push(TeclaMenu::Alternar);
                         }
+                        // Extra: la barra del volumen: apretar en ella pone el valor y empieza a
+                        // arrastrar; al soltar no cuenta como clic en la fila (que silencia).
+                        Some(Boton::Apretar) if menu_rapido.abierto => {
+                            if let Some((i, v)) = menu::barra_en(w, h, &filas, x as f32, y as f32)
+                            {
+                                menu_rapido.sel = i;
+                                arrastre_barra = Some(i);
+                                acciones.push((Accion::Volumen(v), true));
+                            }
+                        }
+                        Some(b @ (Boton::Arrastre | Boton::Izquierdo))
+                            if menu_rapido.abierto && arrastre_barra.is_some() =>
+                        {
+                            let i = arrastre_barra.unwrap_or_default();
+                            if b == Boton::Izquierdo {
+                                arrastre_barra = None;
+                            }
+                            if let Some(v) = menu::arrastrar_barra(w, h, filas.len(), i, x as f32)
+                            {
+                                acciones.push((Accion::Volumen(v), true));
+                            }
+                        }
                         // Un clic en una opción la usa y el menú sigue abierto; lo cierra su ✕
                         // (también desde la página del clip). Fuera del panel no hace nada: así
                         // no desaparece por un clic de más.
@@ -1357,7 +1398,11 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             }
                             menu::BajoRaton::Panel | menu::BajoRaton::Fuera => {}
                         },
-                        None if menu_rapido.abierto => {
+                        None | Some(Boton::Arrastre) if menu_rapido.abierto => {
+                            // Extra: se soltó fuera de la ventana: el arrastre termina ahí.
+                            if boton.is_none() {
+                                arrastre_barra = None;
+                            }
                             if let menu::BajoRaton::Fila(i) = bajo {
                                 menu_rapido.sel = i;
                             }
@@ -1633,6 +1678,14 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     guardar_config(&cfg);
                     toast = Some(t!("capture.aviso.volumen", n = cfg.volumen));
                 }
+                // Extra: desde la barra (clic o arrastre): sin aviso, el valor se ve en la fila.
+                Accion::Volumen(v) => {
+                    cfg.volumen = v.min(100);
+                    c.volumen.store(cfg.volumen, Ordering::Relaxed);
+                    cfg.silencio = false;
+                    c.silencio.store(false, Ordering::Relaxed);
+                    volumen_sin_guardar = true;
+                }
                 Accion::Estadisticas => {
                     cfg.estadisticas = !cfg.estadisticas;
                     guardar_config(&cfg);
@@ -1690,6 +1743,14 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 ));
             }
             repintar = true;
+        }
+        // Extra: el menú se cerró a medio arrastre, o se soltó la barra: se guarda el volumen.
+        if !menu_rapido.abierto {
+            arrastre_barra = None;
+        }
+        if volumen_sin_guardar && arrastre_barra.is_none() {
+            volumen_sin_guardar = false;
+            guardar_config(&cfg);
         }
         if menu_rapido.abierto != menu_antes {
             menu_antes = menu_rapido.abierto;

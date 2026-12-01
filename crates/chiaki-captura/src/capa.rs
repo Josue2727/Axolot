@@ -21,6 +21,7 @@ use windows::Win32::Graphics::DirectWrite::{
     DWRITE_MEASURING_MODE_NATURAL, DWRITE_PARAGRAPH_ALIGNMENT, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
     DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT, DWRITE_TEXT_ALIGNMENT_CENTER,
     DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_METRICS,
+    DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
     DWriteCreateFactory, IDWriteFactory, IDWriteFontCollection, IDWriteTextFormat,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
@@ -117,6 +118,8 @@ struct Formatos {
     fila: IDWriteTextFormat,
     icono: IDWriteTextFormat,
     valor: IDWriteTextFormat,
+    /// Extra: el valor debajo del nombre, cuando no cabe a su lado.
+    valor_chico: IDWriteTextFormat,
     tecla: IDWriteTextFormat,
     pie: IDWriteTextFormat,
     aviso_grande: IDWriteTextFormat,
@@ -133,6 +136,8 @@ struct Pinceles {
     sobre_acento: ID2D1SolidColorBrush,
     aviso: ID2D1SolidColorBrush,
     directo: ID2D1SolidColorBrush,
+    /// Extra: riel de la barra del volumen (se ve sobre el panel y sobre el acento).
+    riel: ID2D1SolidColorBrush,
 }
 
 /// Mapa de bits en memoria donde se dibuja la capa (sin ventana: también sirve en pruebas).
@@ -180,6 +185,7 @@ impl Lienzo {
                 sobre_acento: pincel(de(tema.accent_text, 1.0))?,
                 aviso: pincel(color(0.0, 0.0, 0.0, 0.78))?,
                 directo: pincel(color(0.86, 0.11, 0.16, 0.92))?,
+                riel: pincel(color(1.0, 1.0, 1.0, 0.28))?,
             };
             let dw: IDWriteFactory = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?;
             let iconos = fuente_iconos(&dw);
@@ -232,6 +238,25 @@ impl Lienzo {
         }
     }
 
+    /// Extra: en una sola línea y con «…» si no cabe: nada se sale de su sitio ni pisa lo de
+    /// al lado.
+    fn recortado(&self, f: IDWriteTextFormat) -> Result<IDWriteTextFormat> {
+        // SAFETY: fábrica DirectWrite y formato válidos.
+        unsafe {
+            f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+            let signo = self.dw.CreateEllipsisTrimmingSign(&f)?;
+            f.SetTrimming(
+                &DWRITE_TRIMMING {
+                    granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+                    delimiter: 0,
+                    delimiterCount: 0,
+                },
+                &signo,
+            )?;
+        }
+        Ok(f)
+    }
+
     fn asegurar_formatos(&mut self, e: f32) -> Result<()> {
         if self.formatos.as_ref().is_some_and(|f| f.escala == e) {
             return Ok(());
@@ -250,9 +275,10 @@ impl Lienzo {
             escala: e,
             titulo: self.formato(30.0 * e, sb, izq, medio)?,
             privado: self.formato(16.0 * e, n, der, medio)?,
-            fila: self.formato(23.0 * e, n, izq, medio)?,
+            fila: self.recortado(self.formato(23.0 * e, n, izq, medio)?)?,
             icono: self.formato_de(self.iconos, 22.0 * e, n, centro, medio)?,
-            valor: self.formato(23.0 * e, sb, der, medio)?,
+            valor: self.recortado(self.formato(23.0 * e, sb, der, medio)?)?,
+            valor_chico: self.recortado(self.formato(17.0 * e, sb, izq, medio)?)?,
             tecla: self.formato(17.0 * e, n, der, medio)?,
             pie: self.formato(17.0 * e, n, izq, arriba)?,
             aviso_grande: self.formato(30.0 * e, sb, centro, medio)?,
@@ -338,7 +364,12 @@ impl Lienzo {
                 self.dibujar_menu(filas, *sel, *pagina, wr, hr, e);
             }
             if let Some(a) = &c.aviso {
-                self.dibujar_aviso(a, wr, hr, e);
+                // Extra: con el menú abierto, el aviso va a su lado (ver `menu::sitio_aviso`).
+                let panel = c
+                    .menu
+                    .as_ref()
+                    .map(|(filas, _, _)| menu::disponer(wr, hr, filas.len()).panel);
+                self.dibujar_aviso(a, wr, hr, e, panel);
             }
             self.rt.EndDraw(None, None)?;
         }
@@ -447,7 +478,7 @@ impl Lienzo {
                 ..*r
             };
             let tinta = if elegida { &p.sobre_acento } else { &p.blanco };
-            self.texto(fila.texto, &f.fila, rect(dentro, e), tinta);
+            let tinta_valor = if elegida { &p.sobre_acento } else { &p.valor };
             let con_tecla = !fila.tecla.is_empty();
             if con_tecla {
                 self.texto(
@@ -463,18 +494,69 @@ impl Lienzo {
             } else {
                 0.0
             };
-            let valor = Rect {
+            // Nombre y valor, sin pisar la tecla.
+            let sitio = Rect {
                 w: dentro.w - reserva,
                 ..dentro
             };
-            self.texto(
-                &fila.valor,
-                &f.valor,
-                rect(valor, e),
-                if elegida { &p.sobre_acento } else { &p.valor },
-            );
+            let ancho_nombre = self.ancho(fila.texto, &f.fila) / e;
+            let ancho_valor = self.ancho(&fila.valor, &f.valor) / e;
+            if let Some(v) = fila.barra {
+                // Extra: el volumen: nombre, barra deslizante y valor en la misma línea.
+                self.texto(fila.texto, &f.fila, rect(sitio, e), tinta);
+                self.dibujar_barra(menu::barra(*r), v, elegida, e);
+                self.texto(&fila.valor, &f.valor, rect(sitio, e), tinta_valor);
+            } else if fila.valor.is_empty() || ancho_nombre + 24.0 + ancho_valor <= sitio.w {
+                self.texto(fila.texto, &f.fila, rect(sitio, e), tinta);
+                self.texto(&fila.valor, &f.valor, rect(sitio, e), tinta_valor);
+            } else {
+                // Extra: el valor no cabe al lado del nombre: va debajo, más chico (antes se
+                // pisaban, como «AMD FSR 4 (ampliar)» con «Activo (ventana no más grande)»).
+                let arriba = Rect {
+                    y: r.y + 2.0,
+                    h: 30.0,
+                    ..sitio
+                };
+                let abajo = Rect {
+                    y: r.y + 29.0,
+                    h: 23.0,
+                    ..sitio
+                };
+                self.texto(fila.texto, &f.fila, rect(arriba, e), tinta);
+                self.texto(&fila.valor, &f.valor_chico, rect(abajo, e), tinta_valor);
+            }
         }
         self.texto(menu::pie(pagina), &f.pie, rect(d.pie, e), &p.gris);
+    }
+
+    /// Extra: barra deslizante (el volumen): riel, la parte llena y la perilla.
+    fn dibujar_barra(&self, b: Rect, valor: u32, elegida: bool, e: f32) {
+        let p = &self.pinceles;
+        let medio = b.y + b.h / 2.0;
+        let riel = Rect {
+            x: b.x,
+            y: medio - 3.0,
+            w: b.w,
+            h: 6.0,
+        };
+        let lleno = Rect {
+            w: b.w * valor.min(100) as f32 / 100.0,
+            ..riel
+        };
+        let tinta = if elegida { &p.sobre_acento } else { &p.valor };
+        self.redondeado(rect(riel, e), 3.0 * e, &p.riel);
+        self.redondeado(rect(lleno, e), 3.0 * e, tinta);
+        let perilla = Rect {
+            x: lleno.x + lleno.w - 9.0,
+            y: medio - 9.0,
+            w: 18.0,
+            h: 18.0,
+        };
+        self.redondeado(
+            rect(perilla, e),
+            9.0 * e,
+            if elegida { &p.sobre_acento } else { &p.blanco },
+        );
     }
 
     fn dibujar_directo(&self, t: &str, e: f32) {
@@ -498,7 +580,15 @@ impl Lienzo {
     fn dibujar_stats(&self, t: &str, wr: f32, e: f32) {
         let Some(f) = &self.formatos else { return };
         let lineas = t.lines().count().max(1) as f32;
-        let ancho = 380.0f32.min(wr - 16.0);
+        // Extra: del ancho de la línea más larga (en alemán no cabía en 380: una línea saltaba a
+        // la siguiente y la última quedaba fuera del cuadro).
+        let mas_larga = t
+            .lines()
+            .map(|l| self.ancho(l, &f.pie) / e)
+            .fold(0.0f32, f32::max);
+        let ancho = (mas_larga + 36.0)
+            .clamp(240.0, (wr * 0.45).max(240.0))
+            .min(wr - 16.0);
         let r = Rect {
             x: wr - ancho - 24.0,
             y: 24.0,
@@ -515,36 +605,22 @@ impl Lienzo {
         self.texto(t, &f.pie, rect(dentro, e), &self.pinceles.blanco);
     }
 
-    fn dibujar_aviso(&self, a: &Aviso, wr: f32, hr: f32, e: f32) {
+    fn dibujar_aviso(&self, a: &Aviso, wr: f32, hr: f32, e: f32, panel: Option<Rect>) {
         let Some(f) = &self.formatos else { return };
-        let ancho = (wr * 0.86).min(1200.0);
-        let alto = if a.centrado { 190.0 } else { 64.0 };
-        let r = Rect {
-            x: (wr - ancho) / 2.0,
-            y: if a.centrado {
-                (hr - alto) / 2.0
-            } else {
-                hr - alto - 40.0
-            },
-            w: ancho,
-            h: alto,
+        let formato = if a.centrado {
+            &f.aviso_grande
+        } else {
+            &f.aviso_chico
         };
+        // Extra: del ancho del texto y, con el menú abierto, a su lado.
+        let r = menu::sitio_aviso(wr, hr, panel, self.ancho(&a.texto, formato) / e, a.centrado);
         self.redondeado(rect(r, e), 14.0 * e, &self.pinceles.aviso);
         let dentro = Rect {
             x: r.x + 24.0,
             w: r.w - 48.0,
             ..r
         };
-        self.texto(
-            &a.texto,
-            if a.centrado {
-                &f.aviso_grande
-            } else {
-                &f.aviso_chico
-            },
-            rect(dentro, e),
-            &self.pinceles.blanco,
-        );
+        self.texto(&a.texto, formato, rect(dentro, e), &self.pinceles.blanco);
     }
 }
 
@@ -786,11 +862,11 @@ mod tests {
             colores: t!("capture.colores.bt709_limitado").into(),
             nitidez: t!("capture.nitidez.media").into(),
             fluidez: t!("capture.fluidez.ritmo", de = 30, a = 60),
-            afmf: None,
+            afmf: Some(t!("capture.afmf.adrenalin").into()),
             rtx_vsr: "Apagada".into(),
             rtx_hdr: "Apagada".into(),
-            fsr: "Apagada".into(),
-            nvidia: true,
+            fsr: t!("capture.fsr.sin_ampliar").into(),
+            nvidia: false,
             silencio: false,
             volumen: 80,
             estadisticas: true,
@@ -835,7 +911,15 @@ mod tests {
         assert_eq!(alfa(&l, 1500, 700), 0, "fuera del menú no se tapa el juego");
         assert!(alfa(&l, 1800, 60) > 150, "estadísticas arriba a la derecha");
         assert!(alfa(&l, 40, 43) > 150, "directo arriba a la izquierda");
-        assert!(alfa(&l, 960, 1080 - 40 - 32) > 150, "aviso abajo");
+        // Extra: el aviso va abajo, en el espacio libre a la derecha del menú.
+        let libre = d.panel.x + d.panel.w + 24.0;
+        let centro = (libre + 1920.0 - 24.0) / 2.0;
+        assert!(alfa(&l, centro as i32, 1080 - 40 - 32) > 150, "aviso abajo");
+        assert_eq!(
+            alfa(&l, (libre - 12.0) as i32, 1080 - 40 - 32),
+            0,
+            "entre el menú y el aviso"
+        );
         // Vacío: todo transparente.
         l.pintar(&Contenido::default(), 640, 360).unwrap();
         assert!(l.pixeles().chunks(4).all(|p| p[3] == 0));
