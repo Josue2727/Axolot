@@ -18,7 +18,7 @@ Decisiones tomadas sin consultar (Josue pidió no esperar): todo apagado de entr
 Remote Play tocado, nada redistribuido, y FSR 3.1 fuera del visor por las medidas. En la
 generación de cuadros, además: motor de la fluidez en vez de un presentador D3D12 propio, la
 opción del menú dentro del botón de la fluidez (Enter rota el motor; no hace falta otro botón) y las DLL de AMD bajadas a
-pedido. Todas se revierten con un cambio chico (ver «Qué decide Josue»).
+pedido. Todas se revierten con un cambio chico (ver «Decisiones»).
 
 ## Cómo funciona
 
@@ -304,26 +304,30 @@ Video del driver (F7 superresolución, F8 HDR), que no reparte nada.
 - Crear FSR FG en el hilo del visor tarda ~0,4 s una vez (al encenderla o si cambia la resolución
   de la capturadora): un tirón de la imagen en ese momento.
 
-## Qué decide Josue
+## Decisiones (01/12/2026)
 
-1. Probarlo en pantalla: visor de capturadora en una ventana o pantalla más grande que 1080p,
-   F7 (o el menú rápido → «AMD FSR 4 (ampliar)»), y comparar con F7 apagado.
-2. FSR 3.1 para AMD sin RX 9000: hoy apagado (peor que el bilineal en las medidas). Se enciende
-   cambiando `Preferencia::Fsr4` por `Preferencia::Auto` en `chiaki-captura/src/escalado.rs`.
-3. XeSS: (a) nada (recomendado: en esta PC FSR 4 es mejor); (b) descarga opcional desde el GitHub
-   de Intel con verificación de hash, que acepte él su licencia (sin repartirla en el instalador);
-   (c) solo para la iGPU Intel (poco útil: el visor corre en la dedicada).
-4. Generación de cuadros con IA (FSR FG 4): probarla en pantalla con la capturadora (Ajustes →
-   Extras → Visor de capturadora → «Fluidez con IA», o Enter en el botón de la fluidez del menú
-   rápido) y comparar con F6.
-5. Las DLL de AMD: (a) bajarlas a pedido del GitHub de AMD (como quedó); (b) no ofrecerla; (c)
-   meterlas en el instalador (+30 MB, licencia binaria de AMD junto a la AGPL: dudoso).
-6. Presentador D3D12 con la swapchain de FSR FG (lo que pedía el plan): solo si el despacho a mano
-   se ve mal en pantalla. Habría que registrar la capa del menú como interfaz y no se pudo probar
-   acá.
-7. Valores de entrada: hoy la fluidez con IA está apagada y F6 sigue siendo FRC. Si en pantalla
-   FSR FG se ve mejor, se podría hacer que F6 encienda la IA en una RX 9000 (cambio en
-   `siguiente_modo`, `chiaki-captura/src/app.rs`).
-8. El botón: hoy Enter en el botón de la fluidez rota Apagada → FRC → IA (en el menú de mosaicos
-   ← → se mueven entre botones). Un botón propio para la IA obliga a quitar otro o a achicar el
-   menú.
+Josue pidió tomar las mejores decisiones con lo medido. Quedaron así (cada una se revierte con un
+cambio chico):
+
+1. **FSR 3.1 para AMD sin RX 9000: sigue apagado.** Sin el jitter de cámara de un juego quedó por
+   debajo del bilineal en las medidas: encenderlo empeoraría la imagen en esas tarjetas. (Si un
+   día conviene: `Preferencia::Fsr4` → `Preferencia::Auto` en `chiaki-captura/src/escalado.rs`.)
+2. **XeSS: no.** Licencia ISSL y 78 MB de DLL; sin jitter tendría el mismo problema que FSR 3.1,
+   en una RX 9000 FSR 4 es mejor y la iGPU Intel no dibuja el visor.
+3. **Las DLL de FSR FG se siguen bajando a pedido** del GitHub de AMD (commit y SHA-256 fijos).
+   Meterlas en el instalador sumaría 30 MB para todos y pondría un binario cerrado de AMD dentro de
+   un paquete AGPL; no ofrecerla le quitaría la mejor opción a quien tiene una RX 9000.
+4. **F6 sigue siendo AMF FRC**, también en una RX 9000: funciona sin bajar nada (una tecla no
+   debería disparar una descarga), en las medidas deja más firme el HUD quieto del juego (97
+   contra 56 dB) y FSR FG todavía no se vio en pantalla con un juego. La IA se elige en Ajustes o
+   con Enter en el botón de la fluidez. Revisar después de probarla: si gana con juegos de verdad,
+   que F6 encienda la IA en una RX 9000 (`siguiente_modo`, `chiaki-captura/src/app.rs`).
+5. **Sin presentador D3D12 propio**: el despacho a mano deja la intermedia en una textura nuestra,
+   mantiene el menú y los avisos fuera de la interpolación y funciona igual en ventana y en
+   pantalla completa. Solo se haría si en pantalla se ve mal.
+6. **El botón**: Enter rota Apagada → FRC → IA, sin botón propio (con una AMD el menú ya llena la
+   altura de 1080p).
+7. **RIFE: no**, por ahora (medido arriba: 84 ms por intermedia a 1080p contra 3,0 ms de FSR FG 4).
+
+Lo único que queda para Josue es mirarlo en pantalla: F7 (FSR 4) contra apagado, y «Fluidez con
+IA» contra F6 con un juego, sobre todo el HUD y los paneos rápidos.
