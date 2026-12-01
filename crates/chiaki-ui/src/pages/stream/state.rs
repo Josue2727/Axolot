@@ -1153,6 +1153,12 @@ impl StreamUiState {
                 crate::plus::guardar_clip();
                 return true;
             }
+            // Extra: F10 marca el informe de rendimiento mientras se mide (si no, F10 sigue
+            // siendo una tecla más para la consola).
+            "f10" if self.stage == Stage::Streaming && chiaki_media::medicion::activa() => {
+                crate::plus::marca_informe();
+                return true;
+            }
             // Ctrl+Shift+F… son los atajos de OBS: no son para la consola.
             _ if mods.control && mods.shift && key.starts_with('f') => return true,
             _ => {}

@@ -969,6 +969,8 @@ fn render_thread(
                     shared.stats.last_draw_us.store(us, Ordering::Relaxed);
                     if let Some(envio) = envio_pendiente.take() {
                         let espera = shared.ahora_us().saturating_sub(envio);
+                        // Extra: informe de rendimiento (solo cuenta si se está midiendo).
+                        chiaki_media::medicion::cuadro(Some(Duration::from_micros(espera)));
                         (latencia_ema_us, latencia_max_us) = acumular_latencia(latencia_ema_us, latencia_max_us, espera);
                         let s = &shared.stats;
                         s.submit_to_present_ema_us.store(latencia_ema_us.min(u32::MAX as u64) as u32, Ordering::Relaxed);

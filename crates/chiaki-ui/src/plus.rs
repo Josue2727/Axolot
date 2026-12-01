@@ -24,6 +24,9 @@ static REACCIONES: std::sync::Mutex<Option<chiaki_plus::reacciones::Reacciones>>
 static CONECTAR: OnceLock<String> = OnceLock::new();
 /// Extra: control local por HTTP mientras hay stream (Ajustes → Extras → Control local).
 static CONTROL: Mutex<Option<chiaki_plus::control::Servidor>> = Mutex::new(None);
+/// Extra: qué se está jugando («PS5 · Remote Play · 1080p60 · 15 Mbps»), para el informe de
+/// rendimiento.
+static MODO: Mutex<String> = Mutex::new(String::new());
 
 /// Extra: la primera vez (sin las claves guardadas) enciende RTX Video si la GPU en uso lo tiene:
 /// superresolución y HDR (el HDR solo actúa en un monitor con el HDR de Windows), o la
@@ -225,6 +228,18 @@ pub fn al_conectar(backend: &Backend, request: Option<&ConnectRequest>) {
     if let Some(req) = request {
         chiaki_plus::clips::poner_consola(if req.ps5 { "PS5" } else { "PS4" });
     }
+    *MODO.lock().unwrap_or_else(|e| e.into_inner()) = match request {
+        Some(req) => {
+            let p = video_profile_for(req, &s);
+            let remoto = matches!(req.link, crate::backend::sessions::LinkQuality::Remote);
+            format!(
+                "{} · {}",
+                if req.ps5 { "PS5" } else { "PS4" },
+                modo(p.height, p.max_fps, p.bitrate, remoto)
+            )
+        }
+        None => "Remote Play".to_owned(),
+    };
     // Extra: las extensiones con código se enteran (sin nada secreto del pedido).
     crate::extensiones::sesion_iniciada(&s, request);
     *REACCIONES.lock().unwrap_or_else(|e| e.into_inner()) = grabacion::reacciones_de(&s, g);
@@ -381,6 +396,8 @@ pub fn al_terminar() {
         return;
     }
     CONTROL.lock().unwrap_or_else(|e| e.into_inner()).take();
+    // Extra: si se estaba midiendo, el informe se guarda con lo que haya.
+    parar_informe();
     REACCIONES.lock().unwrap_or_else(|e| e.into_inner()).take();
     crate::extensiones::sesion_terminada();
     if let Some(g) = GRABACION.get() {
@@ -442,6 +459,7 @@ fn manejar_control(orden: chiaki_plus::control::Orden) -> chiaki_plus::control::
             // Remote Play no hace capturas propias: las hace la consola (Crear).
             capturas: false,
             clips: g.is_some(),
+            midiendo: chiaki_media::medicion::activa(),
         }),
         Orden::Captura => Respuesta::NoDisponible("screenshots_unavailable"),
         Orden::Grabar(cambio) => {
@@ -464,7 +482,79 @@ fn manejar_control(orden: chiaki_plus::control::Orden) -> chiaki_plus::control::
             }
             None => Respuesta::NoDisponible("clips_unavailable"),
         },
+        Orden::Informe(minutos) => {
+            empezar_informe(minutos);
+            Respuesta::Hecho
+        }
+        Orden::InformeParar => {
+            parar_informe();
+            Respuesta::Hecho
+        }
+        Orden::Marca => {
+            marca_informe();
+            Respuesta::Hecho
+        }
     }
+}
+
+/// Extra: empieza el informe de rendimiento de `minutos` (menú rápido o control local).
+pub fn empezar_informe(minutos: u32) -> bool {
+    let origen = MODO.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let empezado = chiaki_media::medicion::empezar(
+        Duration::from_secs(u64::from(minutos) * 60),
+        if origen.is_empty() {
+            "Remote Play".to_owned()
+        } else {
+            origen
+        },
+    );
+    if empezado {
+        avisar_como(ToastKind::Info, &t!("informe.empezado", n = minutos), 5);
+    }
+    empezado
+}
+
+/// Extra: para el informe de rendimiento (si se medía) y lo guarda.
+pub fn parar_informe() {
+    if let Some(m) = chiaki_media::medicion::parar() {
+        guardar_informe(m);
+    }
+}
+
+/// Extra: F10: una marca en el informe de rendimiento.
+pub fn marca_informe() {
+    let texto = match chiaki_media::medicion::marca() {
+        Some((n, t)) => t!(
+            "informe.marca_puesta",
+            n = n,
+            t = chiaki_media::medicion::reloj(t)
+        ),
+        None => t!("informe.marca_sin").to_owned(),
+    };
+    avisar_como(ToastKind::Info, &texto, 3);
+}
+
+/// Extra: guarda el informe en otro hilo y avisa cuando está.
+fn guardar_informe(m: chiaki_media::medicion::Medicion) {
+    std::thread::spawn(move || {
+        match chiaki_plus::informe::guardar(&m, &chiaki_plus::informe::carpeta()) {
+            Ok(ruta) => {
+                let nombre = ruta
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                avisar_como(
+                    ToastKind::Success,
+                    &t!("informe.guardado", name = nombre),
+                    8,
+                );
+            }
+            Err(e) => {
+                tracing::warn!("plus: could not save the performance report: {e}");
+                avisar_como(ToastKind::Warn, t!("informe.guardado_error"), 8);
+            }
+        }
+    });
 }
 
 /// F9 durante el stream.
@@ -538,6 +628,11 @@ pub fn modo_streamer(backend: &Backend) -> bool {
 
 /// Avisos pendientes de los hilos, como toasts.
 pub fn toasts() -> Vec<ToastData> {
+    // Extra: el informe de rendimiento termina solo al cumplirse el tiempo (esto se llama en
+    // cada cuadro de la interfaz).
+    if let Some(m) = chiaki_media::medicion::terminada() {
+        guardar_informe(m);
+    }
     let mut v: Vec<ToastData> =
         std::mem::take(&mut *AVISOS.lock().unwrap_or_else(|e| e.into_inner()));
     let Some(g) = GRABACION.get() else {

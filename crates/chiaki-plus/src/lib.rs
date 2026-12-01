@@ -24,6 +24,7 @@ pub mod control;
 pub mod discord;
 pub mod grabacion;
 pub mod importar;
+pub mod informe;
 // Extra: equivalentes de Linux de lo que en Windows sale de la API del sistema.
 #[cfg(not(windows))]
 mod linux;

@@ -403,12 +403,12 @@ pub fn nombre_con(juego: Option<&str>, f: (u16, u16, u16, u16, u16, u16), ext: &
 }
 
 #[cfg(not(windows))]
-fn ahora_local() -> (u16, u16, u16, u16, u16, u16) {
+pub(crate) fn ahora_local() -> (u16, u16, u16, u16, u16, u16) {
     crate::linux::hora_local()
 }
 
 #[cfg(windows)]
-fn ahora_local() -> (u16, u16, u16, u16, u16, u16) {
+pub(crate) fn ahora_local() -> (u16, u16, u16, u16, u16, u16) {
     // SAFETY: consulta de la hora local sin efectos.
     let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
     (t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)

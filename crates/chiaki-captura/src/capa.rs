@@ -1058,6 +1058,7 @@ mod tests {
             volumen: 80,
             estadisticas: true,
             completa: true,
+            informe: Some("1:23 de 5:00".into()),
         }
     }
 
@@ -1184,7 +1185,7 @@ mod tests {
         let mut l = Lienzo::nuevo(temas::buscar("")).unwrap();
         let (w, h) = (1920, 1080);
         let mut c = contenido();
-        // Extra: `CHIAKI_PRUEBA_PAGINA=mas|clip` para mirar las otras páginas, y
+        // Extra: `CHIAKI_PRUEBA_PAGINA=mas|clip|informe` para mirar las otras páginas, y
         // `CHIAKI_PRUEBA_ELEGIDA=n` para resaltar otra opción.
         if let Some((filas, sel, pagina)) = c.menu.as_mut() {
             match std::env::var("CHIAKI_PRUEBA_PAGINA").as_deref() {
@@ -1195,6 +1196,10 @@ mod tests {
                 Ok("clip") => {
                     *filas = menu::filas_clip();
                     *pagina = Pagina::Clip;
+                }
+                Ok("informe") => {
+                    *filas = menu::filas_informe();
+                    *pagina = Pagina::Informe;
                 }
                 _ => {}
             }

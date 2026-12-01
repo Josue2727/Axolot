@@ -26,14 +26,18 @@ El token va en la cabecera `Authorization: Bearer <token>` (o en `X-Axolot-Token
 | `POST /v1/record/toggle` | Empieza o para la grabación de la partida (OBS) |
 | `POST /v1/record/start`, `POST /v1/record/stop` | Solo empieza o solo para |
 | `POST /v1/clip?seconds=30` | Clip de los últimos segundos (sin `seconds`, 30; hasta 300) |
+| `POST /v1/report/start?minutes=5` | Informe de rendimiento (de 1 a 30 min; sin `minutes`, 5) |
+| `POST /v1/report/stop` | Para el informe y lo guarda |
+| `POST /v1/marker` | Marca en el informe (como F10) |
 
 Respuestas en JSON:
 
 - `202 {"ok":true}`: la orden se hizo o quedó en cola. Lo que pase después (por ejemplo, «Clip
   guardado») sale en los avisos de la ventana, como con el teclado.
 - `200` en `/v1/status`:
-  `{"ok":true,"api":1,"source":"capture","recording":false,"screenshots":true,"clips":true}`.
-  `source` es `capture` o `remote_play`; `recording` es `null` mientras OBS no contesta.
+  `{"ok":true,"api":1,"source":"capture","recording":false,"screenshots":true,"clips":true,"measuring":false}`.
+  `source` es `capture` o `remote_play`; `recording` es `null` mientras OBS no contesta;
+  `measuring` dice si se está midiendo un informe de rendimiento.
 - `409 {"ok":false,"error":"…"}`: no se puede ahí. `screenshots_unavailable` en Remote Play
   (ahí las capturas las hace la consola con el botón Crear), `clips_unavailable` o
   `recording_unavailable` sin OBS, `recording_state_unknown` si todavía no se sabe si OBS graba

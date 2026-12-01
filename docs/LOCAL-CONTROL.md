@@ -26,14 +26,18 @@ The token goes in the `Authorization: Bearer <token>` header (or in `X-Axolot-To
 | `POST /v1/record/toggle` | Starts or stops recording the session (OBS) |
 | `POST /v1/record/start`, `POST /v1/record/stop` | Only starts or only stops |
 | `POST /v1/clip?seconds=30` | Clip of the last seconds (without `seconds`, 30; up to 300) |
+| `POST /v1/report/start?minutes=5` | Performance report (1 to 30 min; without `minutes`, 5) |
+| `POST /v1/report/stop` | Stops the report and saves it |
+| `POST /v1/marker` | Marker in the report (like F10) |
 
 JSON responses:
 
 - `202 {"ok":true}`: the command was done or queued. What happens next (for example «Clip
   saved») shows up in the window's notices, as with the keyboard.
 - `200` on `/v1/status`:
-  `{"ok":true,"api":1,"source":"capture","recording":false,"screenshots":true,"clips":true}`.
-  `source` is `capture` or `remote_play`; `recording` is `null` while OBS hasn't answered.
+  `{"ok":true,"api":1,"source":"capture","recording":false,"screenshots":true,"clips":true,"measuring":false}`.
+  `source` is `capture` or `remote_play`; `recording` is `null` while OBS hasn't answered;
+  `measuring` says whether a performance report is being measured.
 - `409 {"ok":false,"error":"…"}`: not possible there. `screenshots_unavailable` in Remote Play
   (there the console takes screenshots with its Create button), `clips_unavailable` or
   `recording_unavailable` without OBS, `recording_state_unknown` if it isn't known yet whether

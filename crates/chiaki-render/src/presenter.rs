@@ -299,6 +299,8 @@ impl VideoPresenter {
         }
 
         self.inner.stats.frames_presented.fetch_add(1, Ordering::Relaxed);
+        // Extra: informe de rendimiento (solo cuenta si se está midiendo).
+        chiaki_media::medicion::cuadro(None);
         Some(image)
     }
 
@@ -316,6 +318,7 @@ impl VideoPresenter {
             let mut anterior = self.inner.anterior_gpu.lock().unwrap();
             if let Some(nuevo) = nuevo {
                 self.inner.stats.frames_presented.fetch_add(1, Ordering::Relaxed);
+                chiaki_media::medicion::cuadro(None);
                 *anterior = Some(nuevo);
             }
             if let Some(superficie) = anterior.clone() {

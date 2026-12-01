@@ -1445,6 +1445,7 @@ dependencies = [
  "base64",
  "chiaki-core",
  "chiaki-i18n",
+ "chiaki-media",
  "chiaki-nvidia",
  "chiaki-settings",
  "cpal",
