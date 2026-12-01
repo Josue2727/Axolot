@@ -12,6 +12,7 @@ Qué se hizo, por qué y qué queda por decidir. Solo afecta al **visor de captu
 | Intel XeSS | No hecho | Licencia (ISSL) y 78 MB de DLL; en esta PC FSR 4 es mejor. Opciones abajo. |
 | NVIDIA DLSS | No se puede | Su licencia prohíbe someterlo a una licencia abierta (AGPL). Para NVIDIA ya está RTX Video (F7/F8). |
 | Generación de cuadros (FSR FG) | No hecho | Necesita presentar con la swapchain de FSR en D3D12; el visor ya tiene la fluidez AMD (F6, AMF FRC). Plan abajo. |
+| **AMD AFMF** (generación de cuadros del driver) | Hecho, **sin tocar de entrada** (fila «AFMF del driver» del menú rápido, con una AMD) | Ajuste de toda la tarjeta por ADLX (`amdadlx64.dll` del driver): el visor lo enciende solo mientras está abierto y al cerrarse lo deja como estaba (ver `crates/chiaki-captura/src/afmf.rs`). Sin probar en pantalla. |
 
 Decisiones tomadas sin consultar (Josue pidió no esperar): todo apagado de entrada, nada de
 Remote Play tocado, nada redistribuido, y FSR 3.1 fuera del visor por las medidas. Todas se

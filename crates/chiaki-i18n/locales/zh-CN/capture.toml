@@ -29,6 +29,7 @@ mando_pausado = "已断开"
 colores = "色彩"
 nitidez = "AMD 锐化（CAS）"
 fluidez = "AMD 流畅度（插帧）"
+afmf = "AFMF（驱动）"
 rtx_vsr = "NVIDIA RTX Video（放大）"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4（放大）"
@@ -73,6 +74,15 @@ apagada_aviso = "AMD 流畅度已关闭（F6）"
 no_amd = "AMD 流畅度需要 AMD Radeon 显卡（Adrenalin 驱动中的 AMF）"
 sin_amf = "AMD 流畅度不可用：请更新 AMD Adrenalin 驱动"
 fallo = "AMD 流畅度停止工作，已自动关闭（详情见日志）"
+
+[capture.afmf]
+encendido = "开"
+adrenalin = "按 Adrenalin 设置"
+no_disponible = "不可用"
+encendido_aviso = "驱动 AFMF 已开启（查看器打开期间）：全屏时加入生成帧。关闭查看器后恢复原样"
+adrenalin_aviso = "驱动 AFMF：按 Adrenalin 中的设置"
+no_disponible_aviso = "AFMF 需要受支持的 AMD Radeon（RX 6000 或更新）和 Adrenalin 驱动"
+fallo = "无法更改 AFMF（详情见日志）"
 
 [capture.rtx]
 apagada = "关"

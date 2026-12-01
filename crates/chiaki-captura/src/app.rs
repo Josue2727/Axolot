@@ -43,6 +43,7 @@ use windows::core::{PCWSTR, w};
 use super::capa::{Capa, Contenido, Encima};
 use super::consola::{self, Consola, Fuente};
 use super::formato::{self, COLORES};
+use super::afmf;
 use super::interpolar::{Fluidez, Temporizador};
 use super::mando::Mando;
 use super::menu::{self, Accion, EstadoMando, Menu, TeclaMenu};
@@ -328,6 +329,9 @@ struct Config {
     nitidez: u8,
     /// Fluidez AMD (F6): imágenes intermedias con AMF FRC. Apagada de entrada: suma retraso.
     fluidez: bool,
+    /// Extra: AFMF del driver de AMD mientras el visor está abierto (fila del menú). Apagado
+    /// de entrada: es un ajuste de toda la tarjeta.
+    afmf: bool,
     /// Extra: NVIDIA RTX Video Super Resolution (F7). De entrada, encendida si la GPU la tiene.
     rtx_vsr: bool,
     /// Extra: NVIDIA RTX Video HDR (F8). De entrada, encendido si la GPU lo tiene (solo actúa en
@@ -393,6 +397,7 @@ fn cargar_config() -> Config {
             .map_or(NITIDEZ_INICIAL, |n| n.min(NITIDEZ.len() as u64 - 1) as u8),
         limpio: j.get("limpio").and_then(Json::as_bool).unwrap_or(false),
         fluidez: j.get("fluidez").and_then(Json::as_bool).unwrap_or(false),
+        afmf: j.get("afmf").and_then(Json::as_bool).unwrap_or(false),
         // Extra: sin valor guardado, encendidas si la GPU en uso tiene RTX Video.
         rtx_vsr: j
             .get("rtx_vsr")
@@ -417,6 +422,7 @@ fn guardar_config(c: &Config) {
         "nitidez": c.nitidez,
         "limpio": c.limpio,
         "fluidez": c.fluidez,
+        "afmf": c.afmf,
         "rtx_vsr": c.rtx_vsr,
         "rtx_hdr": c.rtx_hdr,
         "fsr": c.fsr,
@@ -807,16 +813,74 @@ fn texto_fluidez(activa: bool, f: Option<&Fluidez>, no: Option<&str>) -> String 
     }
 }
 
+/// Extra: AFMF del driver de AMD (fila del menú). Es un ajuste de toda la tarjeta: el visor lo
+/// enciende solo mientras está abierto (ver [`afmf`]).
+struct Afmf {
+    /// La GPU en uso es AMD y está su driver: hay fila en el menú.
+    hay: bool,
+    /// Lo encendió el visor: al soltarlo se apaga. `None` si no lo tocó (o ya estaba encendido
+    /// en Adrenalin).
+    encendido: Option<afmf::Encendido>,
+    /// Por qué no se pudo encender.
+    no: Option<afmf::Fallo>,
+}
+
+impl Afmf {
+    fn nuevo() -> Afmf {
+        Afmf {
+            hay: afmf::hay_driver() && chiaki_nvidia::resumen::resumen().es_amd(),
+            encendido: None,
+            no: None,
+        }
+    }
+
+    /// Lo enciende (si no lo estaba); si no se puede, queda anotado por qué.
+    fn encender(&mut self) -> Result<(), afmf::Fallo> {
+        match afmf::Encendido::encender() {
+            Ok(e) => {
+                self.encendido = e;
+                self.no = None;
+                Ok(())
+            }
+            Err(e) => {
+                tracing::warn!("capture: {e}");
+                self.no = Some(e.clone());
+                Err(e)
+            }
+        }
+    }
+
+    /// Lo deja como en Adrenalin: lo apaga si lo encendió el visor.
+    fn soltar(&mut self) {
+        self.encendido = None;
+        self.no = None;
+    }
+
+    /// Valor de la fila (`None` = sin fila).
+    fn texto(&self, pedido: bool) -> Option<String> {
+        self.hay.then(|| {
+            match (&self.no, pedido) {
+                (Some(afmf::Fallo::NoDisponible(_)), _) => t!("capture.afmf.no_disponible"),
+                (_, true) => t!("capture.afmf.encendido"),
+                _ => t!("capture.afmf.adrenalin"),
+            }
+            .to_owned()
+        })
+    }
+}
+
 /// Extra: textos de las filas que dependen de la GPU (fluidez AMD, RTX Video).
 fn textos_gpu(
     cfg: &Config,
     fluidez: Option<&Fluidez>,
     fluidez_no: Option<&str>,
+    afmf: &Afmf,
     pantalla: &Pantalla,
 ) -> TextosGpu {
     let r = pantalla.gpu.rtx.borrow();
     TextosGpu {
         fluidez: texto_fluidez(cfg.fluidez, fluidez, fluidez_no),
+        afmf: afmf.texto(cfg.afmf),
         rtx_vsr: r.texto_vsr(),
         rtx_hdr: r.texto_hdr(pantalla.monitor_hdr()),
         fsr: pantalla.gpu.fsr.borrow().texto(),
@@ -826,6 +890,7 @@ fn textos_gpu(
 /// Extra: textos de las filas que dependen de la GPU (fluidez AMD, RTX Video).
 struct TextosGpu {
     fluidez: String,
+    afmf: Option<String>,
     rtx_vsr: String,
     rtx_hdr: String,
     fsr: String,
@@ -858,6 +923,7 @@ fn datos_menu(
         colores: formato::nombre_color(m, r).to_string(),
         nitidez: chiaki_i18n::t(NITIDEZ[usize::from(cfg.nitidez)].0).to_owned(),
         fluidez: gpu.fluidez,
+        afmf: gpu.afmf,
         rtx_vsr: gpu.rtx_vsr,
         rtx_hdr: gpu.rtx_hdr,
         fsr: gpu.fsr,
@@ -987,6 +1053,13 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     } else {
         None
     };
+    // Extra: AFMF del driver. Si un visor lo dejó encendido al cerrarse de golpe, se apaga; y
+    // si quedó pedido en el menú, se enciende mientras este visor esté abierto.
+    afmf::devolver_si_quedo();
+    let mut afmf_visor = Afmf::nuevo();
+    if cfg.afmf && afmf_visor.hay {
+        let _ = afmf_visor.encender();
+    }
     // Para mostrar el fotograma real a su hora tras la intermedia.
     let temporizador = Temporizador::nuevo()
         .inspect_err(|e| tracing::warn!("capture: no high-resolution timer: {e}"))
@@ -1187,7 +1260,13 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 &cfg,
                 completa,
                 confirmando,
-                textos_gpu(&cfg, fluidez.as_ref(), fluidez_no.as_deref(), &pantalla),
+                textos_gpu(
+                    &cfg,
+                    fluidez.as_ref(),
+                    fluidez_no.as_deref(),
+                    &afmf_visor,
+                    &pantalla,
+                ),
             ),
         );
         let mut teclas_menu: Vec<TeclaMenu> =
@@ -1424,6 +1503,30 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         fluidez = None;
                         pantalla.gpu.fuente_rgb = None;
                         toast = Some(t!("capture.fluidez.apagada_aviso").to_owned());
+                    }
+                    guardar_config(&cfg);
+                }
+                // Extra: AFMF del driver (solo la fila del menú, con una AMD).
+                Accion::Afmf => {
+                    cfg.afmf = !cfg.afmf;
+                    if cfg.afmf {
+                        toast = Some(
+                            match afmf_visor.encender() {
+                                Ok(()) => t!("capture.afmf.encendido_aviso"),
+                                Err(afmf::Fallo::NoDisponible(_)) => {
+                                    cfg.afmf = false;
+                                    t!("capture.afmf.no_disponible_aviso")
+                                }
+                                Err(afmf::Fallo::Error(_)) => {
+                                    cfg.afmf = false;
+                                    t!("capture.afmf.fallo")
+                                }
+                            }
+                            .to_owned(),
+                        );
+                    } else {
+                        afmf_visor.soltar();
+                        toast = Some(t!("capture.afmf.adrenalin_aviso").to_owned());
                     }
                     guardar_config(&cfg);
                 }
@@ -1840,6 +1943,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                                         &cfg,
                                         fluidez.as_ref(),
                                         fluidez_no.as_deref(),
+                                        &afmf_visor,
                                         &pantalla,
                                     ),
                                 ),
@@ -1917,6 +2021,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     unsafe {
         SetThreadExecutionState(ES_CONTINUOUS);
     }
+    // Extra: AFMF del driver vuelve a como estaba (se apaga si lo encendió el visor).
+    afmf_visor.soltar();
     if let Some(p) = &presencia {
         p.sesion_terminada();
     }

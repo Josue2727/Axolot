@@ -7,6 +7,9 @@
 //! ventana de gpui que dibuja el video en la GPU y audio con cpal. Lo de Linux está en
 //! [`linux`]; [`formato`] y [`menu`] (la lógica pura) son comunes a los dos sistemas.
 
+// Extra: AMD Fluid Motion Frames del driver (ADLX) mientras el visor está abierto.
+#[cfg(windows)]
+pub mod afmf;
 #[cfg(windows)]
 pub mod app;
 #[cfg(windows)]

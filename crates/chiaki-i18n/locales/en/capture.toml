@@ -28,6 +28,7 @@ mando_pausado = "Disconnected"
 colores = "Colors"
 nitidez = "AMD sharpening (CAS)"
 fluidez = "AMD smoothness (interpolation)"
+afmf = "AFMF (driver)"
 rtx_vsr = "NVIDIA RTX Video (upscaling)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (upscaling)"
@@ -72,6 +73,15 @@ apagada_aviso = "AMD smoothness off (F6)"
 no_amd = "AMD smoothness needs an AMD Radeon graphics card (AMF from the Adrenalin driver)"
 sin_amf = "AMD smoothness is not available: update the AMD Adrenalin driver"
 fallo = "AMD smoothness stopped working and was turned off (details in the log)"
+
+[capture.afmf]
+encendido = "On"
+adrenalin = "As in Adrenalin"
+no_disponible = "Not available"
+encendido_aviso = "Driver AFMF on while the viewer is open: it adds generated frames in full screen. Closing the viewer puts it back as it was"
+adrenalin_aviso = "Driver AFMF: as set in Adrenalin"
+no_disponible_aviso = "AFMF needs a supported AMD Radeon (RX 6000 or newer) with the Adrenalin driver"
+fallo = "Couldn't change AFMF (details in the log)"
 
 [capture.rtx]
 apagada = "Off"

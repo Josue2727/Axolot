@@ -29,6 +29,7 @@ mando_pausado = "Getrennt"
 colores = "Farben"
 nitidez = "AMD-Schärfung (CAS)"
 fluidez = "AMD-Zwischenbilder (Interpolation)"
+afmf = "AFMF (Treiber)"
 rtx_vsr = "NVIDIA RTX Video (Hochskalierung)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (Hochskalierung)"
@@ -73,6 +74,15 @@ apagada_aviso = "AMD-Zwischenbilder aus (F6)"
 no_amd = "AMD-Zwischenbilder brauchen eine AMD-Radeon-Grafikkarte (AMF aus dem Adrenalin-Treiber)"
 sin_amf = "AMD-Zwischenbilder sind nicht verfügbar: Aktualisiere den AMD-Adrenalin-Treiber"
 fallo = "AMD-Zwischenbilder funktionierten nicht mehr und wurden ausgeschaltet (Details im Log)"
+
+[capture.afmf]
+encendido = "An"
+adrenalin = "Wie in Adrenalin"
+no_disponible = "Nicht verfügbar"
+encendido_aviso = "AFMF des Treibers an, solange die Capture-Ansicht offen ist: Im Vollbild kommen generierte Bilder dazu. Beim Schließen der Ansicht wird es wieder wie vorher"
+adrenalin_aviso = "AFMF des Treibers: wie in Adrenalin eingestellt"
+no_disponible_aviso = "AFMF braucht eine unterstützte AMD Radeon (RX 6000 oder neuer) mit dem Adrenalin-Treiber"
+fallo = "AFMF konnte nicht geändert werden (Details im Log)"
 
 [capture.rtx]
 apagada = "Aus"

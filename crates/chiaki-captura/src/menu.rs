@@ -31,6 +31,8 @@ pub enum Accion {
     NitidezMenos,
     /// Fluidez AMD (F6): imágenes intermedias con AMF FRC.
     Fluidez,
+    /// Extra: AFMF del driver de AMD mientras el visor está abierto (solo desde el menú).
+    Afmf,
     /// Extra: NVIDIA RTX Video Super Resolution (F7).
     RtxVsr,
     /// Extra: NVIDIA RTX Video HDR (F8).
@@ -90,6 +92,9 @@ pub struct Datos {
     pub nitidez: String,
     /// Fluidez AMD: «Apagada», «30 → 60», «Solo AMD»…
     pub fluidez: String,
+    /// Extra: AFMF del driver: «Encendido», «Como en Adrenalin»… (`None` = la GPU en uso no es
+    /// AMD o no está su driver: no hay fila).
+    pub afmf: Option<String>,
     /// Extra: RTX Video (NVIDIA): «Apagada», «Activa», «Solo NVIDIA RTX»…
     pub rtx_vsr: String,
     pub rtx_hdr: String,
@@ -117,6 +122,8 @@ pub mod icono {
     pub const COLORES: char = '\u{E790}';
     pub const NITIDEZ: char = '\u{E7A1}';
     pub const FLUIDEZ: char = '\u{EC4A}';
+    /// Extra: AFMF del driver (rayo).
+    pub const AFMF: char = '\u{E945}';
     pub const RTX_VSR: char = '\u{E71E}';
     pub const RTX_HDR: char = '\u{E706}';
     /// Ampliar, como RTX Video (nunca salen las dos filas juntas).
@@ -252,6 +259,13 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             "F6",
         ),
         fila(
+            Accion::Afmf,
+            icono::AFMF,
+            t!("capture.menu.afmf"),
+            d.afmf.clone().unwrap_or_default(),
+            "",
+        ),
+        fila(
             Accion::Fsr,
             icono::FSR,
             t!("capture.menu.fsr"),
@@ -314,6 +328,7 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
     // AMD FSR 4, con F7).
     v.retain(|f| match f.accion {
         Accion::Fluidez | Accion::Fsr => !d.nvidia,
+        Accion::Afmf => !d.nvidia && d.afmf.is_some(),
         Accion::RtxVsr | Accion::RtxHdr => d.nvidia,
         // Extra: el control de la PC va por Remote Play: con otra consola no sirve.
         Accion::Mando => d.remote_play,
@@ -540,7 +555,9 @@ const LADO_CERRAR: f32 = 44.0;
 pub fn disponer(ancho: f32, alto: f32, n: usize) -> Disposicion {
     let h = ALTO_TITULO + ALTO_FILA * n as f32 + ALTO_PIE + 16.0;
     let x = MARGEN.min((ancho - ANCHO_PANEL).max(0.0) / 2.0);
-    let y = ((alto - h) / 2.0).max(8.0);
+    // Centrado, con 8 de margen arriba si sobra sitio; si no, el margen se achica para que el
+    // panel no se salga por abajo.
+    let y = ((alto - h) / 2.0).max(8.0f32.min(alto - h)).max(0.0);
     let panel = Rect {
         x,
         y,
@@ -633,6 +650,7 @@ mod tests {
             colores: "BT.709 limitado".into(),
             nitidez: "Media".into(),
             fluidez: "Apagada".into(),
+            afmf: None,
             rtx_vsr: "Apagada".into(),
             rtx_hdr: "Apagada".into(),
             fsr: "Apagada".into(),
@@ -642,6 +660,36 @@ mod tests {
             estadisticas: false,
             completa: true,
         }
+    }
+
+    /// Extra: con una AMD (fluidez, AFMF y FSR) y el control de la PC, el menú cabe en 1080p.
+    #[test]
+    fn el_menu_de_amd_cabe_en_1080p() {
+        let mut d = datos();
+        d.nvidia = false;
+        d.afmf = Some("Como en Adrenalin".into());
+        let n = filas(&d).len();
+        let p = disponer(1920.0, ALTO_REF, n).panel;
+        assert!(p.y >= 0.0 && p.y + p.h <= ALTO_REF, "{n} filas: {p:?}");
+        // Con sitio de sobra, sigue centrado.
+        let p = disponer(1920.0, ALTO_REF, 5).panel;
+        assert!((p.y - (ALTO_REF - p.h) / 2.0).abs() < 0.01);
+    }
+
+    /// Extra: la fila de AFMF sale solo con una AMD que tiene el driver, tras la fluidez.
+    #[test]
+    fn fila_de_afmf_solo_con_amd() {
+        let mut d = datos();
+        let hay = |d: &Datos| filas(d).iter().any(|f| f.accion == Accion::Afmf);
+        assert!(!hay(&d), "NVIDIA");
+        d.nvidia = false;
+        assert!(!hay(&d), "sin driver de AMD");
+        d.afmf = Some("Como en Adrenalin".into());
+        let f = filas(&d);
+        let i = f.iter().position(|f| f.accion == Accion::Afmf).expect("fila");
+        assert_eq!(f[i - 1].accion, Accion::Fluidez);
+        assert_eq!(f[i].valor, "Como en Adrenalin");
+        assert!(!cierra_al_elegir(Accion::Afmf));
     }
 
     #[test]
@@ -808,6 +856,7 @@ mod tests {
             Accion::Nitidez,
             Accion::NitidezMenos,
             Accion::Fluidez,
+            Accion::Afmf,
             Accion::RtxVsr,
             Accion::RtxHdr,
             Accion::Fsr,

@@ -29,6 +29,7 @@ mando_pausado = "Desconectado"
 colores = "Cores"
 nitidez = "Nitidez AMD (CAS)"
 fluidez = "Fluidez AMD (interpolação)"
+afmf = "AFMF do driver"
 rtx_vsr = "NVIDIA RTX Video (ampliação)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (ampliação)"
@@ -73,6 +74,15 @@ apagada_aviso = "Fluidez AMD desativada (F6)"
 no_amd = "A fluidez AMD precisa de uma placa de vídeo AMD Radeon (AMF do driver Adrenalin)"
 sin_amf = "A fluidez AMD não está disponível: atualize o driver AMD Adrenalin"
 fallo = "A fluidez AMD parou de funcionar e foi desativada (detalhes no log)"
+
+[capture.afmf]
+encendido = "Ativado"
+adrenalin = "Como no Adrenalin"
+no_disponible = "Indisponível"
+encendido_aviso = "AFMF do driver ativado enquanto o visualizador estiver aberto: adiciona quadros gerados em tela cheia. Ao fechar o visualizador, volta a como estava"
+adrenalin_aviso = "AFMF do driver: como estiver no Adrenalin"
+no_disponible_aviso = "O AFMF precisa de uma AMD Radeon compatível (RX 6000 ou mais nova) com o driver Adrenalin"
+fallo = "Não foi possível mudar o AFMF (detalhes no log)"
 
 [capture.rtx]
 apagada = "Desativado"

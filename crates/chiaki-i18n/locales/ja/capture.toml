@@ -29,6 +29,7 @@ mando_pausado = "切断"
 colores = "色"
 nitidez = "AMDシャープネス（CAS）"
 fluidez = "AMDなめらか表示（フレーム補間）"
+afmf = "AFMF（ドライバー）"
 rtx_vsr = "NVIDIA RTX Video（アップスケール）"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4（アップスケール）"
@@ -73,6 +74,15 @@ apagada_aviso = "AMDなめらか表示：オフ（F6）"
 no_amd = "AMDなめらか表示にはAMD Radeonグラフィックカードが必要です（AdrenalinドライバーのAMF）"
 sin_amf = "AMDなめらか表示を利用できません：AMD Adrenalinドライバーを更新してください"
 fallo = "AMDなめらか表示が動作しなくなったため、オフにしました（詳細はログにあります）"
+
+[capture.afmf]
+encendido = "オン"
+adrenalin = "Adrenalinの設定どおり"
+no_disponible = "利用できません"
+encendido_aviso = "ドライバーのAFMF：ビューアーを開いている間オン。全画面で生成フレームを追加します。ビューアーを閉じると元に戻ります"
+adrenalin_aviso = "ドライバーのAFMF：Adrenalinの設定どおり"
+no_disponible_aviso = "AFMFには対応するAMD Radeon（RX 6000以降）とAdrenalinドライバーが必要です"
+fallo = "AFMFを変更できませんでした（詳細はログにあります）"
 
 [capture.rtx]
 apagada = "オフ"

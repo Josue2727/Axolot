@@ -786,6 +786,7 @@ mod tests {
             colores: t!("capture.colores.bt709_limitado").into(),
             nitidez: t!("capture.nitidez.media").into(),
             fluidez: t!("capture.fluidez.ritmo", de = 30, a = 60),
+            afmf: None,
             rtx_vsr: "Apagada".into(),
             rtx_hdr: "Apagada".into(),
             fsr: "Apagada".into(),
