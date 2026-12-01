@@ -357,7 +357,7 @@ fn el_ejemplo_de_la_guia_corre() {
         .any(|e| e.file_name().to_string_lossy().starts_with(&format!("{id}."))));
     // Al pararse el motor, no queda nada suyo en el stream.
     assert_eq!(c.salidas.panel(id), None);
-    std::fs::remove_dir_all(&base).unwrap();
+    borrar(&base);
 }
 
 /// Una extensión hecha para el mundo 0.1 (el ejemplo como era en la fase 2) sigue corriendo con
@@ -395,7 +395,7 @@ fn una_extension_de_la_0_1_sigue_corriendo() {
     store.set_epoch_deadline(1_000);
     assert!(Instancia::instanciar(&mut store, &comp, &linker, VersionMundo::V0_2).is_err());
     c.parar();
-    std::fs::remove_dir_all(&base).unwrap();
+    borrar(&base);
 }
 
 /// El menú y el HUD de una extensión de la 0.2: solo cambia lo que declaró y del tipo que es, los
@@ -448,7 +448,7 @@ fn el_menu_y_el_hud_solo_muestran_lo_declarado() {
     assert_eq!(c.salidas.panel("menu-hud").unwrap().widgets["n"], ValorWidget::Numero(1.0));
     assert_eq!(c.salidas.estado("menu-hud"), Some(Estado::Corriendo));
     c.parar();
-    std::fs::remove_dir_all(&base).unwrap();
+    borrar(&base);
 }
 
 /// Un comando que no termina se corta al segundo, sin que la app espere: lo que cambió en esa
@@ -492,7 +492,7 @@ fn un_comando_que_no_termina_se_corta() {
     assert_eq!(c.salidas.estado("lento"), Some(Estado::Detenida(Motivo::Lenta)));
     assert_eq!(c.salidas.panel("lento"), None);
     c.parar();
-    std::fs::remove_dir_all(&base).unwrap();
+    borrar(&base);
 }
 
 /// Un HUD que cambia sin parar: la interfaz recibe un cambio por llamada (no uno por cada
@@ -524,7 +524,7 @@ fn un_hud_que_cambia_sin_parar() {
     assert_eq!(c.salidas.cambios_panel.load(std::sync::atomic::Ordering::Relaxed), antes + 1);
     assert_eq!(c.salidas.estado("spam"), Some(Estado::Corriendo));
     c.parar();
-    std::fs::remove_dir_all(&base).unwrap();
+    borrar(&base);
 }
 
 /// Un bucle sin fin se corta a los 100 ms; a los 3 cortes queda desactivada (también para la
@@ -551,7 +551,7 @@ fn un_bucle_sin_fin_se_corta() {
     let cargadas = registro::cargar_de(&base, false);
     assert!(matches!(cargadas.extensiones[0].estado, registro::Estado::Desactivada));
     c.parar();
-    std::fs::remove_dir_all(&base).unwrap();
+    borrar(&base);
 }
 
 /// Un trap, pasarse de memoria o de pila: se desactiva enseguida, y las demás siguen.
@@ -590,7 +590,7 @@ fn un_fallo_desactiva_solo_esa() {
     assert_eq!(avisos.iter().filter(|a| matches!(a, Aviso::Detenida(_))).count(), 3);
     assert_eq!(c.salidas.estado("contador-de-clips"), Some(Estado::Corriendo));
     c.parar();
-    std::fs::remove_dir_all(&base).unwrap();
+    borrar(&base);
 }
 
 /// Lo que la app no da no se puede importar: ni WASI ni una interfaz cuya capacidad no se pidió
@@ -652,7 +652,7 @@ fn el_enlazador_solo_tiene_lo_aceptado() {
     std::fs::write(dir.join("extension.wasm"), con_import("wasi:cli/environment@0.2.0")).unwrap();
     assert!(paquete::analizar_bytes(&paquete::empaquetar(&dir).unwrap()).is_err());
     std::fs::remove_dir_all(&dir).unwrap();
-    std::fs::remove_dir_all(&base).unwrap();
+    borrar(&base);
 }
 
 /// La caché solo se usa si la escribió esta app con su clave; cualquier cambio la descarta.
@@ -707,7 +707,7 @@ fn modo_seguro_sin_codigo() {
     assert!(c.modo_seguro);
     assert!(crate::cargas_de(&c, &base).is_empty());
     assert_eq!(crate::cargas_de(&registro::cargar_de(&base, false), &base).len(), 1);
-    std::fs::remove_dir_all(&base).unwrap();
+    borrar(&base);
 }
 
 /// La cola de eventos tiene un tope: se descartan los más viejos y se cuentan.
@@ -736,7 +736,7 @@ fn en_reposo_no_corre_el_reloj() {
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(ticks(), antes, "el reloj sumó ticks sin ninguna llamada");
     c.parar();
-    std::fs::remove_dir_all(&base).unwrap();
+    borrar(&base);
 }
 
 proptest! {
@@ -770,5 +770,17 @@ proptest! {
             }
             prop_assert!(b.al_comando(&mut store, &comando).is_ok());
         }
+    }
+}
+
+/// Borra la carpeta de una prueba. Un hilo del motor puede seguir escribiendo un instante después
+/// de `parar` (pasó en la CI de Arch: «Directory not empty»): se reintenta un rato y, si no se
+/// puede, se deja (es una carpeta temporal).
+fn borrar(base: &std::path::Path) {
+    for _ in 0..40 {
+        if std::fs::remove_dir_all(base).is_ok() || !base.exists() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
     }
 }
