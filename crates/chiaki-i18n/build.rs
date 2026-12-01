@@ -34,8 +34,11 @@ fn main() {
             par[1].0.display()
         );
     }
-    let mut codigo =
-        String::from("pub(crate) const ARCHIVOS: &[(&str, bool, &[(&str, &str)])] = &[\n");
+    // (código, ¿borrador?, [(archivo, contenido)])
+    let mut codigo = String::from(
+        "pub(crate) type Archivos = (&'static str, bool, &'static [(&'static str, &'static str)]);\n\
+         pub(crate) const ARCHIVOS: &[Archivos] = &[\n",
+    );
     for (d, borrador) in &idiomas {
         println!("cargo:rerun-if-changed={}", d.display());
         let id = d.file_name().unwrap().to_string_lossy();
