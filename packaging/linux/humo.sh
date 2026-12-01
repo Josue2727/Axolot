@@ -13,8 +13,8 @@ bin=${1:?ruta del ejecutable de axolot}
 tmp=$(mktemp -d)
 pantalla=:${AXOLOT_HUMO_DISPLAY:-97}
 limpiar() {
-  [ -n "${app:-}" ] && kill -9 "$app" 2>/dev/null || true
-  [ -n "${x:-}" ] && kill "$x" 2>/dev/null || true
+  if [ -n "${app:-}" ]; then kill -9 "$app" 2>/dev/null || true; fi
+  if [ -n "${x:-}" ]; then kill "$x" 2>/dev/null || true; fi
   rm -rf "$tmp"
 }
 trap limpiar EXIT
