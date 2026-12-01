@@ -29,6 +29,7 @@ mando_pausado = "Déconnectée"
 colores = "Couleurs"
 nitidez = "Netteté AMD (CAS)"
 fluidez = "Fluidité AMD (interpolation)"
+afmf = "AFMF (pilote)"
 rtx_vsr = "NVIDIA RTX Video (agrandissement)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (agrandissement)"
@@ -73,6 +74,15 @@ apagada_aviso = "Fluidité AMD désactivée (F6)"
 no_amd = "La fluidité AMD nécessite une carte graphique AMD Radeon (AMF du pilote Adrenalin)"
 sin_amf = "La fluidité AMD n'est pas disponible : mettez à jour le pilote AMD Adrenalin"
 fallo = "La fluidité AMD a cessé de fonctionner et a été désactivée (détails dans le journal)"
+
+[capture.afmf]
+encendido = "Activé"
+adrenalin = "Comme dans Adrenalin"
+no_disponible = "Non disponible"
+encendido_aviso = "AFMF du pilote activé tant que la visionneuse est ouverte : il ajoute des images générées en plein écran. En fermant la visionneuse, il revient comme avant"
+adrenalin_aviso = "AFMF du pilote : comme réglé dans Adrenalin"
+no_disponible_aviso = "AFMF nécessite une AMD Radeon compatible (RX 6000 ou plus récente) avec le pilote Adrenalin"
+fallo = "Impossible de modifier AFMF (détails dans le journal)"
 
 [capture.rtx]
 apagada = "Désactivé"

@@ -178,6 +178,11 @@ fn real_main(args: Args) -> ExitCode {
         };
     }
 
+    // Extra: si un visor de capturadora encendió AFMF y se cerró de golpe, se apaga (en un hilo;
+    // sin la nota no hace nada y ni carga ADLX).
+    #[cfg(windows)]
+    std::thread::spawn(chiaki_captura::afmf::devolver_si_quedo);
+
     match chiaki_ui::run(args.profile) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
