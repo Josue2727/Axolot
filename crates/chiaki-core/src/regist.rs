@@ -522,10 +522,13 @@ fn regist_search_connect(
         let mut send_addr = *ai;
         send_addr.set_port(REGIST_PORT);
 
-        let bind_addr: SocketAddr = if send_addr.is_ipv6() {
-            "[::]:0".parse().unwrap()
-        } else {
-            "0.0.0.0:0".parse().unwrap()
+        // Extra: hacia la propia PC (las pruebas), solo en local: en 0.0.0.0 Windows pregunta
+        // por el firewall con cada ejecutable nuevo, y para hablar con localhost no hace falta.
+        let bind_addr: SocketAddr = match (send_addr.ip().is_loopback(), send_addr.is_ipv6()) {
+            (true, true) => "[::1]:0".parse().unwrap(),
+            (true, false) => "127.0.0.1:0".parse().unwrap(),
+            (false, true) => "[::]:0".parse().unwrap(),
+            (false, false) => "0.0.0.0:0".parse().unwrap(),
         };
         let opts = UdpSocketOptions {
             broadcast: info.broadcast,
