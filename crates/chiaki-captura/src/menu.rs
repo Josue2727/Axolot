@@ -42,6 +42,8 @@ pub enum Accion {
     Sonido,
     VolumenMas,
     VolumenMenos,
+    /// Extra: pone el volumen (0–100 %) desde la barra de su fila (clic o arrastre del ratón).
+    Volumen(u32),
     Estadisticas,
     PantallaCompleta,
     QuitarPantallaCompleta,
@@ -148,6 +150,8 @@ pub struct Fila {
     pub valor: String,
     /// Atajo de teclado equivalente (se muestra en gris).
     pub tecla: &'static str,
+    /// Extra: la fila es una barra deslizante con este valor (0–100): el volumen.
+    pub barra: Option<u32>,
 }
 
 pub fn filas(d: &Datos) -> Vec<Fila> {
@@ -165,6 +169,7 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
         texto,
         valor,
         tecla,
+        barra: None,
     };
     let mut v = vec![
         fila(
@@ -323,6 +328,13 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             "Ctrl+Q",
         ),
     ];
+    // Extra: el volumen es una barra deslizante; silenciado queda solo el texto (un clic en la
+    // fila vuelve a activar el sonido y aparece la barra).
+    for f in &mut v {
+        if f.accion == Accion::Sonido && !d.silencio {
+            f.barra = Some(d.volumen.min(100));
+        }
+    }
     // Extra: solo lo que sirve con la GPU en uso (y así el menú cabe en 1080p): con una NVIDIA,
     // RTX Video y no la fluidez AMD (F6 sigue respondiendo y avisa); con otras, como antes (y
     // AMD FSR 4, con F7).
@@ -367,6 +379,7 @@ pub fn filas_clip() -> Vec<Fila> {
             texto: texto_duracion(s),
             valor: String::new(),
             tecla: "",
+            barra: None,
         })
         .collect()
 }
@@ -630,6 +643,95 @@ pub fn fila_en(ancho: f32, alto: f32, n: usize, x: f32, y: f32) -> Option<usize>
     match bajo_raton(ancho, alto, n, x, y) {
         BajoRaton::Fila(i) => Some(i),
         _ => None,
+    }
+}
+
+/// Extra: dónde empieza la barra del volumen dentro de su fila (tras el ícono y el nombre; el
+/// más largo, «Lautstärke», acaba antes).
+const BARRA_X: f32 = 220.0;
+/// Extra: lo que queda a la derecha de la barra: el valor («100 %») y la tecla («← →»).
+const BARRA_DERECHA: f32 = 178.0;
+
+/// Extra: la barra del volumen dentro de la fila `fila` (la misma para dibujar y para el ratón).
+pub fn barra(fila: Rect) -> Rect {
+    Rect {
+        x: fila.x + BARRA_X,
+        w: (fila.w - BARRA_X - BARRA_DERECHA).max(40.0),
+        ..fila
+    }
+}
+
+/// Extra: valor (0–100) de la barra `b` con el ratón en `x`; fuera de ella, el extremo más
+/// cercano (al arrastrar más allá).
+pub fn valor_en_barra(b: Rect, x: f32) -> u32 {
+    (((x - b.x) / b.w).clamp(0.0, 1.0) * 100.0).round() as u32
+}
+
+/// Extra: la barra bajo el ratón: su fila y el valor en ese punto (coordenadas de la ventana en
+/// píxeles reales). Se acierta un poco por fuera de lo dibujado, para que sea fácil.
+pub fn barra_en(ancho: f32, alto: f32, filas: &[Fila], x: f32, y: f32) -> Option<(usize, u32)> {
+    let e = escala(ancho, alto);
+    let d = disponer(ancho / e, alto / e, filas.len());
+    let (x, y) = (x / e, y / e);
+    filas
+        .iter()
+        .zip(&d.filas)
+        .enumerate()
+        .find_map(|(i, (f, r))| {
+            let b = barra(*r);
+            let zona = Rect {
+                x: b.x - 12.0,
+                w: b.w + 24.0,
+                ..b
+            };
+            (f.barra.is_some() && zona.contiene(x, y)).then(|| (i, valor_en_barra(b, x)))
+        })
+}
+
+/// Extra: valor de la barra de la fila `i` con el ratón en `x` (píxeles reales) mientras se
+/// arrastra, aunque se haya salido de la barra.
+pub fn arrastrar_barra(ancho: f32, alto: f32, n: usize, i: usize, x: f32) -> Option<u32> {
+    let e = escala(ancho, alto);
+    let d = disponer(ancho / e, alto / e, n);
+    d.filas.get(i).map(|r| valor_en_barra(barra(*r), x / e))
+}
+
+/// Extra: ancho mínimo de un aviso, y el que hace falta libre al lado del menú para ponerlo ahí.
+const AVISO_MIN: f32 = 360.0;
+
+/// Extra: sitio de un aviso con un texto de `ancho_texto` en una pantalla de `ancho`×`alto`
+/// (unidades de referencia): abajo, o en el medio si es `centrado`. Con el menú abierto (`panel`)
+/// va en el espacio libre a su derecha para no taparlo (antes tapaba «Salir» y la ayuda); si no
+/// queda sitio al lado, como siempre.
+pub fn sitio_aviso(
+    ancho: f32,
+    alto: f32,
+    panel: Option<Rect>,
+    ancho_texto: f32,
+    centrado: bool,
+) -> Rect {
+    let (izq, der) = match panel {
+        Some(p) if ancho - 24.0 - (p.x + p.w + 24.0) >= AVISO_MIN => {
+            (p.x + p.w + 24.0, ancho - 24.0)
+        }
+        _ => (ancho * 0.07, ancho * 0.93),
+    };
+    let franja = (der - izq).min(1200.0);
+    let w = if centrado {
+        franja
+    } else {
+        (ancho_texto + 48.0).clamp(AVISO_MIN.min(franja), franja)
+    };
+    let h = if centrado { 190.0 } else { 64.0 };
+    Rect {
+        x: izq + (der - izq - w) / 2.0,
+        y: if centrado {
+            (alto - h) / 2.0
+        } else {
+            alto - h - 40.0
+        },
+        w,
+        h,
     }
 }
 
@@ -929,5 +1031,86 @@ mod tests {
         // Una ventana pequeña no deja el panel fuera.
         let p = disponer(800.0 / escala(800.0, 450.0), 1000.0, n).panel;
         assert!(p.x >= 0.0);
+    }
+
+    /// Extra: el volumen es una barra (con su valor); silenciado, solo el texto.
+    #[test]
+    fn volumen_con_barra() {
+        let mut d = datos();
+        d.volumen = 60;
+        let barra_de = |d: &Datos| {
+            filas(d)
+                .into_iter()
+                .find(|f| f.accion == Accion::Sonido)
+                .unwrap()
+                .barra
+        };
+        assert_eq!(barra_de(&d), Some(60));
+        d.volumen = 250;
+        assert_eq!(barra_de(&d), Some(100));
+        d.silencio = true;
+        assert_eq!(barra_de(&d), None);
+        assert!(filas(&d).iter().filter(|f| f.barra.is_some()).count() == 0);
+        assert!(filas_clip().iter().all(|f| f.barra.is_none()));
+    }
+
+    /// Extra: la barra sigue al ratón y no pisa el nombre ni el valor.
+    #[test]
+    fn la_barra_sigue_al_raton() {
+        let f = filas(&datos());
+        let i = f.iter().position(|f| f.accion == Accion::Sonido).unwrap();
+        for (w, h) in [(1920.0, 1080.0), (3840.0, 2160.0), (1280.0, 720.0)] {
+            let e = escala(w, h);
+            let d = disponer(w / e, h / e, f.len());
+            let r = d.filas[i];
+            let b = barra(r);
+            // Después del ícono y el nombre (64 + ~120), antes del valor y la tecla.
+            assert!(b.x - r.x >= 200.0 && b.x + b.w <= r.x + r.w - 170.0, "{b:?}");
+            let medio = (b.y + b.h / 2.0) * e;
+            let en = |fr: f32| (b.x + b.w * fr) * e;
+            assert_eq!(barra_en(w, h, &f, en(0.25), medio), Some((i, 25)));
+            assert_eq!(barra_en(w, h, &f, en(1.0) + 6.0 * e, medio), Some((i, 100)));
+            // En el nombre de la fila no es la barra (un clic ahí silencia).
+            assert_eq!(barra_en(w, h, &f, (r.x + 80.0) * e, medio), None);
+            // Otra fila, tampoco.
+            let otra = d.filas[0];
+            assert_eq!(barra_en(w, h, &f, en(0.5), (otra.y + 10.0) * e), None);
+            // Arrastrando más allá de los extremos.
+            assert_eq!(arrastrar_barra(w, h, f.len(), i, 0.0), Some(0));
+            assert_eq!(arrastrar_barra(w, h, f.len(), i, w), Some(100));
+            assert_eq!(arrastrar_barra(w, h, f.len(), i, en(0.5)), Some(50));
+            assert_eq!(arrastrar_barra(w, h, f.len(), 99, en(0.5)), None);
+        }
+    }
+
+    /// Extra: con el menú abierto el aviso va a su derecha, sin taparlo; sin menú, centrado.
+    #[test]
+    fn el_aviso_no_tapa_el_menu() {
+        let toca = |a: Rect, b: Rect| {
+            a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+        };
+        let mut d = datos();
+        d.nvidia = false;
+        d.afmf = Some("Encendido".into());
+        let n = filas(&d).len();
+        let p = disponer(1920.0, 1080.0, n).panel;
+        for texto in [200.0, 700.0, 3000.0] {
+            let a = sitio_aviso(1920.0, 1080.0, Some(p), texto, false);
+            assert!(!toca(a, p), "{texto}: {a:?} tapa {p:?}");
+            assert!(a.x + a.w <= 1920.0 && a.y + a.h <= 1080.0);
+            let c = sitio_aviso(1920.0, 1080.0, Some(p), texto, true);
+            assert!(!toca(c, p), "centrado {texto}: {c:?}");
+        }
+        // Sin menú: centrado abajo y del ancho del texto.
+        let a = sitio_aviso(1920.0, 1080.0, None, 400.0, false);
+        assert!((a.x + a.w / 2.0 - 960.0).abs() < 0.01 && (a.w - 448.0).abs() < 0.01);
+        assert!((a.y - (1080.0 - 64.0 - 40.0)).abs() < 0.01);
+        // Muy largo: no más que la franja de siempre.
+        let a = sitio_aviso(1920.0, 1080.0, None, 5000.0, false);
+        assert!(a.w <= 1200.0);
+        // Una ventana estrecha (vertical) sin sitio al lado: como siempre.
+        let p = disponer(700.0, 1080.0, n).panel;
+        let a = sitio_aviso(700.0, 1080.0, Some(p), 300.0, false);
+        assert!((a.x + a.w / 2.0 - 350.0).abs() < 0.01);
     }
 }
