@@ -587,6 +587,8 @@ impl Visor {
             | Accion::Mando
             | Accion::Fluidez
             | Accion::Afmf
+            | Accion::FluidezMas
+            | Accion::FluidezMenos
             | Accion::RtxVsr
             | Accion::RtxHdr
             | Accion::Fsr

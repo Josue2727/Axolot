@@ -49,7 +49,7 @@ use super::interpolar::{Fluidez, Temporizador};
 use super::mando::Mando;
 use super::menu::{self, Accion, EstadoMando, Menu, TeclaMenu};
 use super::opciones;
-use super::pantalla::{Aviso, Pantalla};
+use super::pantalla::{Aviso, Gpu, Pantalla};
 use super::teclado::Teclado;
 use super::{Compartido, EstadoVideo, audio, bloquear, foto, video};
 use chiaki_i18n::t;
@@ -402,6 +402,108 @@ fn nivel_nitidez(actual: u8, accion: Accion) -> u8 {
         Accion::NitidezNivel(n) => n.min(ultimo),
         _ => (actual + 1) % (ultimo + 1),
     }
+}
+
+/// Extra: qué genera las imágenes intermedias de la fluidez.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ModoFluidez {
+    Apagada,
+    /// AMF FRC (F6, como siempre).
+    Frc,
+    /// AMD FSR Frame Generation 4 (IA, Radeon RX 9000; opción de Ajustes).
+    Ia,
+}
+
+fn modo_fluidez(frc: bool, ia: bool) -> ModoFluidez {
+    if ia {
+        ModoFluidez::Ia
+    } else if frc {
+        ModoFluidez::Frc
+    } else {
+        ModoFluidez::Apagada
+    }
+}
+
+/// Extra: el modo tras F6, Enter en su botón del menú (`FluidezMas`) o `FluidezMenos`: F6
+/// enciende FRC o apaga lo que haya; `FluidezMas` rota apagada → FRC → IA → apagada, y
+/// `FluidezMenos` va al revés sin dar la vuelta.
+fn siguiente_modo(actual: ModoFluidez, accion: Accion) -> ModoFluidez {
+    use ModoFluidez::{Apagada, Frc, Ia};
+    match (accion, actual) {
+        (Accion::FluidezMas, Apagada) => Frc,
+        (Accion::FluidezMas, Frc) => Ia,
+        // Extra: en el menú de mosaicos, Enter rota: tras la IA, apagada.
+        (Accion::FluidezMas, Ia) => Apagada,
+        (Accion::FluidezMenos, Ia) => Frc,
+        (Accion::FluidezMenos, _) => Apagada,
+        (_, Apagada) => Frc,
+        _ => Apagada,
+    }
+}
+
+/// Extra: guarda en Ajustes si la fluidez usa la IA (como el modo streamer: en otro hilo).
+fn guardar_fsr_fg(v: bool) {
+    std::thread::spawn(move || {
+        if let Ok(mut s) = chiaki_settings::Settings::open(None) {
+            s.set_plus_visor_fsr_fg(v);
+            if let Err(e) = s.save() {
+                tracing::warn!("capture: could not save the AI frame generation option: {e}");
+            }
+        }
+    });
+}
+
+/// Extra: pasa la fluidez a `modo` (lo que había se apaga: FRC y la IA nunca van juntas) y
+/// devuelve el aviso. `ia` es la opción de Ajustes (se guarda si cambia); `fluidez_no` e
+/// `ia_no`, por qué no hay FRC o IA (para la fila del menú).
+fn poner_fluidez(
+    modo: ModoFluidez,
+    fluidez: &mut Option<Fluidez>,
+    fluidez_no: &mut Option<String>,
+    ia_no: &mut Option<String>,
+    cfg: &mut Config,
+    ia: &mut bool,
+    gpu: &mut Gpu,
+) -> String {
+    let antes = *ia;
+    *fluidez = None;
+    gpu.fuente_rgb = None;
+    *ia_no = None;
+    cfg.fluidez = modo == ModoFluidez::Frc;
+    *ia = modo == ModoFluidez::Ia;
+    let aviso = match modo {
+        ModoFluidez::Apagada => t!("capture.fluidez.apagada_aviso").to_owned(),
+        ModoFluidez::Frc => match Fluidez::nueva(gpu) {
+            Ok(f) => {
+                *fluidez = Some(f);
+                *fluidez_no = None;
+                t!("capture.fluidez.encendida").to_owned()
+            }
+            Err(e) => {
+                cfg.fluidez = false;
+                *fluidez_no = Some(e.clone());
+                e
+            }
+        },
+        ModoFluidez::Ia => {
+            *fluidez_no = None;
+            match Fluidez::nueva_ia(gpu) {
+                Ok(f) => {
+                    *fluidez = Some(f);
+                    t!("capture.fluidez.ia_encendida").to_owned()
+                }
+                Err(e) => {
+                    *ia_no = Some(t!("capture.fluidez.no_disponible").to_owned());
+                    e
+                }
+            }
+        }
+    };
+    guardar_config(cfg);
+    if *ia != antes {
+        guardar_fsr_fg(*ia);
+    }
+    aviso
 }
 
 fn cargar_config() -> Config {
@@ -901,17 +1003,25 @@ fn carpeta_grabaciones(grabar: Option<&Grabacion>) -> std::path::PathBuf {
 }
 
 /// Valor de la fila «Fluidez AMD»: apagada, «30 → 60 fps», o por qué no está.
-fn texto_fluidez(activa: bool, f: Option<&Fluidez>, no: Option<&str>) -> String {
+fn texto_fluidez(
+    activa: bool,
+    f: Option<&Fluidez>,
+    no: Option<&str>,
+    ia: bool,
+    ia_no: Option<&str>,
+) -> String {
+    // Extra: con la IA, «IA · …» (bajando, preparando, el ritmo o por qué no).
+    if ia {
+        let valor = match (ia_no, f) {
+            (Some(n), _) => n.to_owned(),
+            (None, Some(f)) => f.progreso().unwrap_or_else(|| texto_ritmo(f)),
+            (None, None) => t!("capture.fluidez.activa").to_owned(),
+        };
+        return t!("capture.fluidez.ia_valor", valor = valor);
+    }
     match (activa, f, no) {
         (_, _, Some(_)) => t!("capture.fluidez.no_disponible").to_owned(),
-        (true, Some(f), None) if f.sin_margen => t!("stream.menu.no_headroom").to_owned(),
-        (true, Some(f), None) => match f.fps() {
-            Some(fps) => {
-                let de = fps.round() as u32;
-                t!("capture.fluidez.ritmo", de = de, a = de * 2)
-            }
-            None => t!("capture.fluidez.activa").to_owned(),
-        },
+        (true, Some(f), None) => texto_ritmo(f),
         _ => t!("capture.fluidez.apagada").to_owned(),
     }
 }
@@ -972,17 +1082,33 @@ impl Afmf {
     }
 }
 
+/// «60 → 120 fps», «Faltan Hz» o «Activa».
+fn texto_ritmo(f: &Fluidez) -> String {
+    if f.sin_margen {
+        return t!("stream.menu.no_headroom").to_owned();
+    }
+    match f.fps() {
+        Some(fps) => {
+            let de = fps.round() as u32;
+            t!("capture.fluidez.ritmo", de = de, a = de * 2)
+        }
+        None => t!("capture.fluidez.activa").to_owned(),
+    }
+}
+
 /// Extra: textos de las filas que dependen de la GPU (fluidez AMD, RTX Video).
 fn textos_gpu(
     cfg: &Config,
     fluidez: Option<&Fluidez>,
     fluidez_no: Option<&str>,
     afmf: &Afmf,
+    ia: bool,
+    ia_no: Option<&str>,
     pantalla: &Pantalla,
 ) -> TextosGpu {
     let r = pantalla.gpu.rtx.borrow();
     TextosGpu {
-        fluidez: texto_fluidez(cfg.fluidez, fluidez, fluidez_no),
+        fluidez: texto_fluidez(cfg.fluidez, fluidez, fluidez_no, ia, ia_no),
         afmf: afmf.texto(cfg.afmf),
         rtx_vsr: r.texto_vsr(),
         rtx_hdr: r.texto_hdr(pantalla.monitor_hdr()),
@@ -1204,7 +1330,20 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     let mut proxima_bateria = Instant::now() + Duration::from_secs(10);
     // Fluidez AMD (F6): se carga AMF si estaba encendida; FRC se crea con el primer fotograma.
     let mut fluidez_no: Option<String> = None;
-    let mut fluidez = if cfg.fluidez {
+    // Extra: la fluidez con IA (opción de Ajustes, o ← → en su fila) va en vez de FRC.
+    let mut ia_no: Option<String> = None;
+    if opciones.fsr_fg && cfg.fluidez {
+        cfg.fluidez = false;
+        guardar_config(&cfg);
+    }
+    let mut fluidez = if opciones.fsr_fg {
+        Fluidez::nueva_ia(&pantalla.gpu)
+            .map_err(|e| {
+                tracing::info!("capture: AI frame generation unavailable: {e}");
+                ia_no = Some(t!("capture.fluidez.no_disponible").to_owned());
+            })
+            .ok()
+    } else if cfg.fluidez {
         Fluidez::nueva(&pantalla.gpu)
             .map_err(|e| fluidez_no = Some(e))
             .ok()
@@ -1404,11 +1543,36 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             && nuevas != opciones
         {
             tracing::info!("capture: new options from Settings: {nuevas:?}");
+            let ia_antes = opciones.fsr_fg;
             opciones = nuevas;
             aplicar_opciones(hwnd, &mut pantalla, &opciones);
             c.diez_bits
                 .store(opciones.hdr.diez_bits(), Ordering::Relaxed);
             control = control_al_dia(control.take(), &opciones, grabar, &control_tx);
+            // Extra: la fluidez con IA se encendió o apagó en Ajustes.
+            if opciones.fsr_fg != ia_antes {
+                let modo = if opciones.fsr_fg {
+                    ModoFluidez::Ia
+                } else {
+                    ModoFluidez::Apagada
+                };
+                let texto = poner_fluidez(
+                    modo,
+                    &mut fluidez,
+                    &mut fluidez_no,
+                    &mut ia_no,
+                    &mut cfg,
+                    &mut opciones.fsr_fg,
+                    &mut pantalla.gpu,
+                );
+                temporal = Some((
+                    Aviso {
+                        texto,
+                        centrado: false,
+                    },
+                    ahora + Duration::from_secs(5),
+                ));
+            }
         }
         let mut repintar = false;
         if ahora >= proxima_bateria {
@@ -1448,6 +1612,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     fluidez.as_ref(),
                     fluidez_no.as_deref(),
                     &afmf_visor,
+                    opciones.fsr_fg,
+                    ia_no.as_deref(),
                     &pantalla,
                 ),
             ),
@@ -1571,7 +1737,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                         Some(Boton::Izquierdo) if menu_rapido.abierto => match bajo {
                             menu::BajoRaton::Fila(i) => {
                                 menu_rapido.sel = i;
-                                acciones.push((filas[i].accion, true));
+                                acciones.push((menu::al_elegir(filas[i].accion), true));
                             }
                             // Extra: un botón de la nitidez: ese nivel.
                             menu::BajoRaton::Nivel(i, k) => {
@@ -1734,27 +1900,23 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     guardar_config(&cfg);
                     toast = Some(t!("capture.nitidez.aviso", nivel = chiaki_i18n::t(nombre)));
                 }
-                Accion::Fluidez => {
-                    cfg.fluidez = !cfg.fluidez;
-                    if cfg.fluidez {
-                        match Fluidez::nueva(&pantalla.gpu) {
-                            Ok(f) => {
-                                fluidez = Some(f);
-                                fluidez_no = None;
-                                toast = Some(t!("capture.fluidez.encendida").to_owned());
-                            }
-                            Err(e) => {
-                                cfg.fluidez = false;
-                                fluidez_no = Some(e.clone());
-                                toast = Some(e);
-                            }
-                        }
-                    } else {
-                        fluidez = None;
-                        pantalla.gpu.fuente_rgb = None;
-                        toast = Some(t!("capture.fluidez.apagada_aviso").to_owned());
+                // F6 enciende FRC o apaga lo que haya; Enter en su botón rota FRC → IA → nada.
+                Accion::Fluidez | Accion::FluidezMas | Accion::FluidezMenos => {
+                    let antes = modo_fluidez(cfg.fluidez, opciones.fsr_fg);
+                    let modo = siguiente_modo(antes, accion);
+                    // → otra vez sobre la IA que falló (sin conexión, por ejemplo): reintenta.
+                    let reintentar = modo == ModoFluidez::Ia && ia_no.is_some();
+                    if modo != antes || reintentar {
+                        toast = Some(poner_fluidez(
+                            modo,
+                            &mut fluidez,
+                            &mut fluidez_no,
+                            &mut ia_no,
+                            &mut cfg,
+                            &mut opciones.fsr_fg,
+                            &mut pantalla.gpu,
+                        ));
                     }
-                    guardar_config(&cfg);
                 }
                 // Extra: AFMF del driver (solo la fila del menú, con una AMD).
                 Accion::Afmf => {
@@ -2095,9 +2257,14 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 repintar = true;
             }
             if let Some(e) = fl.fallo.take() {
+                // Extra: si fue la IA, la fila dice por qué en corto; la opción queda (al volver
+                // a abrir el visor se intenta otra vez).
+                match fl.fallo_corto.take() {
+                    Some(corto) => ia_no = Some(corto),
+                    None => fluidez_no = Some(e.clone()),
+                }
                 fluidez = None;
                 pantalla.gpu.fuente_rgb = None;
-                fluidez_no = Some(e.clone());
                 temporal = Some((
                     Aviso {
                         texto: e,
@@ -2333,6 +2500,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                                         fluidez.as_ref(),
                                         fluidez_no.as_deref(),
                                         &afmf_visor,
+                                        opciones.fsr_fg,
+                                        ia_no.as_deref(),
                                         &pantalla,
                                     ),
                                 ),
@@ -2562,6 +2731,26 @@ mod tests {
         assert_eq!(tecla_de_menu(VK_RIGHT), Some(TeclaMenu::Derecha));
     }
     use crate::formato::{Modo, Sub};
+
+    #[test]
+    fn modos_de_fluidez() {
+        use ModoFluidez::{Apagada, Frc, Ia};
+        // F6 (o Enter): enciende FRC, o apaga FRC o la IA.
+        assert_eq!(siguiente_modo(Apagada, Accion::Fluidez), Frc);
+        assert_eq!(siguiente_modo(Frc, Accion::Fluidez), Apagada);
+        assert_eq!(siguiente_modo(Ia, Accion::Fluidez), Apagada);
+        // ← →: apagada ↔ FRC ↔ IA, sin dar la vuelta.
+        assert_eq!(siguiente_modo(Apagada, Accion::FluidezMas), Frc);
+        assert_eq!(siguiente_modo(Frc, Accion::FluidezMas), Ia);
+        assert_eq!(siguiente_modo(Ia, Accion::FluidezMas), Apagada);
+        assert_eq!(siguiente_modo(Ia, Accion::FluidezMenos), Frc);
+        assert_eq!(siguiente_modo(Frc, Accion::FluidezMenos), Apagada);
+        assert_eq!(siguiente_modo(Apagada, Accion::FluidezMenos), Apagada);
+        // La IA manda si las dos quedaron encendidas (Ajustes con el visor cerrado).
+        assert_eq!(modo_fluidez(true, true), Ia);
+        assert_eq!(modo_fluidez(true, false), Frc);
+        assert_eq!(modo_fluidez(false, false), Apagada);
+    }
 
     #[test]
     fn niveles_de_nitidez() {

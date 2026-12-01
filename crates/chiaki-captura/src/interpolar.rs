@@ -12,6 +12,9 @@
 //!
 //! Las intermedias solo se muestran si caben en el monitor ([`chiaki_amf::ritmo::cabe`]: a
 //! 60 fps hacen falta ~108 Hz). Si no, se ve el video normal y el menú dice «Faltan Hz».
+//!
+//! Extra: con el motor de IA ([`Fluidez::nueva_ia`], `crate::fluidez_ia`) la intermedia la
+//! genera AMD FSR Frame Generation 4 en vez de FRC; todo lo demás es igual.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -31,6 +34,7 @@ use windows::core::{Interface, PCWSTR};
 
 use crate::Fotograma;
 use crate::fluidez::{Paso, Ritmo, muestra, repetido};
+use crate::fluidez_ia::{MotorIa, Salida};
 use crate::pantalla::Gpu;
 
 /// Temporizador de espera de alta resolución (~0,5 ms), para mostrar el fotograma real a su
@@ -67,9 +71,25 @@ impl Drop for Temporizador {
     }
 }
 
+/// Quién genera las intermedias.
+enum Motor {
+    /// AMF FRC (del driver AMD).
+    Frc {
+        amf: chiaki_amf::Amf,
+        frc: Option<(chiaki_amf::Frc, (u32, u32))>,
+    },
+    /// Extra: AMD FSR Frame Generation 4 (IA, Radeon RX 9000).
+    Ia(Box<MotorIa>),
+}
+
+/// Una intermedia recién hecha, antes de decidir si se muestra.
+enum Hecha {
+    Frc(chiaki_amf::Textura),
+    Ia(ID3D11ShaderResourceView),
+}
+
 pub struct Fluidez {
-    amf: chiaki_amf::Amf,
-    frc: Option<(chiaki_amf::Frc, (u32, u32))>,
+    motor: Motor,
     ritmo: Ritmo,
     /// Extra: «caben las intermedias» firme (sin prender y apagar por una ráfaga).
     caben: chiaki_amf::ritmo::Histeresis,
@@ -81,6 +101,8 @@ pub struct Fluidez {
     pub intermedias: u64,
     /// Lo que salió mal al crear o usar FRC (se apaga sola y se avisa una vez).
     pub fallo: Option<String>,
+    /// Extra: el mismo fallo en corto, para la fila del menú (solo con la IA).
+    pub fallo_corto: Option<String>,
     /// El error técnico del fallo (para el log y las pruebas).
     pub detalle: Option<String>,
     /// La primera vez el driver tarda ~8 s en compilar los shaders de FRC: se hace en otro
@@ -172,8 +194,7 @@ impl Fluidez {
             .to_owned()
         })?;
         Ok(Fluidez {
-            amf,
-            frc: None,
+            motor: Motor::Frc { amf, frc: None },
             ritmo: Ritmo::default(),
             caben: Default::default(),
             previa: Vec::new(),
@@ -181,6 +202,7 @@ impl Fluidez {
             pendiente: None,
             intermedias: 0,
             fallo: None,
+            fallo_corto: None,
             detalle: None,
             preparado: {
                 let listo = Arc::new(AtomicBool::new(false));
@@ -191,6 +213,59 @@ impl Fluidez {
             visto: None,
             sin_margen: false,
         })
+    }
+
+    /// Extra: la fluidez con IA (AMD FSR Frame Generation 4). Falla al momento solo si la GPU
+    /// no es AMD; lo demás (bajar las DLL de AMD, que no sea una RX 9000) se ve al prepararse en
+    /// otro hilo y llega como [`Fluidez::fallo`].
+    pub fn nueva_ia(gpu: &Gpu) -> Result<Fluidez, String> {
+        // SAFETY: el dispositivo vive lo que el visor y se usa desde este hilo.
+        if let Err(e) = unsafe { chiaki_amf::Amf::cargar(gpu.dispositivo().as_raw()) } {
+            tracing::info!("capture: AMD frame generation unavailable: {e}");
+            if let chiaki_amf::Error::NoEsAmd { .. } = e {
+                return Err(t_no_amd());
+            }
+        }
+        Ok(Fluidez {
+            motor: Motor::Ia(Box::new(MotorIa::nuevo(
+                gpu.tam_video().unwrap_or((1920, 1080)),
+            ))),
+            ritmo: Ritmo::default(),
+            caben: Default::default(),
+            previa: Vec::new(),
+            actual: Vec::new(),
+            pendiente: None,
+            intermedias: 0,
+            fallo: None,
+            fallo_corto: None,
+            detalle: None,
+            preparado: Arc::new(AtomicBool::new(true)),
+            hz: None,
+            visto: None,
+            sin_margen: false,
+        })
+    }
+
+    /// Extra: ¿genera las intermedias con IA (FSR FG) en vez de FRC?
+    pub fn es_ia(&self) -> bool {
+        matches!(self.motor, Motor::Ia(_))
+    }
+
+    /// Extra: ¿ya puede generar intermedias? (FRC: shaders del driver listos; IA: DLL de AMD
+    /// bajadas y FSR FG preparado, o el fallo ya se sabe).
+    pub fn listo(&self) -> bool {
+        match &self.motor {
+            Motor::Frc { .. } => self.preparado.load(Ordering::Acquire),
+            Motor::Ia(m) => m.preparado(),
+        }
+    }
+
+    /// Extra: lo que está haciendo mientras se prepara la IA («Bajando de AMD… 40 %»).
+    pub fn progreso(&self) -> Option<String> {
+        match &self.motor {
+            Motor::Ia(m) => m.progreso(),
+            Motor::Frc { .. } => None,
+        }
     }
 
     /// Mira los Hz del monitor donde está la ventana del visor (cada [`REPASO_HZ`] o al
@@ -232,84 +307,112 @@ impl Fluidez {
         if self.fallo.is_some() {
             return true;
         }
-        let tam = (f.ancho, f.alto);
-        if self.frc.as_ref().is_none_or(|(_, t)| *t != tam) {
-            if !self.preparado.load(Ordering::Acquire) {
-                // Todavía compilando los shaders: el video sigue sin intermedias.
-                return true;
-            }
-            // La primera vez en cada versión del exe el driver compila los shaders (~7 s).
-            let t0 = Instant::now();
-            match chiaki_amf::Frc::nuevo(&self.amf, chiaki_amf::Formato::Bgra, tam) {
-                Ok(frc) => {
-                    tracing::info!(
-                        "capture: AMD frame interpolation ready for {}×{} in {:.0?}",
-                        tam.0,
-                        tam.1,
-                        t0.elapsed()
-                    );
-                    self.frc = Some((frc, tam));
-                }
-                Err(e) => {
-                    tracing::warn!("capture: FRC did not start: {e}");
-                    self.detalle = Some(format!("Frc::nuevo: {e}"));
-                    self.fallo = Some(chiaki_i18n::t!("capture.fluidez.fallo").to_owned());
-                    return true;
-                }
-            }
-        }
-        let Some((frc, _)) = self.frc.as_mut() else {
-            return true;
-        };
-        if paso == Paso::Reinicio {
-            frc.reiniciar();
-        }
-        // SAFETY: textura BGRA del mismo dispositivo, del tamaño de FRC, ya sin enlazar como
-        // destino (ver `Gpu::a_rgb`); mismo hilo.
-        let enviado = unsafe { frc.enviar(tex.as_raw()) };
-        // Se recoge siempre la salida (si no, la cola de AMF se llena).
-        let salida = enviado.and_then(|()| frc.intermedio());
-        match (salida, paso) {
-            (Err(e), _) => {
-                tracing::warn!("capture: FRC failed: {e}");
-                self.detalle = Some(format!("Frc: {e}"));
-                self.fallo = Some(chiaki_i18n::t!("capture.fluidez.fallo").to_owned());
-            }
-            (Ok(Some(t)), Paso::Interpolar { mitad }) => {
-                // FRC sigue recibiendo todo (así vuelve al instante si cambia de monitor), pero
-                // sin Hz de sobra se muestra solo el real.
-                let cabe = self
-                    .caben
-                    .decidir(chiaki_amf::ritmo::cabe(self.hz, self.ritmo.fps()), Instant::now());
-                if cabe == self.sin_margen {
-                    tracing::info!(
-                        "capture: AMD frame interpolation {} ({:?} Hz, {:.0?} fps)",
-                        if cabe {
-                            "shown"
-                        } else {
-                            "paused: monitor Hz too low"
-                        },
-                        self.hz,
-                        self.ritmo.fps()
-                    );
-                }
-                self.sin_margen = !cabe;
-                // Sin lugar, queda solo el real (ya está en `gpu.fuente_rgb`).
-                if cabe {
-                    // SAFETY: textura viva mientras `t`; se copia a una propia antes de soltarla.
-                    match unsafe { gpu.copiar_raw(t.as_raw()) } {
-                        Some(v) => {
-                            gpu.fuente_rgb = Some(v);
-                            self.intermedias += 1;
-                            self.pendiente = Some((Instant::now() + mitad, real));
+        let hecha = match &mut self.motor {
+            Motor::Frc { amf, frc } => {
+                let tam = (f.ancho, f.alto);
+                if frc.as_ref().is_none_or(|(_, t)| *t != tam) {
+                    if !self.preparado.load(Ordering::Acquire) {
+                        // Todavía compilando los shaders: el video sigue sin intermedias.
+                        return true;
+                    }
+                    // La primera vez en cada versión del exe el driver compila los shaders (~7 s).
+                    let t0 = Instant::now();
+                    match chiaki_amf::Frc::nuevo(amf, chiaki_amf::Formato::Bgra, tam) {
+                        Ok(nuevo) => {
+                            tracing::info!(
+                                "capture: AMD frame interpolation ready for {}×{} in {:.0?}",
+                                tam.0,
+                                tam.1,
+                                t0.elapsed()
+                            );
+                            *frc = Some((nuevo, tam));
                         }
-                        None => tracing::debug!(
-                            "capture: FRC output does not match the video size or format"
-                        ),
+                        Err(e) => {
+                            tracing::warn!("capture: FRC did not start: {e}");
+                            self.detalle = Some(format!("Frc::nuevo: {e}"));
+                            self.fallo = Some(chiaki_i18n::t!("capture.fluidez.fallo").to_owned());
+                            return true;
+                        }
+                    }
+                }
+                let Some((frc, _)) = frc.as_mut() else {
+                    return true;
+                };
+                if paso == Paso::Reinicio {
+                    frc.reiniciar();
+                }
+                // SAFETY: textura BGRA del mismo dispositivo, del tamaño de FRC, ya sin enlazar
+                // como destino (ver `Gpu::a_rgb`); mismo hilo.
+                let enviado = unsafe { frc.enviar(tex.as_raw()) };
+                // Se recoge siempre la salida (si no, la cola de AMF se llena).
+                match enviado.and_then(|()| frc.intermedio()) {
+                    Ok(t) => t.map(Hecha::Frc),
+                    Err(e) => {
+                        tracing::warn!("capture: FRC failed: {e}");
+                        self.detalle = Some(format!("Frc: {e}"));
+                        self.fallo = Some(chiaki_i18n::t!("capture.fluidez.fallo").to_owned());
+                        None
                     }
                 }
             }
-            _ => {}
+            Motor::Ia(m) => {
+                let delta_ms = match paso {
+                    Paso::Interpolar { mitad } => mitad.as_secs_f32() * 2000.0,
+                    Paso::Reinicio => 1000.0 / 60.0,
+                };
+                match m.procesar(gpu, &tex, f, paso == Paso::Reinicio, delta_ms) {
+                    Salida::Intermedia(v) => Some(Hecha::Ia(v)),
+                    Salida::Nada => None,
+                    Salida::Fallo(motivo, detalle) => {
+                        tracing::warn!("capture: AMD frame generation failed: {detalle}");
+                        self.detalle = Some(detalle);
+                        self.fallo = Some(motivo.largo());
+                        self.fallo_corto = Some(motivo.corto());
+                        None
+                    }
+                }
+            }
+        };
+        if let (Some(t), Paso::Interpolar { mitad }) = (hecha, paso) {
+            // FRC sigue recibiendo todo (así vuelve al instante si cambia de monitor), pero
+            // sin Hz de sobra se muestra solo el real.
+            let cabe = self
+                .caben
+                .decidir(chiaki_amf::ritmo::cabe(self.hz, self.ritmo.fps()), Instant::now());
+            if cabe == self.sin_margen {
+                tracing::info!(
+                    "capture: AMD frame interpolation {} ({:?} Hz, {:.0?} fps)",
+                    if cabe {
+                        "shown"
+                    } else {
+                        "paused: monitor Hz too low"
+                    },
+                    self.hz,
+                    self.ritmo.fps()
+                );
+            }
+            self.sin_margen = !cabe;
+            // Sin lugar, queda solo el real (ya está en `gpu.fuente_rgb`).
+            if cabe {
+                let vista = match t {
+                    // SAFETY: textura viva mientras `t`; se copia a una propia antes de
+                    // soltarla.
+                    Hecha::Frc(t) => unsafe { gpu.copiar_raw(t.as_raw()) },
+                    // La de FSR FG es suya y queda hasta el próximo fotograma distinto: se
+                    // dibuja tal cual (el orden en la GPU lo da la fence del puente).
+                    Hecha::Ia(v) => Some(v),
+                };
+                match vista {
+                    Some(v) => {
+                        gpu.fuente_rgb = Some(v);
+                        self.intermedias += 1;
+                        self.pendiente = Some((Instant::now() + mitad, real));
+                    }
+                    None => tracing::debug!(
+                        "capture: FRC output does not match the video size or format"
+                    ),
+                }
+            }
         }
         // AMF deja su estado (shaders y enlaces de cómputo) en el contexto inmediato; cada
         // pasada del visor pone el suyo desde cero.
@@ -345,13 +448,25 @@ impl Fluidez {
         self.ritmo.reiniciar();
         self.previa.clear();
         self.pendiente = None;
+        if let Motor::Ia(m) = &mut self.motor {
+            m.reiniciar();
+        }
     }
+}
+
+/// «Solo AMD» (como la fluidez con FRC).
+fn t_no_amd() -> String {
+    chiaki_i18n::t!("capture.fluidez.no_amd").to_owned()
 }
 
 impl Drop for Fluidez {
     fn drop(&mut self) {
         tracing::info!(
-            "capture: AMD frame interpolation off after {} intermediate frames",
+            "capture: AMD frame interpolation ({}) off after {} intermediate frames",
+            match &self.motor {
+                Motor::Frc { .. } => "FRC".to_owned(),
+                Motor::Ia(m) => format!("FSR FG {}", m.version().unwrap_or("?")),
+            },
             self.intermedias
         );
     }
@@ -592,6 +707,95 @@ mod tests {
         assert!(malas.is_empty(), "{malas:#?}");
     }
 
+    /// Extra: lo mismo con la IA (AMD FSR Frame Generation 4, Radeon RX 9000) a 60 fps: la
+    /// intermedia queda entre el anterior y el nuevo, nada sale negro, tras un corte no hay
+    /// intermedia y el real llega a su hora. Usa las DLL de AMD de `AXOLOT_FSR_FG_DIR` (si no
+    /// están, las baja a la carpeta de datos de Axolot).
+    /// `cargo test -p chiaki-captura ia_en_la_gpu -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn ia_en_la_gpu() {
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        let mut fl = match Fluidez::nueva_ia(&gpu) {
+            Ok(f) => f,
+            Err(e) => {
+                eprintln!("sin AMD en el adaptador por defecto: {e}");
+                return;
+            }
+        };
+        assert!(fl.es_ia());
+        let mat = yuv_a_rgb(Matriz::Bt709, Rango::Limitado);
+        let espera = Instant::now();
+        while !fl.listo() {
+            assert!(
+                espera.elapsed() < Duration::from_secs(300),
+                "no se preparó: {:?}",
+                fl.progreso()
+            );
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        eprintln!("preparada en {:?}", espera.elapsed());
+        let t0 = Instant::now();
+        let (mut ms, mut x) = (0u64, 100usize);
+        let mut x_prev: Option<usize> = None;
+        let (mut malas, mut centros, mut tiempos) = (Vec::new(), Vec::new(), Vec::new());
+        for i in 0..40u64 {
+            // Sin señal medio segundo a la mitad: la primera de después no se interpola.
+            let corte = i == 20;
+            if corte {
+                ms += 500;
+            }
+            x += 24;
+            let f = barra(x, i + 1, t0 + Duration::from_millis(ms));
+            ms += 16;
+            gpu.subir(&f).unwrap();
+            let t = Instant::now();
+            assert!(fl.llega(&mut gpu, &f, mat), "fotograma {i} distinto");
+            tiempos.push(t.elapsed());
+            if let Some(e) = &fl.fallo {
+                if fl.fallo_corto.as_deref()
+                    == Some(chiaki_i18n::t!("capture.fluidez.ia_corto_rx9000"))
+                {
+                    eprintln!("sin Radeon RX 9000: {e}");
+                    return;
+                }
+                panic!("{e}: {:?}", fl.detalle);
+            }
+            let intermedia = fl.proximo().is_some();
+            if i == 0 || corte {
+                assert!(!intermedia, "sin intermedia en {i}");
+            }
+            if let (true, Some(xp)) = (intermedia, x_prev) {
+                let (luma, centro) = medir(&gpu, gpu.fuente_rgb.as_ref().unwrap());
+                let (a, b) = (xp as f32 + 60.0, x as f32 + 60.0);
+                centros.push(centro.map(|c| c - a));
+                if luma < 30.0 || !centro.is_some_and(|c| (a - 4.0..=b + 4.0).contains(&c)) {
+                    malas.push(format!("{i}: luma {luma:.0}, barra {centro:?}, entre {a} y {b}"));
+                }
+                let p = fl.proximo().unwrap();
+                assert!(fl.toca(&mut gpu, p));
+            }
+            let (luma, centro) = medir(&gpu, gpu.fuente_rgb.as_ref().unwrap());
+            let esperado = x as f32 + 60.0;
+            if luma < 30.0 || centro.is_none_or(|c| (c - esperado).abs() > 2.0) {
+                malas.push(format!(
+                    "{i} (real): luma {luma:.0}, barra {centro:?}, esperado {esperado}"
+                ));
+            }
+            x_prev = Some(x);
+        }
+        tiempos.sort();
+        eprintln!(
+            "intermedias {}; llega (CPU): mediana {:?}, peor {:?}; barra de la intermedia (0 = \
+             anterior, 24 = nuevo): {centros:?}",
+            fl.intermedias,
+            tiempos[tiempos.len() / 2],
+            tiempos[tiempos.len() - 1],
+        );
+        assert!(fl.intermedias >= 30, "intermedias: {}", fl.intermedias);
+        assert!(malas.is_empty(), "{malas:#?}");
+    }
+
     /// Con 60 fps distintos en un monitor de 60 Hz no caben las intermedias: solo los reales
     /// (nunca negros) y `sin_margen`. A 165 Hz vuelven solas.
     /// `cargo test -p chiaki-captura sin_hz -- --ignored --nocapture`.
@@ -614,7 +818,8 @@ mod tests {
         }
         let t0 = Instant::now();
         let enviar = |fl: &mut Fluidez, gpu: &mut Gpu, i: u64| {
-            let x = 100 + 24 * i as usize;
+            // La barra vuelve al principio antes de salirse de la imagen.
+            let x = 100 + 24 * (i % 70) as usize;
             let f = barra(x, i, t0 + Duration::from_millis(16 * i));
             gpu.subir(&f).unwrap();
             assert!(fl.llega(gpu, &f, mat));
@@ -635,9 +840,11 @@ mod tests {
         }
         assert!(fl.sin_margen);
         assert_eq!(fl.intermedias, 0);
+        // Con la histéresis (`Histeresis`, 1 s de reloj) vuelven tras un segundo seguido.
         fl.hz = Some(165);
-        for i in 20..30 {
+        for i in 20..100 {
             enviar(&mut fl, &mut gpu, i);
+            std::thread::sleep(Duration::from_millis(16));
         }
         assert!(!fl.sin_margen);
         assert!(fl.intermedias >= 8, "intermedias: {}", fl.intermedias);

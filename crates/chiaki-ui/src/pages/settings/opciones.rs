@@ -3,7 +3,8 @@
 //! - Inicio: al abrir Axolot, despertar la consola, última sesión y acceso a Clips.
 //! - Imagen: brillo, contraste, gamma, saturación, temperatura, LUT .cube y FXAA (Remote Play y
 //!   visor de capturadora).
-//! - Visor de capturadora: siempre encima, escalado entero y formato de F12.
+//! - Visor de capturadora: siempre encima, escalado entero, HDR y fluidez con IA (Windows) y
+//!   formato de F12.
 //! - Controles: batería y vibración de los mandos que no son DualSense.
 //! - Grabación: sonido, carpeta, nombre y antigüedad de los clips.
 
@@ -43,6 +44,7 @@ struct Valores {
     vsync: bool,
     #[cfg_attr(not(windows), allow(dead_code))]
     captura_hdr: String,
+    fsr_fg: bool,
     formato: String,
     bateria: bool,
     vibracion: bool,
@@ -78,6 +80,7 @@ fn valores(shell: &AppShell) -> Valores {
         entero: s.plus_visor_entero(),
         vsync: s.plus_visor_vsync(),
         captura_hdr: s.plus_captura_hdr(),
+        fsr_fg: s.plus_visor_fsr_fg(),
         formato: s.plus_captura_formato(),
         bateria: s.plus_bateria(),
         vibracion: s.plus_vibracion_otros(),
@@ -375,6 +378,18 @@ pub(super) fn visor(shell: &AppShell) -> Section {
                 .collect(),
             Pedido::de_clave(&v.captura_hdr).clave(),
             |valor, s| s.set_plus_captura_hdr(valor.to_owned()),
+        ));
+    }
+    // Fluidez con IA: AMD FSR Frame Generation 4 (solo el visor de Windows la tiene).
+    if cfg!(windows) {
+        sec.push(toggle_row_with(
+            "plus-visor-fsr-fg",
+            t!("settings.extras.viewer_fsr_fg"),
+            Some(t!("settings.extras.viewer_fsr_fg_desc")),
+            "visor capturadora capture viewer fluidez smooth interpolacion interpolación interpolation generacion generación frame generation fsr fg amd ia ai radeon rx 9000 120 fps",
+            true,
+            v.fsr_fg,
+            |on, s| s.set_plus_visor_fsr_fg(on),
         ));
     }
     sec.push(select_row(
