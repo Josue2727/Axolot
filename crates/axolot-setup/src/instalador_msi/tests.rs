@@ -49,6 +49,44 @@ fn texto(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_owned()
 }
 
+/// Las filas de una consulta, leídas con `msi.dll` (lo mismo que lee Windows al instalar), cada
+/// campo como texto.
+fn filas_con_windows(ruta: &Path, sql: &str) -> Vec<Vec<String>> {
+    use windows::Win32::System::ApplicationInstallationAndServicing::{
+        MSIHANDLE, MsiCloseHandle, MsiDatabaseOpenViewW, MsiOpenDatabaseW, MsiRecordGetFieldCount, MsiRecordGetStringW,
+        MsiViewExecute, MsiViewFetch,
+    };
+    use windows::core::{HSTRING, PCWSTR, PWSTR};
+    let mut filas = Vec::new();
+    // SAFETY: cada handle se cierra antes de salir; los búferes viven durante cada llamada.
+    unsafe {
+        let mut db = MSIHANDLE::default();
+        // MSIDBOPEN_READONLY = 0.
+        assert_eq!(MsiOpenDatabaseW(&HSTRING::from(ruta.as_os_str()), PCWSTR::null(), &mut db), 0);
+        let mut vista = MSIHANDLE::default();
+        assert_eq!(MsiDatabaseOpenViewW(db, &HSTRING::from(sql), &mut vista), 0, "{sql}");
+        assert_eq!(MsiViewExecute(vista, MSIHANDLE::default()), 0, "{sql}");
+        let mut fila = MSIHANDLE::default();
+        while MsiViewFetch(vista, &mut fila) == 0 {
+            let mut campos = Vec::new();
+            for n in 1..=MsiRecordGetFieldCount(fila) {
+                let mut largo = 0u32;
+                assert_eq!(MsiRecordGetStringW(fila, n, None, Some(&mut largo)), 0);
+                let mut buf = vec![0u16; largo as usize + 1];
+                largo += 1;
+                assert_eq!(MsiRecordGetStringW(fila, n, Some(PWSTR(buf.as_mut_ptr())), Some(&mut largo)), 0);
+                buf.truncate(largo as usize);
+                campos.push(String::from_utf16(&buf).unwrap());
+            }
+            filas.push(campos);
+            MsiCloseHandle(fila);
+        }
+        MsiCloseHandle(vista);
+        MsiCloseHandle(db);
+    }
+    filas
+}
+
 /// Todas las filas de una tabla.
 fn filas(p: &mut Package<File>, tabla: &str) -> Vec<Vec<Value>> {
     let cols = p.get_table(tabla).unwrap_or_else(|| panic!("no table {tabla}")).columns().len();
@@ -108,54 +146,164 @@ fn carpetas_en_orden() {
 }
 
 #[test]
-fn escapes_y_condiciones() {
-    assert_eq!(escapar("a [b] {c}"), "a [\\[]b[\\]] [\\{]c[\\}]");
-    assert_eq!(escapar("sin nada"), "sin nada");
-    for (_, primario) in IDIOMAS {
-        let c = condiciones_idioma(*primario);
-        assert!(!c.is_empty());
-        let todas = c.join(" OR ");
-        for trozo in &c {
-            assert!(trozo.len() <= 255, "{trozo}");
-        }
-        // España (sub 3) y Latinoamérica (sub 22) en español; Brasil (sub 1) en portugués.
-        if *primario == 0x0A {
-            assert!(todas.contains("UserLanguageID=3082") && todas.contains("UserLanguageID=22538"));
-        }
-        if *primario == 0x16 {
-            assert!(todas.contains("UserLanguageID=1046"));
-        }
+fn textos_localizados_y_condiciones() {
+    assert_eq!(localizar("{\\AxTitulo}[T_LEMA]"), "{\\AxTitulo}[[T_LEMA]]");
+    assert_eq!(localizar("&[T_SI] y [T_NO]."), "&[[T_SI]] y [[T_NO]].");
+    assert_eq!(localizar("[INSTALLDIR]Axolot\\"), "[INSTALLDIR]Axolot\\");
+    assert_eq!(localizar("[T_roto"), "[T_roto");
+    assert_eq!(sufijo("es-419"), "es419");
+    assert_eq!(sufijo("pt-BR"), "ptBR");
+    let todos: Vec<u16> = (1..=60).collect();
+    let c = condiciones_idioma(&todos);
+    assert!(c.len() > 1);
+    for trozo in &c {
+        assert!(trozo.len() <= 255, "{trozo}");
+    }
+    let juntas = c.join(" OR ");
+    for n in todos {
+        assert!(juntas.contains(&format!("UserLanguageID={n} ")) || juntas.ends_with(&format!("UserLanguageID={n}")));
     }
 }
 
 #[test]
-fn textos_completos_y_que_caben() {
+fn idiomas_de_windows_como_automatico() {
+    let m = idiomas_windows();
+    // El inglés es el de base; el javanés no tiene LANGID.
+    assert!(!m.contains_key("en") && !m.contains_key("jv"));
+    let apps: BTreeSet<&str> = chiaki_i18n::idiomas().iter().map(|i| i.id).filter(|c| *c != "en" && *c != "jv").collect();
+    assert_eq!(m.keys().copied().collect::<BTreeSet<_>>(), apps, "todos los de la app que Windows puede pedir");
+    let de = |langid: u16| m.iter().find(|(_, v)| v.contains(&langid)).map(|(c, _)| *c);
+    for (langid, codigo) in [
+        (3082, Some("es-419")),  // es-ES
+        (2058, Some("es-419")),  // es-MX
+        (22538, Some("es-419")), // es-419
+        (1046, Some("pt-BR")),
+        (2070, Some("pt-BR")), // pt-PT
+        (1041, Some("ja")),
+        (2052, Some("zh-CN")),
+        (4100, Some("zh-CN")), // zh-SG
+        (1028, Some("zh-TW")),
+        (3076, Some("zh-TW")), // zh-HK
+        (1094, Some("pa")),    // pa-IN (gurmukhi)
+        (2118, None),          // pa-Arab-PK: el de aquí es gurmukhi
+        (1025, Some("ar")),
+        (1037, Some("he")),
+        (1065, Some("fa")),
+        (1056, Some("ur")),
+        (1118, Some("am")),
+        (1128, Some("ha")),
+        (1054, Some("th")),
+        (1066, Some("vi")),
+        (2067, Some("nl")), // nl-BE
+        (2077, Some("sv")), // sv-FI
+        (1033, None),
+        (2057, None), // en-GB
+    ] {
+        assert_eq!(de(langid), codigo, "LANGID {langid}");
+    }
+    // Ningún LANGID en dos idiomas.
+    let mut vistos = BTreeSet::new();
+    for l in m.values().flatten() {
+        assert!(vistos.insert(*l), "{l} repetido");
+    }
+}
+
+#[test]
+fn los_textos_llegan_a_windows_letra_por_letra() {
+    // Lo que Windows Installer lee del .msi (de UTF-8 a UTF-16) es, byte por byte, el texto de
+    // chiaki-i18n, en todos los idiomas que van dentro.
+    let (_t, salida, _, _) = armar_prueba("windows", "1.0.0");
+    let leidas: BTreeMap<String, String> = filas_con_windows(&salida, "SELECT `Property`, `Value` FROM `Property`")
+        .into_iter()
+        .map(|mut f| (std::mem::take(&mut f[0]), std::mem::take(&mut f[1])))
+        .collect();
+    let idiomas = idiomas_windows();
+    for codigo in ["ja", "zh-CN", "zh-TW", "ko", "el", "ru", "he", "ar", "fa", "ur", "hi", "ta", "bn", "th", "vi", "am"] {
+        assert!(idiomas.contains_key(codigo), "{codigo} no va dentro");
+    }
+    for codigo in std::iter::once(chiaki_i18n::BASE).chain(idiomas.keys().copied()) {
+        let i = idioma(codigo);
+        for (prop, clave) in TEXTOS {
+            let nombre = format!("{prop}.{}", sufijo(codigo));
+            assert_eq!(leidas[&nombre].as_bytes(), i.t(clave).as_bytes(), "{nombre}");
+        }
+    }
+    // El nombre del producto (lo que sale en Aplicaciones instaladas) también.
+    assert_eq!(leidas["ProductName"], Identidad::prueba("windows").nombre);
+    // Y el crate msi lee lo mismo (sin los ceros de relleno que quedarían sin la marca
+    // CADENA_MULTIBYTE).
+    let mut p = msi::open(&salida).unwrap();
+    for f in filas(&mut p, "Property") {
+        let (k, v) = (texto(&f[0]), texto(&f[1]));
+        assert_eq!(v, leidas[&k], "{k}");
+    }
+    // Los nombres de archivo con tildes, igual.
+    let nombres = filas_con_windows(&salida, "SELECT `FileName` FROM `File`");
+    assert!(nombres.iter().any(|f| f[0].ends_with("|ajolote grande ñandú.svg")), "{nombres:?}");
+}
+
+#[test]
+fn cadenas_multibyte_marcadas() {
+    // El nombre del flujo de una tabla, como lo escribe el crate msi.
+    assert_eq!(flujo_de_tabla("_StringPool").encode_utf16().count(), 7);
+    assert!(flujo_de_tabla("_StringData").starts_with('\u{4840}'));
+    assert_ne!(flujo_de_tabla("_StringPool"), flujo_de_tabla("_StringData"));
+    // Código de página 65001; «ab» (2 refs), «ñ» (1 ref), vacía libre, y una larga (largo 0 y
+    // el de verdad en 32 bits) con «日».
+    let mut pool = 65001u32.to_le_bytes().to_vec();
+    let larga = "日".repeat(30);
+    for (largo, refs) in [(2u16, 2u16), (2, 1), (0, 0), (0, 3)] {
+        pool.extend(largo.to_le_bytes());
+        pool.extend(refs.to_le_bytes());
+    }
+    pool.extend((larga.len() as u32).to_le_bytes());
+    let datos = [b"ab".as_slice(), "ñ".as_bytes(), larga.as_bytes()].concat();
+    let antes = pool.clone();
+    assert_eq!(marcar_pool(&mut pool, &datos).unwrap(), 2);
+    let refs = |p: &[u8], i: usize| u16::from_le_bytes([p[i], p[i + 1]]);
+    assert_eq!(refs(&pool, 6), 2, "ASCII: sin marca");
+    assert_eq!(refs(&pool, 10), 1 | CADENA_MULTIBYTE);
+    assert_eq!(refs(&pool, 14), 0);
+    assert_eq!(refs(&pool, 18), 3 | CADENA_MULTIBYTE);
+    assert_eq!(pool.len(), antes.len());
+    // Ya marcada (o con demasiadas referencias): no se toca a ciegas.
+    assert!(marcar_pool(&mut pool, &datos).is_err());
+    // Datos que no cuadran con la tabla.
+    let mut otra = antes.clone();
+    assert!(marcar_pool(&mut otra, &datos[..3]).is_err());
+    assert!(marcar_pool(&mut otra, &[datos.as_slice(), b"x"].concat()).is_err());
+    assert!(marcar_pool(&mut [0u8; 2], &[]).is_err());
+}
+
+#[test]
+fn textos_completos() {
     let en = idioma("en");
     assert_eq!(en.id, "en");
     for (prop, clave) in TEXTOS {
-        assert!(prop.starts_with("T_"), "{prop}");
+        assert!(prop.starts_with("T_") && !prop.contains('.'), "{prop}");
         assert!(en.tiene(clave), "en: falta {clave}");
         let t = en.t(clave);
         assert!(t.len() <= 255, "{clave}: {} caracteres", t.len());
         assert!(!t.contains('{'), "{clave}: los marcadores no sirven en el .msi");
-        assert!(cabe_en_1252(t), "{clave}");
     }
-    // Los idiomas que van dentro: todos sus textos existen y se pueden guardar en 1252 (si no,
-    // saldrían en inglés sin aviso).
-    for (codigo, _) in IDIOMAS {
+    // Los completos tienen todos sus textos; los borradores, lo que les falte sale en inglés.
+    for codigo in chiaki_i18n::COMPLETOS {
         let i = idioma(codigo);
-        assert_eq!(i.id, *codigo);
         for (_, clave) in TEXTOS {
             assert!(i.tiene(clave), "{codigo}: falta {clave}");
-            let t = i.t(clave);
-            assert!(cabe_en_1252(t), "{codigo}: {clave} no cabe en 1252: {t}");
-            assert!(escapar(t).len() <= 255, "{codigo}: {clave} es largo");
-            assert!(!t.contains('{'), "{codigo}: {clave}");
         }
     }
-    // El japonés y el chino no caben (por eso quedan en inglés).
-    assert!(!cabe_en_1252(idioma("ja").t("msi.yes")));
-    assert!(!cabe_en_1252(idioma("zh-CN").t("msi.yes")));
+    for (codigo, _) in idiomas_windows() {
+        let i = idioma(codigo);
+        assert_eq!(i.id, codigo);
+        for (_, clave) in TEXTOS {
+            let t = i.t(clave);
+            // Ni marcadores ni corchetes: el valor se muestra tal cual con [[T_…]], y un
+            // corchete o una llave se confundirían con el formato de Windows Installer.
+            assert!(!t.contains(['{', '}', '[', ']', '\0']), "{codigo}: {clave}: {t}");
+            assert!(t.len() <= 1024, "{codigo}: {clave}");
+        }
+    }
 }
 
 #[test]
@@ -216,7 +364,9 @@ fn el_msi_se_lee_y_tiene_todo() {
     assert_eq!(info.word_count(), Some(2));
     assert_eq!(info.page_count(), Some(500));
     assert!(info.uuid().is_some());
-    assert_eq!(p.database_codepage(), CodePage::Windows1252);
+    // Los textos en UTF-8 (todas las escrituras); el resumen, solo ASCII, en 1252.
+    assert_eq!(p.database_codepage(), CodePage::Utf8);
+    assert_eq!(info.codepage(), CodePage::Windows1252);
 
     let props: BTreeMap<String, String> =
         filas(&mut p, "Property").iter().map(|f| (texto(&f[0]), texto(&f[1]))).collect();
@@ -228,9 +378,16 @@ fn el_msi_se_lee_y_tiene_todo() {
     assert_eq!(props["ALLUSERS"], "2");
     assert_eq!(props["MSIINSTALLPERUSER"], "1");
     assert_eq!(props["AX_ALCANCE"], "usuario");
+    // Cada texto, en cada idioma; T_… dice cuál se muestra (el inglés hasta saber el idioma).
+    let idiomas = idiomas_windows();
     for (prop, _) in TEXTOS {
-        assert!(props.contains_key(*prop), "{prop}");
+        assert_eq!(props[*prop], format!("{prop}.en"));
+        for codigo in std::iter::once("en").chain(idiomas.keys().copied()) {
+            assert!(props.contains_key(&format!("{prop}.{}", sufijo(codigo))), "{prop}.{codigo}");
+        }
     }
+    assert_eq!(props["AX_IDIOMA"], "en");
+    assert!(!props.contains_key(RTL), "sin idioma de derecha a izquierda hasta elegirlo");
     let secure: BTreeSet<&str> = props["SecureCustomProperties"].split(';').collect();
     for u in filas(&mut p, "Upgrade") {
         assert!(secure.contains(texto(&u[6]).as_str()));
@@ -251,7 +408,7 @@ fn el_msi_se_lee_y_tiene_todo() {
     let radios = filas(&mut p, "RadioButton");
     let valores: BTreeSet<String> = radios.iter().map(|f| texto(&f[2])).collect();
     assert_eq!(valores, BTreeSet::from(["todos", "usuario"].map(String::from)));
-    assert!(radios.iter().all(|f| texto(&f[0]) == "AX_ALCANCE" && texto(&f[7]).starts_with("[T_")));
+    assert!(radios.iter().all(|f| texto(&f[0]) == "AX_ALCANCE" && texto(&f[7]).starts_with("[[T_")));
     let condiciones: Vec<String> = filas(&mut p, "LaunchCondition").iter().map(|f| texto(&f[0])).collect();
     assert_eq!(condiciones.len(), 5);
     assert!(condiciones.iter().any(|c| c.contains("AX_MSI_USUARIO")));
@@ -365,6 +522,8 @@ fn las_pantallas_no_tienen_referencias_rotas() {
     };
     let estilo = regex_simple("{\\", "}");
     let propiedad = regex_simple("[", "]");
+    let sufijos: Vec<String> =
+        std::iter::once("en").chain(idiomas_windows().keys().copied()).map(sufijo).collect();
     for d in &dialogos {
         let nombre = texto(&d[0]);
         let suyos = de(&nombre);
@@ -392,9 +551,15 @@ fn las_pantallas_no_tienen_referencias_rotas() {
             for e in estilo(&t) {
                 assert!(estilos.contains(&e), "{dlg}.{nombre}: estilo {e}");
             }
+            // Los textos van como [[T_…]] (el nombre de la propiedad del idioma elegido), y esa
+            // propiedad existe en cada idioma.
+            assert!(!t.contains("[T_") || t.contains("[[T_"), "{dlg}.{nombre}: {t}");
             for pr in propiedad(&t) {
-                if pr.starts_with("T_") {
-                    assert!(props.contains(&pr), "{dlg}.{nombre}: [{pr}]");
+                if let Some(pr) = pr.strip_prefix('[') {
+                    assert!(pr.starts_with("T_"), "{dlg}.{nombre}: {t}");
+                    for suf in &sufijos {
+                        assert!(props.contains(&format!("{pr}.{suf}")), "{dlg}.{nombre}: {pr}.{suf}");
+                    }
                 }
             }
         }
@@ -418,6 +583,70 @@ fn las_pantallas_no_tienen_referencias_rotas() {
     }
     for m in filas(&mut p, "EventMapping") {
         assert!(de(&texto(&m[0])).contains(&texto(&m[1])));
+    }
+    // De derecha a izquierda: cada texto traducido (y los botones de opción) tiene su gemelo
+    // «…R» en el mismo lugar, con RTLRO y RightAligned, que empieza oculto; uno se muestra con
+    // AX_RTL y el otro sin. Las rutas y los botones no tienen.
+    let conds = filas(&mut p, "ControlCondition");
+    let cond_de = |dlg: &str, ctl: &str, accion: &str| -> Vec<String> {
+        conds
+            .iter()
+            .filter(|c| texto(&c[0]) == dlg && texto(&c[1]) == ctl && texto(&c[2]) == accion)
+            .map(|c| texto(&c[3]))
+            .collect()
+    };
+    // Los eventos (ControlEvent, EventMapping) llegan a un control por su nombre: ninguno de los
+    // que tienen gemelo puede usarlos, porque el gemelo no los recibiría.
+    let con_eventos: BTreeSet<(String, String)> = filas(&mut p, "ControlEvent")
+        .into_iter()
+        .chain(filas(&mut p, "EventMapping"))
+        .map(|e| (texto(&e[0]), texto(&e[1])))
+        .collect();
+    let mut gemelos = 0;
+    for c in &controles {
+        let (dlg, nombre, tipo) = (texto(&c[0]), texto(&c[1]), texto(&c[2]));
+        let t = texto(&c[9]);
+        let traducido = matches!(tipo.as_str(), "Text" | "CheckBox") && t.contains("[[T_") || tipo == "RadioButtonGroup";
+        let es_gemelo =
+            nombre.strip_suffix('R').is_some_and(|b| controles.iter().any(|o| texto(&o[0]) == dlg && texto(&o[1]) == b));
+        if es_gemelo {
+            continue;
+        }
+        let gemelo = controles.iter().find(|g| texto(&g[0]) == dlg && texto(&g[1]) == format!("{nombre}R"));
+        if !traducido {
+            assert!(gemelo.is_none(), "{dlg}.{nombre}: no es un texto traducido");
+            assert_eq!(c[7].as_int().unwrap_or(0) & BIDI, 0, "{dlg}.{nombre}: sin atributos RTL");
+            continue;
+        }
+        let g = gemelo.unwrap_or_else(|| panic!("{dlg}.{nombre}: sin gemelo RTL"));
+        gemelos += 1;
+        assert!(!con_eventos.contains(&(dlg.clone(), nombre.clone())), "{dlg}.{nombre}: tiene eventos");
+        for col in [2, 3, 4, 5, 6, 8, 9] {
+            assert_eq!(texto(&g[col]), texto(&c[col]), "{dlg}.{nombre}R: columna {col}");
+            assert_eq!(g[col].as_int(), c[col].as_int(), "{dlg}.{nombre}R: columna {col}");
+        }
+        let (a, ag) = (c[7].as_int().unwrap(), g[7].as_int().unwrap());
+        assert_eq!(ag & BIDI, BIDI, "{dlg}.{nombre}R");
+        assert_eq!(ag & 0x80, 0, "{dlg}.{nombre}R: LeftScroll no vale en este control (ICE45)");
+        assert_eq!(ag & VISIBLE, 0, "{dlg}.{nombre}R: empieza oculto");
+        assert_eq!(ag & !BIDI, a & !(BIDI | VISIBLE), "{dlg}.{nombre}R: los demás atributos iguales");
+        for (ctl, debe) in [(nombre.clone(), format!("NOT {RTL}")), (format!("{nombre}R"), RTL.to_owned())] {
+            let si = cond_de(&dlg, &ctl, "Show");
+            let no = cond_de(&dlg, &ctl, "Hide");
+            assert_eq!((si.len(), no.len()), (1, 1), "{dlg}.{ctl}: un Show y un Hide");
+            assert!(si[0].ends_with(&debe), "{dlg}.{ctl}: {}", si[0]);
+            assert_eq!(no[0], format!("NOT ({})", si[0]), "{dlg}.{ctl}");
+        }
+        // En el orden del tabulador, el gemelo va justo después.
+        if c[10].as_str().is_some() {
+            assert_eq!(texto(&c[10]), format!("{nombre}R"), "{dlg}.{nombre}");
+        }
+    }
+    assert!(gemelos >= 20, "{gemelos} gemelos");
+    let rutas = ["CarpetaFija", "CarpetaYo", "CarpetaTodos", "Datos", "DatosTodos"];
+    for c in &controles {
+        let nombre = texto(&c[1]);
+        assert!(!rutas.iter().any(|r| nombre == format!("{r}R")), "{nombre}: las rutas van de izquierda a derecha");
     }
     // Las pantallas que pide Windows Installer.
     for d in ["FilesInUse", "AxError"] {
@@ -482,18 +711,35 @@ fn secuencias_sin_repetir_y_en_orden() {
         };
         let idiomas = de_propiedad(&|p| p == "AX_IDIOMA");
         let textos = de_propiedad(&|p| p.starts_with("T_"));
+        let rtl = de_propiedad(&|p| p == RTL);
         if tabla.starts_with("Install") {
-            assert!(!idiomas.is_empty() && !textos.is_empty(), "{tabla}");
+            assert!(!idiomas.is_empty() && !textos.is_empty() && rtl.len() == 1, "{tabla}");
             assert!(idiomas.iter().max() < textos.iter().min(), "{tabla}: el idioma va antes que los textos");
+            assert!(idiomas.iter().max() < rtl.first(), "{tabla}: el idioma va antes que AX_RTL");
+            // Todo eso, antes de la primera pantalla y de las condiciones de lanzamiento (sus
+            // mensajes también van traducidos).
+            let despues = [orden.get("AppSearch"), orden.get("LaunchConditions"), orden.get("AxBienvenida")];
+            let ultima = textos.iter().chain(&rtl).max();
+            assert!(despues.iter().flatten().all(|n| Some(*n) > ultima), "{tabla}");
         }
     }
-    // Las acciones de texto: tipo 51, a una T_ que existe, y con su texto escapado.
+    // Las acciones del idioma: tipo 51 y cortas; cada T_ apunta a la suya en el idioma elegido, y
+    // AX_RTL se pone solo con árabe, persa, urdu o hebreo.
     for (nombre, f) in &acciones {
         let tipo = f[1].as_int().unwrap();
         if tipo == 51 {
             assert!(texto(&f[3]).len() <= 255, "{nombre}");
         }
+        if texto(&f[2]).starts_with("T_") {
+            assert_eq!(texto(&f[3]), format!("{}.[AX_IDIOMA]", texto(&f[2])), "{nombre}");
+        }
     }
+    let condicion: BTreeMap<String, String> =
+        filas(&mut p, "InstallUISequence").iter().map(|f| (texto(&f[0]), texto(&f[1]))).collect();
+    let (rtl, _) = acciones.iter().find(|(_, f)| texto(&f[2]) == RTL).unwrap();
+    let mut con_rtl: Vec<String> = condicion[rtl].split(" OR ").map(str::to_owned).collect();
+    con_rtl.sort();
+    assert_eq!(con_rtl, ["AX_IDIOMA=\"ar\"", "AX_IDIOMA=\"fa\"", "AX_IDIOMA=\"he\"", "AX_IDIOMA=\"ur\""]);
     // El modo solo se elige solo con la interfaz; sin ella hay que pasarlo.
     let ejecutar: BTreeSet<String> = filas(&mut p, "InstallExecuteSequence").iter().map(|f| texto(&f[0])).collect();
     for a in ["AxPorMaquina", "AxAlcanceTodos", "AxDesdeUI", "AxBienvenida"] {
