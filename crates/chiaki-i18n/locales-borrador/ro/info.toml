@@ -1,0 +1,22 @@
+# Axolot — Română (ro). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Informații și primii pași"
+subtitle = "Tot ce vă trebuie pentru prima transmisie"
+welcome_title = "Bun venit și modul portabil"
+welcome_desc = "Axolot păstrează totul (setări, console înregistrate, jurnale) într-un singur dosar: lângă aplicație în modul portabil, altfel în dosarul de utilizator."
+mode = "Mod"
+portable = "Portabil"
+user_dir = "Dosarul utilizatorului"
+data_folder = "Dosar de date"
+psn_title = "Conectare PSN"
+psn_desc = "Conectați-vă cu contul PSN pentru a folosi Remote Play prin internet (obține și ID-ul contului PSN pentru înregistrare)."
+psn_button = "Începeți conectarea la PSN"
+regist_desc = "Activați Remote Play pe consolă, afișați PIN-ul din 8 cifre și urmați asistentul. Atât."
+get_started = "Primii pași"
+about = "Despre"
+version = "Versiune"
+log_dir = "Dosar de jurnale"
+credits = "Doar Windows · Axolot este un fork al chiaki-rust, portarea în Rust a chiaki-ng · AGPL-3.0 cu excepție OpenSSL"
+credits_linux = "Linux · Axolot este un fork al chiaki-rust, portarea în Rust a chiaki-ng · AGPL-3.0 cu excepție OpenSSL"
+free_notice = "Este gratuit și open source. Descărcați-l doar de pe pagina oficială ({url}); dacă ați plătit pentru el, ați fost înșelat."

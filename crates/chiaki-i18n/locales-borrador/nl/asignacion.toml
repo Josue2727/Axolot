@@ -1,0 +1,108 @@
+# Axolot — Nederlands (nl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Besturing instellen…"
+abrir_desc = "Wijs elke knop, stick en trigger van de controller of het toetsenbord toe, met een live weergave en profielen"
+abrir_boton = "Openen"
+titulo = "Besturing instellen"
+subtitulo = "Klik op een deel van de tekening of kies een rij en druk dan op wat je wilt gebruiken. Wijzigingen worden meteen opgeslagen."
+cerrar = "Sluiten"
+dispositivo = "Apparaat"
+teclado = "Toetsenbord"
+mando_sin_nombre = "Controller"
+sin_mandos = "Geen controllers verbonden. Verbind er een om hem in te stellen."
+desconectado = "De controller is losgekoppeld: nu zie je het toetsenbord."
+esperando = "Wachten…"
+sin_asignar = "Niet toegewezen"
+cancelar = "Annuleren"
+error_guardar = "Kan de toewijzing niet opslaan."
+restablecer_pregunta = "Terug naar de fabrieksindeling voor dit apparaat?"
+restablecido = "Fabrieksindeling"
+restablecer_mandos_desc = "Verwijdert de eigen toewijzing van alle controllers (het toetsenbord blijft zoals het is)"
+restablecer_mandos_hecho = "Controllertoewijzing hersteld"
+segundo_plano_desc = "Blijft de controller naar de console sturen, ook als het venster achter een ander venster staat"
+por_posicion_desc = "Actieknoppen volgen hun plek (onder = ✕), niet de letter die erop staat. Alleen van belang op controllers met A rechts"
+vibrar = "Trillen testen"
+vibrando = "Trilt…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profiel"
+ninguno = "Geen profiel"
+nuevo = "Nieuw"
+guardar = "Opslaan"
+borrar = "Verwijderen"
+restablecer = "Herstellen"
+modificado = "Het profiel heeft niet-opgeslagen wijzigingen"
+sugerido = "Profiel"
+nombre_titulo = "Profielnaam"
+nombre_ayuda = "Typ een naam en druk op Enter. Met een controller slaat ✕ het op met de voorgestelde naam."
+error_vacio = "Typ een naam."
+error_largo = "De naam is te lang (hoogstens {n} tekens)."
+error_caracteres = "De naam mag geen regeleinden of stuurtekens bevatten."
+error_repetido = "Er bestaat al een profiel met die naam."
+guardado = "Profiel opgeslagen"
+creado = "Profiel ‘{nombre}’ gemaakt"
+borrado = "Profiel verwijderd"
+cargado = "Profiel ‘{nombre}’ geladen"
+borrar_pregunta = "Het profiel ‘{nombre}’ verwijderen? De huidige toewijzing blijft zoals ze is."
+
+[asignacion.grupo]
+botones = "Knoppen"
+cruceta = "Richtingsknoppen"
+palancas = "Sticks"
+gatillos = "Triggers en bumpers"
+sistema = "Systeem"
+
+[asignacion.fuente]
+izq_arriba = "Linkerstick ↑"
+izq_abajo = "Linkerstick ↓"
+izq_izquierda = "Linkerstick ←"
+izq_derecha = "Linkerstick →"
+der_arriba = "Rechterstick ↑"
+der_abajo = "Rechterstick ↓"
+der_izquierda = "Rechterstick ←"
+der_derecha = "Rechterstick →"
+
+[asignacion.captura]
+titulo = "Toewijzen: {destino}"
+mando = "Druk op een knop of beweeg een stick of trigger op de controller."
+teclado = "Druk op een toets."
+palanca = "Beweeg hier de stick die je wilt gebruiken."
+soltar = "Laat los om {entrada} toe te wijzen."
+cuenta = "{n} s"
+cancelar_teclado = "Esc of buiten klikken: annuleren."
+cancelar_mando = "Alles wat je op de controller indrukt, wordt toegewezen. Annuleren: Esc, buiten klikken of wachten tot de tijd om is."
+nada = "Er kwam niets binnen: er is niets veranderd."
+
+[asignacion.conflicto]
+titulo = "{entrada} is al in gebruik"
+texto = "{otros} gebruikt het nu. Gebruiken voor {destino}?"
+intercambiar = "Wisselen"
+intercambiar_ayuda = "Wisselen: {otros} krijgt {entrada}."
+mover = "Alleen hier gebruiken"
+mover_ayuda = "Alleen hier gebruiken: {otros} blijft zonder toewijzing."
+
+[asignacion.palancas]
+titulo = "Sticks"
+izquierda = "Linkerstick"
+derecha = "Rechterstick"
+zona = "Dode zone"
+zona_general = "algemeen ({n}%)"
+porcentaje = "{n}%"
+recorrido = "Bereik"
+invertir = "Boven en onder omdraaien"
+ayuda = "Dode zone: wat rond het midden wordt genegeerd. Bereik: onder 100% komt het maximum eerder; erboven is het zachter. Enter zet de gewone waarde terug."
+
+[asignacion.vivo]
+teclado = "Wat elke toets geeft, licht op als je erop drukt."
+leyenda = "Wat je indrukt licht op. Op de sticks: grijs is waar hij staat, kleur is wat de console krijgt, het gemarkeerde gebied is de dode zone."
+
+[asignacion.ayuda]
+teclado = "Toetsenbord: ↑ ↓ of Tab om te bewegen · Enter wijst toe · Del verwijdert · Esc sluit"
+mando = "Controller: richtingsknoppen om te bewegen · ✕ wijst toe · houd ○ ingedrukt om te sluiten"
+raton = "Muis: klikken wijst toe · rechtsklikken verwijdert"

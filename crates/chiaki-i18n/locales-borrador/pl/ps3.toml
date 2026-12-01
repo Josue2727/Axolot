@@ -1,0 +1,15 @@
+# Axolot — Polski (pl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[ps3]
+nota = "Przez kartę przechwytującą, kablem komponentowym lub AV"
+paso_conexion = "Podłączenie"
+conexion_titulo = "Podłącz PS3 do karty przechwytującej"
+paso1 = "Użyj kabla komponentowego (zielony, niebieski i czerwony) lub kabla AV (żółty). Potrzebujesz karty przechwytującej z takim wejściem."
+paso2 = "Dźwięk idzie przez białą i czerwoną wtyczkę: podłącz je do wejścia audio karty przechwytującej."
+paso3 = "Odłącz kabel HDMI od PS3. Jeśli zostanie podłączony, konsola może nie wysyłać obrazu innymi kablami."
+paso4 = "Na PS3 wejdź w Ustawienia › Ustawienia ekranu › Ustawienia wyjścia wideo, wybierz „Komponentowe / D-Terminal” i zaznacz 720p i 1080i (z kablem AV wybierz „Kompozytowe / S-Video”)."
+calidad = "Przez kabel komponentowy masz 720p lub 1080i; przez kabel AV standardową rozdzielczość."
+hdmi_titulo = "A co z HDMI?"
+hdmi = "Przez HDMI PS3 zawsze chroni obraz HDCP, więc karty przechwytujące nie mogą go pokazać. Przez kabel komponentowy lub AV obraz przychodzi bez tej ochrony."
+sin_imagen = "Brak obrazu po zmianie wyjścia? Wyłącz PS3, a potem włącz ją, przytrzymując przycisk zasilania przez około pięć sekund: wróci do standardowej rozdzielczości."
+linea = "Przez kartę przechwytującą, z klipami i transmisjami"

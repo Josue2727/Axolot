@@ -1,0 +1,17 @@
+# Axolot — Nederlands (nl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Groot scherm in VR"
+activar = "Groot scherm in VR"
+activar_desc = "Als het spel begint, verschijnt het beeld ook in je headset op een virtueel scherm (alleen SDR). Je speelt met de controller van de console; het Axolot-menu blijft op de monitor."
+listo = "Runtime van de headset: {nombre} (OpenXR)"
+sin_runtime = "Geen OpenXR-runtime gevonden. Installeer SteamVR (of de app van je headset) en stel die in als OpenXR-runtime."
+roto = "De gekozen OpenXR-runtime kan niet worden gebruikt. Stel hem opnieuw in via SteamVR of de app van je headset."
+ancho = "Breedte van het scherm"
+ancho_desc = "Ongeveer {pulgadas} inch bij 16:9."
+distancia = "Afstand van het scherm"
+esperando = "Wachten op de headset (zet hem aan en op)."
+mostrando = "Het beeld wordt in de headset getoond."
+error = "Kan de headset niet openen. De details staan in het log."
+no_se_pudo = "Kan de headset niet openen"
+no_se_pudo_desc = "Het spel gaat door op de monitor. Controleer ‘Groot scherm in VR’ in Instellingen."

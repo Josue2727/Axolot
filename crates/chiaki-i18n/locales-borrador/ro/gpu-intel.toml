@@ -1,0 +1,17 @@
+# Axolot — Română (ro). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Super-rezoluție Intel"
+intel_vsr_desc = "Când fereastra este mai mare decât transmisia, driverul Intel o mărește cu super-rezoluția sa în loc să o întindă doar. Pe plăcile grafice integrate funcționează doar cu video de până la 960×540: alegeți 540p sau 360p în Setări › Transmisie (util pe Wi-Fi lent). Costă sub 0,2 ms pe cadru. Necesită Intel Arc sau grafică integrată Intel Xe; se aplică de la următoarea transmisie"
+intel_status_ready = "Stare: pregătită; pe această placă grafică funcționează cu video de până la {tam}."
+intel_status_nada = "Stare: driverul Intel acceptă super-rezoluția, dar nu a schimbat imaginea la nicio dimensiune video (1080p, 720p, 540p sau 360p)."
+intel_status_no_intel = "Stare: Axolot folosește {gpu}, care nu este Intel, deci super-rezoluția Intel nu este disponibilă."
+
+[stream.menu]
+intel_vsr = "Super-rezoluție Intel"
+intel_vsr_on = "Super-rezoluție Intel activată: cu video de până la {tam}, driverul Intel îl mărește la dimensiunea ferestrei. F7 pentru dezactivare"
+intel_vsr_off = "Super-rezoluție Intel dezactivată (F7)"
+intel_no_disponible = "Super-rezoluția Intel nu este disponibilă pe această placă grafică"
+
+[capture.rtx]
+intel_hasta = "Doar până la {tam}"

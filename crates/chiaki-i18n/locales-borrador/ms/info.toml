@@ -1,0 +1,22 @@
+# Axolot — Bahasa Melayu (ms). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Maklumat dan bermula"
+subtitle = "Semua yang anda perlukan untuk strim pertama anda"
+welcome_title = "Selamat datang dan mod mudah alih"
+welcome_desc = "Axolot menyimpan semuanya (tetapan, konsol berdaftar, log) dalam satu folder: di sebelah aplikasi dalam mod mudah alih, jika tidak dalam folder pengguna anda."
+mode = "Mod"
+portable = "Mudah alih"
+user_dir = "Folder pengguna"
+data_folder = "Folder data"
+psn_title = "Sambungkan PSN"
+psn_desc = "Log masuk dengan akaun PSN anda untuk menggunakan Remote Play melalui internet (ia juga mendapatkan ID akaun PSN untuk pendaftaran)."
+psn_button = "Mulakan log masuk PSN"
+regist_desc = "Hidupkan Remote Play pada konsol, tunjukkan PIN 8 digit dan ikut wizard. Itu sahaja."
+get_started = "Mulakan"
+about = "Perihal"
+version = "Versi"
+log_dir = "Folder log"
+credits = "Windows sahaja · Axolot ialah fork chiaki-rust, port Rust bagi chiaki-ng · AGPL-3.0 dengan pengecualian OpenSSL"
+credits_linux = "Linux · Axolot ialah fork chiaki-rust, port Rust bagi chiaki-ng · AGPL-3.0 dengan pengecualian OpenSSL"
+free_notice = "Ia percuma dan sumber terbuka. Muat turun hanya daripada halaman rasminya ({url}); jika anda membayar untuknya, anda telah ditipu."

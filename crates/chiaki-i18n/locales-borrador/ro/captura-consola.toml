@@ -1,0 +1,14 @@
+# Axolot — Română (ro). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Ce consolă intră în placa de captură?"
+porque = "Astfel apare cu numele ei în Acasă și Console, iar vizualizatorul vă dă sfaturile potrivite (HDCP, cabluri). Este un PS3? Reveniți și alegeți „PS3”."
+ps5 = "Prin HDMI. HDCP trebuie dezactivat în setările ei: vă arătăm cum"
+ps4 = "Prin HDMI. HDCP trebuie dezactivat în setările ei: vă arătăm cum"
+xbox = "One sau Series, prin HDMI"
+switch = "În dock, prin HDMI"
+otra = "Altă consolă"
+otra_desc = "Retro, un PC sau orice altceva care ajunge la placa de captură"
+ajuste = "Consolă conectată"
+ajuste_desc = "Cea care intră prin placa de captură folosită. Vizualizatorul o folosește pentru sfaturi (HDCP, cabluri), dosarul de capturi de ecran și Discord."
+sin_elegir = "Nealeasă"

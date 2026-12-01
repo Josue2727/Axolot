@@ -1,0 +1,51 @@
+# Axolot — Polski (pl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Anuluj"
+ok = "OK"
+select = "Wybierz"
+
+[common.status]
+ready = "Gotowa"
+standby = "Czuwanie"
+offline = "Offline"
+unregistered = "Niezarejestrowana"
+
+[nav]
+home = "Start"
+consoles = "Konsole"
+settings = "Ustawienia"
+about = "Informacje"
+
+[theme]
+vice = "Vice (zachód słońca)"
+azulejo = "Azulejo (niebieski)"
+xochimilco = "Xochimilco (jadeit)"
+neon = "Neon (fiolet)"
+grafito = "Grafit (pomarańczowy)"
+azul_clasico = "Klasyczny niebieski"
+verde_consola = "Konsolowa zieleń"
+rojo_portatil = "Przenośna czerwień"
+retro = "Retro 8-bit"
+ciudad = "Miasto nocą"
+nordico = "Kraina Północy"
+espartano = "Spartanin"
+velocidad = "Prędkość"
+dorado = "Złote krainy"
+espiritu = "Duch lasu"
+
+[app]
+tagline = "Klient PS Remote Play"
+play_anywhere = "Graj, gdzie chcesz"
+connection_ended = "Połączenie zakończone"
+pin_required = "Wymagany PIN"
+
+[startup]
+capture_failed = "Nie udało się otworzyć karty przechwytującej: {error}"
+capture_unsupported = "Podgląd karty przechwytującej nie jest jeszcze dostępny w systemie Linux."
+settings_open_failed = "Nie udało się otworzyć settings.ini: {error}"
+settings_save_failed = "Nie udało się zapisać settings.ini: {error}"
+pswrap_imported = "Zaimportowano z PS-WRAP:\n\n• Konsole: {consoles}\n• Ustawienia: {settings}\n• Sesja PSN: {psn}"
+none = "brak"
+yes = "tak"
+no = "nie"

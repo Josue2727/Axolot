@@ -1,0 +1,17 @@
+# Axolot — Bahasa Melayu (ms). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Skrin besar dalam VR"
+activar = "Skrin besar dalam VR"
+activar_desc = "Apabila permainan bermula, video juga muncul dalam set kepala anda pada skrin maya (SDR sahaja). Anda bermain dengan pengawal konsol; menu Axolot kekal pada monitor."
+listo = "Masa jalan set kepala: {nombre} (OpenXR)"
+sin_runtime = "Tiada masa jalan OpenXR ditemui. Pasang SteamVR (atau aplikasi set kepala anda) dan tetapkannya sebagai masa jalan OpenXR."
+roto = "Masa jalan OpenXR yang dipilih tidak dapat digunakan. Tetapkannya semula dalam SteamVR atau dalam aplikasi set kepala anda."
+ancho = "Lebar skrin"
+ancho_desc = "Kira-kira {pulgadas} inci pada 16:9."
+distancia = "Jarak skrin"
+esperando = "Menunggu set kepala (hidupkan dan pakai)."
+mostrando = "Video sedang dipaparkan dalam set kepala."
+error = "Tidak dapat membuka set kepala. Butirannya ada dalam log."
+no_se_pudo = "Tidak dapat membuka set kepala"
+no_se_pudo_desc = "Permainan diteruskan pada monitor. Semak “Skrin besar dalam VR” dalam Tetapan."

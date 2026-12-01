@@ -1,0 +1,14 @@
+# Axolot — Polski (pl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[captura_consola]
+titulo = "Która konsola jest podłączona do karty przechwytującej?"
+porque = "Dzięki temu pojawi się ze swoją nazwą na ekranie Start i w Konsolach, a podgląd da ci właściwe wskazówki (HDCP, kable). To PS3? Wróć i wybierz „PS3”."
+ps5 = "Przez HDMI. W jej ustawieniach trzeba wyłączyć HDCP: pokażemy ci, jak"
+ps4 = "Przez HDMI. W jej ustawieniach trzeba wyłączyć HDCP: pokażemy ci, jak"
+xbox = "One lub Series, przez HDMI"
+switch = "W stacji dokującej, przez HDMI"
+otra = "Inna konsola"
+otra_desc = "Retro, komputer lub cokolwiek innego, co trafia do karty przechwytującej"
+ajuste = "Podłączona konsola"
+ajuste_desc = "Ta, której obraz przechodzi przez używaną kartę przechwytującą. Podgląd używa jej do wskazówek (HDCP, kable), folderu zrzutów ekranu i Discorda."
+sin_elegir = "Nie wybrano"

@@ -285,12 +285,43 @@ impl LineWrapper {
         // Cyrillic for Russian, Ukrainian, etc.
         // https://en.wikipedia.org/wiki/Cyrillic_script_in_Unicode
         matches!(c, '\u{0400}'..='\u{04FF}') ||
+        // Axolot patch: the letters of every other script that puts spaces between words
+        // (Greek, Hebrew, Arabic, Devanagari, Tamil, Ethiopic, Vietnamese…), so a line breaks
+        // at a space and not inside a word; and combining marks (vowel signs, virama, harakat,
+        // Thai tone marks) and joiners, so nothing is cut from its letter. Scripts without
+        // spaces (CJK, kana, Hangul, Thai, Lao, Khmer, Myanmar) still break anywhere.
+        Self::is_mark_or_joiner(c) ||
+        (c.is_alphanumeric() && !Self::breaks_anywhere(c)) ||
         // Some other known special characters that should be treated as word characters,
         // e.g. `a-b`, `var_name`, `I'm`, '@mention`, `#hashtag`, `100%`, `3.1415`,
         // `2^3`, `a~b`, `a=1`, `Self::new`, etc.
         matches!(c, '-' | '_' | '.' | '\'' | '$' | '%' | '@' | '#' | '^' | '~' | ',' | '=' | ':') ||
         // `⋯` character is special used in Zed, to keep this at the end of the line.
         matches!(c, '⋯')
+    }
+
+    /// Axolot patch: a combining mark (it belongs to the letter before it) or a zero-width
+    /// joiner / non-joiner.
+    fn is_mark_or_joiner(c: char) -> bool {
+        matches!(c, '\u{200C}' | '\u{200D}')
+            || (!c.is_ascii()
+                && unicode_bidi::bidi_class(c) == unicode_bidi::BidiClass::NSM)
+    }
+
+    /// Axolot patch: scripts written without spaces between words, where a line may break
+    /// between any two letters.
+    fn breaks_anywhere(c: char) -> bool {
+        matches!(c,
+            '\u{0E00}'..='\u{0EFF}' // Thai, Lao
+            | '\u{1000}'..='\u{109F}' // Myanmar
+            | '\u{1100}'..='\u{11FF}' // Hangul Jamo
+            | '\u{1780}'..='\u{17FF}' // Khmer
+            | '\u{2E80}'..='\u{A4CF}' // CJK radicals, kana, bopomofo, Hangul compatibility, CJK, Yi
+            | '\u{AC00}'..='\u{D7FF}' // Hangul syllables
+            | '\u{F900}'..='\u{FAFF}' // CJK compatibility ideographs
+            | '\u{FF00}'..='\u{FFEF}' // halfwidth and fullwidth forms
+            | '\u{20000}'..='\u{3FFFF}' // CJK extensions
+        )
     }
 
     #[inline(always)]
@@ -795,6 +826,19 @@ mod tests {
         assert_word("ƀƁƂƃƄƅƆƇƈƉƊƋƌƍƎƏ");
         // Cyrillic
         assert_word("АБВГДЕЖЗИЙКЛМНОП");
+        // Axolot patch: other scripts with spaces between words, marks included.
+        assert_word("Ελληνικά");
+        assert_word("Українська");
+        assert_word("עברית");
+        assert_word("العربية");
+        assert_word("فارسی");
+        assert_word("हिन्दी");
+        assert_word("தமிழ்");
+        assert_word("ਪੰਜਾਬੀ");
+        assert_word("አማርኛ");
+        assert_word("Tiếng");
+        assert_word("ɓɗƙ");
+        assert_not_word("ภาษาไทย");
 
         // non-word characters
         assert_not_word("你好");

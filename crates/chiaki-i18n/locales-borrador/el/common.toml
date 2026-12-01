@@ -1,0 +1,51 @@
+# Axolot — Ελληνικά (el). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Ακύρωση"
+ok = "OK"
+select = "Επιλογή"
+
+[common.status]
+ready = "Έτοιμη"
+standby = "Σε αναμονή"
+offline = "Εκτός σύνδεσης"
+unregistered = "Μη καταχωρημένη"
+
+[nav]
+home = "Αρχική"
+consoles = "Κονσόλες"
+settings = "Ρυθμίσεις"
+about = "Πληροφορίες"
+
+[theme]
+vice = "Vice (ηλιοβασίλεμα)"
+azulejo = "Azulejo (μπλε)"
+xochimilco = "Xochimilco (νεφρίτης)"
+neon = "Νέον (βιολετί)"
+grafito = "Γραφίτης (πορτοκαλί)"
+azul_clasico = "Κλασικό μπλε"
+verde_consola = "Πράσινο κονσόλας"
+rojo_portatil = "Κόκκινο φορητής"
+retro = "Ρετρό 8-bit"
+ciudad = "Πόλη τη νύχτα"
+nordico = "Βόρειο βασίλειο"
+espartano = "Σπαρτιάτης"
+velocidad = "Ταχύτητα"
+dorado = "Χρυσές χώρες"
+espiritu = "Πνεύμα του δάσους"
+
+[app]
+tagline = "Πρόγραμμα-πελάτης PS Remote Play"
+play_anywhere = "Παίξτε οπουδήποτε"
+connection_ended = "Η σύνδεση τερματίστηκε"
+pin_required = "Απαιτείται PIN"
+
+[startup]
+capture_failed = "Δεν ήταν δυνατό το άνοιγμα της κάρτας καταγραφής: {error}"
+capture_unsupported = "Το πρόγραμμα προβολής κάρτας καταγραφής δεν είναι ακόμη διαθέσιμο σε Linux."
+settings_open_failed = "Δεν ήταν δυνατό το άνοιγμα του settings.ini: {error}"
+settings_save_failed = "Δεν ήταν δυνατή η αποθήκευση του settings.ini: {error}"
+pswrap_imported = "Εισήχθησαν από το PS-WRAP:\n\n• Κονσόλες: {consoles}\n• Ρυθμίσεις: {settings}\n• Περίοδος σύνδεσης PSN: {psn}"
+none = "καμία"
+yes = "ναι"
+no = "όχι"

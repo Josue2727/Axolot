@@ -1,0 +1,17 @@
+# Axolot — Nederlands (nl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Intel-superresolutie"
+intel_vsr_desc = "Als het venster groter is dan de stream, schaalt het Intel-stuurprogramma het beeld op met superresolutie in plaats van het alleen uit te rekken. Op geïntegreerde graphics werkt het alleen met video tot 960×540: kies 540p of 360p in Instellingen › Stream (handig bij trage wifi). Kost minder dan 0,2 ms per frame. Vereist Intel Arc of geïntegreerde Intel Xe-graphics; werkt vanaf de volgende stream"
+intel_status_ready = "Status: klaar; op deze videokaart werkt het met video tot {tam}."
+intel_status_nada = "Status: het Intel-stuurprogramma accepteert superresolutie, maar het beeld veranderde bij geen enkele videogrootte (1080p, 720p, 540p of 360p)."
+intel_status_no_intel = "Status: Axolot gebruikt {gpu}, die niet van Intel is, dus Intel-superresolutie is niet beschikbaar."
+
+[stream.menu]
+intel_vsr = "Intel-superresolutie"
+intel_vsr_on = "Intel-superresolutie aan: video tot {tam} wordt door het Intel-stuurprogramma opgeschaald naar de venstergrootte. F7 om uit te zetten"
+intel_vsr_off = "Intel-superresolutie uit (F7)"
+intel_no_disponible = "Intel-superresolutie is niet beschikbaar op deze videokaart"
+
+[capture.rtx]
+intel_hasta = "Alleen tot {tam}"

@@ -1,0 +1,51 @@
+# Axolot — עברית (he). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "ביטול"
+ok = "אישור"
+select = "בחירה"
+
+[common.status]
+ready = "מוכנה"
+standby = "במצב מנוחה"
+offline = "לא מחוברת"
+unregistered = "לא רשומה"
+
+[nav]
+home = "בית"
+consoles = "קונסולות"
+settings = "הגדרות"
+about = "אודות"
+
+[theme]
+vice = "Vice (שקיעה)"
+azulejo = "Azulejo (כחול)"
+xochimilco = "Xochimilco (ירקן)"
+neon = "ניאון (סגול)"
+grafito = "גרפיט (כתום)"
+azul_clasico = "כחול קלאסי"
+verde_consola = "ירוק קונסולה"
+rojo_portatil = "אדום נייד"
+retro = "רטרו 8 ביט"
+ciudad = "עיר בלילה"
+nordico = "ממלכה נורדית"
+espartano = "ספרטני"
+velocidad = "מהירות"
+dorado = "ארצות הזהב"
+espiritu = "רוח היער"
+
+[app]
+tagline = "לקוח PS Remote Play"
+play_anywhere = "לשחק מכל מקום"
+connection_ended = "החיבור הסתיים"
+pin_required = "נדרש קוד PIN"
+
+[startup]
+capture_failed = "לא ניתן לפתוח את כרטיס הלכידה: {error}"
+capture_unsupported = "מציג כרטיס הלכידה עדיין לא זמין ב-Linux."
+settings_open_failed = "לא ניתן לפתוח את settings.ini: {error}"
+settings_save_failed = "לא ניתן לשמור את settings.ini: {error}"
+pswrap_imported = "יובא מ-PS-WRAP:\n\n• קונסולות: {consoles}\n• הגדרות: {settings}\n• הפעלת PSN: {psn}"
+none = "אין"
+yes = "כן"
+no = "לא"

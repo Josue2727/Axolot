@@ -1,0 +1,51 @@
+# Axolot — Magyar (hu). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[common]
+cancel = "Mégse"
+ok = "OK"
+select = "Kiválasztás"
+
+[common.status]
+ready = "Kész"
+standby = "Pihenő módban"
+offline = "Offline"
+unregistered = "Nincs regisztrálva"
+
+[nav]
+home = "Kezdőlap"
+consoles = "Konzolok"
+settings = "Beállítások"
+about = "Névjegy"
+
+[theme]
+vice = "Vice (naplemente)"
+azulejo = "Azulejo (kék)"
+xochimilco = "Xochimilco (jáde)"
+neon = "Neon (ibolya)"
+grafito = "Grafit (narancs)"
+azul_clasico = "Klasszikus kék"
+verde_consola = "Konzolzöld"
+rojo_portatil = "Kézikonzol-piros"
+retro = "Retro 8 bites"
+ciudad = "Éjszakai város"
+nordico = "Északi birodalom"
+espartano = "Spártai"
+velocidad = "Sebesség"
+dorado = "Arany földek"
+espiritu = "Az erdő szelleme"
+
+[app]
+tagline = "PS Remote Play kliens"
+play_anywhere = "Játsszon bárhol"
+connection_ended = "A kapcsolat megszakadt"
+pin_required = "PIN-kód szükséges"
+
+[startup]
+capture_failed = "Nem sikerült megnyitni a rögzítőkártyát: {error}"
+capture_unsupported = "A rögzítőkártya-megjelenítő Linuxon még nem érhető el."
+settings_open_failed = "Nem sikerült megnyitni a settings.ini fájlt: {error}"
+settings_save_failed = "Nem sikerült menteni a settings.ini fájlt: {error}"
+pswrap_imported = "Importálva a PS-WRAP-ból:\n\n• Konzolok: {consoles}\n• Beállítások: {settings}\n• PSN-munkamenet: {psn}"
+none = "nincs"
+yes = "igen"
+no = "nem"

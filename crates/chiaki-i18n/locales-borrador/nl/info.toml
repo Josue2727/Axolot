@@ -1,0 +1,22 @@
+# Axolot — Nederlands (nl). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Info en aan de slag"
+subtitle = "Alles wat je nodig hebt voor je eerste stream"
+welcome_title = "Welkom en draagbare modus"
+welcome_desc = "Axolot bewaart alles (instellingen, geregistreerde consoles, logs) in één map: naast de app in draagbare modus, anders in je gebruikersmap."
+mode = "Modus"
+portable = "Draagbaar"
+user_dir = "Gebruikersmap"
+data_folder = "Gegevensmap"
+psn_title = "PSN verbinden"
+psn_desc = "Meld je aan met je PSN-account om Remote Play via internet te gebruiken (het haalt ook het PSN-account-ID op voor de registratie)."
+psn_button = "PSN-aanmelding starten"
+regist_desc = "Zet Remote Play aan op de console, laat de pincode van 8 cijfers zien en volg de wizard. Dat is alles."
+get_started = "Aan de slag"
+about = "Over"
+version = "Versie"
+log_dir = "Logmap"
+credits = "Alleen Windows · Axolot is een fork van chiaki-rust, de Rust-versie van chiaki-ng · AGPL-3.0 met OpenSSL-uitzondering"
+credits_linux = "Linux · Axolot is een fork van chiaki-rust, de Rust-versie van chiaki-ng · AGPL-3.0 met OpenSSL-uitzondering"
+free_notice = "Het is gratis en opensource. Download het alleen van de officiële pagina ({url}); als je ervoor hebt betaald, ben je opgelicht."

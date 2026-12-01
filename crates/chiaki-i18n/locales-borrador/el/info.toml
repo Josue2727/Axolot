@@ -1,0 +1,22 @@
+# Axolot — Ελληνικά (el). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Πληροφορίες και πρώτα βήματα"
+subtitle = "Όλα όσα χρειάζεστε για την πρώτη σας μετάδοση"
+welcome_title = "Καλώς ήρθατε και φορητή λειτουργία"
+welcome_desc = "Το Axolot κρατά τα πάντα (ρυθμίσεις, καταχωρημένες κονσόλες, αρχεία καταγραφής) σε έναν μόνο φάκελο: δίπλα στην εφαρμογή σε φορητή λειτουργία, αλλιώς στον φάκελο χρήστη σας."
+mode = "Λειτουργία"
+portable = "Φορητή"
+user_dir = "Φάκελος χρήστη"
+data_folder = "Φάκελος δεδομένων"
+psn_title = "Σύνδεση PSN"
+psn_desc = "Συνδεθείτε με τον λογαριασμό σας PSN για να χρησιμοποιείτε το Remote Play μέσω διαδικτύου (λαμβάνει επίσης το ID λογαριασμού PSN για την καταχώρηση)."
+psn_button = "Έναρξη σύνδεσης PSN"
+regist_desc = "Ενεργοποιήστε το Remote Play στην κονσόλα, εμφανίστε το 8ψήφιο PIN και ακολουθήστε τον οδηγό. Αυτό ήταν."
+get_started = "Πρώτα βήματα"
+about = "Πληροφορίες"
+version = "Έκδοση"
+log_dir = "Φάκελος αρχείων καταγραφής"
+credits = "Μόνο Windows · Το Axolot είναι fork του chiaki-rust, της μεταφοράς του chiaki-ng σε Rust · AGPL-3.0 με εξαίρεση OpenSSL"
+credits_linux = "Linux · Το Axolot είναι fork του chiaki-rust, της μεταφοράς του chiaki-ng σε Rust · AGPL-3.0 με εξαίρεση OpenSSL"
+free_notice = "Είναι δωρεάν και ανοιχτού κώδικα. Κατεβάστε το μόνο από την επίσημη σελίδα του ({url})· αν πληρώσατε γι' αυτό, σας εξαπάτησαν."

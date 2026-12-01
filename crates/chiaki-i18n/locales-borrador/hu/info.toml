@@ -1,0 +1,22 @@
+# Axolot — Magyar (hu). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[info]
+title = "Információ és első lépések"
+subtitle = "Minden, ami az első közvetítéshez kell"
+welcome_title = "Üdvözöljük, és hordozható mód"
+welcome_desc = "Az Axolot mindent (beállítások, regisztrált konzolok, naplók) egyetlen mappában tárol: hordozható módban az alkalmazás mellett, egyébként a felhasználói mappájában."
+mode = "Mód"
+portable = "Hordozható"
+user_dir = "Felhasználói mappa"
+data_folder = "Adatmappa"
+psn_title = "PSN csatlakoztatása"
+psn_desc = "Jelentkezzen be PSN-fiókjával, hogy interneten keresztül használhassa a Remote Playt (ez a regisztrációhoz szükséges PSN-fiókazonosítót is lekéri)."
+psn_button = "PSN-bejelentkezés indítása"
+regist_desc = "Kapcsolja be a Remote Playt a konzolon, jelenítse meg a 8 számjegyű PIN-kódot, és kövesse a varázslót. Ennyi."
+get_started = "Első lépések"
+about = "Névjegy"
+version = "Verzió"
+log_dir = "Naplómappa"
+credits = "Csak Windows · Az Axolot a chiaki-rust forkja, amely a chiaki-ng Rust-portja · AGPL-3.0 OpenSSL-kivétellel"
+credits_linux = "Linux · Az Axolot a chiaki-rust forkja, amely a chiaki-ng Rust-portja · AGPL-3.0 OpenSSL-kivétellel"
+free_notice = "Ingyenes és nyílt forráskódú. Csak a hivatalos oldaláról töltse le ({url}); ha fizetett érte, becsapták."

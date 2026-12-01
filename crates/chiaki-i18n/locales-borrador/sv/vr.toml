@@ -1,0 +1,17 @@
+# Axolot — Svenska (sv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[vr]
+seccion = "Stor skärm i VR"
+activar = "Stor skärm i VR"
+activar_desc = "När spelet börjar visas bilden också i ditt headset på en virtuell skärm (bara SDR). Du spelar med konsolens handkontroll; Axolot-menyn stannar på bildskärmen."
+listo = "Headsetets körmiljö: {nombre} (OpenXR)"
+sin_runtime = "Ingen OpenXR-körmiljö hittades. Installera SteamVR (eller ditt headsets app) och ställ in den som OpenXR-körmiljö."
+roto = "Den valda OpenXR-körmiljön kan inte användas. Ställ in den igen i SteamVR eller i headsetets app."
+ancho = "Skärmens bredd"
+ancho_desc = "Ungefär {pulgadas} tum i 16:9."
+distancia = "Skärmens avstånd"
+esperando = "Väntar på headsetet (slå på det och ta på dig det)."
+mostrando = "Bilden visas i headsetet."
+error = "Det gick inte att öppna headsetet. Detaljerna finns i loggen."
+no_se_pudo = "Det gick inte att öppna headsetet"
+no_se_pudo_desc = "Spelet fortsätter på bildskärmen. Kontrollera ”Stor skärm i VR” i Inställningar."

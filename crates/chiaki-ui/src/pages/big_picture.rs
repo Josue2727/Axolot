@@ -473,6 +473,9 @@ fn consolas(
             .child(icons::icon(icons::paths::PLUS, 40.0, theme::accent_soft()))
             .child(
                 div()
+                    .max_w_full()
+                    .px(px(theme::SP_3))
+                    .text_center()
                     .text_size(px(theme::SIZE_HEADLINE))
                     .text_color(theme::text_primary())
                     .child(t!("bigpicture.agregar")),
@@ -664,13 +667,14 @@ fn tarjeta(
                 .max_w_full()
                 .child(
                     div()
-                        .overflow_hidden()
-                        .whitespace_nowrap()
+                        .truncate()
                         .text_size(px(28.0))
                         .font_weight(FontWeight(700.0))
                         .text_color(theme::text_primary())
                         .child(d.nombre()),
                 )
+                // Extra: el estado se parte en dos líneas como mucho («பதிவுசெய்யப்படவில்லை»,
+                // «Hali ya kupumzika»): antes se salía de la tarjeta.
                 .child(
                     div()
                         .flex()
@@ -678,8 +682,15 @@ fn tarjeta(
                         .gap(px(theme::SP_2))
                         .text_size(px(20.0))
                         .text_color(theme::text_secondary())
-                        .child(div().size(px(10.0)).rounded_full().bg(punto))
-                        .child(estado),
+                        .child(div().flex_none().size(px(10.0)).rounded_full().bg(punto))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .line_clamp(2)
+                                .text_ellipsis()
+                                .child(estado),
+                        ),
                 ),
         )
         .into_any_element()
@@ -836,6 +847,8 @@ fn ajustes(
                         })
                         .child(
                             div()
+                                .flex_1()
+                                .min_w_0()
                                 .text_size(px(theme::SIZE_TITLE))
                                 .font_family(theme::FONT_DISPLAY)
                                 .font_weight(FontWeight(theme::WEIGHT_DISPLAY))

@@ -1,0 +1,108 @@
+# Axolot — עברית (he). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "הגדרת פקדים…"
+abrir_desc = "שיוך כל לחצן, סטיק והדק של הבקר או המקלדת, עם תצוגה חיה ופרופילים"
+abrir_boton = "פתיחה"
+titulo = "הגדרת פקדים"
+subtitulo = "יש ללחוץ על חלק בציור או לבחור שורה, ואז ללחוץ על מה שרוצים להשתמש בו. השינויים נשמרים מיד."
+cerrar = "סגירה"
+dispositivo = "התקן"
+teclado = "מקלדת"
+mando_sin_nombre = "בקר"
+sin_mandos = "אין בקר מחובר. יש לחבר בקר כדי להגדיר אותו."
+desconectado = "הבקר נותק: כעת מוצגת המקלדת."
+esperando = "ממתין…"
+sin_asignar = "לא משויך"
+cancelar = "ביטול"
+error_guardar = "לא ניתן לשמור את השיוך."
+restablecer_pregunta = "לחזור לשיוך היצרן של ההתקן הזה?"
+restablecido = "שיוך יצרן"
+restablecer_mandos_desc = "מסיר את השיוך המותאם של כל הבקרים (המקלדת נשארת כפי שהיא)"
+restablecer_mandos_hecho = "שיוך הבקרים אופס"
+segundo_plano_desc = "ממשיך לשלוח את הבקר לקונסולה גם כשהחלון נמצא מאחורי חלון אחר"
+por_posicion_desc = "לחצני הפעולה פועלים לפי מיקומם (למטה = ✕), לא לפי האות המודפסת עליהם. רלוונטי רק לבקרים שבהם A מימין"
+vibrar = "בדיקת רטט"
+vibrando = "רוטט…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "פרופיל"
+ninguno = "ללא פרופיל"
+nuevo = "חדש"
+guardar = "שמירה"
+borrar = "מחיקה"
+restablecer = "איפוס"
+modificado = "בפרופיל יש שינויים שלא נשמרו"
+sugerido = "פרופיל"
+nombre_titulo = "שם הפרופיל"
+nombre_ayuda = "יש להקליד שם וללחוץ על Enter. עם בקר, ✕ שומר אותו בשם המוצע."
+error_vacio = "יש להקליד שם."
+error_largo = "השם ארוך מדי (עד {n} תווים)."
+error_caracteres = "השם לא יכול להכיל מעברי שורה או תווי בקרה."
+error_repetido = "כבר יש פרופיל בשם הזה."
+guardado = "הפרופיל נשמר"
+creado = "הפרופיל \"{nombre}\" נוצר"
+borrado = "הפרופיל נמחק"
+cargado = "הפרופיל \"{nombre}\" נטען"
+borrar_pregunta = "למחוק את הפרופיל \"{nombre}\"? השיוך הנוכחי נשאר כפי שהוא."
+
+[asignacion.grupo]
+botones = "לחצנים"
+cruceta = "לחצני כיוון"
+palancas = "סטיקים"
+gatillos = "הדקים ולחצני כתף"
+sistema = "מערכת"
+
+[asignacion.fuente]
+izq_arriba = "סטיק שמאלי ↑"
+izq_abajo = "סטיק שמאלי ↓"
+izq_izquierda = "סטיק שמאלי ←"
+izq_derecha = "סטיק שמאלי →"
+der_arriba = "סטיק ימני ↑"
+der_abajo = "סטיק ימני ↓"
+der_izquierda = "סטיק ימני ←"
+der_derecha = "סטיק ימני →"
+
+[asignacion.captura]
+titulo = "שיוך: {destino}"
+mando = "יש ללחוץ על לחצן או להזיז סטיק או הדק בבקר."
+teclado = "יש ללחוץ על מקש."
+palanca = "יש להזיז את הסטיק שרוצים להשתמש בו כאן."
+soltar = "לשחרר כדי לשייך את {entrada}."
+cuenta = "{n} שנ׳"
+cancelar_teclado = "Esc או לחיצה מחוץ לחלון: ביטול."
+cancelar_mando = "כל מה שנלחץ בבקר ישויך. לביטול: Esc, לחיצה מחוץ לחלון, או להמתין שהזמן ייגמר."
+nada = "לא התקבל דבר: שום דבר לא השתנה."
+
+[asignacion.conflicto]
+titulo = "{entrada} כבר בשימוש"
+texto = "כרגע בשימוש של: {otros}. להשתמש בו עבור {destino}?"
+intercambiar = "החלפה"
+intercambiar_ayuda = "החלפה: {otros} יקבל את {entrada}."
+mover = "רק כאן"
+mover_ayuda = "רק כאן: {otros} יישאר ללא שיוך."
+
+[asignacion.palancas]
+titulo = "סטיקים"
+izquierda = "סטיק שמאלי"
+derecha = "סטיק ימני"
+zona = "אזור מת"
+zona_general = "כללי ({n}%)"
+porcentaje = "{n}%"
+recorrido = "טווח"
+invertir = "היפוך למעלה ולמטה"
+ayuda = "אזור מת: מה שמתעלמים ממנו סביב המרכז. טווח: מתחת ל-100% המקסימום מגיע מוקדם יותר; מעל, התגובה רכה יותר. Enter מחזיר לערך הרגיל."
+
+[asignacion.vivo]
+teclado = "מה שכל מקש נותן נדלק כשלוחצים עליו."
+leyenda = "מה שלוחצים עליו נדלק. בסטיקים: האפור מראה איפה הסטיק, הצבע מראה מה הקונסולה מקבלת, והאזור המסומן הוא האזור המת."
+
+[asignacion.ayuda]
+teclado = "מקלדת: ↑ ↓ או Tab לתנועה · Enter משייך · Del מסיר · Esc יוצא"
+mando = "בקר: לחצני הכיוון לתנועה · ✕ משייך · החזקת ○ ליציאה"
+raton = "עכבר: לחיצה משייכת · לחיצה ימנית מסירה"

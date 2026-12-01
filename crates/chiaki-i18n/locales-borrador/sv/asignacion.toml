@@ -1,0 +1,108 @@
+# Axolot — Svenska (sv). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[asignacion]
+abrir = "Konfigurera kontroller…"
+abrir_desc = "Tilldela varje knapp, spak och avtryckare på handkontrollen eller tangentbordet, med livevisning och profiler"
+abrir_boton = "Öppna"
+titulo = "Konfigurera kontroller"
+subtitulo = "Klicka på en del av bilden eller välj en rad och tryck sedan på det du vill använda. Ändringar sparas direkt."
+cerrar = "Stäng"
+dispositivo = "Enhet"
+teclado = "Tangentbord"
+mando_sin_nombre = "Handkontroll"
+sin_mandos = "Ingen handkontroll ansluten. Anslut en för att konfigurera den."
+desconectado = "Handkontrollen kopplades från: tangentbordet visas nu."
+esperando = "Väntar…"
+sin_asignar = "Inte tilldelad"
+cancelar = "Avbryt"
+error_guardar = "Tilldelningen kunde inte sparas."
+restablecer_pregunta = "Återgå till fabrikstilldelningen för den här enheten?"
+restablecido = "Fabrikstilldelning"
+restablecer_mandos_desc = "Tar bort den anpassade tilldelningen för alla handkontroller (tangentbordet förblir som det är)"
+restablecer_mandos_hecho = "Tilldelningen för handkontroller har återställts"
+segundo_plano_desc = "Fortsätter skicka handkontrollen till konsolen även när fönstret ligger bakom ett annat"
+por_posicion_desc = "Handlingsknapparna följer sin placering (nedre = ✕), inte bokstaven som står på dem. Spelar bara roll på handkontroller med A till höger"
+vibrar = "Testa vibration"
+vibrando = "Vibrerar…"
+
+[asignacion.tipo]
+simbolos = "✕ ○ □ △"
+letras = "A B X Y"
+letras_invertidas = "B A Y X"
+
+[asignacion.perfil]
+titulo = "Profil"
+ninguno = "Ingen profil"
+nuevo = "Ny"
+guardar = "Spara"
+borrar = "Radera"
+restablecer = "Återställ"
+modificado = "Profilen har osparade ändringar"
+sugerido = "Profil"
+nombre_titulo = "Profilnamn"
+nombre_ayuda = "Skriv ett namn och tryck på Enter. Med en handkontroll sparar ✕ den med det föreslagna namnet."
+error_vacio = "Skriv ett namn."
+error_largo = "Namnet är för långt (högst {n} tecken)."
+error_caracteres = "Namnet får inte innehålla radbrytningar eller kontrolltecken."
+error_repetido = "Det finns redan en profil med det namnet."
+guardado = "Profilen har sparats"
+creado = "Profilen ”{nombre}” har skapats"
+borrado = "Profilen har raderats"
+cargado = "Profilen ”{nombre}” har lästs in"
+borrar_pregunta = "Radera profilen ”{nombre}”? Den nuvarande tilldelningen förblir som den är."
+
+[asignacion.grupo]
+botones = "Knappar"
+cruceta = "Styrknappar"
+palancas = "Spakar"
+gatillos = "Avtryckare och axelknappar"
+sistema = "System"
+
+[asignacion.fuente]
+izq_arriba = "Vänster spak ↑"
+izq_abajo = "Vänster spak ↓"
+izq_izquierda = "Vänster spak ←"
+izq_derecha = "Vänster spak →"
+der_arriba = "Höger spak ↑"
+der_abajo = "Höger spak ↓"
+der_izquierda = "Höger spak ←"
+der_derecha = "Höger spak →"
+
+[asignacion.captura]
+titulo = "Tilldela: {destino}"
+mando = "Tryck på en knapp eller rör en spak eller avtryckare på handkontrollen."
+teclado = "Tryck på en tangent."
+palanca = "Rör spaken du vill använda här."
+soltar = "Släpp för att tilldela {entrada}."
+cuenta = "{n} s"
+cancelar_teclado = "Esc eller ett klick utanför: avbryt."
+cancelar_mando = "Det du trycker på handkontrollen tilldelas. Avbryt: Esc, ett klick utanför eller vänta tills tiden går ut."
+nada = "Inget kom in: inget ändrades."
+
+[asignacion.conflicto]
+titulo = "{entrada} används redan"
+texto = "{otros} använder den nu. Använda den för {destino}?"
+intercambiar = "Byt plats"
+intercambiar_ayuda = "Byt plats: {otros} får {entrada}."
+mover = "Använd bara här"
+mover_ayuda = "Använd bara här: {otros} blir utan tilldelning."
+
+[asignacion.palancas]
+titulo = "Spakar"
+izquierda = "Vänster spak"
+derecha = "Höger spak"
+zona = "Dödzon"
+zona_general = "allmän ({n} %)"
+porcentaje = "{n} %"
+recorrido = "Omfång"
+invertir = "Invertera upp och ned"
+ayuda = "Dödzon: det som ignoreras runt mitten. Omfång: under 100 % nås maximum tidigare; över blir det mjukare. Enter återgår till standardvärdet."
+
+[asignacion.vivo]
+teclado = "Det varje tangent ger lyser upp när du trycker på den."
+leyenda = "Det du trycker på lyser upp. På spakarna: grått är var spaken är, färgen är vad konsolen får, det markerade området är dödzonen."
+
+[asignacion.ayuda]
+teclado = "Tangentbord: ↑ ↓ eller Tab för att flytta · Enter tilldelar · Del tar bort · Esc stänger"
+mando = "Handkontroll: styrknapparna för att flytta · ✕ tilldelar · håll ○ för att stänga"
+raton = "Mus: klick tilldelar · högerklick tar bort"

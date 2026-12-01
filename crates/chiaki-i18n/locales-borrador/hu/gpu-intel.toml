@@ -1,0 +1,17 @@
+# Axolot — Magyar (hu). Draft translated with AI help; see glosario.md. Keep {placeholders} as they are.
+
+[settings.video]
+intel_vsr = "Intel szuperfelbontás"
+intel_vsr_desc = "Ha az ablak nagyobb a közvetítésnél, az Intel illesztőprogram a szuperfelbontásával nagyítja fel ahelyett, hogy csak széthúzná. Integrált grafikán csak legfeljebb 960×540-es videóval működik: válassza az 540p vagy 360p lehetőséget a Beállítások › Közvetítés menüben (lassú Wi-Fi esetén hasznos). Képkockánként kevesebb mint 0,2 ms. Intel Arc vagy Intel Xe integrált grafika szükséges; a következő közvetítéstől érvényes"
+intel_status_ready = "Állapot: kész; ezen a videokártyán legfeljebb {tam} méretű videóval működik."
+intel_status_nada = "Állapot: az Intel illesztőprogram elfogadja a szuperfelbontást, de egyik videóméretnél (1080p, 720p, 540p vagy 360p) sem változtatta meg a képet."
+intel_status_no_intel = "Állapot: az Axolot ezt használja: {gpu}, ami nem Intel, ezért az Intel szuperfelbontás nem érhető el."
+
+[stream.menu]
+intel_vsr = "Intel szuperfelbontás"
+intel_vsr_on = "Intel szuperfelbontás bekapcsolva: legfeljebb {tam} méretű videónál az Intel illesztőprogram az ablak méretére nagyítja. F7: kikapcsolás"
+intel_vsr_off = "Intel szuperfelbontás kikapcsolva (F7)"
+intel_no_disponible = "Az Intel szuperfelbontás ezen a videokártyán nem érhető el"
+
+[capture.rtx]
+intel_hasta = "Legfeljebb {tam}"
