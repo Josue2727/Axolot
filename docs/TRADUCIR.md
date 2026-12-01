@@ -2,9 +2,9 @@
 
 > Read in English: [TRANSLATING.md](TRANSLATING.md).
 
-La interfaz de Axolot viene en inglés, español de Latinoamérica, alemán, francés, japonés, portugués
-de Brasil y chino simplificado, y agregar un idioma nuevo solo requiere una carpeta con archivos de
-texto. No necesitas saber Rust.
+La interfaz de Axolot viene completa en inglés, español de Latinoamérica, alemán, francés,
+japonés, portugués de Brasil y chino simplificado, y en borrador en 33 idiomas más. Agregar un
+idioma nuevo solo requiere una carpeta con archivos de texto. No necesitas saber Rust.
 
 ## Cómo se guardan las traducciones
 
@@ -39,6 +39,17 @@ las claves ni los nombres de las tablas**. Traduce solo el texto entre comillas.
 
 El inglés (`en`) es la referencia y tiene todas las claves. Si a tu idioma le falta una, la app
 muestra el texto en inglés, así que una traducción a medias también funciona.
+
+## Borradores
+
+Los idiomas de `crates/chiaki-i18n/locales-borrador/` (árabe, coreano, hebreo, hindi, italiano,
+polaco, ruso, sueco, turco…) son traducción automática sin revisión de hablantes nativos. La app
+los carga y se pueden elegir, pero pueden sonar raro. Si hablas uno, la ayuda más útil es
+revisarlo: cada carpeta tiene un `glosario.md` con las decisiones tomadas, y
+[`REVISION.md`](../crates/chiaki-i18n/locales-borrador/REVISION.md) dice qué mirar primero.
+Cuando un idioma esté revisado entero, su carpeta pasa a `locales/`.
+
+Detalles técnicos (de derecha a izquierda, fuentes, instaladores): [IDIOMAS.md](IDIOMAS.md).
 
 ## Agregar un idioma
 
