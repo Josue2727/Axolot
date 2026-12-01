@@ -42,13 +42,30 @@ impl Formato {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Extra: la ruta de la LUT de Ajustes. En el log solo sale el nombre del archivo (la ruta
+/// completa lleva el nombre de la cuenta de Windows).
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct RutaLut(pub String);
+
+impl std::fmt::Debug for RutaLut {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let nombre = std::path::Path::new(&self.0)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        write!(f, "{nombre:?}")
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Opciones {
     pub encima: bool,
     pub entero: bool,
     /// Esperar el refresco del monitor al presentar (sin cortes en la imagen).
     pub vsync: bool,
     pub ajuste: Ajuste,
+    /// Extra: LUT 3D (.cube) de Ajustes; vacía = sin.
+    pub lut: RutaLut,
     pub formato: Formato,
     /// Vibración de los mandos que no son DualSense y su fuerza en %.
     pub vibracion: bool,
@@ -64,6 +81,7 @@ impl Default for Opciones {
             entero: false,
             vsync: true,
             ajuste: Ajuste::default(),
+            lut: RutaLut::default(),
             formato: Formato::Png,
             vibracion: true,
             fuerza: 100,
@@ -82,7 +100,14 @@ impl Opciones {
                 s.plus_brillo() as f32,
                 s.plus_contraste() as f32,
                 s.plus_gamma() as f32,
+            )
+            .con_color(
+                s.plus_saturacion() as f32,
+                s.plus_temperatura() as f32,
+                s.plus_lut_fuerza() as f32,
+                s.plus_fxaa(),
             ),
+            lut: RutaLut(s.plus_lut()),
             formato: Formato::de(&s.plus_captura_formato()),
             vibracion: s.plus_vibracion_otros(),
             fuerza: s.plus_vibracion_fuerza().clamp(0, 200) as u8,
@@ -193,8 +218,13 @@ mod tests {
             Ajuste {
                 brillo: 0.5,
                 contraste: 1.0,
-                gamma: 0.5
+                gamma: 0.5,
+                ..Ajuste::default()
             }
         );
+        // Extra: el color también se acota.
+        let a = Ajuste::default().con_color(5.0, -9.0, f32::NAN, true);
+        assert_eq!((a.saturacion, a.temperatura, a.lut_fuerza, a.fxaa), (2.0, -1.0, 1.0, true));
+        assert_eq!(format!("{:?}", RutaLut("C:/carpeta/Película.cube".into())), "\"Película.cube\"");
     }
 }

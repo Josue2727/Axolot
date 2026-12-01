@@ -33,13 +33,14 @@ use windows::Win32::Graphics::Direct3D11::{
     D3D11_SDK_VERSION, D3D11_SHADER_RESOURCE_VIEW_DESC, D3D11_SHADER_RESOURCE_VIEW_DESC_0,
     D3D11_TEXTURE2D_DESC, D3D11_TEXTURE_ADDRESS_CLAMP,
     D3D11_USAGE_DEFAULT, D3D11_VIEWPORT, ID3D11Buffer, D3D11_BIND_CONSTANT_BUFFER,
-    D3D11_BUFFER_DESC,
+    D3D11_BUFFER_DESC, D3D11_SUBRESOURCE_DATA, D3D11_TEXTURE3D_DESC, D3D11_USAGE_IMMUTABLE,
+    ID3D11Texture3D,
 };
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_ALPHA_MODE_IGNORE, DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_NV12,
     DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R8G8_UNORM, DXGI_FORMAT_R8_UNORM,
-    DXGI_FORMAT_UNKNOWN, DXGI_SAMPLE_DESC,
+    DXGI_FORMAT_UNKNOWN, DXGI_SAMPLE_DESC, DXGI_FORMAT_R16G16B16A16_UNORM,
 };
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory2, IDXGIAdapter, IDXGIDevice1, IDXGIFactory2, IDXGIFactory5,
@@ -729,7 +730,34 @@ cbuffer Color : register(b1) {
     float4 mat;    // cr_v, cg_u, cg_v, cb_u
     float4 extra;  // viveza, tramado, kr, kb
     float4 ajuste; // Extra: brillo, contraste, gamma, -
+    float4 grado;  // Extra: saturación, temperatura, tamaño de la LUT (0 = sin), fuerza de la LUT
+    float4 suave;  // Extra: FXAA (1 = sí), -, -, -
 };
+
+// Extra: LUT 3D (.cube) de Ajustes.
+Texture3D    lutTex  : register(t2);
+SamplerState lutSamp : register(s1);
+
+// Extra: temperatura (−1 fría … 1 cálida, como un balance de blancos que conserva la luma),
+// saturación (1 = igual) y la LUT, después del brillo, el contraste y la gamma.
+float3 gradear(float3 rgb) {
+    const float3 k709 = float3(0.2126, 0.7152, 0.0722);
+    if (abs(grado.y) > 0.001) {
+        float l0 = dot(rgb, k709);
+        rgb *= float3(1.0 + 0.12 * grado.y, 1.0, 1.0 - 0.12 * grado.y);
+        rgb = saturate(rgb * (l0 / max(dot(rgb, k709), 1e-4)));
+    }
+    if (abs(grado.x - 1.0) > 0.001) {
+        float l = dot(rgb, k709);
+        rgb = saturate(lerp(l.xxx, rgb, grado.x));
+    }
+    if (grado.z > 1.5) {
+        // Centro de los texeles de las puntas: 0 y 1 caen justo en el primer y el último punto.
+        float3 p = saturate(rgb) * ((grado.z - 1.0) / grado.z) + 0.5 / grado.z;
+        rgb = lerp(rgb, lutTex.SampleLevel(lutSamp, p, 0).rgb, grado.w);
+    }
+    return rgb;
+}
 
 float3 a_rgb(float y, float2 c, float2 pos) {
     float yy = (y - rango.x) * rango.y;
@@ -748,6 +776,7 @@ float3 a_rgb(float y, float2 c, float2 pos) {
     if (abs(ajuste.z - 1.0) > 0.001 && ajuste.z > 0.0) {
         rgb = pow(rgb, 1.0 / ajuste.z);
     }
+    rgb = gradear(rgb);
     if (extra.y > 0.0) {
         float n = frac(52.9829189 * frac(dot(pos, float2(0.06711056, 0.00583715))));
         rgb += (n - 0.5) / 255.0;
@@ -762,6 +791,45 @@ float2 croma_uv(Texture2D luma, float2 uv) {
     uint w, h;
     luma.GetDimensions(w, h);
     return uv + float2(0.5 / float(w), 0.0);
+}
+
+// Extra: FXAA (el suavizado de bordes de Timothy Lottes, en su variante rápida): donde hay un
+// borde con contraste, se mezcla a lo largo del borde. Directo sobre el NV12: decide la luma y el
+// color sale de las mismas posiciones (pasar a RGB es lineal: mezclar antes o después da lo
+// mismo). Sin borde devuelve false y deja `y` y `c` como estaban.
+bool fxaa_nv12(Texture2D yt, Texture2D ct, SamplerState s, float2 p, inout float y,
+               inout float2 c) {
+    uint w, h;
+    yt.GetDimensions(w, h);
+    float2 tx = 1.0 / float2(w, h);
+    float m = yt.SampleLevel(s, p, 0).r;
+    float nw = yt.SampleLevel(s, p + float2(-0.5, -0.5) * tx, 0).r;
+    float ne = yt.SampleLevel(s, p + float2(0.5, -0.5) * tx, 0).r;
+    float sw = yt.SampleLevel(s, p + float2(-0.5, 0.5) * tx, 0).r;
+    float se = yt.SampleLevel(s, p + float2(0.5, 0.5) * tx, 0).r;
+    float mn = min(m, min(min(nw, ne), min(sw, se)));
+    float mx = max(m, max(max(nw, ne), max(sw, se)));
+    if (mx - mn < max(0.05, mx * 0.125)) {
+        return false;
+    }
+    float2 d = float2((sw + se) - (nw + ne), (nw + sw) - (ne + se));
+    float reduce = max((nw + ne + sw + se) * (0.25 / 8.0), 1.0 / 128.0);
+    d = clamp(d / (min(abs(d.x), abs(d.y)) + reduce), -8.0, 8.0) * tx;
+    float2 a0 = p + d * (1.0 / 3.0 - 0.5);
+    float2 a1 = p + d * (2.0 / 3.0 - 0.5);
+    float2 b0 = p - d * 0.5;
+    float2 b1 = p + d * 0.5;
+    float ya = 0.5 * (yt.SampleLevel(s, a0, 0).r + yt.SampleLevel(s, a1, 0).r);
+    float2 ca = 0.5 * (ct.SampleLevel(s, croma_uv(yt, a0), 0).rg
+                       + ct.SampleLevel(s, croma_uv(yt, a1), 0).rg);
+    float yb = 0.5 * ya + 0.25 * (yt.SampleLevel(s, b0, 0).r + yt.SampleLevel(s, b1, 0).r);
+    float2 cb = 0.5 * ca + 0.25 * (ct.SampleLevel(s, croma_uv(yt, b0), 0).rg
+                                   + ct.SampleLevel(s, croma_uv(yt, b1), 0).rg);
+    // Si la mezcla ancha se sale del rango de los vecinos, cruzó otro borde: la angosta.
+    bool ancha = yb >= mn && yb <= mx;
+    y = ancha ? yb : ya;
+    c = ancha ? cb : ca;
+    return true;
 }
 "#;
 
@@ -779,6 +847,9 @@ struct VSOut {
 float4 main(VSOut i) : SV_Target {
     float y = yTex.Sample(linSamp, i.uv).r;
     float2 uv = uvTex.Sample(linSamp, croma_uv(yTex, i.uv)).rg;
+    if (suave.x > 0.5) {
+        fxaa_nv12(yTex, uvTex, linSamp, i.uv, y, uv);
+    }
     return float4(a_rgb(y, uv, i.pos.xy), 1.0);
 }
 "#;
@@ -846,6 +917,12 @@ float catmull(float2 uv) {
 }
 
 float4 main(VSOut i) : SV_Target {
+    // Extra: con FXAA, en los bordes manda el suavizado; la nitidez, en el resto.
+    float fy = 0.0;
+    float2 fc = float2(0.5, 0.5);
+    if (suave.x > 0.5 && fxaa_nv12(yTex, uvTex, linSamp, i.uv, fy, fc)) {
+        return float4(a_rgb(fy, fc, i.pos.xy), 1.0);
+    }
     float c = catmull(i.uv);
     float n = Y(i.uv + float2(0.0, -texel.y));
     float s = Y(i.uv + float2(0.0,  texel.y));
@@ -904,16 +981,135 @@ pub fn ajuste() -> (f32, f32, f32) {
     )
 }
 
-/// Constantes del cbuffer `Color` (64 bytes) para la colorimetría actual.
-pub fn constantes_color() -> [f32; 16] {
+/// Extra: saturación (0…2), temperatura (−1…1), fuerza de la LUT (0…1) y FXAA, en bits de
+/// `f32`. Los pone la UI y valen en caliente.
+static SATURACION: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
+static TEMPERATURA: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static LUT_FUERZA: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3f80_0000);
+static FXAA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Extra: la LUT 3D de Ajustes y un número que cambia con cada una (el sink rehace su textura).
+static LUT: std::sync::Mutex<Option<std::sync::Arc<chiaki_media::lut::Cubo>>> =
+    std::sync::Mutex::new(None);
+static LUT_VERSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Extra: saturación (1 = igual), temperatura (0 = igual) y FXAA. Vale en caliente.
+pub fn set_grado(saturacion: f32, temperatura: f32, fxaa: bool) {
+    let o = std::sync::atomic::Ordering::Relaxed;
+    let acotar = |v: f32, min: f32, max: f32, si_no: f32| {
+        if v.is_finite() {
+            v.clamp(min, max)
+        } else {
+            si_no
+        }
+    };
+    SATURACION.store(acotar(saturacion, 0.0, 2.0, 1.0).to_bits(), o);
+    TEMPERATURA.store(acotar(temperatura, -1.0, 1.0, 0.0).to_bits(), o);
+    FXAA.store(fxaa, o);
+}
+
+/// (saturación, temperatura, FXAA) en uso.
+pub fn grado() -> (f32, f32, bool) {
+    let o = std::sync::atomic::Ordering::Relaxed;
+    (
+        f32::from_bits(SATURACION.load(o)),
+        f32::from_bits(TEMPERATURA.load(o)),
+        FXAA.load(o),
+    )
+}
+
+/// Extra: la LUT 3D (`None` = sin) y cuánto se nota (0…1). Vale en caliente.
+pub fn set_lut(cubo: Option<std::sync::Arc<chiaki_media::lut::Cubo>>, fuerza: f32) {
+    let o = std::sync::atomic::Ordering::Relaxed;
+    let fuerza = if fuerza.is_finite() { fuerza.clamp(0.0, 1.0) } else { 1.0 };
+    LUT_FUERZA.store(fuerza.to_bits(), o);
+    let mut actual = LUT.lock().unwrap_or_else(|e| e.into_inner());
+    let igual = match (&*actual, &cubo) {
+        (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
+        (None, None) => true,
+        _ => false,
+    };
+    if !igual {
+        *actual = cubo;
+        LUT_VERSION.fetch_add(1, o);
+    }
+}
+
+/// Constantes del cbuffer `Color` (96 bytes) para la colorimetría actual. El tamaño de la LUT
+/// va en 0: lo pone quien tenga su textura ([`vista_lut`]).
+pub fn constantes_color() -> [f32; 24] {
     let c = chiaki_media::colorimetria::actual();
     let (r, m) = chiaki_media::colorimetria::coeficientes(c);
     let (kr, kb) = c.matriz.kr_kb();
     let (brillo, contraste, gamma) = ajuste();
+    let (saturacion, temperatura, fxaa) = grado();
+    let fuerza = f32::from_bits(LUT_FUERZA.load(std::sync::atomic::Ordering::Relaxed));
     [
         r[0], r[1], r[2], r[3], m[0], m[1], m[2], m[3], viveza(), 1.0, kr, kb,
         brillo, contraste, gamma, 0.0,
+        saturacion, temperatura, 0.0, fuerza,
+        if fxaa { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0,
     ]
+}
+
+/// Extra: la LUT 3D como textura `R16G16B16A16_UNORM` (x = rojo, y = verde, z = azul).
+pub fn crear_lut(
+    device: &ID3D11Device,
+    cubo: &chiaki_media::lut::Cubo,
+) -> SysResult<ID3D11ShaderResourceView> {
+    let datos = cubo.rgba16();
+    let fila = cubo.tam * 8;
+    let desc = D3D11_TEXTURE3D_DESC {
+        Width: cubo.tam,
+        Height: cubo.tam,
+        Depth: cubo.tam,
+        MipLevels: 1,
+        Format: DXGI_FORMAT_R16G16B16A16_UNORM,
+        Usage: D3D11_USAGE_IMMUTABLE,
+        BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
+        CPUAccessFlags: 0,
+        MiscFlags: 0,
+    };
+    let inicial = D3D11_SUBRESOURCE_DATA {
+        pSysMem: datos.as_ptr().cast(),
+        SysMemPitch: fila,
+        SysMemSlicePitch: fila * cubo.tam,
+    };
+    // SAFETY: `datos` mide tam³ × 4 × 2 bytes y vive hasta después de crear la textura.
+    unsafe {
+        let mut tex: Option<ID3D11Texture3D> = None;
+        device.CreateTexture3D(&desc, Some(&inicial), Some(&mut tex))?;
+        let tex = tex.ok_or_else(|| SysError::Message("CreateTexture3D(lut): null".into()))?;
+        let mut srv: Option<ID3D11ShaderResourceView> = None;
+        device.CreateShaderResourceView(&tex, None, Some(&mut srv))?;
+        srv.ok_or_else(|| SysError::Message("CreateShaderResourceView(lut): null".into()))
+    }
+}
+
+/// Extra: la vista de la LUT de Ajustes en este dispositivo y su tamaño (se rehace si cambió).
+pub fn vista_lut(
+    device: &ID3D11Device,
+    shaders: &Shaders,
+) -> Option<(ID3D11ShaderResourceView, u32)> {
+    let version = LUT_VERSION.load(std::sync::atomic::Ordering::Relaxed);
+    let mut guardada = shaders.lut.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((v, vista)) = guardada.as_ref() {
+        if *v == version {
+            return vista.clone();
+        }
+    }
+    let cubo = LUT.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let vista = cubo.and_then(|c| match crear_lut(device, &c) {
+        Ok(v) => {
+            tracing::info!("plus: color LUT loaded ({0}x{0}x{0})", c.tam);
+            Some((v, c.tam))
+        }
+        Err(e) => {
+            tracing::warn!("plus: could not create the color LUT texture: {e}");
+            None
+        }
+    });
+    *guardada = Some((version, vista.clone()));
+    vista
 }
 
 /// Fuerza de la nitidez (0 = apagada), en bits de `f32`. La pone la UI.
@@ -963,7 +1159,7 @@ float4 main(VSOut i) : SV_Target {
     if (abs(ajuste.z - 1.0) > 0.001 && ajuste.z > 0.0) {
         rgb = pow(rgb, 1.0 / ajuste.z);
     }
-    return float4(rgb, 1.0);
+    return float4(gradear(rgb), 1.0);
 }
 "#;
 
@@ -1125,6 +1321,8 @@ pub struct Shaders {
     pub ps_p010_sdr: ID3D11PixelShader,
     pub ps_pq_sdr: ID3D11PixelShader,
     pub hdr_cb: ID3D11Buffer,
+    /// Extra: la textura de la LUT de Ajustes y la versión de la que salió (ver [`vista_lut`]).
+    pub lut: std::sync::Mutex<Option<(u64, Option<(ID3D11ShaderResourceView, u32)>)>>,
 }
 
 pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
@@ -1238,7 +1436,7 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
         let mut color_cb: Option<ID3D11Buffer> = None;
         device.CreateBuffer(
             &D3D11_BUFFER_DESC {
-                ByteWidth: 64,
+                ByteWidth: 96,
                 ..cb_desc
             },
             None,
@@ -1279,6 +1477,7 @@ pub fn create_shaders(device: &ID3D11Device) -> SysResult<Shaders> {
             ps_p010_sdr,
             ps_pq_sdr,
             hdr_cb: hdr_cb.ok_or_else(|| SysError::Message("CreateBuffer(hdr): null".into()))?,
+            lut: std::sync::Mutex::new(None),
         })
     }
 }
@@ -1386,10 +1585,16 @@ pub fn draw_and_present(
             let fuerza = nitidez();
             // Extra: también con RGBA en SDR (brillo, contraste y gamma de Ajustes).
             if matches!(source, DrawSource::Nv12(..)) || !d3d.hdr10 {
-                let k = constantes_color();
+                let mut k = constantes_color();
+                // Extra: la LUT de Ajustes (t2, con el mismo muestreo lineal en s1).
+                let lut = vista_lut(&d3d.device, shaders);
+                k[18] = lut.as_ref().map_or(0.0, |(_, tam)| *tam as f32);
                 d3d.context
                     .UpdateSubresource(&shaders.color_cb, 0, None, k.as_ptr().cast(), 0, 0);
                 d3d.context.PSSetConstantBuffers(1, Some(&[Some(shaders.color_cb.clone())]));
+                d3d.context
+                    .PSSetShaderResources(2, Some(&[lut.map(|(v, _)| v)]));
+                d3d.context.PSSetSamplers(1, Some(&[Some(shaders.sampler.clone())]));
             }
             let ps = match source {
                 DrawSource::Nv12(..) if fuerza > 0.0 => {

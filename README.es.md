@@ -226,6 +226,9 @@ un hub ni a los puertos del frente.
 - Empieza con **1080p, 60 fps, HEVC**. Si la imagen se rompe, baja primero la tasa de bits y
   después la resolución.
 - «Nitidez del video (estilo FSR)», en Ajustes → Imagen, casi no gasta tarjeta gráfica.
+- En **Ajustes → Imagen** también están la saturación, la temperatura, una **LUT de color
+  (.cube)** de DaVinci Resolve, Photoshop u OBS (en Windows) y **Suavizar bordes (FXAA)**. Valen
+  para Remote Play y el visor de capturadora; las capturas quedan como llegan.
 - ¿Juegas a 1080p en una pantalla más grande? La PS5 transmite como mucho a 1080p, así que se amplía
   en la PC: con una Radeon, **Ajustes → Imagen → AMD VideoSR**; con una GeForce RTX, **Ajustes →
   Imagen → NVIDIA RTX Video Super Resolution** (y RTX Video HDR en una pantalla HDR). Ver

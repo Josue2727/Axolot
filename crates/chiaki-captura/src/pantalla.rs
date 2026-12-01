@@ -28,6 +28,7 @@ use windows::Win32::Graphics::Direct3D11::{
     D3D11_USAGE_DEFAULT, D3D11_USAGE_DYNAMIC, D3D11_VIEWPORT, D3D11CreateDevice, ID3D11Buffer,
     ID3D11Device, ID3D11DeviceContext, ID3D11PixelShader, ID3D11RenderTargetView,
     ID3D11SamplerState, ID3D11ShaderResourceView, ID3D11Texture2D, ID3D11VertexShader,
+    D3D11_SUBRESOURCE_DATA, D3D11_TEXTURE3D_DESC, D3D11_USAGE_IMMUTABLE, ID3D11Texture3D,
 };
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
@@ -37,6 +38,7 @@ use windows::Win32::Graphics::DirectWrite::{
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_ALPHA_MODE_UNSPECIFIED, DXGI_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_R8_UNORM,
     DXGI_FORMAT_R8G8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_UNKNOWN, DXGI_SAMPLE_DESC,
+    DXGI_FORMAT_R16G16B16A16_UNORM,
 };
 use windows::Win32::Graphics::Dxgi::{
     DXGI_FEATURE_PRESENT_ALLOW_TEARING, DXGI_MWA_NO_ALT_ENTER, DXGI_PRESENT,
@@ -52,10 +54,32 @@ use super::Fotograma;
 use super::formato::{self, Sub};
 
 const SHADERS: &str = r"
-cbuffer C : register(b0) { float4 fr; float4 fg; float4 fb; float4 tam; float4 dst; };
+cbuffer C : register(b0) {
+    float4 fr; float4 fg; float4 fb; float4 tam; float4 dst;
+    // Extra: saturación, temperatura, tamaño de la LUT (0 = sin), fuerza de la LUT; FXAA.
+    float4 grado; float4 suave;
+};
 Texture2D<float4> t0 : register(t0);
 Texture2D<float4> t1 : register(t1);
 SamplerState lin : register(s0);
+// Extra: LUT 3D (.cube) de Ajustes.
+Texture3D<float4> lut : register(t2);
+static const float3 K709 = float3(0.2126, 0.7152, 0.0722);
+// Extra: temperatura (como un balance de blancos que conserva la luma), saturación y LUT,
+// después del brillo, el contraste y la gamma (lo mismo que en Remote Play).
+float3 gradear(float3 c) {
+    if (abs(grado.y) > 0.001) {
+        float l0 = dot(c, K709);
+        c *= float3(1.0 + 0.12 * grado.y, 1.0, 1.0 - 0.12 * grado.y);
+        c = saturate(c * (l0 / max(dot(c, K709), 1e-4)));
+    }
+    if (abs(grado.x - 1.0) > 0.001) c = saturate(lerp(dot(c, K709).xxx, c, grado.x));
+    if (grado.z > 1.5) {
+        float3 p = saturate(c) * ((grado.z - 1.0) / grado.z) + 0.5 / grado.z;
+        c = lerp(c, lut.SampleLevel(lin, p, 0).rgb, grado.w);
+    }
+    return c;
+}
 struct V { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
 V vs(uint id : SV_VertexID) {
     V o;
@@ -70,7 +94,7 @@ float4 rgb(float3 yuv) {
     // Extra: gamma del visor (dst.z; 1 = sin cambio). El brillo y el contraste ya vienen
     // dentro de la matriz.
     if (abs(dst.z - 1.0) > 0.001 && dst.z > 0.0) c = pow(c, 1.0 / dst.z);
-    return float4(c, 1);
+    return float4(gradear(c), 1);
 }
 int2 px(float2 uv) { return int2(min(uint2(uv * tam.xy), uint2(tam.xy) - 1)); }
 // Croma 4:2:0 «left» (H.264/MPEG-2): cada muestra va con una columna par de la luma y a mitad
@@ -135,9 +159,37 @@ float3 cas(int2 p, uint modo) {
 }
 float4 ps_yuy2(V i) : SV_Target { return float4(cas(px(i.uv), 0), 1); }
 float4 ps_nv12(V i) : SV_Target { return float4(cas(px(i.uv), 1), 1); }
+// Extra: FXAA (el suavizado de bordes de Timothy Lottes, en su variante rápida) sobre la imagen
+// RGB: donde hay un borde con contraste, se mezcla a lo largo del borde. Sin borde, false.
+float3 rgb_en(float2 p) { return t0.SampleLevel(lin, p, 0).rgb; }
+bool fxaa(float2 p, out float3 o) {
+    float2 tx = 1.0 / tam.xy;
+    o = rgb_en(p);
+    float m = dot(o, K709);
+    float nw = dot(rgb_en(p + float2(-0.5, -0.5) * tx), K709);
+    float ne = dot(rgb_en(p + float2(0.5, -0.5) * tx), K709);
+    float sw = dot(rgb_en(p + float2(-0.5, 0.5) * tx), K709);
+    float se = dot(rgb_en(p + float2(0.5, 0.5) * tx), K709);
+    float mn = min(m, min(min(nw, ne), min(sw, se)));
+    float mx = max(m, max(max(nw, ne), max(sw, se)));
+    if (mx - mn < max(0.05, mx * 0.125)) return false;
+    float2 d = float2((sw + se) - (nw + ne), (nw + sw) - (ne + se));
+    float reduce = max((nw + ne + sw + se) * (0.25 / 8.0), 1.0 / 128.0);
+    d = clamp(d / (min(abs(d.x), abs(d.y)) + reduce), -8.0, 8.0) * tx;
+    float3 a = 0.5 * (rgb_en(p + d * (1.0 / 3.0 - 0.5)) + rgb_en(p + d * (2.0 / 3.0 - 0.5)));
+    float3 b = 0.5 * a + 0.25 * (rgb_en(p - d * 0.5) + rgb_en(p + d * 0.5));
+    float lb = dot(b, K709);
+    // Si la mezcla ancha se sale del rango de los vecinos, cruzó otro borde: la angosta.
+    o = (lb < mn || lb > mx) ? a : b;
+    return true;
+}
 // RGB ya convertido (fluidez AMD o ventana de otro tamaño): a 1:1 con CAS; si se
 // amplía o reduce, bilineal en vez del píxel más cercano.
 float4 ps_rgb(V i) : SV_Target {
+    // Extra: FXAA en los bordes (la nitidez, en el resto). Con escalado entero no: se pidieron
+    // los píxeles tal cual.
+    float3 f;
+    if (suave.x > 0.5 && dst.w < 0.5 && fxaa(i.uv, f)) return float4(f, 1);
     if (abs(dst.x - tam.x) < 0.5 && abs(dst.y - tam.y) < 0.5) return float4(cas(px(i.uv), 2), 1);
     // Extra: escalado entero (dst.w = 1): cada píxel del video, un bloque nítido de píxeles.
     if (dst.w > 0.5) return float4(t0.Load(int3(px(i.uv), 0)).rgb, 1);
@@ -208,6 +260,14 @@ pub struct Ajuste {
     pub contraste: f32,
     /// 0,5 … 2 (1 = sin cambio; más alto aclara los tonos medios).
     pub gamma: f32,
+    /// Extra: 0 … 2 (1 = sin cambio; 0 = blanco y negro).
+    pub saturacion: f32,
+    /// Extra: −1 (fría) … 1 (cálida); 0 = sin cambio.
+    pub temperatura: f32,
+    /// Extra: cuánto se nota la LUT de Ajustes (0 … 1).
+    pub lut_fuerza: f32,
+    /// Extra: FXAA (suavizado de bordes).
+    pub fxaa: bool,
 }
 
 impl Default for Ajuste {
@@ -216,6 +276,10 @@ impl Default for Ajuste {
             brillo: 0.0,
             contraste: 1.0,
             gamma: 1.0,
+            saturacion: 1.0,
+            temperatura: 0.0,
+            lut_fuerza: 1.0,
+            fxaa: false,
         }
     }
 }
@@ -234,6 +298,25 @@ impl Ajuste {
             brillo: acotar(brillo, -0.5, 0.5, 0.0),
             contraste: acotar(contraste, 0.5, 1.5, 1.0),
             gamma: acotar(gamma, 0.5, 2.0, 1.0),
+            ..Ajuste::default()
+        }
+    }
+
+    /// Extra: con la saturación, la temperatura, la fuerza de la LUT y el FXAA (acotados).
+    pub fn con_color(self, saturacion: f32, temperatura: f32, lut_fuerza: f32, fxaa: bool) -> Ajuste {
+        let acotar = |v: f32, min: f32, max: f32, si_no: f32| {
+            if v.is_finite() {
+                v.clamp(min, max)
+            } else {
+                si_no
+            }
+        };
+        Ajuste {
+            saturacion: acotar(saturacion, 0.0, 2.0, 1.0),
+            temperatura: acotar(temperatura, -1.0, 1.0, 0.0),
+            lut_fuerza: acotar(lut_fuerza, 0.0, 1.0, 1.0),
+            fxaa,
+            ..self
         }
     }
 
@@ -252,6 +335,9 @@ struct Constantes {
     tam: [f32; 4],
     /// Tamaño de la imagen en pantalla (para saber si se escala).
     dst: [f32; 4],
+    /// Extra: saturación, temperatura, tamaño de la LUT, fuerza de la LUT; FXAA.
+    grado: [f32; 4],
+    suave: [f32; 4],
 }
 
 /// Textura BGRA del tamaño del video en la que se puede dibujar y leer.
@@ -298,6 +384,8 @@ pub struct Gpu {
     pub ajuste: Ajuste,
     /// Extra: escalado entero (el video crece solo de a 1×, 2×, 3×…, sin suavizar).
     pub entero: bool,
+    /// Extra: la LUT de Ajustes (ruta, vista de la textura 3D y puntos por eje).
+    lut: Option<(String, Option<(ID3D11ShaderResourceView, u32)>)>,
 }
 
 impl Gpu {
@@ -417,12 +505,78 @@ impl Gpu {
                 dibujo_hdr: Default::default(),
                 ajuste: Ajuste::default(),
                 entero: false,
+                lut: None,
             })
         }
     }
 
     pub fn hay_video(&self) -> bool {
         self.tex.is_some()
+    }
+
+    /// Extra: la LUT 3D (.cube) de Ajustes; `""` = sin. Solo se lee de nuevo si cambia la ruta.
+    pub fn poner_lut(&mut self, ruta: &str) {
+        if self.lut.as_ref().is_some_and(|(r, _)| r == ruta) {
+            return;
+        }
+        let vista = if ruta.is_empty() {
+            None
+        } else {
+            match chiaki_media::lut::abrir(std::path::Path::new(ruta)) {
+                Ok(cubo) => match self.textura_lut(&cubo) {
+                    Ok(v) => {
+                        tracing::info!("capture: color LUT loaded ({0}x{0}x{0})", cubo.tam);
+                        Some((v, cubo.tam))
+                    }
+                    Err(e) => {
+                        tracing::warn!("capture: could not create the color LUT texture: {e}");
+                        None
+                    }
+                },
+                Err(e) => {
+                    tracing::warn!("capture: could not read the color LUT: {e}");
+                    None
+                }
+            }
+        };
+        self.lut = Some((ruta.to_owned(), vista));
+    }
+
+    /// La LUT como textura 3D `R16G16B16A16_UNORM` (x = rojo, y = verde, z = azul).
+    fn textura_lut(&self, cubo: &chiaki_media::lut::Cubo) -> Result<ID3D11ShaderResourceView> {
+        let datos = cubo.rgba16();
+        let fila = cubo.tam * 8;
+        // SAFETY: `datos` mide tam³ × 4 × 2 bytes y vive hasta después de crear la textura.
+        unsafe {
+            let mut tex: Option<ID3D11Texture3D> = None;
+            self.disp.CreateTexture3D(
+                &D3D11_TEXTURE3D_DESC {
+                    Width: cubo.tam,
+                    Height: cubo.tam,
+                    Depth: cubo.tam,
+                    MipLevels: 1,
+                    Format: DXGI_FORMAT_R16G16B16A16_UNORM,
+                    Usage: D3D11_USAGE_IMMUTABLE,
+                    BindFlags: D3D11_BIND_SHADER_RESOURCE.0 as u32,
+                    CPUAccessFlags: 0,
+                    MiscFlags: 0,
+                },
+                Some(&D3D11_SUBRESOURCE_DATA {
+                    pSysMem: datos.as_ptr().cast(),
+                    SysMemPitch: fila,
+                    SysMemSlicePitch: fila * cubo.tam,
+                }),
+                Some(&mut tex),
+            )?;
+            let tex = tex.ok_or_else(windows::core::Error::empty)?;
+            let mut srv = None;
+            self.disp.CreateShaderResourceView(&tex, None, Some(&mut srv))?;
+            srv.ok_or_else(windows::core::Error::empty)
+        }
+    }
+
+    fn vista_lut(&self) -> Option<(ID3D11ShaderResourceView, u32)> {
+        self.lut.as_ref().and_then(|(_, v)| v.clone())
     }
 
     pub fn tam_video(&self) -> Option<(u32, u32)> {
@@ -569,7 +723,16 @@ impl Gpu {
         fuente: (u32, u32),
     ) {
         let (x, y, w, h) = caja;
+        let lut = self.vista_lut();
+        let a = self.ajuste;
         let c = Constantes {
+            grado: [
+                a.saturacion,
+                a.temperatura,
+                lut.as_ref().map_or(0.0, |(_, tam)| *tam as f32),
+                a.lut_fuerza,
+            ],
+            suave: [if a.fxaa { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
             filas: self.ajuste.en_matriz(matriz),
             tam: [
                 fuente.0 as f32,
@@ -603,6 +766,8 @@ impl Gpu {
             self.ctx.VSSetShader(&self.vs, None);
             self.ctx.PSSetShader(ps, None);
             self.ctx.PSSetShaderResources(0, Some(vistas));
+            self.ctx
+                .PSSetShaderResources(2, Some(&[lut.map(|(v, _)| v)]));
             self.ctx
                 .PSSetSamplers(0, Some(&[Some(self.muestreo.clone())]));
             self.ctx
@@ -817,7 +982,9 @@ impl Gpu {
         let escala = (caja.2 - t.ancho as f32).abs() > 0.5 || (caja.3 - t.alto as f32).abs() > 0.5;
         // RGB: lo que ponga la fluidez o, si la ventana no mide lo mismo que el video, el
         // fotograma convertido para escalarlo suave.
-        let rgb = match (&self.fuente_rgb, escala) {
+        // Extra: el FXAA va sobre la imagen ya convertida a RGB (también a 1:1).
+        let fxaa = self.ajuste.fxaa && !self.entero;
+        let rgb = match (&self.fuente_rgb, escala || fxaa) {
             (Some(v), _) => Some(v.clone()),
             (None, true) => self.a_rgb(matriz).map(|(_, v)| v),
             (None, false) => None,
@@ -1566,6 +1733,74 @@ mod tests {
             alto: 4,
             ..Fotograma::vacio()
         }
+    }
+
+    /// Extra: un YUY2 de `lado`×`lado` con un color por píxel.
+    fn yuy2(lado: u32, f: impl Fn(u32, u32) -> (u8, u8, u8)) -> Fotograma {
+        let mut datos = Vec::new();
+        for y in 0..lado {
+            for x in (0..lado).step_by(2) {
+                let (y0, u, v) = f(x, y);
+                let (y1, _, _) = f(x + 1, y);
+                datos.extend_from_slice(&[y0, u, y1, v]);
+            }
+        }
+        Fotograma {
+            datos,
+            sub: Sub::Yuy2,
+            ancho: lado,
+            alto: lado,
+            ..Fotograma::vacio()
+        }
+    }
+
+    /// Extra: saturación, temperatura, LUT .cube y FXAA en el visor.
+    #[test]
+    fn color_y_fxaa_en_el_visor() {
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        let k709 = |c: [f32; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        gpu.subir(&yuy2(16, |_, _| (90, 100, 200))).unwrap();
+        let original = dibujar_y_leer(&gpu, 16, 16)[8 * 16 + 8];
+        assert!(original[0] > original[2] + 0.2, "rojizo: {original:?}");
+        // Saturación 0: gris con la misma luma.
+        gpu.ajuste = Ajuste::default().con_color(0.0, 0.0, 1.0, false);
+        let gris = dibujar_y_leer(&gpu, 16, 16)[8 * 16 + 8];
+        assert!((gris[0] - gris[1]).abs() < 0.01 && (gris[1] - gris[2]).abs() < 0.01, "{gris:?}");
+        assert!((k709(gris) - k709(original)).abs() < 0.01);
+        // Temperatura: más rojo que azul, con la misma luma.
+        gpu.subir(&yuy2(16, |_, _| (126, 128, 128))).unwrap();
+        gpu.ajuste = Ajuste::default().con_color(1.0, 1.0, 1.0, false);
+        let calido = dibujar_y_leer(&gpu, 16, 16)[8 * 16 + 8];
+        assert!(calido[0] > calido[2] + 0.08, "cálido: {calido:?}");
+        assert!((k709(calido) - 0.5).abs() < 0.01, "{calido:?}");
+        // LUT que invierte, leída de un .cube.
+        let ruta = std::env::temp_dir().join(format!("axolot-lut-{}.cube", std::process::id()));
+        let mut cube = String::from("LUT_3D_SIZE 9
+");
+        for c in chiaki_media::lut::Cubo::identidad(9).datos {
+            cube += &format!("{} {} {}
+", 1.0 - c[0], 1.0 - c[1], 1.0 - c[2]);
+        }
+        std::fs::write(&ruta, cube).unwrap();
+        gpu.subir(&yuy2(16, |_, _| (90, 100, 200))).unwrap();
+        gpu.ajuste = Ajuste::default();
+        gpu.poner_lut(&ruta.to_string_lossy());
+        let invertido = dibujar_y_leer(&gpu, 16, 16)[8 * 16 + 8];
+        let _ = std::fs::remove_file(&ruta);
+        for c in 0..3 {
+            assert!((invertido[c] - (1.0 - original[c])).abs() < 0.02, "{invertido:?}");
+        }
+        gpu.poner_lut("");
+        // FXAA: una escalera a 45° gana grises en el borde; con escalado entero, no.
+        gpu.subir(&yuy2(32, |x, y| (if x > y { 235 } else { 16 }, 128, 128))).unwrap();
+        let grises = |px: &[[f32; 3]]| px.iter().filter(|c| c[1] > 0.12 && c[1] < 0.88).count();
+        let sin = grises(&dibujar_y_leer(&gpu, 32, 32));
+        gpu.ajuste = Ajuste::default().con_color(1.0, 0.0, 1.0, true);
+        let con = grises(&dibujar_y_leer(&gpu, 32, 32));
+        gpu.entero = true;
+        let entero = grises(&dibujar_y_leer(&gpu, 32, 32));
+        assert!(con > sin + 16, "grises: {sin} sin FXAA, {con} con FXAA");
+        assert_eq!(entero, sin, "con escalado entero no se suaviza");
     }
 
     /// Pasar por la imagen RGB (lo que hace la fluidez) da lo mismo que dibujar directo.

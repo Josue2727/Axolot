@@ -219,6 +219,9 @@ or a front-panel port.
 - Start with **1080p, 60 fps, HEVC**. If the picture breaks up, lower the bitrate before the
   resolution.
 - «Video sharpening (FSR-style)» in Settings → Picture is almost free on the GPU.
+- **Settings → Picture** also has saturation, temperature, a **color LUT (.cube)** from DaVinci
+  Resolve, Photoshop or OBS (on Windows) and **Smooth edges (FXAA)**. They apply to Remote Play
+  and the capture card viewer; screenshots stay as they come.
 - Playing 1080p on a bigger screen? The PS5 streams at most 1080p, so upscale it on the PC: with a
   Radeon, **Settings → Picture → AMD VideoSR**; with a GeForce RTX, **Settings → Picture → NVIDIA RTX
   Video Super Resolution** (and RTX Video HDR on an HDR screen). See [docs/NVIDIA.md](docs/NVIDIA.md).

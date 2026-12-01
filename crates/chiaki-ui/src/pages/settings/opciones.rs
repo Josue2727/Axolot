@@ -1,7 +1,8 @@
 //! Extra: las opciones nuevas de Ajustes → Extras, todas con su interruptor:
 //!
 //! - Inicio: al abrir Axolot, despertar la consola, última sesión y acceso a Clips.
-//! - Imagen: brillo, contraste y gamma (Remote Play y visor de capturadora).
+//! - Imagen: brillo, contraste, gamma, saturación, temperatura, LUT .cube y FXAA (Remote Play y
+//!   visor de capturadora).
 //! - Visor de capturadora: siempre encima, escalado entero y formato de F12.
 //! - Controles: batería y vibración de los mandos que no son DualSense.
 //! - Grabación: sonido, carpeta, nombre y antigüedad de los clips.
@@ -30,6 +31,11 @@ struct Valores {
     brillo: f64,
     contraste: f64,
     gamma: f64,
+    saturacion: f64,
+    temperatura: f64,
+    lut: String,
+    lut_fuerza: f64,
+    fxaa: bool,
     encima: bool,
     entero: bool,
     vsync: bool,
@@ -57,6 +63,11 @@ fn valores(shell: &AppShell) -> Valores {
         brillo: s.plus_brillo().clamp(-0.5, 0.5),
         contraste: s.plus_contraste().clamp(0.5, 1.5),
         gamma: s.plus_gamma().clamp(0.5, 2.0),
+        saturacion: s.plus_saturacion().clamp(0.0, 2.0),
+        temperatura: s.plus_temperatura().clamp(-1.0, 1.0),
+        lut: s.plus_lut(),
+        lut_fuerza: s.plus_lut_fuerza().clamp(0.0, 1.0),
+        fxaa: s.plus_fxaa(),
         encima: s.plus_visor_encima(),
         entero: s.plus_visor_entero(),
         vsync: s.plus_visor_vsync(),
@@ -173,9 +184,117 @@ pub(super) fn imagen(shell: &AppShell, sec: &mut Section) {
             crate::plus::aplicar_nitidez(s);
         },
     ));
+    // Extra: color — saturación, temperatura, LUT .cube y FXAA.
+    sec.push(slider_row(
+        "plus-saturacion",
+        t!("settings.extras.saturation"),
+        Some(t!("settings.extras.saturation_desc")),
+        etiquetas,
+        true,
+        v.saturacion,
+        0.0,
+        2.0,
+        0.05,
+        texto_ajuste(v.saturacion, 1.0),
+        |x, s| {
+            s.set_plus_saturacion(paso(x, 0.05));
+            crate::plus::aplicar_nitidez(s);
+        },
+    ));
+    sec.push(slider_row(
+        "plus-temperatura",
+        t!("settings.extras.temperature"),
+        Some(t!("settings.extras.temperature_desc")),
+        etiquetas,
+        true,
+        v.temperatura,
+        -1.0,
+        1.0,
+        0.05,
+        if v.temperatura.abs() < 0.001 {
+            t!("settings.extras.image_as_is").to_owned()
+        } else {
+            format!("{:+.2}", v.temperatura)
+        },
+        |x, s| {
+            s.set_plus_temperatura(paso(x, 0.05));
+            crate::plus::aplicar_nitidez(s);
+        },
+    ));
+    // La LUT, solo en Windows: en Linux el sombreador de gpui todavía no la aplica.
+    if cfg!(windows) {
+        let nombre = std::path::Path::new(&v.lut)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let hay_lut = !v.lut.is_empty();
+        let detalle = if hay_lut {
+            t!("settings.extras.lut_in_use", name = nombre)
+        } else {
+            t!("settings.extras.lut_desc").to_owned()
+        };
+        sec.push(action_row(
+            "plus-lut",
+            t!("settings.extras.lut"),
+            Some(&detalle),
+            "lut cube .cube color colour grading etalonaje look estilo filtro filter resolve",
+            true,
+            t!("common.select"),
+            false,
+            elegir_lut,
+        ));
+        sec.push(slider_row(
+            "plus-lut-fuerza",
+            t!("settings.extras.lut_strength"),
+            None,
+            "lut cube intensidad strength fuerza",
+            hay_lut,
+            v.lut_fuerza,
+            0.0,
+            1.0,
+            0.05,
+            format!("{:.0} %", v.lut_fuerza * 100.0),
+            |x, s| {
+                s.set_plus_lut_fuerza(paso(x, 0.05));
+                crate::plus::aplicar_nitidez(s);
+            },
+        ));
+        sec.push(action_row(
+            "plus-lut-quitar",
+            t!("settings.extras.lut_remove"),
+            None,
+            "lut cube quitar remove",
+            hay_lut,
+            t!("settings.consoles.remove"),
+            false,
+            |shell, cx| {
+                guardar(shell, cx, |s| {
+                    s.set_plus_lut(String::new());
+                    crate::plus::aplicar_nitidez(s);
+                });
+            },
+        ));
+    }
+    sec.push(toggle_row_with(
+        "plus-fxaa",
+        t!("settings.extras.fxaa"),
+        Some(t!("settings.extras.fxaa_desc")),
+        "fxaa antialiasing suavizar bordes smooth edges dientes de sierra jaggies",
+        true,
+        v.fxaa,
+        |on, s| {
+            s.set_plus_fxaa(on);
+            crate::plus::aplicar_nitidez(s);
+        },
+    ));
     let tocado = v.brillo.abs() > 0.001
         || (v.contraste - 1.0).abs() > 0.001
-        || (v.gamma - 1.0).abs() > 0.001;
+        || (v.gamma - 1.0).abs() > 0.001
+        || (v.saturacion - 1.0).abs() > 0.001
+        || v.temperatura.abs() > 0.001
+        || !v.lut.is_empty()
+        || (v.lut_fuerza - 1.0).abs() > 0.001
+        || v.fxaa;
     sec.push(action_row(
         "plus-imagen-restablecer",
         t!("settings.extras.image_reset"),
@@ -189,6 +308,11 @@ pub(super) fn imagen(shell: &AppShell, sec: &mut Section) {
                 s.set_plus_brillo(0.0);
                 s.set_plus_contraste(1.0);
                 s.set_plus_gamma(1.0);
+                s.set_plus_saturacion(1.0);
+                s.set_plus_temperatura(0.0);
+                s.set_plus_lut(String::new());
+                s.set_plus_lut_fuerza(1.0);
+                s.set_plus_fxaa(false);
                 crate::plus::aplicar_nitidez(s);
             });
         },
@@ -452,6 +576,59 @@ fn guardar(shell: &mut AppShell, cx: &mut Context<AppShell>, f: impl FnOnce(&mut
 fn hay_ffmpeg() -> bool {
     static HAY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *HAY.get_or_init(|| chiaki_plus::vertical::ffmpeg().is_some())
+}
+
+/// Extra: elige una LUT .cube, la lee para ver que sirve y la deja puesta.
+fn elegir_lut(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    let rx = cx.prompt_for_paths(PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt: None,
+    });
+    cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
+        let Ok(Ok(Some(mut rutas))) = rx.await else {
+            return;
+        };
+        let Some(ruta) = rutas.pop() else {
+            return;
+        };
+        let nombre = ruta
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        // Una LUT de 65³ son unos 270 000 renglones: fuera del hilo de la interfaz.
+        let leida = {
+            let ruta = ruta.clone();
+            cx.background_executor()
+                .spawn(async move { chiaki_media::lut::abrir(&ruta).map(|c| c.tam) })
+                .await
+        };
+        let _ = this.update(cx, |shell, cx| match leida {
+            Ok(tam) => {
+                tracing::info!("settings: color LUT chosen ({tam}x{tam}x{tam})");
+                let ruta = ruta.to_string_lossy().into_owned();
+                guardar(shell, cx, |s| {
+                    s.set_plus_lut(ruta);
+                    crate::plus::aplicar_nitidez(s);
+                });
+                shell.push_toast(
+                    ToastData::new(ToastKind::Success, t!("settings.extras.lut"))
+                        .message(t!("settings.extras.lut_in_use", name = nombre)),
+                    cx,
+                );
+            }
+            Err(e) => {
+                tracing::warn!("settings: color LUT rejected: {e}");
+                shell.push_toast(
+                    ToastData::new(ToastKind::Danger, t!("settings.extras.lut_failed"))
+                        .message(t!("settings.extras.lut_failed_desc")),
+                    cx,
+                );
+            }
+        });
+    })
+    .detach();
 }
 
 /// Abre el selector de archivos, guarda una copia del sonido elegido y lo suena.
