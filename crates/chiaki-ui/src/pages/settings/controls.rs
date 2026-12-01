@@ -40,6 +40,7 @@ pub(crate) fn sections(
     let haptic = s.haptic_override();
     let deadzone = s.stick_deadzone();
     let tactil = Tactil::de(&s);
+    let raton = crate::pages::stream::raton::ajustes_de(&s);
     drop(s);
 
     let mut keyboard_section = Section::new(t!("settings.controls.section_keyboard"));
@@ -255,7 +256,75 @@ pub(crate) fn sections(
         |v, s| s.set_haptic_override((v * 10.0).round() / 10.0),
     ));
 
-    vec![keyboard_section, keymap_section, controller, dpad, haptics, seccion_tactil(tactil)]
+    let mut v = vec![keyboard_section, keymap_section, controller, dpad, haptics, seccion_tactil(tactil)];
+    // Extra: el mouse como stick (solo en Windows por ahora), después del teclado.
+    if crate::pages::stream::raton::DISPONIBLE {
+        v.insert(1, seccion_raton(raton));
+    }
+    v
+}
+
+/// Extra: «Mouse como mando»: el perfil (con su hoja de referencia), la sensibilidad, el
+/// suavizado y el eje vertical. Vale en caliente, también con el stream abierto.
+fn seccion_raton(a: chiaki_input::raton::Ajustes) -> Section {
+    use crate::pages::stream::raton::{ayuda, nombre};
+    use chiaki_input::raton::{Perfil, SENSIBILIDAD_MAX, SENSIBILIDAD_MIN, SUAVIZADO_MAX};
+    let encendido = a.perfil != Perfil::Apagado;
+    let mut sec = Section::new(t!("raton.seccion"));
+    sec.push(select_row(
+        "controls-raton-perfil",
+        t!("raton.perfil"),
+        Some(ayuda(a.perfil)),
+        "mouse raton ratón stick camara cámara conducir volante kbm teclado y mouse",
+        true,
+        Perfil::TODOS
+            .iter()
+            .map(|p| crate::components::SelectOption::new(p.clave(), nombre(*p)))
+            .collect(),
+        a.perfil.clave(),
+        |v, s| s.set_plus_raton_perfil(v.to_owned()),
+    ));
+    sec.push(slider_row(
+        "controls-raton-sensibilidad",
+        t!("raton.sensibilidad"),
+        None,
+        "mouse raton ratón sensibilidad sensitivity dpi",
+        encendido,
+        f64::from(a.sensibilidad),
+        SENSIBILIDAD_MIN,
+        SENSIBILIDAD_MAX,
+        0.1,
+        format!("{:.1}×", a.sensibilidad),
+        |v, s| s.set_plus_raton_sensibilidad(v),
+    ));
+    sec.push(slider_row(
+        "controls-raton-suavizado",
+        t!("raton.suavizado"),
+        Some(t!("raton.suavizado_desc")),
+        "mouse raton ratón suavizado smoothing",
+        encendido,
+        f64::from(a.suavizado),
+        0.0,
+        SUAVIZADO_MAX,
+        0.05,
+        if a.suavizado < 0.01 {
+            t!("raton.sin_suavizar").to_owned()
+        } else {
+            format!("{:.0} %", a.suavizado * 100.0)
+        },
+        |v, s| s.set_plus_raton_suavizado(v),
+    ));
+    // En «Conducir» el mouse no sube ni baja nada.
+    sec.push(super::toggle_row_with(
+        "controls-raton-invertir-y",
+        t!("raton.invertir_y"),
+        None,
+        "mouse raton ratón invertir invert eje vertical",
+        a.perfil == Perfil::APie,
+        a.invertir_y,
+        |v, s| s.set_plus_raton_invertir_y(v),
+    ));
+    sec
 }
 
 /// Extra: lo de las pantallas táctiles (ver `crate::tactil` y `pages::stream::pantalla`).

@@ -74,6 +74,8 @@ pub struct Opciones {
     pub bateria: bool,
     /// Extra: control local por HTTP (`None` = apagado); su `Debug` no muestra el token.
     pub control: Option<chiaki_plus::control::Config>,
+    /// Extra: el mouse como stick (con «Teclado con la capturadora»).
+    pub raton: chiaki_input::raton::Ajustes,
 }
 
 impl Default for Opciones {
@@ -89,6 +91,7 @@ impl Default for Opciones {
             fuerza: 100,
             bateria: true,
             control: None,
+            raton: chiaki_input::raton::Ajustes::default(),
         }
     }
 }
@@ -119,6 +122,12 @@ impl Opciones {
                 s.plus_control(),
                 s.plus_control_puerto(),
                 &s.plus_control_token(),
+            ),
+            raton: chiaki_input::raton::Ajustes::nuevos(
+                chiaki_input::raton::Perfil::de_clave(&s.plus_raton_perfil()),
+                s.plus_raton_sensibilidad(),
+                s.plus_raton_suavizado(),
+                s.plus_raton_invertir_y(),
             ),
         }
     }

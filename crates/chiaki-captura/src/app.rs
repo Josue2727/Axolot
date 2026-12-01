@@ -215,6 +215,8 @@ fn guardar_streamer(v: bool) {
 thread_local! {
     static EVENTOS: RefCell<Vec<Evento>> = const { RefCell::new(Vec::new()) };
     static ULTIMO_MOUSE: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// Extra: el mouse está dentro del juego (como stick): el cursor no se muestra.
+    static RATON_DENTRO: Cell<bool> = const { Cell::new(false) };
 }
 
 /// El cursor se esconde tras 2 s sin mover el mouse (se juega con el control y así no sale en
@@ -288,14 +290,17 @@ extern "system" fn proc_ventana(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 empujar(Evento::ConFoco);
                 DefWindowProcW(hwnd, msg, wp, lp)
             }
-            WM_SETCURSOR if (lp.0 & 0xFFFF) as u32 == HTCLIENT && cursor_oculto() => {
+            WM_SETCURSOR
+                if (lp.0 & 0xFFFF) as u32 == HTCLIENT
+                    && (cursor_oculto() || RATON_DENTRO.get()) =>
+            {
                 SetCursor(None);
                 LRESULT(1)
             }
             WM_MOUSEMOVE => {
                 let estaba_oculto = cursor_oculto();
                 ULTIMO_MOUSE.set(Some(Instant::now()));
-                if estaba_oculto {
+                if estaba_oculto && !RATON_DENTRO.get() {
                     SetCursor(LoadCursorW(None, IDC_ARROW).ok());
                 }
                 // Extra: con el izquierdo apretado es un arrastre (la barra del volumen).
@@ -1022,6 +1027,14 @@ fn datos_menu(
     }
 }
 
+/// Extra: la hoja de referencia del mouse como stick (qué hace cada botón y cómo soltarlo).
+fn ayuda_raton(p: chiaki_input::raton::Perfil) -> &'static str {
+    match p {
+        chiaki_input::raton::Perfil::Conducir => t!("raton.ayuda_conducir"),
+        _ => t!("raton.ayuda_pie"),
+    }
+}
+
 /// Extra: «1:23 de 5:00» mientras se mide el informe de rendimiento.
 fn progreso_informe() -> Option<String> {
     use chiaki_media::medicion::{progreso, reloj};
@@ -1296,6 +1309,9 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
         (Some(m), Some(s)) if m.usa_teclado() => Some(Teclado::desde_ajustes(s)),
         _ => None,
     };
+    // Extra: y el mouse como stick (Ajustes › Control › Mouse como mando), junto al teclado.
+    let mut raton_juego = chiaki_input::raton::EnJuego::default();
+    let mut raton_antes = false;
     drop(ajustes);
     let mut espera_previa = false;
     let mut ultimo_seq = 0u64;
@@ -1437,6 +1453,22 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 Evento::Tecla {
                     vk, ctrl, alt, repetida, ..
                 } => {
+                    // Extra: Ctrl+Alt+M suelta el mouse como stick (o lo vuelve a tomar).
+                    if vk == VK_M && ctrl && alt && raton_juego.activo() {
+                        let texto = if raton_juego.alternar_suelto() {
+                            t!("raton.suelto")
+                        } else {
+                            t!("raton.vuelto")
+                        };
+                        temporal = Some((
+                            Aviso {
+                                texto: texto.to_owned(),
+                                centrado: false,
+                            },
+                            ahora + Duration::from_secs(4),
+                        ));
+                        continue;
+                    }
                     // Teclado → PS5: con el menú cerrado, las teclas del mapa van a la consola.
                     if let Some(t) = teclado.as_mut().filter(|_| !menu_rapido.abierto)
                         && let Some(tecla) = t.para_la_ps5(vk.0, ctrl, alt)
@@ -1472,7 +1504,8 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                     let (w, h) = (pantalla.tam.0 as f32, pantalla.tam.1 as f32);
                     let bajo = menu::bajo_raton(w, h, &filas, x as f32, y as f32);
                     match boton {
-                        Some(Boton::Derecho) => {
+                        // Extra: con el mouse como stick, el derecho es L2 (no abre el menú).
+                        Some(Boton::Derecho) if !raton_juego.capturado() => {
                             origen_menu = "right click";
                             teclas_menu.push(TeclaMenu::Alternar);
                         }
@@ -1517,6 +1550,11 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                             }
                             menu::BajoRaton::Panel | menu::BajoRaton::Fuera => {}
                         },
+                        // Extra: con el mouse como stick suelto, un clic en la imagen lo vuelve a
+                        // tomar.
+                        Some(Boton::Izquierdo) if raton_juego.activo() => {
+                            raton_juego.tomar_de_nuevo();
+                        }
                         None | Some(Boton::Arrastre) if menu_rapido.abierto => {
                             // Extra: se soltó fuera de la ventana: el arrastre termina ahí.
                             if boton.is_none() {
@@ -1937,9 +1975,31 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
                 if menu_rapido.abierto {
                     teclado_cambio |= t.soltar_todo();
                 }
-                if teclado_cambio {
-                    m.teclado(t.estado());
+                // Extra: el mouse como stick, con la ventana al frente y el menú cerrado; la
+                // primera vez, la ayuda del perfil.
+                // SAFETY: solo consulta qué ventana está al frente.
+                let al_frente =
+                    unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() }
+                        == hwnd;
+                let ventana = (al_frente && !menu_rapido.abierto).then_some(hwnd.0 as isize);
+                let (del_raton, avisar) = raton_juego.paso(opciones.raton, ventana, ahora);
+                RATON_DENTRO.set(raton_juego.capturado());
+                if let Some(p) = avisar {
+                    temporal = Some((
+                        Aviso {
+                            texto: ayuda_raton(p).to_owned(),
+                            centrado: false,
+                        },
+                        ahora + Duration::from_secs(10),
+                    ));
                 }
+                if teclado_cambio || del_raton.is_some() || raton_antes {
+                    m.teclado(chiaki_input::combine_states(&[
+                        t.estado(),
+                        del_raton.unwrap_or_default(),
+                    ]));
+                }
+                raton_antes = del_raton.is_some();
             }
         }
         if op

@@ -1482,6 +1482,11 @@ impl Settings {
     acc_bool!(plus_control, set_plus_control, "plus/control_http", false);
     acc_int!(plus_control_puerto, set_plus_control_puerto, "plus/control_puerto", 38470);
     acc_string!(plus_control_token, set_plus_control_token, "plus/control_token");
+    // Extra: el mouse como stick (chiaki-input/raton.rs): "" apagado, "pie" o "conducir".
+    acc_string!(plus_raton_perfil, set_plus_raton_perfil, "plus/raton_perfil");
+    acc_float!(plus_raton_sensibilidad, set_plus_raton_sensibilidad, "plus/raton_sensibilidad", 1.0);
+    acc_float!(plus_raton_suavizado, set_plus_raton_suavizado, "plus/raton_suavizado", 0.3);
+    acc_bool!(plus_raton_invertir_y, set_plus_raton_invertir_y, "plus/raton_invertir_y", false);
     // Controles.
     acc_bool!(plus_bateria, set_plus_bateria, "plus/bateria", true);
     acc_bool!(plus_vibracion_otros, set_plus_vibracion_otros, "plus/vibracion_otros", true);

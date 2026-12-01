@@ -26,6 +26,8 @@ pub(crate) mod hud;
 pub(crate) mod menu;
 // Extra: la pantalla táctil en el juego (panel táctil del DualSense y mando en pantalla).
 pub(crate) mod pantalla;
+// Extra: el mouse como stick.
+pub(crate) mod raton;
 pub mod state;
 
 pub use state::shutdown;
@@ -133,7 +135,16 @@ pub fn page(
     // settings/fullscreen_doubleclick: Doppelklick-Toggle nur wenn der
     // Schalter an ist (F11 wirkt unabhängig davon).
     let doubleclick_fullscreen = snap.doubleclick_fullscreen;
-    let on_video_click = cx.listener(move |_shell, ev: &gpui::ClickEvent, window, _cx| {
+    let on_video_click = cx.listener(move |_shell, ev: &gpui::ClickEvent, window, cx| {
+        // Extra: con el mouse como stick, un clic lo vuelve a tomar y el doble clic es del
+        // juego (F11 sigue cambiando la pantalla completa).
+        if cx.has_global::<StreamUiState>() {
+            let raton = &mut cx.global_mut::<StreamUiState>().raton;
+            if raton.activo() {
+                raton.tomar_de_nuevo();
+                return;
+            }
+        }
         if doubleclick_fullscreen && ev.click_count() >= 2 {
             window.toggle_fullscreen();
         }
@@ -201,7 +212,7 @@ pub fn page(
         .on_click(on_video_click);
     // settings/hide_cursor: solange gestreamt wird, versteckt der Stream den
     // Mauszeiger über der Video-Fläche (gpui setzt den Style beim Hover).
-    if snap.stage == Stage::Streaming && snap.hide_cursor {
+    if snap.stage == Stage::Streaming && (snap.hide_cursor || snap.raton_capturado) {
         video_area = video_area.cursor(gpui::CursorStyle::None);
     }
     if gpu_mode {

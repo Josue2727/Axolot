@@ -95,6 +95,8 @@ pub enum Accion {
     BotonPs,
     /// Clic del panel táctil (pulso corto).
     PanelTactil,
+    /// Extra: el mouse como stick: ← → o Enter cambian el perfil (apagado, a pie, conducir).
+    Raton,
     Microfono,
     /// Ajustar / Zoom / Estirar (← → o Enter para la siguiente).
     Escala,
@@ -211,6 +213,8 @@ pub struct Datos {
     /// minutos elegidos para el próximo.
     pub informe: Option<String>,
     pub informe_min: u32,
+    /// Extra: el perfil del mouse como stick.
+    pub raton: chiaki_input::raton::Perfil,
     /// Acción que espera la segunda pulsación.
     pub confirmar: Option<Accion>,
     /// Extra: los comandos de las extensiones (ver `extensiones.rs`).
@@ -643,6 +647,28 @@ pub fn filas(d: &Datos) -> Vec<Fila> {
             true,
         ),
     ]);
+    // Extra: el mouse como stick (solo en Windows por ahora), después del panel táctil.
+    if super::raton::DISPONIBLE {
+        let i = v
+            .iter()
+            .position(|f| f.accion == Accion::PanelTactil)
+            .map_or(v.len(), |i| i + 1);
+        v.insert(
+            i,
+            fila(
+                Accion::Raton,
+                Grupo::Consola,
+                paths::GAMEPAD,
+                t!("raton.perfil"),
+                (
+                    super::raton::nombre(d.raton).to_owned(),
+                    EstadoFila::Opcion,
+                ),
+                "",
+                false,
+            ),
+        );
+    }
     v
 }
 
@@ -958,6 +984,13 @@ pub(super) fn datos(s: &StreamUiState) -> Datos {
             )
         }),
         informe_min: s.menu.minutos_informe(),
+        raton: super::raton::ajustes_de(
+            &s.backend
+                .settings()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner()),
+        )
+        .perfil,
         confirmar: s.menu.pendiente_en(Instant::now()),
         extensiones: super::extensiones::comandos(),
     }
@@ -1042,6 +1075,21 @@ fn ejecutar(s: &mut StreamUiState, a: Accion, p: Paso) -> bool {
         Accion::RtxHdr => alternar_rtx(s, false),
         Accion::Clip => crate::plus::guardar_clip(),
         Accion::Grabar => crate::plus::alternar_grabacion(),
+        // Extra: el mouse como stick: el perfil siguiente (o el anterior con ←); vale al cerrar
+        // el menú.
+        Accion::Raton => {
+            let mut st = s
+                .backend
+                .settings()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            let perfil = chiaki_input::raton::Perfil::de_clave(&st.plus_raton_perfil())
+                .otro(p != Paso::Menos);
+            st.set_plus_raton_perfil(perfil.clave().to_owned());
+            if let Err(e) = st.save() {
+                tracing::warn!("stream: could not save the mouse profile: {e}");
+            }
+        }
         // Extra: el menú se cierra al empezar a medir (para jugar); ← → cambian los minutos.
         Accion::Informe => match (chiaki_media::medicion::activa(), p) {
             (true, Paso::Usar) => crate::plus::parar_informe(),
@@ -1529,6 +1577,7 @@ mod tests {
             streamer: false,
             informe: None,
             informe_min: 5,
+            raton: chiaki_input::raton::Perfil::Apagado,
             confirmar: None,
             extensiones: Vec::new(),
         }
@@ -1729,6 +1778,24 @@ mod tests {
         // OBS todavía no contestó: «…».
         d.grabando = None;
         assert_eq!(fila(&filas(&d), Accion::Grabar).valor, "…");
+    }
+
+    #[test]
+    fn fila_del_raton() {
+        let mut d = datos();
+        let f = filas(&d);
+        if !super::super::raton::DISPONIBLE {
+            assert!(!acciones(&f).contains(&Accion::Raton));
+            return;
+        }
+        let a = acciones(&f);
+        let i = a.iter().position(|x| *x == Accion::Raton).unwrap();
+        assert_eq!(a[i - 1], Accion::PanelTactil);
+        let x = fila(&f, Accion::Raton);
+        assert_eq!((x.estado, x.grupo), (EstadoFila::Opcion, Grupo::Consola));
+        assert_eq!(x.valor, t!("raton.apagado"));
+        d.raton = chiaki_input::raton::Perfil::Conducir;
+        assert_eq!(fila(&filas(&d), Accion::Raton).valor, t!("raton.conducir"));
     }
 
     #[test]
