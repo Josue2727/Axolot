@@ -552,6 +552,7 @@ impl Visor {
             | Accion::Streamer
             | Accion::Mando
             | Accion::Fluidez
+            | Accion::Afmf
             | Accion::RtxVsr
             | Accion::RtxHdr
             | Accion::Fsr
