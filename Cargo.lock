@@ -685,6 +685,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "axolot-msi-ca"
+version = "1.2.0"
+
+[[package]]
 name = "axolot-setup"
 version = "1.2.0"
 dependencies = [

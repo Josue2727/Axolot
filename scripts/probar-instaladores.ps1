@@ -340,11 +340,22 @@ $propia = Join-Path $Trabajo 'Carpeta propia ñandú'
 $r = Invoke-Msiexec @('/i', "`"$m100`"", 'SIN_ACCESOS=1', "INSTALLDIR=`"$propia\`"") (Join-Path $Trabajo 'msi-8-carpeta.log')
 Test-Que ($r -eq 0) "exit code 0 (got $r)"
 Test-Archivos $p100 $propia "installed in $propia"
+# El idioma de las pantallas es el de la interfaz de Windows (la DLL de la acción, en 64 bits).
+Add-Type -Namespace AxolotPrueba -Name Idioma -MemberDefinition '[DllImport("kernel32.dll")] public static extern ushort GetUserDefaultUILanguage();'
+$registro = Get-Content -LiteralPath (Join-Path $Trabajo 'msi-8-carpeta.log') -Raw
+$ui = [AxolotPrueba.Idioma]::GetUserDefaultUILanguage()
+Test-Que ($registro -match "Property\(S\): AX_LANGID_UI = $ui\r?\n") "AX_LANGID_UI = GetUserDefaultUILanguage ($ui)"
+Test-Que ($registro -match "64bit Impersonated custom action server") 'the language DLL ran in the 64-bit custom action server'
+$r = Invoke-Msiexec @('/fa', $c100) (Join-Path $Trabajo 'msi-8-reparar.log')
+Test-Que ($r -eq 0) "repair: exit code 0 (got $r)"
+Test-Que (-not (Test-Path (Join-Path $dirUsuario 'axolot.exe'))) 'the repair stayed in the own folder'
 $r = Invoke-Msiexec @('/i', "`"$m101`"", 'SIN_ACCESOS=1') (Join-Path $Trabajo 'msi-8-actualizar.log')
 Test-Que ($r -eq 0) "update: exit code 0 (got $r)"
 Test-Archivos $p101 $propia 'the update went to the same folder'
 Test-Que (-not (Test-Path (Join-Path $dirUsuario 'axolot.exe'))) 'nothing in the default folder'
 Test-Que ((Invoke-Msiexec @('/x', $c101) (Join-Path $Trabajo 'msi-8-quitar.log')) -eq 0) 'uninstall'
+Test-Que (-not (Test-Path -LiteralPath $propia)) 'the uninstall removed the own folder (it was remembered)'
+Test-Que (-not (Test-Path "HKCU:\$clave")) 'registry key removed'
 
 Write-Paso 'msi: Start menu shortcut'
 $r = Invoke-Msiexec @('/i', "`"$m100`"", 'DESKTOP_SHORTCUT=""', 'SIN_ACCESOS=0') (Join-Path $Trabajo 'msi-9-accesos.log')

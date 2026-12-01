@@ -19,10 +19,13 @@
 //!   LANGID). La base de datos va en UTF-8 (página de códigos 65001), así caben todas las
 //!   escrituras en un solo `.msi` (con la marca de cadena multibyte que `msi.dll` espera, ver
 //!   [`CADENA_MULTIBYTE`]). Cada texto es una propiedad por idioma (`T_LEMA.ja`); al abrir,
-//!   `AX_IDIOMA` sale de `UserLanguageID` con la misma regla que «Automático» en la app,
-//!   `T_LEMA` pasa a valer `T_LEMA.ja` y las pantallas piden `[[T_LEMA]]`. Árabe, persa, urdu
-//!   y hebreo van de derecha a izquierda (controles gemelos, ver
-//!   `Pantallas::con_derecha_a_izquierda`). Ver docs/IDIOMAS.md.
+//!   `AX_IDIOMA` sale del idioma de la interfaz de Windows ([`LANGID_UI`], lo pone una DLL
+//!   mínima: `crates/axolot-msi-ca`) con la misma regla que «Automático» en la app, `T_LEMA`
+//!   pasa a valer `T_LEMA.ja` y las pantallas piden `[[T_LEMA]]`. Árabe, persa, urdu y hebreo
+//!   van de derecha a izquierda (controles gemelos, ver `Pantallas::con_derecha_a_izquierda`).
+//!   Ver docs/IDIOMAS.md.
+//! - **Carpeta**: la elegida (en la pantalla o con `INSTALLDIR=…`) queda en el registro; las
+//!   actualizaciones, las reparaciones y la desinstalación van a esa.
 //! - **GUID**: salen de un hash (UUID v5) del contenido, así dos compilaciones iguales dan el
 //!   mismo `.msi`.
 //!
@@ -653,12 +656,50 @@ pub fn idiomas_windows() -> BTreeMap<&'static str, Vec<u16>> {
     m
 }
 
-/// Condiciones `UserLanguageID=…` para esos LANGID, en trozos que caben en una columna de 255.
+/// La propiedad con el LANGID del idioma de la interfaz de Windows: la pone la DLL
+/// (`crates/axolot-msi-ca`) y, si no pudo, `[UserLanguageID]` (el formato regional, como antes).
+/// Se puede pasar en la línea de comandos para elegir el idioma (`AX_LANGID_UI=1041`).
+const LANGID_UI: &str = "AX_LANGID_UI";
+/// La acción de la DLL: el mismo nombre para la acción, su fila en `Binary` y la función.
+const ACCION_IDIOMA_UI: &str = "AxIdiomaInterfaz";
+/// La DLL, compilada por build.rs (ver ahí y [`comprobar_accion`]).
+const DLL_IDIOMA_UI: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/axolot_msi_ca.dll"));
+
+/// Que la DLL de la acción sirva para este `.msi` (x64, ver `set_arch`): un PE de x64 que es una
+/// DLL y exporta [`ACCION_IDIOMA_UI`]. Windows Installer elige el proceso de las acciones por la
+/// arquitectura de la DLL (SDK: «64-Bit Custom Actions»), así que una de 32 bits correría aparte
+/// y una de ARM64 no correría en un PC x64.
+fn comprobar_accion(dll: &[u8]) -> io::Result<()> {
+    let mal = |que: &str| Err(io::Error::other(format!("the .msi custom action DLL is not usable: {que}")));
+    let u16_en = |i: usize| dll.get(i..i + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let u32_en = |i: usize| dll.get(i..i + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    if dll.get(..2) != Some(b"MZ") {
+        return mal("no MZ header");
+    }
+    let Some(pe) = u32_en(0x3C).map(|o| o as usize) else { return mal("truncated") };
+    if dll.get(pe..pe + 4) != Some(b"PE\0\0") {
+        return mal("no PE header");
+    }
+    const AMD64: u16 = 0x8664;
+    const ES_DLL: u16 = 0x2000;
+    match (u16_en(pe + 4), u16_en(pe + 22)) {
+        (Some(AMD64), Some(c)) if c & ES_DLL != 0 => {}
+        (Some(AMD64), _) => return mal("not a DLL"),
+        (m, _) => return mal(&format!("machine {:#06x}, the package is x64", m.unwrap_or_default())),
+    }
+    let entrada = format!("{ACCION_IDIOMA_UI}\0");
+    if !dll.windows(entrada.len()).any(|w| w == entrada.as_bytes()) {
+        return mal(&format!("{ACCION_IDIOMA_UI} is not exported"));
+    }
+    Ok(())
+}
+
+/// Condiciones `AX_LANGID_UI=…` para esos LANGID, en trozos que caben en una columna de 255.
 fn condiciones_idioma(langids: &[u16]) -> Vec<String> {
     let mut trozos = Vec::new();
     let mut actual = String::new();
     for langid in langids {
-        let parte = format!("UserLanguageID={langid}");
+        let parte = format!("{LANGID_UI}={langid}");
         if actual.len() + parte.len() + 4 > 255 {
             trozos.push(std::mem::take(&mut actual));
         }
@@ -1208,6 +1249,9 @@ pub fn armar(carpeta: &Path, salida: &Path, identidad: &Identidad, version: &str
             "{version:?} is not an MSI version (A.B.C, A and B up to 255, C up to 65535)"
         )));
     }
+    // Sin la acción del idioma no se arma (saldría en el formato regional y no en el idioma de
+    // Windows sin que nadie lo note).
+    comprobar_accion(DLL_IDIOMA_UI)?;
     let rutas = paquete::listar(carpeta)?;
     if !rutas.iter().any(|r| r == crate::instalar::EXE) {
         return Err(io::Error::other(format!("{} has no {}", carpeta.display(), crate::instalar::EXE)));
@@ -1344,6 +1388,7 @@ pub fn armar(carpeta: &Path, salida: &Path, identidad: &Identidad, version: &str
         p.write_stream(&format!("Binary.{FONDO}"))?.write_all(&fondo)?;
         p.write_stream(&format!("Binary.{FONDO_BIENVENIDA}"))?.write_all(&fondo_bienvenida)?;
         p.write_stream(&format!("Binary.{BANNER}"))?.write_all(&banner)?;
+        p.write_stream(&format!("Binary.{ACCION_IDIOMA_UI}"))?.write_all(DLL_IDIOMA_UI)?;
         p.write_stream(&format!("Icon.{ICONO}"))?.write_all(marca::LOGO_ICO)?;
         {
             let mut w = p.write_stream(CABINET)?;
@@ -1426,7 +1471,8 @@ fn llenar<F: Read + Write + io::Seek>(
             "SecureCustomProperties".into(),
             "INSTALLDIR;AX_ANTERIOR;AX_NUEVA;AX_EXE;AX_MSI_USUARIO;AX_MSI_TODOS;AX_CARPETA_PREVIA;\
              AX_CARPETA_FIJA;AX_PREVIO_ESCRITORIO;AX_DESDE_UI;DESKTOP_SHORTCUT;SIN_ACCESOS;\
-             ACTUALIZAR_SOLO"
+             ACTUALIZAR_SOLO;AX_LANGID_UI;AX_PRODUCTO_USUARIO;AX_PRODUCTO_TODOS;\
+             AX_CARPETA_USUARIO;AX_CARPETA_TODOS"
                 .into(),
         ),
     ];
@@ -1542,12 +1588,14 @@ fn llenar<F: Read + Write + io::Seek>(
     insertar(p, "File", filas)?;
     insertar(p, "Media", vec![vec![i(1), i(archivos.len() as i32), nulo(), s(&format!("#{CABINET}")), nulo(), nulo()]])?;
 
-    // Registro (HKMU): la versión y la carpeta (para la próxima actualización), una marca por
-    // carpeta y una por acceso. «*» crea la clave al instalar y la borra al desinstalar.
+    // Registro (HKMU): la versión y la carpeta (para la próxima actualización, y para reparar y
+    // desinstalar en la carpeta que sea), qué producto las escribió, una marca por carpeta y una
+    // por acceso. «*» crea la clave al instalar y la borra al desinstalar.
     registro.extend([
         vec![s("AxRegClave"), i(HKMU), s(clave), s("*"), nulo(), s("AxRegistro")],
         vec![s("AxRegVersion"), i(HKMU), s(clave), s("Version"), s("[ProductVersion]"), s("AxRegistro")],
         vec![s("AxRegCarpeta"), i(HKMU), s(clave), s("Carpeta"), s("[INSTALLDIR]"), s("AxRegistro")],
+        vec![s("AxRegProducto"), i(HKMU), s(clave), s("Producto"), s("[ProductCode]"), s("AxRegistro")],
         vec![s("AxRegMenu"), i(HKMU), s(clave), s("Menu"), s("#1"), s("AxMenu")],
         vec![s("AxRegEscritorio"), i(HKMU), s(clave), s("Escritorio"), s("#1"), s("AxEscritorio")],
         vec![
@@ -1592,6 +1640,7 @@ fn llenar<F: Read + Write + io::Seek>(
         vec![s(FONDO), Value::Binary],
         vec![s(FONDO_BIENVENIDA), Value::Binary],
         vec![s(BANNER), Value::Binary],
+        vec![s(ACCION_IDIOMA_UI), Value::Binary],
     ])?;
 
     // Actualizar: quita cualquier versión anterior (o la misma); detecta una más nueva.
@@ -1621,6 +1670,18 @@ fn llenar<F: Read + Write + io::Seek>(
             appsearch.push(vec![s(propiedad), s(&firma)]);
         }
     }
+    // Para reparar y desinstalar: la carpeta de cada modo por separado, con el producto que la
+    // escribió (la de HKCU y la de HKLM pueden ser de dos versiones instaladas a la vez).
+    buscar.push(vec![s("AxBuscarProducto"), i(HKCU), s(clave), s("Producto"), i(CRUDO_64)]);
+    buscar.push(vec![s("AxBuscarProductoTodos"), i(HKLM), s(clave), s("Producto"), i(CRUDO_64)]);
+    for (propiedad, firma) in [
+        ("AX_PRODUCTO_USUARIO", "AxBuscarProducto"),
+        ("AX_PRODUCTO_TODOS", "AxBuscarProductoTodos"),
+        ("AX_CARPETA_USUARIO", "AxBuscarCarpeta"),
+        ("AX_CARPETA_TODOS", "AxBuscarCarpetaTodos"),
+    ] {
+        appsearch.push(vec![s(propiedad), s(firma)]);
+    }
     insertar(p, "RegLocator", buscar)?;
     insertar(p, "AppSearch", appsearch)?;
     // Una actualización va en el mismo modo que la instalación anterior (Windows Installer no
@@ -1640,6 +1701,23 @@ fn llenar<F: Read + Write + io::Seek>(
     const EXE_INSTALADO_SIN_ESPERAR: i32 = 18 | 64 | 128;
     let mut acciones = Vec::new();
     let mut tempranas = Vec::new();
+    // El idioma de la interfaz de Windows (no el formato regional): lo pone la DLL. Si no pudo,
+    // o no cargó, AxIdiomaRegional pone UserLanguageID, como antes. Las dos, solo si no vino en
+    // la línea de comandos. Con la interfaz corren en las dos secuencias (sin ella, solo en la
+    // de ejecución) y la segunda vez ya está puesta.
+    const DLL_DE_BINARY: i32 = 1;
+    const SEGUIR_SI_FALLA: i32 = 64;
+    let sin_idioma = format!("NOT {LANGID_UI}");
+    acciones.push(vec![
+        s(ACCION_IDIOMA_UI),
+        i(DLL_DE_BINARY | SEGUIR_SI_FALLA),
+        s(ACCION_IDIOMA_UI),
+        s(ACCION_IDIOMA_UI),
+        nulo(),
+    ]);
+    tempranas.push((ACCION_IDIOMA_UI.to_owned(), sin_idioma.clone()));
+    acciones.push(vec![s("AxIdiomaRegional"), i(PONER_PROPIEDAD), s(LANGID_UI), s("[UserLanguageID]"), nulo()]);
+    tempranas.push(("AxIdiomaRegional".to_owned(), sin_idioma));
     for (codigo, langids) in idiomas {
         let suf = sufijo(codigo);
         for (n, cond) in condiciones_idioma(langids).into_iter().enumerate() {
@@ -1672,6 +1750,8 @@ fn llenar<F: Read + Write + io::Seek>(
     for (nombre, propiedad, valor) in [
         ("AxCarpetaFija", "AX_CARPETA_FIJA", Some("1")),
         ("AxCarpetaPrevia", "INSTALLDIR", Some("[AX_CARPETA_PREVIA]")),
+        ("AxCarpetaUsuario", "INSTALLDIR", Some("[AX_CARPETA_USUARIO]")),
+        ("AxCarpetaTodos", "INSTALLDIR", Some("[AX_CARPETA_TODOS]")),
         ("AxPorMaquina", "MSIINSTALLPERUSER", None),
         ("AxAlcanceTodos", "AX_ALCANCE", Some("todos")),
         ("AxSinEscritorio", "DESKTOP_SHORTCUT", None),
@@ -1693,6 +1773,9 @@ fn llenar<F: Read + Write + io::Seek>(
     //   (MSIINSTALLPERUSER="" o ALLUSERS=1) y si no, LaunchConditions lo explica.
     // - Si la vez anterior no hubo acceso en el escritorio, la casilla empieza sin marcar; lo que
     //   se elija en la pantalla vale (AX_DESDE_UI) y la ejecución no lo pisa.
+    // - Reparar y desinstalar van a la carpeta donde quedó este producto (sin esto, Windows
+    //   Installer vuelve a la de fábrica y deja los archivos de otra carpeta): la del modo cuyo
+    //   «Producto» es este, porque puede haber otra versión instalada en el otro modo.
     let anterior = "(AX_MSI_USUARIO OR AX_MSI_TODOS)";
     // Las que eligen el idioma van de 1 en adelante y lo demás, detrás (AppSearch en 400 o más
     // allá si hay muchos idiomas): lo que cuenta es el orden, no el número.
@@ -1708,6 +1791,16 @@ fn llenar<F: Read + Write + io::Seek>(
         ("AxCarpetaFija", "NOT Installed AND (INSTALLDIR OR AX_CARPETA_PREVIA)".to_owned(), base + 1),
         ("AxCarpetaPrevia", "NOT Installed AND NOT INSTALLDIR AND AX_CARPETA_PREVIA".to_owned(), base + 2),
         ("AxActualizarCero", "ACTUALIZAR_SOLO=\"0\"".to_owned(), base + 7),
+        (
+            "AxCarpetaUsuario",
+            "Installed AND NOT INSTALLDIR AND AX_PRODUCTO_USUARIO = ProductCode AND AX_CARPETA_USUARIO".to_owned(),
+            base + 8,
+        ),
+        (
+            "AxCarpetaTodos",
+            "Installed AND NOT INSTALLDIR AND AX_PRODUCTO_TODOS = ProductCode AND AX_CARPETA_TODOS".to_owned(),
+            base + 9,
+        ),
         (
             "AxSinEscritorio",
             format!("{anterior} AND NOT AX_PREVIO_ESCRITORIO AND NOT Installed AND NOT AX_DESDE_UI"),
