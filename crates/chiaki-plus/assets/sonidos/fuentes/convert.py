@@ -15,7 +15,7 @@ import sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SONIDOS = {
     # Axolot's name: Kenney's file (pack).
-    "destello": "confirmation_001.ogg",  # Interface Sounds 1.0
+    "destello": "confirmation_002.ogg",  # Interface Sounds 1.0
     "burbuja": "drop_004.ogg",  # Interface Sounds 1.0
     "cristal": "glass_001.ogg",  # Interface Sounds 1.0
 }

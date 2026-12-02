@@ -7,7 +7,7 @@ is welcome but not required). Its license file is `LICENSE-kenney.txt`.
 
 | Axolot | Kenney |
 | --- | --- |
-| Destello (flash) | `confirmation_001.ogg` |
+| Destello (flash) | `confirmation_002.ogg` |
 | Burbuja (bubble), the default | `drop_004.ogg` |
 | Cristal (crystal) | `glass_001.ogg` |
 
