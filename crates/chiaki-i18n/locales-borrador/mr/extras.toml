@@ -402,6 +402,11 @@ clips_folder_reset_desc = "क्लिप OBS जिथे सेव्ह क�
 clips_folder_reset_button = "OBS चे वापरा"
 clip_name = "खेळ आणि तारखेसह नाव"
 clip_name_desc = "उदा. «Astro Bot 2026-11-27 18-30-05.mp4». Discord प्रेझेन्स चालू असताना खेळ कन्सोलकडून येतो; नाहीतर कन्सोलचे नाव («PS5», «Xbox»…)"
+clip_format = "नावाचा फॉरमॅट"
+clip_format_desc = "क्लिपची नावे «{example}» सारखी असतील. तयार फॉरमॅट निवडा किंवा खाली तुमचा स्वतःचा लिहा"
+clip_format_custom = "तुमचा स्वतःचा फॉरमॅट"
+clip_template = "तुमचा स्वतःचा फॉरमॅट लिहा"
+clip_template_desc = "व्हेरिएबल: {vars}. बाकी सर्व तुम्ही लिहाल तसेच राहील"
 clips_retention = "जुन्या क्लिप हटवा"
 clips_retention_desc = "Axolot ने सेव्ह केलेल्या यापेक्षा जुन्या क्लिप रीसायकल बिनमध्ये जातात (तुम्ही त्या परत आणू शकता). TikTok/YouTube आवृत्त्यांना हात लावला जात नाही"
 

@@ -309,6 +309,8 @@ pub struct Opciones {
     pub sonido: Option<Sonido>,
     pub carpeta: Option<PathBuf>,
     pub nombre_con_juego: bool,
+    /// The name format (`{game} {date} {time}`…); empty = [`PLANTILLA_POR_DEFECTO`].
+    pub plantilla: String,
     pub retencion_dias: u32,
 }
 
@@ -323,6 +325,7 @@ impl Opciones {
                 .filter(|c| !c.is_empty())
                 .map(PathBuf::from),
             nombre_con_juego: s.plus_clip_nombre(),
+            plantilla: s.plus_clip_plantilla(),
             retencion_dias: s.plus_clips_retencion().clamp(0, 3650) as u32,
         }
     }
@@ -390,16 +393,124 @@ fn limpiar_con(juego: &str, respaldo: &str) -> String {
     }
 }
 
+/// The name format Axolot always used: `Astro Bot 2026-11-27 18-30-05`.
+pub const PLANTILLA_POR_DEFECTO: &str = "{game} {date} {time}";
+
+/// Ready-made name formats for the settings: the default one, date first (the files sort by
+/// date), with the console, and the consoles' own style.
+pub const PLANTILLAS: [&str; 4] = [
+    PLANTILLA_POR_DEFECTO,
+    "{date} {time} {game}",
+    "{game} ({console}) {date} {time}",
+    "{game}_{year}{month}{day}{hour}{minute}{second}",
+];
+
+/// The variables a name format can use, as the settings list them.
+pub const VARIABLES: &str =
+    "{game} {console} {date} {time} {year} {month} {day} {hour} {minute} {second} {duration}";
+
+/// Windows refuses these as file names, with any extension.
+const RESERVADOS: [&str; 22] = [
+    "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
+    "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+];
+
+/// What fills a name format.
+#[derive(Clone, Copy, Debug)]
+pub struct Datos<'a> {
+    /// The game (`None` or blank: the console's name instead).
+    pub juego: Option<&'a str>,
+    /// «PS5», «Xbox»…
+    pub consola: &'a str,
+    /// Local date and time: year, month, day, hour, minute, second.
+    pub fecha: (u16, u16, u16, u16, u16, u16),
+    /// How long the clip is, if known.
+    pub segundos: Option<u32>,
+}
+
 /// `Juego 2026-11-27 18-30-05.ext` (o `PS5 …` sin juego: la consola, ver [`poner_consola`]).
 pub fn nombre_con(juego: Option<&str>, f: (u16, u16, u16, u16, u16, u16), ext: &str) -> String {
-    let (anio, mes, dia, h, m, s) = f;
-    let juego = limpiar_nombre(juego.unwrap_or(""));
-    let ext = if ext.is_empty() {
+    let datos = Datos { juego, consola: consola(), fecha: f, segundos: None };
+    nombre_con_plantilla(PLANTILLA_POR_DEFECTO, &datos, ext)
+}
+
+/// The file name a name format gives (see [`VARIABLES`]), safe on Windows and Linux. A word in
+/// braces that is not a variable stays as it is; a blank format, or one that leaves nothing,
+/// gives the default name.
+pub fn nombre_con_plantilla(plantilla: &str, d: &Datos, ext: &str) -> String {
+    let plantilla = if plantilla.trim().is_empty() {
+        PLANTILLA_POR_DEFECTO
+    } else {
+        plantilla
+    };
+    let mut nombre = String::new();
+    let mut resto = plantilla;
+    while let Some(i) = resto.find('{') {
+        nombre.push_str(&resto[..i]);
+        let tras = &resto[i + 1..];
+        let Some(j) = tras.find('}') else {
+            nombre.push_str(&resto[i..]);
+            resto = "";
+            break;
+        };
+        match variable(&tras[..j], d) {
+            Some(valor) => nombre.push_str(&valor),
+            None => nombre.push_str(&resto[i..i + j + 2]),
+        }
+        resto = &tras[j + 1..];
+    }
+    nombre.push_str(resto);
+    // The same cleaning as a game's name, with room for a longer format.
+    let limpio: String = nombre
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => ' ',
+            c if c.is_control() => ' ',
+            c => c,
+        })
+        .collect();
+    let limpio = limpio.split_whitespace().collect::<Vec<_>>().join(" ");
+    let limpio: String = limpio.chars().take(150).collect();
+    let mut limpio = limpio.trim_end_matches(['.', ' ']).to_owned();
+    if limpio.is_empty() {
+        return if plantilla == PLANTILLA_POR_DEFECTO {
+            format!("{}{}", d.consola, punto(ext))
+        } else {
+            nombre_con_plantilla(PLANTILLA_POR_DEFECTO, d, ext)
+        };
+    }
+    let base = limpio.split('.').next().unwrap_or_default().trim_end();
+    if RESERVADOS.iter().any(|r| r.eq_ignore_ascii_case(base)) {
+        limpio.insert(0, '_');
+    }
+    format!("{limpio}{}", punto(ext))
+}
+
+fn punto(ext: &str) -> String {
+    if ext.is_empty() {
         String::new()
     } else {
         format!(".{ext}")
-    };
-    format!("{juego} {anio:04}-{mes:02}-{dia:02} {h:02}-{m:02}-{s:02}{ext}")
+    }
+}
+
+/// The value of one `{variable}` (`None` if it is not one).
+fn variable(nombre: &str, d: &Datos) -> Option<String> {
+    let (anio, mes, dia, h, m, s) = d.fecha;
+    Some(match nombre.trim().to_ascii_lowercase().as_str() {
+        "game" => limpiar_con(d.juego.unwrap_or(""), d.consola),
+        "console" => d.consola.to_owned(),
+        "date" => format!("{anio:04}-{mes:02}-{dia:02}"),
+        "time" => format!("{h:02}-{m:02}-{s:02}"),
+        "year" => format!("{anio:04}"),
+        "month" => format!("{mes:02}"),
+        "day" => format!("{dia:02}"),
+        "hour" => format!("{h:02}"),
+        "minute" => format!("{m:02}"),
+        "second" => format!("{s:02}"),
+        "duration" => d.segundos.map(|s| format!("{s}s")).unwrap_or_default(),
+        _ => return None,
+    })
 }
 
 #[cfg(not(windows))]
@@ -433,15 +544,22 @@ pub fn ruta_libre(ruta: PathBuf) -> PathBuf {
         .unwrap_or(ruta)
 }
 
-/// Dónde debería quedar el clip según las opciones (`None` = donde lo dejó OBS).
-pub fn destino(clip: &Path, o: &Opciones, juego: Option<&str>) -> Option<PathBuf> {
-    destino_a(clip, o, juego, ahora_local())
+/// Dónde debería quedar el clip según las opciones (`None` = donde lo dejó OBS). `segundos`:
+/// how long the clip is, for `{duration}`.
+pub fn destino(
+    clip: &Path,
+    o: &Opciones,
+    juego: Option<&str>,
+    segundos: Option<u32>,
+) -> Option<PathBuf> {
+    destino_a(clip, o, juego, segundos, ahora_local())
 }
 
 fn destino_a(
     clip: &Path,
     o: &Opciones,
     juego: Option<&str>,
+    segundos: Option<u32>,
     hora: (u16, u16, u16, u16, u16, u16),
 ) -> Option<PathBuf> {
     if !o.mueve() {
@@ -456,7 +574,8 @@ fn destino_a(
             .extension()
             .map(|e| e.to_string_lossy().into_owned())
             .unwrap_or_default();
-        nombre_con(juego, hora, &ext)
+        let datos = Datos { juego, consola: consola(), fecha: hora, segundos };
+        nombre_con_plantilla(&o.plantilla, &datos, &ext)
     } else {
         clip.file_name()?.to_string_lossy().into_owned()
     };
@@ -689,20 +808,72 @@ mod tests {
     }
 
     #[test]
+    fn formatos_de_nombre() {
+        let d = Datos {
+            juego: Some("Astro Bot"),
+            consola: "PS5",
+            fecha: HORA,
+            segundos: Some(45),
+        };
+        let con = |p: &str| nombre_con_plantilla(p, &d, "mp4");
+        // The ready-made ones.
+        assert_eq!(con(PLANTILLAS[0]), "Astro Bot 2026-11-27 08-05-03.mp4");
+        assert_eq!(con(PLANTILLAS[1]), "2026-11-27 08-05-03 Astro Bot.mp4");
+        assert_eq!(con(PLANTILLAS[2]), "Astro Bot (PS5) 2026-11-27 08-05-03.mp4");
+        assert_eq!(con(PLANTILLAS[3]), "Astro Bot_20261127080503.mp4");
+        // Every variable, in any case, and words that are not variables stay.
+        assert_eq!(
+            con("{Year}.{MONTH}.{day} {hour}h{minute}m{second}s {duration} {console} {juego}"),
+            "2026.11.27 08h05m03s 45s PS5 {juego}.mp4"
+        );
+        assert_eq!(con("clip {game"), "clip {game.mp4");
+        // Without a game: the console; without a duration: nothing.
+        let sin = Datos { juego: None, segundos: None, ..d };
+        assert_eq!(
+            nombre_con_plantilla("{game} {duration}", &sin, "mkv"),
+            "PS5.mkv"
+        );
+        // A blank format, or one that leaves nothing, is the default one.
+        assert_eq!(con("  "), "Astro Bot 2026-11-27 08-05-03.mp4");
+        assert_eq!(con("{duration}"), "45s.mp4");
+        assert_eq!(
+            nombre_con_plantilla("{duration}", &sin, "mp4"),
+            "PS5 2026-11-27 08-05-03.mp4"
+        );
+        // Safe as a file name: no separators or reserved characters, no trailing dot, no
+        // reserved Windows name, and not too long.
+        assert_eq!(con("{game}/{date}: «{time}»?.."), "Astro Bot 2026-11-27 «08-05-03».mp4");
+        assert_eq!(con("con"), "_con.mp4");
+        assert_eq!(con("NUL.{game}"), "_NUL.Astro Bot.mp4");
+        assert_eq!(con(&"x".repeat(400)).chars().count(), 150 + ".mp4".len());
+        assert_eq!(con("{game}"), "Astro Bot.mp4");
+    }
+
+    #[test]
     fn a_donde_va_el_clip() {
         // Rutas armadas con `join`: valen igual en Windows y en Linux.
         let grabaciones = std::env::temp_dir().join("Vídeos de prueba");
         let clip = grabaciones.join("Replay 2026-11-27 08-05-03.mkv");
         let nada = Opciones::default();
-        assert_eq!(destino_a(&clip, &nada, Some("Astro Bot"), HORA), None);
+        assert_eq!(destino_a(&clip, &nada, Some("Astro Bot"), None, HORA), None);
         let renombrar = Opciones {
             nombre_con_juego: true,
             ..Opciones::default()
         };
         // Conserva el contenedor que eligió OBS.
         assert_eq!(
-            destino_a(&clip, &renombrar, Some("Astro Bot"), HORA),
+            destino_a(&clip, &renombrar, Some("Astro Bot"), None, HORA),
             Some(grabaciones.join("Astro Bot 2026-11-27 08-05-03.mkv"))
+        );
+        // With a format of your own.
+        let fecha_primero = Opciones {
+            nombre_con_juego: true,
+            plantilla: "{date} {time} {game} {duration}".into(),
+            ..Opciones::default()
+        };
+        assert_eq!(
+            destino_a(&clip, &fecha_primero, Some("Astro Bot"), Some(30), HORA),
+            Some(grabaciones.join("2026-11-27 08-05-03 Astro Bot 30s.mkv"))
         );
         let otra = std::env::temp_dir().join("Mis clips 🎮");
         let mover = Opciones {
@@ -710,7 +881,7 @@ mod tests {
             ..Opciones::default()
         };
         assert_eq!(
-            destino_a(&clip, &mover, None, HORA),
+            destino_a(&clip, &mover, None, None, HORA),
             Some(otra.join("Replay 2026-11-27 08-05-03.mkv"))
         );
     }

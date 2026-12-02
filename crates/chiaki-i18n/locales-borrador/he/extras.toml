@@ -400,6 +400,11 @@ clips_folder_reset_desc = "הקליפים נשארים איפה ש-OBS שומר 
 clips_folder_reset_button = "שימוש בתיקייה של OBS"
 clip_name = "שם עם המשחק והתאריך"
 clip_name_desc = "לדוגמה «Astro Bot 2026-11-27 18-30-05.mp4». המשחק מגיע מהקונסולה כשנוכחות Discord פועלת; אחרת, שם הקונסולה («PS5», «Xbox»…)"
+clip_format = "תבנית השם"
+clip_format_desc = "שמות הקליפים ייראו כמו «{example}». אפשר לבחור תבנית מוכנה או לכתוב תבנית אישית למטה"
+clip_format_custom = "תבנית אישית"
+clip_template = "כתיבת תבנית אישית"
+clip_template_desc = "משתנים: {vars}. כל השאר נשאר כפי שנכתב"
 clips_retention = "מחיקת קליפים ישנים"
 clips_retention_desc = "קליפים ש-Axolot שמר וישנים יותר מזה עוברים לסל המיחזור (אפשר לשחזר אותם). גרסאות ה-TikTok/YouTube לא נפגעות"
 

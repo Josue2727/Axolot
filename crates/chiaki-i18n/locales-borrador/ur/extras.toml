@@ -402,6 +402,11 @@ clips_folder_reset_desc = "کلپس وہیں رہتے ہیں جہاں OBS انہ
 clips_folder_reset_button = "OBS والا استعمال کریں"
 clip_name = "گیم اور تاریخ کے ساتھ نام"
 clip_name_desc = "مثلاً «Astro Bot 2026-11-27 18-30-05.mp4»۔ Discord پریزنس آن ہو تو گیم کنسول سے آتی ہے؛ ورنہ کنسول کا نام («PS5»، «Xbox»…)"
+clip_format = "نام کا فارمیٹ"
+clip_format_desc = "کلپس کے نام «{example}» جیسے ہوں گے۔ کوئی تیار فارمیٹ چنیں یا نیچے اپنا لکھیں"
+clip_format_custom = "اپنا فارمیٹ"
+clip_template = "اپنا فارمیٹ لکھیں"
+clip_template_desc = "متغیرات: {vars}۔ باقی سب ویسا ہی رہے گا جیسا آپ لکھیں گے"
 clips_retention = "پرانے کلپس حذف کریں"
 clips_retention_desc = "Axolot کے محفوظ کردہ اس سے پرانے کلپس ری سائیکل بن میں چلے جاتے ہیں (آپ انہیں بحال کر سکتے ہیں)۔ TikTok/YouTube ورژن کو نہیں چھیڑا جاتا"
 

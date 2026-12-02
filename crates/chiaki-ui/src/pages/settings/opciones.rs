@@ -59,6 +59,7 @@ struct Valores {
     clip_sonido_nombre: String,
     carpeta: String,
     clip_nombre: bool,
+    clip_plantilla: String,
     retencion: i64,
     control: bool,
     control_puerto: i64,
@@ -98,6 +99,7 @@ fn valores(shell: &AppShell) -> Valores {
         clip_sonido_nombre: s.plus_clip_sonido_nombre(),
         carpeta: s.plus_clips_carpeta(),
         clip_nombre: s.plus_clip_nombre(),
+        clip_plantilla: s.plus_clip_plantilla(),
         retencion: s.plus_clips_retencion().clamp(0, 365),
         control: s.plus_control(),
         control_puerto: s.plus_control_puerto(),
@@ -525,7 +527,7 @@ pub(super) fn mando(shell: &AppShell, sec: &mut Section) {
 }
 
 /// Sonido, carpeta, nombre y antigüedad de los clips, al final de «Grabación».
-pub(super) fn clips(shell: &AppShell, sec: &mut Section) {
+pub(super) fn clips(shell: &AppShell, sec: &mut Section, foco_plantilla: FocusHandle) {
     let v = valores(shell);
     sec.push(toggle_row_with(
         "plus-clip-sonido",
@@ -640,6 +642,62 @@ pub(super) fn clips(shell: &AppShell, sec: &mut Section) {
         true,
         v.clip_nombre,
         |on, s| s.set_plus_clip_nombre(on),
+    ));
+    // The name format: the ready-made ones, shown as the name they give, or your own.
+    use chiaki_plus::clips::{nombre_con_plantilla, Datos, PLANTILLAS, PLANTILLA_POR_DEFECTO};
+    let muestra = |plantilla: &str| {
+        let datos = Datos {
+            juego: Some("Astro Bot"),
+            consola: "PS5",
+            fecha: (2026, 11, 27, 18, 30, 5),
+            segundos: Some(30),
+        };
+        nombre_con_plantilla(plantilla, &datos, "")
+    };
+    let actual = match v.clip_plantilla.trim() {
+        "" => PLANTILLA_POR_DEFECTO.to_owned(),
+        p => p.to_owned(),
+    };
+    let mut formatos: Vec<SelectOption> = PLANTILLAS
+        .iter()
+        .map(|p| SelectOption::new(*p, muestra(p)))
+        .collect();
+    if !PLANTILLAS.contains(&actual.as_str()) {
+        formatos.push(SelectOption::new(
+            actual.clone(),
+            t!("settings.extras.clip_format_custom"),
+        ));
+    }
+    let etiquetas = "clip nombre name formato format plantilla template fecha date hora time \
+                     consola console duracion duration renombrar rename";
+    let ejemplo = t!(
+        "settings.extras.clip_format_desc",
+        example = format!("{}.mp4", muestra(&actual))
+    );
+    sec.push(select_row(
+        "plus-clip-formato",
+        t!("settings.extras.clip_format"),
+        Some(&ejemplo),
+        etiquetas,
+        v.clip_nombre,
+        formatos,
+        actual,
+        |valor, s| s.set_plus_clip_plantilla(valor.to_owned()),
+    ));
+    let variables = t!(
+        "settings.extras.clip_template_desc",
+        vars = chiaki_plus::clips::VARIABLES
+    );
+    sec.push(text_row(
+        "plus-clip-plantilla",
+        t!("settings.extras.clip_template"),
+        Some(&variables),
+        etiquetas,
+        v.clip_nombre,
+        v.clip_plantilla.clone(),
+        PLANTILLA_POR_DEFECTO,
+        foco_plantilla,
+        |texto, s| s.set_plus_clip_plantilla(texto.chars().take(200).collect()),
     ));
     sec.push(slider_row(
         "plus-clips-retencion",

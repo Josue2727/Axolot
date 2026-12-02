@@ -1521,6 +1521,8 @@ impl Settings {
     acc_string!(plus_clip_sonido_nombre, set_plus_clip_sonido_nombre, "plus/clip_sonido_nombre");
     acc_string!(plus_clips_carpeta, set_plus_clips_carpeta, "plus/clips_carpeta");
     acc_bool!(plus_clip_nombre, set_plus_clip_nombre, "plus/clip_nombre", false);
+    // The clip name format ({game} {date} {time}…); empty = the default one.
+    acc_string!(plus_clip_plantilla, set_plus_clip_plantilla, "plus/clip_plantilla");
     acc_int!(plus_clips_retencion, set_plus_clips_retencion, "plus/clips_retencion", 0);
 
     // -- Extra: Inicio rediseñado (portada, orden, principal y recientes) ------------------

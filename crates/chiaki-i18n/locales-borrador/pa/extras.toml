@@ -402,6 +402,11 @@ clips_folder_reset_desc = "ਕਲਿੱਪ ਉੱਥੇ ਰਹਿੰਦੇ ਹ�
 clips_folder_reset_button = "OBS ਵਾਲਾ ਵਰਤੋ"
 clip_name = "ਗੇਮ ਅਤੇ ਤਾਰੀਖ਼ ਵਾਲਾ ਨਾਂ"
 clip_name_desc = "ਜਿਵੇਂ «Astro Bot 2026-11-27 18-30-05.mp4»। Discord presence ਚਾਲੂ ਹੋਣ ਤੇ ਗੇਮ ਕੰਸੋਲ ਤੋਂ ਆਉਂਦੀ ਹੈ; ਨਹੀਂ ਤਾਂ ਕੰਸੋਲ ਦਾ ਨਾਂ («PS5», «Xbox»…)"
+clip_format = "ਨਾਂ ਦਾ ਫਾਰਮੈਟ"
+clip_format_desc = "ਕਲਿੱਪਾਂ ਦੇ ਨਾਂ «{example}» ਵਰਗੇ ਹੋਣਗੇ। ਕੋਈ ਤਿਆਰ ਫਾਰਮੈਟ ਚੁਣੋ ਜਾਂ ਹੇਠਾਂ ਆਪਣਾ ਲਿਖੋ"
+clip_format_custom = "ਆਪਣਾ ਫਾਰਮੈਟ"
+clip_template = "ਆਪਣਾ ਫਾਰਮੈਟ ਲਿਖੋ"
+clip_template_desc = "ਵੇਰੀਏਬਲ: {vars}। ਬਾਕੀ ਸਭ ਉਵੇਂ ਹੀ ਰਹੇਗਾ ਜਿਵੇਂ ਤੁਸੀਂ ਲਿਖੋਗੇ"
 clips_retention = "ਪੁਰਾਣੇ ਕਲਿੱਪ ਮਿਟਾਓ"
 clips_retention_desc = "Axolot ਵੱਲੋਂ ਸੇਵ ਕੀਤੇ ਇਸ ਤੋਂ ਪੁਰਾਣੇ ਕਲਿੱਪ Recycle Bin ਵਿੱਚ ਜਾਂਦੇ ਹਨ (ਤੁਸੀਂ ਉਹਨਾਂ ਨੂੰ ਮੁੜ ਬਹਾਲ ਕਰ ਸਕਦੇ ਹੋ)। TikTok/YouTube ਵਰਜ਼ਨਾਂ ਨੂੰ ਨਹੀਂ ਛੇੜਿਆ ਜਾਂਦਾ"
 

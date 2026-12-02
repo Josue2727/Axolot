@@ -405,6 +405,11 @@ clips_folder_reset_desc = "Клипы остаются там, куда их с�
 clips_folder_reset_button = "Как в OBS"
 clip_name = "Имя с игрой и датой"
 clip_name_desc = "Например, «Astro Bot 2026-11-27 18-30-05.mp4». Игра берется с консоли, когда включен статус в Discord; иначе — имя консоли («PS5», «Xbox»…)"
+clip_format = "Формат имени"
+clip_format_desc = "Клипы будут называться так: «{example}». Выберите готовый формат или напишите свой ниже"
+clip_format_custom = "Свой формат"
+clip_template = "Написать свой формат"
+clip_template_desc = "Переменные: {vars}. Все остальное останется как написано"
 clips_retention = "Удалять старые клипы"
 clips_retention_desc = "Клипы, сохраненные Axolot и старше этого срока, отправляются в корзину (их можно восстановить). Версии для TikTok/YouTube не затрагиваются"
 
