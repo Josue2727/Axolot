@@ -5,7 +5,7 @@
 # con la clave de las VMs de prueba.
 #
 # Se corre dentro de la VM, en una terminal de la sesión en vivo, tecleado desde fuera con
-# `VBoxManage controlvm <vm> keyboardputstring` (docs/PRUEBAS-LINUX.md):
+# `VBoxManage controlvm <vm> keyboardputstring` (docs/LINUX-TESTING.md):
 #
 #   wget -qO- http://10.0.2.2:8765/pruebas/en-vivo.sh | sh -s -- http://10.0.2.2:8765
 set -eu

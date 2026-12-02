@@ -3,7 +3,7 @@
 # root: `sudo sh nixos-instalar.sh <clave pública SSH>`). Deja el usuario `axolot` con esa clave,
 # sudo sin contraseña, SSH, Vulkan por software y Xvfb (para humo.sh). BIOS, un solo disco.
 #
-# Cómo llegar hasta aquí sin ventana (docs/PRUEBAS-LINUX.md): la VM arranca del ISO, que entra
+# Cómo llegar hasta aquí sin ventana (docs/LINUX-TESTING.md): la VM arranca del ISO, que entra
 # sola como `nixos`; con `VBoxManage controlvm <vm> keyboardputstring` se le teclea la orden que
 # baja la clave pública a ~/.ssh/authorized_keys, y lo demás va por SSH.
 set -eu
