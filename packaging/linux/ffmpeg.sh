@@ -62,6 +62,8 @@ PKG_CONFIG_PATH="$trabajo/nvhdr/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PAT
   --enable-hwaccel="h264_vaapi,hevc_vaapi,mjpeg_vaapi,h264_nvdec,hevc_nvdec$hw_vulkan"
 make -j"$(nproc)"
 make DESTDIR="$destdir" install
+# Su licencia (LGPL 2.1 o posterior: se compila sin --enable-gpl) va con las bibliotecas.
+cp COPYING.LGPLv2.1 "$destdir$prefijo/lib/axolot/ffmpeg-license"
 # Solo las bibliotecas: ni cabeceras ni pkg-config.
 rm -rf "$destdir$prefijo/include" "$destdir$prefijo/lib/axolot/pkgconfig" "$destdir$prefijo/share/ffmpeg"
 ls -l "$destdir$prefijo/lib/axolot"

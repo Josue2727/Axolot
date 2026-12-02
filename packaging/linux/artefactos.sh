@@ -11,8 +11,10 @@
 #                                            la entrada del menú, el ícono y su instalar.sh
 #   SHA256SUMS.txt                           las huellas de todo lo anterior
 #
-# El código sale de lo que git tiene registrado (con los cambios sin confirmar del árbol de
-# trabajo); sin git (una copia suelta), de la carpeta entera menos target/. Si en <salida> ya
+# El código sale del commit actual (`git archive HEAD`: los mismos bytes en cualquier máquina,
+# con finales de línea LF aunque se arme en Windows). Con cambios sin confirmar sale del árbol
+# de trabajo (para las pruebas), y sin git (una copia suelta), de la carpeta entera menos
+# target/. Si en <salida> ya
 # hay artefactos de la misma versión hechos en otra máquina (el compilado, que se hace en
 # Linux), se conservan y entran en SHA256SUMS.txt.
 set -eu
@@ -48,16 +50,26 @@ trap 'rm -rf "$tmp"' EXIT
 # ---- El código ---------------------------------------------------------------------------------
 nombre=axolot-$version
 mkdir "$tmp/$nombre"
-if git -C "$raiz" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+if git -C "$raiz" rev-parse --is-inside-work-tree >/dev/null 2>&1 &&
+  [ -z "$(git -C "$raiz" status --porcelain 2>/dev/null)" ]; then
+  # Sin cambios pendientes: exactamente el commit. gzip -n no guarda la hora, así que el
+  # archivo (y su SHA-256) es el mismo cada vez.
+  rmdir "$tmp/$nombre"
+  git -C "$raiz" archive --format=tar --prefix="$nombre/" HEAD | gzip -9n >"$salida/$nombre-fuente.tar.gz"
+  echo "artefactos.sh: source from commit $(git -C "$raiz" rev-parse --short HEAD)"
+  hecho=1
+elif git -C "$raiz" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   # Como `git archive`, pero con el árbol de trabajo: los archivos salen con el final de línea
   # que tienen en el disco (.gitattributes deja los de Linux en LF también en Windows).
   (cd "$raiz" && git ls-files -z | tar --null -T - -cf -) | tar -xf - -C "$tmp/$nombre"
 else
   (cd "$raiz" && tar --exclude=./target --exclude=./.git -cf - .) | tar -xf - -C "$tmp/$nombre"
 fi
-[ -f "$tmp/$nombre/packaging/linux/instalar.sh" ] || { echo "artefactos.sh: the source has no instalar.sh" >&2; exit 1; }
-(cd "$tmp" && tar -cf - "$nombre" | gzip -9 >"$salida/$nombre-fuente.tar.gz")
-rm -rf "${tmp:?}/$nombre"
+if [ -z "${hecho:-}" ]; then
+  [ -f "$tmp/$nombre/packaging/linux/instalar.sh" ] || { echo "artefactos.sh: the source has no instalar.sh" >&2; exit 1; }
+  (cd "$tmp" && tar -cf - "$nombre" | gzip -9n >"$salida/$nombre-fuente.tar.gz")
+  rm -rf "${tmp:?}/$nombre"
+fi
 
 # ---- El compilado ------------------------------------------------------------------------------
 if [ -n "$binario" ]; then
@@ -72,6 +84,8 @@ if [ -n "$binario" ]; then
     mkdir "$d/lib"
     # Con sus enlaces de versión (libavcodec.so.61 → libavcodec.so.61.19.101).
     (cd "$ffmpeg" && tar -cf - ./*.so.*) | tar -xf - -C "$d/lib"
+    # La licencia de FFmpeg (la deja ffmpeg.sh junto a las bibliotecas).
+    [ ! -f "$ffmpeg/ffmpeg-license" ] || cp "$ffmpeg/ffmpeg-license" "$d/licenses/ffmpeg-license"
   fi
   printf '%s\n' "$version" >"$d/VERSION"
   cp "$aqui/instalar.sh" "$aqui/60-axolot.conf" "$aqui/70-axolot.rules" "$aqui/$ID_APP.desktop" "$aqui/$ID_APP.metainfo.xml" "$d/"
@@ -79,7 +93,8 @@ if [ -n "$binario" ]; then
   cp "$raiz/LICENSE" "$d/"
   cp "$raiz/crates/chiaki-ui/assets/fonts/Inter-OFL.txt" "$d/licenses/inter-license"
   cp "$raiz/crates/chiaki-ui/assets/fonts/Rubik-OFL.txt" "$d/licenses/rubik-license"
-  (cd "$tmp" && tar -cf - "$nombre" | gzip -9 >"$salida/$nombre.tar.gz")
+  # Sin el usuario ni el grupo de quien lo arma.
+  (cd "$tmp" && tar --owner=0 --group=0 --numeric-owner -cf - "$nombre" | gzip -9n >"$salida/$nombre.tar.gz")
 fi
 
 cp "$aqui/instalar.sh" "$salida/instalar.sh"
