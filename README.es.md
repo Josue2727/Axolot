@@ -78,7 +78,7 @@ Baja la última versión, comprueba su SHA-256, pregunta antes de instalar paque
 instala para tu usuario en `~/.local`. Si lo corres otra vez, actualiza; `--uninstall` lo quita.
 En NixOS instala un paquete de Nix, y en Fedora Atomic o Bazzite compila dentro de un toolbox. Se
 probó en máquinas virtuales con Debian 13, Ubuntu 26.04, Fedora 45, Arch, CachyOS, openSUSE
-Tumbleweed, NixOS 26.11, Linux Mint 22.3 y Fedora CoreOS ([cómo](docs/PRUEBAS-LINUX.md)), todavía
+Tumbleweed, NixOS 26.11, Linux Mint 22.3 y Fedora CoreOS ([cómo](docs/LINUX-TESTING.md)), todavía
 no en un PC con Linux y su propia tarjeta gráfica.
 
 Necesitas una PS5 o PS4 con una cuenta de PSN que pueda usar Remote Play, una Xbox con una

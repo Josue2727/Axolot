@@ -78,8 +78,8 @@ It downloads the latest release, checks its SHA-256, asks before installing pack
 and installs for your user in `~/.local`. Running it again updates; `--uninstall` removes it. On
 NixOS it installs a Nix package, and on Fedora Atomic or Bazzite it builds inside a toolbox. It
 was tested in virtual machines on Debian 13, Ubuntu 26.04, Fedora 45, Arch, CachyOS, openSUSE
-Tumbleweed, NixOS 26.11, Linux Mint 22.3 and Fedora CoreOS ([how](docs/PRUEBAS-LINUX.md), in
-Spanish), not yet on a real Linux PC with its own graphics card.
+Tumbleweed, NixOS 26.11, Linux Mint 22.3 and Fedora CoreOS ([how](docs/LINUX-TESTING.md)), not
+yet on a real Linux PC with its own graphics card.
 
 You need a PS5 or PS4 with a PSN account that can use Remote Play, an Xbox with a Microsoft
 account, or a capture card. [OBS Studio](https://obsproject.com/) 30+ is optional: without it
