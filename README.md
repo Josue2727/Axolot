@@ -400,7 +400,7 @@ Most of Axolot's new code and these docs were written with **AI assistance**, us
 it on real hardware and is responsible for it. Every change is visible in the git history.
 
 The quote is from Fei-Fei Li's essay
-[«How to Make A.I. That's Good for People»](https://www.nytimes.com/2018/03/07/opinion/artificial-intelligence-human.html)
+[“How to Make A.I. That’s Good for People”](https://www.nytimes.com/2018/03/07/opinion/artificial-intelligence-human.html)
 (The New York Times, March 2018), about the goal of AI that enhances people instead of replacing them.
 
 <a href="https://star-history.com/#Josue2727/Axolot&Date">
