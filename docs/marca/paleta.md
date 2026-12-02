@@ -69,9 +69,14 @@ Derivados para la mascota y los fondos. No hace falta llevarlos al tema.
   con clases de color (`f-piel-alta`, `s-contorno`…) que la app cambia según el tema y el color
   elegido en Ajustes; abierto tal cual se ve con Vice y el ajolote rosa.
 - [`banner.svg`](banner.svg) e [`ia.svg`](ia.svg): banner del README y aviso de IA. El texto de
-  cada idioma va en un `<switch>` y el ajolote se enlaza desde el archivo de arriba.
-- Tipografía: [Rubik](https://fonts.google.com/specimen/Rubik) (SIL Open Font License) para el
-  nombre y los textos de las imágenes.
+  cada idioma va en un `<switch>` y el ajolote se enlaza desde el archivo de arriba. Son tarjetas
+  con esquinas redondeadas (transparente por fuera) para el fondo claro y el oscuro de GitHub, con
+  texto de 26 px o más para que se lean a ~400 px de ancho. La cita de `ia.svg` es textual y su
+  fuente está en el comentario del archivo.
+- Tipografías: las de la app, en `crates/chiaki-ui/assets/fonts` (SIL Open Font License):
+  [Rubik](https://fonts.google.com/specimen/Rubik) para el nombre y la cita, e
+  [Inter](https://github.com/rsms/inter) para el resto del texto. El ejemplo `marca` las carga de
+  ahí, así que no hace falta instalarlas.
 - Los PNG salen de `cargo run -p chiaki-ui --example marca`.
 
 Inspiración: la paleta y el ambiente de la costa de Florida al atardecer. No usa logotipos,

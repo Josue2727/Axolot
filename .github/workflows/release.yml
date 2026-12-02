@@ -16,7 +16,7 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
 
 permissions:
@@ -57,11 +57,11 @@ jobs:
           $line = Select-String -Path Cargo.toml -Pattern '^version = "(.+)"$' | Select-Object -First 1
           if (-not $line) { throw "No version in Cargo.toml" }
           $v = $line.Matches[0].Groups[1].Value
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "$v") {
             throw "Tag $($env:GITHUB_REF_NAME) does not match Cargo.toml version $v"
           }
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and -not (Test-Path "docs/releases/v$v.md")) {
-            throw "Missing release notes docs/releases/v$v.md"
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and -not (Test-Path "docs/releases/$v.md")) {
+            throw "Missing release notes docs/releases/$v.md"
           }
           "version=$v" | Out-File -Append $env:GITHUB_OUTPUT
           "Axolot $v" | Out-Host
@@ -259,7 +259,7 @@ jobs:
         with:
           draft: true
           name: Axolot ${{ needs.build.outputs.version }}
-          body_path: docs/releases/v${{ needs.build.outputs.version }}.md
+          body_path: docs/releases/${{ needs.build.outputs.version }}.md
           files: |
             dist/*.zip
             dist/*.exe
