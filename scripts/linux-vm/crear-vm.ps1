@@ -6,6 +6,9 @@
 # Con -Iso (distros sin imagen cloud: NixOS, Linux Mint) el disco queda vacío y la VM arranca del
 # ISO; lo que haya que teclear se manda con `VBoxManage controlvm <vm> keyboardputstring` y se
 # mira con `screenshotpng` (ver docs/PRUEBAS-LINUX.md). Sin ventana, igual que las demás.
+# Una sesión en vivo (Mint) expulsa el ISO al apagar: para volver a usarla hay que ponerlo otra
+# vez (`VBoxManage storageattach <vm> --storagectl SATA --port 1 --device 0 --type dvddrive
+# --medium <iso>`) y arrancar primero del DVD (`modifyvm <vm> --boot1 dvd --boot2 disk`).
 #
 # Reglas de esta PC:
 # - Las VMs van en C:\VMs\axolot-linux-<distro>, nunca en P: (WinBtrfs se bloquea con los VDI).

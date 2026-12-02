@@ -660,6 +660,9 @@ pub fn capa(shell: &mut AppShell, paso: u8, cx: &mut Context<AppShell>) -> gpui:
         .flex()
         .items_center()
         .justify_center()
+        // El margen va aquí y no en la tarjeta: con margen propio, su alto máximo (todo el
+        // alto de la ventana) más el margen se salía por abajo y cortaba los botones.
+        .p(px(theme::SP_5))
         .bg(theme::bg())
         .child(
             div()
@@ -670,8 +673,7 @@ pub fn capa(shell: &mut AppShell, paso: u8, cx: &mut Context<AppShell>) -> gpui:
                 .w_full()
                 .max_w(px(760.0))
                 .max_h_full()
-                .overflow_y_scroll()
-                .m(px(theme::SP_5))
+                .overflow_hidden()
                 .p(px(theme::SP_6))
                 .rounded(px(theme::RADIUS_LG))
                 .bg(theme::surface())
@@ -710,10 +712,22 @@ pub fn capa(shell: &mut AppShell, paso: u8, cx: &mut Context<AppShell>) -> gpui:
                                 .child(texto(detalle).text_color(theme::text_secondary())),
                         ),
                 )
-                .child(cuerpo)
+                // En una ventana baja (1280×800 con la barra del escritorio) se desplaza el
+                // contenido del paso; el título y los botones se quedan a la vista.
+                .child(
+                    div()
+                        .id("bienvenida-cuerpo")
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .child(cuerpo),
+                )
                 .child(
                     div()
                         .flex()
+                        .flex_none()
                         .items_center()
                         .justify_between()
                         .gap_4()

@@ -4,7 +4,9 @@ Qué distribuciones se probaron, cómo, qué falló y cómo repetirlo. También:
 desde un enlace, lo que se averiguó sobre pasar USB y GPU a una máquina virtual, y la lista para
 probarlo en una PC con Linux de verdad.
 
-Fecha de las pruebas: 1 de diciembre de 2026, Axolot 1.2.0 (en desarrollo).
+Fecha de las pruebas: 1 y 2 de diciembre de 2026. La tabla es del código en desarrollo
+(entonces numerado 1.2.0); el enlace público se probó después con la versión publicada, la
+1.0.0 beta.
 
 ## Resultado por distribución
 
@@ -61,11 +63,15 @@ software). Axolot se abrió ahí, en la pantalla virtual de la VM, y se miró co
 - La pantalla de bienvenida se dibuja bien, con los 40 idiomas en su escritura (latín, árabe,
   hebreo, devanagari, tamil, chino, japonés, coreano, tailandés...), el marco de la ventana del
   escritorio y el primer fotograma 1,2 segundos después de arrancar.
-- La ventana lleva la clase `io.github.Josue2727.Axolot`, la misma del `.desktop`. El ícono de
-  la barra de tareas salió genérico (recién instalado y abierto por SSH): hay que mirarlo
-  abriéndolo desde el menú en una PC.
-- A 1280×800 la tarjeta de bienvenida no cabe entera: los botones **Skip** y **Next** quedan
-  cortados por abajo.
+- La ventana lleva la clase `io.github.Josue2727.Axolot`, la misma del `.desktop`. Recién
+  instalado, el ícono de la barra de tareas salió genérico: Cinnamon todavía no conocía la app,
+  porque la carpeta de entradas del menú se había creado con la sesión ya abierta. Al recargar
+  su lista (o al volver a entrar) asocia la ventana con el `.desktop` y muestra el ícono de
+  Axolot. No es un fallo de la app; `instalar.sh` ahora lo avisa cuando crea esa carpeta.
+- A 1280×800 la tarjeta de bienvenida no cabía entera y los botones **Skip** y **Next**
+  quedaban cortados por abajo. Arreglado después de la 1.0.0 beta: el margen pasó al
+  contenedor y solo se desplaza el contenido del paso; el título y los botones se quedan a la
+  vista (visto en la misma VM con una captura).
 
 ### Lo que falló y se arregló
 
@@ -130,18 +136,45 @@ Casos aparte:
 
 ### La URL
 
-Hoy no hay ninguna URL pública: el repositorio es privado y no se publicó nada. El script trae
-puesta la que usaría cuando las versiones sean públicas:
-
 ```
-https://github.com/Josue2727/Axolot/releases/latest/download/instalar.sh
+curl -fsSL https://raw.githubusercontent.com/Josue2727/Axolot/main/packaging/linux/instalar.sh | sh
 ```
 
-Para que funcione, cada versión tiene que publicar `instalar.sh`, `SHA256SUMS.txt`,
-`axolot-<versión>-fuente.tar.gz` y, si se quiere el compilado, `axolot-<versión>-linux-x86_64.tar.gz`.
-`packaging/linux/artefactos.sh <carpeta>` arma exactamente eso (falta sumarlo a `release.yml`;
-el compilado conviene hacerlo sobre una distro con glibc vieja para que corra en más sitios).
-`AXOLOT_URL` o `--desde <URL>` cambian la carpeta de donde se baja.
+El script sale de la rama principal y busca solo la versión:
+
+1. Mira la última versión estable (`releases/latest/download/SHA256SUMS.txt`).
+2. GitHub no cuenta ahí las versiones de prueba (pre-release). Si no hay estable, o la estable
+   no trae nada para Linux, pide la lista de versiones a la API pública
+   (`api.github.com/repos/Josue2727/Axolot/releases`, sin cuenta ni token, con `sed` y sin
+   `jq`) y usa la más nueva cuyo `SHA256SUMS.txt` liste un compilado de Linux o el código.
+   Solo acepta archivos de las versiones de este repositorio. Un borrador no aparece en esa
+   lista: la versión tiene que estar publicada.
+3. El nombre del tag no importa (`1.0.0` o `v1.0.0`): la carpeta sale de la dirección que da
+   la lista.
+
+`AXOLOT_URL` o `--desde <URL>` cambian la carpeta de donde se baja; entonces manda esa carpeta
+y no se busca en otro lado. Sin token, la API deja 60 consultas por hora por dirección IP, y
+solo se consulta en el paso 2.
+
+Probado con la versión publicada (2 de diciembre de 2026, Axolot 1.0.0 beta, pre-release con
+tag `1.0.0`), en Linux Mint 22.3 y Fedora 45: encuentra la 1.0.0, baja
+`axolot-1.0.0-linux-x86_64.tar.gz`, comprueba su SHA-256 contra el `SHA256SUMS.txt` de la
+versión (el mismo que lleva los archivos de Windows), instala, Axolot abre, repetir la orden
+actualiza sin volver a bajar y `--desinstalar` lo quita.
+
+### Lo que publica cada versión
+
+`instalar.sh`, `axolot-<versión>-fuente.tar.gz` y `axolot-<versión>-linux-x86_64.tar.gz`, con sus
+líneas en el `SHA256SUMS.txt` de la versión. Los arma `packaging/linux/version.sh <carpeta>`:
+compila en release sin dejar rutas de la máquina dentro del ejecutable, compila el FFmpeg 7.1
+que va con él (con su licencia) y llama a `artefactos.sh`. El código sale de `git archive` del
+commit, así que es el mismo archivo en cualquier máquina.
+
+La 1.0.0 beta se compiló a mano en la VM de Debian 13: el ejecutable pide glibc 2.39 o más
+nueva (Debian 13, Ubuntu 24.04 y Linux Mint 22 en adelante, Fedora, Arch, CachyOS, openSUSE
+Tumbleweed). Donde la glibc es más vieja, `instalar.sh` lo nota y compila desde el código.
+Falta pasarlo a `release.yml`, sobre una base con glibc más vieja y cabeceras de Vulkan nuevas
+(con las viejas el FFmpeg sale sin Vulkan Video).
 
 Seguridad: solo se baja por HTTPS, y lo bajado se comprueba contra `SHA256SUMS.txt`, que sale del
 mismo sitio: protege de descargas cortadas o cambiadas en un espejo, no de alguien que controle
@@ -334,8 +367,8 @@ la lista completa está en `CAPTURADORA-LINUX.md` y `VIDEO-GPU-LINUX.md`.
 
 ## Pendiente
 
-- Publicar los artefactos de Linux en `release.yml` (`artefactos.sh`), con el compilado hecho
-  sobre una glibc vieja, para que el enlace exista de verdad.
+- Hacer los artefactos de Linux en `release.yml` (`version.sh`), con el compilado sobre una
+  glibc más vieja; hoy se arman a mano en la VM de Debian 13.
 - El actualizador dentro de la app en Linux (hoy solo abre la página de la versión), el AppImage
   y los secretos en el llavero (Secret Service): sin empezar.
 - Probar en una distro con musl, y `--todos` en una VM con escritorio.
