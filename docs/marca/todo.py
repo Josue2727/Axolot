@@ -1,25 +1,39 @@
-"""Regenera las imágenes de marca que todavía son raster: el logo con sus íconos y los fondos.
+"""Rebuilds the brand images that are generated, in this order:
 
-  logo.py     → docs/marca/axolot-1024.png, assets/logo.png, assets/logo.ico, docs/marca/axolot.ico
-  fondos.py   → assets/fondos/{atardecer,xochimilco,neon,olas,pantano,baldosa}.png, assets/bg-swoosh.png
-  steam.py    → assets/steam/*.png (se corre aparte, después: usa el atardecer y el logo)
+  vectorizar build → crates/chiaki-ui/assets/mascota/ajolote.svg (the app's themed mascot)
+  vectorizar icon  → docs/marca/logo.svg, axolot-1024.png, axolot.ico, assets/logo.png, assets/logo.ico
+  fondos.py        → assets/fondos/{atardecer,xochimilco,neon,olas,pantano,baldosa}.png, assets/bg-swoosh.png
+  steam.py         → assets/steam/*.png (run on its own afterwards: it uses the sunset and the logo)
 
-El resto de la marca es SVG y se dibuja con resvg desde Rust: el ajolote de la app
-(crates/chiaki-ui/assets/mascota/ajolote.svg), banner.svg e ia.svg. Sus PNG (banner, aviso de IA,
-mascota-1024.png y cabeza-1024.png) salen de `cargo run -p chiaki-ui --example marca`.
+vectorizar (docs/marca/vectorizar, Rust) traces the drawings in docs/marca/mascota; see its
+README. The rest of the brand is SVG drawn with resvg from Rust: banner.svg and ia.svg, which embed
+ajolote.svg. Their PNGs (banner, AI notice, mascota-1024.png and cabeza-1024.png) come from
+`cargo run -p chiaki-ui --example marca`.
 
-Los proyectos editables de estos scripts quedan en ../axolot-marca (o en $AXOLOT_MARCA).
-Uso: python -I docs/marca/todo.py
+The editable projects of the PhotoCraft scripts go to ../axolot-marca (or $AXOLOT_MARCA).
+Usage: python -I docs/marca/todo.py
 """
 import os
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+MARCA = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, MARCA)
 
 import fondos
-import logo
+
+REPO = os.path.dirname(os.path.dirname(MARCA))
+
+
+def vectorizar(*args):
+    manifiesto = os.path.join(MARCA, "vectorizar", "Cargo.toml")
+    subprocess.run(["cargo", "run", "--release", "--locked", "--manifest-path", manifiesto, "--", *args],
+                   check=True)
+
 
 if __name__ == "__main__":
-    logo.main()
+    mascota = os.path.join(MARCA, "mascota")
+    vectorizar("build", mascota, os.path.join(REPO, "crates", "chiaki-ui", "assets", "mascota", "ajolote.svg"))
+    vectorizar("icon", mascota, REPO)
     fondos.main(list(fondos.ESCENAS) + ["swoosh"])

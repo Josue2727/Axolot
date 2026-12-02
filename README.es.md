@@ -437,7 +437,9 @@ juegos.
 
 La mayor parte del código nuevo de Axolot y de estos textos se escribió **con ayuda de IA**, usando
 [Claude Code](https://claude.com/claude-code) (Anthropic). Una persona decidió qué hacer, lo probó
-en hardware real y es responsable de ello. Cada cambio se ve en el historial de git.
+en hardware real y es responsable de ello. Cada cambio se ve en el historial de git. La mascota y
+el ícono se dibujaron con un modelo de imágenes (Gemini) y después se limpiaron y se pasaron a
+vectores ([cómo](docs/marca/mascota)).
 
 La cita es del ensayo de Fei-Fei Li
 [«How to Make A.I. That's Good for People»](https://www.nytimes.com/2018/03/07/opinion/artificial-intelligence-human.html)

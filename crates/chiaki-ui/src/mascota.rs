@@ -181,12 +181,12 @@ impl Pose {
         }
     }
 
-    /// Caja (viewBox) con el dibujo y su halo.
+    /// Box (viewBox) with the drawing and its sticker border (printed by docs/marca/vectorizar).
     fn caja(self) -> &'static str {
         match self {
-            Pose::Cuerpo => "80 46 896 990",
-            Pose::Cabeza => "-552 -452 1104 726",
-            Pose::SinGorro => "-552 -421 1104 695",
+            Pose::Cuerpo => "138 127 749 769",
+            Pose::Cabeza => "90 259 844 507",
+            Pose::SinGorro => "90 285 844 453",
         }
     }
 }
@@ -547,7 +547,7 @@ mod tests {
         let r = ruta(Pose::Cabeza, vice, buscar("azul"), 64.0, 40.4);
         assert_eq!(r, "mascota/cabeza/vice/azul/64x40.svg");
         let svg = String::from_utf8(cargar(&r).expect("ruta válida")).unwrap();
-        assert!(svg.contains("viewBox=\"-552 -452 1104 726\" width=\"64\" height=\"40\""));
+        assert!(svg.contains("viewBox=\"90 259 844 507\" width=\"64\" height=\"40\""));
         assert!(svg.contains("<use href=\"#cabeza-gorro\""));
         assert!(svg.contains(".f-piel-alta{fill:#CFE4FF}"));
         for mala in [
@@ -569,7 +569,8 @@ mod tests {
     #[test]
     fn todas_las_variantes_se_dibujan() {
         let todas = std::env::var_os("AXOLOT_SVG_PNG").is_some();
-        let piel = |p: &Pelaje| plantilla::mezclar(p.piel_alta, p.piel_baja, 0.5);
+        // The drawing is flat: the skin is the lit skin color.
+        let piel = |p: &Pelaje| p.piel_alta;
         let dist = |a: u32, b: [u8; 3]| {
             let c = |d: u32, x: u8| ((a >> d) & 0xFF) as i32 - i32::from(x);
             c(16, b[0]).pow(2) + c(8, b[1]).pow(2) + c(0, b[2]).pow(2)
@@ -600,10 +601,11 @@ mod tests {
                     );
                     guardar_revision(&format!("ajolote-{}-{}-{}", pose.id(), t.id, p.id), &px);
                 }
-                // Lado izquierdo de la cara, en (−240, 0) del dibujo de la cabeza (a 0,25 px por
-                // unidad desde la esquina −552, −452): la piel más parecida debe ser la pedida.
+                // Left cheek, at (430, 639) of the head drawing (box 90 259 844 507 drawn at
+                // 276/844 px per unit, 8 px down to center it): the nearest skin must be the
+                // one asked for.
                 let px = rasterizar(&svg(Pose::Cabeza, t, p, 276, 182), 1.0);
-                let c = px.pixel(78, 113).expect("dentro").demultiply();
+                let c = px.pixel(111, 132).expect("dentro").demultiply();
                 let rgb = [c.red(), c.green(), c.blue()];
                 let cercano = PELAJES.iter().min_by_key(|q| dist(piel(q), rgb)).unwrap();
                 assert_eq!(cercano.id, p.id, "{}: la piel salió {rgb:?}", t.id);

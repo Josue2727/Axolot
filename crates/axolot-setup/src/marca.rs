@@ -51,8 +51,8 @@ pub enum Pose {
 impl Pose {
     fn caja(self) -> (&'static str, f32, f32) {
         match self {
-            Pose::Cuerpo => ("80 46 896 990", 896.0, 990.0),
-            Pose::Cabeza => ("-552 -452 1104 726", 1104.0, 726.0),
+            Pose::Cuerpo => ("138 127 749 769", 749.0, 769.0),
+            Pose::Cabeza => ("90 259 844 507", 844.0, 507.0),
         }
     }
 

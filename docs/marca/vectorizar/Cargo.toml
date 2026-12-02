@@ -1,0 +1,18 @@
+[package]
+name = "vectorizar"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+description = "Turns the flat mascot drawings into the color-class SVG template the app themes"
+
+# Not part of the Axolot workspace: a brand tool with its own lock file.
+[workspace]
+
+[dependencies]
+vtracer = "=0.6.5"
+# The same version vtracer 0.6.5 uses (its colors, images and paths).
+visioncortex = "=0.8.10"
+# Previews of the result, with the renderer the app uses for SVG.
+resvg = { version = "=0.45.1", default-features = false }
+image = { version = "0.25", default-features = false, features = ["png"] }

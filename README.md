@@ -429,7 +429,9 @@ Axolot is an unofficial fan project made **just for fun**, to enjoy our games mo
 
 Most of Axolot's new code and these docs were written with **AI assistance**, using
 [Claude Code](https://claude.com/claude-code) (Anthropic). A person decided what to build, tested
-it on real hardware and is responsible for it. Every change is visible in the git history.
+it on real hardware and is responsible for it. Every change is visible in the git history. The
+mascot and the icon were drawn with an image model (Gemini), then cleaned up and traced to vectors
+([how](docs/marca/mascota)).
 
 The quote is from Fei-Fei Li's essay
 [“How to Make A.I. That’s Good for People”](https://www.nytimes.com/2018/03/07/opinion/artificial-intelligence-human.html)
