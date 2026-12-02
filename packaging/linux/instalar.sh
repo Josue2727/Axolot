@@ -496,7 +496,7 @@ desde_enlace() {
   elif [ -n "$api" ]; then
     # La última estable no trae nada para Linux (o no hay ninguna): la más nueva que sí, aunque
     # sea de prueba. La lista viene de la más nueva a la más vieja.
-    nota "the latest stable release has nothing for Linux: looking at the newer test releases"
+    nota "no stable release with a Linux build yet: looking at the test releases"
     lista_versiones=$trabajo/descargas/versiones.json
     bajar "$api" "$lista_versiones" ||
       falla "could not get the list of releases from $api (no connection, or too many requests: try again later)"
@@ -923,6 +923,10 @@ case $exec_linea in
     ;;
 esac
 exec_linea=Exec=$exec_linea
+# Si la carpeta de las entradas del menú no existía, el escritorio que ya está abierto no la
+# mira todavía (visto en Cinnamon): Axolot aparece en el menú, con su ícono, al volver a entrar.
+menu_nuevo=''
+[ -d "$(dirname "$entrada")" ] || menu_nuevo=1
 mkdir -p -- "$(dirname "$entrada")"
 while IFS= read -r l || [ -n "$l" ]; do
   case $l in
@@ -985,6 +989,9 @@ if [ -z "$todos" ]; then
     *":$bindir:"*) ;;
     *) nota "$bindir is not in your PATH: open Axolot from the app menu, or add that folder to PATH" ;;
   esac
+fi
+if [ -n "$menu_nuevo" ]; then
+  nota "the app menu folder is new: if Axolot is not in the menu yet, log out and in again"
 fi
 otro=$(command -v axolot 2>/dev/null) || otro=
 if [ -n "$otro" ] && [ "$otro" != "$bindir/axolot" ]; then

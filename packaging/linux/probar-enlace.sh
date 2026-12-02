@@ -121,7 +121,7 @@ curl -fsS "$url/9.8.0/instalar.sh" |
     AXOLOT_URL=$url/latest AXOLOT_PRUEBA_API=$url/api.json sh >"$tmp/salida.txt" 2>&1 || codigo=$?
 sed 's/^/        | /' "$tmp/salida.txt"
 que 'exit code 0' es 0
-que 'says it looked at the test releases' dice 'looking at the newer test releases'
+que 'says it looked at the test releases' dice 'looking at the test releases'
 que 'used the newest one with Linux' dice "using $url/9.8.0"
 que 'axolot installed, the same file' igual "$bin" "$b"
 # Sin la lista (como con --desde o AXOLOT_URL): no busca en otro lado.
