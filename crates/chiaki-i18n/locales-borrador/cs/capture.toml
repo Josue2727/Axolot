@@ -4,7 +4,7 @@
 titulo = "Rychlá nabídka"
 titulo_clip = "Uložit klip"
 privado = "Vidíte to jen vy"
-pie = "↑↓ výběr · ←→ úprava · A / Enter vybrat · B / Esc zavřít\nSelect + RB nebo Tab: nabídka · Select + LB nebo F12: snímek obrazovky"
+pie = "Šipky nebo D-pad: pohyb · A / Enter: vybrat · B / Esc: zpět nebo zavřít\n←→ u hlasitosti a doostření: upravit · Select + LB nebo F12: snímek obrazovky"
 pie_clip = "↑↓ výběr · A / Enter / F9 uložit · B / Esc zrušit\nOBS drží posledních 5 min v paměti, ne na disku"
 si = "Zapnuto"
 no = "Vypnuto"

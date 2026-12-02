@@ -4,7 +4,7 @@
 titulo = "Menu cepet"
 titulo_clip = "Simpen klip"
 privado = "Mung panjenengan sing weruh"
-pie = "↑↓ pilih · ←→ atur · A / Enter pilih · B / Esc tutup\nSelect + RB utawa Tab: menu · Select + LB utawa F12: gambar layar"
+pie = "Panah utawa D-pad: obah · A / Enter: pilih · B / Esc: bali utawa tutup\n←→ ing volume lan ketajaman: atur · Select + LB utawa F12: gambar layar"
 pie_clip = "↑↓ pilih · A / Enter / F9 simpen · B / Esc batal\nOBS nyimpen 5 menit pungkasan ing memori, dudu ing disk"
 si = "Urip"
 no = "Mati"

@@ -4,7 +4,7 @@
 titulo = "Menyu ya haraka"
 titulo_clip = "Hifadhi klipu"
 privado = "Ni wewe tu unayeona hiki"
-pie = "↑↓ chagua · ←→ rekebisha · A / Enter teua · B / Esc funga\nSelect + RB au Tab: menyu · Select + LB au F12: picha ya skrini"
+pie = "Mishale au D-pad: sogea · A / Enter: teua · B / Esc: rudi au funga\n←→ kwenye sauti na unoaji: rekebisha · Select + LB au F12: picha ya skrini"
 pie_clip = "↑↓ chagua · A / Enter / F9 hifadhi · B / Esc ghairi\nOBS huweka dakika 5 za mwisho kwenye kumbukumbu, si kwenye diski"
 si = "Imewashwa"
 no = "Imezimwa"

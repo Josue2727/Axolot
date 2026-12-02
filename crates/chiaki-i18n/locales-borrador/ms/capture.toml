@@ -4,7 +4,7 @@
 titulo = "Menu pantas"
 titulo_clip = "Simpan klip"
 privado = "Hanya anda yang dapat melihat ini"
-pie = "↑↓ pilih · ←→ laraskan · A / Enter pilih · B / Esc tutup\nSelect + RB atau Tab: menu · Select + LB atau F12: tangkapan skrin"
+pie = "Anak panah atau D-pad: gerak · A / Enter: pilih · B / Esc: kembali atau tutup\n←→ pada kelantangan dan penajaman: laraskan · Select + LB atau F12: tangkapan skrin"
 pie_clip = "↑↓ pilih · A / Enter / F9 simpan · B / Esc batal\nOBS menyimpan 5 min terakhir dalam memori, bukan pada cakera"
 si = "Hidup"
 no = "Mati"

@@ -4,7 +4,7 @@
 titulo = "Snelmenu"
 titulo_clip = "Clip opslaan"
 privado = "Alleen jij ziet dit"
-pie = "↑↓ kiezen · ←→ aanpassen · A / Enter selecteren · B / Esc sluiten\nSelect + RB of Tab: menu · Select + LB of F12: schermafbeelding"
+pie = "Pijlen of D-pad: bewegen · A / Enter: selecteren · B / Esc: terug of sluiten\n←→ bij volume en verscherping: aanpassen · Select + LB of F12: schermafbeelding"
 pie_clip = "↑↓ kiezen · A / Enter / F9 opslaan · B / Esc annuleren\nOBS houdt de laatste 5 min in het geheugen, niet op schijf"
 si = "Aan"
 no = "Uit"
