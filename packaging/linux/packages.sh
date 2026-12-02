@@ -251,7 +251,7 @@ paquete_appimage() {
   ln -s usr/bin/axolot "$a/AppRun"
   # No FUSE inside containers: appimagetool unpacks itself and runs.
   ARCH=$arq APPIMAGE_EXTRACT_AND_RUN=1 "$tmp/appimagetool" --no-appstream \
-    --runtime-file "$tmp/runtime" "$a" "$salida/Axolot-$version-$arq.AppImage" >/dev/null
+    --runtime-file "$tmp/runtime" "$a" "$salida/Axolot-$version-$arq.AppImage"
   echo "$salida/Axolot-$version-$arq.AppImage"
 }
 
