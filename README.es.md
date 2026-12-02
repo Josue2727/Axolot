@@ -411,6 +411,7 @@ en hardware real y es responsable de ello. Cada cambio se ve en el historial de 
 La cita es del ensayo de Fei-Fei Li
 [«How to Make A.I. That's Good for People»](https://www.nytimes.com/2018/03/07/opinion/artificial-intelligence-human.html)
 (The New York Times, marzo de 2018), sobre una IA que potencie a las personas en vez de reemplazarlas.
+La frase del banner está traducida; en el original dice «Enhancing us, not replacing us».
 
 <a href="https://star-history.com/#Josue2727/Axolot&Date">
   <picture>
