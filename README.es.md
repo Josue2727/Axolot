@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 1.0.0 beta" src="https://img.shields.io/badge/versi%C3%B3n-1.0.0%20beta-FF4F9A">
+  <img alt="Versión 1.0.1 beta" src="https://img.shields.io/badge/versi%C3%B3n-1.0.1%20beta-FF4F9A">
   <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-8B5CF6">
   <img alt="Linux beta" src="https://img.shields.io/badge/Linux-beta-8B5CF6">
   <img alt="Hecho en Rust" src="https://img.shields.io/badge/Rust-estable-FF9F45">
@@ -36,7 +36,7 @@ https://github.com/user-attachments/assets/713ec2b7-68c1-4092-9ab1-1b12c6b7a14d
 <p align="center"><sub>El video en otros idiomas: <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase.mp4">English</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-de.mp4">Deutsch</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-fr.mp4">Français</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-ja.mp4">日本語</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-pt-BR.mp4">Português (Brasil)</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-zh-CN.mp4">简体中文</a></sub></p>
 
 <p align="center">
-  <a href="https://github.com/Josue2727/Axolot/releases/tag/1.0.0"><img alt="Descargar para Windows" src="https://img.shields.io/badge/Descargar-Windows-FF4F9A?style=for-the-badge"></a>
+  <a href="https://github.com/Josue2727/Axolot/releases/latest"><img alt="Descargar para Windows" src="https://img.shields.io/badge/Descargar-Windows-FF4F9A?style=for-the-badge"></a>
   <a href="#descargar"><img alt="Instalar en Linux" src="https://img.shields.io/badge/Instalar-Linux%20beta-8B5CF6?style=for-the-badge"></a>
   <a href="https://docs.mjosue.me/es/"><img alt="Leer las guías" src="https://img.shields.io/badge/Leer-las%20gu%C3%ADas-22D3EE?style=for-the-badge"></a>
 </p>
@@ -64,13 +64,12 @@ https://github.com/user-attachments/assets/713ec2b7-68c1-4092-9ab1-1b12c6b7a14d
 
 ## Descargar
 
-**Windows 10/11 (x64):** baja **`axolot-setup-1.0.0.exe`** de la
-[versión 1.0.0 beta](https://github.com/Josue2727/Axolot/releases/tag/1.0.0) y ábrelo. Instala
-solo para ti sin permisos de administrador, o para todos en el PC, y también puede instalar OBS
-Studio. Además hay un `.msi` para `msiexec`, Intune o directivas de grupo, y un `.zip` portátil.
-Compruébalos con `SHA256SUMS.txt`. Si la 1.0.0 dice que falta `VCRUNTIME140.dll`, instala antes
-el [Visual C++ Redistributable de Microsoft](https://aka.ms/vc14/vc_redist.x64.exe); la próxima
-versión ya no lo necesitará.
+**Windows 10/11 (x64 o Arm):** baja **`axolot-setup-1.0.1.exe`** de la
+[última versión](https://github.com/Josue2727/Axolot/releases/latest) y ábrelo; en una PC con Snapdragon, **`axolot-arm64-setup-1.0.1.exe`**.
+Instala solo para ti sin permisos de administrador, o para todos en el PC, y también puede
+instalar OBS Studio. Además hay un `.msi` para `msiexec`, Intune o directivas de grupo, y un
+`.zip` portátil. Compruébalos con `SHA256SUMS.txt`. No hace falta nada más: Visual C++ ya viene
+adentro.
 
 Con [Scoop](https://scoop.sh/), que después lo actualiza con `scoop update axolot`:
 
@@ -93,6 +92,15 @@ En NixOS instala un paquete de Nix, y en Fedora Atomic o Bazzite compila dentro 
 probó en máquinas virtuales con Debian 13, Ubuntu 26.04, Fedora 45, Arch, CachyOS, openSUSE
 Tumbleweed, NixOS 26.11, Linux Mint 22.3 y Fedora CoreOS ([cómo](docs/LINUX-TESTING.md)), todavía
 no en un PC con Linux y su propia tarjeta gráfica.
+
+O toma un paquete de la [última versión](https://github.com/Josue2727/Axolot/releases/latest), para x86_64 o aarch64: `.deb` para Debian,
+Ubuntu y Mint, `.rpm` para Fedora y openSUSE, Flatpak o AppImage. Antes de cada versión, cada uno
+se instala y se abre en Debian 13, Ubuntu 22.04 y 24.04, Fedora, openSUSE Tumbleweed y Arch.
+
+```sh
+sudo apt install ./axolot_1.0.1_amd64.deb        # Debian, Ubuntu, Mint
+sudo dnf install ./axolot-1.0.1-1.x86_64.rpm     # Fedora
+```
 
 **Arch Linux, CachyOS, EndeavourOS o Manjaro:** agrega
 [el repositorio de pacman de Axolot](https://github.com/Josue2727/pacman-axolot), con paquetes
