@@ -1,0 +1,97 @@
+name: Windows ARM64
+
+# Windows on Arm, on GitHub's Windows 11 Arm runner:
+# - the native build (aarch64-pc-windows-msvc) of the app and the installer, and the tests;
+# - the x64 release under the system's x64 emulation: it has to open there too.
+#
+# FFmpeg, SDL3 and Opus for Arm are not wired in yet, so the tests that need them may fail:
+# this workflow is how we find out what is left.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-arm64.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-arm64.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Native build
+    runs-on: windows-11-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        shell: pwsh
+        run: |
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest https://static.rust-lang.org/rustup/dist/aarch64-pc-windows-msvc/rustup-init.exe -OutFile rustup-init.exe
+            ./rustup-init.exe -y --profile minimal --default-toolchain none
+            "$env:USERPROFILE\.cargo\bin" | Out-File -Append $env:GITHUB_PATH
+          }
+
+      - name: Show toolchain
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: arm64
+
+      - name: Build (release)
+        run: cargo build --release --locked -p chiaki-app -p axolot-setup
+
+      - name: What the executables are and import
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostarm64\arm64\dumpbin.exe" | Select-Object -First 1
+          foreach ($exe in 'target/release/axolot.exe', 'target/release/axolot-setup.exe') {
+            & $dumpbin /nologo /headers $exe | Select-String 'machine \('
+            & $dumpbin /nologo /dependents $exe | Select-String '\.dll' | ForEach-Object { $_.Line.Trim() }
+          }
+
+      - name: Test
+        continue-on-error: true
+        run: cargo test --workspace --locked --release
+
+  emulated:
+    name: x64 release under emulation
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    steps:
+      - name: Download the latest x64 portable build
+        shell: pwsh
+        run: |
+          # The newest release, pre-releases included.
+          $r = (Invoke-RestMethod "https://api.github.com/repos/$env:GITHUB_REPOSITORY/releases?per_page=1")[0]
+          foreach ($a in $r.assets | Where-Object { $_.name -like 'axolot-win64-portable-*.zip' -or $_.name -eq 'SHA256SUMS.txt' }) {
+            Invoke-WebRequest $a.browser_download_url -OutFile $a.name
+          }
+          $zip = Get-ChildItem axolot-win64-portable-*.zip | Select-Object -First 1
+          $esperado = (Select-String -Path SHA256SUMS.txt -Pattern ([regex]::Escape($zip.Name))).Line.Split(' ')[0]
+          $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($got -ne $esperado) { throw "$($zip.Name): SHA-256 $got, expected $esperado" }
+          Expand-Archive $zip -DestinationPath portable
+
+      # Without a display the window may not appear: what counts is that it starts and logs.
+      - name: Open it
+        shell: pwsh
+        run: |
+          $dir = Get-ChildItem portable -Directory | Select-Object -First 1
+          $p = Start-Process -FilePath "$($dir.FullName)/axolot.exe" -WorkingDirectory $dir.FullName -PassThru
+          Start-Sleep -Seconds 10
+          $vivo = -not $p.HasExited
+          if ($vivo) { Stop-Process -Id $p.Id -Force; $p.WaitForExit() }
+          $log = Join-Path $dir.FullName 'data/log/chiaki-ui.log'
+          if (-not (Test-Path $log)) { throw "no log written (still running: $vivo)" }
+          Get-Content $log -Tail 40 | Where-Object { $_ -notmatch 'token|regist|secret|@' }
+          "x64 build under emulation: started, still running after 10 s: $vivo" | Out-Host
