@@ -4,7 +4,7 @@
 titulo = "Quick menu"
 titulo_clip = "I-save ang clip"
 privado = "Ikaw lang ang nakakakita nito"
-pie = "↑↓ pumili · ←→ i-adjust · A / Enter piliin · B / Esc isara\nSelect + RB o Tab: menu · Select + LB o F12: screenshot"
+pie = "Arrows o D-pad: gumalaw · A / Enter: piliin · B / Esc: bumalik o isara\n←→ sa volume at sharpening: i-adjust · Select + LB o F12: screenshot"
 pie_clip = "↑↓ pumili · A / Enter / F9 i-save · B / Esc kanselahin\nItinatago ng OBS ang huling 5 min sa memory, hindi sa disk"
 si = "Naka-on"
 no = "Naka-off"

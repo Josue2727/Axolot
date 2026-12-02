@@ -4,7 +4,7 @@
 titulo = "Snabbmeny"
 titulo_clip = "Spara klipp"
 privado = "Bara du ser detta"
-pie = "↑↓ välj · ←→ justera · A / Enter välj · B / Esc stäng\nSelect + RB eller Tab: meny · Select + LB eller F12: skärmbild"
+pie = "Pilar eller styrkors: flytta · A / Enter: välj · B / Esc: tillbaka eller stäng\n←→ på volym och skärpa: justera · Select + LB eller F12: skärmbild"
 pie_clip = "↑↓ välj · A / Enter / F9 spara · B / Esc avbryt\nOBS håller de senaste 5 min i minnet, inte på disken"
 si = "På"
 no = "Av"

@@ -4,7 +4,7 @@
 titulo = "Menu rapido"
 titulo_clip = "Salva clip"
 privado = "Lo vedi solo tu"
-pie = "↑↓ scegli · ←→ regola · A / Invio seleziona · B / Esc chiudi\nSelect + RB o Tab: menu · Select + LB o F12: screenshot"
+pie = "Frecce o croce direzionale: spostati · A / Invio: seleziona · B / Esc: indietro o chiudi\n←→ su volume e nitidezza: regola · Select + LB o F12: screenshot"
 pie_clip = "↑↓ scegli · A / Invio / F9 salva · B / Esc annulla\nOBS tiene gli ultimi 5 min in memoria, non su disco"
 si = "Sì"
 no = "No"

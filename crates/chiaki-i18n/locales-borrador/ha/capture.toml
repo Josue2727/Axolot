@@ -4,7 +4,7 @@
 titulo = "Menu mai sauri"
 titulo_clip = "Ajiye gajeren bidiyo"
 privado = "Ku kaɗai ne kuke ganin wannan"
-pie = "↑↓ zaɓi · ←→ daidaita · A / Enter zaɓa · B / Esc rufe\nSelect + RB ko Tab: menu · Select + LB ko F12: hoton allo"
+pie = "Kibiyoyi ko D-pad: motsa · A / Enter: zaɓa · B / Esc: koma ko rufe\n←→ a ƙarar sauti da kaifi: daidaita · Select + LB ko F12: hoton allo"
 pie_clip = "↑↓ zaɓi · A / Enter / F9 ajiye · B / Esc soke\nOBS yana riƙe mintuna 5 na ƙarshe a ƙwaƙwalwa, ba a faifai ba"
 si = "A kunne"
 no = "A kashe"

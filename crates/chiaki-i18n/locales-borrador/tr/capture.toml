@@ -4,7 +4,7 @@
 titulo = "Hızlı menü"
 titulo_clip = "Klibi kaydet"
 privado = "Bunu yalnızca siz görürsünüz"
-pie = "↑↓ seç · ←→ ayarla · A / Enter seç · B / Esc kapat\nSelect + RB veya Tab: menü · Select + LB veya F12: ekran görüntüsü"
+pie = "Oklar veya yön tuşları: gezin · A / Enter: seç · B / Esc: geri veya kapat\n←→ ses düzeyi ve keskinleştirmede: ayarla · Select + LB veya F12: ekran görüntüsü"
 pie_clip = "↑↓ seç · A / Enter / F9 kaydet · B / Esc iptal\nOBS son 5 dakikayı diskte değil, bellekte tutar"
 si = "Açık"
 no = "Kapalı"

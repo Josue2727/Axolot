@@ -4,7 +4,7 @@
 titulo = "빠른 메뉴"
 titulo_clip = "클립 저장"
 privado = "나만 볼 수 있습니다"
-pie = "↑↓ 선택 · ←→ 조절 · A / Enter 결정 · B / Esc 닫기\nSelect + RB 또는 Tab: 메뉴 · Select + LB 또는 F12: 스크린샷"
+pie = "화살표 또는 방향 패드: 이동 · A / Enter: 결정 · B / Esc: 뒤로 또는 닫기\n음량과 선명도에서 ←→: 조절 · Select + LB 또는 F12: 스크린샷"
 pie_clip = "↑↓ 선택 · A / Enter / F9 저장 · B / Esc 취소\nOBS는 최근 5분을 디스크가 아닌 메모리에 보관합니다"
 si = "켜짐"
 no = "꺼짐"

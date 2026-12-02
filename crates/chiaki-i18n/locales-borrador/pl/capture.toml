@@ -4,7 +4,7 @@
 titulo = "Szybkie menu"
 titulo_clip = "Zapisz klip"
 privado = "Widzisz to tylko ty"
-pie = "↑↓ wybierz · ←→ dostosuj · A / Enter wybierz · B / Esc zamknij\nSelect + RB lub Tab: menu · Select + LB lub F12: zrzut ekranu"
+pie = "Strzałki lub krzyżak: ruch · A / Enter: wybierz · B / Esc: wstecz lub zamknij\n←→ przy głośności i wyostrzaniu: dostosuj · Select + LB lub F12: zrzut ekranu"
 pie_clip = "↑↓ wybierz · A / Enter / F9 zapisz · B / Esc anuluj\nOBS trzyma ostatnie 5 min w pamięci, nie na dysku"
 si = "Wł."
 no = "Wył."

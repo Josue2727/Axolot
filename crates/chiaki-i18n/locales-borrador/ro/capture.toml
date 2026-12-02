@@ -4,7 +4,7 @@
 titulo = "Meniu rapid"
 titulo_clip = "Salvare clip"
 privado = "Doar dvs. vedeți asta"
-pie = "↑↓ alegere · ←→ ajustare · A / Enter selectare · B / Esc închidere\nSelect + RB sau Tab: meniu · Select + LB sau F12: captură de ecran"
+pie = "Săgeți sau D-pad: deplasare · A / Enter: selectare · B / Esc: înapoi sau închidere\n←→ pe volum și claritate: ajustare · Select + LB sau F12: captură de ecran"
 pie_clip = "↑↓ alegere · A / Enter / F9 salvare · B / Esc anulare\nOBS păstrează ultimele 5 min în memorie, nu pe disc"
 si = "Pornit"
 no = "Oprit"

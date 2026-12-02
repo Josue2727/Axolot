@@ -4,7 +4,7 @@
 titulo = "Gyorsmenü"
 titulo_clip = "Klip mentése"
 privado = "Ezt csak Ön látja"
-pie = "↑↓ választás · ←→ állítás · A / Enter kiválasztás · B / Esc bezárás\nSelect + RB vagy Tab: menü · Select + LB vagy F12: képernyőkép"
+pie = "Nyilak vagy D-pad: mozgás · A / Enter: kiválasztás · B / Esc: vissza vagy bezárás\n←→ a hangerőn és az élesítésen: állítás · Select + LB vagy F12: képernyőkép"
 pie_clip = "↑↓ választás · A / Enter / F9 mentés · B / Esc mégse\nAz OBS az utolsó 5 percet a memóriában tartja, nem a lemezen"
 si = "Be"
 no = "Ki"

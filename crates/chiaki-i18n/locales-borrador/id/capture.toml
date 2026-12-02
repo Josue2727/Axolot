@@ -5,7 +5,7 @@
 titulo = "Menu cepat"
 titulo_clip = "Simpan klip"
 privado = "Hanya Anda yang melihat ini"
-pie = "↑↓ pilih · ←→ atur · A / Enter pilih · B / Esc tutup\nSelect + RB atau Tab: menu · Select + LB atau F12: tangkapan layar"
+pie = "Panah atau D-pad: bergerak · A / Enter: pilih · B / Esc: kembali atau tutup\n←→ pada volume dan penajaman: atur · Select + LB atau F12: tangkapan layar"
 pie_clip = "↑↓ pilih · A / Enter / F9 simpan · B / Esc batal\nOBS menyimpan 5 menit terakhir di memori, bukan di disk"
 si = "Aktif"
 no = "Mati"

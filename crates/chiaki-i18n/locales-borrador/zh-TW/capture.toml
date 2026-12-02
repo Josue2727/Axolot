@@ -4,7 +4,7 @@
 titulo = "快速選單"
 titulo_clip = "儲存片段"
 privado = "只有您看得到"
-pie = "↑↓ 選擇 · ←→ 調整 · A / Enter 確定 · B / Esc 關閉\nSelect + RB 或 Tab：選單 · Select + LB 或 F12：螢幕截圖"
+pie = "方向鍵／十字鍵：移動 · A / Enter：確定 · B / Esc：返回或關閉\n在音量和銳利化上按 ←→：調整 · Select + LB 或 F12：螢幕截圖"
 pie_clip = "↑↓ 選擇 · A / Enter / F9 儲存 · B / Esc 取消\nOBS 會把最後 5 分鐘保留在記憶體中，而不是磁碟上"
 si = "開啟"
 no = "關閉"

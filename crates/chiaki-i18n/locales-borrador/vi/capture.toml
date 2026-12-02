@@ -4,7 +4,7 @@
 titulo = "Menu nhanh"
 titulo_clip = "Lưu clip"
 privado = "Chỉ mình bạn thấy phần này"
-pie = "↑↓ chọn · ←→ chỉnh · A / Enter chọn · B / Esc đóng\nSelect + RB hoặc Tab: menu · Select + LB hoặc F12: chụp màn hình"
+pie = "Mũi tên hoặc D-pad: di chuyển · A / Enter: chọn · B / Esc: quay lại hoặc đóng\n←→ ở âm lượng và làm nét: chỉnh · Select + LB hoặc F12: chụp màn hình"
 pie_clip = "↑↓ chọn · A / Enter / F9 lưu · B / Esc hủy\nOBS giữ 5 phút gần nhất trong bộ nhớ, không phải trên ổ đĩa"
 si = "Bật"
 no = "Tắt"
