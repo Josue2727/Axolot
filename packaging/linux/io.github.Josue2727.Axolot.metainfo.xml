@@ -53,6 +53,14 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.1" date="2026-12-02">
+      <url type="details">https://github.com/Josue2727/Axolot/releases/tag/1.0.1</url>
+      <description>
+        <p>Windows on Arm, a package for each Linux family (deb, rpm, Arch, Flatpak, AppImage) on
+          x86_64 and aarch64, no Visual C++ download on Windows, your own clip name format and new
+          clip-saved sounds.</p>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-12-02">
       <url type="details">https://github.com/Josue2727/Axolot/releases/tag/1.0.0</url>
       <description>
