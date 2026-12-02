@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.0.1 beta" src="https://img.shields.io/badge/version-1.0.1%20beta-FF4F9A">
+  <img alt="Version 1.0.2 beta" src="https://img.shields.io/badge/version-1.0.2%20beta-FF4F9A">
   <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-8B5CF6">
   <img alt="Linux beta" src="https://img.shields.io/badge/Linux-beta-8B5CF6">
   <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-stable-FF9F45">
@@ -64,8 +64,8 @@ https://github.com/user-attachments/assets/e3b709dc-9005-4f54-9028-0c448ceb629b
 
 ## Download
 
-**Windows 10/11 (x64 or Arm):** get **`axolot-setup-1.0.1.exe`** from the
-[latest release](https://github.com/Josue2727/Axolot/releases/latest) and run it; on a Snapdragon PC, **`axolot-arm64-setup-1.0.1.exe`**.
+**Windows 10/11 (x64 or Arm):** get **`axolot-setup-1.0.2.exe`** from the
+[latest release](https://github.com/Josue2727/Axolot/releases/latest) and run it; on a Snapdragon PC, **`axolot-arm64-setup-1.0.2.exe`**.
 It installs for you alone without administrator rights, or for everyone on the PC, and can
 install OBS Studio too. There is also a `.msi` for `msiexec`, Intune or Group Policy, and a
 portable `.zip`. Check any of them against `SHA256SUMS.txt`. Nothing else is needed: Visual C++
@@ -99,8 +99,8 @@ installed and started on Debian 13, Ubuntu 22.04 and 24.04, Fedora, openSUSE Tum
 before every release.
 
 ```sh
-sudo apt install ./axolot_1.0.1_amd64.deb        # Debian, Ubuntu, Mint
-sudo dnf install ./axolot-1.0.1-1.x86_64.rpm     # Fedora
+sudo apt install ./axolot_1.0.2_amd64.deb        # Debian, Ubuntu, Mint
+sudo dnf install ./axolot-1.0.2-1.x86_64.rpm     # Fedora
 ```
 
 **Arch Linux, CachyOS, EndeavourOS or Manjaro:** add

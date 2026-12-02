@@ -147,8 +147,9 @@ jobs:
           $head = git -C opus rev-parse HEAD
           if ($head -ne $env:OPUS_COMMIT) { throw "opus $($env:OPUS_REF) is $head, expected $($env:OPUS_COMMIT)" }
           # The C runtime inside the DLL (/MT), like the Rust code: no VC++ Redistributable needed.
+          # opus's CMakeLists sets the runtime itself: only OPUS_STATIC_RUNTIME changes it.
           cmake -S opus -B opus-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON `
-            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+            -DOPUS_STATIC_RUNTIME=ON
           cmake --build opus-build --config Release
           if (-not (Test-Path opus-build/Release/opus.dll)) { throw "opus.dll not produced" }
 

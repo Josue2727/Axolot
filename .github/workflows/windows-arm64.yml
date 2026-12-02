@@ -61,8 +61,14 @@ jobs:
           $head = git -C opus rev-parse HEAD
           if ($head -ne 'ddbe48383984d56acd9e1ab6a090c54ca6b735a6') { throw "opus v1.5.2 is $head" }
           cmake -S opus -B opus-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON `
-            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+            -DOPUS_STATIC_RUNTIME=ON
           cmake --build opus-build --config Release
+          # Its CMakeLists picks the C runtime itself (the DLL one unless OPUS_STATIC_RUNTIME), so
+          # check the result: a clean Windows has no VC++ Redistributable.
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Host*\*\dumpbin.exe" | Select-Object -First 1
+          $usa = & $dumpbin.FullName /nologo /dependents opus-build/Release/opus.dll | Select-String -Pattern '(?i)^\s*(vcruntime|msvcp|concrt)\S*\.dll'
+          if ($usa) { throw "opus.dll needs the VC++ runtime: $($usa.Line.Trim() -join ', ')" }
           New-Item -ItemType Directory -Force -Path opus-bin | Out-Null
           Copy-Item opus-build/Release/opus.dll opus-bin
           "CHIAKI_OPUS_DIR=$PWD/opus-bin" | Out-File -Append $env:GITHUB_ENV
