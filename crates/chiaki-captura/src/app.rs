@@ -939,8 +939,13 @@ fn sin_imagen(
     }
 }
 
-/// Extra: aplica las opciones de Ajustes al visor (orden de la ventana y pantalla).
-fn aplicar_opciones(hwnd: HWND, pantalla: &mut Pantalla, o: &opciones::Opciones) {
+/// Extra: aplica las opciones de Ajustes al visor (orden de la ventana y pantalla). Returns the
+/// notice to show when the user's shader preset couldn't be loaded.
+fn aplicar_opciones(
+    hwnd: HWND,
+    pantalla: &mut Pantalla,
+    o: &opciones::Opciones,
+) -> Option<String> {
     opciones::poner_encima(hwnd, o.encima);
     chiaki_input::rumble::set_vibracion_otros(o.vibracion, o.fuerza);
     pantalla.gpu.ajuste = o.ajuste;
@@ -950,6 +955,16 @@ fn aplicar_opciones(hwnd: HWND, pantalla: &mut Pantalla, o: &opciones::Opciones)
     pantalla.gpu.retro = o.retro;
     pantalla.vsync = o.vsync;
     pantalla.gpu.fsr.borrow_mut().poner_motor(o.escalado);
+    // Extra: the user's shader preset, loaded only while it's the filter (and when it changes).
+    let ruta = if o.retro.filtro == crate::retro::Filtro::Slang {
+        o.slang.0.as_str()
+    } else {
+        ""
+    };
+    pantalla
+        .gpu
+        .poner_slang(ruta)
+        .map(|_| t!("retro.slang_error", name = crate::slang::nombre(ruta)))
 }
 
 /// Extra: arranca, cambia o para el control local por HTTP según las opciones. Las órdenes se
@@ -1348,7 +1363,7 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     pantalla.gpu.fsr.borrow_mut().pedido = cfg.fsr;
     // Extra: opciones de Ajustes → Extras → Visor de capturadora (se releen si cambian).
     let (mut vigia, mut opciones) = opciones::Vigia::nuevo();
-    aplicar_opciones(hwnd, &mut pantalla, &opciones);
+    let aviso_slang = aplicar_opciones(hwnd, &mut pantalla, &opciones);
     // Extra: HDR de 10 bits: el hilo de video pide P010/Y210 antes que 8 bits.
     c.diez_bits
         .store(opciones.hdr.diez_bits(), Ordering::Relaxed);
@@ -1448,7 +1463,15 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
     };
 
     let inicio = Instant::now();
-    let mut temporal: Option<(Aviso, Instant)> = None;
+    let mut temporal: Option<(Aviso, Instant)> = aviso_slang.map(|texto| {
+        (
+            Aviso {
+                texto,
+                centrado: false,
+            },
+            Instant::now() + Duration::from_secs(8),
+        )
+    });
     if !cfg.limpio && cfg.aperturas < APERTURAS_CON_AYUDA {
         temporal = Some((
             Aviso {
@@ -1578,7 +1601,15 @@ pub fn correr(op: Opciones) -> Result<Informe, String> {
             tracing::info!("capture: new options from Settings: {nuevas:?}");
             let ia_antes = opciones.fsr_fg;
             opciones = nuevas;
-            aplicar_opciones(hwnd, &mut pantalla, &opciones);
+            if let Some(texto) = aplicar_opciones(hwnd, &mut pantalla, &opciones) {
+                temporal = Some((
+                    Aviso {
+                        texto,
+                        centrado: false,
+                    },
+                    ahora + Duration::from_secs(8),
+                ));
+            }
             c.diez_bits
                 .store(opciones.hdr.diez_bits(), Ordering::Relaxed);
             control = control_al_dia(control.take(), &opciones, grabar, &control_tx);

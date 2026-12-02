@@ -24,15 +24,18 @@ pub enum Filtro {
     /// Sharp pixels at any size (sharp-bilinear): crisp like integer scaling, without the black
     /// borders, and without the shimmering of nearest-neighbor scaling.
     Nitido,
+    /// The user's RetroArch shader preset (`.slangp`, see [`crate::slang`]; Windows only).
+    Slang,
 }
 
 impl Filtro {
-    pub const TODOS: [Filtro; 5] = [
+    pub const TODOS: [Filtro; 6] = [
         Filtro::Apagado,
         Filtro::Crt,
         Filtro::Pvm,
         Filtro::Lineas,
         Filtro::Nitido,
+        Filtro::Slang,
     ];
 
     /// From the settings key; anything else or empty = off.
@@ -42,6 +45,7 @@ impl Filtro {
             "pvm" => Filtro::Pvm,
             "scanlines" => Filtro::Lineas,
             "sharp" => Filtro::Nitido,
+            "slang" => Filtro::Slang,
             _ => Filtro::Apagado,
         }
     }
@@ -53,6 +57,7 @@ impl Filtro {
             Filtro::Pvm => "pvm",
             Filtro::Lineas => "scanlines",
             Filtro::Nitido => "sharp",
+            Filtro::Slang => "slang",
         }
     }
 
@@ -63,6 +68,7 @@ impl Filtro {
             Filtro::Pvm => t!("retro.pvm"),
             Filtro::Lineas => t!("retro.lineas"),
             Filtro::Nitido => t!("retro.nitido"),
+            Filtro::Slang => t!("retro.slang"),
         }
     }
 
@@ -71,10 +77,11 @@ impl Filtro {
         matches!(self, Filtro::Crt | Filtro::Pvm | Filtro::Lineas)
     }
 
-    /// The shader's number (`retro.x`).
+    /// The shader's number (`retro.x`). The user's preset draws through librashader; when it
+    /// can't, the retro pass draws without a filter.
     fn numero(self) -> f32 {
         match self {
-            Filtro::Apagado => 0.0,
+            Filtro::Apagado | Filtro::Slang => 0.0,
             Filtro::Crt => 1.0,
             Filtro::Pvm => 2.0,
             Filtro::Lineas => 3.0,
@@ -234,7 +241,7 @@ impl Retro {
             Filtro::Crt => (1.0, 0.5, -8.0, -3.0, 1.4),
             Filtro::Pvm => (0.0, 0.3, -12.0, -4.0, 1.5),
             Filtro::Lineas => (0.0, 0.0, -8.0, -4.0, 1.3),
-            Filtro::Apagado | Filtro::Nitido => (0.0, 0.0, 0.0, 0.0, 1.0),
+            Filtro::Apagado | Filtro::Nitido | Filtro::Slang => (0.0, 0.0, 0.0, 0.0, 1.0),
         };
         [
             [

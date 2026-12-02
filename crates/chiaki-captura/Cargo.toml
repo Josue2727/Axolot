@@ -34,6 +34,15 @@ chiaki-escalado.workspace = true
 chiaki-core.workspace = true
 chiaki-input.workspace = true
 serde_json.workspace = true
+# Extra: the user's RetroArch shader presets (.slangp) in the capture card viewer. MPL-2.0;
+# it builds glslang and SPIRV-Cross (C++) to turn the shaders into HLSL. Pinned: its Direct3D 11
+# types are the same windows 0.62 as ours.
+librashader = { version = "=0.12.1", default-features = false, features = [
+    "runtime-d3d11",
+    "runtime-d3d11-seh",
+    "presets",
+    "preprocess",
+] }
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Devices_DeviceAndDriverInstallation",

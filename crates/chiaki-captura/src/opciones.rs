@@ -86,6 +86,9 @@ pub struct Opciones {
     pub fluidez: crate::compas::AjustesFluidez,
     /// Extra: retro filter, game lines, picture shape and deinterlacing.
     pub retro: crate::retro::Retro,
+    /// Extra: the user's shader preset (.slangp) for the "slang" filter; its `Debug` shows only
+    /// the file name, like the LUT's.
+    pub slang: RutaLut,
 }
 
 impl Default for Opciones {
@@ -107,6 +110,7 @@ impl Default for Opciones {
             escalado: crate::escalado::Motor::Auto,
             fluidez: crate::compas::AjustesFluidez::default(),
             retro: crate::retro::Retro::default(),
+            slang: RutaLut::default(),
         }
     }
 }
@@ -155,6 +159,7 @@ impl Opciones {
                 cadencia: crate::compas::Cadencia::de_clave(&s.plus_visor_fluidez_cadencia()),
             },
             retro: crate::retro::Retro::de(s),
+            slang: RutaLut(s.plus_visor_retro_slang()),
         }
     }
 

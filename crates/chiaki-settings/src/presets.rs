@@ -198,7 +198,7 @@ pub fn imagen_actual(s: &Settings) -> Option<Imagen> {
 /// The capture card viewer's retro filters, game lines and picture shapes, as saved in Settings
 /// (the first one is what an empty or unknown value means). `chiaki_captura::retro` reads the
 /// same keys.
-pub const FILTROS_RETRO: &[&str] = &["off", "crt", "pvm", "scanlines", "sharp"];
+pub const FILTROS_RETRO: &[&str] = &["off", "crt", "pvm", "scanlines", "sharp", "slang"];
 pub const LINEAS_RETRO: &[&str] = &["auto", "224", "240", "480"];
 pub const FORMAS: &[&str] = &["auto", "4:3", "8:7", "16:9"];
 

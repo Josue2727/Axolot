@@ -46,6 +46,9 @@ pub mod mando;
 pub mod menu;
 // Extra: retro filters of the capture card viewer (the shaders are in pantalla.rs).
 pub mod retro;
+// Extra: the user's RetroArch shader presets (.slangp) through librashader.
+#[cfg(windows)]
+pub mod slang;
 #[cfg(windows)]
 pub mod opciones;
 #[cfg(windows)]

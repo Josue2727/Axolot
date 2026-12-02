@@ -324,7 +324,7 @@ pub(crate) fn seccion(shell: &mut AppShell, cx: &mut Context<AppShell>) -> Secti
                 .width(240.0)
                 .focus_handle(foco)
                 .on_change(|v: &gpui::SharedString, _w, cx| {
-                    let v: String = (&**v).to_string();
+                    let v: String = (**v).to_string();
                     mutate_state(cx, move |s| s.preset_nombre = v);
                 }),
         )

@@ -571,6 +571,8 @@ pub struct Gpu {
     pub entero: bool,
     /// Extra: retro filter, game lines, picture shape and deinterlacing.
     pub retro: crate::retro::Retro,
+    /// Extra: the user's shader preset (.slangp) through librashader.
+    slang: std::cell::RefCell<crate::slang::Slang>,
     /// Extra: la LUT de Ajustes (ruta, vista de la textura 3D y puntos por eje).
     lut: Option<(String, Option<(ID3D11ShaderResourceView, u32)>)>,
 }
@@ -701,9 +703,16 @@ impl Gpu {
                 ajuste: Ajuste::default(),
                 entero: false,
                 retro: Default::default(),
+                slang: Default::default(),
                 lut: None,
             })
         }
+    }
+
+    /// Extra: the user's shader preset (`.slangp`; `""` = none), loaded only when it changes.
+    /// The error text (without the path) when it couldn't be loaded.
+    pub fn poner_slang(&self, ruta: &str) -> Option<String> {
+        self.slang.borrow_mut().poner(&self.disp, ruta)
     }
 
     pub fn hay_video(&self) -> bool {
@@ -1215,6 +1224,13 @@ impl Gpu {
                 None => self.a_rgb(matriz).map(|(_, v)| v),
             };
             if let Some(v) = rgb {
+                // Extra: the user's .slangp preset; if it isn't loaded or fails, the retro pass
+                // without a filter (deinterlacing only, if it's on).
+                if self.retro.filtro == crate::retro::Filtro::Slang
+                    && self.slang.borrow_mut().dibujar(&self.ctx, &v, rtv, caja)
+                {
+                    return;
+                }
                 self.pasada(rtv, caja, &self.ps_retro, &[Some(v)], None, matriz);
                 return;
             }
@@ -2253,6 +2269,69 @@ mod tests {
         niveles.sort_unstable();
         niveles.dedup();
         assert!(niveles.len() > 2, "solo {niveles:?}: se escaló por bloques");
+    }
+
+    /// Extra: the user's .slangp preset runs through librashader (here a one-pass preset of our
+    /// own that inverts the colors); a broken one gives an error without the path and the
+    /// picture stays as usual.
+    #[test]
+    fn preset_slang_del_usuario() {
+        use crate::retro::{Filtro, Retro};
+        let dir = std::env::temp_dir().join(format!("axolot-slang-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("invertir.slang"),
+            "#version 450
+layout(push_constant) uniform Push { vec4 SourceSize; vec4 OutputSize; uint FrameCount; } params;
+layout(std140, set = 0, binding = 0) uniform UBO { mat4 MVP; } global;
+#pragma stage vertex
+layout(location = 0) in vec4 Position;
+layout(location = 1) in vec2 TexCoord;
+layout(location = 0) out vec2 vTexCoord;
+void main() { gl_Position = global.MVP * Position; vTexCoord = TexCoord; }
+#pragma stage fragment
+layout(location = 0) in vec2 vTexCoord;
+layout(location = 0) out vec4 FragColor;
+layout(set = 0, binding = 2) uniform sampler2D Source;
+void main() { FragColor = vec4(1.0 - texture(Source, vTexCoord).rgb, 1.0); }
+",
+        )
+        .unwrap();
+        let preset = dir.join("invertir.slangp");
+        std::fs::write(
+            &preset,
+            "shaders = 1\nshader0 = invertir.slang\nfilter_linear0 = false\nscale_type0 = viewport\n",
+        )
+        .unwrap();
+        assert_eq!(crate::slang::revisar(&preset), Ok(1));
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        gpu.subir(&yuy2(16, |_, _| (90, 100, 200))).unwrap();
+        let original = dibujar_y_leer(&gpu, 32, 32)[16 * 32 + 16];
+        gpu.retro = Retro {
+            filtro: Filtro::Slang,
+            ..Retro::default()
+        };
+        assert_eq!(gpu.poner_slang(&preset.to_string_lossy()), None);
+        let invertido = dibujar_y_leer(&gpu, 32, 32)[16 * 32 + 16];
+        for c in 0..3 {
+            assert!((invertido[c] - (1.0 - original[c])).abs() < 0.02, "{invertido:?} vs {original:?}");
+        }
+        // A preset whose shader is missing: an error without the folder, and the usual picture.
+        let roto = dir.join("roto.slangp");
+        std::fs::write(&roto, "shaders = 1\nshader0 = no-existe.slang\n").unwrap();
+        let error = gpu.poner_slang(&roto.to_string_lossy()).expect("an error");
+        assert!(error.contains("no-existe.slang"), "{error}");
+        let bajo = error.to_ascii_lowercase();
+        assert!(!bajo.contains(&dir.to_string_lossy().to_ascii_lowercase()), "{error}");
+        if let Ok(cuenta) = std::env::var("USERNAME") {
+            assert!(!bajo.contains(&cuenta.to_ascii_lowercase()), "the account leaked: {error}");
+        }
+        let sin = dibujar_y_leer(&gpu, 32, 32)[16 * 32 + 16];
+        for c in 0..3 {
+            assert!((sin[c] - original[c]).abs() < 0.02, "{sin:?} vs {original:?}");
+        }
+        assert!(crate::slang::revisar(&dir.join("invertir.slang")).is_err(), "not a preset");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Extra: retro filters: scanlines darken between the game's lines (and the boost keeps the

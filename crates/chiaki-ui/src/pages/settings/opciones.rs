@@ -55,6 +55,8 @@ struct Valores {
     #[cfg_attr(not(windows), allow(dead_code))]
     desentrelazar: bool,
     #[cfg_attr(not(windows), allow(dead_code))]
+    retro_slang: String,
+    #[cfg_attr(not(windows), allow(dead_code))]
     hud: bool,
     #[cfg_attr(not(windows), allow(dead_code))]
     cadencia: String,
@@ -100,6 +102,7 @@ fn valores(shell: &AppShell) -> Valores {
         retro_lineas: s.plus_visor_retro_lineas(),
         forma: s.plus_visor_forma(),
         desentrelazar: s.plus_visor_desentrelazar(),
+        retro_slang: s.plus_visor_retro_slang(),
         hud: s.plus_visor_fluidez_hud(),
         cadencia: s.plus_visor_fluidez_cadencia(),
         formato: s.plus_captura_formato(),
@@ -394,6 +397,27 @@ pub(super) fn visor(shell: &AppShell) -> Section {
             filtro.clave(),
             |valor, s| s.set_plus_visor_retro(valor.to_owned()),
         ));
+        // The user's RetroArch preset: the file, checked before it's kept.
+        if filtro == Filtro::Slang {
+            let detalle = if v.retro_slang.is_empty() {
+                t!("retro.slang_archivo_desc").to_owned()
+            } else {
+                t!(
+                    "settings.extras.lut_in_use",
+                    name = chiaki_captura::slang::nombre(&v.retro_slang)
+                )
+            };
+            sec.push(action_row(
+                "plus-visor-slang",
+                t!("retro.slang_archivo"),
+                Some(&detalle),
+                "visor capturadora capture viewer retro shader sombreador slang slangp retroarch librashader crt royale xbr scalefx",
+                true,
+                t!("common.select"),
+                false,
+                elegir_slang,
+            ));
+        }
         if filtro.con_lineas() {
             sec.push(select_row(
                 "plus-visor-retro-lineas",
@@ -943,6 +967,55 @@ fn elegir_lut(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
                 shell.push_toast(
                     ToastData::new(ToastKind::Danger, t!("settings.extras.lut_failed"))
                         .message(t!("settings.extras.lut_failed_desc")),
+                    cx,
+                );
+            }
+        });
+    })
+    .detach();
+}
+
+/// Extra: picks the user's RetroArch shader preset (.slangp) for the capture card viewer. The
+/// file is read (not compiled) first: a preset follows its #reference chain and names its
+/// shader files, so a wrong file is caught here instead of in the viewer.
+#[cfg(windows)]
+fn elegir_slang(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
+    let rx = cx.prompt_for_paths(PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt: None,
+    });
+    cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
+        let Ok(Ok(Some(mut rutas))) = rx.await else {
+            return;
+        };
+        let Some(ruta) = rutas.pop() else {
+            return;
+        };
+        let revisado = {
+            let ruta = ruta.clone();
+            cx.background_executor()
+                .spawn(async move { chiaki_captura::slang::revisar(&ruta) })
+                .await
+        };
+        let _ = this.update(cx, |shell, cx| match revisado {
+            Ok(pasadas) => {
+                tracing::info!("settings: shader preset chosen ({pasadas} passes)");
+                let ruta = ruta.to_string_lossy().into_owned();
+                let nombre = chiaki_captura::slang::nombre(&ruta);
+                guardar(shell, cx, |s| s.set_plus_visor_retro_slang(ruta));
+                shell.push_toast(
+                    ToastData::new(ToastKind::Success, t!("retro.slang_archivo"))
+                        .message(t!("settings.extras.lut_in_use", name = nombre)),
+                    cx,
+                );
+            }
+            Err(e) => {
+                tracing::warn!("settings: shader preset rejected: {e}");
+                shell.push_toast(
+                    ToastData::new(ToastKind::Danger, t!("retro.slang_no_sirve"))
+                        .message(t!("retro.slang_no_sirve_desc")),
                     cx,
                 );
             }

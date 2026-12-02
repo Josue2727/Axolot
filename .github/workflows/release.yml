@@ -175,6 +175,8 @@ jobs:
           # Inter and Rubik are embedded in the exe (SIL OFL 1.1: the license goes along).
           Copy-Item crates/chiaki-ui/assets/fonts/Inter-OFL.txt "$dir/licenses/inter-license"
           Copy-Item crates/chiaki-ui/assets/fonts/Rubik-OFL.txt "$dir/licenses/rubik-license"
+          # librashader (MPL-2.0) and the shader compilers built into the exe with it.
+          Copy-Item packaging/windows/licenses/* "$dir/licenses/"
           Get-ChildItem $dir -Recurse | Select-Object FullName, Length | Format-Table | Out-String | Out-Host
 
       # Nothing that ships may need the Visual C++ Redistributable: a clean Windows does not have

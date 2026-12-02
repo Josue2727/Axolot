@@ -1480,6 +1480,13 @@ impl Settings {
         "plus/visor_retro_lineas"
     );
     acc_string!(plus_visor_forma, set_plus_visor_forma, "plus/visor_forma");
+    // Extra: the user's RetroArch shader preset (.slangp) for the "slang" retro filter (a path:
+    // never in shared presets).
+    acc_string!(
+        plus_visor_retro_slang,
+        set_plus_visor_retro_slang,
+        "plus/visor_retro_slang"
+    );
     acc_bool!(
         plus_visor_desentrelazar,
         set_plus_visor_desentrelazar,
