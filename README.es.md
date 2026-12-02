@@ -68,9 +68,20 @@ https://github.com/user-attachments/assets/713ec2b7-68c1-4092-9ab1-1b12c6b7a14d
 [versión 1.0.0 beta](https://github.com/Josue2727/Axolot/releases/tag/1.0.0) y ábrelo. Instala
 solo para ti sin permisos de administrador, o para todos en el PC, y también puede instalar OBS
 Studio. Además hay un `.msi` para `msiexec`, Intune o directivas de grupo, y un `.zip` portátil.
-Compruébalos con `SHA256SUMS.txt`.
+Compruébalos con `SHA256SUMS.txt`. Si la 1.0.0 dice que falta `VCRUNTIME140.dll`, instala antes
+el [Visual C++ Redistributable de Microsoft](https://aka.ms/vc14/vc_redist.x64.exe); la próxima
+versión ya no lo necesitará.
 
-**Linux (beta)**, con un comando:
+Con [Scoop](https://scoop.sh/), que después lo actualiza con `scoop update axolot`:
+
+```powershell
+scoop bucket add axolot https://github.com/Josue2727/scoop-axolot
+scoop install axolot/axolot
+```
+
+Hay un [paquete de winget](https://github.com/microsoft/winget-pkgs/pull/495036) esperando revisión.
+
+**Linux (beta)**, en cualquier distribución, con un comando:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Josue2727/Axolot/main/packaging/linux/instalar.sh | sh
@@ -82,6 +93,18 @@ En NixOS instala un paquete de Nix, y en Fedora Atomic o Bazzite compila dentro 
 probó en máquinas virtuales con Debian 13, Ubuntu 26.04, Fedora 45, Arch, CachyOS, openSUSE
 Tumbleweed, NixOS 26.11, Linux Mint 22.3 y Fedora CoreOS ([cómo](docs/LINUX-TESTING.md)), todavía
 no en un PC con Linux y su propia tarjeta gráfica.
+
+**Arch Linux, CachyOS, EndeavourOS o Manjaro:** agrega
+[el repositorio de pacman de Axolot](https://github.com/Josue2727/pacman-axolot), con paquetes
+firmados, y `sudo pacman -Syu` mantiene Axolot al día junto con el resto del sistema:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/Josue2727/pacman-axolot/main/axolot.asc
+sudo pacman-key --add axolot.asc
+sudo pacman-key --lsign-key 0D6D7C8796192282E39EAF796FCA5EC3FBA1959F
+printf '\n[axolot]\nServer = https://github.com/Josue2727/pacman-axolot/releases/download/x86_64\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu axolot-bin
+```
 
 Necesitas una PS5 o PS4 con una cuenta de PSN que pueda usar Remote Play, una Xbox con una
 cuenta de Microsoft, o una capturadora. [OBS Studio](https://obsproject.com/) 30+ es opcional: sin
