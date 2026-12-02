@@ -1,6 +1,8 @@
 name: Flatpak
 
 on:
+  # release.yml calls it to put the bundles in the release.
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -19,8 +21,17 @@ concurrency:
 
 jobs:
   flatpak:
-    runs-on: ubuntu-24.04
+    name: Flatpak (${{ matrix.arq }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arq: x86_64
+            runner: ubuntu-24.04
+          - arq: aarch64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,10 +54,10 @@ jobs:
 
       # Genera cargo-sources.json de Cargo.lock, construye sin red y deja el bundle.
       - name: Build
-        run: sh packaging/linux/flatpak.sh --bundle axolot-linux-x86_64.flatpak
+        run: sh packaging/linux/flatpak.sh --bundle axolot-linux-${{ matrix.arq }}.flatpak
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: axolot-flatpak
-          path: axolot-linux-x86_64.flatpak
+          name: axolot-flatpak-${{ matrix.arq }}
+          path: axolot-linux-${{ matrix.arq }}.flatpak
           if-no-files-found: error

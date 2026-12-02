@@ -128,6 +128,9 @@ rustPlatform.buildRustPackage {
     homepage = "https://github.com/Josue2727/Axolot";
     license = lib.licenses.agpl3Only;
     mainProgram = "axolot";
-    platforms = [ "x86_64-linux" ];
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+    ];
   };
 }
