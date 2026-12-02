@@ -8,8 +8,8 @@
 #   packaging/linux/packages.sh appimage <tarball> <output>   # any distro (appimagetool)
 #
 # Each one runs on its own family (the CI uses the official containers): deb needs dpkg-dev, rpm
-# needs rpm-build, arch needs makepkg and a user that is not root, appimage downloads appimagetool
-# and the AppImage runtime (fixed versions, checked with SHA-256).
+# needs rpm-build, arch needs makepkg and a user that is not root, appimage needs file and downloads
+# appimagetool and the AppImage runtime (fixed versions, checked with SHA-256).
 #
 # Every package has the same files as instalar.sh puts in /usr/local: the executable in
 # /usr/bin, its minimal FFmpeg 7.1 in /usr/lib/axolot (Axolot looks there, ../lib/axolot, when the
@@ -224,6 +224,7 @@ paquete_appimage() {
     *) falla "appimagetool runs on x86_64 or aarch64" ;;
   esac
   [ "$(uname -m)" = "$arq" ] || falla "build the $arq AppImage on an $arq machine"
+  command -v file >/dev/null || falla "appimagetool needs the file command: install file"
   case $arq in
     x86_64)
       sha_tool=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0

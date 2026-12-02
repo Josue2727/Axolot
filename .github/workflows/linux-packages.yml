@@ -47,7 +47,8 @@ jobs:
       - name: Install git
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends git ca-certificates curl
+          # file: appimagetool needs it.
+          apt-get install -y -qq --no-install-recommends git ca-certificates curl file
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
