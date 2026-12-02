@@ -1,19 +1,19 @@
 #!/bin/sh
-# Prueba completa de Axolot en una distro recién instalada (una VM de crear-vm.ps1), instalando
-# desde un enlace como lo haría cualquiera:
+# Full test of Axolot on a freshly installed distro (a VM from crear-vm.ps1), installing
+# from a link the way anyone would:
 #
 #   sh probar-distro.sh <URL> [compilar|listo|ambos]
 #
-# <URL> es la carpeta que sirve instalar.sh, SHA256SUMS.txt y los .tar.gz de artefactos.sh. En
-# las pruebas es el servidor de la PC (http://10.0.2.2:8765 desde el NAT de VirtualBox), por eso
-# va con AXOLOT_PRUEBA_HTTP=1.
+# <URL> is the folder serving instalar.sh, SHA256SUMS.txt and the .tar.gz files from
+# artefactos.sh. In tests it is the PC's server (http://10.0.2.2:8765 from VirtualBox's NAT),
+# hence AXOLOT_PRUEBA_HTTP=1.
 #
-#   compilar  baja el código, instala dependencias y Rust, compila, instala y abre Axolot
-#   listo     instala el Axolot ya compilado (si corre en esta distro) y lo abre
-#   ambos     primero compilar y después listo, que tiene que quedar como una actualización
+#   compilar  downloads the source, installs dependencies and Rust, builds, installs and opens Axolot
+#   listo     installs the prebuilt Axolot (if it runs on this distro) and opens it
+#   ambos     first compilar and then listo, which must end up as an update
 #
-# Abrir Axolot es humo.sh: en un X11 sin pantalla (Xvfb) con Vulkan por software; no se ve nada
-# y no se conecta a ninguna consola. Al final lo desinstala. Escribe una línea RESULTADO por paso.
+# Opening Axolot is humo.sh: in a headless X11 (Xvfb) with a software Vulkan; nothing is shown
+# and it connects to no console. At the end it uninstalls it. Writes one RESULTADO line per step.
 set -u
 
 url=${1:?URL de la carpeta con instalar.sh}
@@ -21,7 +21,7 @@ modo=${2:-ambos}
 export AXOLOT_PRUEBA_HTTP=1 AXOLOT_URL="$url"
 trabajo=${XDG_CACHE_HOME:-$HOME/.cache}/axolot-instalar
 bin=$HOME/.local/bin/axolot
-# En NixOS queda en el perfil de Nix.
+# On NixOS it ends up in the Nix profile.
 [ ! -e /etc/NIXOS ] || bin=$HOME/.nix-profile/bin/axolot
 PATH=$HOME/.cargo/bin:$PATH
 
@@ -29,10 +29,10 @@ resultado() { printf 'RESULTADO %s: %s\n' "$1" "$2"; }
 # shellcheck disable=SC1091
 resultado distro "$(. /etc/os-release && echo "${PRETTY_NAME:-$ID}"), kernel $(uname -r), glibc $(ldd --version 2>&1 | head -n 1 | sed 's/.* //')"
 
-instalar() { # opciones de instalar.sh
+instalar() { # instalar.sh options
   curl -fsSL "$url/instalar.sh" | sh -s -- "$@"
 }
-paso() { # nombre, orden...
+paso() { # name, command...
   n=$1
   shift
   t0=$(date +%s)
@@ -47,7 +47,7 @@ paso() { # nombre, orden...
   return 1
 }
 humo() {
-  # deps.sh --humo y humo.sh salen del código bajado; si solo se bajó el compilado, de <URL>.
+  # deps.sh --humo and humo.sh come from the fetched source; from <URL> if only the build was fetched.
   d=
   for c in "$trabajo"/fuente/*/packaging/linux; do
     [ -d "$c" ] && d=$c
@@ -58,8 +58,8 @@ humo() {
     for f in deps.sh humo.sh; do curl -fsSL -o "$d/$f" "$url/pruebas/$f" || return 1; done
   fi
   if [ -e /run/ostree-booted ] && [ ! -e /run/.containerenv ] && ! command -v Xvfb >/dev/null 2>&1; then
-    # Sistema por imágenes: Xvfb y el Vulkan por software van en el contenedor donde se compiló.
-    # Que el instalado encuentra sus bibliotecas fuera del contenedor lo mira el paso «bibliotecas».
+    # Image-based system: Xvfb and the software Vulkan go in the container where it was built.
+    # The "bibliotecas" step checks that the installed copy finds its libraries outside the container.
     toolbox run -c axolot-compilar sudo sh "$d/deps.sh" --humo || return 1
     toolbox run -c axolot-compilar sh "$d/humo.sh" "$bin"
     return
@@ -73,7 +73,7 @@ humo() {
   fi
   sh "$d/humo.sh" "$bin"
 }
-faltan() { # bibliotecas que el instalado no encuentra
+faltan() { # libraries the installed copy does not find
   f=$(ldd "$bin" 2>/dev/null | grep 'not found' | tr -s ' \t' ' ' | tr '\n' ';')
   [ -z "$f" ] || { echo "$f"; return 1; }
 }

@@ -1,22 +1,21 @@
 #!/bin/sh
-# Arma lo que una versión publica para Linux, en la forma que espera instalar.sh cuando se corre
-# desde un enlace (`curl -fsSL <URL>/instalar.sh | sh`):
+# Puts together what a release publishes for Linux, in the form instalar.sh expects when it
+# runs from a link (`curl -fsSL <URL>/instalar.sh | sh`):
 #
-#   packaging/linux/artefactos.sh <salida> [--binario RUTA [--ffmpeg CARPETA]]
+#   packaging/linux/artefactos.sh <output> [--binario PATH [--ffmpeg DIR]]
 #
-# Deja en <salida>:
-#   instalar.sh                              el instalador (el mismo de esta carpeta)
-#   axolot-<versión>-fuente.tar.gz           el código, para compilarlo donde se instala
-#   axolot-<versión>-linux-<arq>.tar.gz      con --binario: Axolot ya compilado, con su FFmpeg,
-#                                            la entrada del menú, el ícono y su instalar.sh
-#   SHA256SUMS.txt                           las huellas de todo lo anterior
+# Leaves in <output>:
+#   instalar.sh                              the installer (the same one in this folder)
+#   axolot-<version>-fuente.tar.gz           the source, to build it where it is installed
+#   axolot-<version>-linux-<arch>.tar.gz     with --binario: Axolot already built, with its FFmpeg,
+#                                            the menu entry, the icon and its instalar.sh
+#   SHA256SUMS.txt                           the checksums of everything above
 #
-# El código sale del commit actual (`git archive HEAD`: los mismos bytes en cualquier máquina,
-# con finales de línea LF aunque se arme en Windows). Con cambios sin confirmar sale del árbol
-# de trabajo (para las pruebas), y sin git (una copia suelta), de la carpeta entera menos
-# target/. Si en <salida> ya
-# hay artefactos de la misma versión hechos en otra máquina (el compilado, que se hace en
-# Linux), se conservan y entran en SHA256SUMS.txt.
+# The source comes from the current commit (`git archive HEAD`: the same bytes on any machine,
+# with LF line endings even when built on Windows). With uncommitted changes it comes from the
+# working tree (for tests), and without git (a loose copy) from the whole folder minus target/.
+# If <output> already has artifacts of the same version made on another machine (the build,
+# which is made on Linux), they are kept and go into SHA256SUMS.txt.
 set -eu
 
 salida=${1:?carpeta de salida}
@@ -47,20 +46,20 @@ salida=$(cd "$salida" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# ---- El código ---------------------------------------------------------------------------------
+# ---- Source ------------------------------------------------------------------------------------
 nombre=axolot-$version
 mkdir "$tmp/$nombre"
 if git -C "$raiz" rev-parse --is-inside-work-tree >/dev/null 2>&1 &&
   [ -z "$(git -C "$raiz" status --porcelain 2>/dev/null)" ]; then
-  # Sin cambios pendientes: exactamente el commit. gzip -n no guarda la hora, así que el
-  # archivo (y su SHA-256) es el mismo cada vez.
+  # No pending changes: exactly the commit. gzip -n does not store the time, so the
+  # file (and its SHA-256) is the same every time.
   rmdir "$tmp/$nombre"
   git -C "$raiz" archive --format=tar --prefix="$nombre/" HEAD | gzip -9n >"$salida/$nombre-fuente.tar.gz"
   echo "artefactos.sh: source from commit $(git -C "$raiz" rev-parse --short HEAD)"
   hecho=1
 elif git -C "$raiz" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  # Como `git archive`, pero con el árbol de trabajo: los archivos salen con el final de línea
-  # que tienen en el disco (.gitattributes deja los de Linux en LF también en Windows).
+  # Like `git archive`, but from the working tree: files keep the line endings they have
+  # on disk (.gitattributes keeps the Linux ones LF on Windows too).
   (cd "$raiz" && git ls-files -z | tar --null -T - -cf -) | tar -xf - -C "$tmp/$nombre"
 else
   (cd "$raiz" && tar --exclude=./target --exclude=./.git -cf - .) | tar -xf - -C "$tmp/$nombre"
@@ -71,7 +70,7 @@ if [ -z "${hecho:-}" ]; then
   rm -rf "${tmp:?}/$nombre"
 fi
 
-# ---- El compilado ------------------------------------------------------------------------------
+# ---- The build ---------------------------------------------------------------------------------
 if [ -n "$binario" ]; then
   [ -x "$binario" ] || { echo "artefactos.sh: $binario is not an executable" >&2; exit 1; }
   arq=$(uname -m)
@@ -82,9 +81,9 @@ if [ -n "$binario" ]; then
   chmod 755 "$d/axolot"
   if [ -n "$ffmpeg" ]; then
     mkdir "$d/lib"
-    # Con sus enlaces de versión (libavcodec.so.61 → libavcodec.so.61.19.101).
+    # With their version links (libavcodec.so.61 → libavcodec.so.61.19.101).
     (cd "$ffmpeg" && tar -cf - ./*.so.*) | tar -xf - -C "$d/lib"
-    # La licencia de FFmpeg (la deja ffmpeg.sh junto a las bibliotecas).
+    # FFmpeg's license (ffmpeg.sh leaves it next to the libraries).
     [ ! -f "$ffmpeg/ffmpeg-license" ] || cp "$ffmpeg/ffmpeg-license" "$d/licenses/ffmpeg-license"
   fi
   printf '%s\n' "$version" >"$d/VERSION"
@@ -93,12 +92,12 @@ if [ -n "$binario" ]; then
   cp "$raiz/LICENSE" "$d/"
   cp "$raiz/crates/chiaki-ui/assets/fonts/Inter-OFL.txt" "$d/licenses/inter-license"
   cp "$raiz/crates/chiaki-ui/assets/fonts/Rubik-OFL.txt" "$d/licenses/rubik-license"
-  # Sin el usuario ni el grupo de quien lo arma.
+  # Without the user or group of whoever builds it.
   (cd "$tmp" && tar --owner=0 --group=0 --numeric-owner -cf - "$nombre" | gzip -9n >"$salida/$nombre.tar.gz")
 fi
 
 cp "$aqui/instalar.sh" "$salida/instalar.sh"
-# Las huellas de todo lo de esta versión (y nada de otras).
+# The checksums of everything in this version (and nothing from others).
 (
   cd "$salida"
   for f in instalar.sh "axolot-$version-"*.tar.gz; do

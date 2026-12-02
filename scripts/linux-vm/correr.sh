@@ -1,6 +1,6 @@
 #!/bin/sh
-# Enciende una VM de prueba (sin ventana), corre probar-distro.sh dentro y la apaga. Desde Git
-# Bash en Windows, con las VMs de crear-vm.ps1 y el servidor de prueba en 127.0.0.1:
+# Boots a test VM (headless), runs probar-distro.sh inside and shuts it down. From Git
+# Bash on Windows, with the VMs from crear-vm.ps1 and the test server on 127.0.0.1:
 #
 #   sh packaging/linux/artefactos.sh /c/VMs/axolot-linux-servir
 #   mkdir -p /c/VMs/axolot-linux-servir/pruebas
@@ -9,8 +9,8 @@
 #   python -m http.server 8765 --bind 127.0.0.1 -d 'C:\VMs\axolot-linux-servir' &
 #   scripts/linux-vm/correr.sh debian13 2222 [compilar|listo|ambos]
 #
-# Una VM a la vez: con dos encendidas la PC se queda sin memoria. El resultado (las líneas
-# RESULTADO) sale por la salida y queda en /c/VMs/axolot-linux-<distro>/resultado.txt.
+# One VM at a time: with two running, the PC runs out of memory. The result (the RESULTADO
+# lines) goes to the output and is kept in /c/VMs/axolot-linux-<distro>/resultado.txt.
 set -eu
 
 distro=${1:?distro (el nombre de crear-vm.ps1)}
@@ -32,7 +32,7 @@ else
 fi
 sh "$aqui/vm.sh" "$puerto" esperar
 en_vm "curl -fsS $url/pruebas/probar-distro.sh -o /tmp/p.sh || wget -q -O /tmp/p.sh $url/pruebas/probar-distro.sh"
-# La prueba sigue aunque se corte el SSH; se espera mirando su registro.
+# The test keeps going even if SSH drops; we wait by watching its log.
 en_vm "(setsid nohup sh /tmp/p.sh $url $modo >/tmp/prueba.log 2>&1 &)"
 i=0
 until en_vm 'grep -q "RESULTADO disco" /tmp/prueba.log' 2>/dev/null; do

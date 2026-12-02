@@ -1,62 +1,62 @@
 #!/bin/sh
-# Instala Axolot en Linux sin el paquete de la distro: para tu usuario (en ~/.local, sin
-# contraseña) o para todos los usuarios (en /usr/local, con sudo). También lo actualiza y lo
-# desinstala.
+# Installs Axolot on Linux without the distro package: for your user (in ~/.local, no
+# password) or for all users (in /usr/local, with sudo). It also updates and
+# uninstalls it.
 #
-# Desde un enlace (no hace falta clonar nada; correrlo otra vez lo actualiza):
+# From a link (no need to clone anything; running it again updates it):
 #
 #   curl -fsSL <URL>/instalar.sh | sh
-#   curl -fsSL <URL>/instalar.sh | sh -s -- --todos       # con opciones
+#   curl -fsSL <URL>/instalar.sh | sh -s -- --todos       # with options
 #
-# Baja SHA256SUMS.txt de la misma versión y, según lo que haya publicado, el Axolot ya compilado
-# para esta máquina o el código (que compila aquí); comprueba el SHA-256 de lo que baja antes de
-# usarlo, lo desempaqueta en ~/.cache/axolot-instalar y sigue con el instalar.sh de esa versión.
-# Pregunta antes de instalar paquetes de la distro o Rust (--yes acepta todo).
+# Downloads SHA256SUMS.txt from the same release and, depending on what it published, Axolot
+# prebuilt for this machine or the source (built here); checks the SHA-256 of each download
+# before using it, unpacks it in ~/.cache/axolot-instalar and goes on with that release's instalar.sh.
+# Asks before installing distro packages or Rust (--yes accepts everything).
 #
-# Desde el repo o desde la carpeta de una versión:
+# From the repo or from a release folder:
 #
-#   packaging/linux/instalar.sh                     # para tu usuario
-#   packaging/linux/instalar.sh --todos             # para todos (sudo solo para copiar)
-#   packaging/linux/instalar.sh --desinstalar       # quitarlo; tus ajustes se quedan
+#   packaging/linux/instalar.sh                     # for your user
+#   packaging/linux/instalar.sh --todos             # for everyone (sudo only to copy)
+#   packaging/linux/instalar.sh --desinstalar       # remove it; your settings stay
 #   packaging/linux/instalar.sh --desinstalar --borrar-datos
 #
-# De dónde sale Axolot:
-#   - --binario RUTA: un ejecutable ya compilado, con --ffmpeg CARPETA si hay que llevar el
-#     FFmpeg 7.1 (la distro no lo trae);
-#   - un `axolot` junto a este script (y `lib/` con FFmpeg): la carpeta de una versión;
-#   - del repo: lo compila con cargo (perfil release) y, si la distro no trae FFmpeg 7.1,
-#     construye el mínimo con ffmpeg.sh. Hace falta Rust (https://rustup.rs) y lo de deps.sh
-#     (--dependencias lo instala con sudo). Compila como tu usuario: sudo es solo para copiar;
-#   - si no hay nada de eso (el script suelto, o por una tubería), lo baja: ver arriba.
+# Where Axolot comes from:
+#   - --binario PATH: a prebuilt binary, with --ffmpeg DIR if FFmpeg 7.1 has to ship with it
+#     (the distro does not have it);
+#   - an `axolot` next to this script (and `lib/` with FFmpeg): a release folder;
+#   - from the repo: builds it with cargo (release profile) and, if the distro lacks FFmpeg 7.1,
+#     builds the minimal one with ffmpeg.sh. Needs Rust (https://rustup.rs) and what deps.sh lists
+#     (--dependencias installs it with sudo). Builds as your user: sudo is only for copying;
+#   - if there is none of that (the loose script, or through a pipe), it downloads it: see above.
 #
-# Qué pone (<prefijo> = ~/.local o /usr/local; <datos> = ~/.local/share o /usr/local/share):
-#   <prefijo>/bin/axolot, <prefijo>/lib/axolot/ (el FFmpeg que lleva y instalado.txt, la lista
-#   de lo instalado, que usan la actualización y --desinstalar), y en <datos> la entrada del menú
-#   de aplicaciones, el ícono y el metainfo. Para todos, además /etc/sysctl.d/60-axolot.conf
-#   (deja pedir un búfer de red de 4 MB; ver ese archivo) y /etc/udev/rules.d/70-axolot.rules
-#   (los mandos de PlayStation por hidraw, sin ser root). Los ajustes, consolas y grabaciones de
-#   cada usuario están en ~/.local/share/axolot: no se tocan salvo con --borrar-datos.
+# What it installs (<prefix> = ~/.local or /usr/local; <data> = ~/.local/share or /usr/local/share):
+#   <prefix>/bin/axolot, <prefix>/lib/axolot/ (the bundled FFmpeg and instalado.txt, the list of
+#   what was installed, used by updates and --desinstalar), and in <data> the app menu entry,
+#   the icon and the metainfo. For everyone, also /etc/sysctl.d/60-axolot.conf (allows asking
+#   for a 4 MB network buffer; see that file) and /etc/udev/rules.d/70-axolot.rules
+#   (PlayStation controllers through hidraw, without root). Each user's settings, consoles and
+#   recordings live in ~/.local/share/axolot: left alone unless --borrar-datos is given.
 set -eu
 
-# Todo va dentro de una función que se llama en la última línea: si la descarga se corta a la
-# mitad (curl | sh), no se ejecuta nada.
+# Everything is inside a function called on the last line: if the download is cut halfway
+# (curl | sh), nothing runs.
 principal() {
 
 ID_APP=io.github.Josue2727.Axolot
-# De dónde se baja cuando no hay nada local. Cada versión publica ahí instalar.sh,
-# SHA256SUMS.txt, axolot-<versión>-fuente.tar.gz y axolot-<versión>-linux-<arq>.tar.gz
-# (packaging/linux/artefactos.sh los arma). AXOLOT_URL o --desde lo cambian.
+# Where to download from when there is nothing local. Each release publishes instalar.sh,
+# SHA256SUMS.txt, axolot-<version>-fuente.tar.gz and axolot-<version>-linux-<arch>.tar.gz there
+# (packaging/linux/artefactos.sh builds them). AXOLOT_URL or --desde change it.
 #
-# «latest» es la última versión estable: GitHub no cuenta ahí las de prueba (pre-release). Si
-# la estable no trae nada para Linux, se mira la lista de versiones (URL_API, sin cuenta ni
-# token) y se toma la más nueva que sí lo traiga, aunque sea de prueba. Solo se aceptan
-# archivos de las versiones de este repositorio (URL_DESCARGAS).
+# "latest" is the newest stable release: GitHub does not count pre-releases there. If the
+# stable one has nothing for Linux, the release list is checked (URL_API, no account or
+# token) and the newest release that has it is taken, even a pre-release. Only files from
+# this repository's releases are accepted (URL_DESCARGAS).
 REPO=Josue2727/Axolot
 URL_BASE=https://github.com/$REPO/releases/latest/download
 URL_API="https://api.github.com/repos/$REPO/releases?per_page=10"
 URL_DESCARGAS=https://github.com/$REPO/releases/download/
 
-# ¿Corre desde un archivo (con lo demás al lado) o por una tubería?
+# Running from a file (with the rest next to it) or through a pipe?
 yo='' aqui='' raiz=''
 case $(basename -- "$0") in
   sh | bash | dash | ash | ksh | zsh | busybox | -*) ;;
@@ -96,7 +96,7 @@ The same options in Spanish: --todos, --desinstalar, --borrar-datos, --binario, 
 FIN
 }
 
-# Colores solo en una terminal.
+# Colors only on a terminal.
 c_error='' c_aviso='' c_bien='' c_fin=''
 if [ -t 2 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != dumb ]; then
   c_error=$(printf '\033[1;31m') c_aviso=$(printf '\033[33m')
@@ -111,7 +111,7 @@ aviso() { printf '%sinstalar.sh: %s%s\n' "$c_aviso" "$*" "$c_fin" >&2; }
 listo() { printf '%sinstalar.sh: %s%s\n' "$c_bien" "$*" "$c_fin"; }
 soy_root() { [ "$(id -u)" -eq 0 ]; }
 hay() { command -v "$1" >/dev/null 2>&1; }
-absoluta() { # ruta → ruta absoluta (el archivo o la carpeta tiene que existir)
+absoluta() { # path → absolute path (the file or folder must exist)
   if [ -d "$1" ]; then (cd "$1" && pwd); else printf '%s/%s\n' "$(cd "$(dirname "$1")" && pwd)" "$(basename "$1")"; fi
 }
 
@@ -138,8 +138,8 @@ while [ $# -gt 0 ]; do
     --limpiar | --clean) limpiar=1 ;;
     -y | --si | --yes) si=1 ;;
     -n | --simular | --dry-run) simular=1 ;;
-    # Internas: el paso de copiar para todos, que corre con sudo; y la segunda parte de una
-    # instalación desde un enlace (el instalar.sh de la versión bajada).
+    # Internal: the copy step for everyone, which runs with sudo; and the second half of an
+    # install from a link (the downloaded release's instalar.sh).
     --como-root) como_root=1 ;;
     --por-enlace) por_enlace=1 ;;
     -h | --help)
@@ -160,13 +160,13 @@ if [ -n "$desinstalar" ] && { [ -n "$binario" ] || [ -n "$ffmpeg" ] || [ -n "$de
   falla "--uninstall does not take --binary, --ffmpeg, --dependencies or --from"
 fi
 [ -z "$desde" ] || [ -z "$binario" ] || falla "--from and --binary do not go together"
-# Con sudo y sin --todos, todo quedaría en la carpeta personal pero a nombre de root.
+# With sudo and without --todos, everything would land in the home folder but owned by root.
 if [ -z "$todos" ] && soy_root && [ -n "${SUDO_USER:-}" ]; then
   falla "to install for your user run it without sudo; for all users add --all-users"
 fi
 
-# Pregunta sí o no. Por una tubería (curl | sh) la entrada no es el teclado: se pregunta en la
-# terminal; sin terminal no se puede preguntar y hay que aceptar con --yes.
+# Asks yes or no. Through a pipe (curl | sh) stdin is not the keyboard: it asks on the
+# terminal; with no terminal it cannot ask, and --yes is needed to accept.
 confirmar() {
   [ -z "$si" ] || return 0
   if [ -t 0 ]; then
@@ -184,7 +184,7 @@ confirmar() {
   esac
 }
 
-# ---- Dónde -----------------------------------------------------------------------------------
+# ---- Where -----------------------------------------------------------------------------------
 if [ -n "$prefijo" ]; then
   case $prefijo in
     /*) ;;
@@ -200,7 +200,7 @@ if [ -n "$todos" ]; then
 else
   { [ -n "${HOME:-}" ] && [ "$HOME" != / ]; } || falla "HOME is not set"
   prefijo=${prefijo:-$HOME/.local}
-  # XDG: una XDG_DATA_HOME relativa no vale.
+  # XDG: a relative XDG_DATA_HOME is not valid.
   case ${XDG_DATA_HOME:-} in
     /*) datos=${XDG_DATA_HOME%/} ;;
     *) datos=$HOME/.local/share ;;
@@ -215,7 +215,7 @@ metainfo=$datos/metainfo/$ID_APP.metainfo.xml
 conf_sysctl=/etc/sysctl.d/60-axolot.conf
 regla_udev=/etc/udev/rules.d/70-axolot.rules
 
-# La carpeta de las descargas y de la compilación de una instalación desde un enlace.
+# The folder for the downloads and the build of an install from a link.
 carpeta_trabajo() {
   case ${XDG_CACHE_HOME:-} in
     /*) printf '%s/axolot-instalar\n' "${XDG_CACHE_HOME%/}" ;;
@@ -223,7 +223,7 @@ carpeta_trabajo() {
   esac
 }
 
-# Los datos de quien corre el script (con sudo, los del usuario que lo pidió no se tocan aquí).
+# The data of whoever runs the script (with sudo, the requesting user's data is not touched here).
 datos_usuario() {
   case ${XDG_DATA_HOME:-} in
     /*) printf '%s/axolot\n' "${XDG_DATA_HOME%/}" ;;
@@ -231,7 +231,7 @@ datos_usuario() {
   esac
 }
 
-# El mismo script con sudo para lo que es de root (copiar o borrar en /usr/local y /etc).
+# The same script with sudo for what belongs to root (copying or deleting in /usr/local and /etc).
 con_sudo() {
   [ -n "$yo" ] || falla "internal: no script file for the root step"
   hay sudo || falla "for all users this needs root, and sudo is not installed"
@@ -247,7 +247,7 @@ ldconfig_p() {
   fi
 }
 
-# " id id_like " de /etc/os-release (vacío si no hay).
+# " id id_like " from /etc/os-release (empty if there is none).
 familia_distro() {
   # shellcheck disable=SC1091
   [ ! -f /etc/os-release ] || (. /etc/os-release && echo " ${ID:-} ${ID_LIKE:-} ")
@@ -257,16 +257,16 @@ nombre_distro() {
   if [ -f /etc/os-release ]; then (. /etc/os-release && echo "${PRETTY_NAME:-${NAME:-Linux}}"); else echo Linux; fi
 }
 es_nixos() { [ -e /etc/NIXOS ]; }
-# Un sistema por imágenes (Fedora Atomic, Bazzite, Kinoite, CoreOS...): /usr es de solo lectura
-# y los paquetes para compilar no se instalan con dnf. Dentro de un contenedor (toolbox) no.
+# An image-based system (Fedora Atomic, Bazzite, Kinoite, CoreOS...): /usr is read-only
+# and build packages are not installed with dnf. Not inside a container (toolbox).
 es_de_imagen() { [ -e /run/ostree-booted ] && [ ! -e /run/.containerenv ] && [ ! -e /.dockerenv ]; }
 es_musl() { ! ldconfig_p | grep -q 'libc\.so\.6' && ls /lib/ld-musl-* >/dev/null 2>&1; }
 
 refrescar_iconos() {
   hicolor=$datos/icons/hicolor
   [ -d "$hicolor" ] || return 0
-  # Solo se rehace la caché si ya había una (crearla en ~/.local/share/icons haría que GTK no
-  # viera los íconos que otras apps pongan después sin rehacerla).
+  # Only rebuild the cache if one already existed (creating it in ~/.local/share/icons would
+  # make GTK miss the icons other apps add later without rebuilding it).
   if [ -f "$hicolor/icon-theme.cache" ] && hay gtk-update-icon-cache; then
     gtk-update-icon-cache -q -t -f "$hicolor" 2>/dev/null || true
   else
@@ -274,7 +274,7 @@ refrescar_iconos() {
   fi
 }
 
-# ---- Limpiar ---------------------------------------------------------------------------------
+# ---- Clean up --------------------------------------------------------------------------------
 if [ -n "$limpiar" ]; then
   t=$(carpeta_trabajo)
   case $t in
@@ -292,7 +292,7 @@ if [ -n "$limpiar" ]; then
   exit 0
 fi
 
-# ---- Desinstalar -----------------------------------------------------------------------------
+# ---- Uninstall -------------------------------------------------------------------------------
 quitar() {
   if [ ! -f "$lista" ]; then
     if [ -z "$todos" ] && [ -f /usr/local/lib/axolot/instalado.txt ]; then
@@ -309,7 +309,7 @@ quitar() {
     case $f in
       '' | '#'*) continue ;;
     esac
-    # Nunca se borra nada fuera de lo que instala este script.
+    # Never delete anything outside what this script installs.
     case $f in
       "$prefijo"/* | "$datos"/* | "$conf_sysctl" | "$regla_udev") rm -f -- "$f" ;;
       *) nota "not deleting $f: it is outside the install folders" ;;
@@ -322,7 +322,7 @@ quitar() {
 }
 
 if [ -n "$desinstalar" ]; then
-  # Instalado como paquete de Nix (NixOS): lo quita nix, no la lista de instalar.sh.
+  # Installed as a Nix package (NixOS): nix removes it, not instalar.sh's list.
   if [ ! -f "$lista" ] && [ -z "$todos" ] && hay nix-env && nix-env -q 2>/dev/null | grep -q '^axolot-'; then
     if [ -n "$simular" ]; then
       nota "would remove the Nix package with: nix-env -e axolot"
@@ -335,7 +335,7 @@ if [ -n "$desinstalar" ]; then
   fi
   if [ -n "$todos" ] && ! soy_root && [ -z "$simular" ]; then
     if [ -z "$yo" ]; then
-      # Por una tubería no hay archivo que correr con sudo: se guarda una copia.
+      # Through a pipe there is no file to run with sudo: a copy is saved.
       falla "to uninstall for all users, save the script first: curl -fsSLO <URL>/instalar.sh && sh instalar.sh --uninstall --all-users"
     fi
     set -- --desinstalar --todos --prefijo "$prefijo"
@@ -360,8 +360,8 @@ if [ -n "$desinstalar" ]; then
   exit 0
 fi
 
-# ---- Desde un enlace ---------------------------------------------------------------------------
-# Las opciones que siguen valiendo en la segunda parte (el instalar.sh de lo que se bajó).
+# ---- From a link -------------------------------------------------------------------------------
+# The options that still apply in the second half (the downloaded instalar.sh).
 opciones_que_siguen() {
   set --
   [ -z "$todos" ] || set -- "$@" --todos
@@ -370,11 +370,11 @@ opciones_que_siguen() {
   [ -z "$dependencias" ] || set -- "$@" --dependencias
   [ -z "$si" ] || set -- "$@" --si
   [ -z "$simular" ] || set -- "$@" --simular
-  # Una por línea: las rutas pueden llevar espacios.
+  # One per line: paths may contain spaces.
   for o in "$@"; do printf '%s\n' "$o"; done
 }
 
-sha256_de() { # archivo → su SHA-256 en hexadecimal
+sha256_de() { # file → its SHA-256 in hex
   if hay sha256sum; then
     sha256sum "$1" | cut -d ' ' -f 1
   elif hay shasum; then
@@ -386,7 +386,7 @@ sha256_de() { # archivo → su SHA-256 en hexadecimal
   fi
 }
 
-bajar() { # url destino
+bajar() { # url destination
   rm -f -- "$2.parte"
   if hay curl; then
     # shellcheck disable=SC2086
@@ -400,9 +400,9 @@ bajar() { # url destino
   mv -f -- "$2.parte" "$2"
 }
 
-# El nombre (segunda columna de SHA256SUMS.txt) que termina en $2, si es de Axolot y no trae
-# barras (un nombre con / no es un archivo de la versión).
-nombre_en_sumas() { # sumas sufijo
+# The name (second column of SHA256SUMS.txt) ending in $2, if it is Axolot's and has no
+# slashes (a name with / is not a release file).
+nombre_en_sumas() { # sums suffix
   while read -r x1 n x2; do
     : "$x1" "$x2"
     n=${n#\*}
@@ -416,7 +416,7 @@ nombre_en_sumas() { # sumas sufijo
   done <"$1"
   return 1
 }
-huella_en_sumas() { # sumas nombre
+huella_en_sumas() { # sums name
   while read -r h n x2; do
     : "$x2"
     if [ "${n#\*}" = "$2" ]; then
@@ -427,9 +427,9 @@ huella_en_sumas() { # sumas nombre
   return 1
 }
 
-# ¿El ejecutable ya compilado corre en este sistema? (glibc lo bastante nueva y x86-64/arm64
-# igual). Una biblioteca que falta no cuenta: eso se arregla instalando paquetes.
-corre_aqui() { # ejecutable
+# Does the prebuilt binary run on this system? (new enough glibc and the same x86-64/arm64
+# architecture). A missing library does not count: installing packages fixes that.
+corre_aqui() { # binary
   hay ldd || return 1
   salida=$(ldd "$1" 2>&1) || return 1
   case $salida in
@@ -438,21 +438,21 @@ corre_aqui() { # ejecutable
   return 0
 }
 
-# ¿SHA256SUMS.txt lista algo para Linux (un compilado o el código)?
+# Does SHA256SUMS.txt list anything for Linux (a build or the source)?
 trae_linux() {
   grep -q -e '-linux-[A-Za-z0-9_]*\.tar\.gz' -e '-fuente\.tar\.gz' "$1" 2>/dev/null
 }
 
 desde_enlace() {
   base=${desde:-${AXOLOT_URL:-$URL_BASE}}
-  # Con la dirección de fábrica se puede buscar entre las versiones de prueba; con --desde o
-  # AXOLOT_URL manda esa carpeta y no se mira nada más.
+  # With the default address the pre-releases can be searched; with --desde or AXOLOT_URL
+  # that folder rules and nothing else is checked.
   api='' descargas=''
   if [ -z "$desde" ] && [ -z "${AXOLOT_URL:-}" ]; then
     api=$URL_API
     descargas=$URL_DESCARGAS
   elif [ -z "$desde" ] && [ "${AXOLOT_PRUEBA_HTTP:-}" = 1 ] && [ -n "${AXOLOT_PRUEBA_API:-}" ]; then
-    # Solo para las pruebas: una lista de versiones servida en la propia máquina.
+    # Tests only: a release list served on the machine itself.
     api=$AXOLOT_PRUEBA_API
     descargas=${api%/*}/
   fi
@@ -462,8 +462,8 @@ desde_enlace() {
   case $base in
     https://*) ;;
     http://*)
-      # Solo para las pruebas (un servidor en la propia máquina): sin HTTPS cualquiera en la
-      # red podría cambiar lo que se baja.
+      # Tests only (a server on the machine itself): without HTTPS anyone on the network
+      # could change what gets downloaded.
       [ "${AXOLOT_PRUEBA_HTTP:-}" = 1 ] || falla "only https:// addresses are downloaded: $base"
       aviso "AXOLOT_PRUEBA_HTTP=1: downloading over plain HTTP, only for tests"
       protos_curl="--proto =http,https"
@@ -494,8 +494,8 @@ desde_enlace() {
   if bajar "$base/SHA256SUMS.txt" "$sumas" 2>/dev/null && { [ -z "$api" ] || trae_linux "$sumas"; }; then
     :
   elif [ -n "$api" ]; then
-    # La última estable no trae nada para Linux (o no hay ninguna): la más nueva que sí, aunque
-    # sea de prueba. La lista viene de la más nueva a la más vieja.
+    # The latest stable has nothing for Linux (or there is none): take the newest that does,
+    # even a pre-release. The list goes from newest to oldest.
     nota "no stable release with a Linux build yet: looking at the test releases"
     lista_versiones=$trabajo/descargas/versiones.json
     bajar "$api" "$lista_versiones" ||
@@ -524,13 +524,13 @@ desde_enlace() {
     falla "could not download $base/SHA256SUMS.txt (no connection, or nothing is published there yet)"
   fi
 
-  # Baja $1 (un nombre de SHA256SUMS.txt), lo comprueba y lo desempaqueta en $trabajo/$2.
-  # Deja en $carpeta la carpeta de arriba de lo desempaquetado.
+  # Downloads $1 (a name from SHA256SUMS.txt), checks it and unpacks it into $trabajo/$2.
+  # Leaves in $carpeta the top folder of what was unpacked.
   traer() {
     archivo=$trabajo/descargas/$1
     esperada=$(huella_en_sumas "$sumas" "$1") || falla "SHA256SUMS.txt does not list $1"
     [ "${#esperada}" -eq 64 ] || falla "SHA256SUMS.txt has no SHA-256 for $1"
-    # Lo ya bajado se vuelve a usar si es exactamente lo publicado.
+    # What was already downloaded is reused if it is exactly what was published.
     if [ ! -f "$archivo" ] || [ "$(sha256_de "$archivo")" != "$esperada" ]; then
       nota "downloading $1"
       bajar "$base/$1" "$archivo" || falla "could not download $base/$1"
@@ -550,7 +550,7 @@ desde_enlace() {
       carpeta=${d%/}
     done
     [ -n "$carpeta" ] || falla "$1 is empty"
-    # Las descargas de versiones anteriores ya no hacen falta.
+    # Downloads of earlier releases are no longer needed.
     for viejo in "$trabajo/descargas"/axolot-*"$3"; do
       [ "$viejo" = "$archivo" ] || rm -f -- "$viejo"
     done
@@ -579,7 +579,7 @@ desde_enlace() {
     traer "$fuente_nombre" fuente "-fuente.tar.gz"
     siguiente=$carpeta/packaging/linux/instalar.sh
     [ -f "$siguiente" ] || falla "$fuente_nombre has no packaging/linux/instalar.sh"
-    # La compilación queda fuera del código bajado: la próxima vez solo compila lo que cambió.
+    # The build stays outside the downloaded source: next time it only rebuilds what changed.
     CARGO_TARGET_DIR=$trabajo/target
     export CARGO_TARGET_DIR
   fi
@@ -590,7 +590,7 @@ desde_enlace() {
   exec sh "$siguiente" "$@"
 }
 
-# Sin nada local que instalar (por una tubería, o el script suelto), o con --desde: se baja.
+# Nothing local to install (through a pipe, or the loose script), or with --desde: download.
 if [ -z "$como_root" ] && [ -z "$binario" ]; then
   local_hay=
   if [ -n "$aqui" ]; then
@@ -605,8 +605,8 @@ if [ -z "$como_root" ] && [ -z "$binario" ]; then
   fi
 fi
 
-# Avisa de las bibliotecas que el Axolot instalado no encuentra en este sistema, con el paquete
-# de la distro que las trae.
+# Warns about the libraries the installed Axolot does not find on this system, with the
+# distro package that provides them.
 revisar_bibliotecas() {
 cache=$(ldconfig_p)
 faltan=
@@ -647,7 +647,7 @@ if [ -n "$faltan" ]; then
           libasound.so.2) p=alsa-lib ;; *) p= ;;
         esac
         cmd="sudo dnf install"
-        # En un sistema por imágenes los paquetes del sistema se agregan con rpm-ostree.
+        # On an image-based system, system packages are added with rpm-ostree.
         if es_de_imagen; then cmd="rpm-ostree install"; fi
         ;;
       *" arch "*)
@@ -682,7 +682,7 @@ if [ -n "$faltan" ]; then
 fi
 }
 
-# ---- De dónde sale -----------------------------------------------------------------------------
+# ---- Where it comes from -----------------------------------------------------------------------
 version=
 if [ -n "$aqui" ] && [ -f "$aqui/VERSION" ]; then
   version=$(head -n 1 "$aqui/VERSION")
@@ -697,7 +697,7 @@ hay_ffmpeg_71() {
   done
 }
 
-# Lo que falta para compilar (vacío: nada). Una mirada rápida, para no pedir sudo si ya está todo.
+# What is missing to build (empty: nothing). A quick check, so sudo is not asked for needlessly.
 falta_para_compilar() {
   f=
   for c in cc c++ clang cmake make pkg-config nasm curl tar xz; do
@@ -712,7 +712,7 @@ falta_para_compilar() {
   printf '%s' "$f"
 }
 
-instalar_dependencias() { # con sudo si hace falta
+instalar_dependencias() { # with sudo if needed
   if soy_root; then
     sh "$aqui/deps.sh"
   else
@@ -762,8 +762,8 @@ fi
 
 if [ -n "$se_compila" ]; then
   if es_nixos && [ -z "${IN_NIX_SHELL:-}" ]; then
-    # En NixOS no hay /usr/lib: lo que se compila «a mano» no encuentra Vulkan, Wayland ni
-    # FFmpeg. Se instala el paquete de Nix (packaging/linux/nix), que los lleva enlazados.
+    # On NixOS there is no /usr/lib: what is built "by hand" does not find Vulkan, Wayland or
+    # FFmpeg. The Nix package (packaging/linux/nix) is installed instead, with them linked in.
     nota "this is NixOS: Axolot is installed as a Nix package (built here with nix), not in $prefijo"
     [ -z "$todos" ] || aviso "--all-users does not apply on NixOS: add the package to your configuration instead (see flake.nix)"
     if [ -n "$por_enlace" ] && hay nix-env; then
@@ -781,8 +781,8 @@ if [ -n "$se_compila" ]; then
     exit 3
   fi
   if es_de_imagen; then
-    # Fedora Atomic, Bazzite y parecidas: se compila dentro de un contenedor (toolbox o
-    # distrobox, que comparten tu carpeta personal) y queda instalado fuera, en ~/.local.
+    # Fedora Atomic, Bazzite and the like: it is built inside a container (toolbox or
+    # distrobox, which share your home folder) and installed outside, in ~/.local.
     f=$(falta_para_compilar)
     if [ -n "$f" ]; then
       contenedor=axolot-compilar
@@ -811,7 +811,7 @@ if [ -n "$se_compila" ]; then
           falla "could not create the distrobox container"
         distrobox enter "$contenedor" -- env "CARGO_TARGET_DIR=$objetivo" sh "$yo" "$@" || exit $?
       fi
-      # Se compiló dentro del contenedor, pero corre fuera: las bibliotecas se miran aquí.
+      # It was built inside the container but runs outside: the libraries are checked here.
       revisar_bibliotecas
       exit 0
     fi
@@ -860,7 +860,7 @@ if [ -n "$ffmpeg" ]; then
   ffmpeg=$(absoluta "$ffmpeg")
 fi
 
-# ---- Para todos: lo que sigue, con sudo ------------------------------------------------------
+# ---- For everyone: what follows, with sudo ---------------------------------------------------
 if [ -n "$todos" ] && ! soy_root; then
   set -- --todos --prefijo "$prefijo" --binario "$binario"
   [ -z "$ffmpeg" ] || set -- "$@" --ffmpeg "$ffmpeg"
@@ -869,8 +869,8 @@ if [ -n "$todos" ] && ! soy_root; then
   exit $?
 fi
 
-# ---- Copiar ------------------------------------------------------------------------------------
-fuente() { # el archivo junto a este script (release) o en el repo
+# ---- Copy --------------------------------------------------------------------------------------
+fuente() { # the file next to this script (release) or in the repo
   for f in "$@"; do
     if [ -f "$f" ]; then
       printf '%s\n' "$f"
@@ -889,8 +889,8 @@ actualizar=
 nuevos=$(mktemp)
 trap 'rm -f "$nuevos" "$nuevos.lista"' EXIT
 
-# Copia con nombre temporal y renombra: si Axolot está abierto, sigue con el archivo de antes.
-poner() { # origen destino permisos
+# Copies under a temporary name and renames: if Axolot is open, it keeps the old file.
+poner() { # source destination mode
   mkdir -p -- "$(dirname "$2")"
   cp -- "$1" "$2.nuevo.$$"
   chmod "$3" "$2.nuevo.$$"
@@ -904,7 +904,7 @@ if [ -n "$ffmpeg" ]; then
     [ -e "$f" ] || continue
     destino=$libdir/$(basename "$f")
     if [ -L "$f" ]; then
-      # Los enlaces de versión (libavcodec.so.61 → libavcodec.so.61.19.101) se quedan enlaces.
+      # Version links (libavcodec.so.61 → libavcodec.so.61.19.101) stay links.
       mkdir -p -- "$libdir"
       ln -sfn -- "$(readlink "$f")" "$destino"
       printf '%s\n' "$destino" >>"$nuevos"
@@ -913,9 +913,9 @@ if [ -n "$ffmpeg" ]; then
     fi
   done
 fi
-# La entrada del menú con la ruta completa: ~/.local/bin no siempre está en el PATH de la sesión.
-# Con caracteres raros va entre comillas, con los escapes de la especificación de .desktop
-# (\\ antes de " ` $ \ dentro de las comillas, y %% por %).
+# The menu entry with the full path: ~/.local/bin is not always in the session's PATH.
+# With unusual characters it goes in quotes, with the escapes of the .desktop spec
+# (\\ before " ` $ \ inside the quotes, and %% for %).
 exec_linea=$bindir/axolot
 case $exec_linea in
   *[!A-Za-z0-9/._+-]*)
@@ -923,8 +923,8 @@ case $exec_linea in
     ;;
 esac
 exec_linea=Exec=$exec_linea
-# Si la carpeta de las entradas del menú no existía, el escritorio que ya está abierto no la
-# mira todavía (visto en Cinnamon): Axolot aparece en el menú, con su ícono, al volver a entrar.
+# If the menu entries folder did not exist, the desktop session already running does not
+# watch it yet (seen on Cinnamon): Axolot appears in the menu, with its icon, at the next login.
 menu_nuevo=''
 [ -d "$(dirname "$entrada")" ] || menu_nuevo=1
 mkdir -p -- "$(dirname "$entrada")"
@@ -944,7 +944,7 @@ if [ -n "$todos" ] && [ -z "$sin_sysctl" ]; then
   if hay sysctl; then s=sysctl; else s=/sbin/sysctl; fi
   "$s" -q -p "$conf_sysctl" >/dev/null 2>&1 ||
     nota "could not apply $conf_sysctl now; it applies on the next boot"
-  # Los mandos de PlayStation por hidraw (panel táctil, giroscopio, gatillos) sin ser root.
+  # PlayStation controllers through hidraw (touchpad, gyroscope, triggers) without root.
   if [ -d /etc/udev/rules.d ] && [ -f "$aqui/70-axolot.rules" ]; then
     poner "$aqui/70-axolot.rules" "$regla_udev" 644
     if hay udevadm; then
@@ -954,7 +954,7 @@ if [ -n "$todos" ] && [ -z "$sin_sysctl" ]; then
   fi
 fi
 
-# Lo que traía la versión anterior y esta ya no.
+# What the previous version had and this one no longer does.
 if [ -n "$actualizar" ]; then
   while IFS= read -r f; do
     case $f in
@@ -982,7 +982,7 @@ else
   listo "Axolot ${version:+$version }installed in $prefijo"
 fi
 
-# ---- Lo que falta para que arranque, y otras copias --------------------------------------------
+# ---- What it still needs to start, and other copies --------------------------------------------
 revisar_bibliotecas
 if [ -z "$todos" ]; then
   case ":${PATH:-}:" in

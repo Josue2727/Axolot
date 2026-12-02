@@ -1,9 +1,9 @@
-# El paquete de Axolot para Nix y NixOS. Se usa desde default.nix (nix-env, nix-build) y desde
-# el flake.nix de la raíz del repo (nix profile install, nix run).
+# The Axolot package for Nix and NixOS. Used from default.nix (nix-env, nix-build) and from
+# the flake.nix at the repo root (nix profile install, nix run).
 #
-# En NixOS un ejecutable compilado «a mano» no encuentra las bibliotecas que Axolot carga al
-# ejecutar (Vulkan, Wayland, FFmpeg, Opus, SDL3), porque no hay /usr/lib: aquí se compila con
-# las de nixpkgs y el ejecutable queda envuelto con la ruta de esas bibliotecas.
+# On NixOS a binary built "by hand" does not find the libraries Axolot loads at run time
+# (Vulkan, Wayland, FFmpeg, Opus, SDL3), because there is no /usr/lib: here it is built
+# against the nixpkgs ones and the binary is wrapped with the path to those libraries.
 {
   lib,
   rustPlatform,
@@ -25,13 +25,13 @@
   wayland,
   xorg,
   zstd,
-  # FFmpeg 7.1: el cargador de Axolot pide libavcodec.so.61.
+  # FFmpeg 7.1: Axolot's loader asks for libavcodec.so.61.
   ffmpeg_7-headless,
 }:
 let
   raiz = ../../..;
   id = "io.github.Josue2727.Axolot";
-  # Lo que se carga con dlopen al ejecutar (no queda en el RUNPATH del ejecutable).
+  # What gets loaded with dlopen at run time (it is not in the binary's RUNPATH).
   alEjecutar = [
     vulkan-loader
     wayland
@@ -52,7 +52,7 @@ rustPlatform.buildRustPackage {
 
   src = lib.cleanSourceWith {
     src = raiz;
-    # Ni compilaciones ni las salidas de los otros empaquetados.
+    # Leave out build output and the outputs of the other packagings.
     filter =
       ruta: tipo:
       let
@@ -68,7 +68,7 @@ rustPlatform.buildRustPackage {
       ]);
   };
 
-  # gpui va dentro del repo (vendor/gpui); todo lo demás sale de crates.io según Cargo.lock.
+  # gpui lives in the repo (vendor/gpui); everything else comes from crates.io per Cargo.lock.
   cargoLock.lockFile = raiz + "/Cargo.lock";
 
   cargoBuildFlags = [
@@ -77,13 +77,13 @@ rustPlatform.buildRustPackage {
     "--bin"
     "axolot"
   ];
-  # Las pruebas corren en el CI de Linux (necesitan FFmpeg y un Vulkan por software).
+  # The tests run in the Linux CI (they need FFmpeg and a software Vulkan).
   doCheck = false;
 
-  # cmake solo lo usan los crates que compilan C (aws-lc-sys), no hay un CMakeLists en la raíz.
+  # cmake is only used by the crates that build C (aws-lc-sys); there is no CMakeLists at the root.
   dontUseCmakeConfigure = true;
-  # nixpkgs pide el AWS-LC del sistema; se compila el que viene con el crate, como en las
-  # demás distros.
+  # nixpkgs asks for the system AWS-LC; the one bundled with the crate is built instead, as on
+  # the other distros.
   preBuild = ''
     unset AWS_LC_SYS_USE_SYSTEM
   '';

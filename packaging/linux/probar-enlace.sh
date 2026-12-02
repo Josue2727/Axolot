@@ -1,13 +1,13 @@
 #!/bin/sh
-# Prueba la instalación desde un enlace (`curl <URL>/instalar.sh | sh`) sin salir de la máquina:
-# arma lo que publica una versión con el ejecutable que se le da (artefactos.sh), lo sirve en
-# 127.0.0.1 y lo instala por la tubería con un HOME temporal. Comprueba que instala, que al
-# repetirlo actualiza, que un archivo que no coincide con su SHA-256 no se instala, y que
-# desinstala. No compila nada.
+# Tests installing from a link (`curl <URL>/instalar.sh | sh`) without leaving the machine:
+# puts together what a release publishes with the given binary (artefactos.sh), serves it on
+# 127.0.0.1 and installs it through the pipe with a temporary HOME. Checks that it installs,
+# that running it again updates, that a file that does not match its SHA-256 is not installed,
+# and that it uninstalls. Builds nothing.
 #
 #   packaging/linux/probar-enlace.sh target/debug/axolot
 #
-# Lo usa el CI de Linux. Hace falta python3 (el servidor de prueba) y curl.
+# Used by the Linux CI. Needs python3 (the test server) and curl.
 set -eu
 
 bin=${1:?ruta del ejecutable de axolot}
@@ -24,7 +24,7 @@ fallas=0
 puerto=${AXOLOT_PRUEBA_PUERTO:-8769}
 url=http://127.0.0.1:$puerto
 
-que() { # descripción, comando
+que() { # description, command
   d=$1
   shift
   pasos=$((pasos + 1))
@@ -38,9 +38,9 @@ que() { # descripción, comando
 no() { ! "$@"; }
 dice() { grep -qF -- "$1" "$tmp/salida.txt"; }
 es() { [ "$codigo" -eq "$1" ]; }
-# Sin cmp: la imagen de Fedora no siempre trae diffutils.
+# No cmp: the Fedora image does not always include diffutils.
 igual() { [ "$(cksum <"$1")" = "$(cksum <"$2")" ]; }
-# instalar.sh por la tubería, con el HOME de prueba y sin terminal.
+# instalar.sh through the pipe, with the test HOME and no terminal.
 por_enlace() {
   codigo=0
   curl -fsS "$url/instalar.sh" |
@@ -49,7 +49,7 @@ por_enlace() {
   sed 's/^/        | /' "$tmp/salida.txt"
 }
 
-# Un FFmpeg de mentira (no se abre nada).
+# A fake FFmpeg (nothing gets opened).
 mkdir -p "$tmp/ffmpeg" "$tmp/casa" "$tmp/sitio"
 printf a >"$tmp/ffmpeg/libavcodec.so.61.19.101"
 ln -s libavcodec.so.61.19.101 "$tmp/ffmpeg/libavcodec.so.61"
@@ -100,9 +100,9 @@ que 'nothing installed' no test -e "$tmp/otro/bin/axolot"
 que 'the bad download was deleted' sh -c "! ls '$trabajo'/descargas/axolot-*-linux-*.tar.gz >/dev/null 2>&1"
 
 printf '\n== the stable release has nothing for Linux: the newest test release that does\n'
-# Como en GitHub: «latest» es una estable solo de Windows; la lista de versiones trae primero
-# (los tags valen con «v» o sin ella: la carpeta sale de la dirección que da la lista)
-# una de prueba sin Linux, después la que sí, y una de otro sitio que no se debe usar.
+# As on GitHub: "latest" is a stable release with Windows files only; the release list has
+# first a pre-release without Linux, then one with it, and one from another site that must
+# not be used (tags work with or without "v": the folder comes from the address in the list).
 rm -rf "$trabajo"
 mkdir -p "$tmp/sitio/latest" "$tmp/sitio/v9.9.0" "$tmp/sitio/9.8.0"
 printf '%s  axolot-win64-portable-1.0.0.zip\n' "$(printf a | sha256sum | cut -d ' ' -f 1)" >"$tmp/sitio/latest/SHA256SUMS.txt"
@@ -124,7 +124,7 @@ que 'exit code 0' es 0
 que 'says it looked at the test releases' dice 'looking at the test releases'
 que 'used the newest one with Linux' dice "using $url/9.8.0"
 que 'axolot installed, the same file' igual "$bin" "$b"
-# Sin la lista (como con --desde o AXOLOT_URL): no busca en otro lado.
+# Without the list (as with --desde or AXOLOT_URL): it does not look anywhere else.
 rm -rf "$trabajo"
 por_enlace --desde "$url/latest"
 que 'with --from it does not look elsewhere: exit code 1' es 1
