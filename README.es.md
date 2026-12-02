@@ -356,7 +356,11 @@ y lo instala para tu usuario en `~/.local`, sin contraseña, o con `--todos` en 
 solo para copiar). Lo agrega al menú de aplicaciones, lleva FFmpeg 7.1 si tu distro no lo trae y
 te dice qué bibliotecas faltan. Correrlo otra vez lo actualiza; `--desinstalar` lo quita (tus
 ajustes se quedan en `~/.local/share/axolot` salvo con `--borrar-datos`). `--help` muestra el
-resto.
+resto. El mismo script sirve sin clonar nada, por una tubería (`curl -fsSL <URL>/instalar.sh | sh`):
+baja la versión, comprueba su SHA-256, pregunta antes de instalar paquetes o Rust y, al correrlo
+otra vez, actualiza. En NixOS instala el paquete de Nix (`packaging/linux/nix`, o el `flake.nix`)
+y en Fedora Atomic o Bazzite compila dentro de un contenedor de toolbox. Las distros probadas y
+cómo se probaron están en [docs/PRUEBAS-LINUX.md](docs/PRUEBAS-LINUX.md).
 
 Necesitas:
 - Windows 10/11 x64 y una tarjeta gráfica con DirectX 11;

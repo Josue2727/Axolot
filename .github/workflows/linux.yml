@@ -32,6 +32,8 @@ jobs:
             image: ubuntu:24.04
           - distro: Fedora
             image: fedora:latest
+          - distro: openSUSE Tumbleweed
+            image: opensuse/tumbleweed:latest
     container:
       image: ${{ matrix.image }}
     env:
@@ -45,6 +47,7 @@ jobs:
         run: |
           if command -v pacman >/dev/null; then pacman -Sy --noconfirm --needed git
           elif command -v dnf >/dev/null; then dnf install -y -q git
+          elif command -v zypper >/dev/null; then zypper --non-interactive install git tar gzip
           else apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
           fi
 
@@ -100,6 +103,11 @@ jobs:
           AXOLOT_PRUEBA_SYSCTL: "1"
         run: sh packaging/linux/probar-instalar.sh target/debug/axolot
 
+      # The same script through a pipe (curl | sh) from a server on 127.0.0.1: it downloads,
+      # checks the SHA-256, installs, updates, refuses a tampered file and uninstalls.
+      - name: Install from a link
+        run: sh packaging/linux/probar-enlace.sh target/debug/axolot
+
   shellcheck:
     name: ShellCheck
     runs-on: ubuntu-latest
@@ -110,4 +118,4 @@ jobs:
           persist-credentials: false
 
       - name: ShellCheck the install scripts
-        run: shellcheck -s sh packaging/linux/instalar.sh packaging/linux/probar-instalar.sh
+        run: shellcheck -s sh packaging/linux/*.sh scripts/linux-vm/*.sh
