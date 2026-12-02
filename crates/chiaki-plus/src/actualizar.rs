@@ -682,6 +682,15 @@ mod pruebas {
     }
 
     #[test]
+    fn tag_sin_v() {
+        // Desde la 1.0.0 pública los tags van sin «v» (`1.0.1`); los viejos con «v» siguen valiendo.
+        let n = interpretar(r#"{"tag_name":"1.0.1"}"#, "1.0.0").unwrap().unwrap();
+        assert_eq!(n.version, "1.0.1");
+        assert_eq!(n.pagina, "https://github.com/Josue2727/Axolot/releases/tag/1.0.1");
+        assert!(interpretar(r#"{"tag_name":"1.0.0"}"#, "1.0.0").unwrap().is_none());
+    }
+
+    #[test]
     fn sumas() {
         let texto = format!("{HEX}  axolot-1.2.0-windows.zip\n{HEX} *axolot-setup-1.2.0.exe\n");
         assert_eq!(huella_en_sumas(&texto, "axolot-setup-1.2.0.exe"), hex32(HEX));

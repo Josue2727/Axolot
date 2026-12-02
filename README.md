@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version 1.2.0 beta" src="https://img.shields.io/badge/version-1.2.0%20beta-FF4F9A">
+  <img alt="Version 1.0.0 beta" src="https://img.shields.io/badge/version-1.0.0%20beta-FF4F9A">
   <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-8B5CF6">
   <img alt="Linux beta" src="https://img.shields.io/badge/Linux-beta-8B5CF6">
   <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-stable-FF9F45">
@@ -50,8 +50,8 @@ https://github.com/user-attachments/assets/ab2a9ca6-6ba3-4acb-b3a1-a9e3d42d5e38
 
 ## Download
 
-**Windows 10/11 (x64):** get **`axolot-setup-1.2.0.exe`** from the
-[1.2.0 beta release](https://github.com/Josue2727/Axolot/releases/tag/v1.2.0) and run it. It
+**Windows 10/11 (x64):** get **`axolot-setup-1.0.0.exe`** from the
+[1.0.0 beta release](https://github.com/Josue2727/Axolot/releases/tag/1.0.0) and run it. It
 installs for you alone without administrator rights, or for everyone on the PC, and can install
 OBS Studio too. There is also a `.msi` for `msiexec`, Intune or Group Policy, and a portable
 `.zip`. Check any of them against `SHA256SUMS.txt`.

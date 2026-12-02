@@ -51,7 +51,7 @@ body:
     attributes:
       label: Axolot version / Versión de Axolot
       description: Shown at the bottom of the side bar / Sale abajo en la barra lateral
-      placeholder: "1.2.0"
+      placeholder: "1.0.0"
     validations:
       required: true
   - type: input
