@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/marca/banner-1280x640.png" alt="Axolot: Remote Play for PS5 and PS4, plus a capture-card viewer. Windows, open source, written in Rust" width="100%">
+  <img src="docs/marca/banner-1280x640.png" alt="Axolot: Remote Play for PS5, PS4 and Xbox, plus any console via a capture card. Windows, Linux (beta), open source, made in Rust. The axolotl mascot in a propeller cap holds a controller in front of a sunset." width="100%">
 </p>
 
 <p align="center">
@@ -390,12 +390,16 @@ Axolot is an unofficial fan project made **just for fun**, to enjoy our games mo
 ## Made with AI
 
 <p align="center">
-  <img src="docs/marca/ia-en-1280x320.png" alt="Made with the help of AI: code and text written with Claude Code (Anthropic), directed by a person and tested on real hardware" width="100%">
+  <img src="docs/marca/ia-en-1280x320.png" alt="“Enhancing us, not replacing us.” Fei-Fei Li on human-centered AI, The New York Times, 2018. Written with AI: Claude Code (Anthropic). Directed by a person and tested on real hardware." width="100%">
 </p>
 
 Most of Axolot's new code and these docs were written with **AI assistance**, using
 [Claude Code](https://claude.com/claude-code) (Anthropic). A person decided what to build, tested
 it on real hardware and is responsible for it. Every change is visible in the git history.
+
+The quote is from Fei-Fei Li's essay
+[«How to Make A.I. That's Good for People»](https://www.nytimes.com/2018/03/07/opinion/artificial-intelligence-human.html)
+(The New York Times, March 2018), about the goal of AI that enhances people instead of replacing them.
 
 <a href="https://star-history.com/#Josue2727/Axolot&Date">
   <picture>

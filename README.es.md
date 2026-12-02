@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/marca/banner-es-1280x640.png" alt="Axolot: Remote Play de PS5 y PS4, con visor de capturadora. Windows, código abierto, hecho en Rust" width="100%">
+  <img src="docs/marca/banner-es-1280x640.png" alt="Axolot: Remote Play de PS5, PS4 y Xbox, y cualquier consola por capturadora. Windows, Linux (beta), código abierto, hecho en Rust. El ajolote con gorrito de hélice sostiene un mando frente a un atardecer." width="100%">
 </p>
 
 <p align="center">
@@ -399,12 +399,16 @@ juegos.
 ## Hecho con IA
 
 <p align="center">
-  <img src="docs/marca/ia-es-1280x320.png" alt="Hecho con ayuda de IA: código y textos escritos con Claude Code (Anthropic), dirigidos por una persona y probados en hardware real" width="100%">
+  <img src="docs/marca/ia-es-1280x320.png" alt="«Potenciarnos, no reemplazarnos», Fei-Fei Li sobre la IA centrada en las personas, The New York Times, 2018. Escrito con IA: Claude Code (Anthropic). Dirigido por una persona y probado en hardware real." width="100%">
 </p>
 
 La mayor parte del código nuevo de Axolot y de estos textos se escribió **con ayuda de IA**, usando
 [Claude Code](https://claude.com/claude-code) (Anthropic). Una persona decidió qué hacer, lo probó
 en hardware real y es responsable de ello. Cada cambio se ve en el historial de git.
+
+La cita es del ensayo de Fei-Fei Li
+[«How to Make A.I. That's Good for People»](https://www.nytimes.com/2018/03/07/opinion/artificial-intelligence-human.html)
+(The New York Times, marzo de 2018), sobre una IA que potencie a las personas en vez de reemplazarlas.
 
 <a href="https://star-history.com/#Josue2727/Axolot&Date">
   <picture>
