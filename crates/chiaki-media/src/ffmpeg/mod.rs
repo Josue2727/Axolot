@@ -48,17 +48,22 @@ pub struct Abi {
 /// FFmpeg 7.1: el de referencia, el que va con Axolot en Windows y en los paquetes de Linux.
 const ABI_7_1: Abi = Abi { ffmpeg: "7.1", avutil: 59, avcodec: 61, swscale: 8 };
 
+/// FFmpeg 8 and 9 (only AVFrame moved: see [`sys::AVFrameOffsets`]).
+#[cfg(any(not(windows), target_arch = "aarch64"))]
+const ABI_8: Abi = Abi { ffmpeg: "8", avutil: 60, avcodec: 62, swscale: 9 };
+#[cfg(not(windows))]
+const ABI_9: Abi = Abi { ffmpeg: "9", avutil: 61, avcodec: 63, swscale: 10 };
+
 /// Windows: solo las DLL de FFmpeg 7.1 que van junto a axolot.exe.
-#[cfg(windows)]
+#[cfg(all(windows, not(target_arch = "aarch64")))]
 const ABIS: &[Abi] = &[ABI_7_1];
+/// Windows on Arm: there is no FFmpeg 7.1 build for it, so Axolot ships FFmpeg 8.1 there.
+#[cfg(all(windows, target_arch = "aarch64"))]
+const ABIS: &[Abi] = &[ABI_7_1, ABI_8];
 /// Linux: el FFmpeg de la distro si es 7.1, 8 o 9 (por orden de preferencia: el de referencia
 /// primero).
 #[cfg(not(windows))]
-const ABIS: &[Abi] = &[
-    ABI_7_1,
-    Abi { ffmpeg: "8", avutil: 60, avcodec: 62, swscale: 9 },
-    Abi { ffmpeg: "9", avutil: 61, avcodec: 63, swscale: 10 },
-];
+const ABIS: &[Abi] = &[ABI_7_1, ABI_8, ABI_9];
 
 impl Abi {
     /// Nombres de archivo de avutil, avcodec y swscale (DLL en Windows, soname en Linux).

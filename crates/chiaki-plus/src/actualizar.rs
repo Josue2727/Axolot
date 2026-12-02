@@ -36,6 +36,17 @@ const API_ULTIMA: &str = "https://api.github.com/repos/Josue2727/Axolot/releases
 const DESCARGAS: &str = "https://github.com/Josue2727/Axolot/releases/download/";
 /// La página de una versión.
 const PAGINAS: &str = "https://github.com/Josue2727/Axolot/releases/";
+
+/// The installers for this machine. Windows on Arm ones have names of their own, so an x64
+/// updater (1.0 takes any `axolot-setup*.exe`) never picks them.
+#[cfg(not(all(windows, target_arch = "aarch64")))]
+const PREFIJO_INSTALADOR: &str = "axolot-setup";
+#[cfg(not(all(windows, target_arch = "aarch64")))]
+const PREFIJO_LIGERO: &str = "axolot-actualizacion";
+#[cfg(all(windows, target_arch = "aarch64"))]
+const PREFIJO_INSTALADOR: &str = "axolot-arm64-setup";
+#[cfg(all(windows, target_arch = "aarch64"))]
+const PREFIJO_LIGERO: &str = "axolot-arm64-actualizacion";
 /// Más grande que esto no es un instalador de Axolot.
 const TAM_MAXIMO: u64 = 1 << 30;
 const ESPERA_API: Duration = Duration::from_secs(15);
@@ -210,8 +221,8 @@ pub fn interpretar(json: &str, actual: &str) -> Result<Option<Nueva>, Error> {
             // Un nombre con `/` o `\` no es un archivo de la versión.
             .filter(|i| !i.nombre.contains(['/', '\\']) && i.nombre != ".." && i.nombre != ".")
     };
-    let instalador = exe_con("axolot-setup");
-    let ligero = exe_con("axolot-actualizacion");
+    let instalador = exe_con(PREFIJO_INSTALADOR);
+    let ligero = exe_con(PREFIJO_LIGERO);
     Ok(Some(Nueva {
         version,
         pagina,
@@ -545,6 +556,8 @@ mod pruebas {
             "assets":[
               {{"name":"axolot-{tag}-windows.zip","size":10,
                 "browser_download_url":"https://github.com/Josue2727/Axolot/releases/download/{tag}/axolot-{tag}-windows.zip"}},
+              {{"name":"axolot-arm64-setup-1.2.0.exe","size":1234{digest},
+                "browser_download_url":"https://github.com/Josue2727/Axolot/releases/download/{tag}/axolot-arm64-setup-1.2.0.exe"}},
               {{"name":"axolot-setup-1.2.0.exe","size":1234{digest},
                 "browser_download_url":"https://github.com/Josue2727/Axolot/releases/download/{tag}/axolot-setup-1.2.0.exe"}},
               {{"name":"SHA256SUMS.txt","size":200,
@@ -559,7 +572,7 @@ mod pruebas {
         assert_eq!(n.version, "1.2.0");
         assert_eq!(n.pagina, "https://github.com/Josue2727/Axolot/releases/tag/v1.2.0");
         let i = n.instalador.unwrap();
-        assert_eq!(i.nombre, "axolot-setup-1.2.0.exe");
+        assert_eq!(i.nombre, format!("{PREFIJO_INSTALADOR}-1.2.0.exe"));
         assert_eq!(i.tam, 1234);
         assert_eq!(i.sha256, hex32(HEX));
         assert!(i.sumas.unwrap().ends_with("/SHA256SUMS.txt"));
@@ -570,7 +583,9 @@ mod pruebas {
         respuesta(tag, true).replace(
             r#"{"name":"SHA256SUMS.txt""#,
             &format!(
-                r#"{{"name":"axolot-actualizacion-1.2.0.exe","size":99,"digest":"sha256:{HEX}",
+                r#"{{"name":"axolot-arm64-actualizacion-1.2.0.exe","size":99,"digest":"sha256:{HEX}",
+                "browser_download_url":"https://github.com/Josue2727/Axolot/releases/download/{tag}/axolot-arm64-actualizacion-1.2.0.exe"}},
+              {{"name":"axolot-actualizacion-1.2.0.exe","size":99,"digest":"sha256:{HEX}",
                 "browser_download_url":"https://github.com/Josue2727/Axolot/releases/download/{tag}/axolot-actualizacion-1.2.0.exe"}},
               {{"name":"SHA256SUMS.txt""#
             ),
@@ -580,9 +595,9 @@ mod pruebas {
     #[test]
     fn la_liviana_aparte_del_completo() {
         let n = interpretar(&respuesta_con_ligero("v1.2.0"), "1.1.0").unwrap().unwrap();
-        assert_eq!(n.instalador.as_ref().unwrap().nombre, "axolot-setup-1.2.0.exe");
+        assert_eq!(n.instalador.as_ref().unwrap().nombre, format!("{PREFIJO_INSTALADOR}-1.2.0.exe"));
         let l = n.ligero.as_ref().unwrap();
-        assert_eq!(l.nombre, "axolot-actualizacion-1.2.0.exe");
+        assert_eq!(l.nombre, format!("{PREFIJO_LIGERO}-1.2.0.exe"));
         assert_eq!((l.tam, l.sha256), (99, hex32(HEX)));
         assert!(l.sumas.as_ref().unwrap().ends_with("/SHA256SUMS.txt"));
         // Sin la liviana (las versiones de antes), solo el completo.
@@ -591,7 +606,8 @@ mod pruebas {
     }
 
     /// Lo que hacen la 1.0 y la 1.1 con los activos de una versión: el primer filtro de
-    /// `interpretar` antes de la liviana. Tienen que seguir eligiendo el completo.
+    /// `interpretar` antes de la liviana. Tienen que seguir eligiendo el completo, and never the
+    /// Windows on Arm one.
     #[test]
     fn la_1_0_y_la_1_1_no_eligen_la_liviana() {
         let v: serde_json::Value = serde_json::from_str(&respuesta_con_ligero("v1.2.0")).unwrap();
@@ -616,11 +632,9 @@ mod pruebas {
         let nombres = |modo| a_probar(&n, modo).into_iter().map(|i| i.nombre).collect::<Vec<_>>();
         assert!(nombres(Instalacion::Portatil).is_empty());
         if cfg!(windows) {
-            assert_eq!(
-                nombres(Instalacion::Usuario),
-                ["axolot-actualizacion-1.2.0.exe", "axolot-setup-1.2.0.exe"]
-            );
-            assert_eq!(nombres(Instalacion::Todos), ["axolot-setup-1.2.0.exe"]);
+            let (completo, ligero) = (format!("{PREFIJO_INSTALADOR}-1.2.0.exe"), format!("{PREFIJO_LIGERO}-1.2.0.exe"));
+            assert_eq!(nombres(Instalacion::Usuario), [ligero, completo.clone()]);
+            assert_eq!(nombres(Instalacion::Todos), [completo]);
         }
         // Sin el completo no se prueba la liviana sola.
         let mut sin = n.clone();
@@ -656,8 +670,8 @@ mod pruebas {
     #[test]
     fn un_instalador_de_otro_lado_no_se_usa() {
         let r = respuesta("v1.2.0", true).replace(
-            "https://github.com/Josue2727/Axolot/releases/download/v1.2.0/axolot-setup",
-            "https://example.com/axolot-setup",
+            "https://github.com/Josue2727/Axolot/releases/download/v1.2.0/axolot-",
+            "https://example.com/axolot-",
         );
         let n = interpretar(&r, "1.1.0").unwrap().unwrap();
         assert_eq!(n.instalador, None);
