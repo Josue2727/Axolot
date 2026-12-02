@@ -48,7 +48,10 @@ paso() { # nombre, orden...
 }
 humo() {
   # deps.sh --humo y humo.sh salen del código bajado; si solo se bajó el compilado, de <URL>.
-  d=$(ls -d "$trabajo"/fuente/*/packaging/linux 2>/dev/null | head -n 1)
+  d=
+  for c in "$trabajo"/fuente/*/packaging/linux; do
+    [ -d "$c" ] && d=$c
+  done
   if [ -z "$d" ]; then
     d=/tmp/axolot-prueba-scripts
     mkdir -p "$d"

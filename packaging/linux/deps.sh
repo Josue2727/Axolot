@@ -41,7 +41,7 @@ case " $familia " in
       libxkbcommon-dev libxkbcommon-x11-dev libssl-dev libzstd-dev libvulkan-dev libudev-dev
       libva-dev libdrm-dev libopus0"
     [ -z "$humo" ] || paquetes="$paquetes xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri
-      libwayland-client0 libvulkan1 fonts-dejavu-core desktop-file-utils"
+      libwayland-client0 libvulkan1 fonts-dejavu-core desktop-file-utils python3"
     # FFmpeg 7.1 y SDL3 solo donde la distro los trae (Debian 13); si no, ffmpeg.sh y gilrs.
     opcionales="libavcodec61 libavutil59 libswscale8 libsdl3-0"
     ;;
@@ -52,7 +52,8 @@ case " $familia " in
       libxkbcommon-devel libxkbcommon-x11-devel openssl-devel libzstd-devel vulkan-loader-devel
       vulkan-headers systemd-devel libva-devel libdrm-devel opus SDL3"
     [ -z "$humo" ] || paquetes="$paquetes xorg-x11-server-Xvfb mesa-vulkan-drivers
-      mesa-dri-drivers vulkan-loader libwayland-client dejavu-sans-fonts desktop-file-utils"
+      mesa-dri-drivers vulkan-loader libwayland-client dejavu-sans-fonts desktop-file-utils
+      python3"
     ;;
   *" arch "* | *" cachyos "*)
     orden="pacman -Syu --noconfirm --needed"
@@ -60,7 +61,7 @@ case " $familia " in
       libxcb libx11 libxkbcommon libxkbcommon-x11 openssl zstd vulkan-headers vulkan-icd-loader
       systemd-libs libva libdrm opus sdl3"
     [ -z "$humo" ] || paquetes="$paquetes xorg-server-xvfb vulkan-swrast mesa ttf-dejavu
-      desktop-file-utils"
+      desktop-file-utils python"
     ;;
   *" suse "* | *" opensuse "*)
     orden="zypper --non-interactive install --no-recommends"
@@ -69,7 +70,7 @@ case " $familia " in
       libxkbcommon-devel libxkbcommon-x11-devel libopenssl-devel libzstd-devel vulkan-devel
       systemd-devel libva-devel libdrm-devel libopus0"
     [ -z "$humo" ] || paquetes="$paquetes xorg-x11-server-Xvfb libvulkan_lvp Mesa-dri
-      libwayland-client0 libvulkan1 dejavu-fonts desktop-file-utils"
+      libwayland-client0 libvulkan1 dejavu-fonts desktop-file-utils python3"
     opcionales="libSDL3-0"
     ;;
   *)

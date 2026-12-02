@@ -167,12 +167,16 @@ if [ "$(id -u)" -eq 0 ]; then
   que 'nothing in the home folder' no test -e "$casa/.local/bin/axolot"
   if [ -z "$sysctl" ]; then
     que 'sysctl.d file' test -f /etc/sysctl.d/60-axolot.conf
+    if [ -d /etc/udev/rules.d ]; then
+      que 'udev rule for the controllers' test -f /etc/udev/rules.d/70-axolot.rules
+    fi
   fi
   correr --desinstalar --todos --prefijo "$sistema"
   que 'uninstall for all users: exit code 0' es 0
   que 'nothing left in <prefix>' vacia "$sistema"
   if [ -z "$sysctl" ]; then
     que 'sysctl.d file removed' no test -e /etc/sysctl.d/60-axolot.conf
+    que 'udev rule removed' no test -e /etc/udev/rules.d/70-axolot.rules
   fi
 else
   printf '\n   skip  all-users checks: they need root\n'
