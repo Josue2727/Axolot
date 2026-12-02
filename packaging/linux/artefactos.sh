@@ -84,6 +84,8 @@ if [ -n "$binario" ]; then
     mkdir "$d/lib"
     # Con sus enlaces de versión (libavcodec.so.61 → libavcodec.so.61.19.101).
     (cd "$ffmpeg" && tar -cf - ./*.so.*) | tar -xf - -C "$d/lib"
+    # La licencia de FFmpeg (la deja ffmpeg.sh junto a las bibliotecas).
+    [ ! -f "$ffmpeg/ffmpeg-license" ] || cp "$ffmpeg/ffmpeg-license" "$d/licenses/ffmpeg-license"
   fi
   printf '%s\n' "$version" >"$d/VERSION"
   cp "$aqui/instalar.sh" "$aqui/60-axolot.conf" "$aqui/70-axolot.rules" "$aqui/$ID_APP.desktop" "$aqui/$ID_APP.metainfo.xml" "$d/"
