@@ -65,6 +65,11 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and -not (Test-Path "docs/releases/$v.md")) {
             throw "Missing release notes docs/releases/$v.md"
           }
+          # Software centers (GNOME Software, Discover, Flathub) show the version from here.
+          $meta = 'packaging/linux/io.github.Josue2727.Axolot.metainfo.xml'
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and -not (Select-String -Path $meta -SimpleMatch "<release version=`"$v`"" -Quiet)) {
+            throw "$meta has no <release version=`"$v`">"
+          }
           "version=$v" | Out-File -Append $env:GITHUB_OUTPUT
           "Axolot $v" | Out-Host
 
