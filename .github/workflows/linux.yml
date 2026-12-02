@@ -63,7 +63,9 @@ jobs:
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
             sh -s -- -y --profile minimal --default-toolchain none
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          # The whole PATH, not GITHUB_PATH: some images (openSUSE) do not declare one, and then
+          # the next steps would only see ~/.cargo/bin (not even sh).
+          echo "PATH=$HOME/.cargo/bin:$PATH" >> "$GITHUB_ENV"
 
       - name: Show toolchain
         run: rustup show && rustup component add clippy
