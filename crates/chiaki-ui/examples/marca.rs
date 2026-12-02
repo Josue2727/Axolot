@@ -6,8 +6,9 @@
 //! - El ajolote de la app (`assets/mascota/ajolote.svg`, colores de Vice) → `mascota-1024.png`
 //!   (entero) y `cabeza-1024.png` (la cabeza con el gorrito).
 //!
-//! El texto de cada idioma va en los SVG con `<switch>` y `systemLanguage`. La tipografía es Rubik
-//! (SIL Open Font License, <https://fonts.google.com/specimen/Rubik>) y tiene que estar instalada.
+//! El texto de cada idioma va en los SVG con `<switch>` y `systemLanguage`. Las tipografías son las
+//! de la app (SIL Open Font License): Rubik para los títulos e Inter para el texto. Se cargan de
+//! `assets/fonts`, así que no hace falta instalarlas y la imagen sale igual en cualquier equipo.
 //!
 //! Uso: `cargo run -p chiaki-ui --example marca`
 
@@ -26,15 +27,18 @@ fn main() {
 
 fn generar() -> Result<(), String> {
     let marca = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/marca");
+    // Solo las fuentes de la app: con las del sistema, una Rubik instalada podría tapar a la de
+    // assets/fonts y la imagen cambiaría según el equipo.
+    let dir_fuentes = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/fonts");
     let mut fuentes = usvg::fontdb::Database::new();
-    fuentes.load_system_fonts();
-    if !fuentes
-        .faces()
-        .any(|f| f.families.iter().any(|(n, _)| n == "Rubik"))
-    {
-        return Err(
-            "falta la fuente Rubik (OFL): https://fonts.google.com/specimen/Rubik".to_owned(),
-        );
+    fuentes.load_fonts_dir(&dir_fuentes);
+    for familia in ["Rubik", "Inter"] {
+        if !fuentes
+            .faces()
+            .any(|f| f.families.iter().any(|(n, _)| n == familia))
+        {
+            return Err(format!("falta {familia} en {}", dir_fuentes.display()));
+        }
     }
     let fuentes = Arc::new(fuentes);
 
