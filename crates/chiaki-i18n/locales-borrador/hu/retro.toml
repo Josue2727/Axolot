@@ -1,0 +1,18 @@
+# Axolot: retro filters of the capture card viewer (Settings > Extras > Capture card viewer).
+# Console names and the 4:3, 8:7 and 16:9 shapes stay as they are.
+
+[retro]
+filtro = "Retró szűrő"
+filtro_desc = "Rögzítőkártyára kötött retró konzolokhoz: egy régi képcsöves tévé sorai és fénye, vagy éles pixelek bármilyen méretben."
+apagado = "Ki"
+crt = "Képcsöves tévé (CRT)"
+pvm = "CRT monitor (PVM)"
+lineas = "Csak sorok"
+nitido = "Éles pixelek"
+lineas_juego = "A játék sorai"
+lineas_juego_desc = "A sorok a játék soraihoz igazodnak. Az Automatikus a legtöbb játékhoz jó; PS2, Dreamcast, GameCube vagy Wii játékokhoz válaszd a 480-at."
+forma = "Képforma"
+forma_desc = "A képet a konzol formájára nyújtja: 4:3 a retró konzolokhoz, 8:7 a négyzetes SNES és NES pixelekhez."
+forma_auto = "Ahogy rögzítve"
+desentrelazar = "Váltottsoros kép javítása"
+desentrelazar_desc = "Eltünteti a mozgó 480i és 576i képek fésűs vonalait (PS2, Wii és mások), egy kis élességért cserébe."

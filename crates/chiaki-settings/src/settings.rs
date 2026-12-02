@@ -1470,6 +1470,22 @@ impl Settings {
     // Extra: quién amplía con F7 en el visor (sin NVIDIA): "auto" (o vacío: FSR 4 en una RX 9000,
     // si no Intel XeSS), "fsr4" o "xess". Ver `chiaki_captura::escalado::Motor`.
     acc_string!(plus_visor_escalado, set_plus_visor_escalado, "plus/visor_escalado");
+    // Extra: retro filters in the capture card viewer: the filter ("" or "off", "crt", "pvm",
+    // "scanlines", "sharp"), the game's lines ("" or "auto", "224", "240", "480"), the picture
+    // shape ("" or "auto", "4:3", "8:7", "16:9") and deinterlacing. See `chiaki_captura::retro`.
+    acc_string!(plus_visor_retro, set_plus_visor_retro, "plus/visor_retro");
+    acc_string!(
+        plus_visor_retro_lineas,
+        set_plus_visor_retro_lineas,
+        "plus/visor_retro_lineas"
+    );
+    acc_string!(plus_visor_forma, set_plus_visor_forma, "plus/visor_forma");
+    acc_bool!(
+        plus_visor_desentrelazar,
+        set_plus_visor_desentrelazar,
+        "plus/visor_desentrelazar",
+        false
+    );
     // Extra: fluidez del visor. Imágenes por cada imagen del juego: "auto" (o vacío), "2", "3"
     // o "4"; candado del HUD; y qué cuenta como imagen nueva: "auto" (o vacío) o "30" (juego
     // fijo a 30 por una capturadora a 60). Ver `chiaki_captura::compas`.

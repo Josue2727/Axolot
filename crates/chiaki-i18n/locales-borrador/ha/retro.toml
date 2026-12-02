@@ -1,0 +1,18 @@
+# Axolot: retro filters of the capture card viewer (Settings > Extras > Capture card viewer).
+# Console names and the 4:3, 8:7 and 16:9 shapes stay as they are.
+
+[retro]
+filtro = "Matatar retro"
+filtro_desc = "Don na'urorin wasan bidiyo na da a katin ɗaukar bidiyo: layukan sikan da hasken tsohon talabijin mai bututu, ko pikisal masu kaifi a kowane girma."
+apagado = "A kashe"
+crt = "Talabijin CRT"
+pvm = "Mai duba CRT (PVM)"
+lineas = "Layukan sikan kawai"
+nitido = "Pikisal masu kaifi"
+lineas_juego = "Layukan wasan"
+lineas_juego_desc = "Layukan sikan suna bin layukan wasan. Kai tsaye ya dace da yawancin wasanni; zaɓi 480 don wasannin PS2, Dreamcast, GameCube ko Wii."
+forma = "Siffar hoto"
+forma_desc = "Yana miƙa hoton zuwa siffar na'urar: 4:3 don tsofaffin na'urori, 8:7 don pikisal na SNES da NES masu murabba'i."
+forma_auto = "Kamar yadda aka ɗauka"
+desentrelazar = "Cire haɗaɗɗun layuka"
+desentrelazar_desc = "Yana cire layukan kamar matsefi a hotunan 480i da 576i masu motsi (PS2, Wii da sauransu), a farashin ɗan rage kaifi."

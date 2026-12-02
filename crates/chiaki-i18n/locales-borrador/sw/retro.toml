@@ -1,0 +1,18 @@
+# Axolot: retro filters of the capture card viewer (Settings > Extras > Capture card viewer).
+# Console names and the 4:3, 8:7 and 16:9 shapes stay as they are.
+
+[retro]
+filtro = "Kichujio cha retro"
+filtro_desc = "Kwa konsoli za zamani kwenye kadi ya kunasa: mistari ya skrini na mng'ao wa TV ya zamani ya tyubu, au pikseli kali kwa ukubwa wowote."
+apagado = "Imezimwa"
+crt = "TV ya CRT"
+pvm = "Monita ya CRT (PVM)"
+lineas = "Mistari tu"
+nitido = "Pikseli kali"
+lineas_juego = "Mistari ya mchezo"
+lineas_juego_desc = "Mistari hufuata mistari ya mchezo. Kiotomatiki inafaa michezo mingi; chagua 480 kwa michezo ya PS2, Dreamcast, GameCube au Wii."
+forma = "Umbo la picha"
+forma_desc = "Huvuta picha hadi umbo la konsoli: 4:3 kwa konsoli za zamani, 8:7 kwa pikseli za mraba za SNES na NES."
+forma_auto = "Kama ilivyonaswa"
+desentrelazar = "Ondoa mistari pishani"
+desentrelazar_desc = "Huondoa mistari ya kitana kwenye picha za 480i na 576i zinazosonga (PS2, Wii na nyingine), kwa kupoteza ukali kidogo."

@@ -1,0 +1,18 @@
+# Axolot: retro filters of the capture card viewer (Settings > Extras > Capture card viewer).
+# Console names and the 4:3, 8:7 and 16:9 shapes stay as they are.
+
+[retro]
+filtro = "Retro filtre"
+filtro_desc = "Yakalama kartına bağlı retro konsollar için: eski tüplü televizyonun tarama çizgileri ve parıltısı ya da her boyutta keskin pikseller."
+apagado = "Kapalı"
+crt = "Tüplü TV (CRT)"
+pvm = "CRT monitör (PVM)"
+lineas = "Yalnızca tarama çizgileri"
+nitido = "Keskin pikseller"
+lineas_juego = "Oyunun satırları"
+lineas_juego_desc = "Tarama çizgileri oyunun satırlarını izler. Çoğu oyun için Otomatik yeterlidir; PS2, Dreamcast, GameCube veya Wii oyunları için 480'i seçin."
+forma = "Görüntü biçimi"
+forma_desc = "Görüntüyü konsolun biçimine uzatır: retro konsollar için 4:3, kare SNES ve NES pikselleri için 8:7."
+forma_auto = "Yakalandığı gibi"
+desentrelazar = "Geçmeli taramayı kaldır"
+desentrelazar_desc = "Hareket hâlindeki 480i ve 576i görüntülerdeki tarak çizgilerini kaldırır (PS2, Wii ve diğerleri); karşılığında netlik biraz azalır."

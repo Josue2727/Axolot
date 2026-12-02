@@ -1586,6 +1586,7 @@ mod tests {
         "plus-clip-sonido-tipo", "plus-fondo", "plus-imagen-preset", "plus-partida-calidad", "plus-reacciones-que",
         "plus-reacciones-sensibilidad",
         "plus-subtitulos-idioma", "plus-tema", "plus-upscaler", "plus-vertical-audio",
+        "plus-visor-forma", "plus-visor-retro",
         "plus-vertical-encuadre", "plus-whisper-dispositivo", "stream-codec-local",
         "stream-codec-remote", "stream-fps-local", "stream-fps-remote", "stream-res-local",
         "stream-res-remote", "stream-target", "system-al-abrir", "video-decoder",

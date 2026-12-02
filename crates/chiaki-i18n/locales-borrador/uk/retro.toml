@@ -1,0 +1,18 @@
+# Axolot: retro filters of the capture card viewer (Settings > Extras > Capture card viewer).
+# Console names and the 4:3, 8:7 and 16:9 shapes stay as they are.
+
+[retro]
+filtro = "Ретрофільтр"
+filtro_desc = "Для ретроконсолей на карті захоплення: рядки й світіння старого кінескопного телевізора або чіткі пікселі за будь-якого розміру."
+apagado = "Вимк."
+crt = "Кінескопний телевізор (CRT)"
+pvm = "CRT-монітор (PVM)"
+lineas = "Лише рядки"
+nitido = "Чіткі пікселі"
+lineas_juego = "Рядки гри"
+lineas_juego_desc = "Рядки йдуть за рядками гри. «Автоматично» підходить для більшості ігор; для ігор PS2, Dreamcast, GameCube чи Wii виберіть 480."
+forma = "Форма зображення"
+forma_desc = "Розтягує зображення до форми консолі: 4:3 для ретроконсолей, 8:7 для квадратних пікселів SNES і NES."
+forma_auto = "Як захоплено"
+desentrelazar = "Прибрати черезрядковість"
+desentrelazar_desc = "Прибирає «гребінку» в рухомих зображеннях 480i і 576i (PS2, Wii та інші) ціною невеликої втрати чіткості."

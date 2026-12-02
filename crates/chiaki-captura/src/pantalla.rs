@@ -62,6 +62,8 @@ cbuffer C : register(b0) {
     float4 grado; float4 suave;
     // Extra: HDR de la capturadora (ver senal_hdr).
     float4 hdr;
+    // Extra: retro filters (see ps_retro).
+    float4 retro; float4 crt; float4 luz;
 };
 Texture2D<float4> t0 : register(t0);
 Texture2D<float4> t1 : register(t1);
@@ -263,6 +265,109 @@ float4 ps_rgb(V i) : SV_Target {
     if (dst.w > 0.5) return float4(t0.Load(int3(px(i.uv), 0)).rgb, 1);
     return float4(t0.SampleLevel(lin, i.uv, 0).rgb, 1);
 }
+// Extra: retro filters (see retro.rs). retro.x: 1 = CRT TV, 2 = CRT monitor (PVM), 3 = scanlines,
+// 4 = sharp pixels, 0 = only deinterlacing; retro.y and retro.z: the game's lines and columns;
+// retro.w: 1 = deinterlace. crt: curve, mask strength, scanline and pixel hardness. luz.x: the
+// brightness boost (scanlines and the mask darken the picture). t0 is the RGB picture at the
+// capture's size, with the viewer's color settings already applied.
+float3 fuente_retro(float2 uv) {
+    float3 c = t0.SampleLevel(lin, uv, 0).rgb;
+    if (retro.w > 0.5) {
+        // Deinterlacing: each line is blended with the ones above and below (1-2-1), so the two
+        // fields of a 480i frame in motion stop showing as comb lines. Filtering bilinear
+        // samples one line apart is the same as filtering the lines and then scaling.
+        float2 dy = float2(0.0, 1.0 / tam.y);
+        c = 0.5 * c + 0.25 * (t0.SampleLevel(lin, uv - dy, 0).rgb
+            + t0.SampleLevel(lin, uv + dy, 0).rgb);
+    }
+    return c;
+}
+// The CRT filters follow Timothy Lottes' public-domain CRT shader: each game pixel is a Gaussian
+// spot, across (pixel hardness) and down (scanline hardness), added up in linear light; then a
+// phosphor mask and, on the TV, a curved screen.
+float3 a_lineal(float3 c) { return pow(saturate(c), 2.2); }
+float3 a_pantalla(float3 c) { return pow(saturate(c), 1.0 / 2.2); }
+// The game pixel `off` pixels away from `pos` (0..1), sampled at its center.
+float3 juego(float2 pos, float2 off) {
+    float2 res = retro.zy;
+    pos = clamp((floor(pos * res + off) + 0.5) / res, 0.5 / res, 1.0 - 0.5 / res);
+    return a_lineal(fuente_retro(pos));
+}
+// How far `pos` is from the center of its game pixel, in pixels (-0.5..0.5).
+float2 distancia(float2 pos) {
+    pos *= retro.zy;
+    return -((pos - floor(pos)) - 0.5);
+}
+float gauss(float x, float dureza) { return exp2(dureza * x * x); }
+float3 fila3(float2 pos, float off) {
+    float3 b = juego(pos, float2(-1.0, off));
+    float3 c = juego(pos, float2(0.0, off));
+    float3 d = juego(pos, float2(1.0, off));
+    float x = distancia(pos).x;
+    float wb = gauss(x - 1.0, crt.w), wc = gauss(x, crt.w), wd = gauss(x + 1.0, crt.w);
+    return (b * wb + c * wc + d * wd) / (wb + wc + wd);
+}
+float3 fila5(float2 pos, float off) {
+    float3 a = juego(pos, float2(-2.0, off));
+    float3 b = juego(pos, float2(-1.0, off));
+    float3 c = juego(pos, float2(0.0, off));
+    float3 d = juego(pos, float2(1.0, off));
+    float3 e = juego(pos, float2(2.0, off));
+    float x = distancia(pos).x;
+    float wa = gauss(x - 2.0, crt.w), wb = gauss(x - 1.0, crt.w), wc = gauss(x, crt.w);
+    float wd = gauss(x + 1.0, crt.w), we = gauss(x + 2.0, crt.w);
+    return (a * wa + b * wb + c * wc + d * wd + e * we) / (wa + wb + wc + wd + we);
+}
+// The scanline above, this one and the one below, each with its Gaussian weight.
+float3 lineas3(float2 pos) {
+    float y = distancia(pos).y;
+    return fila3(pos, -1.0) * gauss(y - 1.0, crt.z) + fila5(pos, 0.0) * gauss(y, crt.z)
+        + fila3(pos, 1.0) * gauss(y + 1.0, crt.z);
+}
+// The curved screen of a TV (crt.x = 1: Lottes' 1/32 across and 1/24 down).
+float2 curvar(float2 pos) {
+    pos = pos * 2.0 - 1.0;
+    pos *= 1.0 + pos.yx * pos.yx * float2(1.0 / 32.0, 1.0 / 24.0) * crt.x;
+    return pos * 0.5 + 0.5;
+}
+// The phosphor mask at screen pixel `p`: a TV's shadow mask (RGB triads that shift every line)
+// or a monitor's aperture grille (RGB columns).
+float3 mascara(float2 p, uint modo) {
+    float3 m = 1.0 - crt.y;
+    float luz_fosforo = 1.0 + crt.y;
+    float f = modo == 1 ? frac((p.x + floor(p.y) * 3.0) / 6.0) : frac(p.x / 3.0);
+    if (f < 0.333) m.r = luz_fosforo;
+    else if (f < 0.666) m.g = luz_fosforo;
+    else m.b = luz_fosforo;
+    return m;
+}
+float4 ps_retro(V i) : SV_Target {
+    uint modo = uint(retro.x + 0.5);
+    float2 uv = i.uv;
+    if (modo == 4) {
+        // Sharp pixels: sharp-bilinear (public domain, after rsn8887's sharp-bilinear-simple).
+        // Each capture pixel is grown by the biggest whole factor that fits and only the seam
+        // between two pixels is blended: crisp at any size, without shimmering.
+        float2 texel = uv * tam.xy;
+        float2 escala = max(floor(dst.xy / tam.xy), 1.0);
+        float2 region = 0.5 - 0.5 / escala;
+        float2 cd = frac(texel) - 0.5;
+        float2 f = (cd - clamp(cd, -region, region)) * escala + 0.5;
+        return float4(fuente_retro((floor(texel) + f) / tam.xy), 1);
+    }
+    if (modo == 0) {
+        // Only deinterlacing: smooth scaling, or blocks with integer scaling.
+        if (dst.w > 0.5) uv = (floor(uv * tam.xy) + 0.5) / tam.xy;
+        return float4(fuente_retro(uv), 1);
+    }
+    if (crt.x > 0.0) {
+        uv = curvar(uv);
+        if (any(uv < 0.0) || any(uv > 1.0)) return float4(0, 0, 0, 1);
+    }
+    float3 c = lineas3(uv) * luz.x;
+    if (crt.y > 0.0) c *= mascara(i.pos.xy, modo);
+    return float4(a_pantalla(c), 1);
+}
 ";
 
 fn compilar(entrada: PCSTR, perfil: PCSTR) -> Result<Vec<u8>> {
@@ -411,6 +516,8 @@ struct Constantes {
     /// Extra: HDR de la capturadora: curva (0 SDR, 1 PQ, 2 HLG), cadena en HDR10, brillo y
     /// contraste.
     hdr: [f32; 4],
+    /// Extra: retro filters: `retro`, `crt` and `luz` (see [`crate::retro::Retro::constantes`]).
+    retro: [[f32; 4]; 3],
 }
 
 /// Textura BGRA del tamaño del video en la que se puede dibujar y leer.
@@ -431,6 +538,8 @@ pub struct Gpu {
     ps_yuy2: ID3D11PixelShader,
     ps_nv12: ID3D11PixelShader,
     ps_rgb: ID3D11PixelShader,
+    /// Extra: the retro filters.
+    ps_retro: ID3D11PixelShader,
     muestreo: ID3D11SamplerState,
     cb: ID3D11Buffer,
     tex: Option<Texturas>,
@@ -460,6 +569,8 @@ pub struct Gpu {
     pub ajuste: Ajuste,
     /// Extra: escalado entero (el video crece solo de a 1×, 2×, 3×…, sin suavizar).
     pub entero: bool,
+    /// Extra: retro filter, game lines, picture shape and deinterlacing.
+    pub retro: crate::retro::Retro,
     /// Extra: la LUT de Ajustes (ruta, vista de la textura 3D y puntos por eje).
     lut: Option<(String, Option<(ID3D11ShaderResourceView, u32)>)>,
 }
@@ -535,6 +646,12 @@ impl Gpu {
                 None,
                 Some(&mut ps_rgb),
             )?;
+            let mut ps_retro = None;
+            disp.CreatePixelShader(
+                &compilar(s!("ps_retro"), s!("ps_5_0"))?,
+                None,
+                Some(&mut ps_retro),
+            )?;
             let mut muestreo = None;
             disp.CreateSamplerState(
                 &D3D11_SAMPLER_DESC {
@@ -566,6 +683,7 @@ impl Gpu {
                 ps_yuy2: ps_yuy2.ok_or_else(falta)?,
                 ps_nv12: ps_nv12.ok_or_else(falta)?,
                 ps_rgb: ps_rgb.ok_or_else(falta)?,
+                ps_retro: ps_retro.ok_or_else(falta)?,
                 muestreo: muestreo.ok_or_else(falta)?,
                 cb: cb.ok_or_else(falta)?,
                 tex: None,
@@ -582,6 +700,7 @@ impl Gpu {
                 hdr_pedido: Default::default(),
                 ajuste: Ajuste::default(),
                 entero: false,
+                retro: Default::default(),
                 lut: None,
             })
         }
@@ -843,6 +962,7 @@ impl Gpu {
                 nitidez.unwrap_or(0.0),
             ],
             dst: [w, h, self.ajuste.gamma, if self.entero { 1.0 } else { 0.0 }],
+            retro: self.retro.constantes(fuente, (w, h)),
         };
         // SAFETY: recursos propios del mismo dispositivo.
         unsafe {
@@ -1075,17 +1195,29 @@ impl Gpu {
         // SAFETY: destino del mismo dispositivo.
         unsafe { self.ctx.ClearRenderTargetView(rtv, &[0.0, 0.0, 0.0, 1.0]) };
         let Some(t) = &self.tex else { return };
-        let caja = if self.entero {
-            formato::encajar_entero((t.ancho, t.alto), destino)
-        } else {
-            formato::encajar((t.ancho, t.alto), destino)
-        };
+        // Extra: with a picture shape (4:3, 8:7, 16:9) the picture is stretched to it.
+        let caja =
+            crate::retro::caja((t.ancho, t.alto), destino, self.retro.forma, self.entero);
         self.dibujo_hdr.set(false);
         // Extra: con señal HDR de la capturadora, sin RTX Video ni FSR (son para SDR en 8 bits).
         let fuente_hdr = t.curva.es_hdr();
         if fuente_hdr {
             self.rtx.borrow_mut().apagar();
             self.fsr.borrow_mut().apagar();
+        }
+        // Extra: retro filter or deinterlacing (SDR only: retro consoles don't send HDR). The
+        // picture is converted to RGB with the viewer's colors and the retro pass draws it, with
+        // no RTX Video, FSR, CAS or FXAA on top (they'd blur or sharpen the scanlines). RTX
+        // Video and FSR stay as they were and come back when the filter is turned off.
+        if self.retro.activo() && !fuente_hdr {
+            let rgb = match &self.fuente_rgb {
+                Some(v) => Some(v.clone()),
+                None => self.a_rgb(matriz).map(|(_, v)| v),
+            };
+            if let Some(v) = rgb {
+                self.pasada(rtv, caja, &self.ps_retro, &[Some(v)], None, matriz);
+                return;
+            }
         }
         // Extra: RTX Video (NVIDIA): la imagen RGB (la de la fluidez o la convertida ahora) pasa
         // por el driver y se dibuja 1:1. Sin nada que hacer, sigue como siempre. Con escalado
@@ -1420,7 +1552,9 @@ impl Pantalla {
         // Extra: también con señal HDR de la capturadora (entonces sin RTX Video, que es para
         // SDR).
         let fuente_hdr = self.gpu.curva().es_hdr();
-        let quiere_rtx = !fuente_hdr && self.gpu.rtx.borrow().quiere_hdr();
+        // Extra: the retro pass draws SDR, so no HDR10 for RTX Video while it's on.
+        let quiere_rtx =
+            !fuente_hdr && !self.gpu.retro.activo() && self.gpu.rtx.borrow().quiere_hdr();
         let quiere = self.monitor_hdr
             && espera.is_none()
             && self.gpu.hay_video()
@@ -2119,6 +2253,79 @@ mod tests {
         niveles.sort_unstable();
         niveles.dedup();
         assert!(niveles.len() > 2, "solo {niveles:?}: se escaló por bloques");
+    }
+
+    /// Extra: retro filters: scanlines darken between the game's lines (and the boost keeps the
+    /// picture about as bright), the TV's curve leaves the corners black, the monitor's aperture
+    /// grille tints neighboring columns, sharp pixels keep edges crisp and deinterlacing turns
+    /// comb lines into an even picture.
+    #[test]
+    fn filtros_retro_en_el_visor() {
+        use crate::retro::{Filtro, Retro};
+        let luma = |c: [f32; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+        let media = |v: &[f32]| v.iter().sum::<f32>() / v.len() as f32;
+        let mut gpu = Gpu::nueva().expect("D3D11");
+        // 16 lines of flat gray, 8 screen rows per line (automatic: a 16-line capture is the game).
+        gpu.subir(&yuy2(16, |_, _| (160, 128, 128))).unwrap();
+        let columna = |px: &[[f32; 3]]| px.chunks(128).map(|f| luma(f[64])).collect::<Vec<_>>();
+        let liso = columna(&dibujar_y_leer(&gpu, 128, 128));
+        let (mn, mx) = liso.iter().fold((1f32, 0f32), |(a, b), &v| (a.min(v), b.max(v)));
+        assert!(mx - mn < 0.01, "flat without a filter: {mn}..{mx}");
+        gpu.retro = Retro {
+            filtro: Filtro::Lineas,
+            ..Retro::default()
+        };
+        let lineas = columna(&dibujar_y_leer(&gpu, 128, 128));
+        // Line k is centered between rows 8k + 3 and 8k + 4; rows 8k and 8k + 7 are its edges.
+        for k in 0..16 {
+            let (centro, borde) = (lineas[8 * k + 4], lineas[8 * k]);
+            assert!(centro > borde + 0.1, "line {k}: center {centro}, edge {borde}");
+        }
+        let (antes, despues) = (media(&liso), media(&lineas));
+        assert!((antes - despues).abs() < 0.1, "brightness {antes} → {despues}");
+        // CRT TV: black corners from the curve, lit center.
+        gpu.retro.filtro = Filtro::Crt;
+        let tv = dibujar_y_leer(&gpu, 128, 128);
+        assert!(luma(tv[0]) < 0.02 && luma(tv[128 * 128 - 1]) < 0.02, "corners {:?}", tv[0]);
+        assert!(luma(tv[68 * 128 + 64]) > 0.3, "center {:?}", tv[68 * 128 + 64]);
+        // CRT monitor: aperture grille columns red, green, blue (screen x = 63, 64, 65).
+        gpu.retro.filtro = Filtro::Pvm;
+        let pvm = dibujar_y_leer(&gpu, 128, 128);
+        let fila = 68 * 128;
+        let (r, g, b) = (pvm[fila + 63], pvm[fila + 64], pvm[fila + 65]);
+        assert!(r[0] > r[1] + 0.05 && r[0] > r[2] + 0.05, "red column {r:?}");
+        assert!(g[1] > g[0] + 0.05 && g[1] > g[2] + 0.05, "green column {g:?}");
+        assert!(b[2] > b[0] + 0.05 && b[2] > b[1] + 0.05, "blue column {b:?}");
+        // Sharp pixels: two halves drawn 5× bigger keep a crisp seam (smooth scaling ramps).
+        gpu.subir(&mitades()).unwrap();
+        let niveles = |px: &[[f32; 3]]| {
+            let mut n: Vec<u8> = px[10 * 40..11 * 40]
+                .iter()
+                .map(|p| (p[1] * 255.0).round() as u8)
+                .collect();
+            n.sort_unstable();
+            n.dedup();
+            n.len()
+        };
+        gpu.retro = Retro::default();
+        let suave = niveles(&dibujar_y_leer(&gpu, 40, 20));
+        gpu.retro.filtro = Filtro::Nitido;
+        let nitido = niveles(&dibujar_y_leer(&gpu, 40, 20));
+        assert!(nitido <= 4 && suave > nitido, "levels: {nitido} sharp, {suave} smooth");
+        // Deinterlacing: alternating white and black lines come out as an even gray.
+        gpu.subir(&yuy2(16, |_, y| (if y % 2 == 0 { 235 } else { 16 }, 128, 128)))
+            .unwrap();
+        gpu.retro = Retro {
+            desentrelazar: true,
+            ..Retro::default()
+        };
+        let d = dibujar_y_leer(&gpu, 16, 16);
+        for (i, p) in d.iter().enumerate().skip(16).take(16 * 14) {
+            assert!((p[1] - 0.5).abs() < 0.03, "pixel {i}: {p:?}");
+        }
+        gpu.retro = Retro::default();
+        let peine = dibujar_y_leer(&gpu, 16, 16);
+        assert!((peine[16][1] - peine[32][1]).abs() > 0.9, "comb lines without it");
     }
 
     /// Un objetivo de dibujo `w`×`h` del formato pedido.

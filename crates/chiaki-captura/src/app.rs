@@ -947,6 +947,7 @@ fn aplicar_opciones(hwnd: HWND, pantalla: &mut Pantalla, o: &opciones::Opciones)
     pantalla.gpu.hdr_pedido = o.hdr;
     pantalla.gpu.poner_lut(&o.lut.0);
     pantalla.gpu.entero = o.entero;
+    pantalla.gpu.retro = o.retro;
     pantalla.vsync = o.vsync;
     pantalla.gpu.fsr.borrow_mut().poner_motor(o.escalado);
 }

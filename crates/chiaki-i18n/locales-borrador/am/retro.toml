@@ -1,0 +1,18 @@
+# Axolot: retro filters of the capture card viewer (Settings > Extras > Capture card viewer).
+# Console names and the 4:3, 8:7 and 16:9 shapes stay as they are.
+
+[retro]
+filtro = "የሬትሮ ማጣሪያ"
+filtro_desc = "በካፕቸር ካርድ ላይ ላሉ የቆዩ ኮንሶሎች: የአሮጌ ቱቦ ቴሌቪዥን የስካን መስመሮችና ብርሃን፣ ወይም በማንኛውም መጠን ጥርት ያሉ ፒክሰሎች።"
+apagado = "ጠፍቷል"
+crt = "CRT ቴሌቪዥን"
+pvm = "CRT ማሳያ (PVM)"
+lineas = "የስካን መስመሮች ብቻ"
+nitido = "ጥርት ያሉ ፒክሰሎች"
+lineas_juego = "የጨዋታው መስመሮች"
+lineas_juego_desc = "የስካን መስመሮቹ የጨዋታውን መስመሮች ይከተላሉ። ራስ-ሰር ለአብዛኞቹ ጨዋታዎች ይሆናል፤ ለPS2፣ Dreamcast፣ GameCube ወይም Wii ጨዋታዎች 480 ይምረጡ።"
+forma = "የምስል ቅርጽ"
+forma_desc = "ምስሉን ወደ ኮንሶሉ ቅርጽ ይዘረጋል: ለቆዩ ኮንሶሎች 4:3፣ ለካሬ የSNES እና NES ፒክሰሎች 8:7።"
+forma_auto = "እንደተቀረጸው"
+desentrelazar = "ዲኢንተርሌስ"
+desentrelazar_desc = "በእንቅስቃሴ ላይ ያሉ የ480i እና 576i ምስሎችን የማበጠሪያ መስመሮች ያስወግዳል (PS2፣ Wii እና ሌሎች)፣ በትንሽ ጥራት ኪሳራ።"

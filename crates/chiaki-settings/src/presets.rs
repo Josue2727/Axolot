@@ -22,6 +22,8 @@ pub enum Imagen {
     Vivo,
     Cine,
     PixelPerfecto,
+    /// The CRT TV filter of the capture card viewer, no sharpening and a little more color.
+    RetroCrt,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,14 +38,17 @@ struct ValoresImagen {
     viveza: f64,
     fxaa: bool,
     entero: bool,
+    /// The capture card viewer's retro filter (a [`FILTROS_RETRO`] key).
+    retro: &'static str,
 }
 
 impl Imagen {
-    pub const TODOS: [Imagen; 4] = [
+    pub const TODOS: [Imagen; 5] = [
         Imagen::Natural,
         Imagen::Vivo,
         Imagen::Cine,
         Imagen::PixelPerfecto,
+        Imagen::RetroCrt,
     ];
 
     /// Stable id (the Settings select and the local HTTP control).
@@ -53,6 +58,7 @@ impl Imagen {
             Imagen::Vivo => "vivid",
             Imagen::Cine => "cinema",
             Imagen::PixelPerfecto => "pixel",
+            Imagen::RetroCrt => "retro_crt",
         }
     }
 
@@ -73,6 +79,7 @@ impl Imagen {
                 viveza: 0.15,
                 fxaa: false,
                 entero: false,
+                retro: "off",
             },
             Imagen::Vivo => ValoresImagen {
                 brillo: 0.0,
@@ -84,6 +91,7 @@ impl Imagen {
                 viveza: 0.35,
                 fxaa: false,
                 entero: false,
+                retro: "off",
             },
             // A bit more contrast, deeper midtones (gamma below 1 darkens them) and warmer.
             Imagen::Cine => ValoresImagen {
@@ -96,6 +104,7 @@ impl Imagen {
                 viveza: 0.1,
                 fxaa: false,
                 entero: false,
+                retro: "off",
             },
             // Untouched pixels: no sharpening, vibrance or smoothing, and integer scaling in the
             // capture card viewer.
@@ -109,6 +118,21 @@ impl Imagen {
                 viveza: 0.0,
                 fxaa: false,
                 entero: true,
+                retro: "off",
+            },
+            // The scanlines and the mask do the work: no sharpening (it would sharpen the
+            // scanlines too) and a little more color, as on an old TV.
+            Imagen::RetroCrt => ValoresImagen {
+                brillo: 0.0,
+                contraste: 1.0,
+                gamma: 1.0,
+                saturacion: 1.1,
+                temperatura: 0.0,
+                nitidez: 0.0,
+                viveza: 0.0,
+                fxaa: false,
+                entero: false,
+                retro: "crt",
             },
         }
     }
@@ -143,6 +167,7 @@ pub fn aplicar_imagen(s: &mut Settings, p: Imagen) {
     s.set_plus_viveza(v.viveza);
     s.set_plus_fxaa(v.fxaa);
     s.set_plus_visor_entero(v.entero);
+    s.set_plus_visor_retro(v.retro.to_owned());
     s.set_plus_lut(String::new());
     s.set_plus_lut_fuerza(1.0);
 }
@@ -161,6 +186,7 @@ pub fn imagen_actual(s: &Settings) -> Option<Imagen> {
             && cerca(s.plus_viveza(), v.viveza)
             && s.plus_fxaa() == v.fxaa
             && s.plus_visor_entero() == v.entero
+            && opcion(FILTROS_RETRO, &s.plus_visor_retro()) == v.retro
             && s.plus_lut().is_empty()
     })
 }
@@ -168,6 +194,19 @@ pub fn imagen_actual(s: &Settings) -> Option<Imagen> {
 // ---------------------------------------------------------------------------
 // The keys a preset file can carry
 // ---------------------------------------------------------------------------
+
+/// The capture card viewer's retro filters, game lines and picture shapes, as saved in Settings
+/// (the first one is what an empty or unknown value means). `chiaki_captura::retro` reads the
+/// same keys.
+pub const FILTROS_RETRO: &[&str] = &["off", "crt", "pvm", "scanlines", "sharp"];
+pub const LINEAS_RETRO: &[&str] = &["auto", "224", "240", "480"];
+pub const FORMAS: &[&str] = &["auto", "4:3", "8:7", "16:9"];
+
+/// The value from `lista` that `v` means: empty or unknown = the first one.
+fn opcion(lista: &'static [&'static str], v: &str) -> &'static str {
+    let v = v.trim();
+    lista.iter().copied().find(|o| *o == v).unwrap_or(lista[0])
+}
 
 /// A value in a preset file.
 #[derive(Clone, Debug, PartialEq)]
@@ -197,6 +236,8 @@ enum Tipo {
     Tasa,
     Rango(f64, f64),
     Bool,
+    /// One of a fixed list of words.
+    Opcion(&'static [&'static str]),
 }
 
 impl Tipo {
@@ -208,6 +249,7 @@ impl Tipo {
             (Tipo::Tasa, Valor::Num(n)) => n.fract() == 0.0 && (0.0..=100_000.0).contains(n),
             (Tipo::Rango(a, b), Valor::Num(n)) => n.is_finite() && (a..=b).contains(n),
             (Tipo::Bool, Valor::Bool(_)) => true,
+            (Tipo::Opcion(lista), Valor::Texto(t)) => lista.contains(&t.as_str()),
             _ => false,
         }
     }
@@ -364,6 +406,17 @@ macro_rules! clave_bool {
     };
 }
 
+macro_rules! clave_opcion {
+    ($id:expr, $lista:expr, $get:ident, $set:ident) => {
+        Clave {
+            id: $id,
+            tipo: Tipo::Opcion($lista),
+            leer: |s| Valor::Texto(opcion($lista, &s.$get()).to_owned()),
+            escribir: |s, v| s.$set(texto(v).to_owned()),
+        }
+    };
+}
+
 /// Every key a preset carries, in file order. The ranges are the Settings sliders.
 pub const CLAVES: &[Clave] = &[
     clave_resolucion!(
@@ -462,6 +515,24 @@ pub const CLAVES: &[Clave] = &[
         "picture.integer_scaling",
         plus_visor_entero,
         set_plus_visor_entero
+    ),
+    clave_opcion!(
+        "viewer.retro_filter",
+        FILTROS_RETRO,
+        plus_visor_retro,
+        set_plus_visor_retro
+    ),
+    clave_opcion!(
+        "viewer.game_lines",
+        LINEAS_RETRO,
+        plus_visor_retro_lineas,
+        set_plus_visor_retro_lineas
+    ),
+    clave_opcion!("viewer.shape", FORMAS, plus_visor_forma, set_plus_visor_forma),
+    clave_bool!(
+        "viewer.deinterlace",
+        plus_visor_desentrelazar,
+        set_plus_visor_desentrelazar
     ),
 ];
 
@@ -777,8 +848,18 @@ mod tests {
             assert_eq!(Imagen::de_id(p.id()), Some(p));
         }
         // Pixel perfect turns sharpening off through the upscaler switch.
+        aplicar_imagen(&mut s, Imagen::PixelPerfecto);
         assert_eq!(s.plus_upscaler(), "off");
         assert!(s.plus_visor_entero());
+        assert_eq!(s.plus_visor_retro(), "off");
+        // Retro CRT turns the viewer's CRT filter on; another filter is a change by hand.
+        aplicar_imagen(&mut s, Imagen::RetroCrt);
+        assert_eq!(s.plus_visor_retro(), "crt");
+        assert!(!s.plus_visor_entero());
+        s.set_plus_visor_retro("pvm".into());
+        assert_eq!(imagen_actual(&s), None);
+        aplicar_imagen(&mut s, Imagen::Natural);
+        assert_eq!(s.plus_visor_retro(), "off");
         s.set_plus_saturacion(1.5);
         assert_eq!(imagen_actual(&s), None);
         aplicar_imagen(&mut s, Imagen::Vivo);

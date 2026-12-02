@@ -27,13 +27,16 @@ pub(crate) fn nombre_imagen(p: Imagen) -> &'static str {
         Imagen::Vivo => t!("presets.imagen_vivo"),
         Imagen::Cine => t!("presets.imagen_cine"),
         Imagen::PixelPerfecto => t!("presets.imagen_pixel"),
+        Imagen::RetroCrt => t!("presets.imagen_retro"),
     }
 }
 
 /// The picture preset select, first row of the Image section.
 pub(crate) fn fila_imagen(actual: Option<Imagen>) -> SRow {
+    // Retro CRT is the capture card viewer's CRT filter, which only the Windows viewer has.
     let mut opciones: Vec<SelectOption> = Imagen::TODOS
         .into_iter()
+        .filter(|p| cfg!(windows) || *p != Imagen::RetroCrt || actual == Some(*p))
         .map(|p| SelectOption::new(p.id(), nombre_imagen(p)))
         .collect();
     if actual.is_none() {
@@ -43,7 +46,7 @@ pub(crate) fn fila_imagen(actual: Option<Imagen>) -> SRow {
         "plus-imagen-preset",
         t!("presets.imagen"),
         Some(t!("presets.imagen_desc")),
-        "preset imagen picture look estilo style natural vivo vivid cine cinema pixel perfecto perfect",
+        "preset imagen picture look estilo style natural vivo vivid cine cinema pixel perfecto perfect retro crt",
         true,
         opciones,
         actual.map_or("custom", Imagen::id),

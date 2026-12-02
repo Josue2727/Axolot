@@ -84,6 +84,8 @@ pub struct Opciones {
     pub escalado: crate::escalado::Motor,
     /// Extra: multiplicador, candado del HUD y cadencia de la fluidez.
     pub fluidez: crate::compas::AjustesFluidez,
+    /// Extra: retro filter, game lines, picture shape and deinterlacing.
+    pub retro: crate::retro::Retro,
 }
 
 impl Default for Opciones {
@@ -104,6 +106,7 @@ impl Default for Opciones {
             fsr_fg: false,
             escalado: crate::escalado::Motor::Auto,
             fluidez: crate::compas::AjustesFluidez::default(),
+            retro: crate::retro::Retro::default(),
         }
     }
 }
@@ -151,6 +154,7 @@ impl Opciones {
                 hud: s.plus_visor_fluidez_hud(),
                 cadencia: crate::compas::Cadencia::de_clave(&s.plus_visor_fluidez_cadencia()),
             },
+            retro: crate::retro::Retro::de(s),
         }
     }
 

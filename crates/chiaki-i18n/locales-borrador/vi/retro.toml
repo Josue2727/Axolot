@@ -1,0 +1,18 @@
+# Axolot: retro filters of the capture card viewer (Settings > Extras > Capture card viewer).
+# Console names and the 4:3, 8:7 and 16:9 shapes stay as they are.
+
+[retro]
+filtro = "Bộ lọc retro"
+filtro_desc = "Cho máy chơi game retro qua card capture: đường quét và ánh sáng của TV ống đời cũ, hoặc điểm ảnh sắc nét ở mọi kích thước."
+apagado = "Tắt"
+crt = "TV CRT"
+pvm = "Màn hình CRT (PVM)"
+lineas = "Chỉ đường quét"
+nitido = "Điểm ảnh sắc nét"
+lineas_juego = "Số dòng của game"
+lineas_juego_desc = "Đường quét đi theo số dòng của game. Tự động hợp với hầu hết game; chọn 480 cho game PS2, Dreamcast, GameCube hoặc Wii."
+forma = "Hình dạng ảnh"
+forma_desc = "Kéo giãn ảnh theo hình dạng của máy: 4:3 cho máy retro, 8:7 cho điểm ảnh SNES và NES vuông."
+forma_auto = "Như khi capture"
+desentrelazar = "Khử xen kẽ"
+desentrelazar_desc = "Xóa các đường răng lược của ảnh 480i và 576i khi chuyển động (PS2, Wii và các máy khác), đổi lại giảm chút độ nét."

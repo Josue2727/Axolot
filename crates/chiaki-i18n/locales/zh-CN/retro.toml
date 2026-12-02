@@ -1,0 +1,18 @@
+# Axolot: retro filters of the capture card viewer (Settings > Extras > Capture card viewer).
+# Console names and the 4:3, 8:7 and 16:9 shapes stay as they are.
+
+[retro]
+filtro = "复古滤镜"
+filtro_desc = "适用于接在采集卡上的复古主机：老式显像管电视的扫描线和光晕，或任意尺寸下都清晰的像素。"
+apagado = "关"
+crt = "显像管电视（CRT）"
+pvm = "CRT 监视器（PVM）"
+lineas = "仅扫描线"
+nitido = "清晰像素"
+lineas_juego = "游戏行数"
+lineas_juego_desc = "扫描线跟随游戏的行数。大多数游戏选「自动」即可；PS2、Dreamcast、GameCube 或 Wii 游戏请选 480。"
+forma = "画面比例"
+forma_desc = "把画面拉伸到主机的比例：复古主机用 4:3，8:7 让 SNES 和 NES 的像素呈正方形。"
+forma_auto = "按采集原样"
+desentrelazar = "去隔行"
+desentrelazar_desc = "去除运动中 480i 和 576i 画面的梳状线（PS2、Wii 等），代价是清晰度略有下降。"

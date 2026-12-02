@@ -1,0 +1,18 @@
+# Axolot: retro filters of the capture card viewer (Settings > Extras > Capture card viewer).
+# Console names and the 4:3, 8:7 and 16:9 shapes stay as they are.
+
+[retro]
+filtro = "Filter retro"
+filtro_desc = "Kanggo konsol retro ing kertu capture: garis pindai lan cahyane TV tabung lawas, utawa piksel landhep ing ukuran apa wae."
+apagado = "Mati"
+crt = "TV tabung (CRT)"
+pvm = "Monitor CRT (PVM)"
+lineas = "Garis pindai thok"
+nitido = "Piksel landhep"
+lineas_juego = "Baris game"
+lineas_juego_desc = "Garis pindai ngetutake baris game. Otomatis cocog kanggo akèh-akèhé game; pilih 480 kanggo game PS2, Dreamcast, GameCube utawa Wii."
+forma = "Wujud gambar"
+forma_desc = "Mulur gambar miturut wujud konsol: 4:3 kanggo konsol retro, 8:7 kanggo piksel SNES lan NES sing kothak."
+forma_auto = "Kaya sing direkam"
+desentrelazar = "Busak interlace"
+desentrelazar_desc = "Mbusak garis sisir ing gambar 480i lan 576i sing obah (PS2, Wii lan liyane), kanthi kelangan landhepé sethithik."

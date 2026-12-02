@@ -1,0 +1,18 @@
+# Axolot: retro filters of the capture card viewer (Settings > Extras > Capture card viewer).
+# Console names and the 4:3, 8:7 and 16:9 shapes stay as they are.
+
+[retro]
+filtro = "레트로 필터"
+filtro_desc = "캡처 카드에 연결한 레트로 콘솔용: 옛날 브라운관 TV의 주사선과 빛 번짐, 또는 어떤 크기에서도 선명한 픽셀."
+apagado = "끔"
+crt = "브라운관 TV(CRT)"
+pvm = "CRT 모니터(PVM)"
+lineas = "주사선만"
+nitido = "선명한 픽셀"
+lineas_juego = "게임 라인 수"
+lineas_juego_desc = "주사선은 게임의 라인을 따릅니다. 대부분의 게임은 자동(으)로 충분합니다. PS2, Dreamcast, GameCube, Wii 게임은 480을 고르세요."
+forma = "화면 비율"
+forma_desc = "화면을 콘솔의 비율로 늘립니다: 레트로 콘솔은 4:3, SNES와 NES 픽셀을 정사각형으로 보려면 8:7."
+forma_auto = "캡처된 그대로"
+desentrelazar = "디인터레이스"
+desentrelazar_desc = "움직이는 480i·576i 화면의 빗살 무늬 선을 없앱니다(PS2, Wii 등). 선명도가 조금 떨어집니다."

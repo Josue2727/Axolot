@@ -47,6 +47,14 @@ struct Valores {
     fsr_fg: bool,
     escalado: String,
     #[cfg_attr(not(windows), allow(dead_code))]
+    retro: String,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    retro_lineas: String,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    forma: String,
+    #[cfg_attr(not(windows), allow(dead_code))]
+    desentrelazar: bool,
+    #[cfg_attr(not(windows), allow(dead_code))]
     hud: bool,
     #[cfg_attr(not(windows), allow(dead_code))]
     cadencia: String,
@@ -88,6 +96,10 @@ fn valores(shell: &AppShell) -> Valores {
         captura_hdr: s.plus_captura_hdr(),
         fsr_fg: s.plus_visor_fsr_fg(),
         escalado: s.plus_visor_escalado(),
+        retro: s.plus_visor_retro(),
+        retro_lineas: s.plus_visor_retro_lineas(),
+        forma: s.plus_visor_forma(),
+        desentrelazar: s.plus_visor_desentrelazar(),
         hud: s.plus_visor_fluidez_hud(),
         cadencia: s.plus_visor_fluidez_cadencia(),
         formato: s.plus_captura_formato(),
@@ -363,6 +375,63 @@ pub(super) fn visor(shell: &AppShell) -> Section {
         v.entero,
         |on, s| s.set_plus_visor_entero(on),
     ));
+    // Extra: retro filters, game lines, picture shape and deinterlacing (the Linux viewer
+    // doesn't have them yet).
+    #[cfg(windows)]
+    {
+        use chiaki_captura::retro::{Filtro, Forma, Lineas};
+        let filtro = Filtro::de_clave(&v.retro);
+        sec.push(select_row(
+            "plus-visor-retro",
+            t!("retro.filtro"),
+            Some(t!("retro.filtro_desc")),
+            "visor capturadora capture viewer retro crt tv television televisión scanlines lineas líneas pvm monitor mascara máscara mask pixel nitido nítido sharp snes nes ps1 ps2 consola antigua old console",
+            true,
+            Filtro::TODOS
+                .iter()
+                .map(|f| SelectOption::new(f.clave(), f.nombre()))
+                .collect(),
+            filtro.clave(),
+            |valor, s| s.set_plus_visor_retro(valor.to_owned()),
+        ));
+        if filtro.con_lineas() {
+            sec.push(select_row(
+                "plus-visor-retro-lineas",
+                t!("retro.lineas_juego"),
+                Some(t!("retro.lineas_juego_desc")),
+                "visor capturadora capture viewer retro crt scanlines lineas líneas lines 224 240 480 resolucion resolución resolution juego game",
+                true,
+                Lineas::TODOS
+                    .iter()
+                    .map(|l| SelectOption::new(l.clave(), l.nombre()))
+                    .collect(),
+                Lineas::de_clave(&v.retro_lineas).clave(),
+                |valor, s| s.set_plus_visor_retro_lineas(valor.to_owned()),
+            ));
+        }
+        sec.push(select_row(
+            "plus-visor-forma",
+            t!("retro.forma"),
+            Some(t!("retro.forma_desc")),
+            "visor capturadora capture viewer retro forma shape aspecto aspect ratio relacion relación 4:3 8:7 16:9 estirar stretch",
+            true,
+            Forma::TODOS
+                .iter()
+                .map(|f| SelectOption::new(f.clave(), f.nombre()))
+                .collect(),
+            Forma::de_clave(&v.forma).clave(),
+            |valor, s| s.set_plus_visor_forma(valor.to_owned()),
+        ));
+        sec.push(toggle_row_with(
+            "plus-visor-desentrelazar",
+            t!("retro.desentrelazar"),
+            Some(t!("retro.desentrelazar_desc")),
+            "visor capturadora capture viewer retro desentrelazar deinterlace entrelazado interlaced 480i 576i peine comb lineas líneas ps2 wii",
+            true,
+            v.desentrelazar,
+            |on, s| s.set_plus_visor_desentrelazar(on),
+        ));
+    }
     sec.push(toggle_row_with(
         "plus-visor-vsync",
         t!("settings.extras.viewer_vsync"),
