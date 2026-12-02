@@ -1,10 +1,10 @@
-# Axolot con el nixpkgs del sistema (sin flakes):
+# Axolot with the system's nixpkgs (no flakes):
 #
-#   nix-build packaging/linux/nix          # deja ./result/bin/axolot
-#   nix-env -if packaging/linux/nix        # lo instala en tu perfil (y en el menú de aplicaciones)
-#   nix-env -e axolot                      # lo quita
+#   nix-build packaging/linux/nix          # leaves ./result/bin/axolot
+#   nix-env -if packaging/linux/nix        # installs it in your profile (and the app menu)
+#   nix-env -e axolot                      # removes it
 #
-# Con flakes, lo mismo sale del flake.nix de la raíz del repo.
+# With flakes, the same comes from the flake.nix at the repo root.
 {
   pkgs ? import <nixpkgs> { },
 }:

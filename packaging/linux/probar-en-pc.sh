@@ -1,25 +1,25 @@
 #!/bin/sh
-# Mira qué tiene esta PC con Linux para Axolot y deja un informe de texto: GPU (Vulkan, Vulkan
-# Video, VA-API), capturadora (V4L2: formatos y fotogramas por segundo de verdad), mandos
-# (hidraw y permisos), bibliotecas y red. Es para una PC de verdad (no una máquina virtual): las
-# VMs de prueba no tienen GPU ni USB.
+# Checks what this Linux PC has for Axolot and writes a text report: GPU (Vulkan, Vulkan
+# Video, VA-API), capture card (V4L2: formats and real frames per second), controllers
+# (hidraw and permissions), libraries and network. It is meant for a real PC (not a virtual
+# machine): the test VMs have no GPU or USB.
 #
-#   packaging/linux/probar-en-pc.sh [informe.txt]
+#   packaging/linux/probar-en-pc.sh [report.txt]
 #
-# No cambia nada del sistema, no instala nada, no suena nada, no abre ventanas y no manda nada a
-# la red ni a las consolas. No lee los ajustes de Axolot. En el informe no van el nombre de
-# usuario ni el de la máquina (la carpeta personal sale como ~). Las herramientas que falten
-# (vulkaninfo, vainfo, v4l2-ctl) se anotan con el paquete que las trae; nada más.
+# It changes nothing on the system: no installs, no sound, no windows, and nothing is sent to
+# the network or the consoles. It does not read Axolot's settings. The report has neither the
+# user name nor the machine name (the home folder shows as ~). Missing tools (vulkaninfo,
+# vainfo, v4l2-ctl) are noted along with the package that provides them; nothing more.
 #
-# Lo que hay que mirar con los ojos (el visor de la capturadora, el mando, la PS5 por la red
-# local) está en docs/LINUX-TESTING.md.
+# What has to be checked by eye (the capture card viewer, the controller, the PS5 over the
+# local network) is in docs/LINUX-TESTING.md.
 set -u
 
 informe=${1:-axolot-informe-$(date +%Y%m%d-%H%M%S).txt}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 hay() { command -v "$1" >/dev/null 2>&1; }
-# Sin el nombre de usuario (el de la máquina no se escribe en ningún lado).
+# Without the user name (the machine name is not written anywhere).
 limpiar() {
   sed -e "s|${HOME:-/nonexistent}|~|g" -e "s|/home/[^/ ]*|~|g"
 }
@@ -28,7 +28,7 @@ bien=0 mal=0 dudas=0
 ok() { bien=$((bien + 1)); printf '  [ ok ]  %s\n' "$1"; }
 falla() { mal=$((mal + 1)); printf '  [FAIL]  %s\n' "$1"; }
 duda() { dudas=$((dudas + 1)); printf '  [ ?? ]  %s\n' "$1"; }
-falta_herramienta() { # orden, paquete en Arch/CachyOS, Debian/Ubuntu, Fedora
+falta_herramienta() { # command, package on Arch/CachyOS, Debian/Ubuntu, Fedora
   duda "$1 is not installed (Arch/CachyOS: $2, Debian/Ubuntu: $3, Fedora: $4): skipped"
 }
 
@@ -71,7 +71,7 @@ falta_herramienta() { # orden, paquete en Arch/CachyOS, Debian/Ubuntu, Fedora
     else
       falla "Vulkan does not work: $(head -n 2 "$tmp/vk.err" | tr '\n' ' ')"
     fi
-    # Vulkan Video (decodificar H.264/HEVC en la GPU sin VA-API), por cada GPU.
+    # Vulkan Video (decoding H.264/HEVC on the GPU without VA-API), for each GPU.
     vulkaninfo >"$tmp/vkfull.txt" 2>/dev/null || true
     for ext in VK_KHR_video_decode_queue VK_KHR_video_decode_h264 VK_KHR_video_decode_h265; do
       n=$(grep -c "$ext" "$tmp/vkfull.txt")
@@ -132,10 +132,10 @@ falta_herramienta() { # orden, paquete en Arch/CachyOS, Debian/Ubuntu, Fedora
     [ -e "$v" ] || continue
     dev=/dev/$(basename "$v")
     nombre=$(cat "$v/name" 2>/dev/null)
-    # El aparato USB (vendedor:producto), para reconocer la capturadora.
+    # The USB device (vendor:product), to recognize the capture card.
     usb=$(cd -P "$v/device/.." 2>/dev/null && [ -f idVendor ] && echo "$(cat idVendor):$(cat idProduct)")
     indice=$(cat "$v/index" 2>/dev/null)
-    # El índice 0 es el de video; los demás son metadatos.
+    # Index 0 is the video one; the others are metadata.
     [ "${indice:-0}" = 0 ] || continue
     hubo=1
     echo "  $dev: $nombre${usb:+ (USB $usb)}"
@@ -144,7 +144,7 @@ falta_herramienta() { # orden, paquete en Arch/CachyOS, Debian/Ubuntu, Fedora
       v4l2-ctl -d "$dev" --list-formats-ext 2>/dev/null |
         awk '/\[[0-9]+\]:/ {f=$2} /Size:/ {s=$3} /Interval:/ {gsub(/[()]/,""); print "    " f " " s " " $4 " fps"}' |
         sort -u | sort -t ' ' -k 6 -n -r | head -n 12
-      # Fotogramas por segundo de verdad, 3 segundos por formato (sin mostrar nada).
+      # Real frames per second, 3 seconds per format (without showing anything).
       for fmt in YUYV MJPG; do
         v4l2-ctl -d "$dev" --list-formats 2>/dev/null | grep -q "'$fmt'" || continue
         if timeout 12 v4l2-ctl -d "$dev" --set-fmt-video=width=1920,height=1080,pixelformat="$fmt" \
@@ -156,7 +156,7 @@ falta_herramienta() { # orden, paquete en Arch/CachyOS, Debian/Ubuntu, Fedora
         fi
       done
     fi
-    # El sonido de la misma capturadora (su tarjeta de ALSA).
+    # The sound of the same capture card (its ALSA card).
     for s in "$v"/device/../*/sound/card*; do
       [ -e "$s" ] && echo "    sound: $(basename "$s") ($(cat "$s/id" 2>/dev/null))"
     done
@@ -172,7 +172,7 @@ falta_herramienta() { # orden, paquete en Arch/CachyOS, Debian/Ubuntu, Fedora
     uevent=$(cat "$h/device/uevent" 2>/dev/null)
     id=$(printf '%s\n' "$uevent" | sed -n 's/^HID_ID=//p')
     nombre=$(printf '%s\n' "$uevent" | sed -n 's/^HID_NAME=//p')
-    # Bus:vendedor:producto. Sony (054C), 8BitDo (2DC8), Microsoft (045E), Nintendo (057E), Valve (28DE).
+    # Bus:vendor:product. Sony (054C), 8BitDo (2DC8), Microsoft (045E), Nintendo (057E), Valve (28DE).
     case $id in
       *:0000054C:* | *:00002DC8:* | *:0000045E:* | *:0000057E:* | *:000028DE:*) ;;
       *) continue ;;

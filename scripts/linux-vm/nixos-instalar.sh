@@ -1,18 +1,18 @@
 #!/bin/sh
-# Instala NixOS en el disco de una VM de prueba, desde el ISO mínimo arrancado en vivo (como
-# root: `sudo sh nixos-instalar.sh <clave pública SSH>`). Deja el usuario `axolot` con esa clave,
-# sudo sin contraseña, SSH, Vulkan por software y Xvfb (para humo.sh). BIOS, un solo disco.
+# Installs NixOS on the disk of a test VM, from the minimal ISO booted live (as
+# root: `sudo sh nixos-instalar.sh <SSH public key>`). Leaves the user `axolot` with that key,
+# passwordless sudo, SSH, a software Vulkan and Xvfb (for humo.sh). BIOS, a single disk.
 #
-# Cómo llegar hasta aquí sin ventana (docs/LINUX-TESTING.md): la VM arranca del ISO, que entra
-# sola como `nixos`; con `VBoxManage controlvm <vm> keyboardputstring` se le teclea la orden que
-# baja la clave pública a ~/.ssh/authorized_keys, y lo demás va por SSH.
+# How to get here without a window (docs/LINUX-TESTING.md): the VM boots from the ISO, which
+# logs in by itself as `nixos`; `VBoxManage controlvm <vm> keyboardputstring` types the command
+# that downloads the public key to ~/.ssh/authorized_keys, and the rest goes over SSH.
 set -eu
 
 clave=${1:?clave pública SSH (el contenido de id_ed25519.pub)}
 disco=${2:-/dev/sda}
 
 parted -s "$disco" -- mklabel msdos mkpart primary ext4 1MiB 100% set 1 boot on
-# El kernel tarda un momento en ver la partición nueva.
+# The kernel takes a moment to see the new partition.
 udevadm settle
 i=0
 until [ -b "${disco}1" ] || [ "$i" -ge 20 ]; do
@@ -38,7 +38,7 @@ cat >/mnt/etc/nixos/configuration.nix <<FIN
   };
   security.sudo.wheelNeedsPassword = false;
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
-  # Mesa con lavapipe (Vulkan por software) en /run/opengl-driver, y Xvfb para la prueba de humo.
+  # Mesa with lavapipe (software Vulkan) in /run/opengl-driver, and Xvfb for the smoke test.
   hardware.graphics.enable = true;
   environment.systemPackages = with pkgs; [ curl gnutar gzip xorg.xorgserver dejavu_fonts ];
   fonts.packages = [ pkgs.dejavu_fonts ];

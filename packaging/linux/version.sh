@@ -1,20 +1,20 @@
 #!/bin/sh
-# Compila Axolot para publicar una versión y arma sus archivos de Linux (desde la raíz del repo o
-# desde el código desempaquetado de una versión):
+# Builds Axolot to publish a release and puts together its Linux files (from the repo root or
+# from the unpacked source of a release):
 #
-#   packaging/linux/version.sh <salida>
+#   packaging/linux/version.sh <output>
 #
-# Deja en <salida> lo que hace artefactos.sh: instalar.sh, axolot-<versión>-fuente.tar.gz,
-# axolot-<versión>-linux-<arq>.tar.gz (Axolot compilado, con su FFmpeg 7.1) y SHA256SUMS.txt.
+# Leaves in <output> what artefactos.sh makes: instalar.sh, axolot-<version>-fuente.tar.gz,
+# axolot-<version>-linux-<arch>.tar.gz (Axolot built, with its FFmpeg 7.1) and SHA256SUMS.txt.
 #
-# El compilado no lleva rutas de la máquina donde se hizo: las del código quedan como /axolot,
-# las de cargo como /cargo y las de rustup como /rustup, también en el C y el ensamblador que
-# compilan algunos crates (ring, aws-lc).
+# The build carries no paths of the machine it was made on: source paths become /axolot,
+# cargo's become /cargo and rustup's become /rustup, also in the C and assembly that some
+# crates compile (ring, aws-lc).
 #
-# Dónde compilarlo: el ejecutable pide la glibc de la distro donde se compila, o más nueva. En
-# Debian 13 pide glibc 2.39 (corre en Debian 13, Ubuntu 24.04 y Linux Mint 22 en adelante,
-# Fedora, Arch, CachyOS y openSUSE Tumbleweed); donde la glibc es más vieja, instalar.sh compila
-# desde el código. Hace falta lo de deps.sh y Rust (rustup).
+# Where to build it: the binary needs the glibc of the distro it is built on, or newer. On
+# Debian 13 it needs glibc 2.39 (runs on Debian 13, Ubuntu 24.04 and Linux Mint 22 onward,
+# Fedora, Arch, CachyOS and openSUSE Tumbleweed); where glibc is older, instalar.sh builds
+# from source. It needs what deps.sh installs, plus Rust (rustup).
 set -eu
 
 salida=${1:?carpeta de salida}
@@ -33,16 +33,16 @@ export RUSTFLAGS CFLAGS CXXFLAGS
 cd "$raiz"
 cargo build --release --locked -p chiaki-app --bin axolot
 
-# El FFmpeg 7.1 mínimo va siempre con el compilado: así no depende del de la distro.
+# The minimal FFmpeg 7.1 always ships with the build, so it does not depend on the distro's.
 rm -rf "$objetivo/ffmpeg-version"
 sh "$aqui/ffmpeg.sh" "$objetivo/ffmpeg-src" /usr "$objetivo/ffmpeg-version" >/dev/null
-# Solo las bibliotecas con versión (los enlaces .so sin versión son para compilar).
+# Only the versioned libraries (the unversioned .so links are for building).
 rm -f "$objetivo/ffmpeg-version/usr/lib/axolot"/*.so
 
 sh "$aqui/artefactos.sh" "$salida" --binario "$objetivo/release/axolot" \
   --ffmpeg "$objetivo/ffmpeg-version/usr/lib/axolot"
 
-# Que no quede ninguna ruta de esta máquina dentro del ejecutable.
+# Make sure no path of this machine is left inside the binary.
 if command -v strings >/dev/null 2>&1; then
   n=$(strings "$objetivo/release/axolot" | grep -c -F -e "$HOME/" -e "$raiz/" || true)
   if [ "$n" -gt 0 ]; then

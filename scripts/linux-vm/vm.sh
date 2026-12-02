@@ -1,12 +1,12 @@
 #!/bin/sh
-# Ayudas para las VMs de prueba de Linux (creadas con crear-vm.ps1), desde Git Bash en Windows:
+# Helpers for the Linux test VMs (created with crear-vm.ps1), from Git Bash on Windows:
 #
-#   scripts/linux-vm/vm.sh <puerto> ssh [orden...]   # una orden (o una sesión) en la VM
-#   scripts/linux-vm/vm.sh <puerto> copiar           # copia este árbol de trabajo a ~/axolot
-#   scripts/linux-vm/vm.sh <puerto> esperar          # espera a que el SSH responda
+#   scripts/linux-vm/vm.sh <port> ssh [command...]   # a command (or a session) in the VM
+#   scripts/linux-vm/vm.sh <port> copiar             # copies this working tree to ~/axolot
+#   scripts/linux-vm/vm.sh <port> esperar            # waits until SSH answers
 #
-# El usuario de la VM es `axolot` (AXOLOT_VM_USUARIO lo cambia) y la clave es la de crear-vm.ps1.
-# El SSH de cada VM solo se ve desde 127.0.0.1.
+# The VM user is `axolot` (AXOLOT_VM_USUARIO changes it) and the key is the one from crear-vm.ps1.
+# Each VM's SSH is only reachable from 127.0.0.1.
 set -eu
 
 puerto=${1:?puerto SSH de la VM}
@@ -32,7 +32,7 @@ case $orden in
     done
     ;;
   copiar)
-    # Solo lo que está en git (más lo cambiado sin confirmar): ni target ni descargas.
+    # Only what is in git (plus uncommitted changes): no target, no downloads.
     cd "$raiz"
     en_vm 'mkdir -p ~/axolot'
     { git ls-files -z; git ls-files -z --others --exclude-standard; } |

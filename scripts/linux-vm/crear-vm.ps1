@@ -1,28 +1,28 @@
-# Crea una VM de pruebas de Linux en VirtualBox a partir de una imagen cloud (cloud-init).
+# Creates a Linux test VM in VirtualBox from a cloud image (cloud-init).
 #
 #   pwsh scripts\linux-vm\crear-vm.ps1 -Distro debian13 -Imagen C:\VMs\axolot-linux-imagenes\disk.raw
 #   pwsh scripts\linux-vm\crear-vm.ps1 -Distro nixos -Iso C:\VMs\axolot-linux-imagenes\nixos.iso
 #
-# Con -Iso (distros sin imagen cloud: NixOS, Linux Mint) el disco queda vacío y la VM arranca del
-# ISO; lo que haya que teclear se manda con `VBoxManage controlvm <vm> keyboardputstring` y se
-# mira con `screenshotpng` (ver docs/LINUX-TESTING.md). Sin ventana, igual que las demás.
-# Una sesión en vivo (Mint) expulsa el ISO al apagar: para volver a usarla hay que ponerlo otra
-# vez (`VBoxManage storageattach <vm> --storagectl SATA --port 1 --device 0 --type dvddrive
-# --medium <iso>`) y arrancar primero del DVD (`modifyvm <vm> --boot1 dvd --boot2 disk`).
+# With -Iso (distros with no cloud image: NixOS, Linux Mint) the disk starts empty and the VM
+# boots from the ISO; anything to type is sent with `VBoxManage controlvm <vm> keyboardputstring`
+# and checked with `screenshotpng` (see docs/LINUX-TESTING.md). Headless, like the others.
+# A live session (Mint) ejects the ISO on shutdown: to use it again, attach it again
+# (`VBoxManage storageattach <vm> --storagectl SATA --port 1 --device 0 --type dvddrive
+# --medium <iso>`) and boot from the DVD first (`modifyvm <vm> --boot1 dvd --boot2 disk`).
 #
-# Reglas de esta PC:
-# - Las VMs van en C:\VMs\axolot-linux-<distro>, nunca en P: (WinBtrfs se bloquea con los VDI).
-# - Solo red NAT, con un reenvío de puerto de 127.0.0.1 al SSH del invitado.
-#   El invitado llega al 127.0.0.1 de la PC por 10.0.2.2 (para servirle instalar.sh en las pruebas).
-# - Una sola VM encendida a la vez: la PC se queda sin memoria con dos.
-# - VirtualBox corre sobre WHP: 4 vCPU, BIOS (el EFI a veces se traba al reiniciar), sin USB y
-#   snapshots siempre con la VM apagada.
-# - La imagen se convierte a un VDI dinámico con tope (-DiscoMB): no puede crecer más que eso.
+# Rules on this PC:
+# - VMs go in C:\VMs\axolot-linux-<distro>, never on P: (WinBtrfs locks up with VDIs).
+# - NAT network only, with a port forward from 127.0.0.1 to the guest's SSH.
+#   The guest reaches the PC's 127.0.0.1 through 10.0.2.2 (to serve it instalar.sh in tests).
+# - Only one VM running at a time: the PC runs out of memory with two.
+# - VirtualBox runs on WHP: 4 vCPUs, BIOS (EFI sometimes hangs on reboot), no USB, and
+#   snapshots always with the VM powered off.
+# - The image is converted to a dynamic VDI with a cap (-DiscoMB): it cannot grow beyond that.
 param(
     [Parameter(Mandatory)] [string] $Distro,
-    # Imagen cloud ya verificada: .raw, .vmdk, .vhd o .vdi.
+    # Cloud image already verified: .raw, .vmdk, .vhd or .vdi.
     [string] $Imagen,
-    # En vez de -Imagen: un ISO de instalación o en vivo (el disco se crea vacío).
+    # Instead of -Imagen: an install or live ISO (the disk is created empty).
     [string] $Iso,
     [int] $Puerto = 2222,
     [int] $DiscoMB = 30720,
@@ -39,7 +39,7 @@ $dir = Join-Path $Raiz $nombre
 if (-not $dir.StartsWith('C:\VMs\', [StringComparison]::OrdinalIgnoreCase)) { throw "Las VMs solo van en C:\VMs: $dir" }
 New-Item -ItemType Directory -Force $dir | Out-Null
 
-# Clave SSH solo para las VMs de prueba (sin contraseña; el invitado solo se ve desde 127.0.0.1).
+# SSH key only for the test VMs (no passphrase; the guest is only reachable from 127.0.0.1).
 $clave = Join-Path $Raiz 'axolot-linux-clave\id_ed25519'
 if (-not (Test-Path $clave)) {
     New-Item -ItemType Directory -Force (Split-Path $clave) | Out-Null
@@ -48,7 +48,7 @@ if (-not (Test-Path $clave)) {
 }
 $publica = (Get-Content "$clave.pub" -Raw).Trim()
 
-# Semilla NoCloud de cloud-init: un .viso (VirtualBox arma el ISO al vuelo, sin herramientas extra).
+# cloud-init NoCloud seed: a .viso (VirtualBox builds the ISO on the fly, no extra tools).
 $semilla = Join-Path $dir 'semilla'
 New-Item -ItemType Directory -Force $semilla | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding $false
@@ -69,12 +69,12 @@ growpart:
 "@
 [IO.File]::WriteAllText("$semilla\user-data", ($userData -replace "`r`n", "`n") + "`n", $utf8)
 $viso = Join-Path $dir 'semilla.viso'
-# El .viso se lee con reglas de sh: las rutas van con barras normales.
+# The .viso is read with sh rules: paths use forward slashes.
 $semillaSh = $semilla.Replace('\', '/')
 $visoTxt = "--iprt-iso-maker-file-marker-bourne-sh 7c6a4a3e-2f0b-4e0e-9a55-a0c1d0a0f001`n--volume-id=cidata`n/user-data=$semillaSh/user-data`n/meta-data=$semillaSh/meta-data`n"
 [IO.File]::WriteAllText($viso, $visoTxt, $utf8)
 
-# Disco: copia de la imagen a un VDI dinámico con tope.
+# Disk: a copy of the image as a dynamic VDI with a cap.
 $vdi = Join-Path $dir "$nombre.vdi"
 if (Test-Path $vdi) { throw "Ya existe $vdi" }
 if ($Iso) {
@@ -101,7 +101,7 @@ if ($Iso) {
 if ($LASTEXITCODE -ne 0) { throw 'modifyvm falló' }
 & $vbm storagectl $nombre --name SATA --add sata --controller IntelAhci --portcount 2
 & $vbm storageattach $nombre --storagectl SATA --port 0 --device 0 --type hdd --medium $vdi --nonrotational on
-# Con un ISO: primero el disco (vacío la primera vez, así arranca el ISO; ya instalado, el disco).
+# With an ISO: the disk first (empty the first time, so the ISO boots; once installed, the disk).
 if ($Iso) { & $vbm modifyvm $nombre --boot1 disk --boot2 dvd --boot3 none --boot4 none }
 & $vbm storageattach $nombre --storagectl SATA --port 1 --device 0 --type dvddrive --medium $(if ($Iso) { $Iso } else { $viso })
 if ($LASTEXITCODE -ne 0) { throw 'storageattach falló' }

@@ -1,12 +1,12 @@
 {
-  # Axolot para Nix y NixOS (el paquete está en packaging/linux/nix/paquete.nix):
+  # Axolot for Nix and NixOS (the package is in packaging/linux/nix/paquete.nix):
   #
-  #   nix run .                       # compilar y abrir
-  #   nix profile install .           # instalarlo en tu perfil
-  #   nix develop                     # una shell con lo necesario para `cargo build`
+  #   nix run .                       # build and open
+  #   nix profile install .           # install it in your profile
+  #   nix develop                     # a shell with what `cargo build` needs
   #
-  # En la configuración de NixOS (flake): agrega este repo a `inputs` y
-  # `inputs.axolot.packages.x86_64-linux.default` a `environment.systemPackages`.
+  # In a NixOS configuration (flake): add this repo to `inputs` and
+  # `inputs.axolot.packages.x86_64-linux.default` to `environment.systemPackages`.
   description = "Axolot: Remote Play for PS5 and PS4, written in Rust";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -34,7 +34,7 @@
           pkgs.rustc
           pkgs.clippy
         ];
-        # Lo que Axolot carga al ejecutar, para `cargo run` dentro de la shell.
+        # What Axolot loads at run time, for `cargo run` inside the shell.
         LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
           pkgs.vulkan-loader
           pkgs.wayland
