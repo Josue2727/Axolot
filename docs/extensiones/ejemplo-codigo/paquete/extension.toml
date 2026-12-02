@@ -7,7 +7,7 @@ version = "1.1.0"
 autor = "Josue2727"
 licencia = "MIT OR Apache-2.0"
 descripcion = "Cuenta los clips de cada sesión, los muestra en el HUD y avisa cada tantos. Al terminar, dice cuánto jugaste."
-app = ">=1.1"
+app = ">=1.0"
 mundo = "axolot:extension@0.2.0"
 capacidades = ["eventos.sesion", "eventos.grabacion", "notificar", "almacen", "ajustes", "menu.stream", "hud"]
 

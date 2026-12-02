@@ -6,7 +6,7 @@ version = "1.0.0"
 autor = "Axolot"
 licencia = "CC0-1.0"
 descripcion = "Un tema de color con su fondo y un fondo de noche para Inicio."
-app = ">=1.1"
+app = ">=1.0"
 capacidades = ["temas", "fondos"]
 
 [[fondos]]

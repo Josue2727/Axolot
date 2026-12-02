@@ -270,7 +270,7 @@ version = "0.1.0"
 autor = "Nombre del autor"
 licencia = "MIT"
 fuente = "https://example.com/repositorio"
-app = ">=1.1"
+app = ">=1.0"
 mundo = "axolot:extension@0.1.0"
 capacidades = ["eventos.sesion", "eventos.grabacion", "ajustes"]
 
@@ -416,7 +416,7 @@ Josue aprobó las recomendaciones con un «sí» el **29 de noviembre de 2026**:
 
 ### Lo que cambió al implementar la fase 1
 
-- **`app` en vez de `axolot`** en el manifiesto (`app = ">=1.1"`): la marca puede cambiar, así que
+- **`app` en vez de `axolot`** en el manifiesto (`app = ">=1.0"`): la marca puede cambiar, así que
   ninguna clave del formato lleva el nombre. La extensión del archivo (`.axolot-ext`), el nombre
   de la carpeta y el del formato están en una sola constante (`crates/chiaki-extensiones/src/marca.rs`).
 - **Una carpeta por extensión**, `data/extensiones/<id>/`, sin subcarpeta por versión: en la fase

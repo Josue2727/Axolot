@@ -13,7 +13,7 @@ use crate::codigo::VersionMundo;
 
 /// Versión del formato de paquete que lee esta versión de Axolot.
 pub const FORMATO: i64 = 1;
-/// Versión de la app, para `app = ">=1.1"` (la del workspace).
+/// Versión de la app, para `app = ">=1.0"` (la del workspace).
 pub const VERSION_APP: &str = env!("CARGO_PKG_VERSION");
 
 /// Largo del id de una extensión (solo ASCII).
@@ -208,7 +208,7 @@ pub struct Manifiesto {
     pub descripcion: String,
     /// URL `https://` del código o los archivos fuente.
     pub fuente: Option<String>,
-    /// Qué versiones de la app sirven (`app = ">=1.1"`), tal como viene.
+    /// Qué versiones de la app sirven (`app = ">=1.0"`), tal como viene.
     pub app: Option<String>,
     /// Las capacidades que pide y esta versión conoce, sin repetir y en orden.
     pub capacidades: Vec<Capacidad>,

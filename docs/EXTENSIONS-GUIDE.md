@@ -104,7 +104,7 @@ autor = "Your name"
 licencia = "CC0-1.0"
 descripcion = "A color theme with its background, and a night background for Home."
 fuente = "https://example.com/my-extension"
-app = ">=1.1"
+app = ">=1.0"
 capacidades = ["temas", "fondos"]
 
 [[fondos]]
@@ -124,7 +124,7 @@ opacidad = 0.7
 | `licencia` | Yes | The license, ideally as an [SPDX identifier](https://spdx.org/licenses/) (`CC0-1.0`, `CC-BY-4.0`, `MIT`…). Up to 60 characters. |
 | `descripcion` | No | One or two sentences. Up to 300 characters. |
 | `fuente` | No | Where its source files or its page are, with `https://`. |
-| `app` | No | Which Axolot versions work, as a semver requirement (`">=1.1"`, `">=1.1, <2"`). With a version that doesn't match it shows as **Incompatible**. |
+| `app` | No | Which Axolot versions work, as a semver requirement (`">=1.0"`, `">=1.0, <2"`). With a version that doesn't match it shows as **Incompatible**. |
 | `capacidades` | Yes | What it asks for: `"temas"` (themes), `"fondos"` (backgrounds) and, with code, the ones in [Extensions with code](#capabilities). A capability this version doesn't know makes it **Incompatible**. |
 | `mundo` | With code | Which version of the WIT world its code is for: `"axolot:extension@0.2.0"` (or `@0.1.0`, the phase 2 one, which still works). |
 | `[[fondos]]` | No | The standalone backgrounds, one block each (up to 20). |

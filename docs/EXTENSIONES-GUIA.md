@@ -99,7 +99,7 @@ autor = "Tu nombre"
 licencia = "CC0-1.0"
 descripcion = "Un tema de color con su fondo y un fondo de noche para Inicio."
 fuente = "https://example.com/mi-extension"
-app = ">=1.1"
+app = ">=1.0"
 capacidades = ["temas", "fondos"]
 
 [[fondos]]
@@ -119,7 +119,7 @@ opacidad = 0.7
 | `licencia` | Sí | La licencia, mejor como [identificador SPDX](https://spdx.org/licenses/) (`CC0-1.0`, `CC-BY-4.0`, `MIT`…). Hasta 60 caracteres. |
 | `descripcion` | No | Una o dos frases. Hasta 300 caracteres. |
 | `fuente` | No | Dónde están sus archivos fuente o su página, con `https://`. |
-| `app` | No | Qué versiones de Axolot sirven, como requisito semver (`">=1.1"`, `">=1.1, <2"`). Con una versión que no lo cumple queda **Incompatible**. |
+| `app` | No | Qué versiones de Axolot sirven, como requisito semver (`">=1.0"`, `">=1.0, <2"`). Con una versión que no lo cumple queda **Incompatible**. |
 | `capacidades` | Sí | Lo que pide: `"temas"`, `"fondos"` y, con código, las de [Extensiones con código](#capacidades). Una capacidad que esta versión no conoce la deja **Incompatible**. |
 | `mundo` | Con código | Para qué versión del mundo WIT es su código: `"axolot:extension@0.2.0"` (o `@0.1.0`, la de la fase 2, que sigue funcionando). |
 | `[[fondos]]` | No | Los fondos sueltos, uno por bloque (hasta 20). |
