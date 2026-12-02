@@ -1,0 +1,114 @@
+name: AUR
+
+# The axolot (from source) and axolot-bin (the release's build) packages for the Arch User
+# Repository, written by packaging/linux/aur/aur.sh. For every published release it writes them,
+# checks their sources, builds axolot-bin and tests it (install, open, remove), and pushes both
+# to the AUR.
+#
+# Pushing needs the AUR_SSH_KEY secret: the private key of the AUR account that maintains them.
+# Without it (and on pull requests) everything else still runs, and nothing is pushed.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to publish (for example 1.0.1)
+        required: true
+  pull_request:
+    paths:
+      - 'packaging/linux/aur/**'
+      - '.github/workflows/aur.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aur
+  cancel-in-progress: false
+
+jobs:
+  aur:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Install makepkg, git and ssh
+        run: pacman -Syu --noconfirm --needed base-devel git openssh
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A pull request uses the newest release that has a Linux build.
+      - name: Version
+        env:
+          EN_ENTRADA: ${{ inputs.version }}
+          EN_RELEASE: ${{ github.event.release.tag_name }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=${EN_ENTRADA:-$EN_RELEASE}
+          if [ -z "$version" ]; then
+            version=$(curl -fsSL "https://api.github.com/repos/$GH_REPO/releases?per_page=20" |
+              grep -o '"browser_download_url": *"[^"]*-linux-x86_64\.tar\.gz"' |
+              sed 's|.*/download/\([^/]*\)/.*|\1|' | head -n 1)
+          fi
+          [ -n "$version" ] || { echo "no release with a Linux build"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Axolot $version"
+
+      # makepkg does not run as root.
+      - name: Write the packages
+        run: |
+          useradd -m constructor
+          cp -r packaging /home/constructor/
+          chown -R constructor: /home/constructor
+          su constructor -c "cd && sh packaging/linux/aur/aur.sh '$VERSION' aur"
+          for p in axolot axolot-bin; do
+            echo "== $p"
+            cat "/home/constructor/aur/$p/.SRCINFO"
+          done
+
+      - name: Check the sources of axolot
+        run: su constructor -c 'cd ~/aur/axolot && makepkg --verifysource --noconfirm'
+
+      - name: Build axolot-bin
+        run: su constructor -c 'cd ~/aur/axolot-bin && makepkg -f --nodeps --noconfirm'
+
+      - name: Install, open and remove axolot-bin
+        run: sh packaging/linux/test-package.sh arch /home/constructor/aur/axolot-bin
+
+      - name: Push to the AUR
+        if: github.event_name != 'pull_request'
+        env:
+          AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+        run: |
+          if [ -z "$AUR_SSH_KEY" ]; then
+            echo "::warning::no AUR_SSH_KEY secret: the packages were checked but not pushed"
+            exit 0
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur
+          chmod 600 ~/.ssh/aur
+          # The AUR's published host key (SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4).
+          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND='ssh -i ~/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes'
+          for p in axolot axolot-bin; do
+            rm -rf "repo-$p"
+            git clone -q "ssh://aur@aur.archlinux.org/$p.git" "repo-$p"
+            cp "/home/constructor/aur/$p/PKGBUILD" "/home/constructor/aur/$p/.SRCINFO" "repo-$p/"
+            cd "repo-$p"
+            git add PKGBUILD .SRCINFO
+            if git diff --cached --quiet; then
+              echo "$p: already up to date"
+            else
+              git -c user.name=Josue2727 -c user.email=94129464+Josue2727@users.noreply.github.com \
+                commit -q -m "Update to $VERSION"
+              git push -q origin HEAD:master
+              echo "$p: pushed $VERSION"
+            fi
+            cd ..
+          done
+          rm -f ~/.ssh/aur

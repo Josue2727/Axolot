@@ -3,8 +3,8 @@
 #   git archive --prefix=axolot-$pkgver/ -o packaging/linux/axolot-$pkgver.tar.gz HEAD   # pkgver de abajo
 #   cd packaging/linux && makepkg -si
 #
-# Mientras el repo sea privado no va al AUR: se construye en local o se publica en un
-# repositorio pacman propio.
+# This one builds what you have checked out. The AUR packages (axolot and axolot-bin) are
+# written for each release by aur/aur.sh.
 pkgname=axolot
 pkgver=1.0.0
 pkgrel=1

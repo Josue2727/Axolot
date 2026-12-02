@@ -120,4 +120,4 @@ jobs:
           persist-credentials: false
 
       - name: ShellCheck the install scripts
-        run: shellcheck -s sh packaging/linux/*.sh scripts/linux-vm/*.sh
+        run: shellcheck -s sh packaging/linux/*.sh packaging/linux/aur/*.sh scripts/linux-vm/*.sh
