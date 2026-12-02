@@ -227,7 +227,7 @@ pub(crate) fn sections(
     vec![profiles_section, backup, logging, steam, data, about, updates]
 }
 
-/// Extra: imágenes de la biblioteca de Steam (`docs/marca/steam.py`).
+/// Extra: imágenes de la biblioteca de Steam (`docs/marca/steam-*.svg`, example `marca`).
 pub(super) const STEAM_ICONO: &[u8] = include_bytes!("../../../assets/logo.png");
 pub(super) const STEAM_PORTADA: &[u8] = include_bytes!("../../../assets/steam/portada.png");
 pub(super) const STEAM_CAPSULA: &[u8] = include_bytes!("../../../assets/steam/capsula.png");

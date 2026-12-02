@@ -1,5 +1,5 @@
 """Drawing helpers for Axolot's raster brand art made with PhotoCraft (the backgrounds in
-escenas.py and the Steam images in steam.py), "Vice" palette.
+escenas.py), "Vice" palette.
 
 Everything is vector (shape layers) except the soft lights and shadows, which are rasterized and
 blurred. The axolotl itself is no longer drawn here: it comes from docs/marca/vectorizar.
@@ -402,17 +402,6 @@ def texto(pc, x, y, txt, tam, color, fuente="Inter", peso=None, ancho_max=None, 
 def ancho_texto(pc, capa):
     info = pc.run("type.info", layer=capa)
     return max(l["x1"] - l["x0"] for l in info["lines"]) * info.get("pxPerPt", 1.0)
-
-
-def wordmark(pc, x, y, tam, nombre="Axolot"):
-    """«Axolot» en Rubik con degradado de atardecer, relieve ciruela y halo rosa."""
-    t = texto(pc, x, y, nombre, tam, TEXTO, "Rubik", 700, tracking=-12, nombre="wordmark")
-    pc.run("layer.layerStyle.gradientOverlay", layer=t, stops=[[0, ROSA], [0.5, NARANJA], [1, AMARILLO]], angle=90)
-    pc.run("layer.layerStyle.stroke", layer=t, size=max(1, round(tam * 0.025, 1)), position="outside", color=CONTORNO)
-    pc.run("layer.layerStyle.dropShadow", layer=t, color=CONTORNO, opacity=100, angle=90, blend="normal",
-           distance=max(1, round(tam * 0.055)), size=0, spread=0)
-    pc.run("layer.layerStyle.outerGlow", layer=t, color=ROSA, opacity=40, size=max(1, round(tam * 0.22)))
-    return t
 
 
 def sol_franjas(c, r, desde=-0.55, n=7):

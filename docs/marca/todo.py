@@ -3,12 +3,12 @@
   vectorizar build → crates/chiaki-ui/assets/mascota/ajolote.svg (the app's themed mascot)
   vectorizar icon  → docs/marca/logo.svg, axolot-1024.png, axolot.ico, assets/logo.png, assets/logo.ico
   fondos.py        → assets/fondos/{atardecer,xochimilco,neon,olas,pantano,baldosa}.png, assets/bg-swoosh.png
-  steam.py         → assets/steam/*.png (run on its own afterwards: it uses the sunset and the logo)
 
 vectorizar (docs/marca/vectorizar, Rust) traces the drawings in docs/marca/mascota; see its
 README. The rest of the brand is SVG drawn with resvg from Rust: banner.svg and ia.svg, which embed
-ajolote.svg. Their PNGs (banner, AI notice, mascota-1024.png and cabeza-1024.png) come from
-`cargo run -p chiaki-ui --example marca`.
+ajolote.svg, and steam-*.svg, which embed logo.svg over the sunset. Their PNGs (banner, AI notice,
+mascota-1024.png, cabeza-1024.png and assets/steam/*.png) come from
+`cargo run -p chiaki-ui --example marca`; run it after this script.
 
 The editable projects of the PhotoCraft scripts go to ../axolot-marca (or $AXOLOT_MARCA).
 Usage: python -I docs/marca/todo.py

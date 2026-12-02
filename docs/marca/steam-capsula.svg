@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 430" width="920" height="430">
+<!--
+  Steam library capsule (920 x 430): the icon and the name on the dark sky of the sunset,
+  which the example draws underneath (assets/fondos/atardecer.png, cropped).
+  Rendered by the marca example of chiaki-ui (examples/marca.rs) into crates/chiaki-ui/assets/steam/.
+  The icon is logo.svg (made by vectorizar) and the name uses the app's Rubik, with the same
+  colors as banner.svg.
+-->
+  <defs>
+    <linearGradient id="nombre" x1="0" y1="168" x2="0" y2="252" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF4DC"/>
+      <stop offset="0.55" stop-color="#FFC48A"/>
+      <stop offset="1" stop-color="#FF7FB4"/>
+    </linearGradient>
+    <filter id="sombra" x="-10%" y="-20%" width="120%" height="150%">
+      <feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="#05030F" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+  <image x="35" y="100" width="230" height="230" href="logo.svg"/>
+  <text x="282" y="252" font-family="Rubik" font-weight="700" font-size="112" letter-spacing="-2.2" fill="url(#nombre)" filter="url(#sombra)">Axolot</text>
+</svg>
