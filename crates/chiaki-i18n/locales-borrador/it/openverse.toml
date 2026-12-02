@@ -1,0 +1,28 @@
+# Axolot: the Openverse search (Settings > Appearance > Home background).
+# Openverse and openverse.org are names; keep them. The quick searches (idea_*) are labels:
+# what is searched stays in English.
+
+[openverse]
+titulo = "Cerca su Openverse"
+desc = "Immagini libere (CC0 e pubblico dominio) da openverse.org."
+placeholder = "Montagne, pixel art, spazio…"
+buscar = "Cerca"
+ideas = "Idee:"
+idea_pixel = "Pixel art"
+idea_arcade = "Sale giochi"
+idea_espacio = "Spazio"
+idea_ciudad = "Città di notte"
+idea_aurora = "Aurore"
+idea_montanas = "Montagne"
+aviso = "Cercando, ciò che scrivi viene inviato a Openverse. Vengono mostrate solo immagini CC0 e di pubblico dominio, ma Openverse non verifica ogni licenza: controlla la fonte prima di condividerne una."
+consejo = "Le ricerche in inglese trovano più immagini."
+buscando = "Ricerca in corso…"
+fallo = "Impossibile cercare su Openverse. Controlla la connessione e riprova."
+nada = "Nessuna immagine trovata. Prova con altre parole."
+mas = "Altri risultati"
+bajando = "Download in corso…"
+sin_vista = "Nessuna anteprima"
+listo = "Nuovo sfondo pronto"
+no_sirve = "Impossibile usare quell'immagine"
+no_sirve_desc = "Non è stata scaricata o non si può aprire. Provane un'altra."
+fuente = "Vedi la fonte"

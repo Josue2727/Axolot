@@ -1414,6 +1414,13 @@ impl Settings {
     acc_string!(plus_fondo, set_plus_fondo, "plus/fondo");
     // Extra: «Tu imagen…» de Inicio: el nombre de su copia en `fondos/` (ver chiaki_ui::fondos).
     acc_string!(plus_fondo_propio, set_plus_fondo_propio, "plus/fondo_propio");
+    // Extra: where «Your image» came from when it was found on Openverse (empty: the user's own
+    // file; see chiaki_ui::fondos::Credito).
+    acc_string!(
+        plus_fondo_propio_credito,
+        set_plus_fondo_propio_credito,
+        "plus/fondo_propio_credito"
+    );
     // Axolot: idioma (código de chiaki_i18n, p. ej. `es-419`; vacío o `auto` = el de Windows).
     acc_string!(plus_idioma, set_plus_idioma, "plus/idioma");
     acc_float!(plus_nitidez, set_plus_nitidez, "plus/nitidez", 0.2);
@@ -2627,7 +2634,7 @@ fn es_personal(k: &str) -> bool {
         "profiles/",
         "settings/psn_",
     ];
-    const CLAVES: [&str; 15] = [
+    const CLAVES: [&str; 16] = [
         "settings/current_profile",
         "settings/profile_name",
         "settings/this_profile",
@@ -2642,6 +2649,7 @@ fn es_personal(k: &str) -> bool {
         "plus/inicio_orden",
         "plus/inicio_principal",
         "plus/fondo_propio",
+        "plus/fondo_propio_credito",
         // De la app (en la INI base), no de un perfil.
         KEY_ACTUALIZAR_AL_ABRIR,
     ];

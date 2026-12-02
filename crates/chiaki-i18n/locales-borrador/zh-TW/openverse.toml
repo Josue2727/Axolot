@@ -1,0 +1,28 @@
+# Axolot: the Openverse search (Settings > Appearance > Home background).
+# Openverse and openverse.org are names; keep them. The quick searches (idea_*) are labels:
+# what is searched stays in English.
+
+[openverse]
+titulo = "在 Openverse 搜尋"
+desc = "來自 openverse.org 的免費圖片（CC0 與公有領域）。"
+placeholder = "山脈、像素畫、太空…"
+buscar = "搜尋"
+ideas = "靈感："
+idea_pixel = "像素畫"
+idea_arcade = "街機"
+idea_espacio = "太空"
+idea_ciudad = "城市夜景"
+idea_aurora = "極光"
+idea_montanas = "山脈"
+aviso = "搜尋時，你輸入的內容會傳送給 Openverse。只會顯示 CC0 與公有領域的圖片，但 Openverse 不會逐一核實授權：分享前請先查看來源。"
+consejo = "用英文搜尋能找到更多圖片。"
+buscando = "正在搜尋…"
+fallo = "無法搜尋 Openverse。請檢查網路連線後再試一次。"
+nada = "找不到圖片。試試其他關鍵字。"
+mas = "更多結果"
+bajando = "正在下載…"
+sin_vista = "無預覽"
+listo = "新背景已就緒"
+no_sirve = "無法使用這張圖片"
+no_sirve_desc = "圖片沒有下載成功或無法開啟。請換一張試試。"
+fuente = "查看來源"

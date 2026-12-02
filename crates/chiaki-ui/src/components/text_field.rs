@@ -27,7 +27,12 @@ pub struct TextField {
     on_change: Option<Box<dyn Fn(&SharedString, &mut Window, &mut App) + 'static>>,
     /// Extra: un ícono a la izquierda (la lupa de los buscadores de la maqueta).
     icono: Option<&'static str>,
+    /// Extra: what Enter does (a search field searches).
+    on_enter: Option<AlEnter>,
 }
+
+/// Extra: what Enter does in a [`TextField`].
+type AlEnter = Box<dyn Fn(&mut Window, &mut App) + 'static>;
 
 impl TextField {
     pub fn new(id: impl Into<ElementId>) -> Self {
@@ -41,7 +46,14 @@ impl TextField {
             focus: None,
             on_change: None,
             icono: None,
+            on_enter: None,
         }
+    }
+
+    /// Extra: what Enter does in the field (without it, Enter goes on to whoever handles it).
+    pub fn on_enter(mut self, f: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        self.on_enter = Some(Box::new(f));
+        self
     }
 
     /// Extra: un ícono (de [`crate::icons::paths`]) a la izquierda, en gris.
@@ -107,6 +119,7 @@ impl RenderOnce for TextField {
         };
         let value = self.value;
         let on_change = self.on_change;
+        let on_enter = self.on_enter;
 
         // Basis ohne Interaktivität (Div); mit FocusHandle dann zu
         // Stateful<Div> verfeinert (Rückgabe: AnyElement).
@@ -167,6 +180,12 @@ impl RenderOnce for TextField {
                 .on_key_down(move |event: &KeyDownEvent, window, cx| {
                     let key: &str = &event.keystroke.key;
                     tracing::debug!("TextField {id_for_key} key '{key}' (value={value})");
+                    if let (Some(cb), "enter") = (on_enter.as_ref(), key) {
+                        cb(window, cx);
+                        cx.stop_propagation();
+                        window.refresh();
+                        return;
+                    }
                     let new_value: Option<String> = match key {
                         "backspace" => Some(
                             value

@@ -562,10 +562,74 @@ pub fn propia() -> Option<PathBuf> {
         .clone()
 }
 
+/// Extra: where «Your image» came from when it was found on Openverse (see
+/// [`crate::openverse`]). Kept in `plus/fondo_propio_credito` as `<cc0|pdm>\t<author>\t<source>`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Credito {
+    pub autor: String,
+    pub licencia: Licencia,
+    /// The original's page (https).
+    pub fuente: String,
+}
+
+impl Credito {
+    /// The text for the setting.
+    pub fn guardar(&self) -> String {
+        let licencia = match self.licencia {
+            Licencia::Cc0 => "cc0",
+            Licencia::DominioPublico => "pdm",
+        };
+        let autor = self.autor.replace(['\t', '\n', '\r'], " ");
+        format!("{licencia}\t{autor}\t{}", self.fuente)
+    }
+
+    /// Reads the setting; anything else (empty, damaged, a source that isn't https) is `None`.
+    pub fn leer(guardado: &str) -> Option<Self> {
+        let mut partes = guardado.splitn(3, '\t');
+        let licencia = match partes.next()? {
+            "cc0" => Licencia::Cc0,
+            "pdm" => Licencia::DominioPublico,
+            _ => return None,
+        };
+        let autor = partes.next()?.trim().to_owned();
+        let fuente = partes.next()?.trim();
+        if !fuente.starts_with("https://") || fuente.contains(char::is_whitespace) {
+            return None;
+        }
+        Some(Self {
+            autor,
+            licencia,
+            fuente: fuente.to_owned(),
+        })
+    }
+
+    /// The note under «Your image»: who made it and the license.
+    pub fn texto(&self) -> String {
+        format!("{} · {}", self.autor, self.licencia.texto())
+    }
+}
+
+/// The credit of «Your image», if it came from Openverse.
+static CREDITO: RwLock<Option<Credito>> = RwLock::new(None);
+
+/// Sets the credit of «Your image» from its setting.
+pub fn usar_credito(guardado: &str) {
+    *CREDITO.write().unwrap_or_else(PoisonError::into_inner) = Credito::leer(guardado);
+}
+
+/// The credit of «Your image».
+pub fn credito_propia() -> Option<Credito> {
+    CREDITO
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
 /// Lo del perfil que se lee al arrancar y al cambiar de perfil.
 pub fn desde_ajustes(s: &chiaki_settings::Settings) {
     usar(&s.plus_fondo());
     usar_propia(&s.plus_fondo_propio());
+    usar_credito(&s.plus_fondo_propio_credito());
 }
 
 /// La muestra del fondo `f` con el tema en uso (para Ajustes › Apariencia).
@@ -891,6 +955,28 @@ mod pruebas {
             assert_eq!(crate::galeria::bajada(g), Some(ruta));
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Extra: the credit of a picture found on Openverse survives the setting, and a damaged one
+    /// is dropped.
+    #[test]
+    fn el_credito_de_openverse() {
+        let c = Credito {
+            autor: "Ana\tLópez".into(),
+            licencia: Licencia::DominioPublico,
+            fuente: "https://commons.wikimedia.org/wiki/File:X.jpg".into(),
+        };
+        let guardado = c.guardar();
+        let leido = Credito::leer(&guardado).unwrap();
+        assert_eq!(leido.autor, "Ana López");
+        assert_eq!((leido.licencia, leido.fuente.as_str()), (c.licencia, c.fuente.as_str()));
+        assert_eq!(Credito::leer(""), None);
+        assert_eq!(Credito::leer("by\tAna\thttps://x.org"), None);
+        assert_eq!(Credito::leer("cc0\tAna\tjavascript:alert(1)"), None);
+        usar_credito(&guardado);
+        assert_eq!(credito_propia().map(|c| c.autor), Some("Ana López".into()));
+        usar_credito("");
+        assert_eq!(credito_propia(), None);
     }
 
     #[test]

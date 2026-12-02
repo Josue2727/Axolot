@@ -19,7 +19,9 @@
 //!   de otro autor), `quitar` (el de desinstalar), `apariencia` (Apariencia con el tema del
 //!   ejemplo puesto), `inicio` (Inicio con el fondo del ejemplo) o `steam` (Ajustes buscando
 //!   «steam»: la sección Steam con lo que hay en la biblioteca de Steam, solo leída) o
-//!   `steam-ofrecer` (el diálogo de agregar a Steam que sale una vez después de configurar).
+//!   `steam-ofrecer` (el diálogo de agregar a Steam que sale una vez después de configurar) u
+//!   `openverse` (Settings searching «openverse», with a real Openverse search for
+//!   `AXOLOT_CAPTURA_BUSQUEDA`, «pixel art» by default).
 //! - `AXOLOT_CAPTURA_IDIOMA`: el idioma de los textos (`de`, `ja`…).
 //! - `AXOLOT_CAPTURA_FONDO`: the Home background to use (an id from `crate::fondos`).
 //!
@@ -271,6 +273,7 @@ pub(crate) fn empezar(
                 "inicio" => {}
                 // La sección Steam (lee la biblioteca de Steam de verdad, sin cambiar nada).
                 "steam" => crate::pages::settings::buscar(shell, "steam", cx),
+                "openverse" => crate::pages::settings::buscar(shell, "openverse", cx),
                 "steam-ofrecer" => {
                     let perfil = shell.backend.settings().lock().unwrap_or_else(|e| e.into_inner()).current_profile();
                     crate::pages::settings::steam::mostrar_oferta(shell, cx, perfil);
@@ -300,8 +303,19 @@ pub(crate) fn empezar(
                 _ => {}
             }
         });
-        // Que terminen la transición y las imágenes.
-        espera(1500).await;
+        if p.pantalla == "openverse" {
+            // Outside the shell's update: the search updates the shell itself.
+            let busqueda = std::env::var("AXOLOT_CAPTURA_BUSQUEDA")
+                .ok()
+                .filter(|b| !b.trim().is_empty())
+                .unwrap_or_else(|| "pixel art".into());
+            let _ = cx.update(|cx| {
+                crate::pages::settings::personalizar::buscar_en_openverse(&busqueda, cx)
+            });
+        }
+        // Que terminen la transición y las imágenes (Openverse's results and thumbnails take
+        // longer).
+        espera(if p.pantalla == "openverse" { 10_000 } else { 1500 }).await;
         let marca = p.marca();
         let _ = std::fs::write(&marca, b"listo");
         for _ in 0..200 {

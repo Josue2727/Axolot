@@ -1,0 +1,28 @@
+# Axolot: the Openverse search (Settings > Appearance > Home background).
+# Openverse and openverse.org are names; keep them. The quick searches (idea_*) are labels:
+# what is searched stays in English.
+
+[openverse]
+titulo = "Golek ing Openverse"
+desc = "Gambar bebas (CC0 lan domain publik) saka openverse.org."
+placeholder = "Gunung, pixel art, angkasa…"
+buscar = "Golek"
+ideas = "Gagasan:"
+idea_pixel = "Pixel art"
+idea_arcade = "Arkade"
+idea_espacio = "Angkasa"
+idea_ciudad = "Kutha ing wayah bengi"
+idea_aurora = "Aurora"
+idea_montanas = "Gunung"
+aviso = "Nalika nggoleki, apa sing sampeyan ketik dikirim menyang Openverse. Mung gambar CC0 lan domain publik sing ditampilake, nanging Openverse ora mriksa saben lisensi: deleng sumbere sadurunge mbagekake."
+consejo = "Panggolekan nganggo basa Inggris nemokake luwih akeh gambar."
+buscando = "Nggoleki…"
+fallo = "Ora bisa nggoleki ing Openverse. Priksa sambungan sampeyan banjur coba maneh."
+nada = "Ora ana gambar sing ketemu. Coba tembung liyane."
+mas = "Asil liyane"
+bajando = "Ngundhuh…"
+sin_vista = "Ora ana pratinjau"
+listo = "Latar anyar wis siyap"
+no_sirve = "Gambar kuwi ora bisa dienggo"
+no_sirve_desc = "Gambar gagal diundhuh utawa ora bisa dibukak. Coba liyane."
+fuente = "Deleng sumber"

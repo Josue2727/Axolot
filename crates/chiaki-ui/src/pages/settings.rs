@@ -47,7 +47,7 @@ mod mis_presets;
 // Extra (rediseño): las pestañas, lo básico de cada una, los modos de Stream y Cuentas.
 pub(crate) mod pestanas;
 // Extra (rediseño): Apariencia › Personalizar (vista previa, temas, fondo, orden de Inicio).
-mod personalizar;
+pub(crate) mod personalizar;
 // Extra: Ajustes › Extensiones.
 mod extensiones;
 
@@ -139,6 +139,11 @@ pub struct SettingsUiState {
     pub preset_focus: FocusHandle,
     pub presets: Option<Vec<(std::path::PathBuf, chiaki_settings::presets::Propio)>>,
     pub preset_borrar: Option<std::path::PathBuf>,
+    /// Extra: Settings › Appearance › "Search Openverse": the words being typed, their field and
+    /// the search on screen.
+    pub openverse_texto: String,
+    pub openverse_focus: FocusHandle,
+    pub openverse: crate::openverse::Busqueda,
 }
 
 impl Global for SettingsUiState {}
@@ -172,6 +177,9 @@ impl SettingsUiState {
             preset_focus: crate::components::foco(cx),
             presets: None,
             preset_borrar: None,
+            openverse_texto: String::new(),
+            openverse_focus: crate::components::foco(cx),
+            openverse: Default::default(),
             audio_out_devices: Vec::new(),
             audio_in_devices: Vec::new(),
             virtualcam_available: None,

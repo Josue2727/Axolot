@@ -1,0 +1,28 @@
+# Axolot: the Openverse search (Settings > Appearance > Home background).
+# Openverse and openverse.org are names; keep them. The quick searches (idea_*) are labels:
+# what is searched stays in English.
+
+[openverse]
+titulo = "Keresés az Openverse-ön"
+desc = "Szabad képek (CC0 és közkincs) az openverse.org-ról."
+placeholder = "Hegyek, pixel art, űr…"
+buscar = "Keresés"
+ideas = "Ötletek:"
+idea_pixel = "Pixel art"
+idea_arcade = "Játéktermek"
+idea_espacio = "Űr"
+idea_ciudad = "Város éjjel"
+idea_aurora = "Sarki fény"
+idea_montanas = "Hegyek"
+aviso = "Kereséskor a beírt szöveg az Openverse-hez kerül. Csak CC0 és közkincs képek jelennek meg, de az Openverse nem ellenőriz minden licencet: megosztás előtt nézd meg a forrást."
+consejo = "Angol nyelvű kereséssel több képet találsz."
+buscando = "Keresés…"
+fallo = "Nem sikerült keresni az Openverse-ön. Ellenőrizd a kapcsolatot, és próbáld újra."
+nada = "Nincs találat. Próbálj más szavakat."
+mas = "További találatok"
+bajando = "Letöltés…"
+sin_vista = "Nincs előnézet"
+listo = "Kész az új háttér"
+no_sirve = "Ezt a képet nem sikerült használni"
+no_sirve_desc = "Nem töltődött le, vagy nem nyitható meg. Próbálj egy másikat."
+fuente = "Forrás megtekintése"

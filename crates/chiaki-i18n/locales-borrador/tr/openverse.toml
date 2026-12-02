@@ -1,0 +1,28 @@
+# Axolot: the Openverse search (Settings > Appearance > Home background).
+# Openverse and openverse.org are names; keep them. The quick searches (idea_*) are labels:
+# what is searched stays in English.
+
+[openverse]
+titulo = "Openverse'te ara"
+desc = "openverse.org'dan özgür görseller (CC0 ve kamu malı)."
+placeholder = "Dağlar, piksel sanatı, uzay…"
+buscar = "Ara"
+ideas = "Fikirler:"
+idea_pixel = "Piksel sanatı"
+idea_arcade = "Oyun salonları"
+idea_espacio = "Uzay"
+idea_ciudad = "Gece şehir"
+idea_aurora = "Kutup ışıkları"
+idea_montanas = "Dağlar"
+aviso = "Arama yaptığınızda yazdıklarınız Openverse'e gönderilir. Yalnızca CC0 ve kamu malı görseller gösterilir ama Openverse her lisansı kontrol etmez: paylaşmadan önce kaynağa bakın."
+consejo = "İngilizce aramalar daha çok görsel bulur."
+buscando = "Aranıyor…"
+fallo = "Openverse'te arama yapılamadı. Bağlantınızı kontrol edip yeniden deneyin."
+nada = "Görsel bulunamadı. Başka kelimeler deneyin."
+mas = "Daha fazla sonuç"
+bajando = "İndiriliyor…"
+sin_vista = "Önizleme yok"
+listo = "Yeni arka plan hazır"
+no_sirve = "Bu görsel kullanılamadı"
+no_sirve_desc = "İndirilemedi ya da açılamıyor. Başka birini deneyin."
+fuente = "Kaynağı gör"

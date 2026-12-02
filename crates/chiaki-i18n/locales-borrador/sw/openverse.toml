@@ -1,0 +1,28 @@
+# Axolot: the Openverse search (Settings > Appearance > Home background).
+# Openverse and openverse.org are names; keep them. The quick searches (idea_*) are labels:
+# what is searched stays in English.
+
+[openverse]
+titulo = "Tafuta kwenye Openverse"
+desc = "Picha huru (CC0 na kikoa cha umma) kutoka openverse.org."
+placeholder = "Milima, sanaa ya pikseli, anga za juu…"
+buscar = "Tafuta"
+ideas = "Mawazo:"
+idea_pixel = "Sanaa ya pikseli"
+idea_arcade = "Michezo ya arcade"
+idea_espacio = "Anga za juu"
+idea_ciudad = "Jiji usiku"
+idea_aurora = "Aurora"
+idea_montanas = "Milima"
+aviso = "Unapotafuta, unachoandika hutumwa kwa Openverse. Picha za CC0 na za kikoa cha umma pekee ndizo huonyeshwa, lakini Openverse haikagui kila leseni: angalia chanzo kabla ya kushiriki picha."
+consejo = "Kutafuta kwa Kiingereza hupata picha nyingi zaidi."
+buscando = "Inatafuta…"
+fallo = "Imeshindwa kutafuta kwenye Openverse. Angalia muunganisho wako kisha ujaribu tena."
+nada = "Hakuna picha zilizopatikana. Jaribu maneno mengine."
+mas = "Matokeo zaidi"
+bajando = "Inapakua…"
+sin_vista = "Hakuna onyesho la kukagua"
+listo = "Mandharinyuma mapya yako tayari"
+no_sirve = "Imeshindwa kutumia picha hiyo"
+no_sirve_desc = "Haikupakuliwa au haifunguki. Jaribu nyingine."
+fuente = "Tazama chanzo"

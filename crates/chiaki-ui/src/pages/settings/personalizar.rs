@@ -8,19 +8,22 @@
 use chiaki_i18n::t;
 use chiaki_settings::settings::Settings;
 use gpui::{
-    div, img, prelude::FluentBuilder as _, px, AnyElement, AsyncApp, Context, FontWeight,
+    div, img, prelude::FluentBuilder as _, px, AnyElement, App, AsyncApp, Context, FontWeight,
     InteractiveElement as _, IntoElement, ObjectFit, ParentElement as _, PathPromptOptions,
     SharedString, StatefulInteractiveElement as _, Styled, StyledImage as _, WeakEntity,
 };
 
 use crate::app::AppShell;
-use crate::components::{Button, ButtonVariant, ToastData, ToastKind};
+use crate::components::{Button, ButtonVariant, TextField, ToastData, ToastKind};
 use crate::dispositivos::{self, Dispositivo};
 use crate::icons;
+use crate::openverse::{Busqueda, Estado, Resultado};
 use crate::pages::portada::Tamano;
 use crate::theme;
 
-use super::{custom_row, toggle_row_with, Section};
+use super::{
+    custom_row, label_col, mutate_state, toggle_row_with, update_shell, Section, SettingsUiState,
+};
 
 /// Guarda desde un botón y vuelve a dibujar.
 fn guardar(shell: &mut AppShell, cx: &mut Context<AppShell>, f: impl FnOnce(&mut Settings)) {
@@ -365,7 +368,11 @@ fn fondos(cx: &mut Context<AppShell>) -> Section {
             }
         }
         let nota: SharedString = if propia {
-            t!("personalizar.propia_nota").into()
+            // Extra: found on Openverse: who made it and the license.
+            match crate::fondos::credito_propia() {
+                Some(c) if hay_propia => c.texto().into(),
+                _ => t!("personalizar.propia_nota").into(),
+            }
         } else if id == crate::fondos::SEGUN_TEMA {
             t!("personalizar.segun_tema_nota").into()
         } else if id == "ninguno" {
@@ -457,6 +464,14 @@ fn fondos(cx: &mut Context<AppShell>) -> Section {
                     .variant(ButtonVariant::Ghost)
                     .on_click(cx.listener(|shell, _, _, cx| elegir_imagen(shell, cx))),
                 )
+                .when_some(crate::fondos::credito_propia(), |el, c| {
+                    let fuente = c.fuente;
+                    el.child(
+                        Button::new("personalizar-fondo-fuente", t!("openverse.fuente"))
+                            .variant(ButtonVariant::Ghost)
+                            .on_click(move |_: &gpui::ClickEvent, _w, cx| cx.open_url(&fuente)),
+                    )
+                })
                 .child(
                     div()
                         .text_size(px(theme::SIZE_CAPTION))
@@ -476,9 +491,16 @@ fn fondos(cx: &mut Context<AppShell>) -> Section {
     sec.push(custom_row(
         t!("settings.extras.background"),
         Some(t!("settings.extras.background_desc")),
-        "fondo inicio imagen pantalla wallpaper background home tema theme atardecer xochimilco neon olas pantano baldosa propia own image png jpg",
+        "fondo inicio imagen pantalla wallpaper background home tema theme galeria gallery foto photo propia own image png jpg",
         true,
         cuerpo.into_any_element(),
+    ));
+    sec.push(custom_row(
+        t!("openverse.titulo"),
+        Some(t!("openverse.desc")),
+        "openverse buscar search internet fotos photos fondo wallpaper background cc0 dominio publico public domain pixel arcade",
+        true,
+        openverse(cx),
     ));
     sec
 }
@@ -536,9 +558,11 @@ fn elegir_imagen(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
         let _ = this.update(cx, |shell, cx| match resultado {
             Ok(nombre) => {
                 crate::fondos::usar_propia(&nombre);
+                crate::fondos::usar_credito("");
                 crate::fondos::usar(crate::fondos::PROPIO);
                 guardar(shell, cx, |s| {
                     s.set_plus_fondo_propio(nombre.clone());
+                    s.set_plus_fondo_propio_credito(String::new());
                     s.set_plus_fondo(crate::fondos::PROPIO.to_owned());
                 });
                 tracing::info!("settings: custom home background saved");
@@ -559,6 +583,362 @@ fn elegir_imagen(_shell: &mut AppShell, cx: &mut Context<AppShell>) {
     })
     .detach();
 }
+
+// ---------------------------------------------------------------------------
+// Extra: Openverse search
+// ---------------------------------------------------------------------------
+
+/// The quick searches under the field: their label and what is searched (in English, where
+/// Openverse finds the most).
+const IDEAS: [(&str, &str); 6] = [
+    ("openverse.idea_pixel", "pixel art"),
+    ("openverse.idea_arcade", "arcade"),
+    ("openverse.idea_espacio", "nebula"),
+    ("openverse.idea_ciudad", "city night"),
+    ("openverse.idea_aurora", "aurora"),
+    ("openverse.idea_montanas", "mountains"),
+];
+
+fn nota(texto: impl Into<SharedString>) -> gpui::Div {
+    div()
+        .text_size(px(theme::SIZE_CAPTION))
+        .text_color(theme::text_secondary())
+        .child(texto.into())
+}
+
+/// "Search Openverse": the field, the quick searches, the notice and the results.
+fn openverse(cx: &mut Context<AppShell>) -> AnyElement {
+    let s = cx.global::<SettingsUiState>();
+    let (texto, foco) = (s.openverse_texto.clone(), s.openverse_focus.clone());
+    let b = &s.openverse;
+    let (estado, eligiendo, hay_mas) = (b.estado, b.eligiendo.clone(), b.hay_mas());
+    let resultados: Vec<(Resultado, Option<Option<std::path::PathBuf>>)> = b
+        .resultados
+        .iter()
+        .map(|r| (r.clone(), b.miniaturas.get(&r.id).cloned()))
+        .collect();
+    let buscando = estado == Estado::Buscando;
+
+    let campo = div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap_2()
+        .child(
+            TextField::new("openverse-texto")
+                .icono(icons::paths::SEARCH)
+                .value(texto.clone())
+                .placeholder(t!("openverse.placeholder"))
+                .width(300.0)
+                .focus_handle(foco)
+                .on_change(|v: &SharedString, _w, cx| {
+                    let v = v.to_string();
+                    mutate_state(cx, move |s| s.openverse_texto = v);
+                })
+                .on_enter(|_w, cx| buscar_openverse(false, cx)),
+        )
+        .child(
+            Button::new("openverse-buscar", t!("openverse.buscar"))
+                .variant(ButtonVariant::Primary)
+                .disabled(texto.trim().is_empty() || buscando)
+                .on_click(|_: &gpui::ClickEvent, _w, cx| buscar_openverse(false, cx)),
+        );
+    let mut ideas = div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap_1()
+        .child(nota(t!("openverse.ideas")));
+    for (i, (clave, consulta)) in IDEAS.into_iter().enumerate() {
+        ideas = ideas.child(
+            Button::new(("openverse-idea", i), chiaki_i18n::t(clave))
+                .variant(ButtonVariant::Ghost)
+                .disabled(buscando)
+                .on_click(move |_: &gpui::ClickEvent, _w, cx| {
+                    mutate_state(cx, move |s| s.openverse_texto = consulta.to_owned());
+                    buscar_openverse(false, cx);
+                }),
+        );
+    }
+
+    let mut tarjetas: Vec<AnyElement> = Vec::new();
+    for (i, (r, miniatura)) in resultados.into_iter().enumerate() {
+        let bajando = eligiendo.as_deref() == Some(r.id.as_str());
+        let mut muestra = div()
+            .relative()
+            .h(px(72.0))
+            .w_full()
+            .rounded(px(theme::RADIUS_SM))
+            .overflow_hidden()
+            .bg(theme::bg())
+            .border_1()
+            .border_color(theme::hairline())
+            .flex()
+            .items_center()
+            .justify_center();
+        match miniatura {
+            Some(Some(ruta)) => {
+                muestra = muestra.child(
+                    img(ruta)
+                        .absolute()
+                        .inset_0()
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                        .opacity(if bajando { 0.35 } else { 1.0 }),
+                );
+            }
+            Some(None) => muestra = muestra.child(nota(t!("openverse.sin_vista"))),
+            None => {}
+        }
+        if bajando {
+            muestra = muestra.child(
+                div()
+                    .text_size(px(theme::SIZE_CAPTION))
+                    .text_color(theme::accent_soft())
+                    .child(t!("openverse.bajando")),
+            );
+        }
+        let credito = r.credito().texto();
+        let titulo = if r.titulo.is_empty() {
+            credito.clone()
+        } else {
+            r.titulo.clone()
+        };
+        let ocupado = eligiendo.is_some();
+        tarjetas.push(
+            div()
+                .id(("openverse-resultado", i))
+                .tab_index(0)
+                .w(px(150.0))
+                .flex()
+                .flex_col()
+                .gap_1()
+                .p(px(6.0))
+                .rounded(px(theme::RADIUS_MD))
+                .when(!ocupado, |el| el.cursor_pointer())
+                .border_2()
+                .border_color(gpui::transparent_black())
+                .hover(|s| s.bg(theme::surface2()))
+                .focus(|s| s.border_color(theme::text_primary()))
+                .on_click(move |_: &gpui::ClickEvent, _w, cx| elegir_openverse(r.clone(), cx))
+                .child(muestra)
+                .child(
+                    div()
+                        .text_size(px(theme::SIZE_CAPTION))
+                        .text_color(theme::text_primary())
+                        .truncate()
+                        .child(titulo),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.0))
+                        .text_color(theme::text_secondary())
+                        .truncate()
+                        .child(credito),
+                )
+                .into_any_element(),
+        );
+    }
+
+    let mut cuerpo = div()
+        .flex()
+        .flex_col()
+        .gap(px(theme::SP_2))
+        .child(label_col(t!("openverse.titulo"), Some(t!("openverse.desc"))))
+        .child(campo)
+        .child(ideas)
+        .child(nota(t!("openverse.aviso")));
+    if !chiaki_i18n::actual().id.starts_with("en") {
+        cuerpo = cuerpo.child(nota(t!("openverse.consejo")));
+    }
+    match estado {
+        Estado::Buscando => cuerpo = cuerpo.child(nota(t!("openverse.buscando"))),
+        Estado::Fallo => cuerpo = cuerpo.child(nota(t!("openverse.fallo"))),
+        Estado::Listo if tarjetas.is_empty() => cuerpo = cuerpo.child(nota(t!("openverse.nada"))),
+        _ => {}
+    }
+    cuerpo
+        .when(!tarjetas.is_empty(), |el| {
+            el.child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(theme::SP_2))
+                    .children(tarjetas),
+            )
+        })
+        .when(hay_mas, |el| {
+            el.child(
+                div().child(
+                    Button::new("openverse-mas", t!("openverse.mas"))
+                        .variant(ButtonVariant::Ghost)
+                        .on_click(|_: &gpui::ClickEvent, _w, cx| buscar_openverse(true, cx)),
+                ),
+            )
+        })
+        .into_any_element()
+}
+
+/// Extra: searches `texto` as if it had been typed (the capture mode's `openverse` screen).
+pub(crate) fn buscar_en_openverse(texto: &str, cx: &mut App) {
+    let texto = texto.to_owned();
+    mutate_state(cx, move |s| s.openverse_texto = texto);
+    buscar_openverse(false, cx);
+}
+
+/// Searches what's in the field (or, with `mas`, the next page of the search on screen). The
+/// thumbnails come after the results, four at a time.
+fn buscar_openverse(mas: bool, cx: &mut App) {
+    let pedido = {
+        let s = cx.global_mut::<SettingsUiState>();
+        let texto = if mas {
+            s.openverse.texto.clone()
+        } else {
+            s.openverse_texto.trim().to_owned()
+        };
+        let b = &mut s.openverse;
+        if texto.is_empty() || b.estado == Estado::Buscando || (mas && !b.hay_mas()) {
+            None
+        } else {
+            if !mas {
+                // A new search: what was on screen goes, and late answers to it are dropped.
+                *b = Busqueda {
+                    vez: b.vez + 1,
+                    eligiendo: b.eligiendo.take(),
+                    texto: texto.clone(),
+                    ..Default::default()
+                };
+            }
+            b.estado = Estado::Buscando;
+            Some((texto, b.pagina + 1, b.vez))
+        }
+    };
+    let Some((texto, pagina, vez)) = pedido else {
+        return;
+    };
+    tracing::info!("settings: searching Openverse (page {pagina})");
+    cx.refresh_windows();
+    let tarea = cx
+        .background_executor()
+        .spawn(async move { crate::openverse::buscar(&texto, pagina) });
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        let respuesta = tarea.await;
+        let nuevos = cx
+            .update(|cx| {
+                let b = &mut cx.global_mut::<SettingsUiState>().openverse;
+                if b.vez != vez {
+                    return Vec::new();
+                }
+                let nuevos = match respuesta {
+                    Ok(p) => {
+                        let antes = b.resultados.len();
+                        b.sumar(pagina, p);
+                        b.resultados[antes..].to_vec()
+                    }
+                    Err(e) => {
+                        tracing::warn!("settings: the Openverse search failed: {e}");
+                        b.estado = Estado::Fallo;
+                        Vec::new()
+                    }
+                };
+                cx.refresh_windows();
+                nuevos
+            })
+            .unwrap_or_default();
+        for grupo in nuevos.chunks(4) {
+            let tareas: Vec<_> = grupo
+                .iter()
+                .cloned()
+                .map(|r| {
+                    cx.background_executor().spawn(async move {
+                        let m = crate::openverse::miniatura(&r);
+                        (r.id, m)
+                    })
+                })
+                .collect();
+            for tarea in tareas {
+                let (id, miniatura) = tarea.await;
+                if let Err(e) = &miniatura {
+                    tracing::debug!("settings: an Openverse thumbnail failed: {e}");
+                }
+                let sigue = cx
+                    .update(|cx| {
+                        let b = &mut cx.global_mut::<SettingsUiState>().openverse;
+                        if b.vez != vez {
+                            return false;
+                        }
+                        b.miniaturas.insert(id, miniatura.ok());
+                        cx.refresh_windows();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !sigue {
+                    return;
+                }
+            }
+        }
+    })
+    .detach();
+}
+
+/// Downloads `r`, crops it for Home and makes it «Your image», with its credit.
+fn elegir_openverse(r: Resultado, cx: &mut App) {
+    {
+        let b = &mut cx.global_mut::<SettingsUiState>().openverse;
+        if b.eligiendo.is_some() {
+            return;
+        }
+        b.eligiendo = Some(r.id.clone());
+    }
+    update_shell(cx, move |shell, cx| {
+        let perfil = shell
+            .backend
+            .settings()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .current_profile();
+        let para_bajar = r.clone();
+        let tarea = cx
+            .background_executor()
+            .spawn(async move { crate::openverse::usar(&para_bajar, &perfil) });
+        cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
+            let resultado = tarea.await;
+            let _ = this.update(cx, |shell, cx| {
+                cx.global_mut::<SettingsUiState>().openverse.eligiendo = None;
+                match resultado {
+                    Ok(nombre) => {
+                        let credito = r.credito().guardar();
+                        crate::fondos::usar_propia(&nombre);
+                        crate::fondos::usar_credito(&credito);
+                        crate::fondos::usar(crate::fondos::PROPIO);
+                        guardar(shell, cx, |s| {
+                            s.set_plus_fondo_propio(nombre.clone());
+                            s.set_plus_fondo_propio_credito(credito);
+                            s.set_plus_fondo(crate::fondos::PROPIO.to_owned());
+                        });
+                        tracing::info!("settings: home background from Openverse saved");
+                        shell.push_toast(
+                            ToastData::new(ToastKind::Success, t!("openverse.listo")),
+                            cx,
+                        );
+                    }
+                    Err(e) => {
+                        tracing::warn!("settings: the Openverse picture can't be used: {e}");
+                        shell.push_toast(
+                            ToastData::new(ToastKind::Danger, t!("openverse.no_sirve"))
+                                .message(t!("openverse.no_sirve_desc")),
+                            cx,
+                        );
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    });
+}
+
 
 // ---------------------------------------------------------------------------
 // Orden en Inicio
@@ -1028,5 +1408,21 @@ mod tests {
             v(&["c", "a", "b", "d"])
         );
         assert_eq!(ordenar_por_uso(&ids, &[]), ids);
+    }
+}
+
+#[cfg(test)]
+mod tests_openverse {
+    use super::IDEAS;
+
+    /// Extra: the quick searches have their label in every language (they're looked up at run
+    /// time, so the key check of `t!` doesn't see them).
+    #[test]
+    fn las_ideas_estan_en_todos_los_idiomas() {
+        for idioma in chiaki_i18n::idiomas() {
+            for (clave, _) in IDEAS {
+                assert!(idioma.tiene(clave), "{}: {clave}", idioma.id);
+            }
+        }
     }
 }

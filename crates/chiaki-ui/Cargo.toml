@@ -32,6 +32,8 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 # Extra: the backgrounds gallery is downloaded from the docs site and checked by its SHA-256.
 sha2.workspace = true
 ureq.workspace = true
+# Extra: reading Openverse's answers (the Openverse search for Home backgrounds).
+serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

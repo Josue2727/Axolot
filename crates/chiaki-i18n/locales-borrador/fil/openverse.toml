@@ -1,0 +1,28 @@
+# Axolot: the Openverse search (Settings > Appearance > Home background).
+# Openverse and openverse.org are names; keep them. The quick searches (idea_*) are labels:
+# what is searched stays in English.
+
+[openverse]
+titulo = "Maghanap sa Openverse"
+desc = "Malalayang larawan (CC0 at public domain) mula sa openverse.org."
+placeholder = "Bundok, pixel art, kalawakan…"
+buscar = "Maghanap"
+ideas = "Mga ideya:"
+idea_pixel = "Pixel art"
+idea_arcade = "Arcade"
+idea_espacio = "Kalawakan"
+idea_ciudad = "Lungsod sa gabi"
+idea_aurora = "Aurora"
+idea_montanas = "Kabundukan"
+aviso = "Kapag naghanap ka, ipinapadala sa Openverse ang tina-type mo. CC0 at public domain na larawan lang ang ipinapakita, pero hindi sinusuri ng Openverse ang bawat lisensya: tingnan ang pinagmulan bago magbahagi."
+consejo = "Mas maraming larawan ang nahahanap kapag Ingles ang hinahanap."
+buscando = "Naghahanap…"
+fallo = "Hindi makapaghanap sa Openverse. Tingnan ang koneksyon mo at subukan ulit."
+nada = "Walang nahanap na larawan. Subukan ang ibang salita."
+mas = "Iba pang resulta"
+bajando = "Dina-download…"
+sin_vista = "Walang preview"
+listo = "Handa na ang bagong background"
+no_sirve = "Hindi magamit ang larawang iyon"
+no_sirve_desc = "Hindi ito na-download o hindi mabuksan. Subukan ang iba."
+fuente = "Tingnan ang pinagmulan"

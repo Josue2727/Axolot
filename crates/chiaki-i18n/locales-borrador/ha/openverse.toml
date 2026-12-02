@@ -1,0 +1,28 @@
+# Axolot: the Openverse search (Settings > Appearance > Home background).
+# Openverse and openverse.org are names; keep them. The quick searches (idea_*) are labels:
+# what is searched stays in English.
+
+[openverse]
+titulo = "Nema a Openverse"
+desc = "Hotuna kyauta (CC0 da mallakar jama'a) daga openverse.org."
+placeholder = "Duwatsu, fasahar pixel, sararin samaniya…"
+buscar = "Nema"
+ideas = "Ra'ayoyi:"
+idea_pixel = "Fasahar pixel"
+idea_arcade = "Wasannin arcade"
+idea_espacio = "Sararin samaniya"
+idea_ciudad = "Birni da dare"
+idea_aurora = "Aurora"
+idea_montanas = "Duwatsu"
+aviso = "Lokacin nema, abin da ka rubuta ana aika shi zuwa Openverse. Hotunan CC0 da na mallakar jama'a kaɗai ake nunawa, amma Openverse ba ya duba kowane lasisi: duba tushen kafin ka raba hoto."
+consejo = "Nema da Turanci yana samun ƙarin hotuna."
+buscando = "Ana nema…"
+fallo = "Ba a iya nema a Openverse ba. Duba haɗin ka sannan ka sake gwadawa."
+nada = "Ba a sami hotuna ba. Gwada wasu kalmomi."
+mas = "Ƙarin sakamako"
+bajando = "Ana saukewa…"
+sin_vista = "Babu samfoti"
+listo = "Sabon bango ya shirya"
+no_sirve = "Ba a iya amfani da wannan hoton ba"
+no_sirve_desc = "Bai sauka ba ko ba ya buɗewa. Gwada wani."
+fuente = "Duba tushe"
