@@ -373,8 +373,8 @@ Axolot is built on the work of others, who did all of the hard part:
 - **Intel**: XeSS (Intel Simplified Software License, downloaded from Intel, not bundled).
 - **NVIDIA**: RTX Video Super Resolution and RTX Video HDR through the driver (the Direct3D 11
   video processor extension that VLC, mpv and Chrome also use); NVIDIA VSR with Maxine.
-- [**SoundCraft**](https://github.com/storytold/soundcraft) (MIT or Apache-2.0): the clip-saved
-  sounds were made with its synth and plate reverb (sessions and script in
+- [**Kenney**](https://kenney.nl/assets/interface-sounds): the clip-saved sounds come from his
+  Interface Sounds pack (CC0; the files and their license are in
   `crates/chiaki-plus/assets/sonidos`).
 - [**YAMNet**](https://github.com/tensorflow/models/tree/master/research/audioset/yamnet) by
   Google (Apache-2.0), in the ONNX conversion of [audiojs/yamnet](https://huggingface.co/audiojs/yamnet):
