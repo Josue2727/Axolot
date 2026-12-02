@@ -47,7 +47,9 @@ jobs:
           git clone --depth 1 --branch v1.5.2 https://github.com/xiph/opus.git
           $head = git -C opus rev-parse HEAD
           if ($head -ne "ddbe48383984d56acd9e1ab6a090c54ca6b735a6") { throw "opus v1.5.2 is $head" }
-          cmake -S opus -B opus-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
+          # The C runtime inside the DLL (/MT), like the Rust code: no VC++ Redistributable needed.
+          cmake -S opus -B opus-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON `
+            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
           cmake --build opus-build --config Release
           New-Item -ItemType Directory -Force -Path opus-bin | Out-Null
           Copy-Item opus-build/Release/opus.dll opus-bin
