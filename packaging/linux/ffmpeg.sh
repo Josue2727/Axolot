@@ -18,6 +18,9 @@ FFMPEG_VER=7.1.5
 FFMPEG_SHA256=de668509caf9e35e3cd162473441fdb29538c6d96ed080292b3cf9e6fc5d558f
 NVHDR_VER=12.1.14.0
 NVHDR_SHA256=62b30ab37e4e9be0d0c5b37b8fee4b094e38e570984d56e1135a6b6c2c164c9f
+# Khronos Vulkan headers (Apache-2.0 or MIT), only for building where the system ones are old.
+VKHDR_VER=1.4.341.0
+VKHDR_SHA256=d73bc5036b6556b741f6985ff600ca720308c5f2850e4a43ceb498bd3de069e7
 
 trabajo=${1:?carpeta de trabajo}
 prefijo=${2:?prefijo, por ejemplo /usr}
@@ -39,18 +42,20 @@ tar -xf "ffmpeg-$FFMPEG_VER.tar.xz"
 tar -xf "nv-codec-headers-$NVHDR_VER.tar.gz"
 # Las cabeceras de NVIDIA solo hacen falta para compilar: van a una carpeta de trabajo.
 make -C "nv-codec-headers-$NVHDR_VER" PREFIX="$trabajo/nvhdr" install >/dev/null
+# Vulkan Video needs Vulkan headers 1.3.277 or newer (Ubuntu 24.04 has 1.3.275, Ubuntu 22.04
+# 1.3.204): where the system ones are older, the build uses the Khronos ones. Nothing is linked
+# against them: FFmpeg opens libvulkan itself at run time.
+vulkan_cflags=
+if ! pkg-config --atleast-version=1.3.277 vulkan 2>/dev/null; then
+  bajar "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-$VKHDR_VER.tar.gz" \
+    "vulkan-headers-$VKHDR_VER.tar.gz" "$VKHDR_SHA256"
+  rm -rf "Vulkan-Headers-vulkan-sdk-$VKHDR_VER"
+  tar -xf "vulkan-headers-$VKHDR_VER.tar.gz"
+  vulkan_cflags="-I$trabajo/Vulkan-Headers-vulkan-sdk-$VKHDR_VER/include"
+  echo "ffmpeg.sh: system Vulkan headers older than 1.3.277: using Vulkan-Headers $VKHDR_VER" >&2
+fi
 
 cd "ffmpeg-$FFMPEG_VER"
-# Vulkan Video pide cabeceras de Vulkan 1.3.277 o más nuevas; Ubuntu 24.04 trae 1.3.275. Donde
-# no alcanzan, el FFmpeg sale sin Vulkan (quedan VA-API, NVDEC y software).
-if pkg-config --atleast-version=1.3.277 vulkan 2>/dev/null; then
-  vulkan="--enable-vulkan"
-  hw_vulkan=",h264_vulkan,hevc_vulkan"
-else
-  echo "ffmpeg.sh: Vulkan headers older than 1.3.277: building without Vulkan Video" >&2
-  vulkan="--disable-vulkan"
-  hw_vulkan=""
-fi
 PKG_CONFIG_PATH="$trabajo/nvhdr/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
 ./configure \
   --prefix="$prefijo" --libdir="$prefijo/lib/axolot" --shlibdir="$prefijo/lib/axolot" \
@@ -58,8 +63,9 @@ PKG_CONFIG_PATH="$trabajo/nvhdr/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PAT
   --disable-everything --disable-autodetect \
   --disable-avformat --disable-avdevice --disable-avfilter --disable-swresample --disable-postproc \
   --enable-decoder=h264,hevc,mjpeg --enable-parser=h264,hevc,mjpeg \
-  --enable-vaapi --enable-libdrm "$vulkan" --enable-ffnvcodec --enable-nvdec \
-  --enable-hwaccel="h264_vaapi,hevc_vaapi,mjpeg_vaapi,h264_nvdec,hevc_nvdec$hw_vulkan"
+  --extra-cflags="$vulkan_cflags" \
+  --enable-vaapi --enable-libdrm --enable-vulkan --enable-ffnvcodec --enable-nvdec \
+  --enable-hwaccel="h264_vaapi,hevc_vaapi,mjpeg_vaapi,h264_nvdec,hevc_nvdec,h264_vulkan,hevc_vulkan"
 make -j"$(nproc)"
 make DESTDIR="$destdir" install
 # Su licencia (LGPL 2.1 o posterior: se compila sin --enable-gpl) va con las bibliotecas.
