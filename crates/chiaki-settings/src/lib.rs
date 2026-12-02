@@ -28,6 +28,8 @@ pub mod lista_ini;
 // Extra (Axolot): qué consola hay detrás de cada capturadora.
 pub mod captura;
 pub mod psn;
+// Extra (Axolot): picture presets and the user's own presets (.toml files).
+pub mod presets;
 // Extra (Axolot): los secretos de los ajustes cifrados en el disco.
 pub mod secretos;
 pub mod settings;

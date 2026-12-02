@@ -187,7 +187,7 @@ pub(crate) fn categorias(i: usize, todas: &[&'static str]) -> Vec<&'static str> 
 /// Lo que solo tiene la pestaña `i`, antes de sus secciones de siempre (todo de lo básico).
 pub(crate) fn propias(i: usize, shell: &mut AppShell, cx: &mut Context<AppShell>) -> Vec<Section> {
     match PESTANAS.get(i).copied() {
-        Some("stream") => vec![modos(shell, cx)],
+        Some("stream") => vec![modos(shell, cx), super::mis_presets::seccion(shell, cx)],
         Some("capturadora") => vec![capturadoras(shell, cx)],
         Some("cuentas") => cuentas(shell, cx),
         Some("apariencia") => super::personalizar::sections(shell, cx),
@@ -200,24 +200,86 @@ pub(crate) fn propias(i: usize, shell: &mut AppShell, cx: &mut Context<AppShell>
 // Stream: los modos
 // ---------------------------------------------------------------------------
 
-/// Los tres modos de Stream. Cada uno pone lo de «en casa» y lo de «fuera de casa» (por
-/// internet, un paso más liviano: la subida de la red de casa suele ser el límite); a mano,
-/// todo sigue en las opciones avanzadas.
+/// The Stream modes. Each one sets "at home" and "away from home" (over the internet, one step
+/// lighter: the home network's upload is usually the limit); by hand, everything is still in the
+/// advanced options. Competitive and Laptop on battery also turn off what adds lag or uses the
+/// GPU, and Cinema turns on whatever super resolution the GPU has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Modo {
     Calidad,
     Equilibrado,
     MenosRetraso,
+    Competitivo,
+    Cine,
+    WifiDebil,
+    AhorroDatos,
+    Bateria,
+}
+
+/// One side (at home or away): the PS5 and the PS4, with the same fps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Lado {
+    res5: ResolutionPreset,
+    /// PS5 codec: HEVC (otherwise H.264).
+    hevc: bool,
+    /// PS5 bitrate in kbps (0 = automatic).
+    tasa5: u64,
+    res4: ResolutionPreset,
+    tasa4: u64,
+    fps: FpsPreset,
+}
+
+const fn lado(
+    res5: ResolutionPreset,
+    hevc: bool,
+    tasa5: u64,
+    res4: ResolutionPreset,
+    tasa4: u64,
+    fps: FpsPreset,
+) -> Lado {
+    Lado {
+        res5,
+        hevc,
+        tasa5,
+        res4,
+        tasa4,
+        fps,
+    }
+}
+
+/// What a mode does besides the video.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Extras {
+    /// Nothing: the rest stays as it is.
+    Igual,
+    /// No vertical sync, super resolution or smoothness (Competitive and Laptop on battery).
+    SinProcesar,
+    /// The super resolution the GPU has (RTX Video, AMD or Intel).
+    Escalado,
 }
 
 impl Modo {
-    pub const TODOS: [Modo; 3] = [Modo::Calidad, Modo::Equilibrado, Modo::MenosRetraso];
+    pub const TODOS: [Modo; 8] = [
+        Modo::Calidad,
+        Modo::Equilibrado,
+        Modo::MenosRetraso,
+        Modo::Competitivo,
+        Modo::Cine,
+        Modo::WifiDebil,
+        Modo::AhorroDatos,
+        Modo::Bateria,
+    ];
 
     pub(crate) fn nombre(self) -> &'static str {
         match self {
             Modo::Calidad => t!("ajustes.modo_calidad"),
             Modo::Equilibrado => t!("ajustes.modo_equilibrado"),
             Modo::MenosRetraso => t!("ajustes.modo_menos_retraso"),
+            Modo::Competitivo => t!("ajustes.modo_competitivo"),
+            Modo::Cine => t!("ajustes.modo_cine"),
+            Modo::WifiDebil => t!("ajustes.modo_wifi_debil"),
+            Modo::AhorroDatos => t!("ajustes.modo_ahorro_datos"),
+            Modo::Bateria => t!("ajustes.modo_bateria"),
         }
     }
 
@@ -226,49 +288,83 @@ impl Modo {
             Modo::Calidad => t!("ajustes.modo_calidad_desc"),
             Modo::Equilibrado => t!("ajustes.modo_equilibrado_desc"),
             Modo::MenosRetraso => t!("ajustes.modo_menos_retraso_desc"),
+            Modo::Competitivo => t!("ajustes.modo_competitivo_desc"),
+            Modo::Cine => t!("ajustes.modo_cine_desc"),
+            Modo::WifiDebil => t!("ajustes.modo_wifi_debil_desc"),
+            Modo::AhorroDatos => t!("ajustes.modo_ahorro_datos_desc"),
+            Modo::Bateria => t!("ajustes.modo_bateria_desc"),
         }
     }
 
-    /// Fuera de casa, como [`Modo::valores`]: la tasa automática y una resolución menos que en
-    /// casa (Menos retraso, 540p en HEVC, que con poca tasa se ve mejor que H.264).
-    fn valores_fuera(self) -> (ResolutionPreset, bool, u64, ResolutionPreset, u64) {
-        match self {
-            Modo::Calidad => (ResolutionPreset::P1080, true, 0, ResolutionPreset::P720, 0),
-            Modo::Equilibrado => (ResolutionPreset::P720, true, 0, ResolutionPreset::P720, 0),
-            Modo::MenosRetraso => (ResolutionPreset::P540, true, 0, ResolutionPreset::P540, 0),
-        }
-    }
-
-    /// (resolución PS5, códec PS5 es HEVC, tasa PS5 en kbps (0 = automática), resolución PS4,
-    /// tasa PS4). Siempre 60 fps.
-    fn valores(self) -> (ResolutionPreset, bool, u64, ResolutionPreset, u64) {
+    /// (at home, away). Away: the automatic bitrate and one resolution below home (540p in
+    /// HEVC, which looks better than H.264 at a low bitrate), except the modes that already fix
+    /// the bitrate for a bad network. Competitive uses H.264 on both sides: it decodes faster.
+    fn valores(self) -> (Lado, Lado) {
+        use FpsPreset::{Fps30, Fps60};
+        use ResolutionPreset::{P1080, P540, P720};
         match self {
             Modo::Calidad => (
-                ResolutionPreset::P1080,
-                true,
-                30_000,
-                ResolutionPreset::P720,
-                15_000,
+                lado(P1080, true, 30_000, P720, 15_000, Fps60),
+                lado(P1080, true, 0, P720, 0, Fps60),
             ),
-            Modo::Equilibrado => (ResolutionPreset::P1080, true, 0, ResolutionPreset::P720, 0),
-            Modo::MenosRetraso => (ResolutionPreset::P720, false, 0, ResolutionPreset::P540, 0),
+            Modo::Equilibrado => (
+                lado(P1080, true, 0, P720, 0, Fps60),
+                lado(P720, true, 0, P720, 0, Fps60),
+            ),
+            Modo::MenosRetraso => (
+                lado(P720, false, 0, P540, 0, Fps60),
+                lado(P540, true, 0, P540, 0, Fps60),
+            ),
+            Modo::Competitivo => (
+                lado(P720, false, 0, P540, 0, Fps60),
+                lado(P540, false, 0, P540, 0, Fps60),
+            ),
+            Modo::Cine => (
+                lado(P1080, true, 50_000, P720, 15_000, Fps60),
+                lado(P1080, true, 0, P720, 0, Fps60),
+            ),
+            Modo::WifiDebil => (
+                lado(P720, true, 6_000, P540, 4_000, Fps60),
+                lado(P540, true, 3_000, P540, 3_000, Fps60),
+            ),
+            Modo::AhorroDatos => (
+                lado(P540, true, 2_000, P540, 2_000, Fps30),
+                lado(P540, true, 2_000, P540, 2_000, Fps30),
+            ),
+            Modo::Bateria => (
+                lado(P720, true, 0, P540, 0, Fps30),
+                lado(P540, true, 0, P540, 0, Fps30),
+            ),
         }
     }
 
-    /// Lo que se ve en la tarjeta («1080p · 60 fps · HEVC»).
+    fn extras(self) -> Extras {
+        match self {
+            Modo::Competitivo | Modo::Bateria => Extras::SinProcesar,
+            Modo::Cine => Extras::Escalado,
+            _ => Extras::Igual,
+        }
+    }
+
+    /// What the card shows ("1080p · 60 fps · HEVC", and the bitrate if the mode fixes it).
     pub(crate) fn linea(self) -> String {
-        let (res, hevc, _, _, _) = self.valores();
-        let res = match res {
+        let (casa, _) = self.valores();
+        let res = match casa.res5 {
             ResolutionPreset::P1080 => "1080p",
             ResolutionPreset::P720 => "720p",
             ResolutionPreset::P540 => "540p",
-            _ => "360p",
+            ResolutionPreset::P360 => "360p",
         };
-        format!("{res} · 60 fps · {}", if hevc { "HEVC" } else { "H.264" })
+        let fps = casa.fps as u32;
+        let codec = if casa.hevc { "HEVC" } else { "H.264" };
+        match casa.tasa5 {
+            0 => format!("{res} · {fps} fps · {codec}"),
+            kbps => format!("{res} · {fps} fps · {codec} · {} Mbps", kbps / 1000),
+        }
     }
 }
 
-/// El códec de un modo: con HDR puesto, Calidad y Equilibrado lo conservan.
+/// A mode's codec: with HDR on, the HEVC modes keep it.
 fn codec_de(hevc: bool, antes: Codec) -> Codec {
     match (hevc, antes == Codec::H265Hdr) {
         (true, true) => Codec::H265Hdr,
@@ -284,47 +380,72 @@ fn codec_coincide(hevc: bool, codec: Codec) -> bool {
     }
 }
 
-/// Pone el modo en lo de «en casa» y lo de «fuera de casa» de la PS5 y la PS4.
+/// Writes the mode for home and away, PS5 and PS4, and its extras.
 pub fn aplicar_modo(s: &mut Settings, m: Modo) {
-    let (res5, hevc, tasa5, res4, tasa4) = m.valores();
-    s.set_resolution_local_ps5(res5);
-    s.set_fps_local_ps5(FpsPreset::Fps60);
-    s.set_bitrate_local_ps5(tasa5);
-    s.set_codec_local_ps5(codec_de(hevc, s.codec_local_ps5()));
-    s.set_resolution_local_ps4(res4);
-    s.set_fps_local_ps4(FpsPreset::Fps60);
-    s.set_bitrate_local_ps4(tasa4);
+    let (casa, fuera) = m.valores();
+    s.set_resolution_local_ps5(casa.res5);
+    s.set_fps_local_ps5(casa.fps);
+    s.set_bitrate_local_ps5(casa.tasa5);
+    s.set_codec_local_ps5(codec_de(casa.hevc, s.codec_local_ps5()));
+    s.set_resolution_local_ps4(casa.res4);
+    s.set_fps_local_ps4(casa.fps);
+    s.set_bitrate_local_ps4(casa.tasa4);
 
-    let (res5, hevc, tasa5, res4, tasa4) = m.valores_fuera();
-    s.set_resolution_remote_ps5(res5);
-    s.set_fps_remote_ps5(FpsPreset::Fps60);
-    s.set_bitrate_remote_ps5(tasa5);
-    s.set_codec_remote_ps5(codec_de(hevc, s.codec_remote_ps5()));
-    s.set_resolution_remote_ps4(res4);
-    s.set_fps_remote_ps4(FpsPreset::Fps60);
-    s.set_bitrate_remote_ps4(tasa4);
+    s.set_resolution_remote_ps5(fuera.res5);
+    s.set_fps_remote_ps5(fuera.fps);
+    s.set_bitrate_remote_ps5(fuera.tasa5);
+    s.set_codec_remote_ps5(codec_de(fuera.hevc, s.codec_remote_ps5()));
+    s.set_resolution_remote_ps4(fuera.res4);
+    s.set_fps_remote_ps4(fuera.fps);
+    s.set_bitrate_remote_ps4(fuera.tasa4);
+
+    match m.extras() {
+        Extras::Igual => {}
+        Extras::SinProcesar => {
+            s.set_vsync_enabled(false);
+            s.set_nv_rtx_vsr_enabled(false);
+            s.set_amd_vsr_enabled(false);
+            s.set_intel_vsr_enabled(false);
+            s.set_amd_frc_enabled(false);
+        }
+        Extras::Escalado => {
+            let gpu = chiaki_nvidia::resumen::resumen();
+            s.set_nv_rtx_vsr_enabled(gpu.rtx_vsr());
+            s.set_intel_vsr_enabled(gpu.intel_vsr());
+            s.set_amd_vsr_enabled(gpu.es_amd());
+        }
+    }
 }
 
-/// El modo que coincide con lo que hay ahora, en casa y fuera (`None` = algo cambiado a mano).
+/// The mode that matches the settings now, at home, away and in its extras (`None` = something
+/// changed by hand). Cinema's super resolution depends on the GPU, so it doesn't count.
 pub fn modo_actual(s: &Settings) -> Option<Modo> {
+    let coincide = |casa: Lado, fuera: Lado| {
+        s.resolution_local_ps5() == casa.res5
+            && s.fps_local_ps5() == casa.fps
+            && s.bitrate_local_ps5() == casa.tasa5
+            && codec_coincide(casa.hevc, s.codec_local_ps5())
+            && s.resolution_local_ps4() == casa.res4
+            && s.fps_local_ps4() == casa.fps
+            && s.bitrate_local_ps4() == casa.tasa4
+            && s.resolution_remote_ps5() == fuera.res5
+            && s.fps_remote_ps5() == fuera.fps
+            && s.bitrate_remote_ps5() == fuera.tasa5
+            && codec_coincide(fuera.hevc, s.codec_remote_ps5())
+            && s.resolution_remote_ps4() == fuera.res4
+            && s.fps_remote_ps4() == fuera.fps
+            && s.bitrate_remote_ps4() == fuera.tasa4
+    };
+    let sin_procesar = || {
+        !s.vsync_enabled()
+            && !s.nv_rtx_vsr_enabled()
+            && !s.amd_vsr_enabled()
+            && !s.intel_vsr_enabled()
+            && !s.amd_frc_enabled()
+    };
     Modo::TODOS.into_iter().find(|m| {
-        let (res5, hevc, tasa5, res4, tasa4) = m.valores();
-        let en_casa = s.resolution_local_ps5() == res5
-            && s.fps_local_ps5() == FpsPreset::Fps60
-            && s.bitrate_local_ps5() == tasa5
-            && codec_coincide(hevc, s.codec_local_ps5())
-            && s.resolution_local_ps4() == res4
-            && s.fps_local_ps4() == FpsPreset::Fps60
-            && s.bitrate_local_ps4() == tasa4;
-        let (res5, hevc, tasa5, res4, tasa4) = m.valores_fuera();
-        en_casa
-            && s.resolution_remote_ps5() == res5
-            && s.fps_remote_ps5() == FpsPreset::Fps60
-            && s.bitrate_remote_ps5() == tasa5
-            && codec_coincide(hevc, s.codec_remote_ps5())
-            && s.resolution_remote_ps4() == res4
-            && s.fps_remote_ps4() == FpsPreset::Fps60
-            && s.bitrate_remote_ps4() == tasa4
+        let (casa, fuera) = m.valores();
+        coincide(casa, fuera) && (m.extras() != Extras::SinProcesar || sin_procesar())
     })
 }
 
@@ -1185,6 +1306,8 @@ mod tests {
             aplicar_modo(&mut s, m);
             assert_eq!(modo_actual(&s), Some(m));
         }
+        // After Laptop on battery (already at 30 fps), a 60 fps mode for the change by hand.
+        aplicar_modo(&mut s, Modo::Equilibrado);
         s.set_fps_local_ps5(FpsPreset::Fps30);
         assert_eq!(modo_actual(&s), None);
         // Fuera de casa también: un paso más liviano, y cambiarlo a mano ya no es el modo.
@@ -1195,6 +1318,20 @@ mod tests {
         assert_eq!(s.resolution_remote_ps5(), ResolutionPreset::P540);
         s.set_resolution_remote_ps4(ResolutionPreset::P1080);
         assert_eq!(modo_actual(&s), None);
+        // Competitive turns off what adds lag; with vertical sync back on, it isn't anymore.
+        s.set_vsync_enabled(true);
+        aplicar_modo(&mut s, Modo::Competitivo);
+        assert!(!s.vsync_enabled() && !s.amd_frc_enabled());
+        assert_eq!(s.codec_remote_ps5(), Codec::H264);
+        assert_eq!(modo_actual(&s), Some(Modo::Competitivo));
+        s.set_vsync_enabled(true);
+        assert_eq!(modo_actual(&s), None);
+        // Data saver: 30 fps and 2 Mbps on both sides.
+        aplicar_modo(&mut s, Modo::AhorroDatos);
+        assert_eq!(s.fps_remote_ps4(), FpsPreset::Fps30);
+        assert_eq!(s.bitrate_remote_ps5(), 2_000);
+        assert_eq!(Modo::AhorroDatos.linea(), "540p · 30 fps · HEVC · 2 Mbps");
+        assert_eq!(Modo::Equilibrado.linea(), "1080p · 60 fps · HEVC");
         let _ = std::fs::remove_dir_all(&base);
     }
 }

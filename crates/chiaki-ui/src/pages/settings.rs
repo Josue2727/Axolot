@@ -42,6 +42,8 @@ mod vr;
 pub(crate) mod xbox;
 // Extra: opciones nuevas (Inicio, imagen, visor, mandos y clips).
 mod opciones;
+// Extra: picture presets and Settings › Stream › "Your presets".
+mod mis_presets;
 // Extra (rediseño): las pestañas, lo básico de cada una, los modos de Stream y Cuentas.
 pub(crate) mod pestanas;
 // Extra (rediseño): Apariencia › Personalizar (vista previa, temas, fondo, orden de Inicio).
@@ -131,6 +133,12 @@ pub struct SettingsUiState {
     /// Extra: Cuentas › PlayStation › «Detalles avanzados» y el ID de cuenta a la vista.
     pub detalles_psn: bool,
     pub mostrar_id_psn: bool,
+    /// Extra: Settings › Stream › "Your presets": the name being typed and its field, the saved
+    /// presets (read from disk when empty, not on every frame) and the one asking "Delete?".
+    pub preset_nombre: String,
+    pub preset_focus: FocusHandle,
+    pub presets: Option<Vec<(std::path::PathBuf, chiaki_settings::presets::Propio)>>,
+    pub preset_borrar: Option<std::path::PathBuf>,
 }
 
 impl Global for SettingsUiState {}
@@ -160,6 +168,10 @@ impl SettingsUiState {
             plus_juego_focus: crate::components::foco(cx),
             plus_control_puerto_focus: crate::components::foco(cx),
             plus_clip_plantilla_focus: crate::components::foco(cx),
+            preset_nombre: String::new(),
+            preset_focus: crate::components::foco(cx),
+            presets: None,
+            preset_borrar: None,
             audio_out_devices: Vec::new(),
             audio_in_devices: Vec::new(),
             virtualcam_available: None,
@@ -1534,6 +1546,8 @@ mod tests {
                 s.transition = None;
             })
         });
+        // Tall enough for the whole Stream tab (eight mode cards and "Your presets" come first).
+        vcx.simulate_resize(gpui::size(px(1280.0), px(3000.0)));
         vcx.run_until_parked();
 
         let fps = || {
@@ -1569,7 +1583,7 @@ mod tests {
         "controls-rumble-intensity", "general-audio-video", "general-disconnect-action",
         "general-suspend-action", "plus-ajolote", "plus-al-abrir", "plus-captura-formato",
         "plus-captura-hdr",
-        "plus-clip-sonido-tipo", "plus-fondo", "plus-partida-calidad", "plus-reacciones-que",
+        "plus-clip-sonido-tipo", "plus-fondo", "plus-imagen-preset", "plus-partida-calidad", "plus-reacciones-que",
         "plus-reacciones-sensibilidad",
         "plus-subtitulos-idioma", "plus-tema", "plus-upscaler", "plus-vertical-audio",
         "plus-vertical-encuadre", "plus-whisper-dispositivo", "stream-codec-local",

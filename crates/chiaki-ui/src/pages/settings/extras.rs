@@ -66,6 +66,7 @@ pub(crate) fn sections(
     });
     let whisper = whisper.is_some();
     let idioma_app = s.plus_idioma();
+    let imagen_actual = chiaki_settings::presets::imagen_actual(&s);
     drop(s);
 
     let mut apariencia = Section::new(t!("settings.extras.section_appearance"));
@@ -502,6 +503,7 @@ pub(crate) fn sections(
     ));
 
     let mut imagen = Section::new(t!("settings.extras.section_image"));
+    imagen.push(super::mis_presets::fila_imagen(imagen_actual));
     imagen.push(select_row(
         "plus-upscaler",
         t!("settings.extras.sharpening"),

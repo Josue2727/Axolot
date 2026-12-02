@@ -959,7 +959,7 @@ mod tests {
         // Hasta 60 dispositivos, 100 clips como mucho (se muestran 12) y 3 modos.
         const { assert!(FOCO_TARJETA + 60 <= FOCO_AGREGAR) };
         const { assert!(FOCO_CLIP + CLIPS <= FOCO_MODO) };
-        const { assert!(FOCO_MODO + 3 <= FOCO_TODOS_AJUSTES) };
+        const { assert!(FOCO_MODO + Modo::TODOS.len() <= FOCO_TODOS_AJUSTES) };
         assert_ne!(FOCO_TODOS_AJUSTES, FOCO_SALIR);
         assert_eq!(PESTANAS.len(), 3);
     }
