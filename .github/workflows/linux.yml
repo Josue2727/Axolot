@@ -47,7 +47,12 @@ jobs:
         run: |
           if command -v pacman >/dev/null; then pacman -Sy --noconfirm --needed git
           elif command -v dnf >/dev/null; then dnf install -y -q git
-          elif command -v zypper >/dev/null; then zypper --non-interactive install git tar gzip
+          elif command -v zypper >/dev/null; then
+            # The Tumbleweed image can be a snapshot ahead of (or behind) the repos, and then the
+            # -devel packages ask for other versions of the libraries it ships (systemd-devel vs
+            # libsystemd0, 02/12/2026): bring the container in line with the repos first.
+            zypper --non-interactive dup --allow-downgrade --no-recommends
+            zypper --non-interactive install git tar gzip
           else apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
           fi
 
