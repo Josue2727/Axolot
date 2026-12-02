@@ -30,11 +30,12 @@ uno() {
 }
 
 # What the package must bring: the libraries the executable and the bundled FFmpeg link against,
-# and the ones Axolot opens with dlopen.
+# and the ones Axolot opens with dlopen. The bundled FFmpeg libraries find each other because
+# Axolot opens libavutil first, so ldd looks for them in their own folder too.
 revisar() {
   for f in /usr/bin/axolot /usr/lib/axolot/*.so.*; do
-    if ldd "$f" | grep -q "not found"; then
-      ldd "$f" | grep "not found" >&2
+    if LD_LIBRARY_PATH=/usr/lib/axolot ldd "$f" | grep -q "not found"; then
+      LD_LIBRARY_PATH=/usr/lib/axolot ldd "$f" | grep "not found" >&2
       falla "$f: libraries missing after installing the package"
     fi
   done
