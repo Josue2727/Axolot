@@ -119,8 +119,13 @@ const MARGEN: usize = 12;
 /// Width of the outer band that takes the color of the figure inside it.
 const BANDA: u8 = 5;
 
-/// White areas inside the figure bigger than this (in pixels) are paper, not a highlight.
-const HUECO: usize = 1500;
+/// White areas inside the figure bigger than this (in pixels) are paper seen through it, not a
+/// highlight (the eye highlights of the icon are about 125 px; the gap under its chin, 1000).
+const HUECO: usize = 400;
+
+/// White specks smaller than this (in pixels) are noise between two colors: they take the color
+/// around them.
+const MOTA: usize = 20;
 
 /// Icon sizes up to this one show only the head with the cap (bigger, so it can be read).
 const ICONO_CHICO: u32 = 32;
@@ -285,7 +290,7 @@ fn quitar_fondo(e: &Estilo, p: &mut Plano) {
     }
     if e.blanco_dentro {
         // Big white areas inside are paper seen through the figure (between chin and hands):
-        // transparent too. Small ones (eye highlights) stay white.
+        // transparent too. Highlights stay white, and specks take the color around them.
         let mut visto = vec![false; p.t.len()];
         for i in 0..p.t.len() {
             if visto[i] || !es_fondo(p.t[i]) {
@@ -307,6 +312,12 @@ fn quitar_fondo(e: &Estilo, p: &mut Plano) {
             if region.len() > HUECO {
                 for j in region {
                     p.t[j] = None;
+                }
+            } else if region.len() < MOTA {
+                let borde: Vec<usize> = region.iter().flat_map(|&j| p.alrededor(j, 1)).collect();
+                let color = mayoria(&p.t, borde.into_iter().filter(|&j| !es_fondo(p.t[j])));
+                for j in region {
+                    p.t[j] = color.map(|(c, _)| c);
                 }
             }
         }
