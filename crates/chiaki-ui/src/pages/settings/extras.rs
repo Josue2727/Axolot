@@ -619,7 +619,13 @@ pub(crate) fn sections(
     // Extra: opciones nuevas, cada una con su interruptor.
     super::opciones::imagen(shell, &mut imagen);
     super::opciones::mando(shell, &mut mando);
-    super::opciones::clips(shell, &mut grabacion);
+    super::opciones::clips(
+        shell,
+        &mut grabacion,
+        cx.global_mut::<super::SettingsUiState>()
+            .plus_clip_plantilla_focus
+            .clone(),
+    );
     let inicio = super::opciones::inicio(shell);
     let control = super::opciones::control(
         shell,

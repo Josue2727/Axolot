@@ -400,6 +400,11 @@ clips_folder_reset_desc = "کلیپ‌ها همان جایی می‌مانند �
 clips_folder_reset_button = "استفاده از پوشهٔ OBS"
 clip_name = "نام با بازی و تاریخ"
 clip_name_desc = "مثلاً «Astro Bot 2026-11-27 18-30-05.mp4». وقتی Discord presence روشن است، نام بازی از کنسول می‌آید؛ در غیر این صورت نام کنسول («PS5»، «Xbox»…)"
+clip_format = "قالب نام"
+clip_format_desc = "نام کلیپ‌ها مثل «{example}» می‌شود. یک قالب آماده انتخاب کنید یا قالب خودتان را پایین بنویسید"
+clip_format_custom = "قالب خودتان"
+clip_template = "قالب خودتان را بنویسید"
+clip_template_desc = "متغیرها: {vars}. بقیه همان‌طور که می‌نویسید می‌ماند"
 clips_retention = "حذف کلیپ‌های قدیمی"
 clips_retention_desc = "کلیپ‌هایی که Axolot ذخیره کرده و قدیمی‌تر از این هستند به سطل بازیافت می‌روند (می‌توانید برشان گردانید). به نسخه‌های TikTok/YouTube دست زده نمی‌شود"
 

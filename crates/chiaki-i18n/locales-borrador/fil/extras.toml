@@ -400,6 +400,11 @@ clips_folder_reset_desc = "Nananatili ang mga clip kung saan sine-save ng OBS an
 clips_folder_reset_button = "Gamitin ang sa OBS"
 clip_name = "Pangalan na may laro at petsa"
 clip_name_desc = "Halimbawa «Astro Bot 2026-11-27 18-30-05.mp4». Galing sa console ang laro kapag naka-on ang Discord presence; kung hindi, ang pangalan ng console («PS5», «Xbox»…)"
+clip_format = "Format ng pangalan"
+clip_format_desc = "Pinapangalanan ang mga clip na tulad ng «{example}». Pumili ng handang format o isulat ang sarili mo sa ibaba"
+clip_format_custom = "Sariling format"
+clip_template = "Isulat ang sariling format"
+clip_template_desc = "Mga variable: {vars}. Mananatili ang iba gaya ng pagkakasulat mo"
 clips_retention = "Burahin ang mga lumang clip"
 clips_retention_desc = "Napupunta sa Recycle Bin ang mga clip na sine-save ng Axolot na mas luma rito (puwede mong ibalik ang mga ito). Hindi ginagalaw ang mga bersyon para sa TikTok/YouTube"
 

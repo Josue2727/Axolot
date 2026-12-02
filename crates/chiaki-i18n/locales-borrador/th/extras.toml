@@ -402,6 +402,11 @@ clips_folder_reset_desc = "คลิปจะอยู่ที่ที่ OBS 
 clips_folder_reset_button = "ใช้ของ OBS"
 clip_name = "ตั้งชื่อด้วยเกมและวันที่"
 clip_name_desc = "เช่น «Astro Bot 2026-11-27 18-30-05.mp4» ชื่อเกมมาจากคอนโซลเมื่อเปิดสถานะ Discord ไม่อย่างนั้นใช้ชื่อคอนโซล («PS5», «Xbox»…)"
+clip_format = "รูปแบบชื่อ"
+clip_format_desc = "คลิปจะมีชื่อแบบ «{example}» เลือกรูปแบบสำเร็จรูปหรือเขียนรูปแบบของคุณเองด้านล่าง"
+clip_format_custom = "รูปแบบของคุณเอง"
+clip_template = "เขียนรูปแบบเอง"
+clip_template_desc = "ตัวแปร: {vars} ส่วนอื่นจะคงไว้ตามที่คุณเขียน"
 clips_retention = "ลบคลิปเก่า"
 clips_retention_desc = "คลิปที่ Axolot บันทึกและเก่ากว่านี้จะไปที่ถังรีไซเคิล (กู้คืนได้) เวอร์ชัน TikTok/YouTube ไม่ถูกแตะ"
 

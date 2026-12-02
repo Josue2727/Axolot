@@ -1007,7 +1007,13 @@ impl Estado {
             if let Some(s) = opciones.sonido {
                 s.sonar();
             }
-            let destino = crate::clips::destino(&p, &opciones, crate::clips::juego().as_deref());
+            let largo = segundos.min(self.segundos_bufer());
+            let destino = crate::clips::destino(
+                &p,
+                &opciones,
+                crate::clips::juego().as_deref(),
+                Some(largo),
+            );
             let nombre = destino
                 .as_deref()
                 .unwrap_or(&p)

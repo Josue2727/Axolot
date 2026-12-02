@@ -402,6 +402,11 @@ clips_folder_reset_desc = "ቅንጥቦች OBS በሚያስቀምጥበት ቦ�
 clips_folder_reset_button = "የOBSን ይጠቀሙ"
 clip_name = "ከጨዋታ እና ቀን ጋር ስም"
 clip_name_desc = "ለምሳሌ «Astro Bot 2026-11-27 18-30-05.mp4»። የDiscord presence ሲበራ ጨዋታው ከኮንሶሉ ይመጣል፤ አለበለዚያ የኮንሶሉ ስም («PS5»፣ «Xbox»…)"
+clip_format = "የስም ቅርጸት"
+clip_format_desc = "ቅንጥቦች እንደ «{example}» ይሰየማሉ። ዝግጁ ቅርጸት ይምረጡ ወይም ከታች የራስዎን ይጻፉ"
+clip_format_custom = "የራስዎ ቅርጸት"
+clip_template = "የራስዎን ቅርጸት ይጻፉ"
+clip_template_desc = "ተለዋዋጮች: {vars}። ሌላው ሁሉ እንደጻፉት ይቀራል"
 clips_retention = "የቆዩ ቅንጥቦችን ይሰርዙ"
 clips_retention_desc = "Axolot ያስቀመጣቸው ከዚህ በላይ የቆዩ ቅንጥቦች ወደ Recycle Bin ይሄዳሉ (መልሰው ማምጣት ይችላሉ)። የTikTok/YouTube ስሪቶች አይነኩም"
 
