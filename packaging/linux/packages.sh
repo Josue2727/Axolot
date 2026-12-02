@@ -27,12 +27,9 @@ URL=https://github.com/Josue2727/Axolot
 MANTENEDOR='Josue2727 <94129464+Josue2727@users.noreply.github.com>'
 
 # appimagetool 1.9.1 and the type2 runtime 20251108 (both MIT).
+# Their SHA-256 for each machine are in paquete_appimage.
 APPIMAGETOOL_URL=https://github.com/AppImage/appimagetool/releases/download/1.9.1
-APPIMAGETOOL_SHA256_x86_64=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
-APPIMAGETOOL_SHA256_aarch64=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
 RUNTIME_URL=https://github.com/AppImage/type2-runtime/releases/download/20251108
-RUNTIME_SHA256_x86_64=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
-RUNTIME_SHA256_aarch64=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
 
 falla() {
   echo "packages.sh: $*" >&2
@@ -185,6 +182,8 @@ paquete_arch() {
   d=$tmp/arch
   mkdir -p "$d"
   cp "$paquete" "$d/"
+  # The sed copies arbol()'s body: the dollar signs in its quotes are for sed, not this shell.
+  # shellcheck disable=SC2016
   cat >"$d/PKGBUILD" <<EOF
 pkgname=axolot-bin
 pkgver=$(echo "$version" | tr '-' '_')
@@ -225,8 +224,16 @@ paquete_appimage() {
     *) falla "appimagetool runs on x86_64 or aarch64" ;;
   esac
   [ "$(uname -m)" = "$arq" ] || falla "build the $arq AppImage on an $arq machine"
-  eval "sha_tool=\$APPIMAGETOOL_SHA256_$arq"
-  eval "sha_runtime=\$RUNTIME_SHA256_$arq"
+  case $arq in
+    x86_64)
+      sha_tool=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+      sha_runtime=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+      ;;
+    aarch64)
+      sha_tool=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+      sha_runtime=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
+      ;;
+  esac
   curl -fsSLo "$tmp/appimagetool" "$APPIMAGETOOL_URL/appimagetool-$arq.AppImage"
   curl -fsSLo "$tmp/runtime" "$RUNTIME_URL/runtime-$arq"
   echo "$sha_tool  $tmp/appimagetool" | sha256sum -c --quiet - || falla "appimagetool: bad SHA-256"
