@@ -99,10 +99,43 @@ que 'says it does not match' dice 'does not match its SHA-256'
 que 'nothing installed' no test -e "$tmp/otro/bin/axolot"
 que 'the bad download was deleted' sh -c "! ls '$trabajo'/descargas/axolot-*-linux-*.tar.gz >/dev/null 2>&1"
 
+printf '\n== the stable release has nothing for Linux: the newest test release that does\n'
+# Como en GitHub: «latest» es una estable solo de Windows; la lista de versiones trae primero
+# una de prueba sin Linux, después la que sí, y una de otro sitio que no se debe usar.
+rm -rf "$trabajo"
+mkdir -p "$tmp/sitio/latest" "$tmp/sitio/v9.9.0" "$tmp/sitio/v9.8.0"
+printf '%s  axolot-win64-portable-1.0.0.zip\n' "$(printf a | sha256sum | cut -d ' ' -f 1)" >"$tmp/sitio/latest/SHA256SUMS.txt"
+cp "$tmp/sitio/latest/SHA256SUMS.txt" "$tmp/sitio/v9.9.0/SHA256SUMS.txt"
+rm -f "$tmp/sitio"/axolot-*.tar.gz "$tmp/sitio/SHA256SUMS.txt"
+sh "$aqui/artefactos.sh" "$tmp/sitio/v9.8.0" --binario "$bin" --ffmpeg "$tmp/ffmpeg" >/dev/null
+cat >"$tmp/sitio/api.json" <<FIN
+[{"tag_name":"v9.9.0","prerelease":true,"assets":[{"name":"SHA256SUMS.txt","browser_download_url":"$url/v9.9.0/SHA256SUMS.txt"}]},
+ {"tag_name":"v9.8.5","prerelease":true,"assets":[{"name":"SHA256SUMS.txt",
+   "browser_download_url": "http://example.invalid/v9.8.5/SHA256SUMS.txt"}]},
+ {"tag_name":"v9.8.0","prerelease":true,"assets":[{"name":"SHA256SUMS.txt","browser_download_url":"$url/v9.8.0/SHA256SUMS.txt"}]}]
+FIN
+codigo=0
+curl -fsS "$url/v9.8.0/instalar.sh" |
+  HOME=$tmp/casa XDG_DATA_HOME='' XDG_CACHE_HOME='' SUDO_USER='' AXOLOT_PRUEBA_HTTP=1 \
+    AXOLOT_URL=$url/latest AXOLOT_PRUEBA_API=$url/api.json sh >"$tmp/salida.txt" 2>&1 || codigo=$?
+sed 's/^/        | /' "$tmp/salida.txt"
+que 'exit code 0' es 0
+que 'says it looked at the test releases' dice 'looking at the newer test releases'
+que 'used the newest one with Linux' dice "using $url/v9.8.0"
+que 'axolot installed, the same file' igual "$bin" "$b"
+# Sin la lista (como con --desde o AXOLOT_URL): no busca en otro lado.
+rm -rf "$trabajo"
+por_enlace --desde "$url/latest"
+que 'with --from it does not look elsewhere: exit code 1' es 1
+url_antes=$url
+url=$url/v9.8.0
+
 printf '\n== uninstall through the pipe\n'
 por_enlace --desinstalar
 que 'exit code 0' es 0
 que 'axolot removed' no test -e "$b"
+
+url=$url_antes
 
 echo
 if [ "$fallas" -gt 0 ]; then

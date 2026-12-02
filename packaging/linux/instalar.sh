@@ -46,7 +46,15 @@ ID_APP=io.github.Josue2727.Axolot
 # De dónde se baja cuando no hay nada local. Cada versión publica ahí instalar.sh,
 # SHA256SUMS.txt, axolot-<versión>-fuente.tar.gz y axolot-<versión>-linux-<arq>.tar.gz
 # (packaging/linux/artefactos.sh los arma). AXOLOT_URL o --desde lo cambian.
-URL_BASE=https://github.com/Josue2727/Axolot/releases/latest/download
+#
+# «latest» es la última versión estable: GitHub no cuenta ahí las de prueba (pre-release). Si
+# la estable no trae nada para Linux, se mira la lista de versiones (URL_API, sin cuenta ni
+# token) y se toma la más nueva que sí lo traiga, aunque sea de prueba. Solo se aceptan
+# archivos de las versiones de este repositorio (URL_DESCARGAS).
+REPO=Josue2727/Axolot
+URL_BASE=https://github.com/$REPO/releases/latest/download
+URL_API="https://api.github.com/repos/$REPO/releases?per_page=10"
+URL_DESCARGAS=https://github.com/$REPO/releases/download/
 
 # ¿Corre desde un archivo (con lo demás al lado) o por una tubería?
 yo='' aqui='' raiz=''
@@ -430,8 +438,24 @@ corre_aqui() { # ejecutable
   return 0
 }
 
+# ¿SHA256SUMS.txt lista algo para Linux (un compilado o el código)?
+trae_linux() {
+  grep -q -e '-linux-[A-Za-z0-9_]*\.tar\.gz' -e '-fuente\.tar\.gz' "$1" 2>/dev/null
+}
+
 desde_enlace() {
   base=${desde:-${AXOLOT_URL:-$URL_BASE}}
+  # Con la dirección de fábrica se puede buscar entre las versiones de prueba; con --desde o
+  # AXOLOT_URL manda esa carpeta y no se mira nada más.
+  api='' descargas=''
+  if [ -z "$desde" ] && [ -z "${AXOLOT_URL:-}" ]; then
+    api=$URL_API
+    descargas=$URL_DESCARGAS
+  elif [ -z "$desde" ] && [ "${AXOLOT_PRUEBA_HTTP:-}" = 1 ] && [ -n "${AXOLOT_PRUEBA_API:-}" ]; then
+    # Solo para las pruebas: una lista de versiones servida en la propia máquina.
+    api=$AXOLOT_PRUEBA_API
+    descargas=${api%/*}/
+  fi
   while [ "${base%/}" != "$base" ]; do base=${base%/}; done
   protos_curl="--proto =https --proto-redir =https --tlsv1.2"
   protos_wget="--https-only"
@@ -455,6 +479,7 @@ desde_enlace() {
   arq=$(uname -m)
   if [ -n "$simular" ]; then
     nota "would download $base/SHA256SUMS.txt"
+    [ -z "$api" ] || nota "if that release has nothing for Linux, would look for the newest one that does (test releases too) in $api"
     nota "would then download and check the build for linux-$arq if that release has one and it runs here, or else the source (axolot-<version>-fuente.tar.gz) to build it"
     nota "would unpack it in $trabajo and run its instalar.sh with: $(opciones_que_siguen | tr '\n' ' ')"
     exit 0
@@ -465,8 +490,39 @@ desde_enlace() {
   chmod 700 "$trabajo" 2>/dev/null || true
   sumas=$trabajo/descargas/SHA256SUMS.txt
   nota "looking for the latest Axolot in $base"
-  bajar "$base/SHA256SUMS.txt" "$sumas" ||
+  rm -f -- "$sumas"
+  if bajar "$base/SHA256SUMS.txt" "$sumas" 2>/dev/null && { [ -z "$api" ] || trae_linux "$sumas"; }; then
+    :
+  elif [ -n "$api" ]; then
+    # La última estable no trae nada para Linux (o no hay ninguna): la más nueva que sí, aunque
+    # sea de prueba. La lista viene de la más nueva a la más vieja.
+    nota "the latest stable release has nothing for Linux: looking at the newer test releases"
+    lista_versiones=$trabajo/descargas/versiones.json
+    bajar "$api" "$lista_versiones" ||
+      falla "could not get the list of releases from $api (no connection, or too many requests: try again later)"
+    encontrada=
+    for u in $(tr ',' '\n' <"$lista_versiones" |
+      sed -n 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"\([^"]*\/SHA256SUMS\.txt\)".*/\1/p'); do
+      case $u in
+        "$descargas"*) ;;
+        *) continue ;;
+      esac
+      case $u in
+        *[!A-Za-z0-9:/._+~-]*) continue ;;
+      esac
+      bajar "$u" "$sumas" 2>/dev/null || continue
+      if trae_linux "$sumas"; then
+        base=${u%/SHA256SUMS.txt}
+        encontrada=1
+        break
+      fi
+    done
+    rm -f -- "$lista_versiones"
+    [ -n "$encontrada" ] || falla "no published release of Axolot has a Linux build or the source yet"
+    nota "using $base"
+  else
     falla "could not download $base/SHA256SUMS.txt (no connection, or nothing is published there yet)"
+  fi
 
   # Baja $1 (un nombre de SHA256SUMS.txt), lo comprueba y lo desempaqueta en $trabajo/$2.
   # Deja en $carpeta la carpeta de arriba de lo desempaquetado.
