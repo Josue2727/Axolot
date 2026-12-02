@@ -31,7 +31,9 @@ Es un proyecto de hobby, hecho por diversión, para disfrutar un poco más nuest
 un producto ni una app oficial (ver [Aviso legal](#aviso-legal)). Nació sobre todo para un juego:
 **GTA VI** en PS5.
 
-https://github.com/user-attachments/assets/2f7072cb-4697-4e08-9e31-4da965dca9d9
+https://github.com/user-attachments/assets/713ec2b7-68c1-4092-9ab1-1b12c6b7a14d
+
+<p align="center"><sub>El video en otros idiomas: <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase.mp4">English</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-de.mp4">Deutsch</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-fr.mp4">Français</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-ja.mp4">日本語</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-pt-BR.mp4">Português (Brasil)</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-zh-CN.mp4">简体中文</a></sub></p>
 
 <p align="center">
   <a href="https://github.com/Josue2727/Axolot/releases/tag/1.0.0"><img alt="Descargar para Windows" src="https://img.shields.io/badge/Descargar-Windows-FF4F9A?style=for-the-badge"></a>
