@@ -12,7 +12,7 @@
 # (vulkaninfo, vainfo, v4l2-ctl) se anotan con el paquete que las trae; nada más.
 #
 # Lo que hay que mirar con los ojos (el visor de la capturadora, el mando, la PS5 por la red
-# local) está en docs/PRUEBAS-LINUX.md.
+# local) está en docs/LINUX-TESTING.md.
 set -u
 
 informe=${1:-axolot-informe-$(date +%Y%m%d-%H%M%S).txt}
