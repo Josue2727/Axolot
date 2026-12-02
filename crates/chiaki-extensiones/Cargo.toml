@@ -15,7 +15,7 @@ toml = "0.8"
 # MIT o Apache-2.0.
 flate2 = "1"
 crc32fast = "1"
-# `version` y `app = ">=1.1"` del manifiesto. dtolnay/semver, MIT o Apache-2.0, sin dependencias;
+# `version` y `app = ">=1.0"` del manifiesto. dtolnay/semver, MIT o Apache-2.0, sin dependencias;
 # ya estaba en Cargo.lock.
 semver = "1"
 # Comprobar el código de las extensiones (`extension.wasm`) sin ejecutarlo: que sea un componente

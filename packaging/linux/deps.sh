@@ -94,6 +94,13 @@ case " $familia " in
     orden="$orden -qq"
     ;;
   *" fedora "*) orden="$orden -q" ;;
+  *" suse "* | *" opensuse "*)
+    # Container images (also the toolbox/distrobox ones) ship busybox-gawk, which conflicts with
+    # the gawk the build tools pull in: swap it explicitly, and only when it is there.
+    if rpm -q busybox-gawk >/dev/null 2>&1; then
+      zypper --non-interactive install --force-resolution gawk
+    fi
+    ;;
 esac
 # shellcheck disable=SC2086
 $orden $paquetes
