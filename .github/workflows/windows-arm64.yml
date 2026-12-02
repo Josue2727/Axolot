@@ -1,21 +1,19 @@
 name: Windows ARM64
 
 # Windows on Arm, on GitHub's Windows 11 Arm runner:
-# - the native build (aarch64-pc-windows-msvc) of the app and the installer, and the tests;
-# - the x64 release under the system's x64 emulation: it has to open there too.
-#
-# FFmpeg, SDL3 and Opus for Arm are not wired in yet, so the tests that need them may fail:
-# this workflow is how we find out what is left.
+# - the native build (aarch64-pc-windows-msvc) and the tests, with the FFmpeg 8.1 and the Opus
+#   that the Arm release ships (release.yml builds and tests its installers);
+# - the newest x64 release under the system's x64 emulation: it has to open there too.
 
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - '.github/workflows/windows-arm64.yml'
   push:
     branches: [main]
-    paths:
-      - '.github/workflows/windows-arm64.yml'
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: windows-arm64-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -49,6 +47,26 @@ jobs:
       - name: Build (release)
         run: cargo build --release --locked -p chiaki-app -p axolot-setup
 
+      # The same FFmpeg as release.yml's Arm build, and Opus with the static C runtime.
+      - name: Provision FFmpeg 8.1 and Opus
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-winarm64-gpl-shared-8.1.zip'
+          Invoke-WebRequest $url -OutFile ffmpeg.zip
+          $got = (Get-FileHash ffmpeg.zip -Algorithm SHA256).Hash.ToLower()
+          if ($got -ne '7505a91e3e3c5a044e229c6ac44e059bb575e547c7f72a88a18b751e60e18745') { throw "ffmpeg.zip: SHA-256 $got" }
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg
+          "CHIAKI_FFMPEG_DIR=$PWD/ffmpeg/ffmpeg-n8.1.3-1018-g945159fc5b-winarm64-gpl-shared-8.1/bin" | Out-File -Append $env:GITHUB_ENV
+          git clone --depth 1 --branch v1.5.2 https://github.com/xiph/opus.git
+          $head = git -C opus rev-parse HEAD
+          if ($head -ne 'ddbe48383984d56acd9e1ab6a090c54ca6b735a6') { throw "opus v1.5.2 is $head" }
+          cmake -S opus -B opus-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON `
+            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake --build opus-build --config Release
+          New-Item -ItemType Directory -Force -Path opus-bin | Out-Null
+          Copy-Item opus-build/Release/opus.dll opus-bin
+          "CHIAKI_OPUS_DIR=$PWD/opus-bin" | Out-File -Append $env:GITHUB_ENV
+
       - name: What the executables are and import
         shell: pwsh
         run: |
@@ -60,8 +78,10 @@ jobs:
           }
 
       - name: Test
-        continue-on-error: true
         run: cargo test --workspace --locked --release
+
+      - name: Clippy
+        run: cargo clippy --workspace --locked --all-targets --release -- -A clippy::not_unsafe_ptr_arg_deref
 
   emulated:
     name: x64 release under emulation

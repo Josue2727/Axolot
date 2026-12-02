@@ -1,6 +1,7 @@
 name: Release
 
-# Builds Axolot for Windows: the portable zip, the installer (.exe) and the Windows Installer
+# Builds Axolot for Windows, on x64 and on Arm (Windows 11 on Arm, its own file names so the
+# x64 updater never takes them): the portable zip, the installer (.exe) and the Windows Installer
 # package (.msi), the last two with the same files as the zip. For Linux it calls
 # linux-packages.yml (tarball, .deb, .rpm, Arch package and AppImage, x86_64 and aarch64) and
 # flatpak.yml (the Flatpak bundles).
@@ -30,20 +31,52 @@ concurrency:
 
 jobs:
   build:
-    runs-on: windows-latest
+    name: Windows (${{ matrix.arq }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     outputs:
       version: ${{ steps.version.outputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # FFmpeg 7.1.x shared build (avutil-59/avcodec-61/swscale-8/swresample-5 must match
+          # chiaki-media's DLL loader). ffmpeg.exe and the rest of its DLLs make the vertical
+          # TikTok/Shorts versions and clip trimming work without installing anything.
+          - arq: x64
+            runner: windows-latest
+            nombre: win64
+            setup: axolot-setup
+            ligero: axolot-actualizacion
+            ffmpeg_url: https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-full_build-shared.zip
+            ffmpeg_sha256: 9f28727e8b472a04c1d2e520aaa425dca82721b995139b35710091130ea6e699
+            ffmpeg_dir: ffmpeg-7.1.1-full_build-shared
+            ffmpeg_licencia: LICENSE
+            ffmpeg_files: avutil-59.dll avcodec-61.dll swscale-8.dll swresample-5.dll avformat-61.dll avfilter-10.dll avdevice-61.dll postproc-58.dll ffmpeg.exe
+            sdl3_url: https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20-win32-x64.zip
+            sdl3_sha256: 368bed8b24e44ad9ea372990814f2343fcfb9e468abb7f8f4a3bc146c7304752
+          # There is no FFmpeg 7.1 for Windows on Arm: BtbN's 8.1 (a month-end build, which BtbN
+          # keeps), that the loader takes on Arm.
+          - arq: arm64
+            runner: windows-11-arm
+            nombre: winarm64
+            setup: axolot-arm64-setup
+            ligero: axolot-arm64-actualizacion
+            ffmpeg_url: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n8.1.3-1018-g945159fc5b-winarm64-gpl-shared-8.1.zip
+            ffmpeg_sha256: 7505a91e3e3c5a044e229c6ac44e059bb575e547c7f72a88a18b751e60e18745
+            ffmpeg_dir: ffmpeg-n8.1.3-1018-g945159fc5b-winarm64-gpl-shared-8.1
+            ffmpeg_licencia: LICENSE.txt
+            ffmpeg_files: avutil-60.dll avcodec-62.dll swscale-9.dll swresample-6.dll avformat-62.dll avfilter-11.dll avdevice-62.dll ffmpeg.exe
+            sdl3_url: https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20-win32-arm64.zip
+            sdl3_sha256: 51c292eafc114ea3c63519fa2f5413a486979769d5444a636296f8a61c737267
     env:
-      # FFmpeg 7.1.x shared build (avutil-59/avcodec-61/swscale-8/swresample-5 must match
-      # chiaki-media's DLL loader). ffmpeg.exe and the rest of its DLLs make the vertical
-      # TikTok/Shorts versions and clip trimming work without installing anything.
-      FFMPEG_URL: https://github.com/GyanD/codexffmpeg/releases/download/7.1.1/ffmpeg-7.1.1-full_build-shared.zip
-      FFMPEG_SHA256: 9f28727e8b472a04c1d2e520aaa425dca82721b995139b35710091130ea6e699
-      FFMPEG_FILES: avutil-59.dll avcodec-61.dll swscale-8.dll swresample-5.dll avformat-61.dll avfilter-10.dll avdevice-61.dll postproc-58.dll ffmpeg.exe
+      FFMPEG_URL: ${{ matrix.ffmpeg_url }}
+      FFMPEG_SHA256: ${{ matrix.ffmpeg_sha256 }}
+      FFMPEG_FILES: ${{ matrix.ffmpeg_files }}
       # SDL3 (zlib license): Xbox, 8BitDo and other non-PlayStation controllers.
-      SDL3_URL: https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20-win32-x64.zip
-      SDL3_SHA256: 368bed8b24e44ad9ea372990814f2343fcfb9e468abb7f8f4a3bc146c7304752
+      SDL3_URL: ${{ matrix.sdl3_url }}
+      SDL3_SHA256: ${{ matrix.sdl3_sha256 }}
+      PORTABLE: axolot-${{ matrix.nombre }}-portable
       # libopus, built from source at an exact commit (tag v1.5.2).
       OPUS_REF: v1.5.2
       OPUS_COMMIT: ddbe48383984d56acd9e1ab6a090c54ca6b735a6
@@ -73,10 +106,23 @@ jobs:
           "version=$v" | Out-File -Append $env:GITHUB_OUTPUT
           "Axolot $v" | Out-Host
 
+      # The Arm runner may come without Rust.
+      - name: Install Rust
+        if: matrix.arq == 'arm64'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            Invoke-WebRequest https://static.rust-lang.org/rustup/dist/aarch64-pc-windows-msvc/rustup-init.exe -OutFile rustup-init.exe
+            ./rustup-init.exe -y --profile minimal --default-toolchain none
+            "$env:USERPROFILE\.cargo\bin" | Out-File -Append $env:GITHUB_PATH
+          }
+
       - name: Show toolchain
         run: rustup show
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release-${{ matrix.arq }}
 
       - name: Build (release)
         run: cargo build --release --locked -p chiaki-app -p axolot-setup
@@ -100,18 +146,20 @@ jobs:
           git clone --depth 1 --branch $env:OPUS_REF https://github.com/xiph/opus.git
           $head = git -C opus rev-parse HEAD
           if ($head -ne $env:OPUS_COMMIT) { throw "opus $($env:OPUS_REF) is $head, expected $($env:OPUS_COMMIT)" }
-          cmake -S opus -B opus-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
+          # The C runtime inside the DLL (/MT), like the Rust code: no VC++ Redistributable needed.
+          cmake -S opus -B opus-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON `
+            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
           cmake --build opus-build --config Release
           if (-not (Test-Path opus-build/Release/opus.dll)) { throw "opus.dll not produced" }
 
       - name: Assemble portable folder
         shell: pwsh
         run: |
-          $dir = "axolot-win64-portable-${{ steps.version.outputs.version }}"
+          $dir = "$env:PORTABLE-${{ steps.version.outputs.version }}"
           New-Item -ItemType Directory -Force -Path "$dir/data", "$dir/licenses" | Out-Null
           Copy-Item target/release/axolot.exe $dir
-          # The zip unpacks to ffmpeg/ffmpeg-7.1.1-full_build-shared/ (gyan layout).
-          $bin = "ffmpeg/ffmpeg-7.1.1-full_build-shared/bin"
+          # The zip unpacks to ffmpeg/<its name>/bin/.
+          $bin = "ffmpeg/${{ matrix.ffmpeg_dir }}/bin"
           foreach ($f in $env:FFMPEG_FILES.Split(' ')) {
             if (-not (Test-Path "$bin/$f")) { throw "FFmpeg zip is missing $bin/$f" }
             Copy-Item "$bin/$f" $dir
@@ -120,7 +168,7 @@ jobs:
           Copy-Item opus-build/Release/opus.dll $dir
           Copy-Item scripts/portable-data-readme.txt "$dir/data/README.txt"
           Copy-Item LICENSE $dir
-          Copy-Item ffmpeg/ffmpeg-7.1.1-full_build-shared/LICENSE "$dir/licenses/ffmpeg-license"
+          Copy-Item "ffmpeg/${{ matrix.ffmpeg_dir }}/${{ matrix.ffmpeg_licencia }}" "$dir/licenses/ffmpeg-license"
           Copy-Item sdl3/LICENSE.txt "$dir/licenses/sdl3-license"
           Copy-Item opus/COPYING "$dir/licenses/opus-license"
           # Inter and Rubik are embedded in the exe (SIL OFL 1.1: the license goes along).
@@ -128,12 +176,27 @@ jobs:
           Copy-Item crates/chiaki-ui/assets/fonts/Rubik-OFL.txt "$dir/licenses/rubik-license"
           Get-ChildItem $dir -Recurse | Select-Object FullName, Length | Format-Table | Out-String | Out-Host
 
+      # Nothing that ships may need the Visual C++ Redistributable: a clean Windows does not have
+      # it (1.0.0's axolot.exe, opus.dll and even axolot-setup.exe needed it).
+      - name: No VC++ runtime needed
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Host*\*\dumpbin.exe" | Select-Object -First 1
+          $mal = @()
+          foreach ($f in @(Get-ChildItem "$env:PORTABLE-${{ steps.version.outputs.version }}" -Recurse -Include *.exe, *.dll) + @(Get-Item target/release/axolot-setup.exe)) {
+            $usa = & $dumpbin.FullName /nologo /dependents $f.FullName | Select-String -Pattern '(?i)^\s*(vcruntime|msvcp|concrt)\S*\.dll'
+            if ($usa) { $mal += "$($f.Name): $(($usa | ForEach-Object { $_.Line.Trim() }) -join ', ')" }
+          }
+          if ($mal) { $mal | Out-Host; throw "these files need the VC++ runtime" }
+          "no file needs the VC++ runtime" | Out-Host
+
       # Warning-only: a GUI smoke on a runner without a real display is best effort; the zip
       # must not be blocked by runner quirks.
       - name: Smoke test (best effort)
         shell: pwsh
         run: |
-          $dir = "axolot-win64-portable-${{ steps.version.outputs.version }}"
+          $dir = "$env:PORTABLE-${{ steps.version.outputs.version }}"
           $p = Start-Process -FilePath "$dir/axolot.exe" -WorkingDirectory $dir -PassThru
           Start-Sleep -Seconds 5
           $running = -not $p.HasExited
@@ -165,7 +228,8 @@ jobs:
         shell: pwsh
         run: |
           $ver = "${{ steps.version.outputs.version }}"
-          $dir = "axolot-win64-portable-$ver"
+          $dir = "$env:PORTABLE-$ver"
+          $setup = "${{ matrix.setup }}"
           function Test-Igual([string] $Donde) {
             foreach ($f in Get-ChildItem $dir -Recurse -File) {
               $rel = $f.FullName.Substring((Resolve-Path $dir).Path.Length + 1)
@@ -177,9 +241,9 @@ jobs:
           }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $reutilizar = @($env:FFMPEG_FILES.Split(' ')) + 'SDL3.dll'
-          $ligero = "dist/axolot-actualizacion-$ver.exe"
+          $ligero = "dist/${{ matrix.ligero }}-$ver.exe"
           $p = Start-Process -FilePath target/release/axolot-setup.exe -Wait -PassThru -NoNewWindow `
-            -ArgumentList @('--empaquetar', $dir, '--salida', "dist/axolot-setup-$ver.exe", '--msi', "dist/axolot-setup-$ver.msi",
+            -ArgumentList @('--empaquetar', $dir, '--salida', "dist/$setup-$ver.exe", '--msi', "dist/$setup-$ver.msi",
               '--ligero', $ligero, '--reutilizar', ($reutilizar -join ','))
           if ($p.ExitCode -ne 0) { throw "axolot-setup --empaquetar failed ($($p.ExitCode))" }
           # What the light update reuses (to compare with an installed Axolot).
@@ -192,11 +256,11 @@ jobs:
           if ($p.ExitCode -ne 4) { throw "light update on an empty folder: expected code 4, got $($p.ExitCode)" }
           if (Test-Path $vacia) { throw "the light update left $vacia behind" }
           $t = Measure-Command {
-            $p = Start-Process -FilePath "dist/axolot-setup-$ver.exe" -Wait -PassThru -NoNewWindow -ArgumentList ($silencioso + @('--destino', $prueba))
+            $p = Start-Process -FilePath "dist/$setup-$ver.exe" -Wait -PassThru -NoNewWindow -ArgumentList ($silencioso + @('--destino', $prueba))
           }
           if ($p.ExitCode -ne 0) { throw "silent install failed ($($p.ExitCode))" }
           Test-Igual $prueba
-          "full installer: {0:N1} MB, silent install {1:N2} s" -f ((Get-Item "dist/axolot-setup-$ver.exe").Length / 1MB), $t.TotalSeconds | Out-Host
+          "full installer: {0:N1} MB, silent install {1:N2} s" -f ((Get-Item "dist/$setup-$ver.exe").Length / 1MB), $t.TotalSeconds | Out-Host
           # Over the full install: it reuses FFmpeg and SDL3 and the result is the same.
           $t = Measure-Command {
             $p = Start-Process -FilePath $ligero -Wait -PassThru -NoNewWindow -ArgumentList ($silencioso + @('--destino', $prueba))
@@ -212,7 +276,7 @@ jobs:
           if ($p.ExitCode -ne 4) { throw "light update with another SDL3.dll: expected code 4, got $($p.ExitCode)" }
           if ((Get-FileHash $sdl).Hash -ne $antes) { throw "the light update touched SDL3.dll" }
 
-          $msi = (Resolve-Path "dist/axolot-setup-$ver.msi").Path
+          $msi = (Resolve-Path "dist/$setup-$ver.msi").Path
           ./scripts/validar-msi.ps1 -Msi $msi -Ignorar ICE57/AxMenu,ICE57/AxEscritorio
           if ($LASTEXITCODE -eq 1) { throw "the .msi did not pass the ICE checks" }
           if ($LASTEXITCODE -eq 2) { "::warning::ICE validation skipped: no darice.cub in the Windows SDK" }
@@ -228,7 +292,7 @@ jobs:
       - name: Zip and checksums
         shell: pwsh
         run: |
-          $dir = "axolot-win64-portable-${{ steps.version.outputs.version }}"
+          $dir = "$env:PORTABLE-${{ steps.version.outputs.version }}"
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path $dir -DestinationPath "dist/$dir.zip"
           Push-Location dist
@@ -240,7 +304,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: axolot-win64-portable-${{ steps.version.outputs.version }}
+          name: axolot-${{ matrix.nombre }}-portable-${{ steps.version.outputs.version }}
           path: dist/
           if-no-files-found: error
 
@@ -264,9 +328,11 @@ jobs:
             docs/releases
             packaging/linux
 
+      # Both Windows builds (x64 and Arm).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: axolot-win64-portable-${{ needs.build.outputs.version }}
+          pattern: axolot-win*-portable-${{ needs.build.outputs.version }}
+          merge-multiple: true
           path: dist
 
       # linux-*: the tarballs, .deb and AppImage; rpm-* and arch-*: the other packages.

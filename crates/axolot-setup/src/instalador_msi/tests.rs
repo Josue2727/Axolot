@@ -290,7 +290,7 @@ fn la_dll_del_idioma_sirve() {
     let pe = u32::from_le_bytes(DLL_IDIOMA_UI[0x3C..0x40].try_into().unwrap()) as usize;
     let mut de_32 = DLL_IDIOMA_UI.to_vec();
     de_32[pe + 4..pe + 6].copy_from_slice(&0x014Cu16.to_le_bytes());
-    assert!(comprobar_accion(&de_32).unwrap_err().to_string().contains("x64"));
+    assert!(comprobar_accion(&de_32).unwrap_err().to_string().contains(PLATAFORMA.0));
     let mut sin_funcion = DLL_IDIOMA_UI.to_vec();
     let n = sin_funcion.windows(ACCION_IDIOMA_UI.len() + 1).position(|w| w == format!("{ACCION_IDIOMA_UI}\0").as_bytes()).unwrap();
     sin_funcion[n] = b'X';
@@ -513,7 +513,7 @@ fn el_msi_se_lee_y_tiene_todo() {
     // Resumen: x64, inglés y comprimido. Sin «no hace falta administrador» (8): es de doble
     // propósito y Windows pide permiso solo para todos.
     let info = p.summary_info();
-    assert_eq!(info.arch(), Some("x64"));
+    assert_eq!(info.arch(), Some(PLATAFORMA.0));
     assert_eq!(info.languages(), &[LanguageId::from(1033u16)]);
     assert_eq!(info.word_count(), Some(2));
     assert_eq!(info.page_count(), Some(500));

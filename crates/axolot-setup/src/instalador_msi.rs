@@ -665,7 +665,14 @@ const ACCION_IDIOMA_UI: &str = "AxIdiomaInterfaz";
 /// La DLL, compilada por build.rs (ver ahí y [`comprobar_accion`]).
 const DLL_IDIOMA_UI: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/axolot_msi_ca.dll"));
 
-/// Que la DLL de la acción sirva para este `.msi` (x64, ver `set_arch`): un PE de x64 que es una
+/// The platform of the `.msi` and the machine of its custom action DLL: the ones axolot-setup
+/// is built for (x64, or Arm64 for Windows on Arm).
+#[cfg(not(target_arch = "aarch64"))]
+pub(crate) const PLATAFORMA: (&str, u16) = ("x64", 0x8664);
+#[cfg(target_arch = "aarch64")]
+pub(crate) const PLATAFORMA: (&str, u16) = ("Arm64", 0xAA64);
+
+/// Que la DLL de la acción sirva para este `.msi` ([`PLATAFORMA`]): un PE de esa máquina que es una
 /// DLL y exporta [`ACCION_IDIOMA_UI`]. Windows Installer elige el proceso de las acciones por la
 /// arquitectura de la DLL (SDK: «64-Bit Custom Actions»), así que una de 32 bits correría aparte
 /// y una de ARM64 no correría en un PC x64.
@@ -680,12 +687,12 @@ fn comprobar_accion(dll: &[u8]) -> io::Result<()> {
     if dll.get(pe..pe + 4) != Some(b"PE\0\0") {
         return mal("no PE header");
     }
-    const AMD64: u16 = 0x8664;
+    let (plataforma, maquina) = PLATAFORMA;
     const ES_DLL: u16 = 0x2000;
     match (u16_en(pe + 4), u16_en(pe + 22)) {
-        (Some(AMD64), Some(c)) if c & ES_DLL != 0 => {}
-        (Some(AMD64), _) => return mal("not a DLL"),
-        (m, _) => return mal(&format!("machine {:#06x}, the package is x64", m.unwrap_or_default())),
+        (Some(m), Some(c)) if m == maquina && c & ES_DLL != 0 => {}
+        (Some(m), _) if m == maquina => return mal("not a DLL"),
+        (m, _) => return mal(&format!("machine {:#06x}, the package is {plataforma}", m.unwrap_or_default())),
     }
     let entrada = format!("{ACCION_IDIOMA_UI}\0");
     if !dll.windows(entrada.len()).any(|w| w == entrada.as_bytes()) {
@@ -1366,7 +1373,7 @@ pub fn armar(carpeta: &Path, salida: &Path, identidad: &Identidad, version: &str
             r.set_author("Axolot");
             r.set_keywords(&["Installer".to_owned(), "Axolot".to_owned()]);
             r.set_comments("PS5/PS4 Remote Play and capture-card viewer for Windows".to_owned());
-            r.set_arch("x64");
+            r.set_arch(PLATAFORMA.0);
             r.set_languages(&[LanguageId::from(1033u16)]);
             r.set_uuid(uuid::Uuid::from_bytes(codigo_paquete));
             r.set_page_count(VERSION_MINIMA);
