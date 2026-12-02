@@ -204,12 +204,28 @@ pub mod image_paths {
     pub const BG_SWOOSH: &str = "images/bg-swoosh.png";
     // Extra: el ajolote (antes ps5.png y cabeza.png) ahora es SVG según el tema: `crate::mascota`.
     // Extra: fondos de Inicio (ver `crate::fondos`).
-    pub const FONDO_ATARDECER: &str = "images/fondos/atardecer.png";
-    pub const FONDO_XOCHIMILCO: &str = "images/fondos/xochimilco.png";
-    pub const FONDO_NEON: &str = "images/fondos/neon.png";
-    pub const FONDO_OLAS: &str = "images/fondos/olas.png";
-    pub const FONDO_PANTANO: &str = "images/fondos/pantano.png";
-    pub const FONDO_BALDOSA: &str = "images/fondos/baldosa.png";
+    // Extra: the gallery's previews (the full pictures are downloaded, see `crate::galeria`).
+    pub const GALERIA_NEBULOSA: &str = "images/galeria/nebulosa.jpg";
+    pub const GALERIA_GALAXIAS: &str = "images/galeria/galaxias.jpg";
+    pub const GALERIA_VIA_LACTEA: &str = "images/galeria/via_lactea.jpg";
+    pub const GALERIA_ECLIPSE: &str = "images/galeria/eclipse.jpg";
+    pub const GALERIA_COMETA: &str = "images/galeria/cometa.jpg";
+    pub const GALERIA_AURORA: &str = "images/galeria/aurora.jpg";
+    pub const GALERIA_AURORA_VIOLETA: &str = "images/galeria/aurora_violeta.jpg";
+    pub const GALERIA_CIUDAD: &str = "images/galeria/ciudad.jpg";
+    pub const GALERIA_REFLEJOS: &str = "images/galeria/reflejos.jpg";
+    pub const GALERIA_ATARDECER: &str = "images/galeria/atardecer.jpg";
+    pub const GALERIA_CUMBRE: &str = "images/galeria/cumbre.jpg";
+    pub const GALERIA_CASCADA: &str = "images/galeria/cascada.jpg";
+    pub const GALERIA_PANTANO: &str = "images/galeria/pantano.jpg";
+    pub const GALERIA_OLAS: &str = "images/galeria/olas.jpg";
+    pub const GALERIA_MONTANAS: &str = "images/galeria/montanas.jpg";
+    pub const GALERIA_VOLCANES: &str = "images/galeria/volcanes.jpg";
+    pub const GALERIA_DESIERTO: &str = "images/galeria/desierto.jpg";
+    pub const GALERIA_CANON: &str = "images/galeria/canon.jpg";
+    pub const GALERIA_XOCHIMILCO: &str = "images/galeria/xochimilco.jpg";
+    pub const GALERIA_AJOLOTE: &str = "images/galeria/ajolote.jpg";
+    pub const GALERIA_TROUVILLE: &str = "images/galeria/trouville.jpg";
 }
 
 static IMAGE_BG_SWOOSH: &[u8] = include_bytes!("../assets/bg-swoosh.png");
@@ -217,12 +233,27 @@ static IMAGE_BG_SWOOSH: &[u8] = include_bytes!("../assets/bg-swoosh.png");
 /// Alle Raster-Bilder: Pfad → PNG-Bytes.
 pub static IMAGES: &[(&str, &[u8])] = &[
     (image_paths::BG_SWOOSH, IMAGE_BG_SWOOSH),
-    (image_paths::FONDO_ATARDECER, include_bytes!("../assets/fondos/atardecer.png")),
-    (image_paths::FONDO_XOCHIMILCO, include_bytes!("../assets/fondos/xochimilco.png")),
-    (image_paths::FONDO_NEON, include_bytes!("../assets/fondos/neon.png")),
-    (image_paths::FONDO_OLAS, include_bytes!("../assets/fondos/olas.png")),
-    (image_paths::FONDO_PANTANO, include_bytes!("../assets/fondos/pantano.png")),
-    (image_paths::FONDO_BALDOSA, include_bytes!("../assets/fondos/baldosa.png")),
+    (image_paths::GALERIA_NEBULOSA, include_bytes!("../assets/galeria/nebulosa.jpg")),
+    (image_paths::GALERIA_GALAXIAS, include_bytes!("../assets/galeria/galaxias.jpg")),
+    (image_paths::GALERIA_VIA_LACTEA, include_bytes!("../assets/galeria/via_lactea.jpg")),
+    (image_paths::GALERIA_ECLIPSE, include_bytes!("../assets/galeria/eclipse.jpg")),
+    (image_paths::GALERIA_COMETA, include_bytes!("../assets/galeria/cometa.jpg")),
+    (image_paths::GALERIA_AURORA, include_bytes!("../assets/galeria/aurora.jpg")),
+    (image_paths::GALERIA_AURORA_VIOLETA, include_bytes!("../assets/galeria/aurora_violeta.jpg")),
+    (image_paths::GALERIA_CIUDAD, include_bytes!("../assets/galeria/ciudad.jpg")),
+    (image_paths::GALERIA_REFLEJOS, include_bytes!("../assets/galeria/reflejos.jpg")),
+    (image_paths::GALERIA_ATARDECER, include_bytes!("../assets/galeria/atardecer.jpg")),
+    (image_paths::GALERIA_CUMBRE, include_bytes!("../assets/galeria/cumbre.jpg")),
+    (image_paths::GALERIA_CASCADA, include_bytes!("../assets/galeria/cascada.jpg")),
+    (image_paths::GALERIA_PANTANO, include_bytes!("../assets/galeria/pantano.jpg")),
+    (image_paths::GALERIA_OLAS, include_bytes!("../assets/galeria/olas.jpg")),
+    (image_paths::GALERIA_MONTANAS, include_bytes!("../assets/galeria/montanas.jpg")),
+    (image_paths::GALERIA_VOLCANES, include_bytes!("../assets/galeria/volcanes.jpg")),
+    (image_paths::GALERIA_DESIERTO, include_bytes!("../assets/galeria/desierto.jpg")),
+    (image_paths::GALERIA_CANON, include_bytes!("../assets/galeria/canon.jpg")),
+    (image_paths::GALERIA_XOCHIMILCO, include_bytes!("../assets/galeria/xochimilco.jpg")),
+    (image_paths::GALERIA_AJOLOTE, include_bytes!("../assets/galeria/ajolote.jpg")),
+    (image_paths::GALERIA_TROUVILLE, include_bytes!("../assets/galeria/trouville.jpg")),
 ];
 
 /// gpui-`AssetSource`, die nur die eingebetteten Icons kennt.

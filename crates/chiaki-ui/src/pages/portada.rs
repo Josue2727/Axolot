@@ -835,10 +835,15 @@ pub fn page(
                 .into_any_element(),
         );
     } else {
-        if con_portada {
+        // Extra: «What you played last» as the background is this same picture, with or
+        // without the cover.
+        if con_portada || crate::fondos::quiere_ultimo() {
             let fondo =
                 crate::miniaturas::de_dispositivo(&lista[elegido].id, Medida::Portada, shell, cx);
-            hijos.push(portada(&lista[elegido], fondo, modo_streamer, cx));
+            crate::fondos::fijar_ultimo(fondo.clone());
+            if con_portada {
+                hijos.push(portada(&lista[elegido], fondo, modo_streamer, cx));
+            }
         }
         hijos.push(
             div()

@@ -140,7 +140,7 @@ pub(crate) fn sections(
         "plus-fondo",
         t!("settings.extras.background"),
         Some(t!("settings.extras.background_desc")),
-        "fondo inicio imagen pantalla wallpaper background home tema theme atardecer xochimilco neon olas pantano baldosa",
+        "fondo inicio imagen pantalla wallpaper background home tema theme galeria gallery foto photo ultimo juego last game",
         // Extra (rediseño): se elige en Apariencia (también «Tu imagen…»).
         false,
         crate::fondos::todos()

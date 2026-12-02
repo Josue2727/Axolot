@@ -44,6 +44,8 @@ pub mod captura_ui;
 /// Extra: las extensiones (temas, fondos y traducciones sin código).
 pub mod extensiones;
 pub mod fondos;
+/// Extra: the backgrounds gallery (CC0 and public-domain pictures, downloaded when chosen).
+mod galeria;
 pub mod icons;
 // Extra: listas cortas en un valor del INI (viven en chiaki-settings: las usa también el visor).
 pub(crate) use chiaki_settings::lista_ini;

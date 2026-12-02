@@ -117,6 +117,10 @@ fn elegir_ajolote(shell: &mut AppShell, id: &str, cx: &mut Context<AppShell>) {
 
 fn elegir_fondo(shell: &mut AppShell, id: &str, cx: &mut Context<AppShell>) {
     crate::fondos::usar(id);
+    // Extra: a gallery picture is downloaded now (its preview shows meanwhile).
+    if let Some(tarea) = crate::fondos::asegurar(true, cx) {
+        tarea.detach();
+    }
     let id = id.to_owned();
     guardar(shell, cx, |s| s.set_plus_fondo(id));
 }

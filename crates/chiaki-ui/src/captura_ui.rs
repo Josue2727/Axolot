@@ -21,6 +21,7 @@
 //!   «steam»: la sección Steam con lo que hay en la biblioteca de Steam, solo leída) o
 //!   `steam-ofrecer` (el diálogo de agregar a Steam que sale una vez después de configurar).
 //! - `AXOLOT_CAPTURA_IDIOMA`: el idioma de los textos (`de`, `ja`…).
+//! - `AXOLOT_CAPTURA_FONDO`: the Home background to use (an id from `crate::fondos`).
 //!
 //! Lo lanza `capturar-app.ps1` (en el scratchpad de quien revisa), que antes mira que Axolot no
 //! esté abierto y que nadie esté usando la PC.
@@ -245,6 +246,11 @@ pub(crate) fn empezar(
                 "inicio" => (None, Some("ejemplo-lago:noche")),
                 _ => (None, None),
             };
+            // Extra: `AXOLOT_CAPTURA_FONDO` picks the Home background (a gallery picture, say).
+            let fondo_pedido = std::env::var("AXOLOT_CAPTURA_FONDO")
+                .ok()
+                .filter(|f| !f.is_empty());
+            let fondo = fondo_pedido.as_deref().or(fondo);
             {
                 let mut s = shell
                     .backend

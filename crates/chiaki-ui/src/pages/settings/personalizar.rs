@@ -370,6 +370,11 @@ fn fondos(cx: &mut Context<AppShell>) -> Section {
             t!("personalizar.segun_tema_nota").into()
         } else if id == "ninguno" {
             t!("personalizar.ninguno_nota").into()
+        } else if let Some(foto) = &f.galeria {
+            // Extra: who made the gallery picture, and its license.
+            foto.credito().into()
+        } else if id == crate::fondos::ULTIMO {
+            t!("galeria.ultimo_nota").into()
         } else if let Some(d) = &f.de_extension {
             // Extra (extensiones): de qué extensión viene.
             let cargadas = chiaki_extensiones::cargadas();
@@ -405,6 +410,7 @@ fn fondos(cx: &mut Context<AppShell>) -> Section {
                     } else {
                         crate::fondos::usar(id);
                         guardar(shell, cx, |s| s.set_plus_fondo(id.to_owned()));
+                        bajar_elegido(cx);
                     }
                 }))
                 .child(muestra)
@@ -475,6 +481,26 @@ fn fondos(cx: &mut Context<AppShell>) -> Section {
         cuerpo.into_any_element(),
     ));
     sec
+}
+
+/// Extra: a gallery picture is downloaded when it's chosen (its preview shows meanwhile); if the
+/// download fails, the user hears it.
+fn bajar_elegido(cx: &mut Context<AppShell>) {
+    let Some(tarea) = crate::fondos::asegurar(true, cx) else {
+        return;
+    };
+    cx.spawn(async move |this: WeakEntity<AppShell>, cx: &mut AsyncApp| {
+        if tarea.await.is_err() {
+            let _ = this.update(cx, |shell, cx| {
+                shell.push_toast(
+                    ToastData::new(ToastKind::Danger, t!("galeria.no_bajo"))
+                        .message(t!("galeria.no_bajo_desc")),
+                    cx,
+                );
+            });
+        }
+    })
+    .detach();
 }
 
 /// «Tu imagen…»: elige un PNG o JPG, lo comprueba con los límites de los temas de la comunidad

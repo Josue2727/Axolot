@@ -29,6 +29,9 @@ chiaki-vr.workspace = true
 # Extra: la imagen propia de un perfil (recortar y reducir una PNG, JPG o WebP). Es el mismo
 # crate y versión que ya usan gpui y chiaki-render: no suma nada a Cargo.lock.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+# Extra: the backgrounds gallery is downloaded from the docs site and checked by its SHA-256.
+sha2.workspace = true
+ureq.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

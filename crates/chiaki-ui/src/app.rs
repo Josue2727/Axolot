@@ -717,6 +717,11 @@ impl Render for AppShell {
         let gpu_stream = cx.has_global::<crate::pages::stream::state::StreamUiState>()
             && cx.global::<crate::pages::stream::state::StreamUiState>().gpu_active();
         let shell_bg = if gpu_stream { gpui::transparent_black() } else { theme::bg() };
+        // Extra: a gallery background that isn't here yet is downloaded (once; see
+        // `fondos::asegurar`). Meanwhile its preview shows.
+        if let Some(tarea) = crate::fondos::asegurar(false, cx) {
+            tarea.detach();
+        }
         let raiz = div()
             .id("shell")
             .size_full()
