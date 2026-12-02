@@ -28,6 +28,7 @@ mando_pausado = "Odpojeno"
 colores = "Barvy"
 nitidez = "Doostření AMD (CAS)"
 fluidez = "Plynulost AMD (interpolace)"
+afmf = "AFMF (ovladač)"
 rtx_vsr = "NVIDIA RTX Video (zvětšení)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (zvětšení)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Chyba (viz log)"
 no_amd = "Plynulost AMD vyžaduje grafickou kartu AMD Radeon (AMF z ovladače Adrenalin)"
 sin_amf = "Plynulost AMD není k dispozici: aktualizujte ovladač AMD Adrenalin"
 fallo = "Plynulost AMD přestala fungovat a byla vypnuta (podrobnosti v protokolu)"
+
+[capture.afmf]
+encendido = "Zapnuto"
+adrenalin = "Jako v Adrenalinu"
+no_disponible = "Není k dispozici"
+encendido_aviso = "AFMF ovladače je zapnuté, dokud je prohlížeč otevřený: na celé obrazovce přidává generované snímky. Po zavření prohlížeče se vrátí, jak bylo"
+adrenalin_aviso = "AFMF ovladače: podle nastavení v Adrenalinu"
+no_disponible_aviso = "AFMF potřebuje podporovanou kartu AMD Radeon (RX 6000 nebo novější) s ovladačem Adrenalin"
+fallo = "AFMF se nepodařilo změnit (podrobnosti v protokolu)"
 
 [capture.rtx]
 apagada = "Vypnuto"

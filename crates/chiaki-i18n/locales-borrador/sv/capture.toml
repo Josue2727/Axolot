@@ -28,6 +28,7 @@ mando_pausado = "Frånkopplad"
 colores = "Färger"
 nitidez = "AMD-skärpa (CAS)"
 fluidez = "AMD-jämnhet (interpolering)"
+afmf = "AFMF (drivrutin)"
 rtx_vsr = "NVIDIA RTX Video (uppskalning)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (uppskalning)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Fel (se loggen)"
 no_amd = "AMD-jämnhet kräver ett AMD Radeon-grafikkort (AMF från Adrenalin-drivrutinen)"
 sin_amf = "AMD-jämnhet är inte tillgängligt: uppdatera AMD Adrenalin-drivrutinen"
 fallo = "AMD-jämnhet slutade fungera och stängdes av (detaljer i loggen)"
+
+[capture.afmf]
+encendido = "På"
+adrenalin = "Som i Adrenalin"
+no_disponible = "Inte tillgängligt"
+encendido_aviso = "Drivrutinens AFMF är på så länge visaren är öppen: den lägger till genererade bildrutor i helskärm. När du stänger visaren återställs det som det var"
+adrenalin_aviso = "Drivrutinens AFMF: som det är inställt i Adrenalin"
+no_disponible_aviso = "AFMF kräver ett AMD Radeon som stöds (RX 6000 eller nyare) med drivrutinen Adrenalin"
+fallo = "Kunde inte ändra AFMF (detaljer i loggen)"
 
 [capture.rtx]
 apagada = "Av"

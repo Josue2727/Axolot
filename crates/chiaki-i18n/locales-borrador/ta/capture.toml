@@ -28,6 +28,7 @@ mando_pausado = "துண்டிக்கப்பட்டது"
 colores = "நிறங்கள்"
 nitidez = "AMD கூர்மை (CAS)"
 fluidez = "AMD மென்மை (இடைச்செருகல்)"
+afmf = "AFMF (டிரைவர்)"
 rtx_vsr = "NVIDIA RTX Video (பெரிதாக்கல்)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (பெரிதாக்கல்)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "பிழை (பதிவைப் பார்க்கவ�
 no_amd = "AMD மென்மைக்கு AMD Radeon கிராபிக்ஸ் கார்டு தேவை (Adrenalin டிரைவரின் AMF)"
 sin_amf = "AMD மென்மை கிடைக்கவில்லை: AMD Adrenalin டிரைவரைப் புதுப்பியுங்கள்"
 fallo = "AMD மென்மை வேலை செய்வதை நிறுத்தியதால் அணைக்கப்பட்டது (விவரங்கள் லாக்கில்)"
+
+[capture.afmf]
+encendido = "இயக்கத்தில்"
+adrenalin = "Adrenalin-இல் உள்ளபடி"
+no_disponible = "கிடைக்கவில்லை"
+encendido_aviso = "வியூவர் திறந்திருக்கும் வரை டிரைவரின் AFMF இயக்கத்தில் இருக்கும்: முழுத் திரையில் உருவாக்கப்பட்ட ஃப்ரேம்களைச் சேர்க்கும். வியூவரை மூடினால் முன்பு இருந்தபடி திரும்பும்"
+adrenalin_aviso = "டிரைவரின் AFMF: Adrenalin-இல் அமைத்தபடி"
+no_disponible_aviso = "AFMF-க்கு Adrenalin டிரைவருடன் ஆதரிக்கப்படும் AMD Radeon (RX 6000 அல்லது புதியது) தேவை"
+fallo = "AFMF-ஐ மாற்ற முடியவில்லை (விவரங்கள் லாக்கில்)"
 
 [capture.rtx]
 apagada = "அணைப்பு"

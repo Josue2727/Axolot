@@ -28,6 +28,7 @@ mando_pausado = "Αποσυνδέθηκε"
 colores = "Χρώματα"
 nitidez = "Οξύτητα AMD (CAS)"
 fluidez = "Ομαλότητα AMD (παρεμβολή)"
+afmf = "AFMF (πρόγραμμα οδήγησης)"
 rtx_vsr = "NVIDIA RTX Video (μεγέθυνση)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (μεγέθυνση)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Σφάλμα (δείτε το αρχείο καταγραφή�
 no_amd = "Η ομαλότητα AMD χρειάζεται κάρτα γραφικών AMD Radeon (AMF από το πρόγραμμα οδήγησης Adrenalin)"
 sin_amf = "Η ομαλότητα AMD δεν είναι διαθέσιμη: ενημερώστε το πρόγραμμα οδήγησης AMD Adrenalin"
 fallo = "Η ομαλότητα AMD σταμάτησε να λειτουργεί και απενεργοποιήθηκε (λεπτομέρειες στο αρχείο καταγραφής)"
+
+[capture.afmf]
+encendido = "Ενεργό"
+adrenalin = "Όπως στο Adrenalin"
+no_disponible = "Μη διαθέσιμο"
+encendido_aviso = "Το AFMF του προγράμματος οδήγησης είναι ενεργό όσο είναι ανοιχτό το πρόγραμμα προβολής: προσθέτει παραγόμενα καρέ σε πλήρη οθόνη. Όταν το κλείσετε, επανέρχεται όπως ήταν"
+adrenalin_aviso = "AFMF του προγράμματος οδήγησης: όπως έχει ρυθμιστεί στο Adrenalin"
+no_disponible_aviso = "Το AFMF χρειάζεται μια υποστηριζόμενη AMD Radeon (RX 6000 ή νεότερη) με το πρόγραμμα οδήγησης Adrenalin"
+fallo = "Δεν ήταν δυνατή η αλλαγή του AFMF (λεπτομέρειες στο αρχείο καταγραφής)"
 
 [capture.rtx]
 apagada = "Ανενεργό"

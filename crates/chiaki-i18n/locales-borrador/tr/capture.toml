@@ -28,6 +28,7 @@ mando_pausado = "Bağlantı kesildi"
 colores = "Renkler"
 nitidez = "AMD keskinleştirme (CAS)"
 fluidez = "AMD akıcılık (ara kare)"
+afmf = "AFMF (sürücü)"
 rtx_vsr = "NVIDIA RTX Video (büyütme)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (büyütme)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Hata (günlüğe bakın)"
 no_amd = "AMD akıcılık için AMD Radeon grafik kartı gerekir (Adrenalin sürücüsündeki AMF)"
 sin_amf = "AMD akıcılık kullanılamıyor: AMD Adrenalin sürücüsünü güncelleyin"
 fallo = "AMD akıcılık çalışmayı durdurdu ve kapatıldı (ayrıntılar günlükte)"
+
+[capture.afmf]
+encendido = "Açık"
+adrenalin = "Adrenalin'deki gibi"
+no_disponible = "Kullanılamıyor"
+encendido_aviso = "Görüntüleyici açık olduğu sürece sürücünün AFMF'si açık: tam ekranda üretilmiş kareler ekler. Görüntüleyiciyi kapatınca eski hâline döner"
+adrenalin_aviso = "Sürücünün AFMF'si: Adrenalin'de ayarlandığı gibi"
+no_disponible_aviso = "AFMF için Adrenalin sürücüsüyle desteklenen bir AMD Radeon (RX 6000 veya daha yeni) gerekir"
+fallo = "AFMF değiştirilemedi (ayrıntılar günlükte)"
 
 [capture.rtx]
 apagada = "Kapalı"

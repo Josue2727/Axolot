@@ -28,6 +28,7 @@ mando_pausado = "Nadiskonekta"
 colores = "Mga kulay"
 nitidez = "AMD sharpening (CAS)"
 fluidez = "AMD smoothness (interpolation)"
+afmf = "AFMF (driver)"
 rtx_vsr = "NVIDIA RTX Video (upscaling)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (upscaling)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Error (tingnan ang log)"
 no_amd = "Kailangan ng AMD smoothness ang AMD Radeon graphics card (AMF mula sa Adrenalin driver)"
 sin_amf = "Hindi available ang AMD smoothness: i-update ang AMD Adrenalin driver"
 fallo = "Huminto sa paggana ang AMD smoothness at na-off ito (detalye sa log)"
+
+[capture.afmf]
+encendido = "Naka-on"
+adrenalin = "Tulad sa Adrenalin"
+no_disponible = "Hindi available"
+encendido_aviso = "Naka-on ang AFMF ng driver habang bukas ang viewer: nagdadagdag ito ng mga ginawang frame sa full screen. Pagsara mo ng viewer, babalik ito sa dati"
+adrenalin_aviso = "AFMF ng driver: ayon sa setting sa Adrenalin"
+no_disponible_aviso = "Kailangan ng AFMF ang suportadong AMD Radeon (RX 6000 o mas bago) na may Adrenalin driver"
+fallo = "Hindi mabago ang AFMF (detalye sa log)"
 
 [capture.rtx]
 apagada = "Naka-off"

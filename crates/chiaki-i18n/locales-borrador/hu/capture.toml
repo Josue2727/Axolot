@@ -28,6 +28,7 @@ mando_pausado = "Leválasztva"
 colores = "Színek"
 nitidez = "AMD élesítés (CAS)"
 fluidez = "AMD folyamatosság (interpoláció)"
+afmf = "AFMF (illesztőprogram)"
 rtx_vsr = "NVIDIA RTX Video (nagyítás)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (nagyítás)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Hiba (lásd a naplót)"
 no_amd = "Az AMD folyamatossághoz AMD Radeon videokártya kell (AMF az Adrenalin illesztőprogramból)"
 sin_amf = "Az AMD folyamatosság nem érhető el: frissítse az AMD Adrenalin illesztőprogramot"
 fallo = "Az AMD folyamatosság leállt, és ki lett kapcsolva (részletek a naplóban)"
+
+[capture.afmf]
+encendido = "Bekapcsolva"
+adrenalin = "Ahogy az Adrenalinban"
+no_disponible = "Nem érhető el"
+encendido_aviso = "Az illesztőprogram AFMF-je be van kapcsolva, amíg a megjelenítő nyitva van: teljes képernyőn generált képkockákat ad hozzá. A megjelenítő bezárásakor visszaáll az eredetire"
+adrenalin_aviso = "Az illesztőprogram AFMF-je: az Adrenalin beállítása szerint"
+no_disponible_aviso = "Az AFMF-hez támogatott AMD Radeon (RX 6000 vagy újabb) kell az Adrenalin illesztőprogrammal"
+fallo = "Nem sikerült módosítani az AFMF-et (részletek a naplóban)"
 
 [capture.rtx]
 apagada = "Ki"

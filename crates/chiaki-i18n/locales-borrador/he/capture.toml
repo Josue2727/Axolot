@@ -28,6 +28,7 @@ mando_pausado = "מנותק"
 colores = "צבעים"
 nitidez = "חידוד AMD ‏(CAS)"
 fluidez = "חלקות AMD ‏(אינטרפולציה)"
+afmf = "‏AFMF ‏(מנהל התקן)"
 rtx_vsr = "‏NVIDIA RTX Video ‏(הגדלה)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "‏AMD FSR 4 ‏(הגדלה)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "שגיאה (ראו ביומן)"
 no_amd = "חלקות AMD דורשת כרטיס מסך AMD Radeon ‏(AMF ממנהל ההתקן Adrenalin)"
 sin_amf = "חלקות AMD לא זמינה: יש לעדכן את מנהל ההתקן AMD Adrenalin"
 fallo = "חלקות AMD הפסיקה לעבוד וכובתה (פרטים ביומן)"
+
+[capture.afmf]
+encendido = "פועל"
+adrenalin = "כמו ב-Adrenalin"
+no_disponible = "לא זמין"
+encendido_aviso = "‏AFMF של מנהל ההתקן פועל כל עוד המציג פתוח: הוא מוסיף פריימים שנוצרו במסך מלא. סגירת המציג מחזירה אותו למצבו הקודם"
+adrenalin_aviso = "‏AFMF של מנהל ההתקן: לפי ההגדרה ב-Adrenalin"
+no_disponible_aviso = "‏AFMF דורש AMD Radeon נתמך (RX 6000 ומעלה) עם מנהל ההתקן Adrenalin"
+fallo = "לא ניתן לשנות את AFMF ‏(פרטים ביומן)"
 
 [capture.rtx]
 apagada = "כבוי"

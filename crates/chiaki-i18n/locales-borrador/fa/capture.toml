@@ -28,6 +28,7 @@ mando_pausado = "قطع است"
 colores = "رنگ‌ها"
 nitidez = "وضوح AMD ‏(CAS)"
 fluidez = "روانی AMD (درون‌یابی)"
+afmf = "AFMF ‏(درایور)"
 rtx_vsr = "NVIDIA RTX Video (بزرگ‌نمایی)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (بزرگ‌نمایی)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "خطا (گزارش را ببینید)"
 no_amd = "روانی AMD به کارت گرافیک AMD Radeon نیاز دارد (AMF از درایور Adrenalin)"
 sin_amf = "روانی AMD در دسترس نیست: درایور AMD Adrenalin را به‌روز کنید"
 fallo = "روانی AMD از کار افتاد و خاموش شد (جزئیات در لاگ)"
+
+[capture.afmf]
+encendido = "روشن"
+adrenalin = "مثل Adrenalin"
+no_disponible = "در دسترس نیست"
+encendido_aviso = "AFMF درایور تا وقتی نمایشگر باز است روشن است: در حالت تمام‌صفحه فریم‌های ساخته‌شده اضافه می‌کند. با بستن نمایشگر به حالت قبل برمی‌گردد"
+adrenalin_aviso = "AFMF درایور: طبق تنظیم Adrenalin"
+no_disponible_aviso = "AFMF به یک AMD Radeon پشتیبانی‌شده (RX 6000 یا جدیدتر) با درایور Adrenalin نیاز دارد"
+fallo = "تغییر AFMF ممکن نشد (جزئیات در لاگ)"
 
 [capture.rtx]
 apagada = "خاموش"

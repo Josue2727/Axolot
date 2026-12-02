@@ -29,6 +29,7 @@ mando_pausado = "Terputus"
 colores = "Warna"
 nitidez = "Penajaman AMD (CAS)"
 fluidez = "Kelancaran AMD (interpolasi)"
+afmf = "AFMF (driver)"
 rtx_vsr = "NVIDIA RTX Video (upscaling)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (upscaling)"
@@ -85,6 +86,15 @@ ia_corto_fallo = "Galat (lihat log)"
 no_amd = "Kelancaran AMD butuh kartu grafis AMD Radeon (AMF dari driver Adrenalin)"
 sin_amf = "Kelancaran AMD tidak tersedia: perbarui driver AMD Adrenalin"
 fallo = "Kelancaran AMD berhenti bekerja dan dimatikan (detail di log)"
+
+[capture.afmf]
+encendido = "Aktif"
+adrenalin = "Sesuai Adrenalin"
+no_disponible = "Tidak tersedia"
+encendido_aviso = "AFMF dari driver aktif selama penampil terbuka: menambahkan frame buatan dalam layar penuh. Saat penampil ditutup, kembali seperti semula"
+adrenalin_aviso = "AFMF dari driver: sesuai pengaturan di Adrenalin"
+no_disponible_aviso = "AFMF memerlukan AMD Radeon yang didukung (RX 6000 atau lebih baru) dengan driver Adrenalin"
+fallo = "Tidak dapat mengubah AFMF (detail di log)"
 
 [capture.rtx]
 apagada = "Mati"

@@ -28,6 +28,7 @@ mando_pausado = "ተቋርጧል"
 colores = "ቀለሞች"
 nitidez = "የAMD ጥርትነት (CAS)"
 fluidez = "የAMD ልስላሴ (ኢንተርፖሌሽን)"
+afmf = "AFMF (ድራይቨር)"
 rtx_vsr = "NVIDIA RTX Video (ማስፋት)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (ማስፋት)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "ስህተት (ሎጉን ይመልከቱ)"
 no_amd = "የAMD ልስላሴ የAMD Radeon ግራፊክስ ካርድ ይፈልጋል (ከAdrenalin ሾፌር የሚገኘው AMF)"
 sin_amf = "የAMD ልስላሴ አይገኝም: የAMD Adrenalin ሾፌርን ያዘምኑ"
 fallo = "የAMD ልስላሴ መሥራት አቁሞ ጠፍቷል (ዝርዝሮች በምዝግብ ማስታወሻው ውስጥ)"
+
+[capture.afmf]
+encendido = "በርቷል"
+adrenalin = "እንደ Adrenalin"
+no_disponible = "አይገኝም"
+encendido_aviso = "የድራይቨሩ AFMF መመልከቻው ክፍት እስካለ ድረስ በርቷል፦ በሙሉ ማያ ገጽ የተፈጠሩ ፍሬሞችን ይጨምራል። መመልከቻውን ሲዘጉ እንደነበረው ይመለሳል"
+adrenalin_aviso = "የድራይቨሩ AFMF፦ በAdrenalin እንደተቀናበረው"
+no_disponible_aviso = "AFMF የሚደገፍ AMD Radeon (RX 6000 ወይም አዲስ) ከAdrenalin ድራይቨር ጋር ያስፈልገዋል"
+fallo = "AFMFን መቀየር አልተቻለም (ዝርዝሮች በምዝግብ ማስታወሻው ውስጥ)"
 
 [capture.rtx]
 apagada = "ጠፍቷል"

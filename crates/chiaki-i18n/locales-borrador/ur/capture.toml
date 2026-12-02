@@ -28,6 +28,7 @@ mando_pausado = "منقطع"
 colores = "رنگ"
 nitidez = "AMD شارپننگ (CAS)"
 fluidez = "AMD روانی (درمیانی فریمز)"
+afmf = "AFMF ‏(ڈرائیور)"
 rtx_vsr = "NVIDIA RTX Video (اپ اسکیلنگ)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (اپ اسکیلنگ)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "خرابی (لاگ دیکھیں)"
 no_amd = "AMD روانی کو AMD Radeon گرافکس کارڈ درکار ہے (Adrenalin ڈرائیور کا AMF)"
 sin_amf = "AMD روانی دستیاب نہیں: AMD Adrenalin ڈرائیور اپ ڈیٹ کریں"
 fallo = "AMD روانی نے کام کرنا چھوڑ دیا اور اسے بند کر دیا گیا (تفصیلات لاگ میں)"
+
+[capture.afmf]
+encendido = "آن"
+adrenalin = "جیسا Adrenalin میں ہے"
+no_disponible = "دستیاب نہیں"
+encendido_aviso = "جب تک ویوئر کھلا ہے ڈرائیور کا AFMF آن ہے: فل اسکرین میں بنائے گئے فریمز شامل کرتا ہے۔ ویوئر بند کرنے پر پہلے جیسا ہو جاتا ہے"
+adrenalin_aviso = "ڈرائیور کا AFMF: جیسا Adrenalin میں سیٹ ہے"
+no_disponible_aviso = "AFMF کے لیے Adrenalin ڈرائیور کے ساتھ سپورٹ والا AMD Radeon ‏(RX 6000 یا نیا) چاہیے"
+fallo = "AFMF بدلا نہیں جا سکا (تفصیلات لاگ میں)"
 
 [capture.rtx]
 apagada = "بند"

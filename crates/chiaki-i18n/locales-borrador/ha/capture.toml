@@ -28,6 +28,7 @@ mando_pausado = "An cire haɗi"
 colores = "Launuka"
 nitidez = "Kaifin AMD (CAS)"
 fluidez = "Santsin AMD (cike firam)"
+afmf = "AFMF (direba)"
 rtx_vsr = "NVIDIA RTX Video (ƙara girma)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (ƙara girma)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Kuskure (duba log)"
 no_amd = "Santsin AMD yana buƙatar katin zane na AMD Radeon (AMF daga direban Adrenalin)"
 sin_amf = "Babu santsin AMD: sabunta direban AMD Adrenalin"
 fallo = "Santsin AMD ya daina aiki kuma an kashe shi (bayanai a log)"
+
+[capture.afmf]
+encendido = "A kunne"
+adrenalin = "Kamar yadda yake a Adrenalin"
+no_disponible = "Babu shi"
+encendido_aviso = "AFMF na direba yana kunne muddin mai kallo yana buɗe: yana ƙara firam da aka ƙirƙira a cikakken allo. Idan kuka rufe mai kallo, zai koma yadda yake"
+adrenalin_aviso = "AFMF na direba: kamar yadda aka saita a Adrenalin"
+no_disponible_aviso = "AFMF yana buƙatar AMD Radeon da ake tallafawa (RX 6000 ko sabo) tare da direban Adrenalin"
+fallo = "Ba a iya canza AFMF ba (bayanai a log)"
 
 [capture.rtx]
 apagada = "A kashe"
