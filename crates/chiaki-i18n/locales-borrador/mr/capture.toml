@@ -28,6 +28,7 @@ mando_pausado = "डिस्कनेक्ट झाला"
 colores = "रंग"
 nitidez = "AMD शार्पनिंग (CAS)"
 fluidez = "AMD सहजता (मधल्या फ्रेम)"
+afmf = "AFMF (ड्रायव्हर)"
 rtx_vsr = "NVIDIA RTX Video (अपस्केलिंग)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (अपस्केलिंग)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "त्रुटी (लॉग पाहा)"
 no_amd = "AMD सहजतेसाठी AMD Radeon ग्राफिक्स कार्ड लागते (Adrenalin ड्रायव्हरमधील AMF)"
 sin_amf = "AMD सहजता उपलब्ध नाही: AMD Adrenalin ड्रायव्हर अपडेट करा"
 fallo = "AMD सहजतेने काम करणे थांबवले आणि ती बंद केली (तपशील लॉगमध्ये)"
+
+[capture.afmf]
+encendido = "चालू"
+adrenalin = "Adrenalin प्रमाणे"
+no_disponible = "उपलब्ध नाही"
+encendido_aviso = "व्ह्यूअर उघडा असेपर्यंत ड्रायव्हरचे AFMF चालू आहे: पूर्ण स्क्रीनमध्ये तयार केलेल्या फ्रेम जोडते. व्ह्यूअर बंद केल्यावर आधीसारखे होते"
+adrenalin_aviso = "ड्रायव्हरचे AFMF: Adrenalin मध्ये सेट केल्याप्रमाणे"
+no_disponible_aviso = "AFMF साठी Adrenalin ड्रायव्हरसह समर्थित AMD Radeon (RX 6000 किंवा नवीन) हवे"
+fallo = "AFMF बदलता आले नाही (तपशील लॉगमध्ये)"
 
 [capture.rtx]
 apagada = "बंद"

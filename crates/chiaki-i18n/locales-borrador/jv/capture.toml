@@ -28,6 +28,7 @@ mando_pausado = "Pedhot"
 colores = "Warna"
 nitidez = "Ketajaman AMD (CAS)"
 fluidez = "Kelancaran AMD (interpolasi)"
+afmf = "AFMF (driver)"
 rtx_vsr = "NVIDIA RTX Video (upscaling)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (upscaling)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Kasalahan (deleng log)"
 no_amd = "Kelancaran AMD butuh kertu grafis AMD Radeon (AMF saka driver Adrenalin)"
 sin_amf = "Kelancaran AMD ora kasedhiya: anyari driver AMD Adrenalin"
 fallo = "Kelancaran AMD mandheg mlaku lan dipateni (rinciane ing log)"
+
+[capture.afmf]
+encendido = "Urip"
+adrenalin = "Kaya ing Adrenalin"
+no_disponible = "Ora kasedhiya"
+encendido_aviso = "AFMF saka driver urip salawasé panampil dibukak: nambahi frame gawéan ing layar kebak. Yen panampil ditutup, bali kaya sadurungé"
+adrenalin_aviso = "AFMF saka driver: miturut setelan ing Adrenalin"
+no_disponible_aviso = "AFMF butuh AMD Radeon sing didhukung (RX 6000 utawa luwih anyar) karo driver Adrenalin"
+fallo = "Ora bisa ngganti AFMF (rinciane ing log)"
 
 [capture.rtx]
 apagada = "Mati"

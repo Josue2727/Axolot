@@ -29,6 +29,7 @@ mando_pausado = "Отключен"
 colores = "Цвета"
 nitidez = "Резкость AMD (CAS)"
 fluidez = "Плавность AMD (интерполяция)"
+afmf = "AFMF (драйвер)"
 rtx_vsr = "NVIDIA RTX Video (увеличение)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (увеличение)"
@@ -85,6 +86,15 @@ ia_corto_fallo = "Ошибка (см. журнал)"
 no_amd = "Для плавности AMD нужна видеокарта AMD Radeon (AMF из драйвера Adrenalin)"
 sin_amf = "Плавность AMD недоступна: обновите драйвер AMD Adrenalin"
 fallo = "Плавность AMD перестала работать и была выключена (подробности в журнале)"
+
+[capture.afmf]
+encendido = "Включено"
+adrenalin = "Как в Adrenalin"
+no_disponible = "Недоступно"
+encendido_aviso = "AFMF драйвера включен, пока открыт просмотр: в полноэкранном режиме добавляет сгенерированные кадры. После закрытия просмотра все вернется как было"
+adrenalin_aviso = "AFMF драйвера: как настроено в Adrenalin"
+no_disponible_aviso = "Для AFMF нужна поддерживаемая AMD Radeon (RX 6000 или новее) с драйвером Adrenalin"
+fallo = "Не удалось изменить AFMF (подробности в журнале)"
 
 [capture.rtx]
 apagada = "Выкл."

@@ -28,6 +28,7 @@ mando_pausado = "已中斷連線"
 colores = "色彩"
 nitidez = "AMD 銳利化（CAS）"
 fluidez = "AMD 流暢度（插補）"
+afmf = "AFMF（驅動程式）"
 rtx_vsr = "NVIDIA RTX Video（放大）"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4（放大）"
@@ -84,6 +85,15 @@ ia_corto_fallo = "錯誤（請看記錄檔）"
 no_amd = "AMD 流暢度需要 AMD Radeon 顯示卡（Adrenalin 驅動程式的 AMF）"
 sin_amf = "無法使用 AMD 流暢度：請更新 AMD Adrenalin 驅動程式"
 fallo = "AMD 流暢度停止運作，已自動關閉（詳細資料在記錄檔中）"
+
+[capture.afmf]
+encendido = "開啟"
+adrenalin = "依照 Adrenalin"
+no_disponible = "無法使用"
+encendido_aviso = "檢視器開著時會開啟驅動程式的 AFMF：全螢幕時加入產生的畫格。關閉檢視器後會恢復原狀"
+adrenalin_aviso = "驅動程式的 AFMF：依照 Adrenalin 中的設定"
+no_disponible_aviso = "AFMF 需要支援的 AMD Radeon（RX 6000 或更新）搭配 Adrenalin 驅動程式"
+fallo = "無法變更 AFMF（詳細資料在記錄檔中）"
 
 [capture.rtx]
 apagada = "關閉"

@@ -28,6 +28,7 @@ mando_pausado = "Rozłączony"
 colores = "Kolory"
 nitidez = "Wyostrzanie AMD (CAS)"
 fluidez = "Płynność AMD (interpolacja)"
+afmf = "AFMF (sterownik)"
 rtx_vsr = "NVIDIA RTX Video (powiększanie)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (powiększanie)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Błąd (zobacz log)"
 no_amd = "Płynność AMD wymaga karty graficznej AMD Radeon (AMF ze sterownika Adrenalin)"
 sin_amf = "Płynność AMD jest niedostępna: zaktualizuj sterownik AMD Adrenalin"
 fallo = "Płynność AMD przestała działać i została wyłączona (szczegóły w logu)"
+
+[capture.afmf]
+encendido = "Włączone"
+adrenalin = "Jak w Adrenalinie"
+no_disponible = "Niedostępne"
+encendido_aviso = "AFMF sterownika jest włączone, dopóki podgląd jest otwarty: dodaje generowane klatki na pełnym ekranie. Po zamknięciu podglądu wraca do poprzedniego stanu"
+adrenalin_aviso = "AFMF sterownika: zgodnie z ustawieniem w Adrenalinie"
+no_disponible_aviso = "AFMF wymaga obsługiwanej karty AMD Radeon (RX 6000 lub nowszej) ze sterownikiem Adrenalin"
+fallo = "Nie udało się zmienić AFMF (szczegóły w logu)"
 
 [capture.rtx]
 apagada = "Wył."

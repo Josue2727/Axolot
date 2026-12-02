@@ -28,6 +28,7 @@ mando_pausado = "Niet verbonden"
 colores = "Kleuren"
 nitidez = "AMD-verscherping (CAS)"
 fluidez = "AMD-vloeiendheid (interpolatie)"
+afmf = "AFMF (driver)"
 rtx_vsr = "NVIDIA RTX Video (opschalen)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (opschalen)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Fout (zie het logboek)"
 no_amd = "AMD-vloeiendheid vereist een AMD Radeon-videokaart (AMF van het Adrenalin-stuurprogramma)"
 sin_amf = "AMD-vloeiendheid is niet beschikbaar: werk het AMD Adrenalin-stuurprogramma bij"
 fallo = "AMD-vloeiendheid werkte niet meer en is uitgezet (details in het log)"
+
+[capture.afmf]
+encendido = "Aan"
+adrenalin = "Zoals in Adrenalin"
+no_disponible = "Niet beschikbaar"
+encendido_aviso = "AFMF van de driver staat aan zolang de viewer open is: het voegt gegenereerde frames toe in volledig scherm. Sluit je de viewer, dan wordt het weer zoals het was"
+adrenalin_aviso = "AFMF van de driver: zoals ingesteld in Adrenalin"
+no_disponible_aviso = "AFMF vereist een ondersteunde AMD Radeon (RX 6000 of nieuwer) met de Adrenalin-driver"
+fallo = "Kan AFMF niet wijzigen (details in het log)"
 
 [capture.rtx]
 apagada = "Uit"

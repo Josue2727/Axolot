@@ -28,6 +28,7 @@ mando_pausado = "Đã ngắt kết nối"
 colores = "Màu"
 nitidez = "Làm nét AMD (CAS)"
 fluidez = "Độ mượt AMD (nội suy)"
+afmf = "AFMF (driver)"
 rtx_vsr = "NVIDIA RTX Video (phóng to)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (phóng to)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Lỗi (xem nhật ký)"
 no_amd = "Độ mượt AMD cần card đồ họa AMD Radeon (AMF trong driver Adrenalin)"
 sin_amf = "Không có độ mượt AMD: hãy cập nhật driver AMD Adrenalin"
 fallo = "Độ mượt AMD ngừng hoạt động và đã được tắt (chi tiết trong nhật ký)"
+
+[capture.afmf]
+encendido = "Bật"
+adrenalin = "Theo Adrenalin"
+no_disponible = "Không có"
+encendido_aviso = "AFMF của driver bật trong lúc trình xem đang mở: thêm khung hình tạo sẵn khi toàn màn hình. Đóng trình xem thì trở lại như cũ"
+adrenalin_aviso = "AFMF của driver: theo thiết lập trong Adrenalin"
+no_disponible_aviso = "AFMF cần AMD Radeon được hỗ trợ (RX 6000 trở lên) cùng driver Adrenalin"
+fallo = "Không đổi được AFMF (chi tiết trong nhật ký)"
 
 [capture.rtx]
 apagada = "Tắt"

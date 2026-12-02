@@ -29,6 +29,7 @@ mando_pausado = "বিচ্ছিন্ন"
 colores = "রং"
 nitidez = "AMD শার্পনিং (CAS)"
 fluidez = "AMD মসৃণতা (ইন্টারপোলেশন)"
+afmf = "AFMF (ড্রাইভার)"
 rtx_vsr = "NVIDIA RTX Video (আপস্কেলিং)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (আপস্কেলিং)"
@@ -85,6 +86,15 @@ ia_corto_fallo = "ত্রুটি (লগ দেখুন)"
 no_amd = "AMD মসৃণতার জন্য AMD Radeon গ্রাফিক্স কার্ড লাগে (Adrenalin ড্রাইভারের AMF)"
 sin_amf = "AMD মসৃণতা পাওয়া যাচ্ছে না: AMD Adrenalin ড্রাইভার আপডেট করুন"
 fallo = "AMD মসৃণতা কাজ করা বন্ধ করেছে আর বন্ধ করে দেওয়া হয়েছে (বিস্তারিত লগে)"
+
+[capture.afmf]
+encendido = "চালু"
+adrenalin = "Adrenalin-এর মতো"
+no_disponible = "উপলব্ধ নয়"
+encendido_aviso = "ভিউয়ার খোলা থাকা পর্যন্ত ড্রাইভারের AFMF চালু: পূর্ণ স্ক্রিনে তৈরি করা ফ্রেম যোগ করে। ভিউয়ার বন্ধ করলে আগের মতো ফিরে যায়"
+adrenalin_aviso = "ড্রাইভারের AFMF: Adrenalin-এ যেমন সেট করা আছে"
+no_disponible_aviso = "AFMF-এর জন্য Adrenalin ড্রাইভারসহ একটি সমর্থিত AMD Radeon (RX 6000 বা নতুন) দরকার"
+fallo = "AFMF বদলানো যায়নি (বিস্তারিত লগে)"
 
 [capture.rtx]
 apagada = "বন্ধ"

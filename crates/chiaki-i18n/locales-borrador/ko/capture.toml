@@ -28,6 +28,7 @@ mando_pausado = "연결 끊김"
 colores = "색상"
 nitidez = "AMD 선명도 (CAS)"
 fluidez = "AMD 부드러움 (보간)"
+afmf = "AFMF (드라이버)"
 rtx_vsr = "NVIDIA RTX Video (업스케일)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (업스케일)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "오류(로그 참고)"
 no_amd = "AMD 부드러움에는 AMD Radeon 그래픽 카드(Adrenalin 드라이버의 AMF)가 필요합니다"
 sin_amf = "AMD 부드러움을 사용할 수 없습니다: AMD Adrenalin 드라이버를 업데이트하세요"
 fallo = "AMD 부드러움이 작동을 멈춰 꺼졌습니다(자세한 내용은 로그)"
+
+[capture.afmf]
+encendido = "켜짐"
+adrenalin = "Adrenalin 설정대로"
+no_disponible = "사용할 수 없음"
+encendido_aviso = "뷰어가 열려 있는 동안 드라이버 AFMF가 켜집니다: 전체 화면에서 생성된 프레임을 추가합니다. 뷰어를 닫으면 원래대로 돌아갑니다"
+adrenalin_aviso = "드라이버 AFMF: Adrenalin에서 설정한 대로"
+no_disponible_aviso = "AFMF를 쓰려면 Adrenalin 드라이버가 있는 지원되는 AMD Radeon(RX 6000 이상)이 필요합니다"
+fallo = "AFMF를 바꾸지 못했습니다(자세한 내용은 로그)"
 
 [capture.rtx]
 apagada = "꺼짐"

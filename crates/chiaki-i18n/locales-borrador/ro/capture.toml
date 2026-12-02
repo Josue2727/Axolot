@@ -28,6 +28,7 @@ mando_pausado = "Deconectat"
 colores = "Culori"
 nitidez = "Claritate AMD (CAS)"
 fluidez = "Fluiditate AMD (interpolare)"
+afmf = "AFMF (driver)"
 rtx_vsr = "NVIDIA RTX Video (mărire)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (mărire)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Eroare (vezi jurnalul)"
 no_amd = "Fluiditatea AMD necesită o placă grafică AMD Radeon (AMF din driverul Adrenalin)"
 sin_amf = "Fluiditatea AMD nu este disponibilă: actualizați driverul AMD Adrenalin"
 fallo = "Fluiditatea AMD a încetat să funcționeze și a fost dezactivată (detalii în jurnal)"
+
+[capture.afmf]
+encendido = "Activat"
+adrenalin = "Ca în Adrenalin"
+no_disponible = "Indisponibil"
+encendido_aviso = "AFMF din driver este activat cât timp vizualizatorul e deschis: adaugă cadre generate pe ecran complet. La închiderea vizualizatorului revine cum era"
+adrenalin_aviso = "AFMF din driver: cum e setat în Adrenalin"
+no_disponible_aviso = "AFMF are nevoie de un AMD Radeon compatibil (RX 6000 sau mai nou) cu driverul Adrenalin"
+fallo = "Nu s-a putut schimba AFMF (detalii în jurnal)"
 
 [capture.rtx]
 apagada = "Oprit"

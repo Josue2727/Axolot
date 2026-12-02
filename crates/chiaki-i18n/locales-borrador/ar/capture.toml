@@ -29,6 +29,7 @@ mando_pausado = "غير متصل"
 colores = "الألوان"
 nitidez = "حدة AMD ‏(CAS)"
 fluidez = "سلاسة AMD (استيفاء)"
+afmf = "AFMF ‏(برنامج التشغيل)"
 rtx_vsr = "NVIDIA RTX Video (تكبير)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (تكبير)"
@@ -85,6 +86,15 @@ ia_corto_fallo = "خطأ (راجع السجل)"
 no_amd = "تحتاج سلاسة AMD إلى بطاقة رسوميات AMD Radeon ‏(AMF من برنامج تشغيل Adrenalin)"
 sin_amf = "سلاسة AMD غير متاحة: حدّث برنامج تشغيل AMD Adrenalin"
 fallo = "توقفت سلاسة AMD عن العمل وأُوقفت (التفاصيل في السجل)"
+
+[capture.afmf]
+encendido = "مُفعّل"
+adrenalin = "كما في Adrenalin"
+no_disponible = "غير متاح"
+encendido_aviso = "AFMF من برنامج التشغيل مُفعّل ما دام العارض مفتوحًا: يضيف إطارات مولَّدة في وضع ملء الشاشة. عند إغلاق العارض يعود كما كان"
+adrenalin_aviso = "AFMF من برنامج التشغيل: كما هو مضبوط في Adrenalin"
+no_disponible_aviso = "AFMF يحتاج إلى بطاقة AMD Radeon مدعومة (RX 6000 أو أحدث) مع برنامج التشغيل Adrenalin"
+fallo = "تعذّر تغيير AFMF ‏(التفاصيل في السجل)"
 
 [capture.rtx]
 apagada = "متوقف"

@@ -55,6 +55,10 @@ términos de cada glosario. Conviene mirarlas primero:
 - `red.toml` entero (los 33): «Jugar fuera de casa», la prueba de red (NAT, UPnP, CGNAT) y sus
   consejos. Depende de `locales/en/red.toml`, que llega con la rama de integración; hasta mezclarla,
   la prueba `claves_y_marcadores_coinciden` falla por claves de más.
+- AFMF del driver (`capture.menu.afmf` y `capture.afmf`), la sincronización vertical del visor
+  (`settings.extras.viewer_vsync` y `viewer_vsync_desc`) y el editor de paletas (`editor_tema.toml`
+  entero), en los 33. Se tradujeron juntos desde `en` con las reglas de cada glosario (registro,
+  comillas, marcas RTL antes de «(» tras texto latino y frases sin género donde el verbo lo marca).
 
 ## Los 10 que se agregaron después
 

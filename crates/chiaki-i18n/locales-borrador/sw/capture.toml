@@ -28,6 +28,7 @@ mando_pausado = "Imetenganishwa"
 colores = "Rangi"
 nitidez = "Unoaji wa AMD (CAS)"
 fluidez = "Ulaini wa AMD (interpolation)"
+afmf = "AFMF (kiendeshi)"
 rtx_vsr = "NVIDIA RTX Video (kukuza)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (kukuza)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "Hitilafu (tazama kumbukumbu)"
 no_amd = "Ulaini wa AMD unahitaji kadi ya michoro ya AMD Radeon (AMF kutoka kiendeshi cha Adrenalin)"
 sin_amf = "Ulaini wa AMD haupatikani: sasisha kiendeshi cha AMD Adrenalin"
 fallo = "Ulaini wa AMD uliacha kufanya kazi na umezimwa (maelezo kwenye kumbukumbu)"
+
+[capture.afmf]
+encendido = "Imewashwa"
+adrenalin = "Kama ilivyo kwenye Adrenalin"
+no_disponible = "Haipatikani"
+encendido_aviso = "AFMF ya kiendeshi imewashwa muda wote kitazamaji kikiwa wazi: inaongeza fremu zilizotengenezwa kwenye skrini nzima. Ukifunga kitazamaji, inarudi ilivyokuwa"
+adrenalin_aviso = "AFMF ya kiendeshi: kama ilivyowekwa kwenye Adrenalin"
+no_disponible_aviso = "AFMF inahitaji AMD Radeon inayotumika (RX 6000 au mpya zaidi) pamoja na kiendeshi cha Adrenalin"
+fallo = "Imeshindwa kubadilisha AFMF (maelezo kwenye kumbukumbu)"
 
 [capture.rtx]
 apagada = "Imezimwa"

@@ -28,6 +28,7 @@ mando_pausado = "ตัดการเชื่อมต่อ"
 colores = "สี"
 nitidez = "ความคมชัด AMD (CAS)"
 fluidez = "ความลื่นไหล AMD (เฟรมแทรก)"
+afmf = "AFMF (ไดรเวอร์)"
 rtx_vsr = "NVIDIA RTX Video (ขยายภาพ)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (ขยายภาพ)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "ข้อผิดพลาด (ดูบันทึก)"
 no_amd = "ความลื่นไหล AMD ต้องใช้การ์ดจอ AMD Radeon (AMF จากไดรเวอร์ Adrenalin)"
 sin_amf = "ใช้ความลื่นไหล AMD ไม่ได้: อัปเดตไดรเวอร์ AMD Adrenalin"
 fallo = "ความลื่นไหล AMD หยุดทำงานและถูกปิดแล้ว (รายละเอียดในล็อก)"
+
+[capture.afmf]
+encendido = "เปิด"
+adrenalin = "ตาม Adrenalin"
+no_disponible = "ใช้ไม่ได้"
+encendido_aviso = "AFMF ของไดรเวอร์เปิดอยู่ตลอดที่ตัวดูเปิดอยู่: เพิ่มเฟรมที่สร้างขึ้นในโหมดเต็มจอ เมื่อปิดตัวดูจะกลับเป็นเหมือนเดิม"
+adrenalin_aviso = "AFMF ของไดรเวอร์: ตามที่ตั้งไว้ใน Adrenalin"
+no_disponible_aviso = "AFMF ต้องใช้ AMD Radeon ที่รองรับ (RX 6000 ขึ้นไป) พร้อมไดรเวอร์ Adrenalin"
+fallo = "เปลี่ยน AFMF ไม่ได้ (รายละเอียดในล็อก)"
 
 [capture.rtx]
 apagada = "ปิด"

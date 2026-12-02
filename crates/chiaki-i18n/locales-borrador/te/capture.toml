@@ -28,6 +28,7 @@ mando_pausado = "డిస్‌కనెక్ట్ అయింది"
 colores = "రంగులు"
 nitidez = "AMD షార్పెనింగ్ (CAS)"
 fluidez = "AMD సున్నితత్వం (మధ్య ఫ్రేమ్‌లు)"
+afmf = "AFMF (డ్రైవర్)"
 rtx_vsr = "NVIDIA RTX Video (అప్‌స్కేలింగ్)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (అప్‌స్కేలింగ్)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "లోపం (లాగ్ చూడండి)"
 no_amd = "AMD సున్నితత్వానికి AMD Radeon గ్రాఫిక్స్ కార్డ్ కావాలి (Adrenalin డ్రైవర్‌లోని AMF)"
 sin_amf = "AMD సున్నితత్వం అందుబాటులో లేదు: AMD Adrenalin డ్రైవర్‌ను అప్‌డేట్ చేయండి"
 fallo = "AMD సున్నితత్వం పనిచేయడం ఆగిపోయింది, దాన్ని ఆఫ్ చేశాం (వివరాలు లాగ్‌లో)"
+
+[capture.afmf]
+encendido = "ఆన్"
+adrenalin = "Adrenalin‌లో ఉన్నట్టు"
+no_disponible = "అందుబాటులో లేదు"
+encendido_aviso = "వ్యూయర్ తెరిచి ఉన్నంతసేపు డ్రైవర్ AFMF ఆన్‌లో ఉంటుంది: పూర్తి స్క్రీన్‌లో తయారుచేసిన ఫ్రేమ్‌లను జోడిస్తుంది. వ్యూయర్ మూసేస్తే ముందున్నట్టే అవుతుంది"
+adrenalin_aviso = "డ్రైవర్ AFMF: Adrenalin‌లో సెట్ చేసినట్టు"
+no_disponible_aviso = "AFMF‌కి Adrenalin డ్రైవర్‌తో సపోర్ట్ ఉన్న AMD Radeon (RX 6000 లేదా కొత్తది) కావాలి"
+fallo = "AFMF మార్చలేకపోయాం (వివరాలు లాగ్‌లో)"
 
 [capture.rtx]
 apagada = "ఆఫ్"

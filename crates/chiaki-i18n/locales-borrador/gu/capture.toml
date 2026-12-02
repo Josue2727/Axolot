@@ -28,6 +28,7 @@ mando_pausado = "ડિસ્કનેક્ટ થયું"
 colores = "રંગો"
 nitidez = "AMD શાર્પનિંગ (CAS)"
 fluidez = "AMD સ્મૂથનેસ (ઇન્ટરપોલેશન)"
+afmf = "AFMF (ડ્રાઇવર)"
 rtx_vsr = "NVIDIA RTX Video (અપસ્કેલિંગ)"
 rtx_hdr = "NVIDIA RTX Video HDR"
 fsr = "AMD FSR 4 (અપસ્કેલિંગ)"
@@ -84,6 +85,15 @@ ia_corto_fallo = "ભૂલ (લૉગ જુઓ)"
 no_amd = "AMD સ્મૂથનેસ માટે AMD Radeon ગ્રાફિક્સ કાર્ડ જોઈએ (Adrenalin ડ્રાઇવરનું AMF)"
 sin_amf = "AMD સ્મૂથનેસ ઉપલબ્ધ નથી: AMD Adrenalin ડ્રાઇવર અપડેટ કરો"
 fallo = "AMD સ્મૂથનેસે કામ કરવાનું બંધ કર્યું અને તેને બંધ કરવામાં આવ્યું (વિગતો લૉગમાં)"
+
+[capture.afmf]
+encendido = "ચાલુ"
+adrenalin = "Adrenalin મુજબ"
+no_disponible = "ઉપલબ્ધ નથી"
+encendido_aviso = "વ્યૂઅર ખુલ્લું હોય ત્યાં સુધી ડ્રાઇવરનું AFMF ચાલુ છે: પૂર્ણ સ્ક્રીનમાં બનાવેલી ફ્રેમ ઉમેરે છે. વ્યૂઅર બંધ કરતાં પહેલાં જેવું હતું તેવું થઈ જાય છે"
+adrenalin_aviso = "ડ્રાઇવરનું AFMF: Adrenalinમાં સેટ કર્યા મુજબ"
+no_disponible_aviso = "AFMF માટે Adrenalin ડ્રાઇવર સાથે સપોર્ટેડ AMD Radeon (RX 6000 અથવા નવું) જોઈએ"
+fallo = "AFMF બદલી શકાયું નહીં (વિગતો લૉગમાં)"
 
 [capture.rtx]
 apagada = "બંધ"
