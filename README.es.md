@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 1.2.0 beta" src="https://img.shields.io/badge/versi%C3%B3n-1.2.0%20beta-FF4F9A">
+  <img alt="Versión 1.0.0 beta" src="https://img.shields.io/badge/versi%C3%B3n-1.0.0%20beta-FF4F9A">
   <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-8B5CF6">
   <img alt="Linux beta" src="https://img.shields.io/badge/Linux-beta-8B5CF6">
   <img alt="Hecho en Rust" src="https://img.shields.io/badge/Rust-estable-FF9F45">
@@ -50,8 +50,8 @@ https://github.com/user-attachments/assets/2f7072cb-4697-4e08-9e31-4da965dca9d9
 
 ## Descargar
 
-**Windows 10/11 (x64):** baja **`axolot-setup-1.2.0.exe`** de la
-[versión 1.2.0 beta](https://github.com/Josue2727/Axolot/releases/tag/v1.2.0) y ábrelo. Instala
+**Windows 10/11 (x64):** baja **`axolot-setup-1.0.0.exe`** de la
+[versión 1.0.0 beta](https://github.com/Josue2727/Axolot/releases/tag/1.0.0) y ábrelo. Instala
 solo para ti sin permisos de administrador, o para todos en el PC, y también puede instalar OBS
 Studio. Además hay un `.msi` para `msiexec`, Intune o directivas de grupo, y un `.zip` portátil.
 Compruébalos con `SHA256SUMS.txt`.

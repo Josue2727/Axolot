@@ -99,7 +99,7 @@ if ($publico) {
 $reglas = @(
     @{ name = "Rama principal"; target = "branch"; include = "refs/heads/$Rama"
        rules = @(@{ type = "deletion" }, @{ type = "non_fast_forward" }) },
-    @{ name = "Versiones"; target = "tag"; include = "refs/tags/v*"
+    @{ name = "Versiones"; target = "tag"; include = "refs/tags/*"
        rules = @(@{ type = "deletion" }, @{ type = "update" }, @{ type = "non_fast_forward" }) }
 )
 $existentes = @()
