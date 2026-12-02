@@ -686,11 +686,11 @@ dependencies = [
 
 [[package]]
 name = "axolot-msi-ca"
-version = "1.0.0"
+version = "1.0.1"
 
 [[package]]
 name = "axolot-setup"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "cab",
  "cfb",
@@ -1240,7 +1240,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-amf"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "libloading",
  "windows 0.62.2",
@@ -1248,7 +1248,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-app"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chiaki-captura",
  "chiaki-core",
@@ -1273,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-captura"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chiaki-amf",
  "chiaki-core",
@@ -1294,7 +1294,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-cli"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chiaki-core",
  "chiaki-media",
@@ -1309,7 +1309,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-core"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "aes 0.8.4",
  "base64",
@@ -1341,7 +1341,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-equipo"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chiaki-nvidia",
  "chiaki-settings",
@@ -1351,7 +1351,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-escalado"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chiaki-amf",
  "libloading",
@@ -1363,7 +1363,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-extensiones"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chiaki-settings",
  "crc32fast",
@@ -1377,7 +1377,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-extensiones-codigo"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chiaki-extensiones",
  "crc32fast",
@@ -1394,7 +1394,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-i18n"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "toml 0.8.23",
  "unicode-bidi",
@@ -1403,7 +1403,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-input"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chiaki-core",
  "gilrs",
@@ -1419,7 +1419,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-media"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "bytes",
  "chiaki-core",
@@ -1435,7 +1435,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-nvidia"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "tracing",
  "windows 0.62.2",
@@ -1443,7 +1443,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-plus"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64",
  "chiaki-core",
@@ -1466,7 +1466,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-remote"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64",
  "chiaki-core",
@@ -1486,7 +1486,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-render"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chiaki-amf",
  "chiaki-core",
@@ -1503,7 +1503,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-settings"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64",
  "rust-ini",
@@ -1517,7 +1517,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-steam"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "thiserror 2.0.20",
  "tracing",
@@ -1526,7 +1526,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-ui"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chiaki-captura",
  "chiaki-core",
@@ -1560,7 +1560,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-virtualcam"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chiaki-settings",
  "thiserror 2.0.20",
@@ -1572,7 +1572,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-vr"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "openxr",
  "serde_json",
@@ -1582,7 +1582,7 @@ dependencies = [
 
 [[package]]
 name = "chiaki-xbox"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "futures-lite 2.6.1",
  "oo7",
