@@ -21,6 +21,20 @@
     <p xml:lang="es">Es un proyecto hecho por gusto. No es una app oficial ni tiene relación con
       Sony Interactive Entertainment.</p>
   </description>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Home: your console ready to play, your consoles in a row and your recent clips</caption>
+      <image>https://raw.githubusercontent.com/Josue2727/Axolot/main/docs/screenshots/inicio.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>TV mode: full screen with large console cards, for the controller from the couch</caption>
+      <image>https://raw.githubusercontent.com/Josue2727/Axolot/main/docs/screenshots/modo-tv.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Appearance settings: color themes and Home backgrounds</caption>
+      <image>https://raw.githubusercontent.com/Josue2727/Axolot/main/docs/screenshots/temas.png</image>
+    </screenshot>
+  </screenshots>
   <launchable type="desktop-id">io.github.Josue2727.Axolot.desktop</launchable>
   <url type="homepage">https://github.com/Josue2727/Axolot</url>
   <url type="bugtracker">https://github.com/Josue2727/Axolot/issues</url>
@@ -39,10 +53,10 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="1.2.0" date="2026-11-29" type="development"/>
-    <release version="1.1.0" date="2026-11-27">
+    <release version="1.0.0" date="2026-12-02">
+      <url type="details">https://github.com/Josue2727/Axolot/releases/tag/1.0.0</url>
       <description>
-        <p>First build for Linux (testing).</p>
+        <p>First public release (beta).</p>
       </description>
     </release>
   </releases>
