@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only
 //! Extra: lo que pasa con cada clip guardado (Ajustes → Extras → Grabación).
 //!
-//! - Un sonido corto al guardarlo: uno de los tres hechos con SoundCraft (ver
+//! - Un sonido corto al guardarlo: one of three from Kenney's CC0 Interface Sounds (see
 //!   `assets/sonidos/LEEME.md`; Burbuja de entrada) o uno tuyo ([`poner_propio`]).
 //! - Moverlo a la carpeta de clips elegida.
-//! - Nombrarlo con el juego y la fecha (`Astro Bot 2026-11-27 18-30-05.mp4`).
+//! - Name it from a format ([`nombre_con_plantilla`]; by default the game and the date:
+//!   `Astro Bot 2026-11-27 18-30-05.mp4`).
 //! - Mandar a la Papelera los clips de Axolot con más de N días.
 //!
 //! El sonido viene encendido; lo demás, apagado. Los ajustes se leen en el momento de guardar

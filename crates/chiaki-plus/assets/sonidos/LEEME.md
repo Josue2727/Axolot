@@ -1,15 +1,19 @@
-# Sonidos de «clip guardado»
+# "Clip saved" sounds
 
-`clip-destello.wav`, `clip-burbuja.wav` y `clip-cristal.wav` son sonidos originales de
-Axolot (misma licencia que el proyecto). Se hicieron con
-[SoundCraft](https://github.com/storytold/soundcraft) 0.20.1 (MIT o Apache-2.0), con su
-sintetizador sustractivo y su reverb de placa, sin muestras de terceros.
+`clip-destello.wav`, `clip-burbuja.wav` and `clip-cristal.wav` come from Kenney's
+[Interface Sounds](https://kenney.nl/assets/interface-sounds) 1.0 pack, made by people and
+released under [CC0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain; credit
+is welcome but not required). Its license file is `LICENSE-kenney.txt`.
 
-- `fuentes/*.scraft`: las sesiones, para abrirlas en SoundCraft y retocarlas.
-- `fuentes/sonidos_clip.py`: el script que arma las sesiones con `soundcraft-cli`, deja el
-  pico en −6 dBFS y exporta a WAV de 16 bits y 44,1 kHz.
+| Axolot | Kenney |
+| --- | --- |
+| Destello (flash) | `confirmation_001.ogg` |
+| Burbuja (bubble), the default | `drop_004.ogg` |
+| Cristal (crystal) | `glass_001.ogg` |
 
-Burbuja es el de entrada. En Ajustes → Extras → Grabación también se puede usar un sonido
-propio: un WAV de hasta 5 MB se copia tal cual y lo demás (MP3, OGG, M4A, el audio de un
-video) se convierte con ffmpeg, solo los primeros 5 segundos. La copia queda en
-`data\sonido-clip.wav`.
+`fuentes/` keeps those three `.ogg` files and `convert.py`, which turns them into 16-bit,
+44.1 kHz stereo WAV with the peak at −6 dBFS: `python fuentes/convert.py <ffmpeg>`.
+
+In Settings → Extras → Recording you can also use a sound of your own: a WAV of up to 5 MB is
+copied as is, and anything else (MP3, OGG, M4A, the audio of a video) is converted with ffmpeg,
+only its first 5 seconds. The copy is kept in `data\sonido-clip.wav`.
