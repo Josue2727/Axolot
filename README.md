@@ -350,7 +350,12 @@ sudo) and installs it for your user in `~/.local`, without a password, or with `
 `/usr/local` (sudo only to copy). It adds the app menu entry, bundles FFmpeg 7.1 when your
 distribution doesn't have it and tells you which libraries are missing. Running it again
 updates; `--uninstall` removes it (your settings stay in `~/.local/share/axolot` unless you add
-`--delete-data`). `--help` lists the rest.
+`--delete-data`). `--help` lists the rest. The same script works without cloning anything, through
+a pipe (`curl -fsSL <URL>/instalar.sh | sh`): it downloads the release, checks its SHA-256, asks
+before installing packages or Rust and, when run again, updates. On NixOS it installs the Nix
+package (`packaging/linux/nix`, or `flake.nix`), and on Fedora Atomic or Bazzite it builds inside
+a toolbox container. The distributions it was tested on, and how, are in
+[docs/PRUEBAS-LINUX.md](docs/PRUEBAS-LINUX.md) (in Spanish).
 
 Requirements:
 - Windows 10/11 x64 and a DirectX 11 GPU;

@@ -7,6 +7,9 @@ crates/chiaki-core/src/rpcrypt/rpcrypt_tables.rs linguist-generated=true
 *.sh text eol=lf
 PKGBUILD text eol=lf
 packaging/linux/* text eol=lf
+packaging/linux/nix/* text eol=lf
+*.nix text eol=lf
+*.ks text eol=lf
 
 # Flujos de video de prueba: binarios, sin tocar los finales de línea.
 *.h264 binary
