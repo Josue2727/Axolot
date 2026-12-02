@@ -33,6 +33,17 @@ not an official app (see [Disclaimer](#disclaimer)). It was born for one game ab
 
 https://github.com/user-attachments/assets/ab2a9ca6-6ba3-4acb-b3a1-a9e3d42d5e38
 
+<p align="center">
+  <a href="https://github.com/Josue2727/Axolot/releases/tag/1.0.0"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows-FF4F9A?style=for-the-badge"></a>
+  <a href="#download"><img alt="Install on Linux" src="https://img.shields.io/badge/Install-Linux%20beta-8B5CF6?style=for-the-badge"></a>
+  <a href="https://docs.mjosue.me/"><img alt="Read the guides" src="https://img.shields.io/badge/Read-the%20guides-22D3EE?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <img src="docs/capturas/en/inicio.webp" width="49%" alt="Axolot's Home: the PS5 ready to play with a big Play button, your consoles in a row and your recent clips">
+  <img src="docs/capturas/en/modo-tv.webp" width="49%" alt="TV mode: full screen with large console cards, used with the controller from the couch">
+</p>
+
 ## Contents
 
 - [Download](#download)
@@ -41,6 +52,7 @@ https://github.com/user-attachments/assets/ab2a9ca6-6ba3-4acb-b3a1-a9e3d42d5e38
 - [Capture cards: what to buy](#capture-cards-what-to-buy)
 - [Keys](#keys)
 - [Install options and building](#install-options-and-building)
+- [Questions](#questions)
 - [Measured performance](#measured-performance)
 - [Please be patient](#please-be-patient)
 - [Credits](#credits)
@@ -151,6 +163,10 @@ other scenes. More in the [clips guide](https://docs.mjosue.me/guides/clips/).
 - **Steam:** adds Axolot and the capture-card viewer to your library with artwork, and handles
   Steam Input for the DualSense.
 - **Updates:** Axolot can update itself when it opens, keeping your settings and recordings.
+
+<p align="center">
+  <img src="docs/capturas/en/temas.webp" width="80%" alt="Settings › Appearance: a preview of Home, 15 color themes and the Home backgrounds">
+</p>
 
 ## First steps
 
@@ -272,6 +288,24 @@ FFmpeg 7.1 (shared build) and Opus are loaded at run time from next to the execu
 `CHIAKI_FFMPEG_DIR` and `CHIAKI_OPUS_DIR` variables point the tests at them.
 `scripts/build-portable-zip.ps1` builds the portable zip.
 
+## Questions
+
+**Do I need PlayStation Plus or Game Pass?** No. Remote Play of your own PS5, PS4 or Xbox doesn't
+need a subscription.
+
+**Can I play away from home?** With a PS5 or PS4, yes, over the internet: **Settings › Stream ›
+Playing away from home** checks your network first. Xbox Remote Play in Axolot works on your home
+network for now.
+
+**Mac, Android or iPhone?** Not yet: Axolot runs on Windows 10/11 and, in beta, on Linux.
+
+**The picture stutters or breaks up.** Use a network cable on the console or the PC, lower the
+bitrate before the resolution, and see [Troubleshooting](https://docs.mjosue.me/help/troubleshooting/).
+
+**Where are my settings and logs?** On Windows, in the `data` folder next to `axolot.exe`
+(`%LOCALAPPDATA%\Axolot\data` in an Only me install), or in `%APPDATA%\Axolot` when Axolot is
+installed for all users. On Linux, in `~/.local/share/axolot`. Uninstalling keeps them.
+
 ## Measured performance
 
 We measured Axolot next to other Remote Play clients on one PC, one PS5 and one Xbox One S on a
@@ -331,7 +365,7 @@ Axolot is built on the work of others, who did all of the hard part:
 **GNU AGPL v3** (see [LICENSE](LICENSE)). Code ported from chiaki-ng keeps its
 `AGPL-3.0-only-OpenSSL` notice. Axolot is a modified version of chiaki-rust, changed by the Axolot
 contributors since November 2026; the git history records every change. The documentation site's
-text and screenshots are CC BY-NC-SA 4.0.
+text and screenshots, and the screenshots in `docs/capturas`, are CC BY-NC-SA 4.0.
 
 Anyone may share or even sell copies, but only under this same license and with the complete
 source code, which the buyer can then share for free. The official builds are always free.
