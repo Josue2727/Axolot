@@ -33,7 +33,8 @@
 #   <prefijo>/bin/axolot, <prefijo>/lib/axolot/ (el FFmpeg que lleva y instalado.txt, la lista
 #   de lo instalado, que usan la actualización y --desinstalar), y en <datos> la entrada del menú
 #   de aplicaciones, el ícono y el metainfo. Para todos, además /etc/sysctl.d/60-axolot.conf
-#   (deja pedir un búfer de red de 4 MB; ver ese archivo). Los ajustes, consolas y grabaciones de
+#   (deja pedir un búfer de red de 4 MB; ver ese archivo) y /etc/udev/rules.d/70-axolot.rules
+#   (los mandos de PlayStation por hidraw, sin ser root). Los ajustes, consolas y grabaciones de
 #   cada usuario están en ~/.local/share/axolot: no se tocan salvo con --borrar-datos.
 set -eu
 
@@ -73,7 +74,7 @@ Usage: instalar.sh [options]
   --ffmpeg DIR       bundle the FFmpeg 7.1 libraries in DIR (when the distribution lacks them)
   --prefix DIR       program in DIR/bin and DIR/lib (with --all-users, the menu entry in DIR/share)
   --dependencies     first install the build dependencies (packaging/linux/deps.sh, with sudo)
-  --no-sysctl        with --all-users: skip /etc/sysctl.d/60-axolot.conf
+  --no-sysctl        with --all-users: skip /etc/sysctl.d/60-axolot.conf and the udev rule
   --from URL         download Axolot from URL (a folder with SHA256SUMS.txt) instead of using
                      what is next to this script; the default when there is nothing next to it
   --build            with a download: build from the source even if a ready-made build exists
@@ -204,6 +205,7 @@ entrada=$datos/applications/$ID_APP.desktop
 icono=$datos/icons/hicolor/512x512/apps/$ID_APP.png
 metainfo=$datos/metainfo/$ID_APP.metainfo.xml
 conf_sysctl=/etc/sysctl.d/60-axolot.conf
+regla_udev=/etc/udev/rules.d/70-axolot.rules
 
 # La carpeta de las descargas y de la compilación de una instalación desde un enlace.
 carpeta_trabajo() {
@@ -301,7 +303,7 @@ quitar() {
     esac
     # Nunca se borra nada fuera de lo que instala este script.
     case $f in
-      "$prefijo"/* | "$datos"/* | "$conf_sysctl") rm -f -- "$f" ;;
+      "$prefijo"/* | "$datos"/* | "$conf_sysctl" | "$regla_udev") rm -f -- "$f" ;;
       *) nota "not deleting $f: it is outside the install folders" ;;
     esac
   done <"$lista"
@@ -547,6 +549,83 @@ if [ -z "$como_root" ] && [ -z "$binario" ]; then
   fi
 fi
 
+# Avisa de las bibliotecas que el Axolot instalado no encuentra en este sistema, con el paquete
+# de la distro que las trae.
+revisar_bibliotecas() {
+cache=$(ldconfig_p)
+faltan=
+for so in libvulkan.so.1 libwayland-client.so.0 libopus.so.0 libva.so.2 libva-drm.so.2 \
+  libavcodec.so.61 libavutil.so.59 libswscale.so.8; do
+  [ -e "$libdir/$so" ] && continue
+  printf '%s\n' "$cache" | grep -q "^[[:space:]]*$so " && continue
+  faltan="$faltan $so"
+done
+if hay ldd; then
+  for so in $(ldd "$bindir/axolot" 2>/dev/null | sed -n 's/^[[:space:]]*\([^[:space:]]*\) => not found.*/\1/p'); do
+    case " $faltan " in
+      *" $so "*) ;;
+      *) faltan="$faltan $so" ;;
+    esac
+  done
+fi
+if [ -n "$faltan" ]; then
+  familia=$(familia_distro)
+  paquetes='' cmd=''
+  for so in $faltan; do
+    case $familia in
+      *" debian "* | *" ubuntu "*)
+        case $so in
+          libvulkan.so.1) p=libvulkan1 ;; libwayland-client.so.0) p=libwayland-client0 ;;
+          libopus.so.0) p=libopus0 ;; libva.so.2) p=libva2 ;; libva-drm.so.2) p=libva-drm2 ;;
+          libavcodec.so.61) p=libavcodec61 ;; libavutil.so.59) p=libavutil59 ;;
+          libswscale.so.8) p=libswscale8 ;; libxkbcommon.so.0) p=libxkbcommon0 ;;
+          libxkbcommon-x11.so.0) p=libxkbcommon-x11-0 ;; libasound.so.2) p=libasound2t64 ;;
+          *) p= ;;
+        esac
+        cmd="sudo apt install" ;;
+      *" fedora "*)
+        case $so in
+          libvulkan.so.1) p=vulkan-loader ;; libwayland-client.so.0) p=libwayland-client ;;
+          libopus.so.0) p=opus ;; libva.so.2 | libva-drm.so.2) p=libva ;;
+          libxkbcommon.so.0) p=libxkbcommon ;; libxkbcommon-x11.so.0) p=libxkbcommon-x11 ;;
+          libasound.so.2) p=alsa-lib ;; *) p= ;;
+        esac
+        cmd="sudo dnf install"
+        # En un sistema por imágenes los paquetes del sistema se agregan con rpm-ostree.
+        if es_de_imagen; then cmd="rpm-ostree install"; fi
+        ;;
+      *" arch "*)
+        case $so in
+          libvulkan.so.1) p=vulkan-icd-loader ;; libwayland-client.so.0) p=wayland ;;
+          libopus.so.0) p=opus ;; libva.so.2 | libva-drm.so.2) p=libva ;;
+          libxkbcommon.so.0) p=libxkbcommon ;; libxkbcommon-x11.so.0) p=libxkbcommon-x11 ;;
+          libasound.so.2) p=alsa-lib ;; *) p= ;;
+        esac
+        cmd="sudo pacman -S" ;;
+      *" suse "* | *" opensuse "*)
+        case $so in
+          libvulkan.so.1) p=libvulkan1 ;; libwayland-client.so.0) p=libwayland-client0 ;;
+          libopus.so.0) p=libopus0 ;; libva.so.2) p=libva2 ;; libva-drm.so.2) p=libva-drm2 ;;
+          libxkbcommon.so.0) p=libxkbcommon0 ;; libxkbcommon-x11.so.0) p=libxkbcommon-x11-0 ;;
+          libasound.so.2) p=libasound2 ;; *) p= ;;
+        esac
+        cmd="sudo zypper install" ;;
+      *) p='' cmd='' ;;
+    esac
+    [ -n "$p" ] || continue
+    case " $paquetes " in
+      *" $p "*) ;;
+      *) paquetes=${paquetes:+$paquetes }$p ;;
+    esac
+  done
+  aviso "missing libraries Axolot needs:$faltan"
+  [ -z "$paquetes" ] || [ -z "$cmd" ] || nota "install them with: $cmd $paquetes"
+  case $faltan in
+    *libavcodec*) nota "or bundle FFmpeg 7.1: run this from the repository without --binary (it builds it), or give --ffmpeg DIR" ;;
+  esac
+fi
+}
+
 # ---- De dónde sale -----------------------------------------------------------------------------
 version=
 if [ -n "$aqui" ] && [ -f "$aqui/VERSION" ]; then
@@ -621,7 +700,7 @@ if [ -n "$simular" ]; then
     nota "would install the executable $binario${ffmpeg:+ with the FFmpeg in $ffmpeg}"
   fi
   nota "would write: $bindir/axolot, $libdir/, $entrada, $icono, $metainfo"
-  [ -z "$todos" ] || [ -n "$sin_sysctl" ] || nota "would write $conf_sysctl"
+  [ -z "$todos" ] || [ -n "$sin_sysctl" ] || nota "would write $conf_sysctl and $regla_udev"
   exit 0
 fi
 
@@ -669,13 +748,16 @@ if [ -n "$se_compila" ]; then
       if [ "$con" = toolbox ]; then
         toolbox list --containers 2>/dev/null | grep -q "[[:space:]]${contenedor}[[:space:]]" ||
           toolbox create -y "$contenedor" || falla "could not create the toolbox container"
-        exec toolbox run -c "$contenedor" env "CARGO_TARGET_DIR=$objetivo" sh "$yo" "$@"
+        toolbox run -c "$contenedor" env "CARGO_TARGET_DIR=$objetivo" sh "$yo" "$@" || exit $?
       else
         distrobox list 2>/dev/null | grep -q "[[:space:]]${contenedor}[[:space:]]" ||
           distrobox create --yes --name "$contenedor" --image registry.fedoraproject.org/fedora-toolbox:latest ||
           falla "could not create the distrobox container"
-        exec distrobox enter "$contenedor" -- env "CARGO_TARGET_DIR=$objetivo" sh "$yo" "$@"
+        distrobox enter "$contenedor" -- env "CARGO_TARGET_DIR=$objetivo" sh "$yo" "$@" || exit $?
       fi
+      # Se compiló dentro del contenedor, pero corre fuera: las bibliotecas se miran aquí.
+      revisar_bibliotecas
+      exit 0
     fi
   fi
   if [ -n "$dependencias" ]; then
@@ -802,6 +884,14 @@ if [ -n "$todos" ] && [ -z "$sin_sysctl" ]; then
   if hay sysctl; then s=sysctl; else s=/sbin/sysctl; fi
   "$s" -q -p "$conf_sysctl" >/dev/null 2>&1 ||
     nota "could not apply $conf_sysctl now; it applies on the next boot"
+  # Los mandos de PlayStation por hidraw (panel táctil, giroscopio, gatillos) sin ser root.
+  if [ -d /etc/udev/rules.d ] && [ -f "$aqui/70-axolot.rules" ]; then
+    poner "$aqui/70-axolot.rules" "$regla_udev" 644
+    if hay udevadm; then
+      udevadm control --reload >/dev/null 2>&1 || true
+      udevadm trigger --subsystem-match=hidraw >/dev/null 2>&1 || true
+    fi
+  fi
 fi
 
 # Lo que traía la versión anterior y esta ya no.
@@ -812,7 +902,7 @@ if [ -n "$actualizar" ]; then
     esac
     grep -qxF -- "$f" "$nuevos" && continue
     case $f in
-      "$prefijo"/* | "$datos"/* | "$conf_sysctl") rm -f -- "$f" ;;
+      "$prefijo"/* | "$datos"/* | "$conf_sysctl" | "$regla_udev") rm -f -- "$f" ;;
     esac
   done <"$lista"
 fi
@@ -833,75 +923,7 @@ else
 fi
 
 # ---- Lo que falta para que arranque, y otras copias --------------------------------------------
-cache=$(ldconfig_p)
-faltan=
-for so in libvulkan.so.1 libwayland-client.so.0 libopus.so.0 libva.so.2 libva-drm.so.2 \
-  libavcodec.so.61 libavutil.so.59 libswscale.so.8; do
-  [ -e "$libdir/$so" ] && continue
-  printf '%s\n' "$cache" | grep -q "^[[:space:]]*$so " && continue
-  faltan="$faltan $so"
-done
-if hay ldd; then
-  for so in $(ldd "$bindir/axolot" 2>/dev/null | sed -n 's/^[[:space:]]*\([^[:space:]]*\) => not found.*/\1/p'); do
-    case " $faltan " in
-      *" $so "*) ;;
-      *) faltan="$faltan $so" ;;
-    esac
-  done
-fi
-if [ -n "$faltan" ]; then
-  familia=$(familia_distro)
-  paquetes='' cmd=''
-  for so in $faltan; do
-    case $familia in
-      *" debian "* | *" ubuntu "*)
-        case $so in
-          libvulkan.so.1) p=libvulkan1 ;; libwayland-client.so.0) p=libwayland-client0 ;;
-          libopus.so.0) p=libopus0 ;; libva.so.2) p=libva2 ;; libva-drm.so.2) p=libva-drm2 ;;
-          libavcodec.so.61) p=libavcodec61 ;; libavutil.so.59) p=libavutil59 ;;
-          libswscale.so.8) p=libswscale8 ;; libxkbcommon.so.0) p=libxkbcommon0 ;;
-          libxkbcommon-x11.so.0) p=libxkbcommon-x11-0 ;; libasound.so.2) p=libasound2t64 ;;
-          *) p= ;;
-        esac
-        cmd="sudo apt install" ;;
-      *" fedora "*)
-        case $so in
-          libvulkan.so.1) p=vulkan-loader ;; libwayland-client.so.0) p=libwayland-client ;;
-          libopus.so.0) p=opus ;; libva.so.2 | libva-drm.so.2) p=libva ;;
-          libxkbcommon.so.0) p=libxkbcommon ;; libxkbcommon-x11.so.0) p=libxkbcommon-x11 ;;
-          libasound.so.2) p=alsa-lib ;; *) p= ;;
-        esac
-        cmd="sudo dnf install" ;;
-      *" arch "*)
-        case $so in
-          libvulkan.so.1) p=vulkan-icd-loader ;; libwayland-client.so.0) p=wayland ;;
-          libopus.so.0) p=opus ;; libva.so.2 | libva-drm.so.2) p=libva ;;
-          libxkbcommon.so.0) p=libxkbcommon ;; libxkbcommon-x11.so.0) p=libxkbcommon-x11 ;;
-          libasound.so.2) p=alsa-lib ;; *) p= ;;
-        esac
-        cmd="sudo pacman -S" ;;
-      *" suse "* | *" opensuse "*)
-        case $so in
-          libvulkan.so.1) p=libvulkan1 ;; libwayland-client.so.0) p=libwayland-client0 ;;
-          libopus.so.0) p=libopus0 ;; libva.so.2) p=libva2 ;; libva-drm.so.2) p=libva-drm2 ;;
-          libxkbcommon.so.0) p=libxkbcommon0 ;; libxkbcommon-x11.so.0) p=libxkbcommon-x11-0 ;;
-          libasound.so.2) p=libasound2 ;; *) p= ;;
-        esac
-        cmd="sudo zypper install" ;;
-      *) p='' cmd='' ;;
-    esac
-    [ -n "$p" ] || continue
-    case " $paquetes " in
-      *" $p "*) ;;
-      *) paquetes=${paquetes:+$paquetes }$p ;;
-    esac
-  done
-  aviso "missing libraries Axolot needs:$faltan"
-  [ -z "$paquetes" ] || [ -z "$cmd" ] || nota "install them with: $cmd $paquetes"
-  case $faltan in
-    *libavcodec*) nota "or bundle FFmpeg 7.1: run this from the repository without --binary (it builds it), or give --ffmpeg DIR" ;;
-  esac
-fi
+revisar_bibliotecas
 if [ -z "$todos" ]; then
   case ":${PATH:-}:" in
     *":$bindir:"*) ;;

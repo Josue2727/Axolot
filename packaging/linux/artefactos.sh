@@ -74,7 +74,7 @@ if [ -n "$binario" ]; then
     (cd "$ffmpeg" && tar -cf - ./*.so.*) | tar -xf - -C "$d/lib"
   fi
   printf '%s\n' "$version" >"$d/VERSION"
-  cp "$aqui/instalar.sh" "$aqui/60-axolot.conf" "$aqui/$ID_APP.desktop" "$aqui/$ID_APP.metainfo.xml" "$d/"
+  cp "$aqui/instalar.sh" "$aqui/60-axolot.conf" "$aqui/70-axolot.rules" "$aqui/$ID_APP.desktop" "$aqui/$ID_APP.metainfo.xml" "$d/"
   cp "$raiz/crates/chiaki-ui/assets/logo.png" "$d/$ID_APP.png"
   cp "$raiz/LICENSE" "$d/"
   cp "$raiz/crates/chiaki-ui/assets/fonts/Inter-OFL.txt" "$d/licenses/inter-license"

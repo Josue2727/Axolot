@@ -15,21 +15,29 @@ usuario=$(id -un)
 casa=$HOME
 disco=/dev/sda
 
-sudo mkfs.ext4 -q -F -L trabajo "$disco"
-sudo mkdir -p /mnt/trabajo
-sudo mount "$disco" /mnt/trabajo
-sudo cp -a "$casa/." /mnt/trabajo/
-sudo mount --move /mnt/trabajo "$casa"
-sudo chown "$usuario": "$casa"
-# Lo que apt baja, también al disco.
-sudo mkdir -p "$casa/.apt-archivos/partial"
-sudo mount --bind "$casa/.apt-archivos" /var/cache/apt/archives
+if ! mountpoint -q "$casa"; then
+  sudo umount /mnt/trabajo 2>/dev/null || true
+  sudo mkfs.ext4 -q -F -L trabajo "$disco"
+  sudo mkdir -p /mnt/trabajo
+  sudo mount "$disco" /mnt/trabajo
+  sudo cp -a "$casa/." /mnt/trabajo/
+  # (mount --move no vale aquí: la raíz de la sesión en vivo es un montaje compartido.)
+  sudo umount /mnt/trabajo
+  sudo mount "$disco" "$casa"
+  sudo chown "$usuario": "$casa"
+  # Lo que apt baja, también al disco.
+  sudo mkdir -p "$casa/.apt-archivos/partial"
+  sudo mount --bind "$casa/.apt-archivos" /var/cache/apt/archives
+fi
 
 mkdir -p "$casa/.ssh"
 chmod 700 "$casa/.ssh"
 wget -qO "$casa/.ssh/authorized_keys" "$url/pruebas/clave.pub"
 chmod 600 "$casa/.ssh/authorized_keys"
 echo "$usuario ALL=(ALL) NOPASSWD:ALL" | sudo tee /etc/sudoers.d/90-prueba >/dev/null
+# La sesión en vivo trae el propio ISO como fuente de apt, y no tiene archivo Release.
+sudo sed -i "/cdrom:/d" /etc/apt/sources.list
+sudo rm -f /etc/apt/sources.list.d/*cdrom*
 sudo apt-get update -qq
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends openssh-server curl
 sudo systemctl start ssh

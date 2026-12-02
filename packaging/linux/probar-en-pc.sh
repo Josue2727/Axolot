@@ -88,7 +88,7 @@ falta_herramienta() { # orden, paquete en Arch/CachyOS, Debian/Ubuntu, Fedora
       if vainfo --display drm --device "$n" >"$tmp/va.txt" 2>&1; then
         echo "  $n: $(sed -n 's/.*Driver version: //p' "$tmp/va.txt")"
         for perfil in VAProfileH264High VAProfileHEVCMain VAProfileHEVCMain10; do
-          if grep -q "$perfil[[:space:]]*:[[:space:]]*VAEntrypointVLD" "$tmp/va.txt"; then
+          if grep -q "${perfil}[[:space:]]*:[[:space:]]*VAEntrypointVLD" "$tmp/va.txt"; then
             ok "$n decodes $perfil"
           else
             falla "$n does not decode $perfil"
@@ -120,6 +120,7 @@ falta_herramienta() { # orden, paquete en Arch/CachyOS, Debian/Ubuntu, Fedora
     f=$(ldd "$bin" 2>/dev/null | grep 'not found' | tr -s ' \t' ' ' | tr '\n' ';')
     if [ -z "$f" ]; then ok "axolot finds all its libraries"; else falla "axolot does not find: $f"; fi
     d=$(dirname "$bin")/../lib/axolot
+    # shellcheck disable=SC2012
     [ ! -d "$d" ] || echo "  bundled: $(ls "$d" | tr '\n' ' ')"
   else
     duda "Axolot is not installed (packaging/linux/instalar.sh)"
@@ -132,7 +133,7 @@ falta_herramienta() { # orden, paquete en Arch/CachyOS, Debian/Ubuntu, Fedora
     dev=/dev/$(basename "$v")
     nombre=$(cat "$v/name" 2>/dev/null)
     # El aparato USB (vendedor:producto), para reconocer la capturadora.
-    usb=$(cd "$v/device/.." 2>/dev/null && [ -f idVendor ] && echo "$(cat idVendor):$(cat idProduct)")
+    usb=$(cd -P "$v/device/.." 2>/dev/null && [ -f idVendor ] && echo "$(cat idVendor):$(cat idProduct)")
     indice=$(cat "$v/index" 2>/dev/null)
     # El índice 0 es el de video; los demás son metadatos.
     [ "${indice:-0}" = 0 ] || continue
@@ -148,8 +149,8 @@ falta_herramienta() { # orden, paquete en Arch/CachyOS, Debian/Ubuntu, Fedora
         v4l2-ctl -d "$dev" --list-formats 2>/dev/null | grep -q "'$fmt'" || continue
         if timeout 12 v4l2-ctl -d "$dev" --set-fmt-video=width=1920,height=1080,pixelformat="$fmt" \
           --set-parm=60 --stream-mmap=3 --stream-count=180 --stream-to=/dev/null >"$tmp/cap.txt" 2>&1; then
-          fps=$(tr '\r' '\n' <"$tmp/cap.txt" | sed -n 's/.* \([0-9.]*\) fps.*/\1/p' | tail -n 1)
-          ok "$dev $fmt 1920x1080: 180 frames read${fps:+, $fps fps}"
+          fps=$(tr '\r' '\n' <"$tmp/cap.txt" | grep '^<' | sed -n 's/.* \([0-9.]*\) fps.*/\1/p' | tail -n 1)
+          ok "$dev $fmt 1920x1080: 180 frames read${fps:+, $fps fps measured}"
         else
           duda "$dev $fmt 1920x1080: no frames (no HDMI signal, or the device is in use?): $(tr '\r' '\n' <"$tmp/cap.txt" | tail -n 1)"
         fi
@@ -194,7 +195,9 @@ falta_herramienta() { # orden, paquete en Arch/CachyOS, Debian/Ubuntu, Fedora
   for m in hid_playstation hid_sony; do
     [ -e "/sys/module/$m" ] && echo "  kernel driver loaded: $m"
   done
-  ls /dev/input/js* >/dev/null 2>&1 && echo "  joysticks: $(ls /dev/input/js* | tr '\n' ' ')"
+  for j in /dev/input/js*; do
+    [ -e "$j" ] && echo "  joystick: $j"
+  done
 
   titulo "Sound"
   if hay pactl && pactl info >"$tmp/pa.txt" 2>/dev/null; then
