@@ -223,10 +223,21 @@ falta_herramienta() { # command, package on Arch/CachyOS, Debian/Ubuntu, Fedora
   else
     duda "net.core.rmem_max = $r: the video socket gets a small buffer (instalar.sh --all-users, or the package, raises it to 4194304)"
   fi
+  # The console answers a discovery request from its own port (PS5: UDP 9302, PS4: UDP 987) to
+  # the local port Axolot sent it from (UDP 9303-9319). A firewall that drops incoming packets
+  # by default drops those answers, and no console shows up.
+  # `ufw status` needs root and prints nothing without it, so its configuration file is read
+  # instead (and the service state where that file cannot be read).
+  ufw_activo=''
+  if [ -r /etc/ufw/ufw.conf ]; then
+    if grep -q '^ENABLED=yes' /etc/ufw/ufw.conf; then ufw_activo=1; fi
+  elif hay systemctl && [ "$(systemctl is-active ufw 2>/dev/null)" = active ]; then
+    ufw_activo=1
+  fi
   if hay firewall-cmd && firewall-cmd --state >/dev/null 2>&1; then
-    duda "firewalld is running: finding consoles on the network needs the UDP answers to get in (ports 987 and 9302)"
-  elif hay ufw && ufw status 2>/dev/null | grep -q 'Status: active'; then
-    duda "ufw is active: finding consoles on the network needs the UDP answers to get in (ports 987 and 9302)"
+    duda "firewalld is running: if no console is found, let the answers in: sudo firewall-cmd --permanent --add-port=9303-9319/udp && sudo firewall-cmd --reload"
+  elif [ -n "$ufw_activo" ]; then
+    duda "ufw is active: if no console is found, let the answers in from your network, for example: sudo ufw allow proto udp from 192.168.1.0/24 to any port 9303:9319"
   else
     echo "  no active firewalld or ufw found"
   fi
