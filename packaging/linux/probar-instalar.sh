@@ -35,9 +35,18 @@ dice() { grep -qF -- "$1" "$tmp/salida.txt"; }
 # instalar.sh con el HOME de prueba; deja la salida en salida.txt y el código en $codigo.
 correr() {
   codigo=0
-  HOME=$casa XDG_DATA_HOME='' SUDO_USER='' sh "$aqui/instalar.sh" "$@" >"$tmp/salida.txt" 2>&1 || codigo=$?
+  HOME=$casa XDG_DATA_HOME='' SUDO_USER='' AXOLOT_PRUEBA_UFW_CONF=$ufw_conf PATH=$tmp/falso:$PATH \
+    sh "$aqui/instalar.sh" "$@" >"$tmp/salida.txt" 2>&1 || codigo=$?
   sed 's/^/        | /' "$tmp/salida.txt"
 }
+# The firewall of the tests: a ufw.conf that says whether ufw is on, and a ufw that only writes
+# down how it was called (it must never be called without an explicit yes).
+mkdir -p "$tmp/falso"
+printf 'ENABLED=no\n' >"$tmp/ufw-no.conf"
+printf 'ENABLED=yes\n' >"$tmp/ufw-si.conf"
+printf '#!/bin/sh\necho "$*" >>"%s"\n' "$tmp/ufw-llamadas.txt" >"$tmp/falso/ufw"
+chmod +x "$tmp/falso/ufw"
+ufw_conf=$tmp/ufw-no.conf
 es() { [ "$codigo" -eq "$1" ]; }
 # Sin cmp ni find: la imagen de Fedora no siempre trae diffutils ni findutils.
 igual() { [ "$(cksum <"$1")" = "$(cksum <"$2")" ]; }
@@ -133,6 +142,20 @@ correr --desinstalar
 que 'uninstall: exit code 0' es 0
 usuario "$tmp/casa"
 
+paso 'an active firewall: a note, never a change'
+ufw_conf=$tmp/ufw-si.conf
+correr --binario "$bin"
+que 'exit code 0' es 0
+que 'says ufw is active' dice 'ufw is active'
+que 'gives the rule to add' dice 'to any port 9303:9319'
+que 'did not call ufw' no test -e "$tmp/ufw-llamadas.txt"
+que 'no rule recorded' no grep -q '^# firewall:' "$lib/instalado.txt"
+ufw_conf=$tmp/ufw-no.conf
+correr --binario "$bin"
+que 'with ufw off: no note' no dice 'ufw is active'
+correr --desinstalar
+que 'uninstall: exit code 0' es 0
+
 paso 'bad options'
 correr --borrar-datos
 que '--borrar-datos alone: exit code 1' es 1
@@ -171,9 +194,26 @@ if [ "$(id -u)" -eq 0 ]; then
       que 'udev rule for the controllers' test -f /etc/udev/rules.d/70-axolot.rules
     fi
   fi
+  # The firewall rule: without a terminal nobody said yes, so ufw is not touched. A rule that an
+  # earlier run did add (written in the list) survives an update and --uninstall takes it back.
+  ufw_conf=$tmp/ufw-si.conf
+  # shellcheck disable=SC2086
+  correr --todos --prefijo "$sistema" --binario "$bin" --ffmpeg "$ffa" $sysctl
+  que 'active ufw, nobody to ask: exit code 0' es 0
+  que 'says ufw is active' dice 'ufw is active'
+  que 'did not call ufw' no test -e "$tmp/ufw-llamadas.txt"
+  lista_sistema=$sistema/lib/axolot/instalado.txt
+  { head -n 1 "$lista_sistema"; echo '# firewall: ufw 192.0.2.0/24'; tail -n +2 "$lista_sistema"; } >"$tmp/lista"
+  cat "$tmp/lista" >"$lista_sistema"
+  # shellcheck disable=SC2086
+  correr --todos --prefijo "$sistema" --binario "$bin" --ffmpeg "$ffa" $sysctl
+  que 'an update keeps the recorded rule' grep -qxF '# firewall: ufw 192.0.2.0/24' "$lista_sistema"
+  que 'and does not offer it again' no dice 'ufw is active'
   correr --desinstalar --todos --prefijo "$sistema"
   que 'uninstall for all users: exit code 0' es 0
+  que 'uninstall takes the ufw rule back' grep -qxF 'delete allow proto udp from 192.0.2.0/24 to any port 9303:9319' "$tmp/ufw-llamadas.txt"
   que 'nothing left in <prefix>' vacia "$sistema"
+  ufw_conf=$tmp/ufw-no.conf
   if [ -z "$sysctl" ]; then
     que 'sysctl.d file removed' no test -e /etc/sysctl.d/60-axolot.conf
     que 'udev rule removed' no test -e /etc/udev/rules.d/70-axolot.rules

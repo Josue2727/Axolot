@@ -184,6 +184,51 @@ confirmar() {
   esac
 }
 
+# An opt-in question: only an explicit yes counts. --yes does not answer it, and without a
+# terminal the answer is no.
+confirmar_opcional() {
+  if [ -t 0 ]; then
+    printf 'instalar.sh: %s [y/N] ' "$1" >&2
+    read -r r || r=n
+  elif (: </dev/tty) 2>/dev/null; then
+    printf 'instalar.sh: %s [y/N] ' "$1" >/dev/tty
+    read -r r </dev/tty || r=n
+  else
+    return 1
+  fi
+  case $r in
+    y | Y | yes | Yes | YES | s | S | si | Si | sí | Sí) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# ---- Firewall --------------------------------------------------------------------------------
+# A console answers a discovery request from its own port (PS5: UDP 9302, PS4: UDP 987) to the
+# local port Axolot sent it from (UDP 9303-9319). A firewall that drops incoming packets by
+# default (ufw on CachyOS, for example) drops those answers and no console shows up.
+PUERTOS_BUSQUEDA=9303:9319
+# AXOLOT_PRUEBA_UFW_CONF: only for the tests, another ufw.conf to read.
+ufw_activo() {
+  conf=${AXOLOT_PRUEBA_UFW_CONF:-/etc/ufw/ufw.conf}
+  if [ -r "$conf" ]; then
+    grep -q '^ENABLED=yes' "$conf"
+  else
+    hay systemctl && [ "$(systemctl is-active ufw 2>/dev/null)" = active ]
+  fi
+}
+# The network of the default route, as a.b.c.d/n (empty if it cannot be told).
+red_local() {
+  hay ip || return 0
+  dev=$(ip -4 route show default 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)
+  [ -n "$dev" ] || return 0
+  ip -4 route show dev "$dev" scope link 2>/dev/null | sed -n 's/^\([0-9.]*\/[0-9]*\) .*/\1/p' | head -n 1
+}
+# The ufw rule instalar.sh added, as recorded in the list of what was installed (empty: none).
+regla_ufw_anotada() {
+  [ -f "$1" ] || return 0
+  sed -n 's/^# firewall: ufw \([0-9.]*\/[0-9]*\)$/\1/p' "$1" | head -n 1
+}
+
 # ---- Where -----------------------------------------------------------------------------------
 if [ -n "$prefijo" ]; then
   case $prefijo in
@@ -304,6 +349,15 @@ quitar() {
     nota "would remove what $lista lists:"
     grep -v '^#' "$lista" | sed 's/^/  /'
     return 0
+  fi
+  red_ufw=$(regla_ufw_anotada "$lista")
+  if [ -n "$red_ufw" ]; then
+    if soy_root && hay ufw &&
+      ufw delete allow proto udp from "$red_ufw" to any port "$PUERTOS_BUSQUEDA" >/dev/null 2>&1; then
+      nota "removed the ufw rule for console discovery (UDP $PUERTOS_BUSQUEDA from $red_ufw)"
+    else
+      nota "the ufw rule for console discovery stays; remove it with: sudo ufw delete allow proto udp from $red_ufw to any port $PUERTOS_BUSQUEDA"
+    fi
   fi
   while IFS= read -r f; do
     case $f in
@@ -966,9 +1020,31 @@ if [ -n "$actualizar" ]; then
     esac
   done <"$lista"
 fi
+# The firewall: never changed without an explicit yes. A rule added by an earlier run stays
+# recorded, so --uninstall can take it back.
+red_ufw=$(regla_ufw_anotada "$lista")
+aviso_cortafuegos=''
+if ufw_activo && [ -z "$red_ufw" ]; then
+  red=$(red_local)
+  orden_ufw="ufw allow proto udp from ${red:-<your network, like 192.168.1.0/24>} to any port $PUERTOS_BUSQUEDA"
+  if [ -n "$todos" ] && soy_root && hay ufw && [ -n "$red" ] &&
+    confirmar_opcional "ufw is active and drops the answers of the consoles when Axolot looks for them. Let UDP $PUERTOS_BUSQUEDA in from your network ($red)?"; then
+    if ufw allow proto udp from "$red" to any port "$PUERTOS_BUSQUEDA" comment 'Axolot: console discovery' >/dev/null 2>&1; then
+      red_ufw=$red
+      nota "ufw now lets UDP $PUERTOS_BUSQUEDA in from $red (--uninstall takes the rule back)"
+    else
+      aviso_cortafuegos="ufw did not take the rule; add it yourself: sudo $orden_ufw"
+    fi
+  else
+    aviso_cortafuegos="ufw is active: if Axolot finds no console on your network, let its answers in: sudo $orden_ufw"
+  fi
+elif hay firewall-cmd && firewall-cmd --state >/dev/null 2>&1; then
+  aviso_cortafuegos="firewalld is running: if Axolot finds no console on your network, let its answers in: sudo firewall-cmd --permanent --add-port=9303-9319/udp && sudo firewall-cmd --reload"
+fi
 if [ -n "$todos" ]; then para='all users'; else para=$(id -un); fi
 {
   printf '# Axolot %s, installed by instalar.sh for %s\n' "${version:-?}" "$para"
+  [ -z "$red_ufw" ] || printf '# firewall: ufw %s\n' "$red_ufw"
   cat "$nuevos"
 } >"$nuevos.lista"
 mkdir -p -- "$libdir"
@@ -990,6 +1066,7 @@ if [ -z "$todos" ]; then
     *) nota "$bindir is not in your PATH: open Axolot from the app menu, or add that folder to PATH" ;;
   esac
 fi
+[ -z "$aviso_cortafuegos" ] || nota "$aviso_cortafuegos"
 if [ -n "$menu_nuevo" ]; then
   nota "the app menu folder is new: if Axolot is not in the menu yet, log out and in again"
 fi
