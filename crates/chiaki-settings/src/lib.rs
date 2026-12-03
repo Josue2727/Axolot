@@ -31,6 +31,9 @@ pub mod psn;
 // Extra (Axolot): picture presets and the user's own presets (.toml files).
 pub mod presets;
 // Extra (Axolot): los secretos de los ajustes cifrados en el disco.
+// Extra (Axolot): the key in the desktop keyring that encrypts those secrets on Linux.
+#[cfg(not(windows))]
+pub mod llavero;
 pub mod secretos;
 pub mod settings;
 // Extra (Axolot): colores de los temas, compartidos por la app y el visor.
