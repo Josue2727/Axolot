@@ -126,3 +126,33 @@ jobs:
 
       - name: ShellCheck the install scripts
         run: shellcheck -s sh packaging/linux/*.sh packaging/linux/aur/*.sh scripts/linux-vm/*.sh
+
+  # The Nix package (flake.nix and packaging/linux/nix), the one instalar.sh installs on NixOS:
+  # it has to build with today's nixos-unstable, and the wrapped program has to start (--help
+  # needs no display, but it does load every library the binary links to).
+  nix:
+    name: Nix (${{ matrix.arq }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arq: x86_64
+            runner: ubuntu-24.04
+          - arq: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the flake's package
+        run: nix build --print-build-logs .#default
+
+      - name: Start it
+        run: ./result/bin/axolot --help
