@@ -44,6 +44,12 @@ fn main() -> ExitCode {
     // Extra: capturas de diseño (solo compilaciones de desarrollo): datos inventados en una
     // carpeta temporal, antes de leer ningún ajuste (ver `chiaki_ui::captura_ui`).
     chiaki_ui::captura_ui::preparar();
+    // Extra (Linux): from here on the saved secrets (PSN tokens, console keys) are encrypted
+    // with a key kept in the desktop keyring; see `chiaki_settings::llavero`. Before any
+    // settings file is read, and for every mode (the app, the capture viewer, the headless
+    // camera feed). `AXOLOT_SIN_LLAVERO=1` turns it off.
+    #[cfg(not(windows))]
+    chiaki_settings::llavero::usar_el_del_sistema();
     // Extra: tiempos de arranque en el log (ver `chiaki_ui::arranque`).
     chiaki_ui::arranque::empezar();
     let argv: Vec<String> = std::env::args().skip(1).collect();

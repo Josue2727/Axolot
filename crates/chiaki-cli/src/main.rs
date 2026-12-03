@@ -71,6 +71,10 @@ fn init_tracing(verbose: u8) {
 fn main() {
     let cli = Cli::parse();
     init_tracing(cli.verbose);
+    // Extra (Linux): the console keys in settings.ini are encrypted with a key from the desktop
+    // keyring (see `chiaki_settings::llavero`); without this they could not be read here.
+    #[cfg(not(windows))]
+    chiaki_settings::llavero::usar_el_del_sistema();
     if let Err(e) = util::install_ctrlc_handler() {
         tracing::warn!("{e}");
     }

@@ -29,7 +29,7 @@ chmod 700 "$tmp/run"
 # Sin descubrimiento: la prueba no manda nada a la red.
 printf '[settings]\nauto_discovery=false\n' >"$tmp/datos/axolot/settings.ini"
 env -u WAYLAND_DISPLAY DISPLAY="$pantalla" XDG_DATA_HOME="$tmp/datos" XDG_RUNTIME_DIR="$tmp/run" \
-  HOME="$tmp" CHIAKI_MANDOS=gilrs "$bin" >"$tmp/axolot.log" 2>&1 &
+  HOME="$tmp" CHIAKI_MANDOS=gilrs AXOLOT_SIN_LLAVERO=1 "$bin" >"$tmp/axolot.log" 2>&1 &
 app=$!
 
 sleep 10
