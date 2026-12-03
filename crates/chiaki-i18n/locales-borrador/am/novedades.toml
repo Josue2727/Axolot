@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "በ{version} ውስጥ ያሉ አዳዲስ ነገሮች"
+anteriores = "ቀደምት ስሪቶች"
+todas = "ሁሉም የመልቀቂያ ማስታወሻዎች"
+actualizada = "Axolot ወደ {version} ተዘምኗል"
+ver = "አዲስ ነገሮች"
+separador = ": "
+v1_0_2 = """
+Windows በArm ላይ፣ ለእያንዳንዱ የLinux ቤተሰብ ጥቅል፣ እና በWindows ላይ Visual C++ ማውረድ ከእንግዲህ አያስፈልግም።
+
+- **Visual C++ አያስፈልግም**: Axolot እና ጫኚው አሁን ያለ Visual C++ Redistributable በአዲስ Windows ላይ ይጀምራሉ።
+- **Windows በArm ላይ**: የራሱ ጫኚ እና ተንቀሳቃሽ zip አለው፣ ስለዚህ የSnapdragon ኮምፒውተሮች የx64 ማስመሰል አያስፈልጋቸውም።
+- **Scoop**: Axolotን በscoop install axolot/axolot ይጫኑ።
+- **የLinux ጥቅሎች**: ለx86_64 እና aarch64 .deb፣ .rpm፣ Arch፣ Flatpak እና AppImage፣ እንዲሁም ለArch እና CachyOS የተፈረመ የpacman ማከማቻ።
+- **የቅንጥብ ስሞች**: ቅንጥቦችዎን በጨዋታው፣ በኮንሶሉ፣ በቀኑ እና በሰዓቱ እንደፈለጉ ይሰይሙ።
+- **አዲስ የቅንጥብ ድምፆች**: ሦስት የተቀዱ ድምፆች (Kenney, CC0) የተቀናበሩትን ድምፆች ተክተዋል።"""
+v1_0_0 = """
+የመጀመሪያው ይፋዊ ስሪት፣ ቤታ: PS5፣ PS4 እና Xboxዎን በኮምፒውተርዎ ይጫወቱ፣ ለሌላ ማንኛውም ኮንሶል ደግሞ የካፕቸር ካርድ መመልከቻ አለ፣ በWindows እና Linux። ብዙው ገና በብዙ ኮምፒውተሮች ላይ አልተሞከረም።"""

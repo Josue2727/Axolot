@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "A(z) {version} újdonságai"
+anteriores = "Korábbi verziók"
+todas = "Az összes kiadási megjegyzés"
+actualizada = "Az Axolot frissült a(z) {version} verzióra"
+ver = "Újdonságok"
+separador = ": "
+v1_0_2 = """
+Windows Arm-on, csomag minden Linux-családhoz, és Windowson többé nem kell letölteni a Visual C++-t.
+
+- **Nem kell Visual C++**: az Axolot és a telepítője már tiszta Windowson is elindul, Visual C++ Redistributable nélkül.
+- **Windows Arm-on**: saját telepítő és hordozható zip, így a Snapdragon-gépeknek nem kell x64-emuláció.
+- **Scoop**: telepítsd az Axolotot a scoop install axolot/axolot paranccsal.
+- **Linux-csomagok**: .deb, .rpm, Arch, Flatpak és AppImage x86_64-re és aarch64-re, valamint aláírt pacman-tároló Archhoz és CachyOS-hez.
+- **Klipnevek**: nevezd el a klipjeidet, ahogy szeretnéd: a játékkal, a konzollal, a dátummal és az idővel.
+- **Új kliphangok**: három felvett hang (Kenney, CC0) váltja a szintetizáltakat."""
+v1_0_0 = """
+Az első nyilvános verzió, egy béta: játssz a PS5-öddel, PS4-eddel és Xboxoddal a PC-n, és bármely más konzolhoz ott a rögzítőkártya-megjelenítő, Windowson és Linuxon. Sok része még nem volt kipróbálva sok gépen."""

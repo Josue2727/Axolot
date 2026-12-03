@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "Novinky ve verzi {version}"
+anteriores = "Starší verze"
+todas = "Všechny poznámky k vydání"
+actualizada = "Axolot byl aktualizován na verzi {version}"
+ver = "Novinky"
+separador = ": "
+v1_0_2 = """
+Windows na Arm, balíček pro každou rodinu Linuxu a ve Windows už není nutné stahovat Visual C++.
+
+- **Bez Visual C++**: Axolot i jeho instalátor se nyní spustí na čistých Windows, bez Visual C++ Redistributable.
+- **Windows na Arm**: vlastní instalátor a přenosný zip, takže počítače se Snapdragonem nepotřebují emulaci x64.
+- **Scoop**: nainstalujte Axolot příkazem scoop install axolot/axolot.
+- **Balíčky pro Linux**: .deb, .rpm, Arch, Flatpak a AppImage pro x86_64 a aarch64 a navíc podepsaný repozitář pacman pro Arch a CachyOS.
+- **Názvy klipů**: pojmenujte klipy po svém, se hrou, konzolí, datem a časem.
+- **Nové zvuky klipů**: tři nahrané zvuky (Kenney, CC0) nahrazují syntetizované."""
+v1_0_0 = """
+První veřejná verze, beta: hrajte na PS5, PS4 a Xboxu na svém PC a pro jakoukoli jinou konzoli máte prohlížeč záznamové karty, ve Windows i Linuxu. Mnoho věcí ještě nebylo vyzkoušeno na mnoha počítačích."""

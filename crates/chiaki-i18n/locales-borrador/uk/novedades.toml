@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "Що нового у {version}"
+anteriores = "Попередні версії"
+todas = "Усі примітки до випусків"
+actualizada = "Axolot оновлено до версії {version}"
+ver = "Що нового"
+separador = ": "
+v1_0_2 = """
+Windows на Arm, пакет для кожної родини Linux і більше жодного завантаження Visual C++ у Windows.
+
+- **Visual C++ не потрібен**: Axolot і його інсталятор тепер запускаються в чистій Windows, без Visual C++ Redistributable.
+- **Windows на Arm**: власний інсталятор і портативний zip, тож ПК на Snapdragon не потребують емуляції x64.
+- **Scoop**: установіть Axolot командою scoop install axolot/axolot.
+- **Пакети для Linux**: .deb, .rpm, Arch, Flatpak і AppImage для x86_64 та aarch64, а також підписаний репозиторій pacman для Arch і CachyOS.
+- **Назви кліпів**: називайте кліпи як завгодно: з грою, консоллю, датою й часом.
+- **Нові звуки кліпів**: три записані звуки (Kenney, CC0) замінили синтезовані."""
+v1_0_0 = """
+Перша публічна версія, бета: грайте на PS5, PS4 і Xbox на своєму ПК, а для будь-якої іншої консолі є переглядач карти захоплення, на Windows і Linux. Багато чого ще не перевірено на багатьох ПК."""

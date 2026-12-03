@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "Yang baru di {version}"
+anteriores = "Versi sebelumnya"
+todas = "Semua catatan rilis"
+actualizada = "Axolot diperbarui ke {version}"
+ver = "Yang baru"
+separador = ": "
+v1_0_2 = """
+Windows di Arm, paket untuk setiap keluarga Linux, dan tidak perlu lagi mengunduh Visual C++ di Windows.
+
+- **Tanpa Visual C++**: Axolot dan penginstalnya kini berjalan di Windows yang baru dipasang, tanpa Visual C++ Redistributable.
+- **Windows di Arm**: penginstal dan zip portabel sendiri, jadi PC Snapdragon tidak perlu emulasi x64.
+- **Scoop**: pasang Axolot dengan scoop install axolot/axolot.
+- **Paket Linux**: .deb, .rpm, Arch, Flatpak, dan AppImage untuk x86_64 dan aarch64, plus repositori pacman bertanda tangan untuk Arch dan CachyOS.
+- **Nama klip**: beri nama klip sesukamu, dengan game, konsol, tanggal, dan jam.
+- **Suara klip baru**: tiga suara rekaman (Kenney, CC0) menggantikan suara sintetis."""
+v1_0_0 = """
+Versi publik pertama, sebuah beta: mainkan PS5, PS4, dan Xbox kamu di PC, plus penampil kartu tangkap untuk konsol lain apa pun, di Windows dan Linux. Banyak bagiannya belum dicoba di banyak PC."""

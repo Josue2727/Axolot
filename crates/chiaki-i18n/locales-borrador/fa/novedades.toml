@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "تازه‌های {version}"
+anteriores = "نسخه‌های پیشین"
+todas = "همهٔ یادداشت‌های انتشار"
+actualizada = "Axolot به {version} به‌روز شد"
+ver = "تازه‌ها"
+separador = ": "
+v1_0_2 = """
+Windows روی Arm، بسته‌ای برای هر خانوادهٔ Linux، و دیگر نیازی به دانلود Visual C++ در Windows نیست.
+
+- **بدون نیاز به Visual C++**: Axolot و نصب‌کننده‌اش اکنون روی یک Windows تازه، بدون Visual C++ Redistributable اجرا می‌شوند.
+- **Windows روی Arm**: نصب‌کننده و zip قابل‌حمل خودش را دارد، پس رایانه‌های Snapdragon به شبیه‌سازی x64 نیاز ندارند.
+- **Scoop**: Axolot را با scoop install axolot/axolot نصب کنید.
+- **بسته‌های Linux**: ‏.deb، .rpm، Arch، Flatpak و AppImage برای x86_64 و aarch64، به‌علاوهٔ مخزن امضاشدهٔ pacman برای Arch و CachyOS.
+- **نام کلیپ‌ها**: کلیپ‌هایتان را هرطور که می‌خواهید نام‌گذاری کنید، با بازی، کنسول، تاریخ و ساعت.
+- **صداهای تازهٔ کلیپ**: سه صدای ضبط‌شده (Kenney، CC0) جای صداهای ساختگی را گرفته‌اند."""
+v1_0_0 = """
+نخستین نسخهٔ عمومی، یک بتا: PS5، PS4 و Xbox خود را روی رایانه بازی کنید، به‌همراه نمایشگر کارت کپچر برای هر کنسول دیگر، روی Windows و Linux. بسیاری از بخش‌ها هنوز روی رایانه‌های زیادی آزموده نشده‌اند."""

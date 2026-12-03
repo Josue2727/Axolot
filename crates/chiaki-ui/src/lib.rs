@@ -48,6 +48,8 @@ pub mod fondos;
 mod galeria;
 /// Extra: search Openverse for a Home background (CC0 and public-domain pictures).
 mod openverse;
+/// Extra: what's new in each version (About, and a dialog after an update).
+mod novedades;
 pub mod icons;
 // Extra: listas cortas en un valor del INI (viven en chiaki-settings: las usa también el visor).
 pub(crate) use chiaki_settings::lista_ini;

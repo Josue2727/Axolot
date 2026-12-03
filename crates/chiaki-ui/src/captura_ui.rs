@@ -21,7 +21,8 @@
 //!   «steam»: la sección Steam con lo que hay en la biblioteca de Steam, solo leída) o
 //!   `steam-ofrecer` (el diálogo de agregar a Steam que sale una vez después de configurar) u
 //!   `openverse` (Settings searching «openverse», with a real Openverse search for
-//!   `AXOLOT_CAPTURA_BUSQUEDA`, «pixel art» by default).
+//!   `AXOLOT_CAPTURA_BUSQUEDA`, «pixel art» by default), `novedades` (About, with what's new)
+//!   or `novedades-aviso` (the dialog after an update).
 //! - `AXOLOT_CAPTURA_IDIOMA`: el idioma de los textos (`de`, `ja`…).
 //! - `AXOLOT_CAPTURA_FONDO`: the Home background to use (an id from `crate::fondos`).
 //!
@@ -274,6 +275,8 @@ pub(crate) fn empezar(
                 // La sección Steam (lee la biblioteca de Steam de verdad, sin cambiar nada).
                 "steam" => crate::pages::settings::buscar(shell, "steam", cx),
                 "openverse" => crate::pages::settings::buscar(shell, "openverse", cx),
+                "novedades" => shell.navigate(crate::app::Route::Info, cx),
+                "novedades-aviso" => crate::novedades::mostrar(shell, "", cx),
                 "steam-ofrecer" => {
                     let perfil = shell.backend.settings().lock().unwrap_or_else(|e| e.into_inner()).current_profile();
                     crate::pages::settings::steam::mostrar_oferta(shell, cx, perfil);

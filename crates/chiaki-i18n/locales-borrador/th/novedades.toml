@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "มีอะไรใหม่ใน {version}"
+anteriores = "เวอร์ชันก่อนหน้า"
+todas = "บันทึกประจำรุ่นทั้งหมด"
+actualizada = "อัปเดต Axolot เป็น {version} แล้ว"
+ver = "มีอะไรใหม่"
+separador = ": "
+v1_0_2 = """
+Windows บน Arm แพ็กเกจสำหรับ Linux ทุกตระกูล และไม่ต้องดาวน์โหลด Visual C++ บน Windows อีกต่อไป
+
+- **ไม่ต้องใช้ Visual C++**: Axolot และตัวติดตั้งเปิดได้บน Windows ที่เพิ่งติดตั้งใหม่ โดยไม่ต้องมี Visual C++ Redistributable
+- **Windows บน Arm**: มีตัวติดตั้งและ zip แบบพกพาของตัวเอง พีซี Snapdragon จึงไม่ต้องจำลอง x64
+- **Scoop**: ติดตั้ง Axolot ด้วย scoop install axolot/axolot
+- **แพ็กเกจ Linux**: .deb, .rpm, Arch, Flatpak และ AppImage สำหรับ x86_64 และ aarch64 พร้อมคลัง pacman ที่ลงนามแล้วสำหรับ Arch และ CachyOS
+- **ชื่อคลิป**: ตั้งชื่อคลิปได้ตามใจ ด้วยชื่อเกม คอนโซล วันที่ และเวลา
+- **เสียงคลิปใหม่**: เสียงที่อัดจริงสามเสียง (Kenney, CC0) มาแทนเสียงสังเคราะห์"""
+v1_0_0 = """
+เวอร์ชันสาธารณะแรก เป็นเบต้า: เล่น PS5, PS4 และ Xbox บน PC ของคุณ พร้อมตัวดูการ์ดแคปเจอร์สำหรับคอนโซลอื่นใดก็ได้ บน Windows และ Linux หลายส่วนยังไม่ได้ลองบน PC จำนวนมาก"""

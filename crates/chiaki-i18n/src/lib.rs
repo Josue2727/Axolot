@@ -410,6 +410,12 @@ pub fn t(clave: &'static str) -> &'static str {
         .unwrap_or(clave)
 }
 
+/// Extra: the text of a key built at run time (the release notes of a version: `novedades.v1_0_2`)
+/// in the current language, or in English. `None` when not even English has it.
+pub fn t_opcional(clave: &str) -> Option<&'static str> {
+    actual().texto(clave).or_else(|| base().texto(clave))
+}
+
 /// Como [`t`] pero cambiando cada `{nombre}` por su valor.
 pub fn tf(clave: &'static str, args: &[(&str, &dyn Display)]) -> String {
     let mut s = t(clave).to_owned();

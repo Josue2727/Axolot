@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "Nytt i {version}"
+anteriores = "Tidigare versioner"
+todas = "Alla versionsanteckningar"
+actualizada = "Axolot har uppdaterats till {version}"
+ver = "Nyheter"
+separador = ": "
+v1_0_2 = """
+Windows på Arm, ett paket för varje Linux-familj och ingen mer Visual C++-nedladdning på Windows.
+
+- **Inget Visual C++ behövs**: Axolot och installationsprogrammet startar nu på ett nyinstallerat Windows, utan Visual C++ Redistributable.
+- **Windows på Arm**: ett eget installationsprogram och en portabel zip, så Snapdragon-datorer behöver ingen x64-emulering.
+- **Scoop**: installera Axolot med scoop install axolot/axolot.
+- **Linux-paket**: .deb, .rpm, Arch, Flatpak och AppImage för x86_64 och aarch64, plus ett signerat pacman-förråd för Arch och CachyOS.
+- **Namn på klipp**: namnge dina klipp som du vill, med spelet, konsolen, datum och tid.
+- **Nya klippljud**: tre inspelade ljud (Kenney, CC0) ersätter de syntetiska."""
+v1_0_0 = """
+Den första offentliga versionen, en beta: spela din PS5, PS4 och Xbox på datorn, plus en visare för inspelningskort till alla andra konsoler, på Windows och Linux. Mycket av det har ännu inte provats på många datorer."""

@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "{version} の新機能"
+anteriores = "以前のバージョン"
+todas = "すべてのリリースノート"
+actualizada = "Axolot が {version} にアップデートされました"
+ver = "新機能"
+separador = "："
+v1_0_2 = """
+Windows on Arm に対応し、Linux の各系統向けパッケージが加わり、Windows で Visual C++ をダウンロードする必要がなくなりました。
+
+- **Visual C++ が不要に**：Axolot とインストーラーが、Visual C++ 再頒布可能パッケージなしでまっさらな Windows でも起動します。
+- **Windows on Arm**：専用のインストーラーとポータブル版 zip を用意し、Snapdragon PC で x64 エミュレーションが不要になりました。
+- **Scoop**：scoop install axolot/axolot で Axolot をインストールできます。
+- **Linux パッケージ**：x86_64 と aarch64 向けの .deb、.rpm、Arch、Flatpak、AppImage に加え、Arch と CachyOS 向けの署名付き pacman リポジトリ。
+- **クリップの名前**：ゲーム、ゲーム機、日付、時刻を使って、クリップに好きな名前を付けられます。
+- **新しいクリップの効果音**：録音された 3 つの効果音（Kenney、CC0）が合成音に代わりました。"""
+v1_0_0 = """
+最初の公開バージョンで、ベータ版です。PS5・PS4・Xbox を PC で遊べて、ほかのどのゲーム機にも使えるキャプチャーボードビューアーも付いています。Windows と Linux に対応。多くの機能はまだ多くの PC で試されていません。"""

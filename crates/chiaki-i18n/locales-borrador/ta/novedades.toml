@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "{version} இல் புதியவை"
+anteriores = "முந்தைய பதிப்புகள்"
+todas = "அனைத்து வெளியீட்டுக் குறிப்புகள்"
+actualizada = "Axolot {version} க்குப் புதுப்பிக்கப்பட்டது"
+ver = "புதியவை"
+separador = ": "
+v1_0_2 = """
+Arm இல் Windows, ஒவ்வொரு Linux குடும்பத்துக்கும் ஒரு தொகுப்பு, இனி Windows இல் Visual C++ பதிவிறக்கம் தேவையில்லை.
+
+- **Visual C++ தேவையில்லை**: Axolot உம் அதன் நிறுவியும் இப்போது Visual C++ Redistributable இல்லாமலே புதிய Windows இல் தொடங்கும்.
+- **Arm இல் Windows**: சொந்த நிறுவியும் கையடக்க zip உம் உள்ளன, எனவே Snapdragon கணினிகளுக்கு x64 எமுலேஷன் தேவையில்லை.
+- **Scoop**: scoop install axolot/axolot மூலம் Axolot ஐ நிறுவுங்கள்.
+- **Linux தொகுப்புகள்**: x86_64, aarch64 க்கான .deb, .rpm, Arch, Flatpak, AppImage, மேலும் Arch, CachyOS க்குக் கையொப்பமிட்ட pacman களஞ்சியம்.
+- **கிளிப் பெயர்கள்**: கேம், கன்சோல், தேதி, நேரம் கொண்டு உங்கள் கிளிப்புகளுக்கு விருப்பப்படி பெயரிடுங்கள்.
+- **புதிய கிளிப் ஒலிகள்**: பதிவுசெய்த மூன்று ஒலிகள் (Kenney, CC0) செயற்கை ஒலிகளுக்குப் பதிலாக வந்துள்ளன."""
+v1_0_0 = """
+முதல் பொது பதிப்பு, ஒரு பீட்டா: உங்கள் PC-யில் PS5, PS4 மற்றும் Xbox விளையாடுங்கள், மற்ற எந்த கன்சோலுக்கும் கேப்சர் கார்டு வியூவருடன், Windows மற்றும் Linux-இல். இதில் பலவும் இன்னும் பல PC-களில் சோதிக்கப்படவில்லை."""

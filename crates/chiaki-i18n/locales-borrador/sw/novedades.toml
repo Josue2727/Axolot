@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "Mapya katika {version}"
+anteriores = "Matoleo ya awali"
+todas = "Maelezo yote ya matoleo"
+actualizada = "Axolot imesasishwa hadi {version}"
+ver = "Mapya"
+separador = ": "
+v1_0_2 = """
+Windows kwenye Arm, kifurushi kwa kila familia ya Linux, na hakuna tena kupakua Visual C++ kwenye Windows.
+
+- **Hakuna haja ya Visual C++**: Axolot na kisakinishi chake sasa vinaanza kwenye Windows mpya, bila Visual C++ Redistributable.
+- **Windows kwenye Arm**: kisakinishi chake na zip ya kubebeka, kwa hiyo kompyuta za Snapdragon hazihitaji uigaji wa x64.
+- **Scoop**: sakinisha Axolot kwa scoop install axolot/axolot.
+- **Vifurushi vya Linux**: .deb, .rpm, Arch, Flatpak na AppImage kwa x86_64 na aarch64, pamoja na hazina ya pacman iliyotiwa sahihi kwa Arch na CachyOS.
+- **Majina ya klipu**: zipe klipu zako majina upendavyo, kwa mchezo, konsoli, tarehe na saa.
+- **Sauti mpya za klipu**: sauti tatu zilizorekodiwa (Kenney, CC0) zimechukua nafasi ya zile za kutengenezwa."""
+v1_0_0 = """
+Toleo la kwanza la umma, beta: cheza PS5, PS4 na Xbox yako kwenye PC, pamoja na kitazamaji cha kadi ya kunasa kwa koni nyingine yoyote, kwenye Windows na Linux. Mengi bado hayajajaribiwa kwenye PC nyingi."""

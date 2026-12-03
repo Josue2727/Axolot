@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "Có gì mới trong {version}"
+anteriores = "Các phiên bản trước"
+todas = "Tất cả ghi chú phát hành"
+actualizada = "Axolot đã được cập nhật lên {version}"
+ver = "Có gì mới"
+separador = ": "
+v1_0_2 = """
+Windows trên Arm, gói cài đặt cho mọi họ Linux và không cần tải Visual C++ trên Windows nữa.
+
+- **Không cần Visual C++**: Axolot và trình cài đặt giờ chạy được trên Windows mới cài, không cần Visual C++ Redistributable.
+- **Windows trên Arm**: có trình cài đặt và bản zip di động riêng, nên máy Snapdragon không cần giả lập x64.
+- **Scoop**: cài Axolot bằng scoop install axolot/axolot.
+- **Gói Linux**: .deb, .rpm, Arch, Flatpak và AppImage cho x86_64 và aarch64, cùng kho pacman có chữ ký cho Arch và CachyOS.
+- **Tên clip**: đặt tên clip theo ý bạn, với trò chơi, máy chơi game, ngày và giờ.
+- **Âm thanh clip mới**: ba âm thanh thu âm thật (Kenney, CC0) thay cho âm thanh tổng hợp."""
+v1_0_0 = """
+Phiên bản công khai đầu tiên, một bản beta: chơi PS5, PS4 và Xbox trên PC, kèm trình xem card capture cho mọi máy chơi game khác, trên Windows và Linux. Nhiều phần vẫn chưa được thử trên nhiều PC."""

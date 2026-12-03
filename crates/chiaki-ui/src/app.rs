@@ -100,7 +100,7 @@ pub struct AppShell {
     /// Extra: Big Picture abierto (ver `pages::big_picture`).
     pub big_picture: Option<pages::big_picture::Estado>,
     /// Extra: entrar al Modo TV en el primer cuadro (abierto desde Big Picture).
-    tv_al_abrir: bool,
+    pub(crate) tv_al_abrir: bool,
     /// Extra: ¿ofrecer agregar Axolot a Steam? (una vez, ver `settings::steam::ofrecer`).
     ofrecer_steam: bool,
     /// Extra: moverse con el mando fuera del stream (ver `crate::navegacion_mando`).
@@ -206,6 +206,8 @@ impl AppShell {
                 let s = shell.backend.settings().lock().unwrap_or_else(|e| e.into_inner());
                 pages::settings::steam::abrir_en_tv(&s)
             };
+        // Extra: after an update, what changed (once).
+        crate::novedades::al_abrir(&mut shell, cx);
         shell
     }
 

@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "Sabbin abubuwa a {version}"
+anteriores = "Sigogin baya"
+todas = "Duk bayanan fitarwa"
+actualizada = "An sabunta Axolot zuwa {version}"
+ver = "Sabbin abubuwa"
+separador = ": "
+v1_0_2 = """
+Windows a kan Arm, fakiti ga kowane dangin Linux, kuma ba sai an sauke Visual C++ a Windows ba kuma.
+
+- **Ba a bukatar Visual C++**: Axolot da mai shigar da shi yanzu suna farawa a sabon Windows, ba tare da Visual C++ Redistributable ba.
+- **Windows a kan Arm**: yana da nasa mai shigarwa da zip mai ɗaukuwa, don haka kwamfutocin Snapdragon ba sa bukatar kwaikwayon x64.
+- **Scoop**: shigar da Axolot da scoop install axolot/axolot.
+- **Fakitocin Linux**: .deb, .rpm, Arch, Flatpak da AppImage don x86_64 da aarch64, tare da ma'ajiyar pacman da aka sa hannu don Arch da CachyOS.
+- **Sunayen bidiyo**: ba gajerun bidiyonku suna yadda kuke so, da wasan, na'urar wasa, kwanan wata da lokaci.
+- **Sabbin sautukan bidiyo**: sautuka uku da aka naɗa (Kenney, CC0) sun maye gurbin na roba."""
+v1_0_0 = """
+Sigar farko ta jama’a, beta: yi wasa da PS5, PS4 da Xbox ɗinka a kan PC, tare da mai duba katin ɗauka don kowace na’ura ta daban, a Windows da Linux. Abubuwa da yawa ba a gwada su a kan PC da yawa ba tukuna."""

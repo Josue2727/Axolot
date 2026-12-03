@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "Τι νέο υπάρχει στην {version}"
+anteriores = "Παλαιότερες εκδόσεις"
+todas = "Όλες οι σημειώσεις έκδοσης"
+actualizada = "Το Axolot ενημερώθηκε στην {version}"
+ver = "Τι νέο υπάρχει"
+separador = ": "
+v1_0_2 = """
+Windows σε Arm, πακέτο για κάθε οικογένεια Linux και τέλος η λήψη του Visual C++ στα Windows.
+
+- **Χωρίς Visual C++**: το Axolot και το πρόγραμμα εγκατάστασής του ξεκινούν πλέον σε καθαρά Windows, χωρίς το Visual C++ Redistributable.
+- **Windows σε Arm**: δικό του πρόγραμμα εγκατάστασης και φορητό zip, έτσι οι υπολογιστές Snapdragon δεν χρειάζονται εξομοίωση x64.
+- **Scoop**: εγκαταστήστε το Axolot με scoop install axolot/axolot.
+- **Πακέτα Linux**: .deb, .rpm, Arch, Flatpak και AppImage για x86_64 και aarch64, καθώς και υπογεγραμμένο αποθετήριο pacman για Arch και CachyOS.
+- **Ονόματα κλιπ**: ονομάστε τα κλιπ σας όπως θέλετε, με το παιχνίδι, την κονσόλα, την ημερομηνία και την ώρα.
+- **Νέοι ήχοι κλιπ**: τρεις ηχογραφημένοι ήχοι (Kenney, CC0) αντικαθιστούν τους συνθετικούς."""
+v1_0_0 = """
+Η πρώτη δημόσια έκδοση, μια beta: παίξτε PS5, PS4 και Xbox στον υπολογιστή σας, μαζί με πρόγραμμα προβολής κάρτας λήψης για οποιαδήποτε άλλη κονσόλα, σε Windows και Linux. Πολλά δεν έχουν δοκιμαστεί ακόμη σε πολλούς υπολογιστές."""

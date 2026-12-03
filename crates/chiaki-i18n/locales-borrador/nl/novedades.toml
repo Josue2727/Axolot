@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "Nieuw in {version}"
+anteriores = "Eerdere versies"
+todas = "Alle release-opmerkingen"
+actualizada = "Axolot is bijgewerkt naar {version}"
+ver = "Wat is er nieuw"
+separador = ": "
+v1_0_2 = """
+Windows on Arm, een pakket voor elke Linux-familie en geen Visual C++-download meer op Windows.
+
+- **Geen Visual C++ nodig**: Axolot en het installatieprogramma starten nu op een schone Windows, zonder de Visual C++ Redistributable.
+- **Windows on Arm**: een eigen installatieprogramma en draagbare zip, dus Snapdragon-pc's hebben geen x64-emulatie meer nodig.
+- **Scoop**: installeer Axolot met scoop install axolot/axolot.
+- **Linux-pakketten**: .deb, .rpm, Arch, Flatpak en AppImage voor x86_64 en aarch64, plus een ondertekende pacman-repository voor Arch en CachyOS.
+- **Namen van clips**: geef je clips de naam die je wilt, met het spel, de console, de datum en de tijd.
+- **Nieuwe clipgeluiden**: drie opgenomen geluiden (Kenney, CC0) vervangen de gesynthetiseerde."""
+v1_0_0 = """
+De eerste openbare versie, een bèta: speel je PS5, PS4 en Xbox op je pc, plus een viewer voor capturekaarten voor elke andere console, op Windows en Linux. Veel ervan is nog niet op veel pc’s geprobeerd."""

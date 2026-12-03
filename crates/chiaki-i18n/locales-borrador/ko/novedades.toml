@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "{version}의 새로운 기능"
+anteriores = "이전 버전"
+todas = "전체 릴리스 노트"
+actualizada = "Axolot이 {version}(으)로 업데이트되었습니다"
+ver = "새로운 기능"
+separador = ": "
+v1_0_2 = """
+Windows on Arm 지원, Linux 계열마다 패키지 제공, 그리고 Windows에서 더 이상 Visual C++를 내려받지 않아도 됩니다.
+
+- **Visual C++ 불필요**: Axolot과 설치 프로그램이 Visual C++ 재배포 가능 패키지 없이 새로 설치한 Windows에서도 실행됩니다.
+- **Windows on Arm**: 전용 설치 프로그램과 포터블 zip이 있어 Snapdragon PC에서 x64 에뮬레이션이 필요 없습니다.
+- **Scoop**: scoop install axolot/axolot으로 Axolot을 설치하세요.
+- **Linux 패키지**: x86_64와 aarch64용 .deb, .rpm, Arch, Flatpak, AppImage, 그리고 Arch와 CachyOS용 서명된 pacman 저장소.
+- **클립 이름**: 게임, 콘솔, 날짜, 시간으로 클립 이름을 원하는 대로 정하세요.
+- **새 클립 효과음**: 녹음한 효과음 세 가지(Kenney, CC0)가 합성음을 대신합니다."""
+v1_0_0 = """
+첫 공개 버전이자 베타입니다. PC에서 PS5, PS4, Xbox를 플레이하고, 다른 어떤 콘솔이든 쓸 수 있는 캡처 카드 뷰어도 함께 제공합니다. Windows와 Linux를 지원합니다. 아직 많은 부분이 여러 PC에서 시험되지 않았습니다."""

@@ -1982,6 +1982,17 @@ impl Settings {
             .set_value(KEY_ACTUALIZAR_AL_ABRIR, Value::Bool(value));
     }
 
+    /// Extra: the newest version whose release notes were already shown (`1.0.2`; empty before
+    /// the first time). In the base INI: once per PC, not once per profile.
+    pub fn plus_novedades_vistas(&self) -> String {
+        self.base_store().string_or(KEY_NOVEDADES_VISTAS, "")
+    }
+
+    pub fn set_plus_novedades_vistas(&mut self, value: String) {
+        self.base_store_mut()
+            .set_value(KEY_NOVEDADES_VISTAS, Value::Str(value));
+    }
+
     /// Extra: al abrir, preguntar «¿Quién juega?» si hay más de un perfil (en la INI base: vale
     /// para todos). Sí por defecto; con `false` se abre [`Self::plus_perfil_predeterminado`] o,
     /// sin él, el último que se usó.
@@ -2634,7 +2645,7 @@ fn es_personal(k: &str) -> bool {
         "profiles/",
         "settings/psn_",
     ];
-    const CLAVES: [&str; 16] = [
+    const CLAVES: [&str; 17] = [
         "settings/current_profile",
         "settings/profile_name",
         "settings/this_profile",
@@ -2652,12 +2663,15 @@ fn es_personal(k: &str) -> bool {
         "plus/fondo_propio_credito",
         // De la app (en la INI base), no de un perfil.
         KEY_ACTUALIZAR_AL_ABRIR,
+        KEY_NOVEDADES_VISTAS,
     ];
     PREFIJOS.iter().any(|p| k.starts_with(p)) || CLAVES.contains(&k)
 }
 
 /// Extra: al abrir, actualizar sola (en la INI base; ver [`Settings::plus_actualizar_al_abrir`]).
 pub const KEY_ACTUALIZAR_AL_ABRIR: &str = "plus/actualizar_al_abrir";
+/// Extra: the release notes already shown (see [`Settings::plus_novedades_vistas`]).
+pub const KEY_NOVEDADES_VISTAS: &str = "plus/novedades_vistas";
 /// Extra: el perfil con el que abrir siempre (ver [`Settings::plus_perfil_predeterminado`]).
 const KEY_PERFIL_PREDETERMINADO: &str = "plus/perfil_predeterminado";
 

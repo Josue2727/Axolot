@@ -29,6 +29,9 @@ pub fn page(
         cx,
     ));
 
+    // Extra: what's new in this version (and the earlier ones), first.
+    children.push(crate::novedades::tarjeta(cx));
+
     let portable = chiaki_settings::app_paths::is_portable();
     let base = chiaki_settings::app_paths::base_path().display().to_string();
 

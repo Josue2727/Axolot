@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "מה חדש ב-{version}"
+anteriores = "גרסאות קודמות"
+todas = "כל הערות הגרסה"
+actualizada = "Axolot עודכן לגרסה {version}"
+ver = "מה חדש"
+separador = ": "
+v1_0_2 = """
+Windows על Arm, חבילה לכל משפחת Linux, ואין עוד צורך להוריד Visual C++ ב-Windows.
+
+- **אין צורך ב-Visual C++**: Axolot ותוכנית ההתקנה שלו נפתחים עכשיו ב-Windows נקי, בלי Visual C++ Redistributable.
+- **Windows על Arm**: תוכנית התקנה וקובץ zip נייד משלו, כך שמחשבי Snapdragon לא צריכים אמולציית x64.
+- **Scoop**: התקינו את Axolot עם scoop install axolot/axolot.
+- **חבילות Linux**: ‏.deb, .rpm, Arch, Flatpak ו-AppImage ל-x86_64 ול-aarch64, ובנוסף מאגר pacman חתום ל-Arch ול-CachyOS.
+- **שמות קליפים**: תנו לקליפים שם כרצונכם, עם המשחק, הקונסולה, התאריך והשעה.
+- **צלילי קליפ חדשים**: שלושה צלילים מוקלטים (Kenney, CC0) מחליפים את הצלילים המסונתזים."""
+v1_0_0 = """
+הגרסה הציבורית הראשונה, בטא: שחקו ב־PS5, ב־PS4 וב־Xbox במחשב, וגם מציג לכרטיס לכידה לכל קונסולה אחרת, ב־Windows וב־Linux. הרבה ממנה עוד לא נוסה בהרבה מחשבים."""

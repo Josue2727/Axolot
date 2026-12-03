@@ -428,7 +428,29 @@ pub(crate) fn tarjeta(shell: &AppShell, cx: &mut Context<AppShell>) -> Option<An
                     .bg(theme::surface2())
                     .child(div().h_full().rounded(px(2.0)).w(relative(f)).bg(theme::accent())),
             )
-        });
+        })
+        // Extra: what the new version brings (its release notes on the docs site).
+        .when_some(
+            match &shell.actualizacion {
+                Estado::Hay(n) => Some(crate::novedades::enlace(Some(&n.version))),
+                _ => None,
+            },
+            |d, url| {
+                d.child(
+                    div()
+                        .id("barra-actualizacion-novedades")
+                        .text_size(px(theme::SIZE_CAPTION))
+                        .text_color(theme::accent_soft())
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(theme::accent()))
+                        .child(t!("novedades.ver"))
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            cx.open_url(&url);
+                        }),
+                )
+            },
+        );
     let tarjeta = if se_toca {
         tarjeta
             .cursor_pointer()

@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "الجديد في {version}"
+anteriores = "الإصدارات السابقة"
+todas = "كل ملاحظات الإصدار"
+actualizada = "تم تحديث Axolot إلى {version}"
+ver = "الجديد"
+separador = ": "
+v1_0_2 = """
+Windows على Arm، وحزمة لكل عائلة من Linux، ولم يعد تنزيل Visual C++ مطلوبًا على Windows.
+
+- **لا حاجة إلى Visual C++**: أصبح Axolot ومثبّته يعملان على Windows جديد، دون Visual C++ Redistributable.
+- **Windows على Arm**: مثبّت خاص وملف zip محمول، فلا تحتاج أجهزة Snapdragon إلى محاكاة x64.
+- **Scoop**: ثبّت Axolot بالأمر scoop install axolot/axolot.
+- **حزم Linux**: ‏.deb و.rpm وArch وFlatpak وAppImage لمعماريتي x86_64 وaarch64، مع مستودع pacman موقّع لـ Arch وCachyOS.
+- **أسماء المقاطع**: سمِّ مقاطعك كما تريد، باسم اللعبة والجهاز والتاريخ والوقت.
+- **أصوات جديدة للمقاطع**: ثلاثة أصوات مسجّلة (Kenney، CC0) تحل محل الأصوات المركّبة."""
+v1_0_0 = """
+أول إصدار عام، وهو تجريبي: العب على PS5 وPS4 وXbox من حاسوبك، مع عارض لبطاقة الالتقاط لأي جهاز آخر، على Windows وLinux. كثير من أجزائه لم يُجرَّب بعد على حواسيب كثيرة."""

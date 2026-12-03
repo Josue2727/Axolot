@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "{version} sürümündeki yenilikler"
+anteriores = "Önceki sürümler"
+todas = "Tüm sürüm notları"
+actualizada = "Axolot {version} sürümüne güncellendi"
+ver = "Yenilikler"
+separador = ": "
+v1_0_2 = """
+Arm üzerinde Windows, her Linux ailesi için bir paket ve Windows'ta artık Visual C++ indirmek gerekmiyor.
+
+- **Visual C++ gerekmiyor**: Axolot ve yükleyicisi artık Visual C++ Redistributable olmadan temiz bir Windows'ta açılıyor.
+- **Arm üzerinde Windows**: kendi yükleyicisi ve taşınabilir zip'i var, böylece Snapdragon bilgisayarlar x64 öykünmesine gerek duymuyor.
+- **Scoop**: Axolot'u scoop install axolot/axolot ile yükleyin.
+- **Linux paketleri**: x86_64 ve aarch64 için .deb, .rpm, Arch, Flatpak ve AppImage, ayrıca Arch ve CachyOS için imzalı bir pacman deposu.
+- **Klip adları**: kliplerinizi oyun, konsol, tarih ve saatle istediğiniz gibi adlandırın.
+- **Yeni klip sesleri**: kaydedilmiş üç ses (Kenney, CC0) sentetik seslerin yerini aldı."""
+v1_0_0 = """
+İlk herkese açık sürüm, bir beta: PS5, PS4 ve Xbox’ını PC’nde oyna, ayrıca diğer her konsol için bir yakalama kartı görüntüleyicisi, Windows ve Linux’ta. Birçok kısmı henüz pek çok PC’de denenmedi."""

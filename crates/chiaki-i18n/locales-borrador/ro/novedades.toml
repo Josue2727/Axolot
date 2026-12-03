@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "Noutăți în {version}"
+anteriores = "Versiuni anterioare"
+todas = "Toate notele de versiune"
+actualizada = "Axolot a fost actualizat la {version}"
+ver = "Noutăți"
+separador = ": "
+v1_0_2 = """
+Windows pe Arm, un pachet pentru fiecare familie Linux și nu mai trebuie descărcat Visual C++ pe Windows.
+
+- **Fără Visual C++**: Axolot și programul său de instalare pornesc acum pe un Windows proaspăt instalat, fără Visual C++ Redistributable.
+- **Windows pe Arm**: program de instalare și zip portabil proprii, așa că PC-urile cu Snapdragon nu mai au nevoie de emularea x64.
+- **Scoop**: instalează Axolot cu scoop install axolot/axolot.
+- **Pachete Linux**: .deb, .rpm, Arch, Flatpak și AppImage pentru x86_64 și aarch64, plus un depozit pacman semnat pentru Arch și CachyOS.
+- **Numele clipurilor**: denumește-ți clipurile cum vrei, cu jocul, consola, data și ora.
+- **Sunete noi pentru clipuri**: trei sunete înregistrate (Kenney, CC0) le înlocuiesc pe cele sintetizate."""
+v1_0_0 = """
+Prima versiune publică, o beta: joacă-te pe PS5, PS4 și Xbox pe PC, plus un vizualizator pentru placa de captură pentru orice altă consolă, pe Windows și Linux. Multe părți nu au fost încă încercate pe multe PC-uri."""

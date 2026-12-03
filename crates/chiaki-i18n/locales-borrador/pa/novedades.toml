@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "{version} ਵਿੱਚ ਨਵਾਂ ਕੀ ਹੈ"
+anteriores = "ਪਿਛਲੇ ਸੰਸਕਰਣ"
+todas = "ਸਾਰੇ ਰਿਲੀਜ਼ ਨੋਟਸ"
+actualizada = "Axolot ਨੂੰ {version} ਤੇ ਅੱਪਡੇਟ ਕੀਤਾ ਗਿਆ"
+ver = "ਨਵਾਂ ਕੀ ਹੈ"
+separador = ": "
+v1_0_2 = """
+Arm ਤੇ Windows, ਹਰ Linux ਪਰਿਵਾਰ ਲਈ ਪੈਕੇਜ, ਅਤੇ Windows ਤੇ ਹੁਣ Visual C++ ਡਾਊਨਲੋਡ ਕਰਨ ਦੀ ਲੋੜ ਨਹੀਂ।
+
+- **Visual C++ ਦੀ ਲੋੜ ਨਹੀਂ**: Axolot ਅਤੇ ਇਸਦਾ ਇੰਸਟਾਲਰ ਹੁਣ ਨਵੇਂ Windows ਤੇ Visual C++ Redistributable ਤੋਂ ਬਿਨਾਂ ਚੱਲਦੇ ਹਨ।
+- **Arm ਤੇ Windows**: ਆਪਣਾ ਇੰਸਟਾਲਰ ਅਤੇ ਪੋਰਟੇਬਲ zip, ਇਸ ਲਈ Snapdragon PC ਨੂੰ x64 ਇਮੂਲੇਸ਼ਨ ਦੀ ਲੋੜ ਨਹੀਂ।
+- **Scoop**: scoop install axolot/axolot ਨਾਲ Axolot ਇੰਸਟਾਲ ਕਰੋ।
+- **Linux ਪੈਕੇਜ**: x86_64 ਅਤੇ aarch64 ਲਈ .deb, .rpm, Arch, Flatpak ਅਤੇ AppImage, ਨਾਲ ਹੀ Arch ਅਤੇ CachyOS ਲਈ ਦਸਤਖਤ ਕੀਤੀ pacman ਰਿਪੋਜ਼ਟਰੀ।
+- **ਕਲਿੱਪਾਂ ਦੇ ਨਾਂ**: ਗੇਮ, ਕੰਸੋਲ, ਤਾਰੀਖ ਅਤੇ ਸਮੇਂ ਨਾਲ ਆਪਣੀਆਂ ਕਲਿੱਪਾਂ ਨੂੰ ਆਪਣੇ ਢੰਗ ਨਾਲ ਨਾਂ ਦਿਓ।
+- **ਕਲਿੱਪ ਦੀਆਂ ਨਵੀਆਂ ਆਵਾਜ਼ਾਂ**: ਰਿਕਾਰਡ ਕੀਤੀਆਂ ਤਿੰਨ ਆਵਾਜ਼ਾਂ (Kenney, CC0) ਬਣਾਉਟੀ ਆਵਾਜ਼ਾਂ ਦੀ ਥਾਂ ਲੈਂਦੀਆਂ ਹਨ।"""
+v1_0_0 = """
+ਪਹਿਲਾ ਜਨਤਕ ਸੰਸਕਰਣ, ਇੱਕ ਬੀਟਾ: ਆਪਣੇ PC ’ਤੇ PS5, PS4 ਅਤੇ Xbox ਖੇਡੋ, ਨਾਲ ਹੀ ਕਿਸੇ ਵੀ ਹੋਰ ਕੰਸੋਲ ਲਈ ਕੈਪਚਰ ਕਾਰਡ ਵਿਊਅਰ, Windows ਅਤੇ Linux ’ਤੇ। ਇਸ ਦਾ ਬਹੁਤ ਕੁਝ ਅਜੇ ਕਈ PCs ’ਤੇ ਅਜ਼ਮਾਇਆ ਨਹੀਂ ਗਿਆ।"""

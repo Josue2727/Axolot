@@ -1,0 +1,22 @@
+# Axolot: what's new in each version (About, and the dialog after an update).
+# One key per version (dots as underscores): the first lines are the summary and each
+# "- " line one change, "**Title**<separador>text". {version} is a version number.
+
+[novedades]
+titulo = "{version} 的新功能"
+anteriores = "早期版本"
+todas = "全部版本说明"
+actualizada = "Axolot 已更新到 {version}"
+ver = "新功能"
+separador = "："
+v1_0_2 = """
+支持 Windows on Arm，为每个 Linux 发行版家族提供软件包，在 Windows 上也不必再下载 Visual C++。
+
+- **无需 Visual C++**：Axolot 及其安装程序现在能在全新的 Windows 上启动，不需要 Visual C++ 运行库。
+- **Windows on Arm**：有专用的安装程序和便携版 zip，骁龙电脑不再需要 x64 模拟。
+- **Scoop**：用 scoop install axolot/axolot 安装 Axolot。
+- **Linux 软件包**：x86_64 和 aarch64 上的 .deb、.rpm、Arch、Flatpak 和 AppImage，另有供 Arch 和 CachyOS 使用的签名 pacman 仓库。
+- **片段名称**：用游戏、主机、日期和时间，按你的方式给片段命名。
+- **新的片段提示音**：三个录制的音效（Kenney，CC0）取代了合成音。"""
+v1_0_0 = """
+第一个公开版本，是测试版：在电脑上玩你的 PS5、PS4 和 Xbox，还有适用于任何其他主机的采集卡查看器，支持 Windows 和 Linux。很多功能还没有在很多电脑上试过。"""
