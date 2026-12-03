@@ -44,7 +44,19 @@ correr() {
 mkdir -p "$tmp/falso"
 printf 'ENABLED=no\n' >"$tmp/ufw-no.conf"
 printf 'ENABLED=yes\n' >"$tmp/ufw-si.conf"
-printf '#!/bin/sh\necho "$*" >>"%s"\n' "$tmp/ufw-llamadas.txt" >"$tmp/falso/ufw"
+# `ufw status` prints ufw-reglas.txt (the rules that are "already there"); `ufw allow` says
+# what the real one says: "Skipping adding existing rule" with ufw-ya-esta, else "Rule added".
+cat >"$tmp/falso/ufw" <<FIN
+#!/bin/sh
+case \$1 in
+  status) cat "$tmp/ufw-reglas.txt" 2>/dev/null ;;
+  allow)
+    echo "\$*" >>"$tmp/ufw-llamadas.txt"
+    if [ -e "$tmp/ufw-ya-esta" ]; then echo "Skipping adding existing rule"; else echo "Rule added"; fi
+    ;;
+  *) echo "\$*" >>"$tmp/ufw-llamadas.txt" ;;
+esac
+FIN
 chmod +x "$tmp/falso/ufw"
 ufw_conf=$tmp/ufw-no.conf
 es() { [ "$codigo" -eq "$1" ]; }
@@ -213,6 +225,44 @@ if [ "$(id -u)" -eq 0 ]; then
   que 'uninstall for all users: exit code 0' es 0
   que 'uninstall takes the ufw rule back' grep -qxF 'delete allow proto udp from 192.0.2.0/24 to any port 9303:9319' "$tmp/ufw-llamadas.txt"
   que 'nothing left in <prefix>' vacia "$sistema"
+
+  # A rule for those ports that somebody added by hand is theirs: not asked for, not recorded,
+  # and --uninstall leaves it alone.
+  rm -f "$tmp/ufw-llamadas.txt"
+  printf '9303:9319/udp              ALLOW       192.168.1.0/24\n' >"$tmp/ufw-reglas.txt"
+  export AXOLOT_PRUEBA_RESPUESTA=y
+  # shellcheck disable=SC2086
+  correr --todos --prefijo "$sistema" --binario "$bin" --ffmpeg "$ffa" $sysctl
+  que 'the rule is already there: exit code 0' es 0
+  que 'no question and no note' no dice 'ufw'
+  que 'did not call ufw allow' no test -e "$tmp/ufw-llamadas.txt"
+  que 'no rule recorded' no grep -q '^# firewall:' "$lista_sistema"
+  correr --desinstalar --todos --prefijo "$sistema"
+  que 'uninstall does not delete their rule' no test -e "$tmp/ufw-llamadas.txt"
+  # The same rule, but `ufw status` does not show it (another way to write it): ufw itself says
+  # it exists when asked to add it, and it is still not ours.
+  rm -f "$tmp/ufw-reglas.txt"
+  : >"$tmp/ufw-ya-esta"
+  # shellcheck disable=SC2086
+  correr --todos --prefijo "$sistema" --binario "$bin" --ffmpeg "$ffa" $sysctl
+  que 'ufw says it exists: says it was left alone' dice 'already had that rule'
+  que 'no rule recorded' no grep -q '^# firewall:' "$lista_sistema"
+  correr --desinstalar --todos --prefijo "$sistema"
+  que 'uninstall does not delete it' no grep -q '^delete' "$tmp/ufw-llamadas.txt"
+  # With a yes and no rule there, it is added, recorded and taken back.
+  rm -f "$tmp/ufw-ya-esta" "$tmp/ufw-llamadas.txt"
+  # shellcheck disable=SC2086
+  correr --todos --prefijo "$sistema" --binario "$bin" --ffmpeg "$ffa" $sysctl
+  if grep -q '^# firewall: ufw ' "$lista_sistema"; then
+    que 'a yes adds the rule' grep -q '^allow proto udp from .* to any port 9303:9319' "$tmp/ufw-llamadas.txt"
+    correr --desinstalar --todos --prefijo "$sistema"
+    que 'and --uninstall takes it back' grep -q '^delete allow proto udp from .* to any port 9303:9319' "$tmp/ufw-llamadas.txt"
+  else
+    # No default route here (a container without a network): there is no network to offer.
+    que 'without a network to offer, only the note' dice 'ufw is active'
+    correr --desinstalar --todos --prefijo "$sistema"
+  fi
+  unset AXOLOT_PRUEBA_RESPUESTA
   ufw_conf=$tmp/ufw-no.conf
   if [ -z "$sysctl" ]; then
     que 'sysctl.d file removed' no test -e /etc/sysctl.d/60-axolot.conf

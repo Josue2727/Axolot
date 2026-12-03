@@ -185,9 +185,11 @@ confirmar() {
 }
 
 # An opt-in question: only an explicit yes counts. --yes does not answer it, and without a
-# terminal the answer is no.
+# terminal the answer is no. AXOLOT_PRUEBA_RESPUESTA: only for the tests, the answer to give.
 confirmar_opcional() {
-  if [ -t 0 ]; then
+  if [ -n "${AXOLOT_PRUEBA_RESPUESTA:-}" ]; then
+    r=$AXOLOT_PRUEBA_RESPUESTA
+  elif [ -t 0 ]; then
     printf 'instalar.sh: %s [y/N] ' "$1" >&2
     read -r r || r=n
   elif (: </dev/tty) 2>/dev/null; then
@@ -222,6 +224,13 @@ red_local() {
   dev=$(ip -4 route show default 2>/dev/null | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)
   [ -n "$dev" ] || return 0
   ip -4 route show dev "$dev" scope link 2>/dev/null | sed -n 's/^\([0-9.]*\/[0-9]*\) .*/\1/p' | head -n 1
+}
+# Does ufw already let the discovery answers in? (A rule for those ports that somebody added
+# before: it is theirs, so it is neither asked for again nor recorded as ours.) `ufw status`
+# only answers to root; for anyone else this says no.
+ufw_ya_deja() {
+  hay ufw || return 1
+  ufw status 2>/dev/null | grep -E "^$PUERTOS_BUSQUEDA/udp[[:space:]]+ALLOW" >/dev/null
 }
 # The ufw rule instalar.sh added, as recorded in the list of what was installed (empty: none).
 regla_ufw_anotada() {
@@ -1024,14 +1033,21 @@ fi
 # recorded, so --uninstall can take it back.
 red_ufw=$(regla_ufw_anotada "$lista")
 aviso_cortafuegos=''
-if ufw_activo && [ -z "$red_ufw" ]; then
+if ufw_activo && [ -z "$red_ufw" ] && ! ufw_ya_deja; then
   red=$(red_local)
   orden_ufw="ufw allow proto udp from ${red:-<your network, like 192.168.1.0/24>} to any port $PUERTOS_BUSQUEDA"
   if [ -n "$todos" ] && soy_root && hay ufw && [ -n "$red" ] &&
     confirmar_opcional "ufw is active and drops the answers of the consoles when Axolot looks for them. Let UDP $PUERTOS_BUSQUEDA in from your network ($red)?"; then
-    if ufw allow proto udp from "$red" to any port "$PUERTOS_BUSQUEDA" comment 'Axolot: console discovery' >/dev/null 2>&1; then
-      red_ufw=$red
-      nota "ufw now lets UDP $PUERTOS_BUSQUEDA in from $red (--uninstall takes the rule back)"
+    # Only a rule this run really added is recorded (and taken back by --uninstall). If ufw
+    # says the rule was already there, it belongs to whoever added it.
+    if salida_ufw=$(ufw allow proto udp from "$red" to any port "$PUERTOS_BUSQUEDA" comment 'Axolot: console discovery' 2>&1); then
+      case $salida_ufw in
+        *[Ss]kipping*) nota "ufw already had that rule: left as it was" ;;
+        *)
+          red_ufw=$red
+          nota "ufw now lets UDP $PUERTOS_BUSQUEDA in from $red (--uninstall takes the rule back)"
+          ;;
+      esac
     else
       aviso_cortafuegos="ufw did not take the rule; add it yourself: sudo $orden_ufw"
     fi
