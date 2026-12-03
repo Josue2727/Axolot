@@ -216,6 +216,16 @@ falta_herramienta() { # command, package on Arch/CachyOS, Debian/Ubuntu, Fedora
     duda "no PipeWire/PulseAudio answering (pactl): Axolot would use ALSA directly"
   fi
 
+  titulo "Keyring (the saved secrets)"
+  # Only whether a Secret Service answers on the session bus; nothing in it is read.
+  if hay busctl && busctl --user list 2>/dev/null | grep -q '^org\.freedesktop\.secrets[[:space:]]'; then
+    ok "a Secret Service is there (KWallet, GNOME Keyring...): the saved secrets are encrypted with a key kept in it"
+  elif hay busctl; then
+    duda "no Secret Service on the session bus: the saved secrets stay in plain text in a file only you can read"
+  else
+    echo "  busctl is not here: cannot tell whether there is a Secret Service"
+  fi
+
   titulo "Network (Remote Play)"
   r=$(cat /proc/sys/net/core/rmem_max 2>/dev/null)
   if [ "${r:-0}" -ge 4194304 ]; then

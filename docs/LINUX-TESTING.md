@@ -40,6 +40,25 @@ firewall too.
 That is the right page, not an error. Copy its whole address (it starts with
 `remoteplay.dl.playstation.net`), go back to Axolot and press **Paste address**.
 
+### Saved secrets and the desktop keyring
+
+The PlayStation tokens and the keys of each registered console are written to `settings.ini`
+encrypted. The key that encrypts them is one item in the desktop keyring ("Axolot: key for the
+saved secrets" in the Secret Service: KWallet, GNOME Keyring; inside Flatpak, the Secret
+portal). The values in the file start with `axolot-llavero:`.
+
+- The keyring is asked once when Axolot starts, so the desktop may ask to unlock it then.
+- If it is locked and you dismiss the prompt, or there is no keyring at all, nothing is lost:
+  the encrypted values stay in the file as they are and Axolot runs without the account and the
+  console keys until the next start with the keyring. New secrets saved meanwhile stay in clear
+  text (the file is only readable by you) and are encrypted on the first save with a keyring.
+- While the keyring is not there, the account shows as signed out. Signing out or removing the
+  account cannot be saved in that state; do it once the keyring is back.
+- `settings.ini` from Windows cannot be opened on Linux (there it is tied to the Windows user):
+  sign in and pair the consoles again.
+- `AXOLOT_SIN_LLAVERO=1` makes Axolot leave the keyring alone (secrets stay as the file has
+  them).
+
 ### Controller features missing (touchpad, gyroscope, adaptive triggers)
 
 They go through hidraw, which is root-only unless a udev rule grants it. The `steam-devices` or
@@ -453,7 +472,10 @@ on Linux; the full list is in `CAPTURADORA-LINUX.md` and `VIDEO-GPU-LINUX.md`.
 
 - Build the Linux artifacts in `release.yml` (`version.sh`), with the prebuilt made on an older
   glibc; today they are made by hand in the Debian 13 VM.
-- The in-app updater on Linux (today it only opens the release page) and secrets in the
-  keyring (Secret Service): not done.
+- The in-app updater on Linux (today it only opens the release page): not done.
+- The saved secrets in the keyring: done and tested with a fake keyring; the round trip with a
+  real one is a test to run by hand in a desktop session
+  (`cargo test -p chiaki-settings -- --ignored de_verdad`), and the first start with a real
+  KWallet or GNOME Keyring still has to be looked at.
 - Test on a musl distro, and Bazzite or Fedora Silverblue on real hardware.
 - Everything in [On a real PC](#on-a-real-pc).
