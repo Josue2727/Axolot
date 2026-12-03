@@ -1122,8 +1122,16 @@ impl SessionManager {
                         media.gpu = Some(GpuPath { sink: sink.handle(), kind });
                         Some(sink)
                     }
-                    Err(err) => {
+                    // Only Windows has a separate GPU sink. On Linux the video is drawn inside
+                    // the gpui renderer, so there is nothing that failed.
+                    Err(err) if cfg!(windows) => {
                         tracing::error!("GPU sink start failed ({err}) — using CPU path");
+                        None
+                    }
+                    Err(_) => {
+                        tracing::debug!(
+                            "no separate GPU sink on this platform: the video is drawn inside the gpui renderer"
+                        );
                         None
                     }
                 }

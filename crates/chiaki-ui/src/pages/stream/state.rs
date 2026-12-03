@@ -625,9 +625,13 @@ impl StreamUiState {
                         self.gpu = gpu_handle.clone();
                         self.gpu_sink = Some(sink);
                     }
-                    Err(err) => {
+                    // Only Windows has a separate GPU sink (see backend/sessions.rs).
+                    Err(err) if cfg!(windows) => {
                         tracing::error!("FAKE-Stream: GPU sink start failed ({err}) — using presenter path")
                     }
+                    Err(_) => tracing::debug!(
+                        "FAKE-Stream: no separate GPU sink on this platform: the video is drawn inside the gpui renderer"
+                    ),
                 }
             }
         }
