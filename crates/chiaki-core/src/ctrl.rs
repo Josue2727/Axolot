@@ -1565,6 +1565,15 @@ impl CtrlThread {
             return;
         }
 
+        // Extra: a console can answer with the literal text "InvalidSessionId" instead of an id
+        // (seen with a PS5 on the local network). The fallback id works, so this is one line of
+        // information instead of a warning, a hex dump and an error.
+        if payload.starts_with(b"InvalidSessionId") {
+            tracing::info!("Ctrl: the console sent no Session Id (\"InvalidSessionId\"); using a generated one");
+            self.set_fallback_session_id();
+            return;
+        }
+
         if payload[0] != 0x4a {
             tracing::warn!("Received presumably invalid Session Id:");
             tracing::warn!("Session Id payload: {:02x?}", payload);
