@@ -1418,6 +1418,7 @@ version = "1.0.2"
 dependencies = [
  "chiaki-nvidia",
  "chiaki-settings",
+ "libloading",
  "tracing",
  "windows 0.62.2",
 ]

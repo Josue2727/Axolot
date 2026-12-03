@@ -10,6 +10,10 @@ chiaki-nvidia.workspace = true
 chiaki-settings.workspace = true
 tracing.workspace = true
 
+# Linux: libva is loaded at run time to ask what the GPU decodes (src/linux/vaapi.rs).
+[target.'cfg(not(windows))'.dependencies]
+libloading = "0.8"
+
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
     "Win32_Foundation",

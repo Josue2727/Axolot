@@ -4,9 +4,9 @@
 //! (también se pueden leer dentro de Flatpak):
 //!
 //! - GPU: `chiaki_nvidia::adaptador` (que lee `/sys/class/drm`).
-//! - Decodificador: **pendiente**. Habría que preguntar a VA-API (`vaQueryConfigProfiles`) o a
-//!   FFmpeg; mientras tanto se da como «no se sabe» y las reglas eligen lo que aguanta el
-//!   procesador, que es lo prudente.
+//! - Decoder: asked to VA-API for the card Axolot uses (see `vaapi.rs`). Where it cannot be
+//!   asked (no libva, NVIDIA without a VA-API driver) it stays "not known" and the rules pick
+//!   what the processor can take, which is the careful choice.
 //! - Memoria: `/proc/meminfo`. Pantalla: el modo preferido de cada salida conectada en
 //!   `/sys/class/drm` (sin Hz). Red: la ruta por defecto de `/proc/net/route` y `/sys/class/net`.
 
@@ -15,6 +15,10 @@ use std::sync::OnceLock;
 use std::time::Instant;
 
 use crate::{Decodifica, Equipo, Fabricante, Gpu, Pantalla, Red};
+
+#[cfg(not(windows))]
+#[path = "vaapi.rs"]
+mod vaapi;
 
 /// Tipos de interfaz de IANA (los mismos números que usa Windows).
 const IF_TYPE_ETHERNET_CSMACD: u32 = 6;
@@ -53,7 +57,16 @@ fn leer(ruta: impl AsRef<Path>) -> Option<String> {
 fn gpu_y_decodificador() -> (Option<Gpu>, Decodifica) {
     static GPU: OnceLock<(Option<Gpu>, Decodifica)> = OnceLock::new();
     GPU.get_or_init(|| {
-        let gpu = chiaki_nvidia::adaptador::preferido().map(|info| Gpu {
+        let info = chiaki_nvidia::adaptador::preferido();
+        // On Linux the "LUID" is the card number (`/sys/class/drm/cardN`).
+        #[cfg(not(windows))]
+        let decodifica = info
+            .as_ref()
+            .and_then(|i| vaapi::decodifica(i.luid.0))
+            .unwrap_or_default();
+        #[cfg(windows)]
+        let decodifica = Decodifica::default();
+        let gpu = info.map(|info| Gpu {
             fabricante: if info.es_nvidia() {
                 Fabricante::Nvidia
             } else if info.es_amd() {
@@ -66,7 +79,7 @@ fn gpu_y_decodificador() -> (Option<Gpu>, Decodifica) {
             nombre: info.nombre,
             vram_mib: info.vram_mib,
         });
-        (gpu, Decodifica::default())
+        (gpu, decodifica)
     })
     .clone()
 }
