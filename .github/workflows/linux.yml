@@ -147,11 +147,23 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
-        with:
-          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+      # Nix's own installer from nixos.org, pinned by version and checksum: the public repo only
+      # allows GitHub's actions and a short list, so an install-nix action can't run (with one,
+      # the whole workflow fails to start).
+      - name: Install Nix 2.35.6
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSfL -o "$RUNNER_TEMP/nix-install" \
+            https://releases.nixos.org/nix/nix-2.35.6/install
+          echo "6f7bf206efb54cd4941fb274930dbc74fdfc16fcb06757ef261c8d7d69cfd60e  $RUNNER_TEMP/nix-install" |
+            sha256sum -c -
+          sh "$RUNNER_TEMP/nix-install" --daemon --yes
+          echo /nix/var/nix/profiles/default/bin >> "$GITHUB_PATH"
 
       - name: Build the flake's package
+        env:
+          NIX_CONFIG: |
+            experimental-features = nix-command flakes
+            access-tokens = github.com=${{ secrets.GITHUB_TOKEN }}
         run: nix build --print-build-logs .#default
 
       - name: Start it
