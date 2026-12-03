@@ -27,6 +27,12 @@ prefijo=${2:?prefijo, por ejemplo /usr}
 destdir=${3:-}
 mkdir -p "$trabajo"
 trabajo=$(cd "$trabajo" && pwd)
+# A relative DESTDIR is relative to where the script was called from, not to the FFmpeg source
+# folder this script changes into before `make install`.
+if [ -n "$destdir" ]; then
+  mkdir -p "$destdir"
+  destdir=$(cd "$destdir" && pwd)
+fi
 
 bajar() { # url archivo sha256
   if [ ! -f "$2" ]; then curl -fL --retry 3 -o "$2.parte" "$1" && mv "$2.parte" "$2"; fi
