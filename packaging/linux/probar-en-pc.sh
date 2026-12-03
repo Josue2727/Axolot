@@ -108,8 +108,17 @@ falta_herramienta() { # command, package on Arch/CachyOS, Debian/Ubuntu, Fedora
     libva-drm.so.2 libSDL3.so.0 libasound.so.2; do
     if printf '%s\n' "$cache" | grep -q "^[[:space:]]*$so "; then ok "$so"; else falla "$so is missing"; fi
   done
-  if printf '%s\n' "$cache" | grep -q 'libavcodec\.so\.61 '; then
-    ok "FFmpeg 7.1 from the distribution (libavcodec.so.61)"
+  # Axolot uses the distribution's FFmpeg when it is 7.1, 8 or 9 (libavcodec 61, 62 or 63) and
+  # has the H.264 and HEVC decoders; otherwise the minimal 7.1 it takes along (../lib/axolot).
+  ffmpeg_distro=''
+  for par in '61 7.1' '62 8' '63 9'; do
+    if printf '%s\n' "$cache" | grep -q "libavcodec\.so\.${par%% *} "; then
+      ffmpeg_distro="FFmpeg ${par#* } (libavcodec.so.${par%% *})"
+      break
+    fi
+  done
+  if [ -n "$ffmpeg_distro" ]; then
+    ok "$ffmpeg_distro from the distribution: Axolot uses it if it decodes H.264 and HEVC, else the 7.1 it takes along"
   else
     v=$(printf '%s\n' "$cache" | sed -n 's/^[[:space:]]*\(libavcodec\.so\.[0-9]*\) .*/\1/p' | sort -u | tr '\n' ' ')
     echo "  the distribution has ${v:-no FFmpeg}: Axolot uses the FFmpeg 7.1 it takes along"
