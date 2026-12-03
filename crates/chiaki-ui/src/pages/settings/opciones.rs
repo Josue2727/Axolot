@@ -45,6 +45,7 @@ struct Valores {
     #[cfg_attr(not(windows), allow(dead_code))]
     captura_hdr: String,
     fsr_fg: bool,
+    #[cfg_attr(not(windows), allow(dead_code))]
     escalado: String,
     #[cfg_attr(not(windows), allow(dead_code))]
     retro: String,

@@ -110,6 +110,7 @@ pub(crate) fn paquete_de_ejemplo() -> Option<chiaki_extensiones::Paquete> {
 
 /// El ejemplo con código en una versión nueva que pide algo más y es de otro autor (para el
 /// diálogo de actualizar). Se arma en la carpeta de datos inventada.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn actualizacion_del_ejemplo(datos: &std::path::Path) -> Option<chiaki_extensiones::Paquete> {
     let dir = datos.join("actualizacion");
     let _ = std::fs::remove_dir_all(&dir);

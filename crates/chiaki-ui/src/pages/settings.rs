@@ -204,6 +204,7 @@ pub(crate) fn abrir_pestana(shell: &mut AppShell, id: &str, cx: &mut Context<App
 }
 
 /// Extra: los Ajustes con `texto` en la búsqueda (para el modo de captura de desarrollo).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn buscar(shell: &mut AppShell, texto: &str, cx: &mut Context<AppShell>) {
     abrir_pestana(shell, "stream", cx);
     cx.global_mut::<SettingsUiState>().search = texto.to_owned();

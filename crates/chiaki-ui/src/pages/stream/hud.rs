@@ -68,6 +68,7 @@ pub const BADGE_KINDS: [BadgeKind; 8] = [
 /// Master `settings/show_stream_stats` (aus = gar keine Badges) UND der
 /// Einzel-Toggle `settings/overlay_<badge>` (Default an = heutiges
 /// Verhalten). Der VSR-Badge läuft separat über `show_vsr_badge`.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn badge_visible(kind: BadgeKind, settings: &Settings) -> bool {
     if !settings.show_stream_stats() {
         return false;

@@ -243,7 +243,7 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
                         })
                         .unwrap_or(false);
                     if in_stream {
-                        shell_for_close.update(cx, |sh, cx| {
+                        let _ = shell_for_close.update(cx, |sh, cx| {
                             // navigate() löst pages::stream::shutdown() aus:
                             // Session-Stop + Stream-Global + Fake-Threads.
                             sh.navigate(crate::app::Route::Home, cx);

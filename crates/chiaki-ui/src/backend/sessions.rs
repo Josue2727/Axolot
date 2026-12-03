@@ -80,6 +80,7 @@ use chiaki_core::session::{ConnectInfo, Session, SessionCallbacks, SessionEvent,
 use chiaki_core::takion::DisableAudioVideo as CoreDisableAudioVideo;
 use chiaki_input::KeyboardMapper;
 use chiaki_media::decoder::HwBackend;
+#[cfg_attr(not(windows), allow(unused_imports))]
 use chiaki_media::cuda_d3d11::CudaD3d11Interop;
 use chiaki_render::gpu_sink::GpuSinkHandle;
 use chiaki_render::presenter::VideoPresenter;
@@ -2090,8 +2091,8 @@ struct MediaTimings {
         };
         let mut vsr_inited = false;
         let mut vsr_buf = FrameBuf::new();
-        /// SDK-D3D11-Interop-Brücke (nur GpuPathKind::CudaVsrInterop), wird
-        /// zusammen mit VSR beim ersten Frame aufgebaut.
+        // SDK-D3D11-Interop-Brücke (nur GpuPathKind::CudaVsrInterop), wird
+        // zusammen mit VSR beim ersten Frame aufgebaut.
         let mut interop: Option<CudaD3d11Interop> = None;
         let mut t = MediaTimings::default();
         let mut prev_presented: u64 = 0;
@@ -2914,6 +2915,7 @@ struct MediaTimings {
 
     /// [`chiaki_media::vsr::FrameBuf`] (kontiguierliches NV12,
     /// `aligned_height == height`) → besitzender [`NV12Frame`].
+    #[cfg_attr(not(windows), allow(dead_code))]
     fn nv12_from_contiguous(w: u32, h: u32, pitch: usize, buf: &FrameBuf) -> ChiakiResult<NV12Frame> {
         let mut out = NV12Frame::with_strides(w, h, pitch, pitch)
             .map_err(|_| chiaki_core::ChiakiError::InvalidData)?;

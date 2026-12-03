@@ -780,6 +780,7 @@ fn openverse(cx: &mut Context<AppShell>) -> AnyElement {
 }
 
 /// Extra: searches `texto` as if it had been typed (the capture mode's `openverse` screen).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn buscar_en_openverse(texto: &str, cx: &mut App) {
     let texto = texto.to_owned();
     mutate_state(cx, move |s| s.openverse_texto = texto);

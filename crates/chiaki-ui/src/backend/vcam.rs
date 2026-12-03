@@ -75,6 +75,7 @@ fn spawn_detached(addr: &str) -> Result<u32, String> {
 
 /// Startet den fensterlosen Feed mit **expliziter Adresse** (Kachel-Kontext:
 /// die Kachel kennt die Adresse der Konsole, kein Registry-Lookup nötig).
+#[cfg_attr(not(windows), allow(unused_variables))]
 pub fn start_headless_now_with_addr(backend: &Backend, addr: &str) -> Result<u32, String> {
     if chiaki_virtualcam::is_running() {
         return Err(chiaki_i18n::t!("stream.vcam.already_running").to_string());

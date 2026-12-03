@@ -137,6 +137,7 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
 
     // Nur EINE Headless-Instanz (Instanz-Mutex + PID-Datei — die GUI zeigt
     // den Status und schickt das Stop-Event); Drop am Funktionsende räumt auf.
+    #[cfg_attr(not(windows), allow(unused_variables))]
     let instance = chiaki_virtualcam::ipc::InstanceGuard::acquire(
         chiaki_virtualcam::ipc::default_pid_path(),
     )
@@ -193,6 +194,7 @@ pub fn run(host: Option<String>, profile: Option<String>) -> Result<(), String> 
             CamResolution::from_ini_value(&settings.virtualcam_resolution()),
         )
     };
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut cam = CamFeed::open(CamFeedConfig {
         width: cam_w,
         height: cam_h,
