@@ -5,7 +5,46 @@ from a link works, what was found about passing USB devices and a GPU to a virtu
 the checklist for testing on a real Linux PC.
 
 Test dates: December 1 and 2, 2026. The table is from the development code (numbered 1.2.0 at
-the time); the public link was tested afterwards with the published release, 1.0.0 beta.
+the time); the public link was tested afterwards with the published release, 1.0.0 beta. The
+first run on a real Linux PC is in [First run on real hardware](#first-run-on-real-hardware).
+
+## Troubleshooting
+
+### No console is found (firewall)
+
+Axolot finds consoles by sending a request to the local network; the console answers from its
+own port (PS5: UDP 9302, PS4: UDP 987) to the local port the request left from (UDP
+9303-9319). A firewall that drops incoming packets by default drops those answers and the
+console never shows up, although a stream to a console added by hand works. CachyOS ships ufw
+enabled this way.
+
+Let the answers in from your own network (use your network instead of `192.168.1.0/24`):
+
+```
+sudo ufw allow proto udp from 192.168.1.0/24 to any port 9303:9319
+```
+
+With firewalld:
+
+```
+sudo firewall-cmd --permanent --add-port=9303-9319/udp && sudo firewall-cmd --reload
+```
+
+`packaging/linux/instalar.sh` says this when it sees an active firewall. With `--all-users` and
+ufw it offers to add the rule itself: the question defaults to no, `--yes` does not answer it,
+and `--uninstall` takes the rule back. `packaging/linux/probar-en-pc.sh` reports an active
+firewall too.
+
+### The PlayStation sign-in ends on a page that only says "redirect"
+
+That is the right page, not an error. Copy its whole address (it starts with
+`remoteplay.dl.playstation.net`), go back to Axolot and press **Paste address**.
+
+### Controller features missing (touchpad, gyroscope, adaptive triggers)
+
+They go through hidraw, which is root-only unless a udev rule grants it. The `steam-devices` or
+`game-devices-udev` package has one; so does `packaging/linux/70-axolot.rules`, which
+`instalar.sh --all-users` and the distro packages install.
 
 ## Result per distribution
 
@@ -317,7 +356,44 @@ controller (`2dc8:6013`) passed to the Debian 13 VM, headless.
 
 ## On a real PC
 
-For the PC with CachyOS (dual boot). None of this could be tested in the VMs.
+For a PC with its own graphics card. None of this could be tested in the VMs.
+
+### First run on real hardware
+
+December 2, 2026: Intel Core Ultra 7 265K with a Radeon RX 9060 XT, CachyOS (kernel 7.3,
+glibc 2.44), KDE Plasma 6.8 on Wayland, Mesa 26.3. Axolot built from the source and installed
+for the user with `instalar.sh`.
+
+Automatic checks: `probar-en-pc.sh` with everything ok (RADV and VA-API on both GPUs with H.264
+High, HEVC Main and Main10; Vulkan Video decode; the MS2131 capture card at 1080p with 59.45
+fps in YUYV and 60.01 in MJPEG over real USB 3; an 8BitDo controller on hidraw, open to the
+user), `probar-instalar.sh` and `cargo test --workspace --exclude chiaki-xbox` (1437 passed).
+
+| Checked by eye | Result |
+|---|---|
+| Opens on Wayland (KDE) | ok: first screen in about 0.2 s |
+| Test stream on the GPU path (`CHIAKI_UI_FAKE_STREAM=1`) | ok: smooth, HUD on top |
+| Capture card (`--capturadora --sin-obs`) | ok: 1920×1080 60 fps YUY2, smooth; sound, mute and volume ok (the 10 ms audio blocks were refused and the fallback to the default blocks worked) |
+| Capture viewer menu, colors, sharpness | ok |
+| PlayStation sign-in through the system browser | ok, once it was clear that the "redirect" page is the right one |
+| Pairing a PS5 | ok |
+| PS5 stream over the wired network | ok: 1920×1080 at 60 fps H.264, VA-API on the RX 9060 XT, 3.4 ms average decode, no video packet lost, sound and controller ok |
+| Closing the window | ok: no process left |
+
+What that run found, all fixed afterwards: ufw dropping the discovery answers (see
+[Troubleshooting](#troubleshooting)); `probar-en-pc.sh` not seeing an active ufw and naming the
+wrong FFmpeg; the hardware detection not knowing what the GPU decodes, so the recommended
+settings stayed at H.264 (it now asks VA-API); an ERROR line about a GPU sink that does not
+exist on Linux; and a relative `DESTDIR` in `ffmpeg.sh`.
+
+Since then Axolot uses the distribution's FFmpeg when it is 7.1, 8 or 9 and decodes H.264 and
+HEVC, and the bundled 7.1 only as a fallback; on CachyOS (FFmpeg 9) the bundled one is not
+needed.
+
+Not checked yet on real hardware: a DualSense over USB and Bluetooth (touchpad, gyroscope,
+haptics, adaptive triggers), HEVC, 4K and HDR streams, the Intel GPU for decoding, sharpness in
+a real stream, recording and clips with OBS, the screen staying on while only the controller is
+used, and Gamescope.
 
 ### 1. The automatic report
 
@@ -377,7 +453,7 @@ on Linux; the full list is in `CAPTURADORA-LINUX.md` and `VIDEO-GPU-LINUX.md`.
 
 - Build the Linux artifacts in `release.yml` (`version.sh`), with the prebuilt made on an older
   glibc; today they are made by hand in the Debian 13 VM.
-- The in-app updater on Linux (today it only opens the release page), the AppImage, and
-  secrets in the keyring (Secret Service): not started.
+- The in-app updater on Linux (today it only opens the release page) and secrets in the
+  keyring (Secret Service): not done.
 - Test on a musl distro, and Bazzite or Fedora Silverblue on real hardware.
 - Everything in [On a real PC](#on-a-real-pc).
