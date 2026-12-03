@@ -468,9 +468,10 @@ fn titulo_seccion(
 pub fn miniatura_clip(
     id: (&'static str, usize),
     c: &Clip,
+    window: &Window,
     cx: &mut Context<AppShell>,
 ) -> AnyElement {
-    miniatura(id, c, None, None, cx)
+    miniatura(id, c, None, alto_marco(ancho_celda_clips(window)), None, cx)
 }
 
 /// Lo mismo, de un ancho fijo y con un foco propio (para enfocarla desde el código, como en
@@ -482,7 +483,7 @@ pub fn miniatura_clip_con(
     foco: Option<gpui::FocusHandle>,
     cx: &mut Context<AppShell>,
 ) -> AnyElement {
-    miniatura(id, c, Some(ancho), foco, cx)
+    miniatura(id, c, Some(ancho), alto_marco(ancho), foco, cx)
 }
 
 /// Extra: la cuadrícula de clips de la maqueta (`repeat(auto-fill, minmax(220px, 1fr))`,
@@ -492,17 +493,37 @@ pub fn cuadricula_clips(window: &Window) -> gpui::Div {
     div().grid().grid_cols(n).gap(px(14.0))
 }
 
+/// Extra: the width of one column of [`cuadricula_clips`].
+pub fn ancho_celda_clips(window: &Window) -> f32 {
+    celda(crate::pages::ancho_contenido(window))
+}
+
+/// The width of one column when the grid is `total` wide (220 px or more, 14 px apart).
+fn celda(total: f32) -> f32 {
+    let n = f32::from(crate::pages::columnas(total, 220.0, 14.0));
+    ((total - 14.0 * (n - 1.0)) / n).max(1.0)
+}
+
+/// Extra: the height of a 16:9 frame `ancho` wide. The frames get it as a number, not as an
+/// aspect ratio: in a grid, taffy sized the row with the aspect ratio of the whole grid's width
+/// (a 549 px row for a 976 px grid) and stretched every card to it, which left an invisible
+/// ~400 px click area under each clip that opened it.
+pub fn alto_marco(ancho: f32) -> f32 {
+    (ancho * 9.0 / 16.0).round()
+}
+
 fn miniatura(
     id: (&'static str, usize),
     c: &Clip,
     ancho: Option<f32>,
+    alto: f32,
     foco: Option<gpui::FocusHandle>,
     cx: &mut Context<AppShell>,
 ) -> AnyElement {
     let ruta = c.ruta.clone();
     let cuadro = crate::miniaturas::de(c, Medida::Miniatura, cx);
     let con_cuadro = cuadro.is_some();
-    let marco = crate::pages::proporcion(div(), 16.0 / 9.0);
+    let marco = div().h(px(alto));
     div()
         .id(id)
         .flex()
@@ -608,9 +629,10 @@ fn miniatura(
         .into_any_element()
 }
 
-/// La tarjeta «F9 guarda un clip» (16:9, del ancho de su celda).
-pub fn pista_f9() -> AnyElement {
-    crate::pages::proporcion(div(), 16.0 / 9.0)
+/// La tarjeta «F9 guarda un clip» (16:9 of its cell: `alto` comes from [`alto_marco`]).
+pub fn pista_f9(alto: f32) -> AnyElement {
+    div()
+        .h(px(alto))
         .w_full()
         .min_w_0()
         .flex()
@@ -892,9 +914,9 @@ pub fn page(
         let clips = clips_recientes::lista(shell, cx);
         let mut fila = cuadricula_clips(window);
         for (i, c) in clips.iter().take(CLIPS_EN_INICIO).enumerate() {
-            fila = fila.child(miniatura_clip(("inicio-clip", i), c, cx));
+            fila = fila.child(miniatura_clip(("inicio-clip", i), c, window, cx));
         }
-        fila = fila.child(pista_f9());
+        fila = fila.child(pista_f9(alto_marco(ancho_celda_clips(window))));
         hijos.push(
             div()
                 .flex()
@@ -1008,7 +1030,11 @@ pub fn opciones_elegido(shell: &mut AppShell, cx: &mut Context<AppShell>) {
 
 #[cfg(test)]
 mod tests {
-    use super::Tamano;
+    use super::{alto_marco, celda, Tamano};
+    use gpui::{
+        div, px, Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled,
+        TestAppContext, Window,
+    };
 
     #[test]
     fn tamano_de_las_tarjetas() {
@@ -1017,5 +1043,65 @@ mod tests {
         assert_eq!(Tamano::de(""), Tamano::Mediano);
         assert_eq!(Tamano::de("m"), Tamano::Mediano);
         assert!(Tamano::Chico.ancho() < Tamano::Grande.ancho());
+    }
+
+    #[test]
+    fn celdas_de_la_cuadricula() {
+        // 976 px: four 233.5 px columns; 700 px: three; narrower than one column: one.
+        assert_eq!(celda(976.0), 233.5);
+        assert_eq!(celda(700.0), (700.0 - 28.0) / 3.0);
+        assert_eq!(celda(150.0), 150.0);
+        assert_eq!(alto_marco(233.5), 131.0);
+        assert_eq!(alto_marco(240.0), 135.0);
+    }
+
+    /// A row of clip cards as Home draws it (a frame, a title that doesn't wrap, the age) plus
+    /// the real «F9 saves a clip» card.
+    struct Fila;
+
+    impl Render for Fila {
+        fn render(&mut self, _w: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+            let alto = alto_marco(celda(976.0));
+            let tarjeta = |i: usize| {
+                div()
+                    .debug_selector(move || format!("tarjeta-{i}"))
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.0))
+                    .min_w_0()
+                    .child(div().h(px(alto)).relative().w_full())
+                    .child(
+                        div()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .child("Clip AV1_2026-12-02_10-40-04 vertical"),
+                    )
+                    .child(div().child("8 h ago"))
+            };
+            div().w(px(976.0)).flex().flex_col().child(
+                div()
+                    .debug_selector(|| "fila".into())
+                    .grid()
+                    .grid_cols(4)
+                    .gap(px(14.0))
+                    .child(tarjeta(0))
+                    .child(tarjeta(1))
+                    .child(tarjeta(2))
+                    .child(super::pista_f9(alto)),
+            )
+        }
+    }
+
+    /// The cards are as tall as what they show: no click area below them.
+    #[gpui::test]
+    fn las_tarjetas_no_se_estiran(cx: &mut TestAppContext) {
+        let (_fila, vcx) = cx.add_window_view(|_, _| Fila);
+        vcx.run_until_parked();
+        let fila = vcx.debug_bounds("fila").expect("the row was drawn");
+        let tarjeta = vcx.debug_bounds("tarjeta-0").expect("the card was drawn");
+        let alto = f32::from(tarjeta.size.height);
+        // The frame (131 px), two lines of text and the gaps between them: well under 200 px.
+        assert!(alto > 131.0 && alto < 200.0, "card {alto} px tall");
+        assert_eq!(fila.size.height, tarjeta.size.height);
     }
 }

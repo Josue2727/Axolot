@@ -107,14 +107,6 @@ pub(crate) fn columnas(disponible: f32, minimo: f32, hueco: f32) -> u16 {
     }
 }
 
-/// Extra: fija la proporción ancho/alto de `el` (16:9 en las miniaturas); el alto sale del
-/// ancho que le toque.
-pub(crate) fn proporcion(mut el: gpui::Div, ancho_sobre_alto: f32) -> gpui::Div {
-    use gpui::Styled as _;
-    el.style().aspect_ratio = Some(ancho_sobre_alto);
-    el
-}
-
 /// Standard-Seitenrahmen: Padding + vertikale Anordnung; bei Überlauf
 /// scrollbar (ui-v3 — Inhalte dürfen nie abgeschnitten enden). Der
 /// Scroll-Container ist bewusst NICHT selbst Flex: `flex_1`-Kinder (Cards)

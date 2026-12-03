@@ -10,7 +10,7 @@ use crate::clips_recientes;
 use crate::components::{Button, ButtonVariant, Card, EmptyState};
 use crate::icons;
 use crate::pages::page_scaffold;
-use crate::pages::portada::{miniatura_clip, pista_f9};
+use crate::pages::portada::{alto_marco, ancho_celda_clips, miniatura_clip, pista_f9};
 use crate::theme;
 
 pub fn page(
@@ -89,7 +89,12 @@ pub fn page(
                 ))
                 .into_any_element(),
         );
-        hijos.push(div().w(px(240.0)).child(pista_f9()).into_any_element());
+        hijos.push(
+            div()
+                .w(px(240.0))
+                .child(pista_f9(alto_marco(240.0)))
+                .into_any_element(),
+        );
     } else {
         hijos.push(
             crate::pages::portada::cuadricula_clips(window)
@@ -97,9 +102,9 @@ pub fn page(
                     clips
                         .iter()
                         .enumerate()
-                        .map(|(i, c)| miniatura_clip(("clips-clip", i), c, cx)),
+                        .map(|(i, c)| miniatura_clip(("clips-clip", i), c, window, cx)),
                 )
-                .child(pista_f9())
+                .child(pista_f9(alto_marco(ancho_celda_clips(window))))
                 .into_any_element(),
         );
     }
