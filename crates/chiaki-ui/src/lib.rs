@@ -169,7 +169,11 @@ pub fn run(profile: Option<String>) -> gpui::Result<()> {
     arranque::fase("process tuning");
 
     let app = Application::new().with_assets(icons::IconAssets);
-    arranque::fase("gpui setup (DirectX, DirectWrite)");
+    arranque::fase(if cfg!(windows) {
+        "gpui setup (DirectX, DirectWrite)"
+    } else {
+        "gpui setup"
+    });
     app.run(move |cx: &mut gpui::App| {
         arranque::fase("gpui launch");
         let backend_for_quit = backend.clone();
