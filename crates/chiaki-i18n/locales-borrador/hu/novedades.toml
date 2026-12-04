@@ -9,6 +9,16 @@ todas = "Az összes kiadási megjegyzés"
 actualizada = "Az Axolot frissült a(z) {version} verzióra"
 ver = "Újdonságok"
 separador = ": "
+v1_0_3 = """
+Új ikon, retró szűrők a rögzítőkártyákhoz, valódi fotók a Kezdőlapon, több képbeállítás és a verziójegyzetek az alkalmazásban.
+
+- **Új ikon és kabala**: lapos axolotl vektorosan megrajzolva, a tálcán is éles.
+- **Több beállítás**: öt új streamelési mód, képbeállítások és saját, névvel mentett beállítások.
+- **Retró szűrők**: CRT- és pásztázósor-szűrők, 4:3 és 8:7 képarány, deinterlace és saját RetroArch-shaderek (.slangp) a rögzítőkártya-nézőben Windowson.
+- **Kezdőlap-hátterek**: 21 CC0-fotó, háttér a legutóbb játszott játékból és szabad képek keresése az Openverse-ben.
+- **Verziójegyzetek az alkalmazásban**: ez a lista a Névjegyben, minden frissítés után egyszer megjelenik.
+- **Linux**: a bejelentkezések és a konzolkulcsok titkosítása az asztali kulcstartóval, a GPU dekódolásának felismerése VA-API-val, opcionális tűzfalszabály a konzolok megtalálásához és Nix-csomag.
+- **Javítások**: a klip alatti üres terület már nem nyitja meg a klipet, és a PSN-bejelentkezés elmagyarázza az üres oldalt, amelyen véget ér."""
 v1_0_2 = """
 Windows Arm-on, csomag minden Linux-családhoz, és Windowson többé nem kell letölteni a Visual C++-t.
 

@@ -9,6 +9,16 @@ todas = "Semua catatan rilis"
 actualizada = "Axolot diperbarui ke {version}"
 ver = "Yang baru"
 separador = ": "
+v1_0_3 = """
+Ikon baru, filter retro untuk kartu tangkap, foto asli di Beranda, lebih banyak preset, dan catatan rilis langsung di aplikasi.
+
+- **Ikon dan maskot baru**: axolotl datar yang digambar sebagai vektor, tetap tajam bahkan di taskbar.
+- **Lebih banyak preset**: lima mode stream tambahan, preset gambar, dan preset milikmu sendiri yang disimpan dengan nama.
+- **Filter retro**: filter CRT dan scanline, rasio 4:3 dan 8:7, deinterlacing, serta shader RetroArch milikmu (.slangp) di penampil kartu tangkap di Windows.
+- **Latar Beranda**: 21 foto CC0, latar dari game yang terakhir kamu mainkan, dan pencarian gambar bebas di Openverse.
+- **Catatan rilis di aplikasi**: daftar ini di Tentang, ditampilkan sekali setelah setiap pembaruan.
+- **Linux**: info masuk dan kunci konsol dienkripsi dengan keyring desktop, dekode GPU dideteksi lewat VA-API, aturan firewall opsional untuk menemukan konsol, dan paket Nix.
+- **Perbaikan**: ruang kosong di bawah klip tidak lagi membukanya, dan proses masuk PSN menjelaskan halaman kosong tempat ia berakhir."""
 v1_0_2 = """
 Windows di Arm, paket untuk setiap keluarga Linux, dan tidak perlu lagi mengunduh Visual C++ di Windows.
 

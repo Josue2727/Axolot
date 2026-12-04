@@ -9,6 +9,16 @@ todas = "Semua nota keluaran"
 actualizada = "Axolot telah dikemas kini ke {version}"
 ver = "Apa yang baharu"
 separador = ": "
+v1_0_3 = """
+Ikon baharu, penapis retro untuk kad tangkapan, foto sebenar di Laman Utama, lebih banyak pratetap dan nota keluaran terus dalam aplikasi.
+
+- **Ikon dan maskot baharu**: axolotl rata yang dilukis sebagai vektor, tajam walaupun di bar tugas.
+- **Lebih banyak pratetap**: lima lagi mod strim, pratetap gambar dan pratetap anda sendiri yang disimpan dengan nama.
+- **Penapis retro**: penapis CRT dan garis imbasan, nisbah 4:3 dan 8:7, nyahjalin dan shader RetroArch anda sendiri (.slangp) dalam pemapar kad tangkapan di Windows.
+- **Latar Laman Utama**: 21 foto CC0, latar daripada permainan terakhir anda dan carian imej bebas di Openverse.
+- **Nota keluaran dalam aplikasi**: senarai ini di Perihal, dipaparkan sekali selepas setiap kemas kini.
+- **Linux**: log masuk dan kunci konsol disulitkan dengan gelang kunci desktop, penyahkodan GPU dikesan melalui VA-API, peraturan tembok api pilihan untuk mencari konsol dan pakej Nix.
+- **Pembetulan**: ruang kosong di bawah klip tidak lagi membukanya, dan log masuk PSN menerangkan halaman kosong tempat ia berakhir."""
 v1_0_2 = """
 Windows pada Arm, pakej untuk setiap keluarga Linux, dan tiada lagi muat turun Visual C++ pada Windows.
 

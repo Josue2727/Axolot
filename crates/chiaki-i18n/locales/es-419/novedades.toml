@@ -9,6 +9,16 @@ todas = "Todas las notas de versión"
 actualizada = "Axolot se actualizó a la {version}"
 ver = "Novedades"
 separador = ": "
+v1_0_3 = """
+Un ícono nuevo, filtros retro para capturadoras, fotos reales en Inicio, más presets y las notas de versión dentro de la app.
+
+- **Ícono y mascota nuevos**: un ajolote plano dibujado en vectores, nítido hasta en la barra de tareas.
+- **Más presets**: cinco modos de stream más, presets de imagen y tus propios presets guardados con un nombre.
+- **Filtros retro**: filtros CRT y de líneas de barrido, formas 4:3 y 8:7, desentrelazado y tus propios shaders de RetroArch (.slangp) en el visor de capturadora de Windows.
+- **Fondos de Inicio**: 21 fotos CC0, un fondo con lo último que jugaste y una búsqueda en Openverse de imágenes libres.
+- **Notas de versión en la app**: esta lista en Información, que sale una vez después de cada actualización.
+- **Linux**: inicios de sesión y claves de consola cifrados con el llavero del escritorio, decodificación de la GPU detectada con VA-API, una regla de firewall opcional para encontrar consolas y un paquete de Nix.
+- **Arreglos**: el espacio vacío debajo de un clip ya no lo abre, y el inicio de sesión de PSN explica la página en blanco en la que termina."""
 v1_0_2 = """
 Windows en Arm, un paquete para cada familia de Linux y ya no hace falta descargar Visual C++ en Windows.
 

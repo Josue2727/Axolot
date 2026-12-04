@@ -9,6 +9,16 @@ todas = "All release notes"
 actualizada = "Axolot was updated to {version}"
 ver = "What's new"
 separador = ": "
+v1_0_3 = """
+A new icon, retro filters for capture cards, real photos on Home, more presets, and the release notes inside the app.
+
+- **New icon and mascot**: a flat axolotl drawn as vectors, sharp even in the taskbar.
+- **More presets**: five more Stream modes, picture presets, and your own presets saved with a name.
+- **Retro filters**: CRT and scanline filters, 4:3 and 8:7 shapes, deinterlacing and your own RetroArch shaders (.slangp) in the capture-card viewer on Windows.
+- **Home backgrounds**: 21 CC0 photos, a background from what you played last, and an Openverse search for free pictures.
+- **Release notes in the app**: this list in About, shown once after each update.
+- **Linux**: sign-ins and console keys encrypted with the desktop keyring, GPU decoding detected through VA-API, an optional firewall rule to find consoles, and a Nix package.
+- **Fixes**: the empty space under a clip no longer opens it, and the PSN sign-in explains the blank page it ends on."""
 v1_0_2 = """
 Windows on Arm, a package for every Linux family, and no more Visual C++ download on Windows.
 

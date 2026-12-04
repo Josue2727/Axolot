@@ -9,6 +9,16 @@ todas = "Wszystkie informacje o wersjach"
 actualizada = "Axolot zaktualizowano do wersji {version}"
 ver = "Nowości"
 separador = ": "
+v1_0_3 = """
+Nowa ikona, filtry retro dla kart przechwytujących, prawdziwe zdjęcia na ekranie Start, więcej ustawień wstępnych i informacje o wersji w aplikacji.
+
+- **Nowa ikona i maskotka**: płaski aksolotl narysowany wektorowo, ostry nawet na pasku zadań.
+- **Więcej ustawień wstępnych**: pięć nowych trybów streamu, ustawienia obrazu i własne ustawienia zapisane pod nazwą.
+- **Filtry retro**: filtry CRT i linii skanowania, proporcje 4:3 i 8:7, usuwanie przeplotu oraz własne shadery RetroArch (.slangp) w podglądzie karty przechwytującej w Windows.
+- **Tła ekranu Start**: 21 zdjęć CC0, tło z ostatnio granej gry i wyszukiwanie wolnych obrazów w Openverse.
+- **Informacje o wersji w aplikacji**: ta lista w sekcji Informacje, pokazywana raz po każdej aktualizacji.
+- **Linux**: dane logowania i klucze konsol szyfrowane pękiem kluczy pulpitu, dekodowanie GPU wykrywane przez VA-API, opcjonalna reguła zapory ułatwiająca znalezienie konsol i pakiet Nix.
+- **Poprawki**: puste miejsce pod klipem już go nie otwiera, a logowanie do PSN wyjaśnia pustą stronę, na której się kończy."""
 v1_0_2 = """
 Windows na Arm, pakiet dla każdej rodziny Linuksa i koniec z pobieraniem Visual C++ w Windows.
 

@@ -9,6 +9,16 @@ todas = "Všechny poznámky k vydání"
 actualizada = "Axolot byl aktualizován na verzi {version}"
 ver = "Novinky"
 separador = ": "
+v1_0_3 = """
+Nová ikona, retro filtry pro záznamové karty, skutečné fotky na Domů, více předvoleb a poznámky k verzi přímo v aplikaci.
+
+- **Nová ikona a maskot**: plochý axolotl nakreslený ve vektorech, ostrý i na hlavním panelu.
+- **Více předvoleb**: pět dalších režimů streamu, předvolby obrazu a vlastní předvolby uložené pod názvem.
+- **Retro filtry**: filtry CRT a řádkování, poměry 4:3 a 8:7, odstranění prokládání a vlastní shadery RetroArch (.slangp) v prohlížeči záznamové karty ve Windows.
+- **Pozadí na Domů**: 21 fotek CC0, pozadí z naposledy hrané hry a hledání volných obrázků v Openverse.
+- **Poznámky k verzi v aplikaci**: tento seznam v sekci O aplikaci, zobrazený jednou po každé aktualizaci.
+- **Linux**: přihlášení a klíče konzolí šifrované klíčenkou plochy, dekódování GPU zjištěné přes VA-API, volitelné pravidlo firewallu pro hledání konzolí a balíček Nix.
+- **Opravy**: prázdné místo pod klipem ho už neotevře a přihlášení k PSN vysvětluje prázdnou stránku, na které skončí."""
 v1_0_2 = """
 Windows na Arm, balíček pro každou rodinu Linuxu a ve Windows už není nutné stahovat Visual C++.
 

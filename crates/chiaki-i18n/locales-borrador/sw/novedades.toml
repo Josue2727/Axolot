@@ -9,6 +9,16 @@ todas = "Maelezo yote ya matoleo"
 actualizada = "Axolot imesasishwa hadi {version}"
 ver = "Mapya"
 separador = ": "
+v1_0_3 = """
+Aikoni mpya, vichujio vya retro kwa kadi za kunasa, picha halisi Nyumbani, mipangilio zaidi iliyowekwa tayari, na maelezo ya toleo ndani ya programu.
+
+- **Aikoni na kinyago kipya**: axolotl bapa iliyochorwa kwa vekta, safi hata kwenye upau wa kazi.
+- **Mipangilio zaidi**: njia tano zaidi za stream, mipangilio ya picha, na mipangilio yako mwenyewe iliyohifadhiwa kwa jina.
+- **Vichujio vya retro**: vichujio vya CRT na mistari ya skani, uwiano wa 4:3 na 8:7, kuondoa interlace, na shader zako za RetroArch (.slangp) kwenye kitazamaji cha kadi ya kunasa kwenye Windows.
+- **Mandhari ya Nyumbani**: picha 21 za CC0, mandhari kutoka mchezo uliocheza mwisho, na utafutaji wa picha huru kwenye Openverse.
+- **Maelezo ya toleo ndani ya programu**: orodha hii katika Kuhusu, huonyeshwa mara moja baada ya kila sasisho.
+- **Linux**: kuingia na funguo za konsoli husimbwa kwa keyring ya eneo-kazi, usimbuaji wa GPU hutambuliwa kupitia VA-API, kanuni ya hiari ya firewall ya kupata konsoli, na kifurushi cha Nix.
+- **Marekebisho**: nafasi tupu chini ya klipu haiifungui tena, na kuingia kwa PSN kunaeleza ukurasa mtupu unaoishia."""
 v1_0_2 = """
 Windows kwenye Arm, kifurushi kwa kila familia ya Linux, na hakuna tena kupakua Visual C++ kwenye Windows.
 

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión 1.0.2 beta" src="https://img.shields.io/badge/versi%C3%B3n-1.0.2%20beta-FF4F9A">
+  <img alt="Versión 1.0.3 beta" src="https://img.shields.io/badge/versi%C3%B3n-1.0.3%20beta-FF4F9A">
   <img alt="Windows 10/11 x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-8B5CF6">
   <img alt="Linux beta" src="https://img.shields.io/badge/Linux-beta-8B5CF6">
   <img alt="Hecho en Rust" src="https://img.shields.io/badge/Rust-estable-FF9F45">
@@ -64,8 +64,8 @@ https://github.com/user-attachments/assets/713ec2b7-68c1-4092-9ab1-1b12c6b7a14d
 
 ## Descargar
 
-**Windows 10/11 (x64 o Arm):** baja **`axolot-setup-1.0.2.exe`** de la
-[última versión](https://github.com/Josue2727/Axolot/releases/latest) y ábrelo; en una PC con Snapdragon, **`axolot-arm64-setup-1.0.2.exe`**.
+**Windows 10/11 (x64 o Arm):** baja **`axolot-setup-1.0.3.exe`** de la
+[última versión](https://github.com/Josue2727/Axolot/releases/latest) y ábrelo; en una PC con Snapdragon, **`axolot-arm64-setup-1.0.3.exe`**.
 Instala solo para ti sin permisos de administrador, o para todos en el PC, y también puede
 instalar OBS Studio. Además hay un `.msi` para `msiexec`, Intune o directivas de grupo, y un
 `.zip` portátil. Compruébalos con `SHA256SUMS.txt`. No hace falta nada más: Visual C++ ya viene
@@ -98,8 +98,8 @@ Ubuntu y Mint, `.rpm` para Fedora y openSUSE, Flatpak o AppImage. Antes de cada 
 se instala y se abre en Debian 13, Ubuntu 22.04 y 24.04, Fedora, openSUSE Tumbleweed y Arch.
 
 ```sh
-sudo apt install ./axolot_1.0.2_amd64.deb        # Debian, Ubuntu, Mint
-sudo dnf install ./axolot-1.0.2-1.x86_64.rpm     # Fedora
+sudo apt install ./axolot_1.0.3_amd64.deb        # Debian, Ubuntu, Mint
+sudo dnf install ./axolot-1.0.3-1.x86_64.rpm     # Fedora
 ```
 
 **Arch Linux, CachyOS, EndeavourOS o Manjaro:** agrega

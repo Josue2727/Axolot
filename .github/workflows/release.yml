@@ -6,10 +6,10 @@ name: Release
 # linux-packages.yml (tarball, .deb, .rpm, Arch package and AppImage, x86_64 and aarch64) and
 # flatpak.yml (the Flatpak bundles).
 #
-# - Push a tag `vX.Y.Z` (it must match `version` in Cargo.toml):
-#     git tag v1.0.0 && git push <remote> v1.0.0
+# - Push a tag `X.Y.Z`, without a "v" (it must match `version` in Cargo.toml):
+#     git tag 1.0.3 && git push <remote> 1.0.3
 #   → a DRAFT GitHub Release with all of them, instalar.sh and SHA256SUMS.txt. Its notes come
-#   from docs/releases/vX.Y.Z.md. Check it, then press "Publish release".
+#   from docs/releases/X.Y.Z.md. Check it, then press "Publish release".
 # - Or run it by hand (Actions → Release → Run workflow): it only builds them and keeps them
 #   as a run artifact, without touching Releases.
 #

@@ -9,6 +9,16 @@ todas = "Toate notele de versiune"
 actualizada = "Axolot a fost actualizat la {version}"
 ver = "Noutăți"
 separador = ": "
+v1_0_3 = """
+O pictogramă nouă, filtre retro pentru plăcile de captură, fotografii reale pe Acasă, mai multe presetări și notele versiunii direct în aplicație.
+
+- **Pictogramă și mascotă noi**: un axolotl plat desenat vectorial, clar chiar și în bara de activități.
+- **Mai multe presetări**: încă cinci moduri de stream, presetări de imagine și presetările tale salvate cu un nume.
+- **Filtre retro**: filtre CRT și cu linii de scanare, formatele 4:3 și 8:7, deîntrețesere și propriile shadere RetroArch (.slangp) în vizualizatorul plăcii de captură pe Windows.
+- **Fundaluri pentru Acasă**: 21 de fotografii CC0, un fundal din ultimul joc jucat și o căutare în Openverse de imagini libere.
+- **Notele versiunii în aplicație**: această listă în Despre, afișată o dată după fiecare actualizare.
+- **Linux**: autentificările și cheile consolelor criptate cu portcheiul desktopului, decodarea GPU detectată prin VA-API, o regulă de firewall opțională pentru găsirea consolelor și un pachet Nix.
+- **Remedieri**: spațiul gol de sub un clip nu îl mai deschide, iar autentificarea PSN explică pagina goală la care ajunge."""
 v1_0_2 = """
 Windows pe Arm, un pachet pentru fiecare familie Linux și nu mai trebuie descărcat Visual C++ pe Windows.
 

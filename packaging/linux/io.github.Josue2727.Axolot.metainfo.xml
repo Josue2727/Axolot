@@ -53,6 +53,15 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.3" date="2026-12-03">
+      <url type="details">https://github.com/Josue2727/Axolot/releases/tag/1.0.3</url>
+      <description>
+        <p>A new icon, more presets (Stream modes, picture presets and your own), retro filters
+          and RetroArch shaders in the capture card viewer, real CC0 photos and an Openverse
+          search for the Home background, the release notes inside the app, and on Linux the
+          saved secrets encrypted with the desktop keyring.</p>
+      </description>
+    </release>
     <release version="1.0.2" date="2026-12-02">
       <url type="details">https://github.com/Josue2727/Axolot/releases/tag/1.0.2</url>
       <description>

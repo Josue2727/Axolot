@@ -40,7 +40,7 @@ fn accion_msi() {
 
 const MANIFIESTO: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="Axolot.Setup" version="1.0.2.0" processorArchitecture="*"/>
+  <assemblyIdentity type="win32" name="Axolot.Setup" version="1.0.3.0" processorArchitecture="*"/>
   <dependency>
     <dependentAssembly>
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0"

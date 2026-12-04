@@ -9,6 +9,16 @@ todas = "Toutes les notes de version"
 actualizada = "Axolot a été mis à jour en {version}"
 ver = "Nouveautés"
 separador = " : "
+v1_0_3 = """
+Une nouvelle icône, des filtres rétro pour les cartes d’acquisition, de vraies photos sur l’Accueil, plus de préréglages et les notes de version dans l’app.
+
+- **Nouvelle icône et nouvelle mascotte** : un axolotl plat dessiné en vectoriel, net même dans la barre des tâches.
+- **Plus de préréglages** : cinq modes de stream en plus, des préréglages d’image et vos propres préréglages enregistrés sous un nom.
+- **Filtres rétro** : filtres CRT et lignes de balayage, formats 4:3 et 8:7, désentrelacement et vos propres shaders RetroArch (.slangp) dans la visionneuse de carte d’acquisition sous Windows.
+- **Fonds de l’Accueil** : 21 photos CC0, un fond tiré de votre dernier jeu et une recherche Openverse d’images libres.
+- **Notes de version dans l’app** : cette liste dans À propos, affichée une fois après chaque mise à jour.
+- **Linux** : connexions et clés des consoles chiffrées avec le trousseau du bureau, décodage GPU détecté via VA-API, une règle de pare-feu facultative pour trouver les consoles et un paquet Nix.
+- **Corrections** : l’espace vide sous un clip ne l’ouvre plus, et la connexion PSN explique la page blanche sur laquelle elle se termine."""
 v1_0_2 = """
 Windows sur Arm, un paquet pour chaque famille Linux, et plus besoin de télécharger Visual C++ sous Windows.
 

@@ -21,7 +21,7 @@ use crate::theme;
 /// The versions with release notes, newest first. A new version adds itself here and its
 /// `v<major>_<minor>_<patch>` text to every `novedades.toml` (the tests check that the version
 /// being built is here, in every language).
-pub const VERSIONES: &[&str] = &["1.0.2", "1.0.0"];
+pub const VERSIONES: &[&str] = &["1.0.3", "1.0.2", "1.0.0"];
 
 /// The docs site, where the full release notes are.
 const DOCS: &str = "https://docs.mjosue.me";

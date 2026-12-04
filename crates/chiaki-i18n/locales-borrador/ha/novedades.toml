@@ -9,6 +9,16 @@ todas = "Duk bayanan fitarwa"
 actualizada = "An sabunta Axolot zuwa {version}"
 ver = "Sabbin abubuwa"
 separador = ": "
+v1_0_3 = """
+Sabuwar alama, matatun retro don katin ɗaukar hoto, hotuna na gaske a Gida, ƙarin saitunan da aka shirya, da bayanan sigar a cikin manhajar.
+
+- **Sabuwar alama da mascot**: axolotl mai faɗi da aka zana da vector, a fili ko a sandar ayyuka.
+- **Ƙarin saituna**: ƙarin hanyoyin stream guda biyar, saitin hoto, da saitunanka da ka ajiye da suna.
+- **Matatun retro**: matatun CRT da layukan scan, siffofin 4:3 da 8:7, cire interlace, da shaders ɗinka na RetroArch (.slangp) a mai duba katin ɗaukar hoto a Windows.
+- **Bayan fagen Gida**: hotuna 21 na CC0, bayan fage daga wasan da ka buga na ƙarshe, da bincike a Openverse don hotuna kyauta.
+- **Bayanan sigar a cikin manhajar**: wannan jeri a cikin Game da, ana nuna shi sau ɗaya bayan kowane sabuntawa.
+- **Linux**: ana ɓoye bayanan shiga da makullan na'ura da keyring na tebur, ana gano decoding na GPU ta VA-API, akwai dokar firewall ta zaɓi don nemo na'urori, da kunshin Nix.
+- **Gyare-gyare**: wurin da babu komai a ƙarƙashin bidiyo ba ya buɗe shi kuma, kuma shiga PSN yana bayyana shafin da babu komai da yake ƙarewa a kai."""
 v1_0_2 = """
 Windows a kan Arm, fakiti ga kowane dangin Linux, kuma ba sai an sauke Visual C++ a Windows ba kuma.
 

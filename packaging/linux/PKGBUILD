@@ -6,7 +6,7 @@
 # This one builds what you have checked out. The AUR packages (axolot and axolot-bin) are
 # written for each release by aur/aur.sh.
 pkgname=axolot
-pkgver=1.0.2
+pkgver=1.0.3
 pkgrel=1
 pkgdesc='Remote Play for PS5 and PS4, written in Rust'
 arch=('x86_64')

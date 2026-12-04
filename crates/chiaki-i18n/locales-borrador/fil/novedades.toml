@@ -9,6 +9,16 @@ todas = "Lahat ng release notes"
 actualizada = "Na-update ang Axolot sa {version}"
 ver = "Mga bago"
 separador = ": "
+v1_0_3 = """
+Bagong icon, mga retro filter para sa capture card, totoong larawan sa Home, mas maraming preset, at ang release notes mismo sa app.
+
+- **Bagong icon at mascot**: isang flat na axolotl na iginuhit bilang vector, malinaw kahit sa taskbar.
+- **Mas maraming preset**: limang bagong Stream mode, mga picture preset, at sarili mong preset na naka-save sa isang pangalan.
+- **Mga retro filter**: CRT at scanline filter, 4:3 at 8:7 na hugis, deinterlacing, at sarili mong RetroArch shader (.slangp) sa capture card viewer sa Windows.
+- **Mga background ng Home**: 21 CC0 na larawan, background mula sa huling nilaro mo, at paghahanap ng libreng larawan sa Openverse.
+- **Release notes sa app**: ang listahang ito sa Tungkol, ipinapakita nang isang beses pagkatapos ng bawat update.
+- **Linux**: naka-encrypt ang mga sign-in at console key gamit ang keyring ng desktop, natutukoy ang GPU decoding sa VA-API, may opsyonal na firewall rule para mahanap ang mga console, at may Nix package.
+- **Mga ayos**: hindi na nagbubukas ng clip ang bakanteng espasyo sa ilalim nito, at ipinapaliwanag ng PSN sign-in ang blangkong pahina kung saan ito nagtatapos."""
 v1_0_2 = """
 Windows sa Arm, isang package para sa bawat pamilya ng Linux, at wala nang pag-download ng Visual C++ sa Windows.
 

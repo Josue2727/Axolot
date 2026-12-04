@@ -9,6 +9,16 @@ todas = "Tất cả ghi chú phát hành"
 actualizada = "Axolot đã được cập nhật lên {version}"
 ver = "Có gì mới"
 separador = ": "
+v1_0_3 = """
+Biểu tượng mới, bộ lọc retro cho card ghi hình, ảnh thật ở Trang chủ, thêm cài đặt sẵn và ghi chú phát hành ngay trong ứng dụng.
+
+- **Biểu tượng và linh vật mới**: một chú axolotl phẳng vẽ bằng vector, sắc nét ngay cả trên thanh tác vụ.
+- **Thêm cài đặt sẵn**: thêm năm chế độ stream, cài đặt sẵn hình ảnh và cài đặt sẵn của riêng bạn được lưu với một cái tên.
+- **Bộ lọc retro**: bộ lọc CRT và đường quét, tỷ lệ 4:3 và 8:7, khử xen kẽ và shader RetroArch của riêng bạn (.slangp) trong trình xem card ghi hình trên Windows.
+- **Hình nền Trang chủ**: 21 ảnh CC0, hình nền từ trò chơi bạn chơi gần nhất và tìm ảnh miễn phí trên Openverse.
+- **Ghi chú phát hành trong ứng dụng**: danh sách này trong Giới thiệu, hiện một lần sau mỗi lần cập nhật.
+- **Linux**: thông tin đăng nhập và khóa máy console được mã hóa bằng keyring của màn hình nền, nhận biết khả năng giải mã của GPU qua VA-API, quy tắc tường lửa tùy chọn để tìm máy console và gói Nix.
+- **Sửa lỗi**: khoảng trống bên dưới clip không còn mở clip nữa, và đăng nhập PSN giải thích trang trống mà nó dừng lại."""
 v1_0_2 = """
 Windows trên Arm, gói cài đặt cho mọi họ Linux và không cần tải Visual C++ trên Windows nữa.
 

@@ -9,6 +9,16 @@ todas = "Alle Versionshinweise"
 actualizada = "Axolot wurde auf {version} aktualisiert"
 ver = "Neuigkeiten"
 separador = ": "
+v1_0_3 = """
+Ein neues Icon, Retro-Filter für Capture-Karten, echte Fotos auf Start, mehr Presets und die Versionshinweise direkt in der App.
+
+- **Neues Icon und Maskottchen**: ein flacher Axolotl als Vektorgrafik, scharf sogar in der Taskleiste.
+- **Mehr Presets**: fünf weitere Stream-Modi, Bild-Presets und eigene Presets mit Namen.
+- **Retro-Filter**: CRT- und Scanline-Filter, die Formate 4:3 und 8:7, Deinterlacing und eigene RetroArch-Shader (.slangp) im Capture-Karten-Viewer unter Windows.
+- **Hintergründe für Start**: 21 CC0-Fotos, ein Hintergrund aus dem zuletzt gespielten Spiel und eine Openverse-Suche nach freien Bildern.
+- **Versionshinweise in der App**: diese Liste unter Info, einmal nach jedem Update angezeigt.
+- **Linux**: Anmeldungen und Konsolenschlüssel mit dem Schlüsselbund des Desktops verschlüsselt, GPU-Dekodierung per VA-API erkannt, eine optionale Firewall-Regel zum Finden von Konsolen und ein Nix-Paket.
+- **Fehlerbehebungen**: der leere Bereich unter einem Clip öffnet ihn nicht mehr, und die PSN-Anmeldung erklärt die leere Seite, auf der sie endet."""
 v1_0_2 = """
 Windows on Arm, ein Paket für jede Linux-Familie und unter Windows kein Visual-C++-Download mehr.
 

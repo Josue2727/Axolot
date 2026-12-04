@@ -9,6 +9,16 @@ todas = "Alla versionsanteckningar"
 actualizada = "Axolot har uppdaterats till {version}"
 ver = "Nyheter"
 separador = ": "
+v1_0_3 = """
+En ny ikon, retrofilter för inspelningskort, riktiga foton på Hem, fler förinställningar och versionsinformationen direkt i appen.
+
+- **Ny ikon och maskot**: en platt axolotl ritad som vektorgrafik, skarp även i aktivitetsfältet.
+- **Fler förinställningar**: fem nya streamlägen, bildförinställningar och egna förinställningar sparade med ett namn.
+- **Retrofilter**: CRT- och scanlinefilter, formaten 4:3 och 8:7, avflätning och egna RetroArch-shaders (.slangp) i visaren för inspelningskort på Windows.
+- **Bakgrunder på Hem**: 21 CC0-foton, en bakgrund från det du spelade senast och en sökning i Openverse efter fria bilder.
+- **Versionsinformation i appen**: den här listan under Om, som visas en gång efter varje uppdatering.
+- **Linux**: inloggningar och konsolnycklar krypteras med skrivbordets nyckelring, GPU-avkodning identifieras via VA-API, en valfri brandväggsregel hjälper dig att hitta konsoler, och ett Nix-paket.
+- **Rättningar**: det tomma utrymmet under ett klipp öppnar det inte längre, och PSN-inloggningen förklarar den tomma sidan den slutar på."""
 v1_0_2 = """
 Windows på Arm, ett paket för varje Linux-familj och ingen mer Visual C++-nedladdning på Windows.
 

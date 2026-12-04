@@ -9,6 +9,16 @@ todas = "Kabèh cathetan rilis"
 actualizada = "Axolot wis dianyari dadi {version}"
 ver = "Sing anyar"
 separador = ": "
+v1_0_3 = """
+Ikon anyar, filter retro kanggo kertu panangkep, foto asli ing Ngarep, luwih akeh preset, lan cathetan rilis langsung ing aplikasi.
+
+- **Ikon lan maskot anyar**: axolotl rata sing digambar nganggo vektor, cetha sanajan ing taskbar.
+- **Luwih akeh preset**: limang mode stream tambahan, preset gambar, lan preset dhewe sing disimpen nganggo jeneng.
+- **Filter retro**: filter CRT lan scanline, rasio 4:3 lan 8:7, deinterlacing, lan shader RetroArch dhewe (.slangp) ing panampil kertu panangkep ing Windows.
+- **Latar Ngarep**: 21 foto CC0, latar saka game sing pungkasan sampeyan dolanan, lan panelusuran gambar bebas ing Openverse.
+- **Cathetan rilis ing aplikasi**: dhaptar iki ing Babagan, ditampilake sepisan sawise saben nganyari.
+- **Linux**: info mlebu lan kunci konsol dienkripsi nganggo keyring desktop, dekode GPU dideteksi liwat VA-API, aturan firewall opsional kanggo nemokake konsol, lan paket Nix.
+- **Dandanan**: papan kosong ing ngisor klip ora mbukak klip maneh, lan mlebu PSN nerangake kaca kosong ing pungkasane."""
 v1_0_2 = """
 Windows ing Arm, paket kanggo saben kulawarga Linux, lan ora perlu ngundhuh Visual C++ manèh ing Windows.
 

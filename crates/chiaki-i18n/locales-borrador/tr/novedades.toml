@@ -9,6 +9,16 @@ todas = "Tüm sürüm notları"
 actualizada = "Axolot {version} sürümüne güncellendi"
 ver = "Yenilikler"
 separador = ": "
+v1_0_3 = """
+Yeni bir simge, yakalama kartları için retro filtreler, Ana Sayfa'da gerçek fotoğraflar, daha fazla ön ayar ve uygulamanın içinde sürüm notları.
+
+- **Yeni simge ve maskot**: vektörle çizilmiş düz bir aksolotl, görev çubuğunda bile net.
+- **Daha fazla ön ayar**: beş yeni yayın modu, görüntü ön ayarları ve adıyla kaydedilen kendi ön ayarların.
+- **Retro filtreler**: Windows'taki yakalama kartı görüntüleyicisinde CRT ve tarama çizgisi filtreleri, 4:3 ve 8:7 oranları, taramasızlaştırma ve kendi RetroArch gölgelendiricilerin (.slangp).
+- **Ana Sayfa arka planları**: 21 CC0 fotoğraf, en son oynadığın oyundan bir arka plan ve Openverse'te serbest görsel arama.
+- **Uygulamada sürüm notları**: Hakkında bölümünde bu liste, her güncellemeden sonra bir kez gösterilir.
+- **Linux**: oturum açma bilgileri ve konsol anahtarları masaüstü anahtarlığıyla şifrelenir, GPU kod çözme VA-API ile algılanır, konsolları bulmak için isteğe bağlı bir güvenlik duvarı kuralı ve bir Nix paketi.
+- **Düzeltmeler**: bir klibin altındaki boş alan artık klibi açmıyor ve PSN girişi sonunda açılan boş sayfayı açıklıyor."""
 v1_0_2 = """
 Arm üzerinde Windows, her Linux ailesi için bir paket ve Windows'ta artık Visual C++ indirmek gerekmiyor.
 

@@ -9,6 +9,16 @@ todas = "Alle release-opmerkingen"
 actualizada = "Axolot is bijgewerkt naar {version}"
 ver = "Wat is er nieuw"
 separador = ": "
+v1_0_3 = """
+Een nieuw pictogram, retrofilters voor capturekaarten, echte foto's op Start, meer presets en de release-opmerkingen in de app.
+
+- **Nieuw pictogram en mascotte**: een platte axolotl als vectortekening, scherp tot in de taakbalk.
+- **Meer presets**: vijf extra streammodi, beeldpresets en je eigen presets, opgeslagen met een naam.
+- **Retrofilters**: CRT- en scanlinefilters, de vormen 4:3 en 8:7, deïnterlacing en je eigen RetroArch-shaders (.slangp) in de capturekaartviewer op Windows.
+- **Achtergronden voor Start**: 21 CC0-foto's, een achtergrond van wat je het laatst speelde en een zoekfunctie in Openverse voor vrije afbeeldingen.
+- **Release-opmerkingen in de app**: deze lijst onder Over, één keer getoond na elke update.
+- **Linux**: aanmeldingen en consolesleutels versleuteld met de sleutelbos van het bureaublad, GPU-decodering herkend via VA-API, een optionele firewallregel om consoles te vinden en een Nix-pakket.
+- **Oplossingen**: de lege ruimte onder een clip opent die niet meer, en de PSN-aanmelding legt de lege pagina uit waarop die eindigt."""
 v1_0_2 = """
 Windows on Arm, een pakket voor elke Linux-familie en geen Visual C++-download meer op Windows.
 
