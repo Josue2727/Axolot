@@ -64,8 +64,11 @@ jobs:
 
       - name: Install Rust
         run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
-            sh -s -- -y --profile minimal --default-toolchain none
+          # A network hiccup on the runner is retried, and a failed download fails this step
+          # (piped into sh, an empty download "succeeded" and rustup was missing a step later).
+          curl --proto '=https' --tlsv1.2 -sSf --retry 5 --retry-all-errors --retry-delay 5 \
+            -o /tmp/rustup-init.sh https://sh.rustup.rs
+          sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain none
           # The whole PATH, not GITHUB_PATH: some images (openSUSE) do not declare one, and then
           # the next steps would only see ~/.cargo/bin (not even sh).
           echo "PATH=$HOME/.cargo/bin:$PATH" >> "$GITHUB_ENV"
