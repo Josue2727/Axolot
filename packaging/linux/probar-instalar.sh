@@ -245,7 +245,13 @@ if [ "$(id -u)" -eq 0 ]; then
   : >"$tmp/ufw-ya-esta"
   # shellcheck disable=SC2086
   correr --todos --prefijo "$sistema" --binario "$bin" --ffmpeg "$ffa" $sysctl
-  que 'ufw says it exists: says it was left alone' dice 'already had that rule'
+  if ip -4 route show default 2>/dev/null | grep -q ' dev '; then
+    que 'ufw says it exists: says it was left alone' dice 'already had that rule'
+  else
+    # No default route here (a container without a network): there is no network to offer,
+    # so ufw is not asked.
+    que 'without a network to offer, ufw is not asked' no test -e "$tmp/ufw-llamadas.txt"
+  fi
   que 'no rule recorded' no grep -q '^# firewall:' "$lista_sistema"
   correr --desinstalar --todos --prefijo "$sistema"
   que 'uninstall does not delete it' no grep -q '^delete' "$tmp/ufw-llamadas.txt"
