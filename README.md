@@ -31,9 +31,11 @@ It is a hobby project, made for fun, to enjoy our games a little more. It is not
 not an official app (see [Disclaimer](#disclaimer)). It was born for one game above all:
 **GTA VI** on PS5.
 
-https://github.com/user-attachments/assets/e3b709dc-9005-4f54-9028-0c448ceb629b
+<p align="center">
+  <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.3/showcase.mp4"><img src="docs/video/showcase-en.webp" width="100%" alt="Axolot in 30 seconds: your consoles on your PC, Remote Play at home or over the internet, F9 saves the moment. Click to watch the full video with sound."></a>
+</p>
 
-<p align="center"><sub>The video in other languages: <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-es.mp4">Español</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-de.mp4">Deutsch</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-fr.mp4">Français</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-ja.mp4">日本語</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-pt-BR.mp4">Português (Brasil)</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.0/showcase-zh-CN.mp4">简体中文</a></sub></p>
+<p align="center"><sub>▶ <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.3/showcase.mp4"><b>Watch the full video with sound</b></a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.3/showcase-vertical.mp4">Vertical</a> · Other languages: <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.3/showcase-es.mp4">Español</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.3/showcase-pt-BR.mp4">Português (Brasil)</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.3/showcase-fr.mp4">Français</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.3/showcase-de.mp4">Deutsch</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.3/showcase-ja.mp4">日本語</a> · <a href="https://github.com/Josue2727/Axolot/releases/download/video-1.0.3/showcase-zh-CN.mp4">简体中文</a> · <a href="https://github.com/Josue2727/Axolot/releases/tag/video-1.0.3">All the videos</a></sub></p>
 
 <p align="center">
   <a href="https://github.com/Josue2727/Axolot/releases/latest"><img alt="Download for Windows" src="https://img.shields.io/badge/Download-Windows-FF4F9A?style=for-the-badge"></a>
